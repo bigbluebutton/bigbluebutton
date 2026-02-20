@@ -237,12 +237,15 @@ const PushLayoutEngine = (props) => {
     };
 
     const replicatePresentationState = () => {
-      if (meetingPresentationIsOpen !== prevProps.meetingPresentationIsOpen
-        || meetingLayoutUpdatedAt !== prevProps.meetingLayoutUpdatedAt) {
+      const meetingStateChanged = meetingPresentationIsOpen !== prevProps.meetingPresentationIsOpen;
+      if (meetingStateChanged || meetingLayoutUpdatedAt !== prevProps.meetingLayoutUpdatedAt) {
         layoutContextDispatch({
           type: ACTIONS.SET_PRESENTATION_IS_OPEN,
           value: meetingPresentationIsOpen,
         });
+        if (meetingStateChanged) {
+          Session.setItem('presentationLastState', meetingPresentationIsOpen);
+        }
       }
     };
 
