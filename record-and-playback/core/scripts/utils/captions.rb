@@ -86,9 +86,21 @@ if not FileTest.directory?(target_dir)
     FileUtils.mkdir_p captions_meeting_dir
     # gen_webvtt writes its own captions.json over the API index: read the uploads first
     uploads = BigBlueButton.read_caption_index(captions_meeting_dir).select { |track| track['source'] == 'upload' }
-    ret = BigBlueButton.exec_ret('utils/gen_webvtt', '-i', raw_archive_dir, '-o', captions_meeting_dir)
+    events = Nokogiri::XML(File.read("#{raw_archive_dir}/events.xml"))
+    ret = BigBlueButton.generate_webvtt(raw_archive_dir, captions_meeting_dir, events, props)
     if ret != 0
       raise "Generating closed caption files failed"
+    end
+
+    # The captions API (getRecordingTextTracks) and the caption/presentation integration
+    # name the files <kind>_<lang>.vtt, like uploaded tracks; an uploaded track is kept
+    Dir.glob("#{captions_meeting_dir}/caption_*.vtt").each do |vtt|
+      lang = File.basename(vtt, '.vtt').delete_prefix('caption_')
+      if uploads.any? { |upload| upload['kind'] == 'captions' && upload['lang'] == lang }
+        FileUtils.rm_f(vtt)
+      else
+        FileUtils.mv(vtt, File.join(captions_meeting_dir, "captions_#{lang}.vtt"))
+      end
     end
 
     FileUtils.cp("#{captions_meeting_dir}/captions.json", "#{captions_meeting_dir}/captions_playback.json")
