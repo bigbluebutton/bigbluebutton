@@ -157,7 +157,7 @@ The presentation files of a recording are named by the page id instead of the 1-
 
 The keys of `presentation_text.json` follow the text file names (`slide-{pageId}`). See [Page ids in recordings](/development/recording#page-ids-in-recordings) for the details of each event.
 
-Recordings made with BigBlueButton 4.1 record live captions as `CaptionUpdatedEvent` (module `CAPTION`; one event per update of a caption segment, with `captionId`, `userId`, `locale`, `captionType`, `text` and `isFinal`) instead of `EditCaptionHistoryEvent`. Recordings from earlier versions are processed as before.
+Recordings made with BigBlueButton 4.1 record live captions as `CaptionUpdatedEvent` (module `CAPTION`; one event per update of a caption segment, with `captionId`, `userId`, `locale`, `captionType`, `text` and `isFinal`) instead of `EditCaptionHistoryEvent`. Each event carries the whole text of the segment at that update; see [Captions in the events outline](/development/recording#captions). Recordings from earlier versions are processed as before.
 
 ### bbb-web properties changes
 
