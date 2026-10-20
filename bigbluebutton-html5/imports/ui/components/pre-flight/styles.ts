@@ -1,4 +1,4 @@
-import styled, { keyframes } from 'styled-components';
+import styled, { css, keyframes } from 'styled-components';
 import { colorTextDefault } from '@bigbluebutton/bbb-ui-components-react';
 import {
   colorWhite,
@@ -31,6 +31,7 @@ import {
 } from '/imports/ui/stylesheets/styled-components/typography';
 import { smallOnly, mediumOnly } from '/imports/ui/stylesheets/styled-components/breakpoints';
 import ProfileStyled from '/imports/ui/components/profile-settings/styles';
+import { visuallyHidden } from '/imports/ui/components/common/visually-hidden/styles';
 
 const Page = styled.div`
   display: flex;
@@ -125,6 +126,36 @@ const ContentColumn = styled(Card)`
     border-width: 0;
     border-radius: 0;
   }
+`;
+
+// The room mode panel in the content column's place: it fills the card, with
+// the actions as a footer instead of a centred stack.
+const PanelColumn = styled(Card)`
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+`;
+
+const HiddenHeader = styled.div`
+  ${visuallyHidden}
+`;
+
+// The bar at the foot of a card. The setup card and the room mode panel share
+// it, so their rules meet across the page.
+const cardFooter = css`
+  display: flex;
+  flex: 0 0 auto;
+  padding: ${jumboPaddingY};
+  border-top: 1px solid ${colorBorder};
+`;
+
+const PanelFooter = styled.div`
+  ${cardFooter}
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: ${mdPaddingX};
 `;
 
 const CenterStack = styled.div`
@@ -407,9 +438,13 @@ const AudioModeLabel = styled.div`
 `;
 
 export default {
+  cardFooter,
   Page,
   SetupColumn,
   ContentColumn,
+  PanelColumn,
+  HiddenHeader,
+  PanelFooter,
   CenterStack,
   TopInfo,
   PanelTitle,
