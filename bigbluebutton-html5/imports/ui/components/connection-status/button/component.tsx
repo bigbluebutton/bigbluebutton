@@ -11,6 +11,7 @@ import Styled from './styles';
 import { isMobile } from '/imports/utils/deviceInfo';
 import { ModalRegistration, useModalRegistration } from '/imports/ui/core/singletons/modalController';
 import { RegisterBarPriorityEntries } from '/imports/ui/core/hooks/useBarPriorityEntries';
+import { MetricStatus } from '/imports/ui/core/graphql/singletons/connectionStatus';
 
 const intlMessages = defineMessages({
   label: {
@@ -124,6 +125,9 @@ class ConnectionStatusButton extends PureComponent<ConnectionStatusButtonProps> 
           disabled: !connected,
           onClick: () => this.setModalIsOpen(true),
           dataTest: 'connectionStatusOption',
+          // The button keeps 'warning' green, so only the levels it colors as degraded light the dot.
+          active: connected
+            && (myCurrentStatus === MetricStatus.Danger || myCurrentStatus === MetricStatus.Critical),
         }]}
       />
     );

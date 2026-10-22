@@ -53,6 +53,8 @@
   /* A raised chip on a panel, not the panel itself: 1.10:1 over white in the
      light theme, 1.13:1 over #2D2F38 here. */
   --color-gray-user-list-toolbar: var(--color-gray-user-list-toolbar-dark-theme, #343741);
+  /* The actions bar overflow button: the light tint reads as a subtle raised oval on the dark bar too. */
+  --color-gray-user-list-toolbar-translucent: var(--color-gray-user-list-toolbar-translucent-dark-theme, rgba(244, 246, 250, 0.15));
   /* Same chain as --list-item-bg-hover, which falls back to this token in the
      light theme, so a hover drawn with either is the same colour. */
   --color-blue-aux: var(--color-blue-aux-dark-theme, var(--color-hover-bg-dark, #393C48));

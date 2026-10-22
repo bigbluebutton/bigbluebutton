@@ -29,6 +29,7 @@ const colorGrayLightestBorder = `var(--color-gray-lightest-border, ${colorGrayLi
 const colorGrayLightestText = `var(--color-gray-lightest-text, ${colorGrayLightest})`;
 const colorGrayIcons = 'var(--color-gray-icons, #909CAF)';
 const colorGrayUserListToolbar = 'var(--color-gray-user-list-toolbar, #F4F6FA)';
+const colorGrayUserListToolbarTranslucent = 'var(--color-gray-user-list-toolbar-translucent, rgba(244, 246, 250, 0.15))'; // colorGrayUserListToolbar, 15%
 
 const colorBorder = 'var(--color-border, #B8C9D8)';
 const colorBorderSurface = `var(--color-border-surface, ${colorBorder})`;
@@ -309,6 +310,7 @@ export {
   colorGrayLightestText,
   colorGrayIcons,
   colorGrayUserListToolbar,
+  colorGrayUserListToolbarTranslucent,
   colorBorder,
   colorBorderSurface,
   colorTransparent,
