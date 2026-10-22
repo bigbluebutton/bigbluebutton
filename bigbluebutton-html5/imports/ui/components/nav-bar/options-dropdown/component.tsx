@@ -106,6 +106,7 @@ interface OptionsDropdownProps {
   isDirectLeaveButtonEnabled: boolean;
   optionsDropdownItems: PluginSdk.OptionsDropdownInterface[];
   userLeaveMeeting: () => void;
+  overflowEntries?: OverflowMenuEntry[];
 }
 
 interface OptionsDropdownState {
@@ -310,14 +311,19 @@ class OptionsDropdown extends PureComponent<OptionsDropdownProps, OptionsDropdow
       isDropdownOpen = false,
       isMobile,
       isRTL,
+      overflowEntries = [],
     } = this.props;
     const customStyles = { top: '1rem' };
     const optionsLabel = intl.formatMessage(intlMessages.optionsLabel);
+    const nativeEntries = this.renderMenuItems();
+    const entries = overflowEntries.length > 0
+      ? [...overflowEntries, { key: 'overflow-entries-separator', isSeparator: true }, ...nativeEntries]
+      : nativeEntries;
 
     return (
       <>
         <OverflowMenuButton
-          entries={this.renderMenuItems()}
+          entries={entries}
           trigger={{
             label: optionsLabel,
             dataTest: 'optionsButton',
