@@ -710,6 +710,23 @@ export const meetingClientSettingsInitialValues: MeetingClientSettings = {
       layoutViewEnabled: true,
       usersPerUserListPage: 50,
       syncCameraDockSizeAndPosition: true,
+      barsOverflow: {
+        enabled: true,
+        priority: {
+          navBar: {
+            recording: 50,
+            connectionStatus: 50,
+          },
+          actionsBar: {
+            audioCaptions: 50,
+            screenshare: 50,
+            reactions: 50,
+            layoutView: 50,
+            raiseHand: 50,
+            swapPresentation: 50,
+          },
+        },
+      },
     },
     sidebarNavigation: {
       appsToLabelAsNew: [],
