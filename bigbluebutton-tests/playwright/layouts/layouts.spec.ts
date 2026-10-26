@@ -77,3 +77,15 @@ test.describe.parallel('Layout', { tag: '@ci' }, () => {
     await layouts.videoPagination();
   });
 });
+
+test.describe.parallel('Layout - new presenter propagation', { tag: '@ci' }, () => {
+  test('A moderator that restored the presentation locally pushes it once made presenter', async ({
+    browser,
+    context,
+  }, testInfo) => {
+    const layouts = new Layouts(browser, context);
+    await initializePages(layouts, browser, { testInfo, recordVideo: true });
+    await layouts.initModPage2();
+    await layouts.newPresenterPropagatesLocalPresentation(layouts.modPage2);
+  });
+});
