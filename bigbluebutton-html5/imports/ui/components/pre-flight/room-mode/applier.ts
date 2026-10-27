@@ -1,5 +1,6 @@
 import { MutableRefObject, useCallback, useRef } from 'react';
 import { useMutation } from '@apollo/client';
+import logger from '/imports/startup/client/logger';
 import useCurrentUser from '/imports/ui/core/hooks/useCurrentUser';
 import useMeeting from '/imports/ui/core/hooks/useMeeting';
 import { SET_LOCK_SETTINGS_PROPS, SET_WEBCAM_ONLY_FOR_MODERATOR } from '/imports/ui/components/lock-viewers/mutations';
@@ -8,8 +9,9 @@ import { SET_POLICY } from '/imports/ui/components/user-list/guest-management/wa
 import { SET_MUTED } from '/imports/ui/components/user-list/crowd-action-buttons/mutations';
 import { USER_SET_WHITEBOARD_WRITE_ACCESS } from '/imports/ui/components/presentation/mutations';
 import { SET_ROOM_MODE } from './mutations';
-import { RoomModeDefinition } from './modes';
-import { ResolvedRoomModeSettings } from './settings';
+import { getRoomMode, RoomModeDefinition } from './modes';
+import { ResolvedRoomModeSettings, RoomModeEditableId } from './settings';
+import useRoomModeBase from './base';
 
 // How long the room waits for the mode after SetRoomMode.
 export const ROOM_MODE_WAIT_TIMEOUT = 10000;
@@ -58,10 +60,16 @@ export interface RoomModeApplier {
 }
 
 /**
- * Sets a room mode on a room that is already joined: only what differs from
- * the room's state, in order, and the mode last. The mode showing on the user
- * is the proof: the server answers only after publishing, and these commands
- * run in order on the same meeting actor, so the earlier ones have landed.
+ * Sets a room mode on a room that is already joined. It changes only what the
+ * new mode and the edits set. A setting the previous mode's preset set and the
+ * new mode's preset leaves out goes back to the room as it was created;
+ * everything else stays as the room has it: a lock no mode sets, a change made
+ * by hand, and an edit applied with the previous mode, which counts as one. Only
+ * what differs from the room's state is sent, in order, and the mode last. The
+ * mode showing on the user is the proof: the server answers only after
+ * publishing, and these commands run in order on the same meeting actor, so
+ * the earlier ones have landed. In a room created before the server kept its
+ * base, what the previous mode set stays as it is.
  */
 export const useRoomModeApplier = (): RoomModeApplier => {
   const { data: meeting } = useMeeting((m) => ({
@@ -70,6 +78,7 @@ export const useRoomModeApplier = (): RoomModeApplier => {
     isBreakout: m.isBreakout,
   }));
   const { data: currentUser } = useCurrentUser((u) => ({ meeting: u.meeting }));
+  const { loading: baseLoading, base } = useRoomModeBase();
   const roomModeRef = useRef<string | undefined>(undefined);
   roomModeRef.current = currentUser?.meeting?.roomMode;
 
@@ -87,7 +96,7 @@ export const useRoomModeApplier = (): RoomModeApplier => {
     ? meeting.usersPolicies
     : undefined;
   const isBreakout = !!meeting?.isBreakout;
-  const ready = !!lockSettings && !!usersPolicies;
+  const ready = !!lockSettings && !!usersPolicies && !baseLoading;
 
   const apply = useCallback(async (
     mode: RoomModeDefinition,
@@ -102,13 +111,40 @@ export const useRoomModeApplier = (): RoomModeApplier => {
     if (isBreakout) throw new Error('room modes do not apply to breakout rooms');
     if (!lockSettings || !usersPolicies) throw new Error('the meeting data has not arrived');
 
-    const { guestPolicy, joinMuted, whiteboard } = settings;
+    // A setting the mode and the edits leave out goes back to the base only
+    // when the previous mode set it and the new one does not (one it sets but
+    // that is left out, such as public chat in a room without chat, stays).
+    const previousId = roomModeRef.current;
+    const previous = getRoomMode(previousId ?? null);
+    if (previousId && !previous) {
+      logger.warn({
+        logCode: 'room_mode_previous_unknown',
+        extraInfo: { previousId, modeId: mode.id },
+      }, 'Unknown previous room mode: nothing it set is brought back');
+    }
+    const restores = (id: RoomModeEditableId) => (
+      !!base
+      && previous?.preset.editable[id] !== undefined
+      && mode.preset.editable[id] === undefined
+    );
+    const guestPolicy = settings.guestPolicy
+      ?? (restores('guestPolicy') ? base?.usersPolicies.guestPolicy : undefined);
+    const joinMuted = settings.joinMuted
+      ?? (restores('joinMuted') ? base?.voiceSettings.muteOnStart : undefined);
+    const whiteboard = settings.whiteboard
+      ?? (restores('whiteboard') ? base?.usersPolicies.multiUserWhiteboardEnabled : undefined);
 
     const current = lockSettingsVariables(lockSettings);
+    const baseLock = base ? lockSettingsVariables(base.lockSettings) : current;
+    let { disablePubChat, presenterPolicy } = current;
+    if (settings.publicChat !== undefined) disablePubChat = !settings.publicChat;
+    else if (restores('publicChat')) disablePubChat = baseLock.disablePubChat;
+    if (settings.presenterPolicy !== undefined) presenterPolicy = settings.presenterPolicy;
+    else if (restores('presenterPolicy')) presenterPolicy = baseLock.presenterPolicy;
     const next: LockSettingsVariables = {
       ...current,
-      disablePubChat: settings.publicChat === undefined ? current.disablePubChat : !settings.publicChat,
-      presenterPolicy: settings.presenterPolicy ?? current.presenterPolicy,
+      disablePubChat,
+      presenterPolicy,
       lockOnJoin: mode.preset.automatic.lockOnJoin,
     };
     const lockChanged = (Object.keys(next) as (keyof LockSettingsVariables)[])
@@ -117,9 +153,10 @@ export const useRoomModeApplier = (): RoomModeApplier => {
       await step('lock settings', () => setLockSettingsProps({ variables: next }));
     }
 
-    if (!mode.preset.automatic.webcamsOnlyForModerator && usersPolicies.webcamsOnlyForModerator) {
+    const { webcamsOnlyForModerator } = mode.preset.automatic;
+    if (webcamsOnlyForModerator !== usersPolicies.webcamsOnlyForModerator) {
       await step('webcams only for moderator', () => setWebcamOnlyForModerator({
-        variables: { webcamsOnlyForModerator: false },
+        variables: { webcamsOnlyForModerator },
       }));
     }
 
@@ -146,6 +183,7 @@ export const useRoomModeApplier = (): RoomModeApplier => {
     isBreakout,
     lockSettings,
     usersPolicies,
+    base,
     setLockSettingsProps,
     setWebcamOnlyForModerator,
     setPolicy,

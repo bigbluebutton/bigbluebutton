@@ -56,7 +56,7 @@ const focusCard = (modeId: string) => document.getElementById(cardId(modeId))?.f
 interface RoomModePanelProps {
   // Once Start room is pressed the pick is final: the cards stop taking input.
   isJoining: boolean;
-  // The room's current values for what a mode leaves as created.
+  // The room's current values for what a mode leaves out.
   roomValues: RoomModeRoomValues;
 }
 
