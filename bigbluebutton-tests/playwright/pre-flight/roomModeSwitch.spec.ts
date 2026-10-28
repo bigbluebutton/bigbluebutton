@@ -22,7 +22,10 @@ test.describe.parallel('Room mode change during the session', { tag: '@ci' }, ()
     const roomMode = new RoomModeSwitch(browser, context);
     await roomMode.editedControlWins(page, { testInfo });
   });
+});
 
+// Fault injection, races and edge cases: out of the per-PR gates, run by `npm run test-nightly`.
+test.describe.parallel('Room mode change during the session: nothing applied again', { tag: '@nightly' }, () => {
   test('Esc reaches the window after a change that does not land', async ({ browser, context, page }, testInfo) => {
     const roomMode = new RoomModeSwitch(browser, context);
     await roomMode.escapeReachesWindowAfterFailedChange(page, { testInfo });
