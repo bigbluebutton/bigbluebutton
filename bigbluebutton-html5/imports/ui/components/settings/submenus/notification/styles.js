@@ -12,13 +12,7 @@ const ToggleStatus = styled(Styled.Label)`
   cursor: ${({ $disabled }) => ($disabled ? 'not-allowed' : 'pointer')};
 `;
 
-const ColHeading = styled(ToggleCol)`
-  font-size: 0.9rem;
-  font-weight: bold;
-`;
-
 export default {
   ToggleCol,
   ToggleStatus,
-  ColHeading,
 };
