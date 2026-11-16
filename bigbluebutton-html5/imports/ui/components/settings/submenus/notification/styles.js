@@ -1,38 +1,24 @@
 import styled from 'styled-components';
 import Styled from '/imports/ui/components/settings/submenus/styles';
+import { settingsItemGap } from '/imports/ui/stylesheets/styled-components/general';
 
-const Title = styled(Styled.Title)``;
+const ToggleCol = styled(Styled.Col)`
+  justify-content: flex-end;
+  align-items: center;
+  gap: ${settingsItemGap};
+`;
 
-const SubTitle = styled(Styled.SubTitle)``;
+const ToggleStatus = styled(Styled.Label)`
+  cursor: ${({ $disabled }) => ($disabled ? 'not-allowed' : 'pointer')};
+`;
 
-const Form = styled(Styled.Form)``;
-
-const Row = styled(Styled.Row)``;
-
-const Col = styled(Styled.Col)``;
-
-const FormElement = styled(Styled.FormElement)``;
-
-const FormElementRight = styled(Styled.FormElementRight)``;
-
-const Label = styled(Styled.Label)``;
-
-const ColHeading = styled(Styled.Col)`
-  display: block;
-  text-align: end;
+const ColHeading = styled(ToggleCol)`
   font-size: 0.9rem;
-  margin-bottom: 0.5rem;
   font-weight: bold;
 `;
 
 export default {
-  Title,
-  SubTitle,
-  Form,
-  Row,
-  Col,
-  FormElement,
-  FormElementRight,
-  Label,
+  ToggleCol,
+  ToggleStatus,
   ColHeading,
 };
