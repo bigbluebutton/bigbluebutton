@@ -1,22 +1,8 @@
-import { smallOnly } from '/imports/ui/stylesheets/styled-components/breakpoints';
 import styled from 'styled-components';
-
-import {
-  borderRadius,
-  lgPaddingX,
-} from '/imports/ui/stylesheets/styled-components/general';
-import {
-  fontSizeSmall,
-  fontSizeBase,
-  fontSizeLarge,
-  headingsFontWeight,
-  lineHeightComputed,
-} from '/imports/ui/stylesheets/styled-components/typography';
-import {
-  colorWhite,
-  colorText,
-  colorBackground,
-} from '/imports/ui/stylesheets/styled-components/palette';
+import { smallOnly } from '/imports/ui/stylesheets/styled-components/breakpoints';
+import ConfirmationModalStyles from '/imports/ui/components/common/modal/confirmation/styles';
+import { colorBackground } from '/imports/ui/stylesheets/styled-components/palette';
+import { fontSizeBase } from '/imports/ui/stylesheets/styled-components/typography';
 
 const Parent = styled.div`
   height: 100%;
@@ -27,52 +13,12 @@ const Parent = styled.div`
   background-color: ${colorBackground};
 `;
 
-const Modal = styled.div`
-  display: flex;
-  padding: ${lgPaddingX};
-  background-color: ${colorWhite};
-  flex-direction: column;
-  border-radius: ${borderRadius};
-  max-width: 95vw;
-  width: 600px;
-`;
-
-const Content = styled.div`
-  text-align: center;
-`;
-
-const Title = styled.h1`
-  margin: 0;
-  font-size: ${fontSizeLarge};
-  font-weight: ${headingsFontWeight};
-`;
-
-const Text = styled.div`
-  color: ${colorText};
-  font-weight: normal;
-  padding: ${lineHeightComputed} 0;
-
-  @media ${smallOnly} {
-    font-size: ${fontSizeSmall};
-  }
-`;
-
-// the sentence after the countdown already has its own top padding
-const CountdownText = styled(Text)`
-  padding-bottom: 0;
-`;
-
+// Actions and MeetingEndedButton are used by the guest lobby's denied screen
 const Actions = styled.div`
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 1rem;
-`;
-
-const Wrapper = styled.div`
-  display: flex;
-  flex-direction: column;
-  align-items: center;
 `;
 
 const MeetingEndedButton = styled.button`
@@ -103,25 +49,13 @@ const MeetingEndedButton = styled.button`
   }
 `;
 
-const TextArea = styled.textarea`
-  resize: none;
-  margin: 1rem auto;
-  width: 100%;
-
-  &::placeholder {
-    text-align: center;
-  }
-`;
+const { Description, Footer, FooterButton } = ConfirmationModalStyles;
 
 export default {
   Parent,
-  Modal,
-  Content,
-  Title,
-  Text,
-  CountdownText,
-  MeetingEndedButton,
   Actions,
-  TextArea,
-  Wrapper,
+  MeetingEndedButton,
+  Description,
+  Footer,
+  FooterButton,
 };

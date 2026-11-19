@@ -20,6 +20,7 @@ import {
 import { MeetingEndDataResponse, getMeetingEndData } from './queries';
 import useAuthData from '/imports/ui/core/local-states/useAuthData';
 import Icon from '/imports/ui/components/common/icon/icon-ts/component';
+import GenericModal from '/imports/ui/components/common/modal/generic/component';
 import Styled from './styles';
 import { LoadingContext } from '../common/loading-screen/loading-screen-HOC/component';
 import logger from '/imports/startup/client/logger';
@@ -202,12 +203,24 @@ interface MeetingEndedProps {
   allowRedirect: boolean;
 }
 
-const TITLE_ID = 'meetingEndedTitle';
+const MODAL_ID = 'meetingEndedModal';
+const CONFIRM_DESCRIPTION_ID = 'meetingEndedConfirmDescription';
 const COUNTDOWN_ID = 'meetingEndedCountdown';
 const STAY_BUTTON_ID = 'meetingEndedStayButton';
 const REDIRECT_BUTTON_ID = 'meetingEndedRedirectButton';
 // the countdown is announced again to screen readers once it gets to this many seconds left or fewer
 const COUNTDOWN_REMINDER_SECONDS = 10;
+
+// Rendered inside the modal, which mounts its content after the effects of this screen run and then
+// focuses the dialog itself
+const FocusStayButtonOnMount: React.FC = () => {
+  useEffect(() => {
+    // the stay button is described by the countdown, so focusing it reads both
+    document.getElementById(STAY_BUTTON_ID)?.focus();
+  }, []);
+
+  return null;
+};
 
 const MeetingEnded: React.FC<MeetingEndedProps> = ({
   endedBy,
@@ -259,81 +272,63 @@ const MeetingEnded: React.FC<MeetingEndedProps> = ({
     () => confirmRedirect(isBreakout, allowRedirect),
   );
 
-  const logoutButton = useMemo(() => {
+  // isURL forwards allow_numeric_tld to isFQDN, but its types do not declare it.
+  // @ts-ignore
+  const hasLogoutUrl = isURL(logoutUrl, { allow_numeric_tld: true });
+  // in a breakout the button closes the tab, so it is offered even without a logout URL
+  const showRedirectButton = isBreakout || (allowRedirect && hasLogoutUrl);
+
+  const footerContent = useMemo(() => {
+    if (!allowRedirect && !isBreakout) return null;
+
     const { locale } = intl;
+    const showLearningDashboardButton = !!learningDashboardAccessToken && isModerator
+      // Always set cookie in case Dashboard is already opened
+      && setLearningDashboardCookie(learningDashboardAccessToken, meetingId, learningDashboardBase) === true;
+
+    if (!showLearningDashboardButton && !countdown.active && !showRedirectButton) return null;
 
     return (
-      (
-        <Styled.Wrapper>
-          {
-            learningDashboardAccessToken && isModerator
-            // Always set cookie in case Dashboard is already opened
-            && setLearningDashboardCookie(learningDashboardAccessToken, meetingId, learningDashboardBase) === true
-              ? (
-                <>
-                  <Styled.Text>
-                    {intl.formatMessage(intlMessage.open_activity_report_btn)}
-                  </Styled.Text>
-
-                  <Styled.MeetingEndedButton
-                    color="default"
-                    data-test="learningDashboardButton"
-                    onClick={() => openLearningDashboardUrl(learningDashboardAccessToken,
-                      meetingId,
-                      authToken,
-                      learningDashboardBase,
-                      locale)}
-                    aria-label={intl.formatMessage(intlMessage.open_activity_report_btn)}
-                  >
-                    <Icon
-                      iconName="multi_whiteboard"
-                    />
-                  </Styled.MeetingEndedButton>
-                </>
-              ) : null
-          }
-          <Styled.Text>
-            {intl.formatMessage(isBreakout ? intlMessage.messageEndedBreakout : intlMessage.messageEnded)}
-          </Styled.Text>
-          <Styled.Actions>
-            {countdown.active ? (
-              <Styled.MeetingEndedButton
-                id={STAY_BUTTON_ID}
-                color="default"
-                onClick={countdown.stop}
-                aria-describedby={COUNTDOWN_ID}
-                data-test="stayOnMeetingEndedPage"
-              >
-                {intl.formatMessage(intlMessage.stayOnPage)}
-              </Styled.MeetingEndedButton>
-            ) : null}
-            {
-              // in a breakout the button closes the tab, so it is offered even without a logout URL
-              isBreakout || isURL(logoutUrl, {
-                // This option is merged with isFQDN
-                // so it's not a valid ts error /validator/lib/isURL.js line 153
-                // @ts-ignore
-                allow_numeric_tld: true,
-              }) ? (
-                <>
-                  <Styled.MeetingEndedButton
-                    id={REDIRECT_BUTTON_ID}
-                    color="primary"
-                    onClick={() => confirmRedirect(isBreakout, allowRedirect)}
-                    aria-describedby="meeting-ended-confirm-desc"
-                    data-test="redirectButton"
-                  >
-                    {intl.formatMessage(intlMessage.buttonOkay)}
-                  </Styled.MeetingEndedButton>
-                  <span className="sr-only" id="meeting-ended-confirm-desc">
-                    {intl.formatMessage(intlMessage.confirmDesc)}
-                  </span>
-                </>
-                ) : null
-            }
-          </Styled.Actions>
-        </Styled.Wrapper>
-      )
+      <Styled.Footer>
+        {showLearningDashboardButton ? (
+          <Styled.FooterButton
+            variant="secondary"
+            iconStart={<Icon iconName="multi_whiteboard" />}
+            label={intl.formatMessage(intlMessage.open_activity_report_btn)}
+            dataTest="learningDashboardButton"
+            onClick={() => openLearningDashboardUrl(learningDashboardAccessToken,
+              meetingId,
+              authToken,
+              learningDashboardBase,
+              locale)}
+          />
+        ) : null}
+        {countdown.active ? (
+          <Styled.FooterButton
+            id={STAY_BUTTON_ID}
+            variant="secondary"
+            label={intl.formatMessage(intlMessage.stayOnPage)}
+            onClick={countdown.stop}
+            ariaDescribedBy={COUNTDOWN_ID}
+            dataTest="stayOnMeetingEndedPage"
+          />
+        ) : null}
+        {showRedirectButton ? (
+          <>
+            <Styled.FooterButton
+              id={REDIRECT_BUTTON_ID}
+              variant="primary"
+              label={intl.formatMessage(intlMessage.buttonOkay)}
+              onClick={() => confirmRedirect(isBreakout, allowRedirect)}
+              ariaDescribedBy={CONFIRM_DESCRIPTION_ID}
+              dataTest="redirectButton"
+            />
+            <VisuallyHiddenStyles.VisuallyHidden id={CONFIRM_DESCRIPTION_ID}>
+              {intl.formatMessage(intlMessage.confirmDesc)}
+            </VisuallyHiddenStyles.VisuallyHidden>
+          </>
+        ) : null}
+      </Styled.Footer>
     );
   }, [
     learningDashboardAccessToken,
@@ -341,6 +336,7 @@ const MeetingEnded: React.FC<MeetingEndedProps> = ({
     meetingId,
     authToken,
     learningDashboardBase,
+    showRedirectButton,
     logoutUrl,
     isBreakout,
     allowRedirect,
@@ -398,11 +394,6 @@ const MeetingEnded: React.FC<MeetingEndedProps> = ({
   };
 
   useEffect(() => {
-    // the stay button is described by the countdown, so focusing it reads both
-    if (countdown.active) document.getElementById(STAY_BUTTON_ID)?.focus();
-  }, []);
-
-  useEffect(() => {
     // This screen replaces the app, and with it the title manager: without this the tab keeps
     // naming the view the user was on ("... - Public Chat") or the guest lobby.
     const meetingName = meetingStaticData.hasData() ? meetingStaticData.getMeetingData().name?.trim() : '';
@@ -430,7 +421,7 @@ const MeetingEnded: React.FC<MeetingEndedProps> = ({
     if (!countdown.stopped) return;
     setAnnouncement(intl.formatMessage(intlMessage.countdownStopped));
     // the stay button is gone: move focus to what is left to do, never to the page body
-    const target = document.getElementById(REDIRECT_BUTTON_ID) || document.getElementById(TITLE_ID);
+    const target = document.getElementById(REDIRECT_BUTTON_ID) || document.getElementById(MODAL_ID);
     target?.focus();
   }, [countdown.stopped]);
 
@@ -441,22 +432,36 @@ const MeetingEnded: React.FC<MeetingEndedProps> = ({
 
   return (
     <Styled.Parent>
-      <Styled.Modal data-test="meetingEndedModal">
-        <Styled.Content>
-          <Styled.Title id={TITLE_ID} tabIndex={-1}>
-            {generateEndMessage(endMessageCode, endedBy)}
-          </Styled.Title>
-          {countdown.active ? (
-            <Styled.CountdownText id={COUNTDOWN_ID} data-test="meetingEndedCountdown">
-              {countdownMessage(countdown.secondsLeft)}
-            </Styled.CountdownText>
-          ) : null}
-          <VisuallyHiddenStyles.VisuallyHidden role="status" data-test="meetingEndedAnnouncement">
-            {announcement}
-          </VisuallyHiddenStyles.VisuallyHidden>
-          {allowRedirect || isBreakout ? logoutButton : null}
-        </Styled.Content>
-      </Styled.Modal>
+      <GenericModal
+        id={MODAL_ID}
+        isOpen
+        onRequestClose={() => {}}
+        title={generateEndMessage(endMessageCode, endedBy)}
+        hideCloseButton
+        shouldCloseOnEsc={false}
+        shouldCloseOnOverlayClick={false}
+        dataTest="meetingEndedModal"
+        footerContent={footerContent}
+      >
+        <FocusStayButtonOnMount />
+        {countdown.active || showRedirectButton ? (
+          <Styled.Description>
+            {countdown.active ? (
+              <div id={COUNTDOWN_ID} data-test="meetingEndedCountdown">
+                {countdownMessage(countdown.secondsLeft)}
+              </div>
+            ) : null}
+            {showRedirectButton ? (
+              <div>
+                {intl.formatMessage(isBreakout ? intlMessage.messageEndedBreakout : intlMessage.messageEnded)}
+              </div>
+            ) : null}
+          </Styled.Description>
+        ) : null}
+        <VisuallyHiddenStyles.VisuallyHidden role="status" data-test="meetingEndedAnnouncement">
+          {announcement}
+        </VisuallyHiddenStyles.VisuallyHidden>
+      </GenericModal>
     </Styled.Parent>
   );
 };
