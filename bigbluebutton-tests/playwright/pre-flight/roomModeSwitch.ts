@@ -11,8 +11,10 @@ import {
   expectRoomMode,
   expectRoomModeStable,
   expectRoomSettingsStable,
+  openRoomModeTab,
   readRoomSettings,
   RoomSettings,
+  switchToMeeting,
 } from './roomMode';
 import { CLASS_APPLIED, MEETING_APPLIED, readWhiteboardWriteAccess, routeOperation, setMuted } from './roomModeApply';
 import { hasPanel, reloadsIntoRoom, RoomModePanel, startsRoom } from './roomModePanel';
@@ -91,24 +93,9 @@ export const expectRoomSettings = async (page: Page, expected: RoomSettings, mes
   }).toPass({ timeout: ELEMENT_WAIT_LONGER_TIME });
 };
 
-export const openRoomModeTab = async (page: Page) => {
-  await page.waitAndClick(e.settingsSidebarButton);
-  await page.waitAndClick(e.settingsRoomModeTab);
-  await page.hasElement(e.settingsRoomModePanel, 'should display the room modes tab');
-};
-
 // The tab gives up a change ROOM_MODE_APPLY_TIMEOUT (15 s) after the click; the constant
 // scales with the suite's timeout multiplier.
 const CHANGE_GIVEN_UP_TIME = ELEMENT_WAIT_EXTRA_LONG_TIME * 2;
-
-// Picks Meeting in the tab and confirms it from the window's footer.
-export const switchToMeeting = async (page: Page) => {
-  await openRoomModeTab(page);
-  await page.waitAndClick(e.settingsRoomModeMeeting);
-  await page.waitAndClick(e.settingsRoomModeChangeButton);
-  await page.wasRemoved(e.settingsRoomModePanel, 'should close the settings once the mode is changed');
-  await expectRoomMode(page, 'meeting', 'should record the meeting mode once it is changed');
-};
 
 export class RoomModeSwitch extends RoomModePanel {
   // A room created away from both presets, started with Class from the pre-flight.
