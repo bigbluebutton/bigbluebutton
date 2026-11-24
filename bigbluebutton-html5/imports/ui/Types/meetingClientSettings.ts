@@ -93,7 +93,7 @@ export interface App {
   preloadNextSlides: number
   warnAboutUnsavedContentOnMeetingEnd: boolean
   audioCaptions: AudioCaptions
-  mutedAlert: MutedAlert
+  smartTriggers: SmartTriggers
   appsGallery: AppsGallery
   remainingTimeThresholdInMinutes: number
   remainingTimeAlertThresholdArray: number[]
@@ -166,11 +166,19 @@ export interface Language {
   locale: string
 }
 
-export interface MutedAlert {
+export interface SmartTrigger {
   enabled: boolean
+}
+
+export interface TalkingWhileMutedSmartTrigger extends SmartTrigger {
   interval: number
-  threshold: number
-  duration: number
+  speechThresholdDb: number
+  hideAfterMs: number
+}
+
+export interface SmartTriggers {
+  enabled: boolean
+  talkingWhileMuted: TalkingWhileMutedSmartTrigger
 }
 
 export interface AppsGallery {
