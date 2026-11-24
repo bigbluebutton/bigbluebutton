@@ -54,6 +54,7 @@ jobs:
             bbb-web,
             bbb-fsesl-akka,
             bbb-html5,
+            bbb-whiteboard-server,
             bbb-freeswitch,
             bbb-webrtc,
             others,
@@ -83,6 +84,8 @@ jobs:
           - package: bbb-html5
             build-list: bbb-html5
             cache-files-list: bigbluebutton-html5
+          - package: bbb-whiteboard-server
+            cache-files-list: bbb-whiteboard-server2
           - package: bbb-freeswitch
             build-list: bbb-freeswitch-core bbb-freeswitch-sounds
             cache-files-list: freeswitch.placeholder.sh
@@ -124,6 +127,16 @@ jobs:
         with:
           path: artifacts/
           key: ${{ runner.os }}-${{ matrix.package }}-${{ env.BIGBLUEBUTTON_RELEASE }}-commits-${{ env.CACHE_KEY_FILES }}-urls-${{ env.CACHE_KEY_URLS }}
+      # bbb-whiteboard-server is the Go server of bbb-whiteboard-server2: its binary is built here with
+      # the Go of its go.mod, and the package's build.sh (inside the build image) takes it from prebuilt/.
+      - if: ${{ matrix.package == 'bbb-whiteboard-server' && steps.cache-action.outputs.cache-hit != 'true' }}
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: bbb-whiteboard-server2/go.mod
+          cache-dependency-path: bbb-whiteboard-server2/go.sum
+      - if: ${{ matrix.package == 'bbb-whiteboard-server' && steps.cache-action.outputs.cache-hit != 'true' }}
+        name: Build the whiteboard server binary
+        run: OUT="$PWD/build/packages-template/bbb-whiteboard-server/prebuilt" NAME=bbb-whiteboard-server bbb-whiteboard-server2/build-binary.sh
       - if: ${{ steps.cache-action.outputs.cache-hit != 'true' }}
         name: Generate artifacts
         shell: bash
@@ -391,6 +404,11 @@ jobs:
         with:
           name: artifacts_bbb-html5
           path: all-artifacts
+      - name: Download artifacts_bbb-whiteboard-server
+        uses: actions/download-artifact@v7
+        with:
+          name: artifacts_bbb-whiteboard-server
+          path: all-artifacts
       - name: Download artifacts_others
         uses: actions/download-artifact@v7
         with:
@@ -409,7 +427,7 @@ jobs:
                 bbb-freeswitch-core bbb-freeswitch-sounds bbb-fsesl-akka bbb-html5
                 bbb-learning-dashboard bbb-libreoffice-docker bbb-livekit bbb-mkclean
                 bbb-shared-notes-server bbb-playback bbb-playback-presentation
-                bbb-record-core bbb-web bbb-webrtc-sfu bbb-webrtc-recorder"
+                bbb-record-core bbb-web bbb-webrtc-sfu bbb-webrtc-recorder bbb-whiteboard-server"
 
           # Use the version from the first .deb we find as the meta-package version
           FIRST_DEB=$(ls "$DEBS_DIR"/*.deb | head -1)
@@ -477,6 +495,7 @@ jobs:
             artifacts_bbb-web
             artifacts_bbb-fsesl-akka
             artifacts_bbb-html5
+            artifacts_bbb-whiteboard-server
             artifacts_others
           failOnError: false
   install-and-run-bbb-tests:

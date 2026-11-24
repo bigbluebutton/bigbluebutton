@@ -1570,7 +1570,7 @@ CREATE INDEX "chat_message_reaction_meeting_message_idx_rev" ON "chat_message_re
 CREATE OR REPLACE VIEW "v_chat_message_reaction" AS SELECT * FROM "chat_message_reaction";
 
 
---============ Presentation / Annotation
+--============ Presentation
 
 
 CREATE UNLOGGED TABLE "pres_presentation" (
@@ -1751,51 +1751,6 @@ SELECT pres_presentation."meetingId",
 FROM pres_presentation
 JOIN pres_page ON pres_presentation."presentationId" = pres_page."presentationId" AND pres_page."current" IS TRUE
 and pres_presentation."current" IS TRUE;
-
-CREATE UNLOGGED TABLE "pres_annotation" (
-	"annotationId" varchar(100) PRIMARY KEY,
-	"pageId" varchar(100) REFERENCES "pres_page"("pageId") ON DELETE CASCADE,
-	"meetingId" varchar(100),
-	"userId" varchar(50),
-	"annotationInfo" TEXT,
-	"lastUpdatedAt" timestamp with time zone
-);
-CREATE INDEX "idx_pres_annotation_pageId_updatedAt" ON "pres_annotation"("pageId","lastUpdatedAt");
-create index "idx_pres_annotation_user_meeting" on "pres_annotation" ("userId", "meetingId");
-
-CREATE UNLOGGED TABLE "pres_annotation_history" (
-	"sequence" serial PRIMARY KEY,
-	"annotationId" varchar(100),
-	"pageId" varchar(100) REFERENCES "pres_page"("pageId") ON DELETE CASCADE,
-	"meetingId" varchar(100),
-	"userId" varchar(50),
-	"annotationInfo" jsonb,
-	"updatedAt" timestamp with time zone
-);
-CREATE INDEX "idx_pres_annotation_history_pageId" ON "pres_annotation"("pageId");
-create index "idx_pres_annotation_history_user_meeting" on "pres_annotation_history" ("userId", "meetingId");
-CREATE INDEX "idx_pres_annotation_history_updatedAt" ON "pres_annotation_history"("pageId", "updatedAt");
-
-CREATE VIEW "v_pres_annotation_curr" AS
-SELECT p."meetingId", pp."presentationId", pa."annotationId", pa."pageId", pa."userId", pa."annotationInfo",
-pa."lastUpdatedAt", "user"."isModerator" as "userIsModerator"
-FROM pres_presentation p
-JOIN pres_page pp ON pp."presentationId" = p."presentationId"
-JOIN pres_annotation pa ON pa."pageId" = pp."pageId"
-JOIN "user" on "user"."meetingId" = pa."meetingId" and "user"."userId" = pa."userId"
-WHERE p."current" IS true
-AND pp."current" IS true;
-
-CREATE VIEW "v_pres_annotation_history_curr" AS
-SELECT p."meetingId", pp."presentationId", pah."pageId", pah."userId", pah."annotationId", pah."annotationInfo",
-pah."updatedAt", "user"."isModerator" as "userIsModerator"
-FROM pres_presentation p
-JOIN pres_page pp ON pp."presentationId" = p."presentationId"
-JOIN pres_annotation_history pah ON pah."pageId" = pp."pageId"
-JOIN "user" on "user"."meetingId" = pah."meetingId" and "user"."userId" = pah."userId"
-WHERE p."current" IS true
-AND pp."current" IS true;
-
 
 CREATE OR REPLACE VIEW "v_pres_presentation_uploadToken" AS
 SELECT "meetingId", "presentationId", "uploadUserId", "uploadTemporaryId", "uploadToken"

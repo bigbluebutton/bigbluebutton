@@ -36,9 +36,6 @@
     "react-scripts": {
       "typescript": "^5.0.0"
     },
-    "@bigbluebutton/editor": {
-      "core-js": "^3.37.1"
-    },
     "mermaid": {
       "katex": "^0.18.10"
     },
@@ -61,7 +58,6 @@
     "@apollo/client": "^3.10.4",
     "@babel/runtime": "^7.26.10",
     "@bigbluebutton/bbb-ui-components-react": "^0.9.0",
-    "@bigbluebutton/tldraw": "^2.0.0-alpha.36",
     "@blocknote/core": "^0.56.0",
     "@blocknote/diagram-block": "^0.56.0",
     "@blocknote/mantine": "^0.56.0",
@@ -75,6 +71,7 @@
     "@emoji-mart/react": "^1.1.1",
     "@emotion/react": "^11.10.8",
     "@emotion/styled": "^11.10.8",
+    "@excalidraw/excalidraw": "0.18.1",
     "@hocuspocus/provider": "^3.4.4",
     "@livekit/components-react": "2.9.24",
     "@mconf/bbb-diff": "^1.2.0",

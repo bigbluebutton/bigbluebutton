@@ -334,4 +334,25 @@ class TestEvents < Minitest::Test
     assert_equal(all[2, 2], visible_at.call(edl, 4500))
     assert_equal(all, visible_at.call(edl, 5500))
   end
+  def excalidraw_events(*events)
+    Nokogiri::XML("<recording bbb_version=\"4.0.0\">#{events.join}</recording>")
+  end
+
+  def test_whiteboard_engine_tldraw_by_default
+    assert_equal('tldraw', BigBlueButton::Events.whiteboard_engine(@events_devcall))
+  end
+
+  def test_whiteboard_engine_excalidraw
+    events = excalidraw_events(
+      '<event timestamp="1" module="WHITEBOARD" eventname="WhiteboardEngineEvent"><engine>excalidraw</engine><formatVersion>1</formatVersion></event>'
+    )
+    assert_equal('excalidraw', BigBlueButton::Events.whiteboard_engine(events))
+  end
+
+  def test_excalidraw_elements_use_the_presentation_area
+    events = excalidraw_events(
+      '<event timestamp="1" module="WHITEBOARD" eventname="ExcalidrawElementEvent"><elementId>a</elementId></event>'
+    )
+    assert(BigBlueButton::Events.have_presentation_events(events))
+  end
 end

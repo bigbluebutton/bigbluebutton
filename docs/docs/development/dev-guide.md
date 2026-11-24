@@ -39,6 +39,7 @@ A BigBlueButton server is built from a number of components that correspond to U
 - bbb-webrtc-recorder -- handles recording of the media
 - bbb-transcription-controller -- an optional component managing captions for third party services like VOSK or Gladia
 - bbb-shared-notes-server -- Hocuspocus server that acts as the collaboration backend for BlockNote (the Shared Notes component)
+- bbb-whiteboard-server -- the element sync server of the Excalidraw whiteboard, written in Go (source in `bbb-whiteboard-server2/`): it merges, sequences and stores whiteboard elements
 - bbb-webhooks -- an optional componen, listens for all events on BigBlueButton and sends POST requests with details about these events to hooks registered via an API
 
 This document describes how to set up a development environment using an existing BigBlueButton 4.1 server. Once the environment is set up, you will be able to make custom changes to BigBlueButton source code, compile it, and replace the corresponding components on the server (such as updating the BigBlueButton client).
@@ -492,6 +493,8 @@ to begin exporting presentations with annotations. If you run into permission is
 and make sure your user account has access to the presentation directory (see "Developing BBB-Web").
 
 Use `journalctl -u bbb-export-annotations -e` to see recent logs.
+
+The job only carries the page sizes: the collector reads the drawings from bbb-whiteboard-server (`whiteboardServer` in `config/default.json`), and `lib/excalidraw-svg` draws them (see its README). That renderer writes text with the Excalidraw fonts, which the package installs in `/usr/local/share/fonts/excalidraw/`; when running from source, `./deploy.sh` installs them. `npm test` runs the renderer's tests.
 
 ## Developing the Learning Dashboard
 

@@ -7,16 +7,9 @@ import { Presentation } from './presentation';
 
 // Regression coverage for issue #24566 (text overlap in "export with annotations").
 //
-// A width-constrained text annotation (autoSize=false, i.e. the user dragged the
-// width handle) is re-wrapped by bbb-export-annotations using opentype.js glyph
-// advances, while the live client wraps via browser text layout. The two disagree
-// by a few px per line, so at certain width/content combinations the export gains
-// an extra line and spills into the annotation placed below it.
-//
-// The (synthetic) text and target width below sit in a measured divergence band
-// (w=648..658, font "draw", size m, on v4.0.x-develop as of 2026-09-01) where the
-// export renders one line more than the browser did. With the second annotation
-// placed half a line height below the first, the extra exported line makes their
+// The export used to re-wrap text annotations itself, so it could end up with one line more
+// than the client had laid out and spill into the annotation placed below it. With the second
+// annotation placed half a line height below the first, an extra exported line makes their
 // PDF word boxes intersect, while the live shapes remain disjoint.
 const WRAPPING_TEXT =
   'a) - mehrere Beispielwörter ergeben zusammen eine lange Übungszeile\n' +
@@ -25,8 +18,8 @@ const WRAPPING_TEXT =
   '- übliche Übungswörter mit Umlauten\n' +
   '- Beispieltexte werden mehrfach geprüft';
 const NEIGHBOR_TEXT = 'ZWEITE MARKER Zeile darunter bleibt frei';
-const TARGET_PAGE_WIDTH = 653; // middle of the divergence band
-const LINE_HEIGHT_PAGE = 24 * 1.35; // size m font, tldraw line height
+// the default text of the whiteboard is 20 px Excalifont, line height 1.25
+const LINE_HEIGHT_PAGE = 20 * 1.25;
 
 // Regression coverage for the export measuring text with opentype.js glyph advances
 // (October 2026 report on 3.0.39). Those advances ignore the draw font's kerning and
@@ -34,12 +27,9 @@ const LINE_HEIGHT_PAGE = 24 * 1.35; // size m font, tldraw line height
 // out; the report's export wrapped a trailing period and a short word onto lines of
 // their own, grew the shape by two lines and pushed its last items below the page edge.
 //
-// Lines 1 and 2 of "Abschnitt B" are about 200 characters long on purpose: the browser
-// measures them at 2618 px and 2623 px (size m), the opentype.js export at 2661 px and
-// 2666 px. At the width below the browser keeps both whole with 9 px to spare even when
-// the browser rounds glyph advances to whole pixels (CI runs without
-// --font-render-hinting=none), while the old export wrapped both. The text is synthetic
-// filler, metrically similar to the reported annotation but not copied from it.
+// Lines 1 and 2 of "Abschnitt B" are about 200 characters long on purpose, so the client
+// wraps them. The text is synthetic filler, metrically similar to the reported annotation
+// but not copied from it.
 const LINE_BREAKS_TEXT = [
   'Abschnitt A',
   ' - mehrere Beispielwörter ergeben zusammen eine lange Übungszeile',
@@ -71,12 +61,13 @@ const LINE_BREAKS_TEXT = [
   ' 5. Ergebnisse auswerten',
   ' 6. Entscheiden und Rückmeldung geben',
 ].join('\n');
-const LINE_BREAKS_PAGE_WIDTH = 2632; // unscaled; the browser wraps nothing at this width
-const LINE_BREAKS_SCALE = 0.5; // 2632 x 0.5 = 1316 page units, inside the slide
 const LINE_BREAKS_EXPECTED_LINES = 26; // one line per paragraph, blank ones included
-// blank paragraphs leave no words in the PDF, so only the others produce text rows
-const LINE_BREAKS_EXPECTED_ROWS = LINE_BREAKS_TEXT.split('\n').filter(Boolean).length;
 const LINE_BREAKS_SLIDE = 3; // a blank slide, so only the annotation produces text rows
+
+// The client wraps text itself and stores it wrapped; the export draws the stored lines
+// (docs/whiteboard-excalidraw/DESIGN.md 9.3). The tests check that text the client laid out in
+// several lines, a neighbour half a line below it, and long lines the client wrapped inside a
+// container, all come out of the export with the client's lines and nothing more.
 
 type Box = { x1: number; y1: number; x2: number; y2: number };
 
@@ -98,14 +89,23 @@ export class ExportedAnnotationsOverlap extends Presentation {
     const wbBox = await this.modPage.page.locator(e.whiteboard).boundingBox();
     if (!wbBox) throw new Error('whiteboard boundingBox is null');
 
-    // First annotation: top-left area, then constrained to the divergence width
+    // First annotation: top-left area
     await this.drawTextAnnotation(wbBox.x + wbBox.width * 0.1, wbBox.y + wbBox.height * 0.12, WRAPPING_TEXT);
-    await this.resizeTextToPageWidth('Beispielwörter', TARGET_PAGE_WIDTH);
 
     // Second annotation: half a line height below the first one's live bottom
     const first = await this.getShapeScreenRect('Beispielwörter');
     const zoom = await this.getWhiteboardZoom('Beispielwörter');
-    await this.drawTextAnnotation(first.x1, first.y2 + (LINE_HEIGHT_PAGE / 2) * zoom, NEIGHBOR_TEXT);
+    const neighborY = first.y2 + (LINE_HEIGHT_PAGE / 2) * zoom;
+    // The text tool edits a text clicked that close to it, so the neighbour is typed further
+    // down and dragged into place.
+    await this.drawTextAnnotation(first.x1, first.y2 + 4 * LINE_HEIGHT_PAGE * zoom, NEIGHBOR_TEXT);
+    const typed = await this.getShapeScreenRect('ZWEITE');
+    const grabY = (typed.y1 + typed.y2) / 2;
+    await this.modPage.page.mouse.move(typed.x1 + 20, grabY);
+    await this.modPage.page.mouse.down();
+    await this.modPage.page.mouse.move(typed.x1 + 20, grabY - (typed.y1 - neighborY), { steps: 10 });
+    await this.modPage.page.mouse.up();
+    await this.modPage.page.waitForTimeout(1000);
 
     // sanity: the two shapes must not overlap in the live session
     const liveFirst = await this.getShapeScreenRect('Beispielwörter');
@@ -156,31 +156,43 @@ export class ExportedAnnotationsOverlap extends Presentation {
     const wbBox = await this.modPage.page.locator(e.whiteboard).boundingBox();
     if (!wbBox) throw new Error('whiteboard boundingBox is null');
 
-    await this.drawTextAnnotation(wbBox.x + wbBox.width * 0.02, wbBox.y + wbBox.height * 0.02, LINE_BREAKS_TEXT);
-    await this.setTextShapeWidthAndScale('Beispielzeilen', LINE_BREAKS_PAGE_WIDTH, LINE_BREAKS_SCALE);
+    await this.containerLineBreaks(testInfo, wbBox);
+  }
 
-    // the typed text must round-trip unchanged, otherwise the width tuning below is void
-    const stored = await this.modPage.page.evaluate((n) => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { editor } = window as { editor?: any };
-      const shape = editor
-        .getCurrentPageShapes()
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        .find((s: any) => s.type === 'text' && (s.props?.text || '').includes(n));
-      return { text: shape?.props?.text, props: { ...shape?.props, text: undefined } };
-    }, 'Beispielzeilen');
-    expect(stored.text, `stored text differs from the typed text; shape props: ${JSON.stringify(stored.props)}`).toBe(
-      LINE_BREAKS_TEXT,
+  // The long lines go into a rectangle as wide as most of the slide: the client wraps them to
+  // its width (the container grows downwards) and stores the wrapped lines.
+  private async containerLineBreaks(
+    testInfo: TestInfo,
+    wbBox: { x: number; y: number; width: number; height: number },
+  ) {
+    await this.modPage.waitAndClick(e.wbRectangleShape);
+    await this.modPage.page.mouse.move(wbBox.x + wbBox.width * 0.03, wbBox.y + wbBox.height * 0.03);
+    await this.modPage.page.mouse.down();
+    await this.modPage.page.mouse.move(wbBox.x + wbBox.width * 0.97, wbBox.y + wbBox.height * 0.1, { steps: 10 });
+    await this.modPage.page.mouse.up();
+    await this.modPage.hasElement(e.wbDrawnShape, 'should draw the container');
+    // Enter on the selected container edits the text it holds
+    await this.modPage.page.keyboard.press('Enter');
+    await this.typeIntoFocusedEditor(LINE_BREAKS_TEXT);
+
+    const live = await this.modPage.page.evaluate(() => {
+      const item = document.querySelector('[data-test="wbElement"][data-element-kind="geo"]');
+      return item?.textContent ?? '';
+    });
+    const liveLines = live.split('\n');
+    expect(liveLines.join(' ').replace(/\s+/g, ' ').trim(), 'the container must hold the typed text').toBe(
+      LINE_BREAKS_TEXT.split('\n').join(' ').replace(/\s+/g, ' ').trim(),
     );
-
-    // the fixture only exercises the divergence if the client keeps the long lines whole
-    const liveLines = await this.getLiveLineCount('Beispielzeilen', LINE_BREAKS_SCALE);
     expect(
-      Math.round(liveLines),
-      `the client must render ${LINE_BREAKS_EXPECTED_LINES} lines at width ${LINE_BREAKS_PAGE_WIDTH},` +
-        ` got ${liveLines.toFixed(2)}: retune the fixture`,
-    ).toBe(LINE_BREAKS_EXPECTED_LINES);
+      liveLines.length,
+      `the client must wrap some of the ${LINE_BREAKS_EXPECTED_LINES} typed lines: retune the fixture`,
+    ).toBeGreaterThan(LINE_BREAKS_EXPECTED_LINES);
+    await this.expectExportedRows(testInfo, liveLines.filter((line) => line.trim()).length);
+  }
 
+  // The rows of the exported annotation: the client's non-blank lines, no punctuation of its
+  // own, and the last typed word on the last row.
+  private async expectExportedRows(testInfo: TestInfo, expectedRows: number) {
     const pdfPath = await this.downloadCurrentStateExport(testInfo, 'annotated-export-line-breaks.pdf');
 
     // group the page's words into text rows; every row between the annotation's first and
@@ -216,9 +228,9 @@ export class ExportedAnnotationsOverlap extends Presentation {
     ).toBe(0);
     expect(
       annotationRows.length,
-      `the export must have the client's ${LINE_BREAKS_EXPECTED_ROWS} text rows, got ${annotationRows.length}:
+      `the export must have the client's ${expectedRows} text rows, got ${annotationRows.length}:
 ${describe(annotationRows)}`,
-    ).toBe(LINE_BREAKS_EXPECTED_ROWS);
+    ).toBe(expectedRows);
     expect(
       annotationRows[annotationRows.length - 1].some(
         (w) => ExportedAnnotationsOverlap.lettersOnly(w.t) === 'Rückmeldung',
@@ -245,43 +257,6 @@ ${describe(annotationRows)}`,
     const pdfPath = testInfo.outputPath(fileName);
     await download.saveAs(pdfPath);
     return pdfPath;
-  }
-
-  // width in page units with the shape scaled down, as a user does with the corner handles
-  private async setTextShapeWidthAndScale(needle: string, targetPageW: number, scale: number) {
-    const props = await this.modPage.page.evaluate(
-      ([n, w, sc]) => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const { editor } = window as { editor?: any };
-        if (!editor) throw new Error('window.editor is not exposed by the whiteboard');
-        const shape = editor
-          .getCurrentPageShapes()
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          .find((s: any) => s.type === 'text' && (s.props?.text || '').includes(n));
-        if (!shape) throw new Error(`text shape containing "${n}" not found`);
-        editor.updateShape({ id: shape.id, type: 'text', props: { w, autoSize: false, scale: sc } });
-        const updated = editor.getShape(shape.id).props;
-        return { w: updated.w, scale: updated.scale };
-      },
-      [needle, targetPageW, scale] as const,
-    );
-    expect(props.w, `text shape width must be set to ${targetPageW}`).toBe(targetPageW);
-    expect(props.scale, `text shape scale must be set to ${scale}`).toBe(scale);
-    await this.modPage.page.waitForTimeout(1000);
-  }
-
-  private async getLiveLineCount(needle: string, scale: number): Promise<number> {
-    const height = await this.modPage.page.evaluate((n) => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const { editor } = window as { editor?: any };
-      const shape = editor
-        .getCurrentPageShapes()
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        .find((s: any) => s.type === 'text' && (s.props?.text || '').includes(n));
-      if (!shape) throw new Error(`text shape containing "${n}" not found`);
-      return editor.getShapePageBounds(shape.id).h;
-    }, needle);
-    return height / (LINE_HEIGHT_PAGE * scale);
   }
 
   private static lettersOnly(word: string): string {
@@ -316,11 +291,15 @@ ${describe(annotationRows)}`,
   private async drawTextAnnotation(screenX: number, screenY: number, text: string) {
     await this.modPage.waitAndClick(e.wbTextShape);
     await this.modPage.page.mouse.click(screenX, screenY);
+    await this.typeIntoFocusedEditor(text);
+  }
+
+  private async typeIntoFocusedEditor(text: string) {
     // typing before the shape editor takes focus sends keystrokes to canvas hotkeys
     await this.modPage.page.waitForFunction(
       () => {
         const a = document.activeElement as HTMLElement | null;
-        return !!a && (a.isContentEditable || a.tagName === 'TEXTAREA') && !!a.closest('.tl-shape, .tl-container');
+        return !!a && (a.isContentEditable || a.tagName === 'TEXTAREA') && !!a.closest('.excalidraw');
       },
       { timeout: ELEMENT_WAIT_LONGER_TIME },
     );
@@ -333,21 +312,25 @@ ${describe(annotationRows)}`,
     await this.modPage.page.waitForTimeout(300);
   }
 
-  // tldraw stores shape width in page units on the element's inline style, while
-  // getBoundingClientRect is in screen px - the ratio is the current zoom.
+  // The element mirror of the whiteboard stores the element width in page units on its inline
+  // style, while getBoundingClientRect is in screen px - the ratio is the current zoom.
   private async getShapeInfo(needle: string) {
-    return this.modPage.page.evaluate((n) => {
-      const el = Array.from(document.querySelectorAll('.tl-shape')).find((s) => (s.textContent || '').includes(n)) as
-        | HTMLElement
-        | undefined;
-      if (!el) return null;
-      const r = el.getBoundingClientRect();
-      return {
-        pageW: parseFloat(el.style.width),
-        rect: { x1: r.x, y1: r.y, x2: r.x + r.width, y2: r.y + r.height },
-        screenW: r.width,
-      };
-    }, needle);
+    const selector = '[data-test="wbElement"]';
+    return this.modPage.page.evaluate(
+      ([n, sel]) => {
+        const el = Array.from(document.querySelectorAll(sel)).find((s) => (s.textContent || '').includes(n)) as
+          | HTMLElement
+          | undefined;
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return {
+          pageW: parseFloat(el.style.width),
+          rect: { x1: r.x, y1: r.y, x2: r.x + r.width, y2: r.y + r.height },
+          screenW: r.width,
+        };
+      },
+      [needle, selector] as const,
+    );
   }
 
   private async getShapeScreenRect(needle: string): Promise<Box> {
@@ -360,30 +343,6 @@ ${describe(annotationRows)}`,
     const info = await this.getShapeInfo(needle);
     if (!info || !info.pageW) throw new Error('cannot determine zoom');
     return info.screenW / info.pageW;
-  }
-
-  // constrain the shape to an exact page-unit width (autoSize=false), as if the user
-  // had dragged the width handle there. Uses the tldraw editor instance that
-  // @bigbluebutton/editor exposes on window - the same code path a pointer drag takes.
-  private async resizeTextToPageWidth(needle: string, targetPageW: number) {
-    const finalW = await this.modPage.page.evaluate(
-      ([n, w]) => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const { editor } = window as { editor?: any };
-        if (!editor) throw new Error('window.editor is not exposed by the whiteboard');
-        const shape = editor
-          .getCurrentPageShapes()
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          .find((s: any) => s.type === 'text' && (s.props?.text || '').includes(n));
-        if (!shape) throw new Error(`text shape containing "${n}" not found`);
-        editor.updateShape({ id: shape.id, type: 'text', props: { w, autoSize: false } });
-        return editor.getShape(shape.id).props.w;
-      },
-      [needle, targetPageW] as const,
-    );
-    expect(finalW, `text shape width must be set to ${targetPageW}`).toBe(targetPageW);
-    // give the client a moment to persist the shape update before exporting
-    await this.modPage.page.waitForTimeout(1000);
   }
 
   private static pdfWords(pdfPath: string) {

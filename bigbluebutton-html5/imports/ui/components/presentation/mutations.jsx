@@ -73,24 +73,6 @@ export const PRESENTATION_REMOVE = gql`
   }
 `;
 
-export const PRES_ANNOTATION_DELETE = gql`
-  mutation PresAnnotationDelete($pageId: String!, $annotationsIds: [String]!) {
-    presAnnotationDelete(
-      pageId: $pageId,
-      annotationsIds: $annotationsIds,
-    )
-  }
-`;
-
-export const PRES_ANNOTATION_SUBMIT = gql`
-  mutation PresAnnotationSubmit($pageId: String!, $annotations: json!) {
-    presAnnotationSubmit(
-      pageId: $pageId,
-      annotations: $annotations,
-    )
-  }
-`;
-
 export const PRESENTATION_PUBLISH_CURSOR = gql`
   mutation PresentationPublishCursor($whiteboardId: String!, $xPercent: Float!, $yPercent: Float!) {
     presentationPublishCursor(
@@ -130,8 +112,6 @@ export default {
   PRESENTATION_EXPORT,
   PRESENTATION_SET_CURRENT,
   PRESENTATION_REMOVE,
-  PRES_ANNOTATION_DELETE,
-  PRES_ANNOTATION_SUBMIT,
   PRESENTATION_PUBLISH_CURSOR,
   PRESENTATION_SET_PAGE_INFINITE_WHITEBOARD,
   PRESENTATION_SET_FIT_TO_WIDTH,

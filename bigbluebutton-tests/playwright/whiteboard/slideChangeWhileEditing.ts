@@ -8,10 +8,11 @@ export class SlideChangeWhileEditing extends MultiUsers {
   // Regression test for issue 25332.
   // A viewer editing a whiteboard text shape used to crash the client with
   // "Expected an editing shape!" when the presenter changed the slide while the
-  // viewer was still mid-edit: the slide-change effect mutated the tldraw store
-  // (removing the shape being edited) without first taking the editor out of the
-  // select.editing_shape state, so the viewer's next pointer-down hit tldraw's
-  // editing-shape assertion and tripped the error boundary.
+  // viewer was still mid-edit: the slide-change effect of the former whiteboard
+  // mutated its store (removing the shape being edited) without first taking the
+  // editor out of its editing state, so the viewer's next pointer-down hit an
+  // editing-shape assertion and tripped the error boundary. Kept as a guard: the
+  // whiteboard must survive a slide change during a text edit.
   async crashOnSlideChangeWhileEditing() {
     // The viewer is the page that crashed, so watch it for uncaught errors.
     const viewerPageErrors: string[] = [];
@@ -30,9 +31,9 @@ export class SlideChangeWhileEditing extends MultiUsers {
     // Presenter grants multi-user whiteboard so the viewer can draw.
     await this.modPage.waitAndClick(e.multiUsersWhiteboardOn);
 
-    // Viewer enters select.editing_shape: pick the text tool, click the canvas and
+    // Viewer starts editing a text: pick the text tool, click the canvas and
     // type some text. Do NOT click away or press Escape/Enter - that would commit
-    // the edit and leave editing_shape, defeating the precondition.
+    // the edit and leave the editing state, defeating the precondition.
     await this.userPage.waitAndClick(e.wbTextShape);
     const wbBox = await this.userPage.page.locator(e.whiteboard).boundingBox();
     if (!wbBox) throw new Error('whiteboard boundingBox is null');
@@ -43,14 +44,14 @@ export class SlideChangeWhileEditing extends MultiUsers {
     await this.userPage.page.keyboard.type('Hello');
 
     // Deterministic precondition: the text shape exists (wbTextTrue) AND the editor
-    // is actively editing it (tldraw only renders the editing textarea while
-    // isEditing is true). Asserting both avoids racing the slide change against an
-    // edit that has not actually entered editing_shape yet.
+    // is actively editing it (the whiteboard only renders the editing textarea while
+    // a text is being edited). Asserting both avoids racing the slide change against an
+    // edit that has not actually started yet.
     await this.userPage.hasElement(e.wbTextTrue, 'viewer should have a text shape with content');
     await this.userPage.hasElement(e.wbEditingTextArea, 'viewer should be actively editing the text shape');
 
     // The race: presenter advances the slide while the viewer is mid-edit. Give the
-    // slide-change effect time to run on the viewer (it mutates the tldraw store).
+    // slide-change effect time to run on the viewer (it replaces the scene).
     await this.modPage.waitAndClick(e.nextSlide);
     await this.userPage.page.waitForTimeout(2500);
 

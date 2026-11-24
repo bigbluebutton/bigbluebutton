@@ -83,6 +83,8 @@ class ExportAnnotationsActor(
     ev.setPages(msg.body.exportJob.pages)
     ev.setParentMeetingId(msg.body.exportJob.parentMeetingId)
     ev.setPresentationUploadToken(msg.body.exportJob.presUploadToken)
+    ev.setEngine(msg.body.exportJob.engine)
+    ev.setBoardMeetingId(msg.body.exportJob.boardMeetingId)
 
     storePresentationAnnotations(msg.header.meetingId, ev.toMap.asJava, "ExportJob")
   }

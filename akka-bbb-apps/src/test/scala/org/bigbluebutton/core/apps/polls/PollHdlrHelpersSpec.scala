@@ -10,8 +10,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 //
 // NOTE: extends AnyFlatSpec directly rather than the shared UnitSpec, which
 // currently does not compile against the resolved ScalaTest 3.2.x (UnitSpec
-// still imports the pre-3.2 org.scalatest.FlatSpec / Matchers packages). Same
-// choice WhiteboardModelSpec made.
+// still imports the pre-3.2 org.scalatest.FlatSpec / Matchers packages).
 class PollHdlrHelpersSpec extends AnyFlatSpec {
 
   import PollHdlrHelpers.selectValidAnswerIds

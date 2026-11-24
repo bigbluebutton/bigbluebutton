@@ -7,6 +7,7 @@ import org.bigbluebutton.core.apps.groupchats.GroupChatHdlrs
 import org.bigbluebutton.core.apps.presentationpod._
 import org.bigbluebutton.core.apps.users._
 import org.bigbluebutton.core.apps.whiteboard.ClientToServerLatencyTracerMsgHdlr
+import org.bigbluebutton.core.apps.whiteboard.WhiteboardAccessSnapshotReqMsgHdlr
 import org.bigbluebutton.core.domain._
 import org.bigbluebutton.core.util.TimeUtil
 import org.bigbluebutton.common2.domain.{ DefaultProps, LockSettingsProps }
@@ -104,6 +105,7 @@ class MeetingActor(
   with DestroyMeetingSysCmdMsgHdlr
   with ChangeLockSettingsInMeetingCmdMsgHdlr
   with ClientToServerLatencyTracerMsgHdlr
+  with WhiteboardAccessSnapshotReqMsgHdlr
   with UserActivitySignCmdMsgHdlr {
 
   object CheckVoiceRecordingInternalMsg
@@ -460,6 +462,10 @@ class MeetingActor(
   private def handleBbbCommonEnvCoreMsg(msg: BbbCommonEnvCoreMsg): Unit = {
     msg.core match {
       case m: ClientToServerLatencyTracerMsg => handleClientToServerLatencyTracerMsg(m)
+      case m: WhiteboardAccessSnapshotReqMsg => handleWhiteboardAccessSnapshotReqMsg(m)
+      case m: WhiteboardElementsCommittedEvtMsg =>
+        liveMeeting.excalidrawBoard.applyCommit(m.body.pageId, m.body.elements)
+        outGW.recordOnly(msg)
       case m: CheckRunningAndRecordingVoiceConfEvtMsg => handleCheckRunningAndRecordingVoiceConfEvtMsg(m)
       case _ => handleMessageThatAffectsInactivity(msg)
     }
@@ -535,13 +541,6 @@ class MeetingActor(
       case m: SendCursorPositionPubMsg =>
         wbApp.handle(m, liveMeeting, msgBus)
         updateUserLastActivity(m.header.userId)
-      case m: DeleteWhiteboardAnnotationsPubMsg =>
-        wbApp.handle(m, state, liveMeeting, msgBus) // passing state but not modifying it
-        updateUserLastActivity(m.header.userId)
-      case m: SendWhiteboardAnnotationsPubMsg =>
-        wbApp.handle(m, state, liveMeeting, msgBus) // passing state but not modifying it
-        updateUserLastActivity(m.header.userId)
-      case m: GetWhiteboardAnnotationsReqMsg => wbApp.handle(m, liveMeeting, msgBus)
 
       // Poll
       case m: StartPollReqMsg =>

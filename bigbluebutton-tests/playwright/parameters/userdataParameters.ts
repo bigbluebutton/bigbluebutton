@@ -103,12 +103,21 @@ export class UserdataParameters extends MultiUsers {
   }
 
   async preferDarkTheme() {
-    // DarkReader adds its style elements while the dark theme is on (see options/systemTheme.ts)
+    // The native dark theme stamps data-theme="dark" on <html>, and its sheet (theme-dark.css) sets
+    // color-scheme: dark only under that attribute (see options/systemTheme.ts)
     await expect
-      .poll(() => this.modPage.page.evaluate(() => document.querySelectorAll('style.darkreader').length > 0), {
-        message: 'should apply the dark theme on load',
-        timeout: ELEMENT_WAIT_LONGER_TIME,
-      })
+      .poll(
+        () =>
+          this.modPage.page.evaluate(
+            () =>
+              document.documentElement.getAttribute('data-theme') === 'dark' &&
+              getComputedStyle(document.documentElement).colorScheme === 'dark',
+          ),
+        {
+          message: 'should apply the dark theme on load',
+          timeout: ELEMENT_WAIT_LONGER_TIME,
+        },
+      )
       .toBe(true);
     await openSettings(this.modPage);
     await this.modPage.hasElementChecked(e.darkModeToggleBtn, 'should show the dark mode setting turned on');

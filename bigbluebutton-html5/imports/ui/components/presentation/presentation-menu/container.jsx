@@ -6,10 +6,6 @@ import { layoutSelect, layoutDispatch } from '/imports/ui/components/layout/cont
 import { useIsSnapshotOfCurrentSlideEnabled } from '/imports/ui/services/features';
 import { PluginsContext } from '/imports/ui/components/components-data/plugin-context/context';
 import useMeeting from '/imports/ui/core/hooks/useMeeting';
-
-import {
-  persistShape,
-} from '/imports/ui/components/whiteboard/service';
 import { getSettingsSingletonInstance } from '/imports/ui/services/settings';
 
 const PresentationMenuContainer = (props) => {
@@ -53,7 +49,6 @@ const PresentationMenuContainer = (props) => {
         handleToggleFullscreen,
         isIphone,
         allowSnapshotOfCurrentSlide,
-        persistShape,
       }}
     />
   );

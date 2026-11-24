@@ -1,6 +1,5 @@
 const HtmlWebpackPlugin = require('html-webpack-plugin');
 const MiniCssExtractPlugin = require('mini-css-extract-plugin');
-const fs = require('fs');
 const path = require('path');
 const webpack = require('webpack');
 const CopyPlugin = require('copy-webpack-plugin');
@@ -29,33 +28,18 @@ const config = {
     filename: isSafariTarget
       ? 'bundle.safari.js'
       : bundleFilename,
+    // Async chunks (the Excalidraw whiteboard) get their own content-hashed names. The Safari
+    // 14-15 build is one file (LimitChunkCountPlugin below), so it has no chunks to name.
+    chunkFilename: isSafariTarget ? undefined : 'chunks/[id].[contenthash].chunk.js',
     path: path.resolve(__dirname, 'dist'),
     publicPath: '',
   },
   cache: {
     type: 'filesystem',
     allowCollectingMemory: true,
-    // Only active during local yalc-based tldraw development. When the file exists,
-    // webpack discards its cache on each rebuild so stale ENOENT errors can't persist.
-    // Absent in production / CI (package comes from npm), so no effect there.
-    ...(fs.existsSync(path.join(__dirname, '.tldraw-build-id')) && {
-      buildDependencies: {
-        tldraw: [path.join(__dirname, '.tldraw-build-id')],
-      },
-    }),
-  },
-  snapshot: {
-    // Exclude tldraw from version-based managed-path caching so webpack uses
-    // content hashing instead. Without this, webpack treats the package as
-    // unchanged because yalc never bumps the version (2.0.0-alpha.33 forever).
-    managedPaths: [/^(.+?[\\/]node_modules[\\/])(?!@bigbluebutton[\\/]tldraw[\\/])/],
   },
   watchOptions: {
-    // Ignore .yalc/ so that yalc remove+add operations don't trigger webpack
-    // rebuilds mid-flight (which would ENOENT on partially-deleted files and
-    // cache that failure). Only our explicit triggerWebpackRebuild touch
-    // (component.jsx) should start a tldraw rebuild.
-    ignored: /node_modules|\.yalc/,
+    ignored: /node_modules/,
   },
   devtool: 'source-map',
   plugins: [
@@ -92,6 +76,8 @@ const config = {
       patterns: [
         { from: 'public', to: '.' },
         { from: 'private', to: 'private' },
+        // Excalidraw's fonts, loaded by relative path (excalidraw-whiteboard/fonts.ts).
+        { from: 'node_modules/@excalidraw/excalidraw/dist/prod/fonts', to: 'excalidraw/fonts' },
       ],
     }),
     new webpack.DefinePlugin({
@@ -142,6 +128,12 @@ const config = {
         },
       },
       {
+        // Excalidraw 0.18 ships strict ESM that imports 'roughjs/bin/rough' without an extension.
+        test: /\.m?js$/,
+        include: /node_modules[\\/]@excalidraw[\\/]/,
+        resolve: { fullySpecified: false },
+      },
+      {
         test: /\.(js|jsx|ts|tsx)$/,
         resolve: {
           fullySpecified: false,
@@ -187,6 +179,13 @@ const config = {
     ],
   },
 };
+
+// Diagnostic variant only (REACT_PROFILING=1): React's profiling build, so <Profiler onRender>
+// reports in production (excalidraw-whiteboard/ReactProfiling.tsx). react-dom/client requires
+// 'react-dom', so the exact-match alias covers createRoot too. Unset, the config is unchanged.
+if (process.env.REACT_PROFILING === '1') {
+  config.resolve.alias['react-dom$'] = 'react-dom/profiling';
+}
 
 if (env === prodEnv) {
   config.plugins.push(new CompressionPlugin());

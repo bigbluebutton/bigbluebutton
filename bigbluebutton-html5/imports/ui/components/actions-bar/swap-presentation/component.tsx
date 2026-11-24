@@ -6,7 +6,7 @@ import useDeduplicatedSubscription from '/imports/ui/core/hooks/useDeduplicatedS
 import {
   CURRENT_PRESENTATION_PAGE_SUBSCRIPTION,
   CurrentPresentationPageSubscriptionResponse,
-} from '/imports/ui/components/whiteboard/queries';
+} from '/imports/ui/components/presentation/queries';
 import useCurrentUser from '/imports/ui/core/hooks/useCurrentUser';
 import { listItemBgHover } from '/imports/ui/stylesheets/styled-components/palette';
 import deviceInfo from '/imports/utils/deviceInfo';

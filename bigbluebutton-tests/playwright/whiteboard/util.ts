@@ -5,51 +5,33 @@ import { elements as e } from '../core/elements';
 import { Page } from '../core/page';
 import { prepareForScreenshot, screenshotMask } from '../core/screenshots';
 
-export type TldrawCamera = { pageId: string; x: number; y: number; z: number };
+export type WhiteboardCamera = { pageId: string; x: number; y: number; z: number };
 
-export type TldrawEditor = {
-  getCurrentToolId: () => string;
-  getInstanceState: () => { stylesForNextShape: Record<string, unknown> };
-  getCurrentPageShapes: () => { type: string; props: { geo?: string } }[];
+// What the tests read from or do to the whiteboard (DESIGN.md 10.3): the handle the whiteboard puts
+// on #whiteboard-element as `bbbWhiteboardEditor` (excalidraw-whiteboard/domain/useEngineHandle.ts).
+export type WhiteboardEditor = {
   getCamera: () => { x: number; y: number; z: number };
   getCurrentPageId: () => string;
-  getViewportScreenBounds: () => { w: number; h: number };
+  getViewportScreenBounds: () => { x: number; y: number; w: number; h: number };
   setCamera: (camera: { x: number; y: number; z: number }, options?: { immediate?: boolean }) => void;
 };
 
-export async function getTldrawEditor(page: PlaywrightPage): Promise<JSHandle<TldrawEditor>> {
+export async function getWhiteboardEditor(page: PlaywrightPage): Promise<JSHandle<WhiteboardEditor>> {
   const editor = await page.evaluateHandle(() => {
     const whiteboard = document.getElementById('whiteboard-element');
     if (!whiteboard) return null;
-    const fiberKey = Object.keys(whiteboard as unknown as Record<string, unknown>).find((key) =>
-      key.startsWith('__reactFiber'),
-    );
-    if (!fiberKey) return null;
-
-    type Hook = { memoizedState: unknown; next: Hook | null };
-    type Fiber = { memoizedState: Hook | null; return: Fiber | null };
-    let fiber = (whiteboard as unknown as Record<string, unknown>)[fiberKey] as Fiber | null;
-    while (fiber) {
-      let hook = fiber.memoizedState;
-      while (hook) {
-        const state = hook.memoizedState as { current?: TldrawEditor } | null;
-        if (state?.current && typeof state.current.setCamera === 'function') return state.current;
-        hook = hook.next;
-      }
-      fiber = fiber.return;
-    }
-    return null;
+    return (whiteboard as unknown as { bbbWhiteboardEditor?: WhiteboardEditor }).bbbWhiteboardEditor ?? null;
   });
   const isNull = await editor.evaluate((value) => value === null);
   if (isNull) {
     await editor.dispose();
-    throw new Error('tldraw editor not found in React fiber tree');
+    throw new Error('whiteboard editor not found');
   }
-  return editor as JSHandle<TldrawEditor>;
+  return editor as JSHandle<WhiteboardEditor>;
 }
 
-export async function getTldrawCamera(page: PlaywrightPage): Promise<TldrawCamera | null> {
-  const editor = await getTldrawEditor(page);
+export async function getWhiteboardCamera(page: PlaywrightPage): Promise<WhiteboardCamera | null> {
+  const editor = await getWhiteboardEditor(page);
   try {
     return await editor.evaluate((value) => ({
       pageId: value.getCurrentPageId(),
@@ -88,6 +70,9 @@ export async function viewerDrawsTwoStrokesAndErasesOne(modPage: Page, userPage:
 }
 
 export async function openClearAnnotations(testPage: Page) {
+  // The whiteboard options button sits at the top right of the slide, under the
+  // toast container: the multi-user toasts would intercept the click.
+  await testPage.closeAllToastNotifications();
   await testPage.waitAndClick(e.whiteboardOptionsButton);
   await testPage.waitAndClick(e.clearAnnotations);
   await testPage.hasElement(e.simpleModal, 'should display the clear annotations confirmation modal');

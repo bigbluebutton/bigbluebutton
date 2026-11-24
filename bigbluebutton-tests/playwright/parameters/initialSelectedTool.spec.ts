@@ -4,81 +4,56 @@ import { elements as e } from '../core/elements';
 import { Page } from '../core/page';
 import { test } from '../core/setup/fixtures';
 import { MultiUsers } from '../user/multiusers';
-import { dragAcrossWhiteboard, getTldrawEditor } from '../whiteboard/util';
+import { dragAcrossWhiteboard } from '../whiteboard/util';
 
-const tools = ['select', 'hand', 'draw', 'eraser', 'arrow', 'text', 'note', 'line', 'frame', 'highlight'];
-const shapes = [
-  'rectangle',
-  'ellipse',
-  'diamond',
-  'triangle',
-  'trapezoid',
-  'rhombus',
-  'hexagon',
-  'cloud',
-  'star',
-  'oval',
-  'x-box',
-  'check-box',
-  'arrow-left',
-  'arrow-up',
-  'arrow-down',
-  'arrow-right',
-];
+// The tools of the whiteboard toolbar (button data-test="wbTool-<id>"); the shapes draw a geo element.
+const tools = ['select', 'hand', 'draw', 'highlight', 'eraser', 'arrow', 'text', 'note', 'line', 'frame', 'laser'];
+const shapes = ['rectangle', 'ellipse', 'diamond', 'triangle'];
+// Not a tool of the whiteboard: an action of the toolbar settings lists, a shape the whiteboard does
+// not have, or no tool name at all. The whiteboard then starts on the selection tool.
 const invalidTools = [
   'more',
   'actions',
   'delete-selected-items',
   'unknown-tool',
-  '',
+  'cloud',
   'false',
   'null',
   '42',
   '[]',
   '{}',
 ];
+// What the whiteboard picks when the initial tool is not usable (tool-state.ts fallbackTool).
+const FALLBACK_TOOL = 'select';
 
+const autoJoinAudioOff = 'userdata-bbb_auto_join_audio=false';
 const joinParameter = (tool: string) =>
   new URLSearchParams({
     'userdata-bbb_initial_selected_tool': tool,
     'userdata-bbb_auto_join_audio': 'false',
   }).toString();
+const initialSelectedToolSetting = (initialSelectedTool: string) => ({
+  public: { excalidrawWhiteboard: { toolbar: { initialSelectedTool } } },
+});
 
+const pressedTool = '[data-test^="wbTool-"][aria-pressed="true"]';
+
+// `noop`: no tool is selected (no write access, or no drawing tool allowed).
 async function expectTool(page: PlaywrightPage, tool: string) {
-  await expect(page.locator('.tl-canvas')).toBeVisible();
-  const editor = await getTldrawEditor(page);
-  try {
-    await expect
-      .poll(() =>
-        editor.evaluate((value) => ({
-          tool: value.getCurrentToolId(),
-          geo: value.getInstanceState().stylesForNextShape['tldraw:geo'],
-        })),
-      )
-      .toMatchObject(shapes.includes(tool) ? { tool: 'geo', geo: tool } : { tool });
-  } finally {
-    await editor.dispose();
+  await expect(page.locator(e.whiteboard)).toBeVisible();
+  if (tool === 'noop') {
+    await expect(page.locator(pressedTool)).toHaveCount(0);
+  } else {
+    await expect(page.locator(pressedTool)).toHaveCount(1);
+    await expect(page.locator(pressedTool)).toHaveAttribute('data-test', `wbTool-${tool}`);
   }
   await expect(page.getByText("Something's gone wrong.", { exact: true })).toBeHidden();
 }
 
-async function expectDrawnShape(testPage: Page, geo: string) {
+async function expectDrawnShape(testPage: Page) {
+  const before = await testPage.page.locator(e.wbDrawnShape).count();
   await dragAcrossWhiteboard(testPage, 0.3, 0.6);
-  const editor = await getTldrawEditor(testPage.page);
-  try {
-    await expect
-      .poll(() =>
-        editor.evaluate((value) =>
-          value
-            .getCurrentPageShapes()
-            .filter((shape) => shape.type === 'geo')
-            .map((shape) => shape.props.geo),
-        ),
-      )
-      .toContain(geo);
-  } finally {
-    await editor.dispose();
-  }
+  await expect.poll(() => testPage.page.locator(e.wbDrawnShape).count()).toBeGreaterThan(before);
 }
 
 // Keep representative cases in CI; run the remaining variants with @nightly or the full file.
@@ -93,7 +68,7 @@ test.describe.parallel('Initial selected whiteboard tool', () => {
         const presenter = new Page(browser, page, testInfo);
         await presenter.init(true, { shouldCloseAudioModal: false, joinParameter: joinParameter(tool) });
         await expectTool(page, tool);
-        if (shapes.includes(tool)) await expectDrawnShape(presenter, tool);
+        if (shapes.includes(tool)) await expectDrawnShape(presenter);
         expect(errors).toEqual([]);
       },
     );
@@ -101,81 +76,40 @@ test.describe.parallel('Initial selected whiteboard tool', () => {
 
   for (const tool of invalidTools) {
     test(
-      `falls back to draw for ${JSON.stringify(tool)}`,
+      `falls back to ${FALLBACK_TOOL} for ${JSON.stringify(tool)}`,
       { tag: ['more', 'null'].includes(tool) ? '@ci' : '@nightly' },
       async ({ browser, page }, testInfo) => {
         const presenter = new Page(browser, page, testInfo);
         await presenter.init(true, { shouldCloseAudioModal: false, joinParameter: joinParameter(tool) });
-        await expectTool(page, 'draw');
+        await expectTool(page, FALLBACK_TOOL);
       },
     );
   }
 
-  test('uses a configured shape as the default', { tag: '@nightly' }, async ({ browser, page }, testInfo) => {
+  test('uses the configured initial tool by default', { tag: '@nightly' }, async ({ browser, page }, testInfo) => {
     const presenter = new Page(browser, page, testInfo);
     await presenter.init(true, {
       shouldCloseAudioModal: false,
-      joinParameter: joinParameter('more'),
-      clientSettingsOverrides: { public: { whiteboard: { toolbar: { initialSelectedTool: 'ellipse' } } } },
+      joinParameter: autoJoinAudioOff,
+      clientSettingsOverrides: initialSelectedToolSetting('ellipse'),
     });
     await expectTool(page, 'ellipse');
-    await expectDrawnShape(presenter, 'ellipse');
+    await expectDrawnShape(presenter);
   });
 
   test(
-    'uses draw if the configured default is also invalid',
+    `uses ${FALLBACK_TOOL} if the configured initial tool is invalid`,
     { tag: '@nightly' },
     async ({ browser, page }, testInfo) => {
       const presenter = new Page(browser, page, testInfo);
       await presenter.init(true, {
         shouldCloseAudioModal: false,
-        joinParameter: joinParameter('unknown-tool'),
-        clientSettingsOverrides: { public: { whiteboard: { toolbar: { initialSelectedTool: 'actions' } } } },
+        joinParameter: autoJoinAudioOff,
+        clientSettingsOverrides: initialSelectedToolSetting('actions'),
       });
-      await expectTool(page, 'draw');
+      await expectTool(page, FALLBACK_TOOL);
     },
   );
-
-  test(
-    'restores a saved shape on reload before the initial tool',
-    { tag: '@ci' },
-    async ({ browser, page }, testInfo) => {
-      const presenter = new Page(browser, page, testInfo);
-      await presenter.init(true, { shouldCloseAudioModal: false, joinParameter: joinParameter('rectangle') });
-      await expectTool(page, 'rectangle');
-      await page.getByTestId('tools.ellipse').click();
-      await expectTool(page, 'ellipse');
-      await expect
-        .poll(() =>
-          page.evaluate(
-            () => JSON.parse(sessionStorage.getItem('BBB_whiteboardToolbarSavedState') || '{}').selectedTool,
-          ),
-        )
-        .toBe('ellipse');
-      await page.reload();
-      await expectTool(page, 'ellipse');
-      await expectDrawnShape(presenter, 'ellipse');
-    },
-  );
-
-  for (const savedTool of ['more', 'rectangle']) {
-    test(
-      `ignores an invalid or unavailable saved tool (${savedTool})`,
-      { tag: '@nightly' },
-      async ({ browser, page }, testInfo) => {
-        await page.addInitScript((selectedTool) => {
-          sessionStorage.setItem('BBB_whiteboardToolbarSavedState', JSON.stringify({ selectedTool }));
-        }, savedTool);
-        const presenter = new Page(browser, page, testInfo);
-        await presenter.init(true, {
-          shouldCloseAudioModal: false,
-          joinParameter: `${joinParameter('unknown-tool')}&userdata-bbb_presenter_tools=%5B%22ellipse%22%5D`,
-        });
-        await expectTool(page, 'ellipse');
-        await expectDrawnShape(presenter, 'ellipse');
-      },
-    );
-  }
 
   for (const [allowedTools, expected] of [
     [['arrow'], 'arrow'],
@@ -199,7 +133,7 @@ test.describe.parallel('Initial selected whiteboard tool', () => {
 
   for (const [tool, extra, expected] of [
     ['rectangle', '', 'rectangle'],
-    ['unknown-tool', '', 'draw'],
+    ['unknown-tool', '', FALLBACK_TOOL],
     ['rectangle', '&userdata-bbb_multi_user_tools=%5B%22ellipse%22%5D', 'ellipse'],
     ['rectangle', '&userdata-bbb_multi_user_pen_only=true', 'draw'],
   ]) {
@@ -221,7 +155,7 @@ test.describe.parallel('Initial selected whiteboard tool', () => {
           await users.userPage.page.reload();
           await expectTool(users.userPage.page, 'rectangle');
         }
-        if (shapes.includes(expected)) await expectDrawnShape(users.userPage, expected);
+        if (shapes.includes(expected)) await expectDrawnShape(users.userPage);
         await users.modPage.waitAndClick(e.multiUsersWhiteboardOff);
         await expectTool(users.userPage.page, 'noop');
       },

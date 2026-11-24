@@ -1,6 +1,5 @@
-import React, { PureComponent } from 'react';
+import React, { PureComponent, Suspense } from 'react';
 import PropTypes from 'prop-types';
-import WhiteboardContainer from '/imports/ui/components/whiteboard/container';
 import { HUNDRED_PERCENT, MAX_PERCENT, MIN_PERCENT } from '/imports/utils/slideCalcUtils';
 import { SPACE } from '/imports/utils/keys';
 import { defineMessages, injectIntl } from 'react-intl';
@@ -18,6 +17,13 @@ import { debounce } from '/imports/utils/debounce';
 import LocatedErrorBoundary from '/imports/ui/components/common/error-boundary/located-error-boundary/component';
 import FallbackView from '/imports/ui/components/common/fallback-errors/fallback-view/component';
 import TooltipContainer from '/imports/ui/components/common/tooltip/container';
+
+// The Excalidraw whiteboard is downloaded only when the presentation area shows it. Dynamic imports
+// are eager by default (webpack.config.js), so this one asks for its own chunk; the Safari build
+// folds it back into its single file.
+const ExcalidrawWhiteboardContainer = React.lazy(() => import(
+  /* webpackMode: "lazy" */ '/imports/ui/components/excalidraw-whiteboard/container'
+));
 
 const intlMessages = defineMessages({
   presentationLabel: {
@@ -76,22 +82,24 @@ class Presentation extends PureComponent {
       presentationHeight: 0,
       zoom: 100,
       isFullscreen: false,
-      tldrawAPI: null,
+      engineHandle: null,
       isPanning: false,
-      tldrawIsMounting: true,
+      whiteboardIsMounting: true,
       isToolbarVisible: true,
       hadPresentation: false,
       ignorePresentationRestoring: true,
     };
 
-    this.getSvgRef = this.getSvgRef.bind(this);
+    // The Excalidraw whiteboard reports the zoom of a restored page at once (no debounce), so a
+    // toolbar zoom right after a page change starts from the right value.
+    this.zoomChangerNow = this.zoomChanger.bind(this);
     this.zoomChanger = debounce(this.zoomChanger.bind(this), 200);
     this.updateLocalPosition = this.updateLocalPosition.bind(this);
     this.fitToWidthHandler = this.fitToWidthHandler.bind(this);
     this.onFullscreenChange = this.onFullscreenChange.bind(this);
     this.getPresentationSizesAvailable = this.getPresentationSizesAvailable.bind(this);
     this.handleResize = debounce(this.handleResize.bind(this), 200);
-    this.setTldrawAPI = this.setTldrawAPI.bind(this);
+    this.setEngineHandle = this.setEngineHandle.bind(this);
     this.setIsPanning = this.setIsPanning.bind(this);
     this.setIsToolbarVisible = this.setIsToolbarVisible.bind(this);
     this.handlePanShortcut = this.handlePanShortcut.bind(this);
@@ -99,7 +107,7 @@ class Presentation extends PureComponent {
 
     this.onResize = () => setTimeout(this.handleResize.bind(this), 0);
     this.setPresentationRef = this.setPresentationRef.bind(this);
-    this.setTldrawIsMounting = this.setTldrawIsMounting.bind(this);
+    this.setWhiteboardIsMounting = this.setWhiteboardIsMounting.bind(this);
     Session.setItem('componentPresentationWillUnmount', false);
   }
 
@@ -391,14 +399,13 @@ class Presentation extends PureComponent {
     }
   }
 
-  setTldrawAPI(api) {
-    this.setState({
-      tldrawAPI: api,
-    });
+  // Undo, redo, clear and camera reset of the Excalidraw whiteboard (DESIGN.md 4.3)
+  setEngineHandle(engineHandle) {
+    this.setState({ engineHandle });
   }
 
-  setTldrawIsMounting(value) {
-    this.setState({ tldrawIsMounting: value });
+  setWhiteboardIsMounting(value) {
+    this.setState({ whiteboardIsMounting: value });
   }
 
   setIsPanning() {
@@ -415,12 +422,6 @@ class Presentation extends PureComponent {
 
   setPresentationRef(ref) {
     this.refPresentationContainer = ref;
-  }
-
-  // returns a ref to the svg element, which is required by a WhiteboardOverlay
-  // to transform screen coordinates to svg coordinate system
-  getSvgRef() {
-    return this.svggroup;
   }
 
   getPresentationSizesAvailable() {
@@ -565,7 +566,9 @@ class Presentation extends PureComponent {
       hasPoll,
       currentPresentationPage,
     } = this.props;
-    const { zoom, isPanning, tldrawAPI } = this.state;
+    const {
+      zoom, isPanning, engineHandle,
+    } = this.state;
 
     if (!currentSlide) return null;
 
@@ -582,7 +585,7 @@ class Presentation extends PureComponent {
           presentationIsOpen,
           userIsPresenter,
           currentPresentationPage,
-          tldrawAPI,
+          engineHandle,
         }}
         setIsPanning={this.setIsPanning}
         isPanning={isPanning}
@@ -631,12 +634,12 @@ class Presentation extends PureComponent {
       currentSlide,
       currentUser,
     } = this.props;
-    const { tldrawAPI, isToolbarVisible } = this.state;
+    const { engineHandle, isToolbarVisible } = this.state;
 
     return (
       <PresentationMenu
         fullscreenRef={this.refPresentationContainer}
-        tldrawAPI={tldrawAPI}
+        engineHandle={engineHandle}
         elementName={intl.formatMessage(intlMessages.presentationLabel)}
         elementId={fullscreenElementId}
         layoutContextDispatch={layoutContextDispatch}
@@ -645,7 +648,6 @@ class Presentation extends PureComponent {
         amIPresenter={userIsPresenter}
         slideNum={currentSlide?.num}
         currentUser={currentUser}
-        whiteboardId={currentSlide?.id}
       />
     );
   }
@@ -659,30 +661,25 @@ class Presentation extends PureComponent {
       isRTL = false,
       presentationBounds,
       fullscreenContext,
-      currentPresentationId,
       intl,
-      fullscreenElementId,
-      layoutContextDispatch,
       presentationIsOpen,
-      darkTheme,
-      isViewersAnnotationsLocked,
-      fitToWidth,
-      annotationStreamData,
-      initialPageAnnotations,
-      refetchInitialPageAnnotations,
-      restoreOnUpdate,
+      currentPresentationPage,
     } = this.props;
 
     const {
       isFullscreen,
       localPosition,
       zoom,
-      tldrawIsMounting,
+      whiteboardIsMounting,
       isPanning,
-      tldrawAPI,
+      engineHandle,
       isToolbarVisible,
       presentationWidth,
     } = this.state;
+    // Undo/redo and the presentation menu drive the whiteboard through its engine handle
+    // (DESIGN.md 4.3), so they show once the whiteboard has mounted and handed it over.
+    const whiteboardReady = !whiteboardIsMounting && presentationWidth > 0 && currentSlide;
+    const showWhiteboardTools = whiteboardReady && engineHandle;
 
     let viewBoxDimensions;
 
@@ -777,70 +774,46 @@ class Presentation extends PureComponent {
                 <Styled.VisuallyHidden id="currentSlideText">
                   {slideContent}
                 </Styled.VisuallyHidden>
-                {((userIsPresenter || hasWBAccess) && (!tldrawIsMounting && presentationWidth > 0 && currentSlide)) && (
+                {((userIsPresenter || hasWBAccess) && showWhiteboardTools) && (
                 <Styled.ExtraTools {...{ isToolbarVisible }}>
                   <TooltipContainer title={intl?.messages['app.shortcut-help.undo']}>
                     <Styled.Button
                       aria-label={intl?.messages['app.shortcut-help.undo']}
-                      onClick={() => tldrawAPI?.undo()}
-                      className="tlui-undo"
+                      onClick={() => engineHandle?.undo()}
+                      data-test="wbUndoButton"
                     >
-                      <Styled.IconWithMask mask={`${window.meetingClientSettings.public.app.basename}/svgs/tldraw/undo.svg`} />
+                      <Styled.IconWithMask mask={`${window.meetingClientSettings.public.app.basename}/svgs/whiteboard/undo.svg`} />
                     </Styled.Button>
                   </TooltipContainer>
                   <TooltipContainer title={intl?.messages['app.shortcut-help.redo']}>
                     <Styled.Button
                       aria-label={intl?.messages['app.shortcut-help.redo']}
-                      onClick={() => tldrawAPI?.redo()}
-                      className="tlui-redo"
+                      onClick={() => engineHandle?.redo()}
+                      data-test="wbRedoButton"
                     >
-                      <Styled.IconWithMask mask={`${window.meetingClientSettings.public.app.basename}/svgs/tldraw/redo.svg`} />
+                      <Styled.IconWithMask mask={`${window.meetingClientSettings.public.app.basename}/svgs/whiteboard/redo.svg`} />
                     </Styled.Button>
                   </TooltipContainer>
                 </Styled.ExtraTools>
                 )}
-                {!tldrawIsMounting
-                  && presentationWidth > 0
-                  && currentSlide
-                  && this.renderPresentationMenu()}
+                {showWhiteboardTools && this.renderPresentationMenu()}
                 <LocatedErrorBoundary Fallback={FallbackView} logMetadata={APP_CRASH_METADATA}>
-                  <WhiteboardContainer
-                    whiteboardId={currentSlide?.id}
-                    slidePosition={slidePosition}
-                    getSvgRef={this.getSvgRef}
-                    tldrawAPI={tldrawAPI}
-                    setTldrawAPI={this.setTldrawAPI}
-                    curPageId={currentSlide?.num.toString() || '0'}
-                    svgUri={currentSlide?.svgUri}
-                    intl={intl}
-                    presentationWidth={svgWidth}
-                    presentationHeight={svgHeight}
-                    presentationAreaHeight={presentationBounds.height - toolbarHeight}
-                    presentationAreaWidth={presentationBounds.width}
-                    isPanning={isPanning}
-                    zoomChanger={this.zoomChanger}
-                    fitToWidth={fitToWidth}
-                    zoomValue={zoom}
-                    setTldrawIsMounting={this.setTldrawIsMounting}
-                    setIsToolbarVisible={this.setIsToolbarVisible}
-                    isFullscreen={isFullscreen}
-                    fullscreenAction={ACTIONS.SET_FULLSCREEN_ELEMENT}
-                    fullscreenElementId={fullscreenElementId}
-                    layoutContextDispatch={layoutContextDispatch}
-                    fullscreenRef={this.refPresentationContainer}
-                    presentationId={currentPresentationId}
-                    darkTheme={darkTheme}
-                    isToolbarVisible={isToolbarVisible}
-                    isViewersAnnotationsLocked={isViewersAnnotationsLocked}
-                    annotationStreamData={annotationStreamData}
-                    initialPageAnnotations={initialPageAnnotations}
-                    refetchInitialPageAnnotations={refetchInitialPageAnnotations}
-                    restoreOnUpdate={restoreOnUpdate}
-                  />
+                  <Suspense fallback={null}>
+                    <ExcalidrawWhiteboardContainer
+                      currentPage={currentPresentationPage}
+                      zoomValue={zoom}
+                      zoomChanger={this.zoomChanger}
+                      zoomChangerNow={this.zoomChangerNow}
+                      isPanning={isPanning}
+                      isToolbarVisible={isToolbarVisible}
+                      setWhiteboardIsMounting={this.setWhiteboardIsMounting}
+                      setEngine={this.setEngineHandle}
+                    />
+                  </Suspense>
                 </LocatedErrorBoundary>
                 {isFullscreen && <PollingContainer />}
               </div>
-              {!tldrawIsMounting && presentationWidth > 0 && (
+              {!whiteboardIsMounting && presentationWidth > 0 && (
                 <Styled.PresentationToolbar
                   ref={(ref) => {
                     this.refPresentationToolbar = ref;
@@ -912,7 +885,6 @@ Presentation.propTypes = {
   multiUserSize: PropTypes.number.isRequired,
   fullscreenElementId: PropTypes.string.isRequired,
   downloadPresentationUri: PropTypes.string,
-  darkTheme: PropTypes.bool.isRequired,
 };
 
 Presentation.defaultProps = {

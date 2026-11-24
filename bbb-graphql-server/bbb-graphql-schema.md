@@ -249,28 +249,6 @@ Permission: Restricted by Lock Settings
   - `disablePublicChat`
 - `voice: Object` [Type user_voice](#type-user_voice)
 
-## Type: pres_annotation_curr
-### Fields:
-- `annotationId`
-- `annotationInfo`
-- `lastUpdatedAt`
-- `pageId`
-- `presentationId`
-- `userId`
-### Relationships:
-- `user: Object` [Type User](#type-user)
-
-## Type: pres_annotation_history_curr
-### Fields:
-- `annotationId`
-- `annotationInfo`
-- `pageId`
-- `presentationId`
-- `updatedAt`
-- `userId`
-### Relationships:
-- `user: Object` [Type User](#type-user)
-
 ## Type: user_camera
 Permission: Restricted by Lock Settings
 ### Fields:

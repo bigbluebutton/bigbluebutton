@@ -12,17 +12,8 @@ import path from 'path';
 import sanitize from 'sanitize-filename';
 import redis from 'redis';
 import {PresAnnStatusMsg} from '../lib/utils/message-builder.js';
-import {sortByKey} from '../shapes/helpers.js';
-import {Draw} from '../shapes/Draw.js';
-import {Highlight} from '../shapes/Highlight.js';
-import {Line} from '../shapes/Line.js';
-import {Arrow} from '../shapes/Arrow.js';
-import {TextShape} from '../shapes/TextShape.js';
-import {StickyNote} from '../shapes/StickyNote.js';
-import {createGeoObject} from '../shapes/geoFactory.js';
-import {Frame} from '../shapes/Frame.js';
-import {Poll} from '../shapes/Poll.js';
 import config from '../lib/utils/config.js';
+import {renderElementsToSvg} from '../lib/excalidraw-svg/index.js';
 
 const jobId = workerData.jobId;
 const logger = new Logger('presAnn Process Worker');
@@ -86,257 +77,6 @@ function getBackgroundDataURI(backgroundFile, backgroundFormat) {
 }
 
 /**
- * Creates a new drawing instance from the provided annotation
- * and then adds the resulting drawn element to the SVG.
- *
- * @function overlayDraw
- * @param {Object} svg - The SVG element to which the drawing will be added.
- * @param {Object} annotation - The annotation data used to create the drawing.
- * @return {Promise<void>}
- */
-async function overlayDraw(svg, annotation) {
-  const drawing = new Draw(annotation);
-  const drawnDrawing = await drawing.draw();
-
-  svg.add(drawnDrawing);
-}
-
-/**
- * Creates a geometric object from the annotation and then adds
- * the rendered shape to the SVG.
- * @function overlayGeo
- * @param {Object} svg - SVG element to which the geometric shape will be added.
- * @param {Object} annotation - Annotation data used to create the geo shape.
- * @return {Promise<void>}
- */
-async function overlayGeo(svg, annotation) {
-  const geo = createGeoObject(annotation);
-  const geoDrawn = await geo.draw();
-  svg.add(geoDrawn);
-}
-
-/**
- * Applies a highlight effect to an SVG element using the provided annotation.
- * Adjusts the annotation's opacity and draws the highlight.
- * @function overlayHighlight
- * @param {Object} svg - SVG element to which the highlight will be applied.
- * @param {Object} annotation - JSON annotation data.
- * @return {Promise<void>}
- */
-async function overlayHighlight(svg, annotation) {
-  // Adjust JSON properties
-  annotation.opacity = 0.3;
-
-  const highlight = new Highlight(annotation);
-  const highlightDrawn = await highlight.draw();
-  svg.add(highlightDrawn);
-}
-
-/**
- * Adds a line to an SVG element based on the provided annotation.
- * It creates a line object from the annotation and then adds
- * the rendered line to the SVG.
- * @function overlayLine
- * @param {Object} svg - SVG element to which the line will be added.
- * @param {Object} annotation - JSON annotation data for the line.
- * @return {Promise<void>}
- */
-async function overlayLine(svg, annotation) {
-  const line = new Line(annotation);
-  const lineDrawn = await line.draw();
-  svg.add(lineDrawn);
-}
-
-/**
- * Adds an arrow to an SVG element using the provided annotation data.
- * It constructs an arrow object and then appends the drawn arrow to the SVG.
- * @function overlayArrow
- * @param {Object} svg - The SVG element where the arrow will be added.
- * @param {Object} annotation - JSON annotation data for the arrow.
- * @return {Promise<void>}
- */
-async function overlayArrow(svg, annotation) {
-  const arrow = new Arrow(annotation);
-  const arrowDrawn = await arrow.draw();
-  svg.add(arrowDrawn);
-}
-
-/**
- * Overlays a sticky note onto an SVG element based on the given annotation.
- * Creates a sticky note instance and then appends the rendered note to the SVG.
- * @function overlaySticky
- * @param {Object} svg - SVG element to which the sticky note will be added.
- * @param {Object} annotation - JSON annotation data for the sticky note.
- * @return {Promise<void>}
- */
-async function overlaySticky(svg, annotation) {
-  const stickyNote = new StickyNote(annotation);
-  const stickyNoteDrawn = await stickyNote.draw();
-  svg.add(stickyNoteDrawn);
-}
-
-/**
- * Overlays text onto an SVG element using the provided annotation data.
- * Initializes a text shape object with the annotation and then adds
- * the rendered text to the SVG.
- * @function overlayText
- * @param {Object} svg - The SVG element where the text will be added.
- * @param {Object} annotation - JSON annotation data for the text.
- * @return {Promise<void>}
- */
-async function overlayText(svg, annotation) {
-  if (annotation?.props?.size == null || annotation?.props?.text?.length == 0) {
-    return;
-  }
-
-  const text = new TextShape(annotation);
-  const textDrawn = await text.draw();
-  svg.add(textDrawn);
-}
-
-/**
- * Adds a frame shape to the canvas.
- * @function overlayText
- * @param {Object} svg - The SVG element where the frame will be added.
- * @param {Object} annotation - JSON frame data.
- * @return {Promise<void>}
- */
-async function overlayFrame(svg, annotation) {
-  const frameShape = new Frame(annotation);
-  const frame = await frameShape.draw();
-  svg.add(frame);
-}
-
-/**
- * Adds a poll shape to the canvas.
- * @function overlayPoll
- * @param {Object} svg - The SVG element where the poll will be added.
- * @param {Object} annotation - JSON poll data.
- * @return {Promise<void>}
- */
-async function overlayPoll(svg, annotation) {
-  const pollShape = new Poll(annotation);
-  const poll = await pollShape.draw();
-  svg.add(poll);
-}
-
-/**
- * Determines the annotation type and overlays the corresponding shape
- * onto the SVG element. It delegates the rendering to the specific
- * overlay function based on the annotation type.
- * @function overlayAnnotation
- * @param {Object} svg - SVG element onto which the annotation will be overlaid.
- * @param {Object} annotation - JSON annotation data.
- * @return {Promise<void>}
- */
-export async function overlayAnnotation(svg, annotation) {
-  try {
-    switch (annotation.type) {
-      case 'draw':
-        await overlayDraw(svg, annotation);
-        break;
-      case 'geo':
-        await overlayGeo(svg, annotation);
-        break;
-      case 'highlight':
-        await overlayHighlight(svg, annotation);
-        break;
-      case 'line':
-        await overlayLine(svg, annotation);
-        break;
-      case 'arrow':
-        await overlayArrow(svg, annotation);
-        break;
-      case 'text':
-        await overlayText(svg, annotation);
-        break;
-      case 'note':
-        await overlaySticky(svg, annotation);
-        break;
-      case 'frame':
-        await overlayFrame(svg, annotation);
-        break;
-      case 'poll':
-        await overlayPoll(svg, annotation);
-        break;
-      default:
-        logger.info(`Unknown annotation type ${annotation.type}.`);
-        logger.info(annotation);
-    }
-  } catch (error) {
-    logger.warn('Failed to overlay annotation',
-        {failedAnnotation: annotation, error: error});
-  }
-}
-
-/**
- * Overlays a collection of annotations onto an SVG element.
- * It sorts the annotations by their index before overlaying them to maintain
- * the stacking order.
- * @function overlayAnnotations
- * @param {Object} svg - SVG element onto which annotations will be overlaid.
- * @param {Array} slideAnnotations - Array of JSON annotation data objects.
- * @return {Promise<void>}
- */
-async function overlayAnnotations(svg, slideAnnotations) {
-  // Sort annotations by lowest child index
-  slideAnnotations = sortByKey(slideAnnotations, 'annotationInfo', 'index');
-
-  // Map to store frames and their children
-  const frameMap = new Map();
-
-  // First pass to identify frames and initialize them in the map
-  slideAnnotations.forEach((ann) => {
-    if (ann.annotationInfo.type === 'frame') {
-      frameMap.set(
-          ann.annotationInfo.id,
-          {children: []});
-    }
-  });
-
-  // Second pass to add children to the frames
-  slideAnnotations.forEach((child) => {
-    // Get the parent of this annotation
-    const parentId = child.annotationInfo.parentId;
-
-    // Check if the annotation is in a frame.
-    if (frameMap.has(parentId)) {
-      const frame = frameMap.get(parentId);
-      frame.children.push(child.annotationInfo);
-    }
-  });
-
-  for (const annotation of slideAnnotations) {
-    switch (annotation.annotationInfo.type) {
-      case 'group':
-        // Get annotations that have this group as parent
-        for (const childId of annotation.annotationInfo.children) {
-          const childAnnotation =
-          slideAnnotations.find((ann) => ann.id == childId);
-          await overlayAnnotation(svg, childAnnotation.annotationInfo);
-        }
-
-        break;
-
-      case 'frame':
-        const annotationId = annotation.annotationInfo.id;
-
-        // Add children to this frame
-        annotation.annotationInfo.children =
-          frameMap.get(annotationId).children;
-
-        // Intentionally fall through to default case
-      default:
-        const parentId = annotation.annotationInfo.parentId;
-        // Don't render an annotation if it is contained in a frame.
-        if (!frameMap.has(parentId)) {
-          await overlayAnnotation(svg, annotation.annotationInfo);
-        }
-    }
-  }
-}
-
-/**
  * Processes presentation slides and associated annotations into
  * a single PDF file.
  * @async
@@ -385,7 +125,7 @@ async function processPresentationAnnotations() {
       continue;
     }
 
-    // Rescale slide width and height to match tldraw coordinates
+    // The slide's width and height, in the whiteboard's coordinates
     const slideWidth = currentSlide.width;
     const slideHeight = currentSlide.height;
 
@@ -511,13 +251,15 @@ async function processPresentationAnnotations() {
         .image(backgroundDataURI)
         .size(scaledWidth, scaledHeight);
 
-    // Add a group element with class 'whiteboard'
-    const whiteboard = canvas.group().attr({class: 'wb'});
+    // Add a group element with class 'wb' for the drawings
+    canvas.group().attr({class: 'wb'});
 
-    // 4. Overlay annotations onto slides
-    await overlayAnnotations(whiteboard, currentSlide.annotations);
-
-    const svg = canvas.svg();
+    // 4. Overlay the drawings onto the slide. The Excalidraw elements are
+    // rendered to markup by bbb-excalidraw-svg and go into the group as they
+    // are.
+    const drawings = await renderElementsToSvg(currentSlide.annotations);
+    const svg = canvas.svg().replace('<g class="wb"></g>',
+        () => `<g class="wb">${drawings}</g>`);
 
     // Write annotated SVG file
     const SVGfile = path.join(dropbox,

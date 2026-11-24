@@ -4,7 +4,7 @@ import { PresentationUploaderToast } from './component';
 
 import {
   PRESENTATIONS_SUBSCRIPTION,
-} from '/imports/ui/components/whiteboard/queries';
+} from '/imports/ui/components/presentation/queries';
 import useDeduplicatedSubscription from '/imports/ui/core/hooks/useDeduplicatedSubscription';
 import useCurrentUser from '/imports/ui/core/hooks/useCurrentUser';
 import SET_PRESENTATION_RENDERED_IN_TOAST from './mutation';

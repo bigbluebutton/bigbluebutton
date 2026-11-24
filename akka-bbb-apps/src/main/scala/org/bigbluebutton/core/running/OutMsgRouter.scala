@@ -8,4 +8,9 @@ class OutMsgRouter(record: Boolean, val outGW: OutMessageGateway) {
     outGW.send(msg)
     if (record) outGW.record(msg)
   }
+
+  // For messages that only matter to the recording (they came from another service)
+  def recordOnly(msg: BbbCommonEnvCoreMsg): Unit = {
+    if (record) outGW.record(msg)
+  }
 }

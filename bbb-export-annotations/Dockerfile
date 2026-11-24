@@ -11,7 +11,8 @@ FROM node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adee
 RUN apk add --no-cache py3-cairosvg ghostscript poppler-utils \
  && addgroup -S -g 998 bigbluebutton && adduser -S -u 998 -G bigbluebutton bigbluebutton
 
-COPY --from=fonts . /usr/local/share/fonts/
+# The Excalidraw fonts CairoSVG writes text with, as the package installs them
+COPY --from=build /app/lib/excalidraw-svg/fonts/*/*.woff2 /usr/local/share/fonts/excalidraw/
 COPY --from=slides blank* /usr/share/bigbluebutton/blank/
 WORKDIR /usr/local/bigbluebutton/bbb-export-annotations
 COPY --from=build /app ./

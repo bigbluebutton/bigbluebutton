@@ -24,6 +24,7 @@
     "msgName": "NewPresFileAvailableMsg"
   },
   "bbbWebAPI": "http://127.0.0.1:8090",
+  "whiteboardServer": "http://127.0.0.1:8788",
   "redis": {
     "host": "127.0.0.1",
     "port": 6379,
@@ -32,11 +33,5 @@
       "queue": "exportJobs",
       "publish": "to-akka-apps-redis-channel"
     }
-  },
-  "fonts": {
-    "draw": "/usr/local/share/fonts/Shantell_Sans-Tldrawish.woff2",
-    "sans": "/usr/local/share/fonts/IBMPlexSans-Medium.woff2",
-    "serif": "/usr/local/share/fonts/IBMPlexSerif-Medium.woff2",
-    "mono": "/usr/local/share/fonts/IBMPlexMono-Medium.woff2"
   }
 }

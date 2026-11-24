@@ -10,7 +10,7 @@ import { getCurrentSlideAspectRatio, skipSlide, uploadSinglePresentation } from 
 import { startScreenshare } from '../screenshare/util';
 import { getBlockNoteEditorLocator, startSharedNotesBlockNote } from '../sharednotes/blocknote/util';
 import { MultiUsers } from '../user/multiusers';
-import { getTldrawCamera } from '../whiteboard/util';
+import { getWhiteboardCamera } from '../whiteboard/util';
 
 export type RecordingPlaybackFormat = { type?: string[]; url?: string[] };
 
@@ -229,7 +229,7 @@ export class Recording extends MultiUsers {
     await this.modPage.hasElement(e.confirmRecordingButton, 'recording confirmation should be visible');
     await this.modPage.waitAndClick(e.confirmRecordingButton);
 
-    const initialCamera = (await getTldrawCamera(this.modPage.page))!;
+    const initialCamera = (await getWhiteboardCamera(this.modPage.page))!;
     for (const zoomLevel of [125, 150, 175, 200]) {
       await this.modPage.waitAndClick(e.zoomInButton);
       await expect(this.modPage.page.locator(e.resetZoomButton)).toContainText(`${zoomLevel}%`);
@@ -243,7 +243,7 @@ export class Recording extends MultiUsers {
     await this.userPage.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
     // The toolbar updates before the debounced zoom and camera animation finish.
     await expect
-      .poll(async () => (await getTldrawCamera(this.modPage.page))?.z, {
+      .poll(async () => (await getWhiteboardCamera(this.modPage.page))?.z, {
         message: 'the presenter camera should reach the final 200% zoom',
         timeout: ELEMENT_WAIT_LONGER_TIME,
       })
@@ -251,17 +251,17 @@ export class Recording extends MultiUsers {
     await expect
       .poll(
         async () => {
-          const before = await getTldrawCamera(this.modPage.page);
+          const before = await getWhiteboardCamera(this.modPage.page);
           await this.modPage.page.waitForTimeout(800);
-          const after = await getTldrawCamera(this.modPage.page);
+          const after = await getWhiteboardCamera(this.modPage.page);
           return JSON.stringify(before) === JSON.stringify(after);
         },
         { message: 'the presenter camera should settle before screenshare', timeout: ELEMENT_WAIT_LONGER_TIME },
       )
       .toBe(true);
-    const zoomedCamera = (await getTldrawCamera(this.modPage.page))!;
+    const zoomedCamera = (await getWhiteboardCamera(this.modPage.page))!;
     await expect
-      .poll(async () => getTldrawCamera(this.userPage.page), {
+      .poll(async () => getWhiteboardCamera(this.userPage.page), {
         message: 'the final presentation camera should reach the viewer before screenshare',
         timeout: ELEMENT_WAIT_LONGER_TIME,
       })

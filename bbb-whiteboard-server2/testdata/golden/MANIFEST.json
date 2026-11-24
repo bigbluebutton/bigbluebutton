@@ -1,0 +1,105 @@
+{
+  "gitHead": "498f9687edd4904864e6c8ebab999a6f95e411b6",
+  "gitTreeClean": true,
+  "fractionalIndexing": "3.2.0",
+  "scale": 1,
+  "generator": "bbb-whiteboard-server/test/goldens/generate.ts",
+  "format": "one canonical JSON object per line (keys sorted, no whitespace); see README.md",
+  "clock": 1700000000000,
+  "nonceStart": 1000,
+  "limitBytes": 7900000,
+  "totalBytes": 8386376,
+  "reduction": "59688838 bytes at scale 1 is over 7900000: kept the first lines of each section (byte limit split by share, G2 counting double, unused parts passed on): G0-fracindex.jsonl 23348 of 55000, G1-merge.jsonl 2064 of 10000, G2-board.jsonl 68 of 1000",
+  "files": {
+    "G0-fracindex.jsonl": {
+      "count": 23348,
+      "bytes": 1592715,
+      "sha256": "2b661c6cbecf0909f64019d6f5f49d07d18f5888b20da136ac5ac127fd899a98",
+      "seed": 20261000,
+      "volume": 55000,
+      "share": 1,
+      "reduced": true,
+      "sections": {
+        "between": {
+          "seed": 20261000,
+          "volume": 50000,
+          "count": 21226
+        },
+        "nkeys": {
+          "seed": 20261001,
+          "volume": 5000,
+          "count": 2122
+        }
+      }
+    },
+    "G1-merge.jsonl": {
+      "count": 2064,
+      "bytes": 1597586,
+      "sha256": "0b61f8e4b831ded1b64a4a515ea44672e47cecb6f968980bfb5f707fa2fb5098",
+      "seed": 20261100,
+      "volume": 10000,
+      "share": 1,
+      "reduced": true,
+      "sections": {
+        "merge": {
+          "seed": 20261100,
+          "volume": 10000,
+          "count": 2064
+        }
+      }
+    },
+    "G2-board.jsonl": {
+      "count": 68,
+      "bytes": 3157663,
+      "sha256": "1d982b8b04ecfd6305beb0cf6254b3cd9a67b67df53aa91e82c182bf3a38fb69",
+      "seed": 20261200,
+      "volume": 1000,
+      "share": 2,
+      "reduced": true,
+      "sections": {
+        "scenario": {
+          "seed": 20261200,
+          "volume": 1000,
+          "count": 68
+        }
+      }
+    },
+    "G-repair.jsonl": {
+      "count": 5000,
+      "bytes": 1498116,
+      "sha256": "313268a83e209f6e782396c12c7b03a214e71f408f4a4739c1c07e1933379af3",
+      "seed": 20261300,
+      "volume": 5000,
+      "share": 1,
+      "reduced": false,
+      "sections": {
+        "repair": {
+          "seed": 20261300,
+          "volume": 5000,
+          "count": 5000
+        }
+      }
+    },
+    "G-access.jsonl": {
+      "count": 2112,
+      "bytes": 540296,
+      "sha256": "34a96abc97446b1240831796ce889b9c57887e8d4715607d0f84f012ffb02ca5",
+      "seed": 20261400,
+      "volume": 2112,
+      "share": 0,
+      "reduced": false,
+      "sections": {
+        "user": {
+          "seed": 20261400,
+          "volume": 64,
+          "count": 64
+        },
+        "pair": {
+          "seed": 20261401,
+          "volume": 2048,
+          "count": 2048
+        }
+      }
+    }
+  }
+}

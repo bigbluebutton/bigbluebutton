@@ -79,10 +79,8 @@ class RedisRecorderActor(
       case m: SetPresenterInPodRespMsg              => handleSetPresenterInPodRespMsg(m)
 
       // Whiteboard
-      case m: SendWhiteboardAnnotationsEvtMsg       => handleSendWhiteboardAnnotationsEvtMsg(m)
       case m: SendCursorPositionEvtMsg              => handleSendCursorPositionEvtMsg(m)
-      case m: ClearWhiteboardEvtMsg                 => handleClearWhiteboardEvtMsg(m)
-      case m: DeleteWhiteboardAnnotationsEvtMsg     => handleDeleteWhiteboardAnnotationsEvtMsg(m)
+      case m: WhiteboardElementsCommittedEvtMsg     => handleWhiteboardElementsCommittedEvtMsg(m)
 
       // User
       case m: UserJoinedMeetingEvtMsg               => handleUserJoinedMeetingEvtMsg(m)
@@ -353,21 +351,6 @@ class RedisRecorderActor(
     presId
   }
 
-  private def handleSendWhiteboardAnnotationsEvtMsg(msg: SendWhiteboardAnnotationsEvtMsg) {
-    msg.body.annotations.foreach(annotation => {
-      val ev = new AddTldrawShapeWhiteboardRecordEvent()
-      ev.setMeetingId(msg.header.meetingId)
-      ev.setPresentation(getPresentationId(annotation.wbId))
-      ev.setPageNumber(getPageNum(annotation.wbId))
-      ev.setWhiteboardId(annotation.wbId)
-      ev.setUserId(annotation.userId)
-      ev.setAnnotationId(annotation.id)
-      ev.addAnnotation(annotation.annotationInfo)
-
-      record(msg.header.meetingId, ev.toMap.asJava)
-    })
-  }
-
   private def handleSendCursorPositionEvtMsg(msg: SendCursorPositionEvtMsg) {
     val ev = new WhiteboardCursorMoveRecordEvent()
     ev.setMeetingId(msg.header.meetingId)
@@ -381,27 +364,15 @@ class RedisRecorderActor(
     record(msg.header.meetingId, ev.toMap.asJava)
   }
 
-  private def handleClearWhiteboardEvtMsg(msg: ClearWhiteboardEvtMsg) {
-    val ev = new ClearWhiteboardRecordEvent()
-    ev.setMeetingId(msg.header.meetingId)
-    ev.setPresentation(getPresentationId(msg.body.whiteboardId))
-    ev.setPageNumber(getPageNum(msg.body.whiteboardId))
-    ev.setWhiteboardId(msg.body.whiteboardId)
-    ev.setUserId(msg.body.userId)
-    ev.setFullClear(msg.body.fullClear)
-
-    record(msg.header.meetingId, ev.toMap.asJava)
-  }
-
-  private def handleDeleteWhiteboardAnnotationsEvtMsg(msg: DeleteWhiteboardAnnotationsEvtMsg) {
-    msg.body.annotationsIds.foreach(annotationId => {
-      val ev = new DeleteTldrawShapeRecordEvent()
+  private def handleWhiteboardElementsCommittedEvtMsg(msg: WhiteboardElementsCommittedEvtMsg) {
+    msg.body.elements.foreach(element => {
+      val ev = new ExcalidrawElementRecordEvent()
       ev.setMeetingId(msg.header.meetingId)
-      ev.setPresentation(getPresentationId(msg.body.whiteboardId))
-      ev.setPageNumber(getPageNum(msg.body.whiteboardId))
-      ev.setWhiteboardId(msg.body.whiteboardId)
-      ev.setUserId(msg.header.userId)
-      ev.setShapeId(annotationId)
+      ev.setPresentation(getPresentationId(msg.body.pageId))
+      ev.setPageNumber(getPageNum(msg.body.pageId))
+      ev.setWhiteboardId(msg.body.pageId)
+      ev.setUserId(msg.body.userId)
+      ev.setElement(element)
       record(msg.header.meetingId, ev.toMap.asJava)
     })
   }
@@ -807,6 +778,14 @@ class RedisRecorderActor(
     val ev = new MeetingConfigurationEvent()
     ev.setWebcamsOnlyForModerator(msg.body.props.usersProp.webcamsOnlyForModerator)
     record(msg.body.props.meetingProp.intId, ev.toMap().asJava)
+
+    // Marks the recording as an Excalidraw one: record-and-playback treats recordings without this
+    // event as made with the pre-4.1 whiteboard and keeps their old processing.
+    val engine = new WhiteboardEngineRecordEvent()
+    engine.setMeetingId(msg.body.props.meetingProp.intId)
+    engine.setEngine("excalidraw")
+    engine.setFormatVersion(1)
+    record(msg.body.props.meetingProp.intId, engine.toMap().asJava)
   }
 
   private def handleBroadcastLayoutEvtMsg(msg: BroadcastLayoutEvtMsg): Unit = {

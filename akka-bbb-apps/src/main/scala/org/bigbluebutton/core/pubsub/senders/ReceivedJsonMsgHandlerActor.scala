@@ -156,6 +156,12 @@ class ReceivedJsonMsgHandlerActor(
         routePadMsg[BNSharedNotesCreatedEvtMsg](envelope, jsonNode)
       case BNSharedNotesUpdatedEvtMsg.NAME =>
         routePadMsg[BNSharedNotesUpdatedEvtMsg](envelope, jsonNode)
+
+      // Whiteboard server
+      case WhiteboardAccessSnapshotReqMsg.NAME =>
+        routeWhiteboardServerMsg[WhiteboardAccessSnapshotReqMsg](envelope, jsonNode)
+      case WhiteboardElementsCommittedEvtMsg.NAME =>
+        routeWhiteboardServerMsg[WhiteboardElementsCommittedEvtMsg](envelope, jsonNode)
       // TODO(4.1 etherpad removal, #25720)
       case PadUpdatePubMsg.NAME =>
         routeGenericMsg[PadUpdatePubMsg](envelope, jsonNode)
@@ -288,12 +294,6 @@ class ReceivedJsonMsgHandlerActor(
       // Whiteboard
       case SendCursorPositionPubMsg.NAME =>
         routeGenericMsg[SendCursorPositionPubMsg](envelope, jsonNode)
-      case DeleteWhiteboardAnnotationsPubMsg.NAME =>
-        routeGenericMsg[DeleteWhiteboardAnnotationsPubMsg](envelope, jsonNode)
-      case SendWhiteboardAnnotationsPubMsg.NAME =>
-        routeGenericMsg[SendWhiteboardAnnotationsPubMsg](envelope, jsonNode)
-      case GetWhiteboardAnnotationsReqMsg.NAME =>
-        routeGenericMsg[GetWhiteboardAnnotationsReqMsg](envelope, jsonNode)
       case ClientToServerLatencyTracerMsg.NAME =>
         routeGenericMsg[ClientToServerLatencyTracerMsg](envelope, jsonNode)
 

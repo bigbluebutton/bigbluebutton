@@ -1,18 +1,11 @@
-import React, {
-  useMemo,
-  useRef,
-  useState,
-  memo,
-} from 'react';
+import React, { memo } from 'react';
 import PropTypes from 'prop-types';
 import { notify } from '/imports/ui/services/notification';
 import Presentation from '/imports/ui/components/presentation/component';
 import getFromUserSettings from '/imports/ui/services/users-settings';
 import Auth from '/imports/ui/services/auth';
 import logger from '/imports/startup/client/logger';
-import {
-  useMutation, useSubscription, useQuery,
-} from '@apollo/client';
+import { useMutation } from '@apollo/client';
 import {
   layoutSelect,
   layoutSelectInput,
@@ -21,12 +14,11 @@ import {
 } from '../layout/context';
 import { DEVICE_TYPE } from '/imports/ui/components/layout/enums';
 import MediaService from '../media/service';
+import useBoardActivity from '/imports/ui/components/excalidraw-whiteboard/useBoardActivity';
 import {
   CURRENT_PRESENTATION_PAGE_SUBSCRIPTION,
   CURRENT_PAGE_WRITERS_SUBSCRIPTION,
-  ANNOTATION_HISTORY_STREAM,
-  CURRENT_PAGE_ANNOTATIONS_QUERY,
-} from '/imports/ui/components/whiteboard/queries';
+} from '/imports/ui/components/presentation/queries';
 import useMeeting from '/imports/ui/core/hooks/useMeeting';
 import useCurrentUser from '/imports/ui/core/hooks/useCurrentUser';
 import { USER_SET_WHITEBOARD_WRITE_ACCESS } from './mutations';
@@ -41,9 +33,7 @@ const FORCE_RESTORE_PRESENTATION_ON_NEW_EVENTS = 'bbb_force_restore_presentation
 
 const PresentationContainer = ({
   presentationIsOpen = true,
-  darkTheme,
 }) => {
-  const [annotationStreamData, setAnnotationStreamData] = useState([]);
   const layoutContextDispatch = layoutDispatch();
   const { selectedLayout } = useSettings(SETTINGS.LAYOUT);
 
@@ -64,7 +54,6 @@ const PresentationContainer = ({
   const {
     data: currentMeeting,
   } = useMeeting((m) => ({
-    createdTime: m.createdTime,
     usersPolicies: m.usersPolicies,
   }));
 
@@ -80,57 +69,13 @@ const PresentationContainer = ({
     window.meetingClientSettings.public.presentation.restoreOnUpdate,
   );
 
-  const { data: initialPageAnnotations, refetch: refetchInitialPageAnnotations } = useQuery(
-    CURRENT_PAGE_ANNOTATIONS_QUERY,
-    {
-      variables: { pageId: currentPageId },
-      skip: !currentPageId,
-      // Fetched on every mount: the container is unmounted while a screen share
-      // or external video is displayed, and the history stream below must start
-      // from the page state at remount, not from a cached snapshot taken at join.
-      fetchPolicy: 'network-only',
-    },
+  // The whiteboard keeps its drawings off GraphQL: while the presentation is hidden, a small
+  // watcher on the whiteboard socket restores it on new drawings (presentation.restoreOnUpdate).
+  useBoardActivity(
+    restoreOnUpdate && !presentationIsOpen,
+    currentPageId,
+    () => MediaService.setPresentationIsOpen(layoutContextDispatch, true),
   );
-
-  // Erased annotations keep their row, with the time they were erased, so this
-  // is the time of the newest annotation event on the page, deletions included.
-  const lastUpdatedAt = useMemo(() => {
-    if (!initialPageAnnotations) return null;
-
-    if (!initialPageAnnotations?.pres_annotation_curr?.length) {
-      return currentMeeting?.createdTime
-        ? new Date(currentMeeting.createdTime).toISOString()
-        : null;
-    }
-    return initialPageAnnotations.pres_annotation_curr.reduce((latest, annotation) => {
-      const updatedAt = new Date(annotation.lastUpdatedAt);
-      return updatedAt > latest ? updatedAt : latest;
-    }, new Date(0)).toISOString();
-  }, [initialPageAnnotations, currentMeeting?.createdTime]);
-
-  const canStream = !!lastUpdatedAt;
-  const lastSeenEventAt = useRef(0);
-
-  useSubscription(ANNOTATION_HISTORY_STREAM, {
-    variables: { pageId: currentPageId, updatedAt: lastUpdatedAt },
-    skip: !currentPageId || !canStream,
-    onData: ({ data: subscriptionData }) => {
-      const annotationStream = subscriptionData.data?.pres_annotation_history_curr_stream || [];
-      // A batch with nothing newer than where the stream started, or than what
-      // it already delivered, is a replay and must not restore the presentation.
-      const newestInBatch = annotationStream.reduce(
-        (latest, row) => Math.max(latest, new Date(row.updatedAt).getTime()),
-        0,
-      );
-      const streamStartedAt = new Date(lastUpdatedAt).getTime();
-      const hasNewEvent = newestInBatch > Math.max(streamStartedAt, lastSeenEventAt.current);
-      lastSeenEventAt.current = Math.max(lastSeenEventAt.current, newestInBatch);
-      if (restoreOnUpdate && !presentationIsOpen && hasNewEvent) {
-        MediaService.setPresentationIsOpen(layoutContextDispatch, true);
-      }
-      setAnnotationStreamData(annotationStream);
-    },
-  });
 
   const [fitToWidth, setPresentationFitToWidth] = usePresentationFitToWidth();
   const [userSetWhiteboardWriteAccess] = useMutation(USER_SET_WHITEBOARD_WRITE_ACCESS);
@@ -165,12 +110,6 @@ const PresentationContainer = ({
       },
     });
   };
-
-  const meeting = useMeeting((m) => ({
-    lockSettings: m?.lockSettings,
-  }));
-
-  const isViewersAnnotationsLocked = meeting ? meeting.lockSettings?.hideViewersAnnotation : true;
 
   const multiUserData = {
     active: whiteboardWritersData?.user_whiteboardWriteAccess?.filter(
@@ -281,7 +220,6 @@ const PresentationContainer = ({
           presentationIsOpen,
           setPresentationFitToWidth,
           fitToWidth,
-          darkTheme,
           userIsPresenter,
           isRTL,
           presentationBounds: presentation,
@@ -305,16 +243,12 @@ const PresentationContainer = ({
           setMultiUserWhiteboardEnabled,
           setMultiUserWhiteboardDisabled,
           multiUserSize: multiUserData.size,
-          isViewersAnnotationsLocked,
           setPresentationIsOpen: MediaService.setPresentationIsOpen,
           isDefaultPresentation: currentPresentationPage?.isDefaultPresentation,
           presentationAreaSize,
           currentUser,
           currentPresentationPage,
           layoutType: selectedLayout || '',
-          annotationStreamData,
-          initialPageAnnotations,
-          refetchInitialPageAnnotations,
         }
       }
     />
@@ -325,5 +259,4 @@ export default memo(PresentationContainer);
 
 PresentationContainer.propTypes = {
   presentationIsOpen: PropTypes.bool,
-  darkTheme: PropTypes.bool.isRequired,
 };

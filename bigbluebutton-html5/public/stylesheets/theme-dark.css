@@ -309,7 +309,7 @@
      its surface alias, so emitting that one separates the roles. Since 0.9.0
      the library's colorWhite reads --color-white first, so it takes the text
      value above and --color-neutral-white is never reached here; the modal
-     surface that reads it is set after the tldraw rule. */
+     surface that reads it is set by the library modal rule below. */
   --color-background-white: var(--color-background-white-dark-theme, var(--color-overlays-dark-theme, #2D2F38));
   --color-light-gray: var(--color-light-gray-dark-theme, var(--color-hover-bg-dark, #393C48));
   /* BBButton tertiary's ground and its hover, plus BBBHint's hover. Kept
@@ -325,37 +325,6 @@
   /* Disabled label: 1.99:1 over the light disabled ground, 2.07:1 over #393C48
      here -- the low contrast is the affordance, so the ratio is what carries. */
   --color-neutral-3: var(--color-neutral-3-dark-theme, #666D79);
-}
-
-/*
- * Light-by-design surfaces.
- *
- * The presentation canvas and slide images must stay LIGHT in the dark theme --
- * an inverted slide is a regression, and DtfInvert forces exactly this for the
- * legacy engine.
- *
- * Right now they stay light only because tldraw still applies its own
- * .tl-theme__light to the container. Phase 4 switches that class to
- * .tl-theme__dark, which sets --color-background: #212529 and would darken the
- * slide. These rules make the guarantee explicit and independent of that class.
- * Specificity (0,4,0) beats tldraw's (0,1,0) with no !important needed.
- *
- * Everything else in that class needs no rule here: user avatars take their
- * colour from an inline style, the colour picker and tldraw shapes from their own
- * attributes, and virtual-background thumbnails are images -- the native theme
- * never inverts or filters anything, so all of them are untouched by definition.
- * That is the whole point of dropping the runtime inversion.
- *
- * DtfInvert also forces `.tl-image { background-color: white }`. That one is NOT
- * ported: .tl-image carries no background and no theme token of its own, so the
- * rule only ever existed to undo DarkReader's image analysis. Porting it would
- * paint a white box in the dark theme that the light theme does not have -- a
- * light/dark difference invented by the migration. Verified against a live
- * client: with the rule present .tl-image went transparent -> white; without it
- * both themes agree.
- */
-:root[data-theme='dark'] .tl-container .tl-background {
-  background-color: var(--color-tldraw-background, #F9FAFB);
 }
 
 /*
@@ -390,7 +359,7 @@
 /*
  * Rules ported from the legacy DtfInvert block (removed together with the
  * darkreader dependency). Everything else that block contained was either a
- * workaround for DarkReader's own output (tldraw toolbar hints, note scrims,
+ * workaround for DarkReader's own output (whiteboard toolbar hints, note scrims,
  * background-image re-assertions, the generated .bnjzQC class) or is now a token
  * (container backgrounds, scroll gradients, font-size buttons) and was dropped.
  */

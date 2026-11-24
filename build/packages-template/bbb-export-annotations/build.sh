@@ -15,7 +15,6 @@ rm -rf staging
 # package
 
 mkdir -p staging/usr/local/bigbluebutton/bbb-export-annotations
-mkdir -p staging/usr/local/share/fonts/
 
 find -maxdepth 1 ! -path . ! -name staging $(printf "! -name %s " $(cat .build-files)) -exec cp -r {} staging/usr/local/bigbluebutton/bbb-export-annotations/ \;
 
@@ -29,8 +28,10 @@ mkdir -p staging/usr/lib/systemd/system
 cp bbb-export-annotations.service staging/usr/lib/systemd/system
 
 #
-# Install fonts
-cp fonts/* staging/usr/local/share/fonts/
+# Install the Excalidraw fonts CairoSVG writes text with (lib/excalidraw-svg); the
+# files of their other Unicode ranges stay in the module, drawn as outlines
+mkdir -p staging/usr/local/share/fonts/excalidraw/
+cp lib/excalidraw-svg/fonts/*/*.woff2 staging/usr/local/share/fonts/excalidraw/
 chmod -R a+rX staging/usr/local/share/fonts/
 
 ##

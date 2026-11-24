@@ -443,26 +443,6 @@ type Mutation {
 }
 
 type Mutation {
-  presAnnotationDelete(
-    pageId: String!
-    annotationsIds: [String]!
-  ): Boolean
-}
-
-type Mutation {
-  presAnnotationDeleteAll(
-    pageId: String!
-  ): Boolean
-}
-
-type Mutation {
-  presAnnotationSubmit(
-    pageId: String!
-    annotations: json!
-  ): Boolean
-}
-
-type Mutation {
   presentationExport(
     presentationId: String!
     fileStateType: String!

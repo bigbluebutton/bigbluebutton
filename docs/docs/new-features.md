@@ -19,11 +19,39 @@ Here's a breakdown of what's new in 4.1 so far.
 
 BigBlueButton 4.1 lets a moderator **ask a participant to turn on their webcam**. With the new `allowModsToRequestCameraShare` option set to `true`, moderators get an *Ask to share camera* entry in the user list; the participant is prompted and may accept or decline. Accepting takes them through the regular camera sharing flow, so the webcam is never started without their consent — a moderator cannot turn on someone's camera remotely. The default (`false`) hides the option entirely. This can be set server-wide in bbb-web's properties or per meeting on the `create` call.
 
+### Whiteboard
+
+#### Excalidraw is the whiteboard
+
+BigBlueButton 4.1 has one whiteboard, built on [Excalidraw](https://excalidraw.com/). The tldraw whiteboard is gone from the client and the server, together with the `whiteboardEngine` choice of 4.0. Drawings sync through `bbb-whiteboard-server`, which is now a required package. Recordings made with the tldraw whiteboard keep playing, and can still be reprocessed.
+
+#### The whiteboard server is written in Go
+
+`bbb-whiteboard-server` is a Go service. It keeps the names, port, socket path and configuration file of the earlier Node service, and runs by default with the options its load tests used: a server tick, receiver tiers, shared compression and the protocol capabilities the client asks for (batched frames, incremental previews, per-receiver views, compressed frames).
+
+#### Toolbar and behaviour
+
+The whiteboard toolbar is placed as in BigBlueButton 4.0: a column at the right of the board when there is room for it, a row at the bottom otherwise, with a "more" button for the tools that do not fit. A page surface is drawn under the slide, so slides with a transparent background stay readable. Keyboard shortcuts of the actions the whiteboard does not offer (lock, flip, copy as PNG, view modes and similar) are ignored.
+
+### settings.yml changes
+
+#### Removed
+
+- Under `public.whiteboard`, the keys only the tldraw whiteboard read: `annotationsQueueProcessInterval`, `pointerDiameter`, `maxStickyNoteLength`, `maxHistoryStackSize`, `lockToolbarTools`, `annotations`, `styles`, `toolbar` and `locales`. The whiteboard toolbar is configured under `public.excalidrawWhiteboard.toolbar`; the keys shared with it (`cursorInterval`, the infinite whiteboard keys, `maxNumberOfAnnotations`, `maxNumberOfActiveUsers`, `slideSwapDecodeTimeoutMs`, `wheelZoomRequiresCtrl`) stay under `public.whiteboard`.
+
 ### bbb-web properties changes
 
 #### Added
 
 - `allowModsToRequestCameraShare` added (default `false`). When `true`, moderators may ask a participant to share their webcam; the participant accepts or declines.
+
+#### Removed
+
+- `defaultWhiteboardEngine` and `allowedWhiteboardEngines`: there is no whiteboard engine to choose.
+
+### API changes
+
+- **create**: the `whiteboardEngine` parameter is removed. A `create` call that still sends it works as before and the parameter is ignored.
 
 ### Override file location changes
 

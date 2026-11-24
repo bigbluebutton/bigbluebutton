@@ -466,6 +466,64 @@ export class Page {
     await locator.fill(text);
   }
 
+  /**
+   * The whiteboard toolbar keeps as many tools as the board size allows (like tldraw) and puts the
+   * others in its "more" menu, rendered only while open: for a tool button (`wbTool-<id>`) that is
+   * not in the bar, open that menu. Other selectors are left alone.
+   */
+  async revealWhiteboardTool(selector: string, timeout: number = ELEMENT_WAIT_TIME): Promise<void> {
+    if (!selector.includes('data-test="wbTool-')) return;
+    const tool = this.page.locator(selector);
+    const more = this.page.locator(e.wbMoreToolsButton);
+    try {
+      await tool.or(more).first().waitFor({ state: 'visible', timeout });
+    } catch {
+      return; // neither shows: let the caller's own wait report the missing tool
+    }
+    if ((await tool.count()) === 0 && (await more.isVisible())) {
+      await more.click();
+      await this.page.locator(e.wbMoreToolsMenu).waitFor({ state: 'visible', timeout });
+    }
+    await this.dismissToastsOver(selector, timeout);
+  }
+
+  /**
+   * The vertical whiteboard toolbar sits at the right of the board, where the notifications stack
+   * up: a toast over a tool button takes its clicks. Closes (toasts close on click) only the toasts
+   * that cover the button, so the other notifications a test may check stay.
+   */
+  async dismissToastsOver(selector: string, timeout: number = ELEMENT_WAIT_TIME): Promise<void> {
+    const target = await this.page.locator(selector).first().boundingBox();
+    if (!target) return;
+    const overlaps = (b: { x: number; y: number; width: number; height: number } | null) =>
+      !!b &&
+      b.x < target.x + target.width &&
+      b.x + b.width > target.x &&
+      b.y < target.y + target.height &&
+      b.y + b.height > target.y;
+    const deadline = Date.now() + timeout;
+    while (Date.now() < deadline) {
+      // The whole Toastify toast (its padding included) takes the clicks, not only its content.
+      const toasts = this.page.locator('.Toastify__toast');
+      let covering = null;
+      for (let i = 0; i < (await toasts.count()); i += 1) {
+        if (
+          overlaps(
+            await toasts
+              .nth(i)
+              .boundingBox()
+              .catch(() => null),
+          )
+        )
+          covering = toasts.nth(i);
+      }
+      if (!covering) return;
+      await covering.click({ timeout: ELEMENT_WAIT_TIME }).catch(() => {});
+      await this.page.mouse.move(0, 0);
+      await this.page.waitForTimeout(300);
+    }
+  }
+
   async waitAndClickElement(element: string, index: number = 0, timeout: number = ELEMENT_WAIT_TIME): Promise<void> {
     await this.waitForSelector(element, timeout);
     await this.page.evaluate(
@@ -480,9 +538,25 @@ export class Page {
   }
 
   async waitAndClick(selector: string, timeout: number = ELEMENT_WAIT_TIME): Promise<void> {
+    await this.revealWhiteboardTool(selector, timeout);
     await this.waitForSelector(selector, timeout);
     await this.page.focus(selector);
-    await this.page.click(selector, { timeout });
+    if (!selector.includes('data-test="wbTool-')) {
+      await this.page.click(selector, { timeout });
+      return;
+    }
+    // A notification can appear over the tool between the check and the click (the "whiteboard is
+    // now available" toast follows a write-access grant): close it and click again.
+    const deadline = Date.now() + timeout;
+    for (;;) {
+      try {
+        await this.page.click(selector, { timeout: 1500 });
+        return;
+      } catch (error) {
+        if (Date.now() > deadline) throw error;
+        await this.dismissToastsOver(selector, 3000);
+      }
+    }
   }
 
   async getByLabelAndClick(label: string, timeout: number = ELEMENT_WAIT_TIME): Promise<void> {

@@ -4,7 +4,6 @@ import {
   toastIconSide,
   smPaddingX,
   smPaddingY,
-  contentSidebarMarginToMedia,
   lgBorderRadius,
 } from '/imports/ui/stylesheets/styled-components/general';
 import {
@@ -212,9 +211,12 @@ const ExtraTools = styled.div`
   `}
 `;
 
-const IconWithMask = styled.div.attrs({
-  className: 'tlui-icon',
-})`
+// An 18 px icon in the text colour, shaped by the SVG given in `mask`.
+const IconWithMask = styled.div`
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  background-color: currentColor;
   mask: url(${({ mask }) => mask})  center 100% / 100% no-repeat;
 `;
 

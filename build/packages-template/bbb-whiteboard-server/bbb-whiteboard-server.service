@@ -1,0 +1,36 @@
+[Unit]
+Description=BigBlueButton Whiteboard Server (Excalidraw element sync, Go)
+Wants=redis-server.service postgresql.service
+After=syslog.target network.target redis-server.service postgresql.service
+PartOf=bigbluebutton.target
+StartLimitIntervalSec=0
+
+[Service]
+WorkingDirectory=/usr/share/bbb-whiteboard-server
+ExecStart=/usr/share/bbb-whiteboard-server/bbb-whiteboard-server
+# The override of the embedded defaults (/usr/share/bbb-whiteboard-server/default.yml is a copy for
+# reference). The binary reads this path when the variable is unset; named here so the unit says where
+# the settings are.
+Environment=BBB_WB2_CONFIG_OVERRIDE=/etc/bigbluebutton/bbb-whiteboard-server.yml
+# Soft memory limit of each process: the garbage collector works harder near it instead of letting
+# the heap grow. With cluster.edges > 0 every process of the group gets it.
+Environment=GOMEMLIMIT=2GiB
+EnvironmentFile=-/etc/bigbluebutton/bbb-whiteboard-server.env
+User=bigbluebutton
+Group=bigbluebutton
+LimitNOFILE=65536
+# SIGTERM: sockets closed with 1012 (3 s), the Postgres write queue drained (15 s budget inside the
+# process, which normally finishes well before). With cluster.edges > 0 the same unit runs the
+# primary, its processors and its edges (one binary, one process group): systemd sends SIGTERM to
+# every process of the group, the primary waits for its children up to 19 s, and whatever is left at
+# TimeoutStopSec is killed with the whole group.
+KillMode=control-group
+KillSignal=SIGTERM
+TimeoutStopSec=20
+Restart=on-failure
+RestartSec=1s
+SyslogIdentifier=bbb-whiteboard-server
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target bigbluebutton.target

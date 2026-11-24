@@ -11,7 +11,7 @@ import DEFAULT_VALUES from '/imports/ui/components/layout/defaultValues';
 import { INITIAL_INPUT_STATE, INITIAL_OUTPUT_STATE } from './initState';
 import useUpdatePresentationAreaContentForPlugin from '/imports/ui/components/plugins-engine/ui-data-hooks/layout/presentation-area/utils';
 import { useIsPresentationEnabled } from '/imports/ui/services/features';
-import { usePrevious } from '../whiteboard/utils';
+import usePreviousValue from '/imports/ui/hooks/usePreviousValue';
 import Session from '/imports/ui/services/storage/in-memory';
 import Local from '/imports/ui/services/storage/local';
 import logger from '/imports/startup/client/logger';
@@ -1995,7 +1995,7 @@ const LayoutContextProvider = (props) => {
   const isPresentationEnabled = useIsPresentationEnabled();
   const { children } = props;
   const { layoutType } = layoutContextState;
-  const previousLayoutType = usePrevious(layoutType);
+  const previousLayoutType = usePreviousValue(layoutType);
 
   useEffect(() => {
     const currentPile = layoutContextState.presentationAreaContentActions;

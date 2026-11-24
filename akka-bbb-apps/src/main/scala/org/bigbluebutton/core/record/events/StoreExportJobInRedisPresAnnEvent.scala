@@ -19,7 +19,6 @@
 
 package org.bigbluebutton.core.record.events
 
-import org.bigbluebutton.common2.msgs.{ AnnotationVO, ExportJob, StoredAnnotations, PresentationPageForExport }
 import org.bigbluebutton.common2.util.JsonUtil
 
 class StoreExportJobInRedisPresAnnEvent extends AbstractPresentationWithAnnotations {
@@ -66,6 +65,14 @@ class StoreExportJobInRedisPresAnnEvent extends AbstractPresentationWithAnnotati
   def setPresentationUploadToken(presentationUploadToken: String) {
     eventMap.put(PRESENTATION_UPLOAD_TOKEN, presentationUploadToken)
   }
+
+  def setEngine(engine: String) {
+    eventMap.put(ENGINE, engine)
+  }
+
+  def setBoardMeetingId(boardMeetingId: String) {
+    eventMap.put(BOARD_MEETING_ID, boardMeetingId)
+  }
 }
 
 object StoreExportJobInRedisPresAnnEvent {
@@ -78,5 +85,7 @@ object StoreExportJobInRedisPresAnnEvent {
   protected final val ALL_PAGES = "allPages"
   protected final val PAGES = "pages"
   protected final val PARENT_MEETING_ID = "parentMeetingId"
+  protected final val ENGINE = "engine"
+  protected final val BOARD_MEETING_ID = "boardMeetingId"
   protected final val PRESENTATION_UPLOAD_TOKEN = "presentationUploadToken"
 }

@@ -53,7 +53,7 @@ description:
     features:
       - Record of sessions as a single .mp4 file
       - Moderator role to manage users and session
-      - Built in whiteboard based on tldraw
+      - Built in whiteboard based on Excalidraw
       - Localized into more than 65 languages
       - Moodle, the worlds most popular LMS, built BigBlueButton into the core
     genericName: Videoconferencing

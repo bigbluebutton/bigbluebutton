@@ -1514,6 +1514,23 @@ Oct 09 01:07:23 test30 java[2810929]: 2024-10-09T01:07:23.590Z ERROR o.b.p.Docum
 
 You can test your setup with one of the files from [eicar.org](https://www.eicar.org/download-anti-malware-testfile/).
 
+#### Whiteboard server limits and metrics
+
+Meetings sync their whiteboard drawings through `bbb-whiteboard-server`, a Go service listening on `127.0.0.1:8788`. Its settings are in `/usr/share/bbb-whiteboard-server/default.yml`; put the ones you change in `/etc/bigbluebutton/bbb-whiteboard-server.yml` and restart the service. `bbb-conf --check` warns when `maxElementsPerPage` and the client's `maxNumberOfAnnotations` differ:
+
+```yaml
+limits:
+  # keep equal to public.whiteboard.maxNumberOfAnnotations in bbb-html5.yml
+  maxElementsPerPage: 300
+persistence:
+  # rows kept in memory while PostgreSQL is unavailable, before new drawings are refused
+  maxQueuedRows: 50000
+```
+
+`curl http://127.0.0.1:8788/metrics` returns Prometheus metrics (sockets, loaded boards, write queue, PostgreSQL health, memory, commit latency, dropped previews and slow-consumer closes). The endpoint listens on the loopback address only.
+
+The client serves the Excalidraw fonts itself, from `/html5client/excalidraw/fonts/`. If one of those files cannot be loaded, the Excalidraw library falls back to a copy on `esm.sh`. To forbid that, add the header `Content-Security-Policy: font-src 'self' data:` to the client page (`/html5client/`); browsers then refuse the fallback (and log one console message per refused font). Do not add it if a custom style (`customStyleUrl`) loads fonts from another host.
+
 ### Frontends
 
 #### Modify the default landing page

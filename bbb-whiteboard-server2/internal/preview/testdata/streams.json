@@ -1,0 +1,4301 @@
+{
+ "generated": "bbb-whiteboard-server2/internal/preview/testdata/generate.ts against bbb-whiteboard-server/src/preview/streams.ts",
+ "kHoldDrains": 2,
+ "scenarios": [
+  {
+   "name": "m3 basic",
+   "opts": {
+    "maxBytesPerStreamPerSecond": 4096,
+    "timeoutMs": 2000
+   },
+   "ops": [
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1.26,2.34],[2.5,3.5]],\"pressures\":[],\"simulatePressure\":true}",
+     "by": "writer",
+     "now": 1700000000000,
+     "tag": "tag-writer",
+     "result": {
+      "s": 1,
+      "restarted": false
+     }
+    },
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true,\"strokeWidth\":2,\"roughness\":0,\"seed\":12345}",
+     "by": "writer2",
+     "now": 1700000000001,
+     "tag": "tag-writer2",
+     "result": {
+      "s": 2,
+      "restarted": false
+     }
+    },
+    {
+     "op": "state",
+     "result": {
+      "size": 2,
+      "handles": [
+       1,
+       2
+      ],
+      "countBy": {
+       "tag-writer": 1,
+       "tag-writer2": 1
+      }
+     }
+    },
+    {
+     "op": "get",
+     "id": "a",
+     "result": {
+      "s": 1,
+      "by": "writer",
+      "tag": "tag-writer"
+     }
+    },
+    {
+     "op": "get",
+     "id": "zzz",
+     "result": null
+    },
+    {
+     "op": "tick",
+     "result": {
+      "delta": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":1,\"k\":1,\"id\":\"a\",\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1.26,2.34],[2.5,3.5]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       },
+       {
+        "s": 2,
+        "by": "writer2",
+        "tag": "tag-writer2",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":2,\"k\":1,\"id\":\"b\",\"by\":\"writer2\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true,\"strokeWidth\":2,\"roughness\":0,\"seed\":12345},\"q\":10}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1.26,2.34],[2.5,3.5]],\"pressures\":[],\"simulatePressure\":true}}"
+       },
+       {
+        "s": 2,
+        "by": "writer2",
+        "tag": "tag-writer2",
+        "text": "{\"by\":\"writer2\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true,\"strokeWidth\":2,\"roughness\":0,\"seed\":12345}}"
+       }
+      ]
+     }
+    },
+    {
+     "op": "tick",
+     "result": {
+      "delta": [],
+      "legacy": []
+     }
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 3,
+     "pts": [
+      5,
+      15,
+      14,
+      5
+     ],
+     "bytes": 11,
+     "now": 1700000000010,
+     "result": "ok"
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 5,
+     "pts": [
+      12,
+      12
+     ],
+     "bytes": 7,
+     "now": 1700000000020,
+     "result": "ok"
+    },
+    {
+     "op": "set",
+     "id": "a",
+     "fields": "{\"strokeColor\":\"#00ff00\",\"x\":101.5}",
+     "now": 1700000000030,
+     "result": "ok"
+    },
+    {
+     "op": "set",
+     "id": "a",
+     "fields": "{\"x\":7,\"text\":\"hé \\\"quoted\\\" \\\\  \"}",
+     "now": 1700000000031,
+     "result": "ok"
+    },
+    {
+     "op": "keyframeItems",
+     "only": null,
+     "asSent": false,
+     "result": [
+      {
+       "s": 1,
+       "by": "writer",
+       "tag": "tag-writer",
+       "kind": "keyframe",
+       "reason": "",
+       "text": "{\"s\":1,\"k\":1,\"id\":\"a\",\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":7,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#00ff00\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1.26,2.34],[2.5,3.5],[3,5],[4.4,5.5],[5.6,6.7]],\"pressures\":[],\"simulatePressure\":true,\"text\":\"hé \\\"quoted\\\" \\\\  \"},\"q\":10}"
+      },
+      {
+       "s": 2,
+       "by": "writer2",
+       "tag": "tag-writer2",
+       "kind": "keyframe",
+       "reason": "",
+       "text": "{\"s\":2,\"k\":1,\"id\":\"b\",\"by\":\"writer2\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true,\"strokeWidth\":2,\"roughness\":0,\"seed\":12345},\"q\":10}"
+      }
+     ]
+    },
+    {
+     "op": "keyframeItems",
+     "only": null,
+     "asSent": true,
+     "result": [
+      {
+       "s": 1,
+       "by": "writer",
+       "tag": "tag-writer",
+       "kind": "keyframe",
+       "reason": "",
+       "text": "{\"s\":1,\"k\":1,\"id\":\"a\",\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1.26,2.34],[2.5,3.5]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+      },
+      {
+       "s": 2,
+       "by": "writer2",
+       "tag": "tag-writer2",
+       "kind": "keyframe",
+       "reason": "",
+       "text": "{\"s\":2,\"k\":1,\"id\":\"b\",\"by\":\"writer2\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true,\"strokeWidth\":2,\"roughness\":0,\"seed\":12345},\"q\":10}"
+      }
+     ]
+    },
+    {
+     "op": "tick",
+     "result": {
+      "delta": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "delta",
+        "reason": "",
+        "text": "{\"s\":1,\"from\":3,\"pts\":[5,15,14,5,12,12]}"
+       },
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "set",
+        "reason": "",
+        "text": "{\"s\":1,\"set\":{\"strokeColor\":\"#00ff00\",\"x\":7,\"text\":\"hé \\\"quoted\\\" \\\\  \"}}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":7,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#00ff00\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1.26,2.34],[2.5,3.5],[3,5],[4.4,5.5],[5.6,6.7]],\"pressures\":[],\"simulatePressure\":true,\"text\":\"hé \\\"quoted\\\" \\\\  \"}}"
+       }
+      ]
+     }
+    },
+    {
+     "op": "keyframeItems",
+     "only": [
+      1,
+      2,
+      99
+     ],
+     "asSent": true,
+     "result": [
+      {
+       "s": 1,
+       "by": "writer",
+       "tag": "tag-writer",
+       "kind": "keyframe",
+       "reason": "",
+       "text": "{\"s\":1,\"k\":1,\"id\":\"a\",\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":7,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#00ff00\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1.26,2.34],[2.5,3.5],[3,5],[4.4,5.5],[5.6,6.7]],\"pressures\":[],\"simulatePressure\":true,\"text\":\"hé \\\"quoted\\\" \\\\  \"},\"q\":10}"
+      },
+      {
+       "s": 2,
+       "by": "writer2",
+       "tag": "tag-writer2",
+       "kind": "keyframe",
+       "reason": "",
+       "text": "{\"s\":2,\"k\":1,\"id\":\"b\",\"by\":\"writer2\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true,\"strokeWidth\":2,\"roughness\":0,\"seed\":12345},\"q\":10}"
+      }
+     ]
+    },
+    {
+     "op": "end",
+     "id": "b",
+     "now": 1700000000040,
+     "discard": false,
+     "openedBy": 0,
+     "result": 2
+    },
+    {
+     "op": "end",
+     "id": "b",
+     "now": 1700000000041,
+     "discard": false,
+     "openedBy": 0,
+     "result": null
+    },
+    {
+     "op": "delta",
+     "id": "b",
+     "from": 1,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 7,
+     "now": 1700000000042,
+     "result": "unknown"
+    },
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true}",
+     "by": "writer2",
+     "now": 1700000000043,
+     "tag": "tag-writer2",
+     "result": {
+      "s": 3,
+      "restarted": false
+     }
+    },
+    {
+     "op": "tick",
+     "result": {
+      "delta": [
+       {
+        "s": 2,
+        "by": "writer2",
+        "tag": "tag-writer2",
+        "kind": "end",
+        "reason": "",
+        "text": "{\"s\":2,\"end\":1}"
+       },
+       {
+        "s": 3,
+        "by": "writer2",
+        "tag": "tag-writer2",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":3,\"k\":1,\"id\":\"b\",\"by\":\"writer2\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 3,
+        "by": "writer2",
+        "tag": "tag-writer2",
+        "text": "{\"by\":\"writer2\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ]
+     }
+    },
+    {
+     "op": "state",
+     "result": {
+      "size": 2,
+      "handles": [
+       1,
+       3
+      ],
+      "countBy": {
+       "tag-writer": 1,
+       "tag-writer2": 1
+      }
+     }
+    },
+    {
+     "op": "tick",
+     "result": {
+      "delta": [],
+      "legacy": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "restart",
+   "opts": {
+    "maxBytesPerStreamPerSecond": 4096,
+    "timeoutMs": 2000
+   },
+   "ops": [
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1],[2,2]],\"pressures\":[],\"simulatePressure\":true}",
+     "by": "writer",
+     "now": 1700000000000,
+     "tag": "tag-writer",
+     "result": {
+      "s": 1,
+      "restarted": false
+     }
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 3,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 7,
+     "now": 1700000000010,
+     "result": "ok"
+    },
+    {
+     "op": "tick",
+     "result": {
+      "delta": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":1,\"k\":1,\"id\":\"a\",\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1],[2,2]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       },
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "delta",
+        "reason": "",
+        "text": "{\"s\":1,\"from\":3,\"pts\":[10,10]}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1],[2,2],[3,3]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ]
+     }
+    },
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[5,5]],\"pressures\":[],\"simulatePressure\":true}",
+     "by": "writer",
+     "now": 1700000000020,
+     "tag": "tag-writer",
+     "result": {
+      "s": 1,
+      "restarted": true
+     }
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 4,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 7,
+     "now": 1700000000030,
+     "result": "out-of-order"
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 2,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 7,
+     "now": 1700000000040,
+     "result": "ok"
+    },
+    {
+     "op": "tick",
+     "result": {
+      "delta": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "fields",
+        "text": "{\"s\":1,\"k\":1,\"id\":\"a\",\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[5,5]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       },
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "delta",
+        "reason": "",
+        "text": "{\"s\":1,\"from\":2,\"pts\":[10,10]}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[5,5],[6,6]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ]
+     }
+    },
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"c\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}",
+     "by": "writer",
+     "now": 1700000000050,
+     "tag": "tag-writer",
+     "result": {
+      "s": 2,
+      "restarted": false
+     }
+    },
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"c\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[9,9]],\"pressures\":[],\"simulatePressure\":true}",
+     "by": "writer",
+     "now": 1700000000051,
+     "tag": "tag-writer",
+     "result": {
+      "s": 2,
+      "restarted": true
+     }
+    },
+    {
+     "op": "tick",
+     "result": {
+      "delta": [
+       {
+        "s": 2,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":2,\"k\":1,\"id\":\"c\",\"by\":\"writer\",\"element\":{\"id\":\"c\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[9,9]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 2,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"c\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[9,9]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "delta order",
+   "opts": {
+    "maxBytesPerStreamPerSecond": 4096,
+    "timeoutMs": 2000
+   },
+   "ops": [
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 0,
+     "pts": [
+      0,
+      0
+     ],
+     "bytes": 5,
+     "now": 1700000000000,
+     "result": "unknown"
+    },
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1],[2,2]],\"pressures\":[],\"simulatePressure\":true}",
+     "by": "writer",
+     "now": 1700000000000,
+     "tag": "tag-writer",
+     "result": {
+      "s": 1,
+      "restarted": false
+     }
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 2,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 7,
+     "now": 1700000000001,
+     "result": "out-of-order"
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 4,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 7,
+     "now": 1700000000002,
+     "result": "out-of-order"
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 0,
+     "pts": [
+      0,
+      0
+     ],
+     "bytes": 5,
+     "now": 1700000000003,
+     "result": "out-of-order"
+    },
+    {
+     "op": "delta",
+     "id": "b",
+     "from": 3,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 7,
+     "now": 1700000000004,
+     "result": "unknown"
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 3,
+     "pts": [
+      10,
+      10,
+      10,
+      10
+     ],
+     "bytes": 13,
+     "now": 1700000000005,
+     "result": "ok"
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 3,
+     "pts": [
+      10,
+      10,
+      10,
+      10
+     ],
+     "bytes": 13,
+     "now": 1700000000006,
+     "result": "out-of-order"
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 5,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 7,
+     "now": 1700000000007,
+     "result": "ok"
+    },
+    {
+     "op": "tick",
+     "result": {
+      "delta": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":1,\"k\":1,\"id\":\"a\",\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1],[2,2]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       },
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "delta",
+        "reason": "",
+        "text": "{\"s\":1,\"from\":3,\"pts\":[10,10,10,10,10,10]}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1],[2,2],[3,3],[4,4],[5,5]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "bytes rate",
+   "opts": {
+    "maxBytesPerStreamPerSecond": 100,
+    "timeoutMs": 2000
+   },
+   "ops": [
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}",
+     "by": "writer",
+     "now": 1700000000000,
+     "tag": "tag-writer",
+     "result": {
+      "s": 1,
+      "restarted": false
+     }
+    },
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}",
+     "by": "writer2",
+     "now": 1700000000000,
+     "tag": "tag-writer2",
+     "result": {
+      "s": 2,
+      "restarted": false
+     }
+    },
+    {
+     "op": "tick",
+     "result": {
+      "delta": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":1,\"k\":1,\"id\":\"a\",\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       },
+       {
+        "s": 2,
+        "by": "writer2",
+        "tag": "tag-writer2",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":2,\"k\":1,\"id\":\"b\",\"by\":\"writer2\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}}"
+       },
+       {
+        "s": 2,
+        "by": "writer2",
+        "tag": "tag-writer2",
+        "text": "{\"by\":\"writer2\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ]
+     }
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 1,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 60,
+     "now": 1700000000010,
+     "result": "ok"
+    },
+    {
+     "op": "delta",
+     "id": "b",
+     "from": 1,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 60,
+     "now": 1700000000010,
+     "result": "ok"
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 2,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 60,
+     "now": 1700000000100,
+     "result": "bytes-rate"
+    },
+    {
+     "op": "state",
+     "result": {
+      "size": 1,
+      "handles": [
+       2
+      ],
+      "countBy": {
+       "tag-writer2": 1
+      }
+     }
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 3,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 5,
+     "now": 1700000000110,
+     "result": "unknown"
+    },
+    {
+     "op": "end",
+     "id": "a",
+     "now": 1700000000120,
+     "discard": false,
+     "openedBy": 0,
+     "result": null
+    },
+    {
+     "op": "tick",
+     "result": {
+      "delta": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "end",
+        "reason": "",
+        "text": "{\"s\":1,\"end\":1}"
+       },
+       {
+        "s": 2,
+        "by": "writer2",
+        "tag": "tag-writer2",
+        "kind": "delta",
+        "reason": "",
+        "text": "{\"s\":2,\"from\":1,\"pts\":[10,10]}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 2,
+        "by": "writer2",
+        "tag": "tag-writer2",
+        "text": "{\"by\":\"writer2\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ]
+     }
+    },
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}",
+     "by": "writer",
+     "now": 1700000000200,
+     "tag": "tag-writer",
+     "result": {
+      "s": 3,
+      "restarted": false
+     }
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 1,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 60,
+     "now": 1700000000210,
+     "result": "ok"
+    },
+    {
+     "op": "delta",
+     "id": "b",
+     "from": 2,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 60,
+     "now": 1700000001500,
+     "result": "ok"
+    },
+    {
+     "op": "delta",
+     "id": "b",
+     "from": 3,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 60,
+     "now": 1700000003000,
+     "result": "ok"
+    },
+    {
+     "op": "state",
+     "result": {
+      "size": 2,
+      "handles": [
+       2,
+       3
+      ],
+      "countBy": {
+       "tag-writer": 1,
+       "tag-writer2": 1
+      }
+     }
+    },
+    {
+     "op": "tick",
+     "result": {
+      "delta": [
+       {
+        "s": 2,
+        "by": "writer2",
+        "tag": "tag-writer2",
+        "kind": "delta",
+        "reason": "",
+        "text": "{\"s\":2,\"from\":2,\"pts\":[10,10,10,10]}"
+       },
+       {
+        "s": 3,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":3,\"k\":1,\"id\":\"a\",\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       },
+       {
+        "s": 3,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "delta",
+        "reason": "",
+        "text": "{\"s\":3,\"from\":1,\"pts\":[10,10]}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 2,
+        "by": "writer2",
+        "tag": "tag-writer2",
+        "text": "{\"by\":\"writer2\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1],[2,2],[3,3]],\"pressures\":[],\"simulatePressure\":true}}"
+       },
+       {
+        "s": 3,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "set",
+   "opts": {
+    "maxBytesPerStreamPerSecond": 4096,
+    "timeoutMs": 2000
+   },
+   "ops": [
+    {
+     "op": "set",
+     "id": "a",
+     "fields": "{\"x\":1}",
+     "now": 1700000000000,
+     "result": "unknown"
+    },
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true}",
+     "by": "writer",
+     "now": 1700000000000,
+     "tag": "tag-writer",
+     "result": {
+      "s": 1,
+      "restarted": false
+     }
+    },
+    {
+     "op": "tick",
+     "result": {
+      "delta": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":1,\"k\":1,\"id\":\"a\",\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ]
+     }
+    },
+    {
+     "op": "set",
+     "id": "a",
+     "fields": "{\"x\":5,\"y\":6,\"width\":7,\"height\":8,\"angle\":0.5,\"text\":\"hi\",\"strokeColor\":\"#ff0000\",\"opacity\":50}",
+     "now": 1700000000010,
+     "result": "ok"
+    },
+    {
+     "op": "set",
+     "id": "a",
+     "fields": "{\"points\":[[0,0]]}",
+     "now": 1700000000020,
+     "result": "rejected"
+    },
+    {
+     "op": "set",
+     "id": "a",
+     "fields": "{\"type\":\"rectangle\"}",
+     "now": 1700000000030,
+     "result": "rejected"
+    },
+    {
+     "op": "set",
+     "id": "a",
+     "fields": "{\"id\":\"b\"}",
+     "now": 1700000000040,
+     "result": "rejected"
+    },
+    {
+     "op": "set",
+     "id": "a",
+     "fields": "{\"x\":9,\"isDeleted\":true}",
+     "now": 1700000000050,
+     "result": "rejected"
+    },
+    {
+     "op": "set",
+     "id": "a",
+     "fields": "{\"x\":\"abc\"}",
+     "now": 1700000000051,
+     "result": "rejected"
+    },
+    {
+     "op": "set",
+     "id": "a",
+     "fields": "{\"text\":{\"a\":1}}",
+     "now": 1700000000052,
+     "result": "rejected"
+    },
+    {
+     "op": "set",
+     "id": "a",
+     "fields": "{\"strokeColor\":5}",
+     "now": 1700000000053,
+     "result": "rejected"
+    },
+    {
+     "op": "set",
+     "id": "a",
+     "fields": "{\"x\":1,\"y\":\"no\"}",
+     "now": 1700000000054,
+     "result": "rejected"
+    },
+    {
+     "op": "set",
+     "id": "a",
+     "fields": "{}",
+     "now": 1700000000055,
+     "result": "rejected"
+    },
+    {
+     "op": "set",
+     "id": "a",
+     "fields": "{\"opacity\":1e+21,\"angle\":0}",
+     "now": 1700000000056,
+     "result": "ok"
+    },
+    {
+     "op": "set",
+     "id": "a",
+     "fields": "{\"y\":60}",
+     "now": 1700000000057,
+     "result": "ok"
+    },
+    {
+     "op": "tick",
+     "result": {
+      "delta": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "set",
+        "reason": "",
+        "text": "{\"s\":1,\"set\":{\"x\":5,\"y\":60,\"width\":7,\"height\":8,\"angle\":0,\"text\":\"hi\",\"strokeColor\":\"#ff0000\",\"opacity\":1e+21}}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":5,\"y\":60,\"width\":7,\"height\":8,\"angle\":0,\"strokeColor\":\"#ff0000\",\"opacity\":1e+21,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true,\"text\":\"hi\"}}"
+       }
+      ]
+     }
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 2,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 7,
+     "now": 1700000000060,
+     "result": "ok"
+    },
+    {
+     "op": "tick",
+     "result": {
+      "delta": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "delta",
+        "reason": "",
+        "text": "{\"s\":1,\"from\":2,\"pts\":[10,10]}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":5,\"y\":60,\"width\":7,\"height\":8,\"angle\":0,\"strokeColor\":\"#ff0000\",\"opacity\":1e+21,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1],[2,2]],\"pressures\":[],\"simulatePressure\":true,\"text\":\"hi\"}}"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "end and sweep",
+   "opts": {
+    "maxBytesPerStreamPerSecond": 4096,
+    "timeoutMs": 2000
+   },
+   "ops": [
+    {
+     "op": "end",
+     "id": "a",
+     "now": 1700000000000,
+     "discard": false,
+     "openedBy": 0,
+     "result": null
+    },
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}",
+     "by": "writer",
+     "now": 1700000000000,
+     "tag": "tag-writer",
+     "result": {
+      "s": 1,
+      "restarted": false
+     }
+    },
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}",
+     "by": "writer",
+     "now": 1700000000000,
+     "tag": "tag-writer",
+     "result": {
+      "s": 2,
+      "restarted": false
+     }
+    },
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"c\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}",
+     "by": "writer",
+     "now": 1700000000000,
+     "tag": "tag-writer",
+     "result": {
+      "s": 3,
+      "restarted": false
+     }
+    },
+    {
+     "op": "tick",
+     "result": {
+      "delta": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":1,\"k\":1,\"id\":\"a\",\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       },
+       {
+        "s": 2,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":2,\"k\":1,\"id\":\"b\",\"by\":\"writer\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       },
+       {
+        "s": 3,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":3,\"k\":1,\"id\":\"c\",\"by\":\"writer\",\"element\":{\"id\":\"c\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}}"
+       },
+       {
+        "s": 2,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}}"
+       },
+       {
+        "s": 3,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"c\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ]
+     }
+    },
+    {
+     "op": "end",
+     "id": "b",
+     "now": 1700000000010,
+     "discard": false,
+     "openedBy": 0,
+     "result": 2
+    },
+    {
+     "op": "end",
+     "id": "b",
+     "now": 1700000000011,
+     "discard": false,
+     "openedBy": 0,
+     "result": null
+    },
+    {
+     "op": "delta",
+     "id": "b",
+     "from": 1,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 7,
+     "now": 1700000000012,
+     "result": "unknown"
+    },
+    {
+     "op": "tick",
+     "result": {
+      "delta": [
+       {
+        "s": 2,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "end",
+        "reason": "",
+        "text": "{\"s\":2,\"end\":1}"
+       }
+      ],
+      "legacy": []
+     }
+    },
+    {
+     "op": "tick",
+     "result": {
+      "delta": [],
+      "legacy": []
+     }
+    },
+    {
+     "op": "sweep",
+     "now": 1700000001999,
+     "result": []
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 1,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 7,
+     "now": 1700000001500,
+     "result": "ok"
+    },
+    {
+     "op": "sweep",
+     "now": 1700000002001,
+     "result": [
+      3
+     ]
+    },
+    {
+     "op": "state",
+     "result": {
+      "size": 1,
+      "handles": [
+       1
+      ],
+      "countBy": {
+       "tag-writer": 1
+      }
+     }
+    },
+    {
+     "op": "end",
+     "id": "c",
+     "now": 1700000002002,
+     "discard": false,
+     "openedBy": 0,
+     "result": null
+    },
+    {
+     "op": "sweep",
+     "now": 1700000003400,
+     "result": []
+    },
+    {
+     "op": "sweep",
+     "now": 1700000003501,
+     "result": [
+      1
+     ]
+    },
+    {
+     "op": "state",
+     "result": {
+      "size": 0,
+      "handles": [],
+      "countBy": {}
+     }
+    },
+    {
+     "op": "tick",
+     "result": {
+      "delta": [
+       {
+        "s": 3,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "end",
+        "reason": "",
+        "text": "{\"s\":3,\"end\":1}"
+       },
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "delta",
+        "reason": "",
+        "text": "{\"s\":1,\"from\":1,\"pts\":[10,10]}"
+       },
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "end",
+        "reason": "",
+        "text": "{\"s\":1,\"end\":1}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ]
+     }
+    },
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"x\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}",
+     "by": "writer",
+     "now": 1700000004000,
+     "tag": "tag-writer",
+     "result": {
+      "s": 4,
+      "restarted": false
+     }
+    },
+    {
+     "op": "tick",
+     "result": {
+      "delta": [
+       {
+        "s": 4,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":4,\"k\":1,\"id\":\"x\",\"by\":\"writer\",\"element\":{\"id\":\"x\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 4,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"x\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ]
+     }
+    },
+    {
+     "op": "end",
+     "id": "x",
+     "now": 1700000004001,
+     "discard": false,
+     "openedBy": 0,
+     "result": 4
+    },
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"x\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}",
+     "by": "writer",
+     "now": 1700000004002,
+     "tag": "tag-writer",
+     "result": {
+      "s": 5,
+      "restarted": false
+     }
+    },
+    {
+     "op": "tick",
+     "result": {
+      "delta": [
+       {
+        "s": 4,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "end",
+        "reason": "",
+        "text": "{\"s\":4,\"end\":1}"
+       },
+       {
+        "s": 5,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":5,\"k\":1,\"id\":\"x\",\"by\":\"writer\",\"element\":{\"id\":\"x\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 5,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"x\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ]
+     }
+    },
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"y\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}",
+     "by": "writer",
+     "now": 1700000005000,
+     "tag": "tag-writer",
+     "result": {
+      "s": 6,
+      "restarted": false
+     }
+    },
+    {
+     "op": "tick",
+     "result": {
+      "delta": [
+       {
+        "s": 6,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":6,\"k\":1,\"id\":\"y\",\"by\":\"writer\",\"element\":{\"id\":\"y\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 6,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"y\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ]
+     }
+    },
+    {
+     "op": "delta",
+     "id": "y",
+     "from": 1,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 7,
+     "now": 1700000005001,
+     "result": "ok"
+    },
+    {
+     "op": "end",
+     "id": "y",
+     "now": 1700000005002,
+     "discard": true,
+     "openedBy": 0,
+     "result": 6
+    },
+    {
+     "op": "tick",
+     "result": {
+      "delta": [
+       {
+        "s": 6,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "end",
+        "reason": "",
+        "text": "{\"s\":6,\"end\":1}"
+       }
+      ],
+      "legacy": []
+     }
+    },
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"z\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}",
+     "by": "writer",
+     "now": 1700000006000,
+     "tag": "tag-writer",
+     "result": {
+      "s": 7,
+      "restarted": false
+     }
+    },
+    {
+     "op": "end",
+     "id": "z",
+     "now": 1700000006050,
+     "discard": true,
+     "openedBy": 1700000006020,
+     "result": 7
+    },
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"w\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}",
+     "by": "writer",
+     "now": 1700000006000,
+     "tag": "tag-writer",
+     "result": {
+      "s": 8,
+      "restarted": false
+     }
+    },
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"w\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}",
+     "by": "writer",
+     "now": 1700000006030,
+     "tag": "tag-writer",
+     "result": {
+      "s": 8,
+      "restarted": true
+     }
+    },
+    {
+     "op": "end",
+     "id": "w",
+     "now": 1700000006050,
+     "discard": true,
+     "openedBy": 1700000006020,
+     "result": null
+    },
+    {
+     "op": "state",
+     "result": {
+      "size": 2,
+      "handles": [
+       5,
+       8
+      ],
+      "countBy": {
+       "tag-writer": 2
+      }
+     }
+    },
+    {
+     "op": "end",
+     "id": "w",
+     "now": 1700000006050,
+     "discard": true,
+     "openedBy": 0,
+     "result": 8
+    },
+    {
+     "op": "tick",
+     "result": {
+      "delta": [
+       {
+        "s": 7,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "end",
+        "reason": "",
+        "text": "{\"s\":7,\"end\":1}"
+       },
+       {
+        "s": 8,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "end",
+        "reason": "",
+        "text": "{\"s\":8,\"end\":1}"
+       }
+      ],
+      "legacy": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "too large",
+   "opts": {
+    "maxBytesPerStreamPerSecond": 1000000000,
+    "timeoutMs": 2000,
+    "maxStreamBytes": 2000
+   },
+   "ops": [
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}",
+     "by": "writer",
+     "now": 1700000000000,
+     "tag": "tag-writer",
+     "result": {
+      "s": 1,
+      "restarted": false
+     }
+    },
+    {
+     "op": "tick",
+     "result": {
+      "delta": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":1,\"k\":1,\"id\":\"a\",\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ]
+     }
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 1,
+     "pts": [
+      15,
+      15,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10
+     ],
+     "bytes": 61,
+     "now": 1700000000000,
+     "result": "ok"
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 11,
+     "pts": [
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10
+     ],
+     "bytes": 61,
+     "now": 1700000000001,
+     "result": "ok"
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 21,
+     "pts": [
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10
+     ],
+     "bytes": 61,
+     "now": 1700000000002,
+     "result": "ok"
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 31,
+     "pts": [
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10
+     ],
+     "bytes": 61,
+     "now": 1700000000003,
+     "result": "ok"
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 41,
+     "pts": [
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10
+     ],
+     "bytes": 61,
+     "now": 1700000000004,
+     "result": "ok"
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 51,
+     "pts": [
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10
+     ],
+     "bytes": 61,
+     "now": 1700000000005,
+     "result": "ok"
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 61,
+     "pts": [
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10
+     ],
+     "bytes": 61,
+     "now": 1700000000006,
+     "result": "ok"
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 71,
+     "pts": [
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10
+     ],
+     "bytes": 61,
+     "now": 1700000000007,
+     "result": "ok"
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 81,
+     "pts": [
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10
+     ],
+     "bytes": 61,
+     "now": 1700000000008,
+     "result": "ok"
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 91,
+     "pts": [
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10
+     ],
+     "bytes": 61,
+     "now": 1700000000009,
+     "result": "ok"
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 101,
+     "pts": [
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10
+     ],
+     "bytes": 61,
+     "now": 1700000000010,
+     "result": "ok"
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 111,
+     "pts": [
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10
+     ],
+     "bytes": 61,
+     "now": 1700000000011,
+     "result": "ok"
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 121,
+     "pts": [
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10
+     ],
+     "bytes": 61,
+     "now": 1700000000012,
+     "result": "ok"
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 131,
+     "pts": [
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10
+     ],
+     "bytes": 61,
+     "now": 1700000000013,
+     "result": "ok"
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 141,
+     "pts": [
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10,
+      10
+     ],
+     "bytes": 61,
+     "now": 1700000000014,
+     "result": "too-large"
+    },
+    {
+     "op": "state",
+     "result": {
+      "size": 0,
+      "handles": [],
+      "countBy": {}
+     }
+    },
+    {
+     "op": "tick",
+     "result": {
+      "delta": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "delta",
+        "reason": "",
+        "text": "{\"s\":1,\"from\":1,\"pts\":[15,15,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10]}"
+       },
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "end",
+        "reason": "",
+        "text": "{\"s\":1,\"end\":1}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1.5,1.5],[2.5,2.5],[3.5,3.5],[4.5,4.5],[5.5,5.5],[6.5,6.5],[7.5,7.5],[8.5,8.5],[9.5,9.5],[10.5,10.5],[11.5,11.5],[12.5,12.5],[13.5,13.5],[14.5,14.5],[15.5,15.5],[16.5,16.5],[17.5,17.5],[18.5,18.5],[19.5,19.5],[20.5,20.5],[21.5,21.5],[22.5,22.5],[23.5,23.5],[24.5,24.5],[25.5,25.5],[26.5,26.5],[27.5,27.5],[28.5,28.5],[29.5,29.5],[30.5,30.5],[31.5,31.5],[32.5,32.5],[33.5,33.5],[34.5,34.5],[35.5,35.5],[36.5,36.5],[37.5,37.5],[38.5,38.5],[39.5,39.5],[40.5,40.5],[41.5,41.5],[42.5,42.5],[43.5,43.5],[44.5,44.5],[45.5,45.5],[46.5,46.5],[47.5,47.5],[48.5,48.5],[49.5,49.5],[50.5,50.5],[51.5,51.5],[52.5,52.5],[53.5,53.5],[54.5,54.5],[55.5,55.5],[56.5,56.5],[57.5,57.5],[58.5,58.5],[59.5,59.5],[60.5,60.5],[61.5,61.5],[62.5,62.5],[63.5,63.5],[64.5,64.5],[65.5,65.5],[66.5,66.5],[67.5,67.5],[68.5,68.5],[69.5,69.5],[70.5,70.5],[71.5,71.5],[72.5,72.5],[73.5,73.5],[74.5,74.5],[75.5,75.5],[76.5,76.5],[77.5,77.5],[78.5,78.5],[79.5,79.5],[80.5,80.5],[81.5,81.5],[82.5,82.5],[83.5,83.5],[84.5,84.5],[85.5,85.5],[86.5,86.5],[87.5,87.5],[88.5,88.5],[89.5,89.5],[90.5,90.5],[91.5,91.5],[92.5,92.5],[93.5,93.5],[94.5,94.5],[95.5,95.5],[96.5,96.5],[97.5,97.5],[98.5,98.5],[99.5,99.5],[100.5,100.5],[101.5,101.5],[102.5,102.5],[103.5,103.5],[104.5,104.5],[105.5,105.5],[106.5,106.5],[107.5,107.5],[108.5,108.5],[109.5,109.5],[110.5,110.5],[111.5,111.5],[112.5,112.5],[113.5,113.5],[114.5,114.5],[115.5,115.5],[116.5,116.5],[117.5,117.5],[118.5,118.5],[119.5,119.5],[120.5,120.5],[121.5,121.5],[122.5,122.5],[123.5,123.5],[124.5,124.5],[125.5,125.5],[126.5,126.5],[127.5,127.5],[128.5,128.5],[129.5,129.5],[130.5,130.5],[131.5,131.5],[132.5,132.5],[133.5,133.5],[134.5,134.5],[135.5,135.5],[136.5,136.5],[137.5,137.5],[138.5,138.5],[139.5,139.5],[140.5,140.5]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ]
+     }
+    },
+    {
+     "op": "tick",
+     "result": {
+      "delta": [],
+      "legacy": []
+     }
+    }
+   ]
+  },
+  {
+   "name": "non numeric",
+   "opts": {
+    "maxBytesPerStreamPerSecond": 4096,
+    "timeoutMs": 2000
+   },
+   "ops": [
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"r\",\"type\":\"rectangle\",\"x\":1,\"y\":2,\"width\":3,\"height\":4}",
+     "by": "writer",
+     "now": 1700000000000,
+     "tag": "tag-writer",
+     "result": {
+      "s": 1,
+      "restarted": false
+     }
+    },
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"bad\",\"type\":\"freedraw\",\"points\":[[0,0],[\"x\",1]]}",
+     "by": "writer",
+     "now": 1700000000000,
+     "tag": "tag-writer",
+     "result": {
+      "s": 2,
+      "restarted": false
+     }
+    },
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"bad2\",\"type\":\"freedraw\",\"points\":\"nope\"}",
+     "by": "writer",
+     "now": 1700000000000,
+     "tag": "tag-writer",
+     "result": {
+      "s": 3,
+      "restarted": false
+     }
+    },
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"empty\",\"type\":\"freedraw\",\"points\":[]}",
+     "by": "writer",
+     "now": 1700000000000,
+     "tag": "tag-writer",
+     "result": {
+      "s": 4,
+      "restarted": false
+     }
+    },
+    {
+     "op": "keyframe",
+     "element": "{\"1\":\"first\",\"id\":\"odd\",\"b\":[1,2.5,0,1e+21,1e-7],\"a\":{\"nested\":null,\"t\":true},\"ü\":\"ñ 😀 \\u0007\"}",
+     "by": "writer",
+     "now": 1700000000000,
+     "tag": "tag-writer",
+     "result": {
+      "s": 5,
+      "restarted": false
+     }
+    },
+    {
+     "op": "tick",
+     "result": {
+      "delta": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":1,\"k\":1,\"id\":\"r\",\"by\":\"writer\",\"element\":{\"id\":\"r\",\"type\":\"rectangle\",\"x\":1,\"y\":2,\"width\":3,\"height\":4},\"q\":10}"
+       },
+       {
+        "s": 2,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":2,\"k\":1,\"id\":\"bad\",\"by\":\"writer\",\"element\":{\"id\":\"bad\",\"type\":\"freedraw\",\"points\":[[0,0],[\"x\",1]]},\"q\":10}"
+       },
+       {
+        "s": 3,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":3,\"k\":1,\"id\":\"bad2\",\"by\":\"writer\",\"element\":{\"id\":\"bad2\",\"type\":\"freedraw\",\"points\":\"nope\"},\"q\":10}"
+       },
+       {
+        "s": 4,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":4,\"k\":1,\"id\":\"empty\",\"by\":\"writer\",\"element\":{\"id\":\"empty\",\"type\":\"freedraw\",\"points\":[]},\"q\":10}"
+       },
+       {
+        "s": 5,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":5,\"k\":1,\"id\":\"odd\",\"by\":\"writer\",\"element\":{\"1\":\"first\",\"id\":\"odd\",\"b\":[1,2.5,0,1e+21,1e-7],\"a\":{\"nested\":null,\"t\":true},\"ü\":\"ñ 😀 \\u0007\"},\"q\":10}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"r\",\"type\":\"rectangle\",\"x\":1,\"y\":2,\"width\":3,\"height\":4}}"
+       },
+       {
+        "s": 2,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"bad\",\"type\":\"freedraw\",\"points\":[[0,0],[\"x\",1]]}}"
+       },
+       {
+        "s": 3,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"bad2\",\"type\":\"freedraw\",\"points\":\"nope\"}}"
+       },
+       {
+        "s": 4,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"empty\",\"type\":\"freedraw\",\"points\":[]}}"
+       },
+       {
+        "s": 5,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"1\":\"first\",\"id\":\"odd\",\"b\":[1,2.5,0,1e+21,1e-7],\"a\":{\"nested\":null,\"t\":true},\"ü\":\"ñ 😀 \\u0007\"}}"
+       }
+      ]
+     }
+    },
+    {
+     "op": "delta",
+     "id": "r",
+     "from": 0,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 7,
+     "now": 1700000000001,
+     "result": "out-of-order"
+    },
+    {
+     "op": "delta",
+     "id": "bad",
+     "from": 2,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 7,
+     "now": 1700000000001,
+     "result": "out-of-order"
+    },
+    {
+     "op": "delta",
+     "id": "bad2",
+     "from": 0,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 7,
+     "now": 1700000000001,
+     "result": "out-of-order"
+    },
+    {
+     "op": "delta",
+     "id": "empty",
+     "from": 0,
+     "pts": [
+      10,
+      10,
+      20,
+      20
+     ],
+     "bytes": 13,
+     "now": 1700000000001,
+     "result": "ok"
+    },
+    {
+     "op": "set",
+     "id": "r",
+     "fields": "{\"x\":10}",
+     "now": 1700000000002,
+     "result": "ok"
+    },
+    {
+     "op": "set",
+     "id": "bad",
+     "fields": "{\"x\":10}",
+     "now": 1700000000002,
+     "result": "ok"
+    },
+    {
+     "op": "tick",
+     "result": {
+      "delta": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "set",
+        "reason": "",
+        "text": "{\"s\":1,\"set\":{\"x\":10}}"
+       },
+       {
+        "s": 2,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "set",
+        "reason": "",
+        "text": "{\"s\":2,\"set\":{\"x\":10}}"
+       },
+       {
+        "s": 4,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "delta",
+        "reason": "",
+        "text": "{\"s\":4,\"from\":0,\"pts\":[10,10,20,20]}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"r\",\"type\":\"rectangle\",\"x\":10,\"y\":2,\"width\":3,\"height\":4}}"
+       },
+       {
+        "s": 2,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"bad\",\"type\":\"freedraw\",\"points\":[[0,0],[\"x\",1]],\"x\":10}}"
+       },
+       {
+        "s": 4,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"empty\",\"type\":\"freedraw\",\"points\":[[1,1],[3,3]]}}"
+       }
+      ]
+     }
+    },
+    {
+     "op": "keyframeItems",
+     "only": null,
+     "asSent": false,
+     "result": [
+      {
+       "s": 1,
+       "by": "writer",
+       "tag": "tag-writer",
+       "kind": "keyframe",
+       "reason": "",
+       "text": "{\"s\":1,\"k\":1,\"id\":\"r\",\"by\":\"writer\",\"element\":{\"id\":\"r\",\"type\":\"rectangle\",\"x\":10,\"y\":2,\"width\":3,\"height\":4},\"q\":10}"
+      },
+      {
+       "s": 2,
+       "by": "writer",
+       "tag": "tag-writer",
+       "kind": "keyframe",
+       "reason": "",
+       "text": "{\"s\":2,\"k\":1,\"id\":\"bad\",\"by\":\"writer\",\"element\":{\"id\":\"bad\",\"type\":\"freedraw\",\"points\":[[0,0],[\"x\",1]],\"x\":10},\"q\":10}"
+      },
+      {
+       "s": 3,
+       "by": "writer",
+       "tag": "tag-writer",
+       "kind": "keyframe",
+       "reason": "",
+       "text": "{\"s\":3,\"k\":1,\"id\":\"bad2\",\"by\":\"writer\",\"element\":{\"id\":\"bad2\",\"type\":\"freedraw\",\"points\":\"nope\"},\"q\":10}"
+      },
+      {
+       "s": 4,
+       "by": "writer",
+       "tag": "tag-writer",
+       "kind": "keyframe",
+       "reason": "",
+       "text": "{\"s\":4,\"k\":1,\"id\":\"empty\",\"by\":\"writer\",\"element\":{\"id\":\"empty\",\"type\":\"freedraw\",\"points\":[[1,1],[3,3]]},\"q\":10}"
+      },
+      {
+       "s": 5,
+       "by": "writer",
+       "tag": "tag-writer",
+       "kind": "keyframe",
+       "reason": "",
+       "text": "{\"s\":5,\"k\":1,\"id\":\"odd\",\"by\":\"writer\",\"element\":{\"1\":\"first\",\"id\":\"odd\",\"b\":[1,2.5,0,1e+21,1e-7],\"a\":{\"nested\":null,\"t\":true},\"ü\":\"ñ 😀 \\u0007\"},\"q\":10}"
+      }
+     ]
+    },
+    {
+     "op": "keyframeItems",
+     "only": null,
+     "asSent": true,
+     "result": [
+      {
+       "s": 1,
+       "by": "writer",
+       "tag": "tag-writer",
+       "kind": "keyframe",
+       "reason": "",
+       "text": "{\"s\":1,\"k\":1,\"id\":\"r\",\"by\":\"writer\",\"element\":{\"id\":\"r\",\"type\":\"rectangle\",\"x\":10,\"y\":2,\"width\":3,\"height\":4},\"q\":10}"
+      },
+      {
+       "s": 2,
+       "by": "writer",
+       "tag": "tag-writer",
+       "kind": "keyframe",
+       "reason": "",
+       "text": "{\"s\":2,\"k\":1,\"id\":\"bad\",\"by\":\"writer\",\"element\":{\"id\":\"bad\",\"type\":\"freedraw\",\"points\":[[0,0],[\"x\",1]],\"x\":10},\"q\":10}"
+      },
+      {
+       "s": 3,
+       "by": "writer",
+       "tag": "tag-writer",
+       "kind": "keyframe",
+       "reason": "",
+       "text": "{\"s\":3,\"k\":1,\"id\":\"bad2\",\"by\":\"writer\",\"element\":{\"id\":\"bad2\",\"type\":\"freedraw\",\"points\":\"nope\"},\"q\":10}"
+      },
+      {
+       "s": 4,
+       "by": "writer",
+       "tag": "tag-writer",
+       "kind": "keyframe",
+       "reason": "",
+       "text": "{\"s\":4,\"k\":1,\"id\":\"empty\",\"by\":\"writer\",\"element\":{\"id\":\"empty\",\"type\":\"freedraw\",\"points\":[[1,1],[3,3]]},\"q\":10}"
+      },
+      {
+       "s": 5,
+       "by": "writer",
+       "tag": "tag-writer",
+       "kind": "keyframe",
+       "reason": "",
+       "text": "{\"s\":5,\"k\":1,\"id\":\"odd\",\"by\":\"writer\",\"element\":{\"1\":\"first\",\"id\":\"odd\",\"b\":[1,2.5,0,1e+21,1e-7],\"a\":{\"nested\":null,\"t\":true},\"ü\":\"ñ 😀 \\u0007\"},\"q\":10}"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "as sent",
+   "opts": {
+    "maxBytesPerStreamPerSecond": 4096,
+    "timeoutMs": 2000
+   },
+   "ops": [
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true}",
+     "by": "writer",
+     "now": 1700000000000,
+     "tag": "tag-writer",
+     "result": {
+      "s": 1,
+      "restarted": false
+     }
+    },
+    {
+     "op": "tick",
+     "result": {
+      "delta": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":1,\"k\":1,\"id\":\"a\",\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ]
+     }
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 2,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 7,
+     "now": 1700000000010,
+     "result": "ok"
+    },
+    {
+     "op": "tick",
+     "result": {
+      "delta": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "delta",
+        "reason": "",
+        "text": "{\"s\":1,\"from\":2,\"pts\":[10,10]}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1],[2,2]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ]
+     }
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 3,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 7,
+     "now": 1700000000020,
+     "result": "ok"
+    },
+    {
+     "op": "keyframeItems",
+     "only": null,
+     "asSent": true,
+     "result": [
+      {
+       "s": 1,
+       "by": "writer",
+       "tag": "tag-writer",
+       "kind": "keyframe",
+       "reason": "",
+       "text": "{\"s\":1,\"k\":1,\"id\":\"a\",\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1],[2,2]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+      }
+     ]
+    },
+    {
+     "op": "keyframeItems",
+     "only": null,
+     "asSent": false,
+     "result": [
+      {
+       "s": 1,
+       "by": "writer",
+       "tag": "tag-writer",
+       "kind": "keyframe",
+       "reason": "",
+       "text": "{\"s\":1,\"k\":1,\"id\":\"a\",\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1],[2,2],[3,3]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+      }
+     ]
+    },
+    {
+     "op": "tick",
+     "result": {
+      "delta": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "delta",
+        "reason": "",
+        "text": "{\"s\":1,\"from\":3,\"pts\":[10,10]}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1],[2,2],[3,3]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ]
+     }
+    },
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}",
+     "by": "writer",
+     "now": 1700000000030,
+     "tag": "tag-writer",
+     "result": {
+      "s": 2,
+      "restarted": false
+     }
+    },
+    {
+     "op": "delta",
+     "id": "b",
+     "from": 1,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 7,
+     "now": 1700000000031,
+     "result": "ok"
+    },
+    {
+     "op": "keyframeItems",
+     "only": [
+      2
+     ],
+     "asSent": true,
+     "result": [
+      {
+       "s": 2,
+       "by": "writer",
+       "tag": "tag-writer",
+       "kind": "keyframe",
+       "reason": "",
+       "text": "{\"s\":2,\"k\":1,\"id\":\"b\",\"by\":\"writer\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+      }
+     ]
+    },
+    {
+     "op": "keyframeItems",
+     "only": [
+      2
+     ],
+     "asSent": false,
+     "result": [
+      {
+       "s": 2,
+       "by": "writer",
+       "tag": "tag-writer",
+       "kind": "keyframe",
+       "reason": "",
+       "text": "{\"s\":2,\"k\":1,\"id\":\"b\",\"by\":\"writer\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+      }
+     ]
+    },
+    {
+     "op": "tick",
+     "result": {
+      "delta": [
+       {
+        "s": 2,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":2,\"k\":1,\"id\":\"b\",\"by\":\"writer\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       },
+       {
+        "s": 2,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "delta",
+        "reason": "",
+        "text": "{\"s\":2,\"from\":1,\"pts\":[10,10]}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 2,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "name": "m4 tiers",
+   "opts": {
+    "maxBytesPerStreamPerSecond": 4096,
+    "timeoutMs": 2000
+   },
+   "ops": [
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true}",
+     "by": "writer",
+     "now": 1700000000000,
+     "tag": "tag-writer",
+     "result": {
+      "s": 1,
+      "restarted": false
+     }
+    },
+    {
+     "op": "dirtyFor",
+     "tier": "editor",
+     "result": true
+    },
+    {
+     "op": "dirtyFor",
+     "tier": "viewer",
+     "result": true
+    },
+    {
+     "op": "tierTick",
+     "tier": "editor",
+     "k": 8,
+     "result": {
+      "delta": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":1,\"k\":1,\"id\":\"a\",\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ],
+      "entered": [
+       1
+      ],
+      "inK": [
+       1
+      ],
+      "capped": 0
+     }
+    },
+    {
+     "op": "dirtyFor",
+     "tier": "editor",
+     "result": false
+    },
+    {
+     "op": "dirtyFor",
+     "tier": "viewer",
+     "result": true
+    },
+    {
+     "op": "tierTick",
+     "tier": "editor",
+     "k": 8,
+     "result": {
+      "delta": [],
+      "legacy": [],
+      "entered": [],
+      "inK": [
+       1
+      ],
+      "capped": 0
+     }
+    },
+    {
+     "op": "tierTick",
+     "tier": "viewer",
+     "k": 8,
+     "result": {
+      "delta": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":1,\"k\":1,\"id\":\"a\",\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ],
+      "entered": [
+       1
+      ],
+      "inK": [
+       1
+      ],
+      "capped": 0
+     }
+    },
+    {
+     "op": "tierTick",
+     "tier": "viewer",
+     "k": 8,
+     "result": {
+      "delta": [],
+      "legacy": [],
+      "entered": [],
+      "inK": [
+       1
+      ],
+      "capped": 0
+     }
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 2,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 7,
+     "now": 1700000000010,
+     "result": "ok"
+    },
+    {
+     "op": "tierTick",
+     "tier": "editor",
+     "k": 8,
+     "result": {
+      "delta": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "delta",
+        "reason": "",
+        "text": "{\"s\":1,\"from\":2,\"pts\":[10,10]}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1],[2,2]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ],
+      "entered": [],
+      "inK": [
+       1
+      ],
+      "capped": 0
+     }
+    },
+    {
+     "op": "tierTick",
+     "tier": "viewer",
+     "k": 8,
+     "result": {
+      "delta": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "delta",
+        "reason": "",
+        "text": "{\"s\":1,\"from\":2,\"pts\":[10,10]}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1],[2,2]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ],
+      "entered": [],
+      "inK": [
+       1
+      ],
+      "capped": 0
+     }
+    },
+    {
+     "op": "tierTick",
+     "tier": "editor",
+     "k": 8,
+     "result": {
+      "delta": [],
+      "legacy": [],
+      "entered": [],
+      "inK": [
+       1
+      ],
+      "capped": 0
+     }
+    },
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}",
+     "by": "writer",
+     "now": 1700000000020,
+     "tag": "tag-writer",
+     "result": {
+      "s": 2,
+      "restarted": false
+     }
+    },
+    {
+     "op": "tierTick",
+     "tier": "editor",
+     "k": 8,
+     "result": {
+      "delta": [
+       {
+        "s": 2,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":2,\"k\":1,\"id\":\"b\",\"by\":\"writer\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 2,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ],
+      "entered": [
+       2
+      ],
+      "inK": [
+       2,
+       1
+      ],
+      "capped": 0
+     }
+    },
+    {
+     "op": "tierTick",
+     "tier": "viewer",
+     "k": 8,
+     "result": {
+      "delta": [
+       {
+        "s": 2,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":2,\"k\":1,\"id\":\"b\",\"by\":\"writer\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 2,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ],
+      "entered": [
+       2
+      ],
+      "inK": [
+       1,
+       2
+      ],
+      "capped": 0
+     }
+    },
+    {
+     "op": "end",
+     "id": "a",
+     "now": 1700000000030,
+     "discard": false,
+     "openedBy": 0,
+     "result": 1
+    },
+    {
+     "op": "tierTick",
+     "tier": "editor",
+     "k": 8,
+     "result": {
+      "delta": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "end",
+        "reason": "",
+        "text": "{\"s\":1,\"end\":1}"
+       }
+      ],
+      "legacy": [],
+      "entered": [],
+      "inK": [
+       2
+      ],
+      "capped": 0
+     }
+    },
+    {
+     "op": "tierTick",
+     "tier": "editor",
+     "k": 8,
+     "result": {
+      "delta": [],
+      "legacy": [],
+      "entered": [],
+      "inK": [
+       2
+      ],
+      "capped": 0
+     }
+    },
+    {
+     "op": "tierTick",
+     "tier": "viewer",
+     "k": 8,
+     "result": {
+      "delta": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "end",
+        "reason": "",
+        "text": "{\"s\":1,\"end\":1}"
+       }
+      ],
+      "legacy": [],
+      "entered": [],
+      "inK": [
+       2
+      ],
+      "capped": 0
+     }
+    },
+    {
+     "op": "tierTick",
+     "tier": "viewer",
+     "k": 8,
+     "result": {
+      "delta": [],
+      "legacy": [],
+      "entered": [],
+      "inK": [
+       2
+      ],
+      "capped": 0
+     }
+    },
+    {
+     "op": "state",
+     "result": {
+      "size": 1,
+      "handles": [
+       2
+      ],
+      "countBy": {
+       "tag-writer": 1
+      }
+     }
+    },
+    {
+     "op": "delta",
+     "id": "b",
+     "from": 1,
+     "pts": [
+      20,
+      20
+     ],
+     "bytes": 7,
+     "now": 1700000000110,
+     "result": "ok"
+    },
+    {
+     "op": "tierTick",
+     "tier": "editor",
+     "k": 16,
+     "result": {
+      "delta": [
+       {
+        "s": 2,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "delta",
+        "reason": "",
+        "text": "{\"s\":2,\"from\":1,\"pts\":[20,20]}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 2,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[2,2]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ],
+      "entered": [],
+      "inK": [
+       2
+      ],
+      "capped": 0
+     }
+    },
+    {
+     "op": "delta",
+     "id": "b",
+     "from": 2,
+     "pts": [
+      10,
+      10,
+      10,
+      10
+     ],
+     "bytes": 13,
+     "now": 1700000000120,
+     "result": "ok"
+    },
+    {
+     "op": "tierTick",
+     "tier": "editor",
+     "k": 16,
+     "result": {
+      "delta": [
+       {
+        "s": 2,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "delta",
+        "reason": "",
+        "text": "{\"s\":2,\"from\":2,\"pts\":[10,10,10,10]}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 2,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[2,2],[3,3],[4,4]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ],
+      "entered": [],
+      "inK": [
+       2
+      ],
+      "capped": 0
+     }
+    },
+    {
+     "op": "delta",
+     "id": "b",
+     "from": 4,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 7,
+     "now": 1700000000130,
+     "result": "ok"
+    },
+    {
+     "op": "tierTick",
+     "tier": "editor",
+     "k": 16,
+     "result": {
+      "delta": [
+       {
+        "s": 2,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "delta",
+        "reason": "",
+        "text": "{\"s\":2,\"from\":4,\"pts\":[10,10]}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 2,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[2,2],[3,3],[4,4],[5,5]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ],
+      "entered": [],
+      "inK": [
+       2
+      ],
+      "capped": 0
+     }
+    },
+    {
+     "op": "delta",
+     "id": "b",
+     "from": 5,
+     "pts": [
+      10,
+      10,
+      10,
+      10
+     ],
+     "bytes": 13,
+     "now": 1700000000140,
+     "result": "ok"
+    },
+    {
+     "op": "tierTick",
+     "tier": "editor",
+     "k": 16,
+     "result": {
+      "delta": [
+       {
+        "s": 2,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "delta",
+        "reason": "",
+        "text": "{\"s\":2,\"from\":5,\"pts\":[10,10,10,10]}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 2,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[2,2],[3,3],[4,4],[5,5],[6,6],[7,7]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ],
+      "entered": [],
+      "inK": [
+       2
+      ],
+      "capped": 0
+     }
+    },
+    {
+     "op": "tierTick",
+     "tier": "viewer",
+     "k": 8,
+     "result": {
+      "delta": [
+       {
+        "s": 2,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "delta",
+        "reason": "",
+        "text": "{\"s\":2,\"from\":1,\"pts\":[20,20,10,10,10,10,10,10,10,10,10,10]}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 2,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[2,2],[3,3],[4,4],[5,5],[6,6],[7,7]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ],
+      "entered": [],
+      "inK": [
+       2
+      ],
+      "capped": 0
+     }
+    },
+    {
+     "op": "tierTick",
+     "tier": "viewer",
+     "k": 8,
+     "result": {
+      "delta": [],
+      "legacy": [],
+      "entered": [],
+      "inK": [
+       2
+      ],
+      "capped": 0
+     }
+    },
+    {
+     "op": "tierKeyframeItems",
+     "tier": "editor",
+     "only": null,
+     "result": [
+      {
+       "s": 2,
+       "by": "writer",
+       "tag": "tag-writer",
+       "kind": "keyframe",
+       "reason": "",
+       "text": "{\"s\":2,\"k\":1,\"id\":\"b\",\"by\":\"writer\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[2,2],[3,3],[4,4],[5,5],[6,6],[7,7]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+      }
+     ]
+    },
+    {
+     "op": "tierKeyframeItems",
+     "tier": "viewer",
+     "only": null,
+     "result": [
+      {
+       "s": 2,
+       "by": "writer",
+       "tag": "tag-writer",
+       "kind": "keyframe",
+       "reason": "",
+       "text": "{\"s\":2,\"k\":1,\"id\":\"b\",\"by\":\"writer\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[2,2],[3,3],[4,4],[5,5],[6,6],[7,7]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+      }
+     ]
+    },
+    {
+     "op": "tierKeyframeItems",
+     "tier": "viewer",
+     "only": [
+      2,
+      99
+     ],
+     "result": [
+      {
+       "s": 2,
+       "by": "writer",
+       "tag": "tag-writer",
+       "kind": "keyframe",
+       "reason": "",
+       "text": "{\"s\":2,\"k\":1,\"id\":\"b\",\"by\":\"writer\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[2,2],[3,3],[4,4],[5,5],[6,6],[7,7]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "m4 sticky k",
+   "opts": {
+    "maxBytesPerStreamPerSecond": 4096,
+    "timeoutMs": 2000
+   },
+   "ops": [
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}",
+     "by": "writer",
+     "now": 1700000000000,
+     "tag": "tag-writer",
+     "result": {
+      "s": 1,
+      "restarted": false
+     }
+    },
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}",
+     "by": "writer",
+     "now": 1700000000000,
+     "tag": "tag-writer",
+     "result": {
+      "s": 2,
+      "restarted": false
+     }
+    },
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"c\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}",
+     "by": "writer",
+     "now": 1700000000000,
+     "tag": "tag-writer",
+     "result": {
+      "s": 3,
+      "restarted": false
+     }
+    },
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"d\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}",
+     "by": "writer",
+     "now": 1700000000000,
+     "tag": "tag-writer",
+     "result": {
+      "s": 4,
+      "restarted": false
+     }
+    },
+    {
+     "op": "tierTick",
+     "tier": "editor",
+     "k": 2,
+     "result": {
+      "delta": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":1,\"k\":1,\"id\":\"a\",\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       },
+       {
+        "s": 2,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":2,\"k\":1,\"id\":\"b\",\"by\":\"writer\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}}"
+       },
+       {
+        "s": 2,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ],
+      "entered": [
+       1,
+       2
+      ],
+      "inK": [
+       1,
+       2
+      ],
+      "capped": 2
+     }
+    },
+    {
+     "op": "tierTick",
+     "tier": "viewer",
+     "k": 8,
+     "result": {
+      "delta": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":1,\"k\":1,\"id\":\"a\",\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       },
+       {
+        "s": 2,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":2,\"k\":1,\"id\":\"b\",\"by\":\"writer\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       },
+       {
+        "s": 3,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":3,\"k\":1,\"id\":\"c\",\"by\":\"writer\",\"element\":{\"id\":\"c\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       },
+       {
+        "s": 4,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":4,\"k\":1,\"id\":\"d\",\"by\":\"writer\",\"element\":{\"id\":\"d\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}}"
+       },
+       {
+        "s": 2,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}}"
+       },
+       {
+        "s": 3,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"c\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}}"
+       },
+       {
+        "s": 4,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"d\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ],
+      "entered": [
+       1,
+       2,
+       3,
+       4
+      ],
+      "inK": [
+       1,
+       2,
+       3,
+       4
+      ],
+      "capped": 0
+     }
+    },
+    {
+     "op": "tierTick",
+     "tier": "editor",
+     "k": 2,
+     "result": {
+      "delta": [],
+      "legacy": [],
+      "entered": [],
+      "inK": [
+       1,
+       2
+      ],
+      "capped": 0
+     }
+    },
+    {
+     "op": "delta",
+     "id": "d",
+     "from": 1,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 7,
+     "now": 1700000000010,
+     "result": "ok"
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 1,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 7,
+     "now": 1700000000020,
+     "result": "ok"
+    },
+    {
+     "op": "delta",
+     "id": "c",
+     "from": 1,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 7,
+     "now": 1700000000030,
+     "result": "ok"
+    },
+    {
+     "op": "tierTick",
+     "tier": "editor",
+     "k": 2,
+     "result": {
+      "delta": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "delta",
+        "reason": "",
+        "text": "{\"s\":1,\"from\":1,\"pts\":[10,10]}"
+       },
+       {
+        "s": 3,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":3,\"k\":1,\"id\":\"c\",\"by\":\"writer\",\"element\":{\"id\":\"c\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true}}"
+       },
+       {
+        "s": 3,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"c\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ],
+      "entered": [
+       3
+      ],
+      "inK": [
+       1,
+       3
+      ],
+      "capped": 1
+     }
+    },
+    {
+     "op": "tierTick",
+     "tier": "viewer",
+     "k": 8,
+     "result": {
+      "delta": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "delta",
+        "reason": "",
+        "text": "{\"s\":1,\"from\":1,\"pts\":[10,10]}"
+       },
+       {
+        "s": 3,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "delta",
+        "reason": "",
+        "text": "{\"s\":3,\"from\":1,\"pts\":[10,10]}"
+       },
+       {
+        "s": 4,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "delta",
+        "reason": "",
+        "text": "{\"s\":4,\"from\":1,\"pts\":[10,10]}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true}}"
+       },
+       {
+        "s": 3,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"c\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true}}"
+       },
+       {
+        "s": 4,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"d\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ],
+      "entered": [],
+      "inK": [
+       3,
+       1,
+       4,
+       2
+      ],
+      "capped": 0
+     }
+    },
+    {
+     "op": "delta",
+     "id": "c",
+     "from": 2,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 7,
+     "now": 1700000000040,
+     "result": "ok"
+    },
+    {
+     "op": "delta",
+     "id": "d",
+     "from": 2,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 7,
+     "now": 1700000000050,
+     "result": "ok"
+    },
+    {
+     "op": "tierTick",
+     "tier": "editor",
+     "k": 2,
+     "result": {
+      "delta": [
+       {
+        "s": 3,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "delta",
+        "reason": "",
+        "text": "{\"s\":3,\"from\":2,\"pts\":[10,10]}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 3,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"c\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1],[2,2]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ],
+      "entered": [],
+      "inK": [
+       3,
+       1
+      ],
+      "capped": 1
+     }
+    },
+    {
+     "op": "tierKeyframeItems",
+     "tier": "editor",
+     "only": null,
+     "result": [
+      {
+       "s": 1,
+       "by": "writer",
+       "tag": "tag-writer",
+       "kind": "keyframe",
+       "reason": "",
+       "text": "{\"s\":1,\"k\":1,\"id\":\"a\",\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+      },
+      {
+       "s": 3,
+       "by": "writer",
+       "tag": "tag-writer",
+       "kind": "keyframe",
+       "reason": "",
+       "text": "{\"s\":3,\"k\":1,\"id\":\"c\",\"by\":\"writer\",\"element\":{\"id\":\"c\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1],[2,2]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+      }
+     ]
+    },
+    {
+     "op": "tierKeyframeItems",
+     "tier": "viewer",
+     "only": null,
+     "result": [
+      {
+       "s": 1,
+       "by": "writer",
+       "tag": "tag-writer",
+       "kind": "keyframe",
+       "reason": "",
+       "text": "{\"s\":1,\"k\":1,\"id\":\"a\",\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+      },
+      {
+       "s": 2,
+       "by": "writer",
+       "tag": "tag-writer",
+       "kind": "keyframe",
+       "reason": "",
+       "text": "{\"s\":2,\"k\":1,\"id\":\"b\",\"by\":\"writer\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+      },
+      {
+       "s": 3,
+       "by": "writer",
+       "tag": "tag-writer",
+       "kind": "keyframe",
+       "reason": "",
+       "text": "{\"s\":3,\"k\":1,\"id\":\"c\",\"by\":\"writer\",\"element\":{\"id\":\"c\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+      },
+      {
+       "s": 4,
+       "by": "writer",
+       "tag": "tag-writer",
+       "kind": "keyframe",
+       "reason": "",
+       "text": "{\"s\":4,\"k\":1,\"id\":\"d\",\"by\":\"writer\",\"element\":{\"id\":\"d\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+      }
+     ]
+    },
+    {
+     "op": "tierTick",
+     "tier": "editor",
+     "k": 1,
+     "result": {
+      "delta": [],
+      "legacy": [],
+      "entered": [],
+      "inK": [
+       3
+      ],
+      "capped": 0
+     }
+    },
+    {
+     "op": "tierTick",
+     "tier": "editor",
+     "k": 1,
+     "result": {
+      "delta": [
+       {
+        "s": 4,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":4,\"k\":1,\"id\":\"d\",\"by\":\"writer\",\"element\":{\"id\":\"d\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1],[2,2]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 4,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"d\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1],[2,2]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ],
+      "entered": [
+       4
+      ],
+      "inK": [
+       4
+      ],
+      "capped": 0
+     }
+    },
+    {
+     "op": "tierTick",
+     "tier": "editor",
+     "k": 1,
+     "result": {
+      "delta": [],
+      "legacy": [],
+      "entered": [],
+      "inK": [
+       4
+      ],
+      "capped": 0
+     }
+    },
+    {
+     "op": "delta",
+     "id": "b",
+     "from": 1,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 7,
+     "now": 1700000000060,
+     "result": "ok"
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 5,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 4,
+     "now": 1700000000070,
+     "result": "out-of-order"
+    },
+    {
+     "op": "set",
+     "id": "c",
+     "fields": "{\"points\":[]}",
+     "now": 1700000000080,
+     "result": "rejected"
+    },
+    {
+     "op": "tierTick",
+     "tier": "editor",
+     "k": 1,
+     "result": {
+      "delta": [
+       {
+        "s": 2,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "skipped",
+        "text": "{\"s\":2,\"k\":1,\"id\":\"b\",\"by\":\"writer\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 2,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ],
+      "entered": [
+       2
+      ],
+      "inK": [
+       2
+      ],
+      "capped": 0
+     }
+    },
+    {
+     "op": "sweep",
+     "now": 1700000002081,
+     "result": [
+      1,
+      2,
+      3,
+      4
+     ]
+    },
+    {
+     "op": "state",
+     "result": {
+      "size": 0,
+      "handles": [],
+      "countBy": {}
+     }
+    },
+    {
+     "op": "tierTick",
+     "tier": "editor",
+     "k": 1,
+     "result": {
+      "delta": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "end",
+        "reason": "",
+        "text": "{\"s\":1,\"end\":1}"
+       },
+       {
+        "s": 2,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "end",
+        "reason": "",
+        "text": "{\"s\":2,\"end\":1}"
+       },
+       {
+        "s": 3,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "end",
+        "reason": "",
+        "text": "{\"s\":3,\"end\":1}"
+       },
+       {
+        "s": 4,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "end",
+        "reason": "",
+        "text": "{\"s\":4,\"end\":1}"
+       }
+      ],
+      "legacy": [],
+      "entered": [],
+      "inK": [],
+      "capped": 0
+     }
+    },
+    {
+     "op": "tierTick",
+     "tier": "viewer",
+     "k": 8,
+     "result": {
+      "delta": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "end",
+        "reason": "",
+        "text": "{\"s\":1,\"end\":1}"
+       },
+       {
+        "s": 2,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "end",
+        "reason": "",
+        "text": "{\"s\":2,\"end\":1}"
+       },
+       {
+        "s": 3,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "end",
+        "reason": "",
+        "text": "{\"s\":3,\"end\":1}"
+       },
+       {
+        "s": 4,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "end",
+        "reason": "",
+        "text": "{\"s\":4,\"end\":1}"
+       }
+      ],
+      "legacy": [],
+      "entered": [],
+      "inK": [],
+      "capped": 0
+     }
+    }
+   ]
+  },
+  {
+   "name": "m4 after m3",
+   "opts": {
+    "maxBytesPerStreamPerSecond": 4096,
+    "timeoutMs": 2000
+   },
+   "ops": [
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}",
+     "by": "writer",
+     "now": 1700000000000,
+     "tag": "tag-writer",
+     "result": {
+      "s": 1,
+      "restarted": false
+     }
+    },
+    {
+     "op": "keyframe",
+     "element": "{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}",
+     "by": "writer2",
+     "now": 1700000000000,
+     "tag": "tag-writer2",
+     "result": {
+      "s": 2,
+      "restarted": false
+     }
+    },
+    {
+     "op": "tick",
+     "result": {
+      "delta": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":1,\"k\":1,\"id\":\"a\",\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       },
+       {
+        "s": 2,
+        "by": "writer2",
+        "tag": "tag-writer2",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":2,\"k\":1,\"id\":\"b\",\"by\":\"writer2\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}}"
+       },
+       {
+        "s": 2,
+        "by": "writer2",
+        "tag": "tag-writer2",
+        "text": "{\"by\":\"writer2\",\"element\":{\"id\":\"b\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ]
+     }
+    },
+    {
+     "op": "delta",
+     "id": "a",
+     "from": 1,
+     "pts": [
+      10,
+      10
+     ],
+     "bytes": 7,
+     "now": 1700000000010,
+     "result": "ok"
+    },
+    {
+     "op": "end",
+     "id": "b",
+     "now": 1700000000011,
+     "discard": false,
+     "openedBy": 0,
+     "result": 2
+    },
+    {
+     "op": "tierTick",
+     "tier": "editor",
+     "k": 8,
+     "result": {
+      "delta": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":1,\"k\":1,\"id\":\"a\",\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ],
+      "entered": [
+       1
+      ],
+      "inK": [
+       1
+      ],
+      "capped": 0
+     }
+    },
+    {
+     "op": "tierTick",
+     "tier": "viewer",
+     "k": 8,
+     "result": {
+      "delta": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "kind": "keyframe",
+        "reason": "start",
+        "text": "{\"s\":1,\"k\":1,\"id\":\"a\",\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true},\"q\":10}"
+       }
+      ],
+      "legacy": [
+       {
+        "s": 1,
+        "by": "writer",
+        "tag": "tag-writer",
+        "text": "{\"by\":\"writer\",\"element\":{\"id\":\"a\",\"type\":\"freedraw\",\"x\":100,\"y\":200,\"width\":10,\"height\":10,\"angle\":0,\"strokeColor\":\"#1e1e1e\",\"opacity\":100,\"version\":1,\"versionNonce\":1,\"isDeleted\":false,\"index\":\"a1\",\"points\":[[0,0],[1,1]],\"pressures\":[],\"simulatePressure\":true}}"
+       }
+      ],
+      "entered": [
+       1
+      ],
+      "inK": [
+       1
+      ],
+      "capped": 0
+     }
+    },
+    {
+     "op": "tierTick",
+     "tier": "editor",
+     "k": 8,
+     "result": {
+      "delta": [],
+      "legacy": [],
+      "entered": [],
+      "inK": [
+       1
+      ],
+      "capped": 0
+     }
+    }
+   ]
+  }
+ ],
+ "itemsFrames": [
+  {
+   "pageId": "pres-1/1",
+   "items": [
+    "{\"s\":1,\"end\":1}",
+    "{\"s\":2,\"from\":0,\"pts\":[0,0]}"
+   ],
+   "text": "{\"t\":\"previews\",\"pageId\":\"pres-1/1\",\"previews\":[{\"s\":1,\"end\":1},{\"s\":2,\"from\":0,\"pts\":[0,0]}]}"
+  },
+  {
+   "pageId": "a\"b\\c/  日本 😀",
+   "items": [],
+   "text": "{\"t\":\"previews\",\"pageId\":\"a\\\"b\\\\c/  日本 😀\",\"previews\":[]}"
+  },
+  {
+   "pageId": "p",
+   "items": [
+    "{\"by\":\"w\",\"element\":{\"id\":\"x\"}}"
+   ],
+   "text": "{\"t\":\"previews\",\"pageId\":\"p\",\"previews\":[{\"by\":\"w\",\"element\":{\"id\":\"x\"}}]}"
+  }
+ ],
+ "legacyTexts": [
+  {
+   "by": "writer",
+   "element": "{\"id\":\"x\",\"type\":\"freedraw\",\"points\":[[0,0],[1.3,2.3]]}",
+   "text": "{\"by\":\"writer\",\"element\":{\"id\":\"x\",\"type\":\"freedraw\",\"points\":[[0,0],[1.3,2.3]]}}"
+  },
+  {
+   "by": "Zoë \"q\" \\ 😀",
+   "element": "{\"id\":\"é\"}",
+   "text": "{\"by\":\"Zoë \\\"q\\\" \\\\ 😀\",\"element\":{\"id\":\"é\"}}"
+  }
+ ]
+}
