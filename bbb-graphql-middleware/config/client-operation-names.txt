@@ -85,6 +85,7 @@ Patched_getGuestWaitingUsers
 Patched_getHasCurrentPresentation
 Patched_getMeetingRecordingData
 Patched_getNotificationStream
+Patched_getRoomModeGuestPolicy
 Patched_getUserSubscription
 Patched_getUserVoiceStateStream
 Patched_hasPendingPoll
@@ -192,6 +193,7 @@ getMeetingRecordingData
 getNotificationStream
 getPadId
 getPresentationUploadToken
+getRoomModeGuestPolicy
 getServerTime
 getUser
 getUserSubscription
