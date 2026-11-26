@@ -1,0 +1,5 @@
+# ./bbb-dev enable playback: the image of ./bbb-dev build playback
+services:
+  playback:
+    image: localhost/bbb-playback:prod
+    pull_policy: never
