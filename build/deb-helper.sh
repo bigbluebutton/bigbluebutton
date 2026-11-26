@@ -65,11 +65,28 @@ stopService() {
 }
 
 #
+# Test the nginx configuration before reloading or restarting nginx.
+# It can be incomplete until bbb-config is configured.
+#
+nginxConfigIsValid() {
+  local output
+  if output=$(nginx -t 2>&1); then
+    return 0
+  fi
+  echo "WARNING: the nginx configuration test failed, leaving nginx as it is (bbb-config may not be configured yet):"
+  echo "$output"
+  return 1
+}
+
+#
 # Reload service
 # $1 = service name
 #
 reloadService() {
   app_name=$1
+  if [ "${app_name%.service}" = nginx ] && ! nginxConfigIsValid; then
+    return 0
+  fi
   if hash systemctl > /dev/null 2>&1 && [ ! -f /.dockerenv ]; then
   # if there no .service or .timer (or any other suffix), it will add .service suffix
     if [[ ! $app_name =~ ^.*\.[a-z]*$ ]]; then
