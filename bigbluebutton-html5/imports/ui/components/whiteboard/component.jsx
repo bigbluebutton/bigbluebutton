@@ -2217,8 +2217,12 @@ const Whiteboard = React.memo((props) => {
       capture: true,
     });
     return () => {
-      whiteboardRef.current?.removeEventListener('keydown', handleKeyDown2);
-      whiteboardRef.current?.removeEventListener('keyup', handleKeyUp);
+      whiteboardRef.current?.removeEventListener('keydown', handleKeyDown2, {
+        capture: true,
+      });
+      whiteboardRef.current?.removeEventListener('keyup', handleKeyUp, {
+        capture: true,
+      });
     };
   }, [whiteboardRef.current]);
 
