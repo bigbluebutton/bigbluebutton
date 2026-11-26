@@ -59,6 +59,36 @@ test.describe.parallel('Keyboard focus order', { tag: '@ci' }, () => {
     await expect(modPage.page.locator(e.increaseFontSize)).toBeFocused();
   });
 
+  test('moves focus to the request-to-present waiting status', async ({ browser, context, page }, testInfo) => {
+    const session = new MultiUsers(browser, context);
+    await session.initModPage(page, { testInfo });
+    await session.initUserPage(context, { testInfo });
+    const { userPage } = session;
+
+    await activateWithKeyboard(userPage.page.locator(e.mediaAreaButton));
+    await activateWithKeyboard(userPage.page.locator(e.requestPresenterButton));
+    await expect(userPage.page.locator('[data-test="waitingPresenterStatus"]')).toBeFocused();
+  });
+
+  test('returns focus to the Media Area after stopping an external video', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    const session = new MultiUsers(browser, context);
+    await session.initModPage(page, { testInfo });
+    const { modPage } = session;
+
+    await activateWithKeyboard(modPage.page.locator(e.mediaAreaButton));
+    await activateWithKeyboard(modPage.page.locator('[data-test="shareExternalVideo"] button'));
+    await modPage.page
+      .locator('input[data-test="externalVideoUrlInput"]')
+      .fill('https://www.youtube.com/watch?v=jNQXAC9IVRw');
+    await activateWithKeyboard(modPage.page.locator('button[data-test="ShareExternalVideo"]'));
+    await activateWithKeyboard(modPage.page.locator('button[data-test="stopExternalVideoShare"]'));
+    await expect(modPage.page.locator(e.mediaAreaButton)).toBeFocused();
+  });
+
   test('moves focus to replacement content and restores confirmation triggers', async ({
     browser,
     context,
@@ -84,6 +114,9 @@ test.describe.parallel('Keyboard focus order', { tag: '@ci' }, () => {
     await modPage.waitAndClick(e.pollLetterAlternatives);
     await activateWithKeyboard(modPage.page.locator(e.startPoll));
     await expect(modPage.page.locator(e.cancelPollBtn)).toBeFocused();
+    await modPage.page.locator(e.leaveMeetingDropdown).focus();
+    await userPage.waitAndClick(e.pollAnswerOptionBtn);
+    await expect(modPage.page.locator(e.leaveMeetingDropdown)).toBeFocused();
     await modPage.waitAndClick(e.cancelPollBtn);
 
     await modPage.waitAndClick(e.breakoutRoomSidebarButton);

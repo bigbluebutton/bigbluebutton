@@ -1,4 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, {
+  useCallback, useEffect, useRef, useState,
+} from 'react';
 import { useMutation } from '@apollo/client';
 import { defineMessages, useIntl } from 'react-intl';
 import Styled from '../styles';
@@ -40,14 +42,17 @@ const LiveResultActions: React.FC = () => {
   const layoutContextDispatch = layoutDispatch();
 
   const { currentPoll, respondedUsersCount } = useCurrentPoll();
+  const previousPollId = useRef<string | null>(null);
+  const currentPollId = currentPoll?.pollId ?? null;
 
   useEffect(() => {
-    if (currentPoll) {
+    if (currentPollId && currentPollId !== previousPollId.current) {
       requestAnimationFrame(() => {
         document.querySelector<HTMLElement>('button[data-test="cancelPollLabel"]')?.focus();
       });
     }
-  }, [currentPoll]);
+    previousPollId.current = currentPollId;
+  }, [currentPollId]);
 
   const publishPoll = useCallback((pId: string, showAnswer: boolean) => {
     pollPublishResult({
