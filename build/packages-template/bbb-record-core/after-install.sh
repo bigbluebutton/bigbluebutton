@@ -91,15 +91,17 @@ case "$1" in
       echo "Error: FreeSWITCH not installed"
     fi
 
-    systemctl enable bbb-rap-resque-worker.service
+    # Start, not restart: a running worker keeps the job it is processing. A unit that was
+    # stopped or had failed before the upgrade would otherwise stay down until the next restart.
+    startService bbb-rap-resque-worker.service || echo "bbb-rap-resque-worker.service could not be registered or started"
+    # Starting a stopped main worker also starts the archive worker (Wants=); a main worker that
+    # was already running does not, so start archiving here, and only alongside the main worker.
     systemctl enable bbb-rap-archive-worker.service
-    # On upgrade, start archiving right away rather than at the next restart of the main worker:
-    # restarting that worker on a busy server interrupts the recording it is processing.
     if systemctl is-active --quiet bbb-rap-resque-worker.service; then
       systemctl start bbb-rap-archive-worker.service || true
     fi
-    systemctl enable bbb-rap-starter.service
-    systemctl enable bbb-rap-caption-inbox.service
+    startService bbb-rap-starter.service || echo "bbb-rap-starter.service could not be registered or started"
+    startService bbb-rap-caption-inbox.service || echo "bbb-rap-caption-inbox.service could not be registered or started"
   ;;
   
   *)
