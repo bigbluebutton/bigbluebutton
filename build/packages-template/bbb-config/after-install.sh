@@ -248,7 +248,7 @@ cleanupEtherpadResidue() {
   fi
   # apt may already have removed the /pad location (notes.nginx) with bbb-etherpad,
   # leaving nothing for this function to delete, so reload whenever nginx is running
-  if systemctl -q is-active nginx 2> /dev/null && nginx -t > /dev/null 2>&1; then
+  if systemctl -q is-active nginx 2> /dev/null && nginxConfigIsValid; then
     systemctl reload nginx || echo "nginx could not be reloaded"
   fi
 }
