@@ -149,14 +149,14 @@ const ButtonWrapper = styled(BaseButton)`
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 
-  &:focus,
+  &:focus-visible,
   &:hover {
     outline: transparent;
     outline-style: dotted;
     outline-width: ${borderSize};
   }
 
-  &:focus {
+  &:focus-visible {
     outline-style: solid;
   }
 
@@ -166,7 +166,7 @@ const ButtonWrapper = styled(BaseButton)`
   }
 
   &:active {
-    &:focus {
+    &:focus-visible {
       span:first-of-type::before {
         border-radius: 50%;
         outline: transparent;
@@ -234,7 +234,7 @@ const ButtonWrapper = styled(BaseButton)`
   `}
 
   ${({ size, circle, color }) => size === 'lg' && circle && color === 'primary' && `
-    &:focus:not([aria-disabled="true"]){
+    &:focus-visible:not([aria-disabled="true"]){
       & > span{
         color: ${btnPrimaryColor};
         background-color: ${btnPrimaryBg};
@@ -251,7 +251,7 @@ const ButtonWrapper = styled(BaseButton)`
       }
     }
 
-    &:active:focus{
+    &:active:focus-visible{
       & > span{
         filter: brightness(85%);
         color: ${btnPrimaryColor};
@@ -281,7 +281,7 @@ const ButtonWrapper = styled(BaseButton)`
       color: ${btnDefaultGhostColor};
     }
 
-    &:focus:not([aria-disabled="true"]){
+    &:focus-visible:not([aria-disabled="true"]){
       & > span{
         background-color: ${btnDefaultGhostBg} !important;
         background-clip: padding-box;
@@ -297,7 +297,7 @@ const ButtonWrapper = styled(BaseButton)`
       }
     }
 
-    &:active:focus{
+    &:active:focus-visible{
       & > span{
         filter: brightness(85%);
         background-color: ${btnDefaultGhostActiveBg} !important;

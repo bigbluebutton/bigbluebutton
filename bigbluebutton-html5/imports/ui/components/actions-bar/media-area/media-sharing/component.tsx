@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useMutation } from '@apollo/client';
 import IconButton from '@mui/material/IconButton';
 import CloseIcon from '@mui/icons-material/Close';
@@ -168,6 +168,7 @@ const MediaSharingModal: React.FC<MediaSharingModalProps> = ({
   const { screenIsShared: isScreenGloballyBroadcasting } = useIsScreenGloballyBroadcasting();
   const [stopExternalVideoShare] = useMutation(EXTERNAL_VIDEO_STOP);
   const [currentView, setCurrentView] = useState<'main' | 'presentation' | 'externalVideo' | 'cameraAsContent'>('main');
+  const previousView = useRef(currentView);
   const [localRequestingPresenter, setLocalRequestingPresenter] = useState(false);
 
   // Mirror the presentation-upload view into in-memory storage so the document-title manager can
@@ -190,6 +191,29 @@ const MediaSharingModal: React.FC<MediaSharingModalProps> = ({
   }, [amIPresenter]);
 
   const isWaitingPresenter = localRequestingPresenter || isRequestingPresenter;
+
+  useEffect(() => {
+    const viewChanged = previousView.current !== currentView;
+    if (!open || (!viewChanged && !isWaitingPresenter)) return;
+    requestAnimationFrame(() => {
+      let focusTarget: HTMLElement | null = null;
+      if (isWaitingPresenter) {
+        focusTarget = document.querySelector('[data-test="waitingPresenterStatus"]');
+      } else if (currentView === 'main') {
+        const triggerByView = {
+          presentation: '[data-test="managePresentations"] button',
+          externalVideo: '[data-test="shareExternalVideo"] button',
+          cameraAsContent: '[data-test="cameraAsContent"] button',
+          main: 'button[data-test="mediaAreaButton"]',
+        };
+        focusTarget = document.querySelector(triggerByView[previousView.current]);
+      } else {
+        focusTarget = document.querySelector('[data-test="mediaSharingSubviewTitle"]');
+      }
+      focusTarget?.focus();
+      previousView.current = currentView;
+    });
+  }, [currentView, isWaitingPresenter, open]);
 
   const handleRequestPresenterWithFeedback = () => {
     setLocalRequestingPresenter(true);
@@ -342,7 +366,13 @@ const MediaSharingModal: React.FC<MediaSharingModalProps> = ({
             <IconButton onClick={handleBackClick} size="small">
               <Styled.BackButtonIcon />
             </IconButton>
-            <Styled.SubHeaderTitle className="bbb-media-sharing__subview-title">{subViewTitle}</Styled.SubHeaderTitle>
+            <Styled.SubHeaderTitle
+              className="bbb-media-sharing__subview-title"
+              data-test="mediaSharingSubviewTitle"
+              tabIndex={-1}
+            >
+              {subViewTitle}
+            </Styled.SubHeaderTitle>
             {subViewIcon && <Styled.SubHeaderIconContainer>{subViewIcon}</Styled.SubHeaderIconContainer>}
           </Styled.SubHeader>
           <Styled.SubViewContent className="bbb-media-sharing__subview-content">
@@ -358,7 +388,11 @@ const MediaSharingModal: React.FC<MediaSharingModalProps> = ({
   const renderTakePresenterView = () => {
     if (isWaitingPresenter) {
       return (
-        <Styled.BecomePresenterViewContainer className="bbb-media-sharing__become-presenter">
+        <Styled.BecomePresenterViewContainer
+          className="bbb-media-sharing__become-presenter"
+          data-test="waitingPresenterStatus"
+          tabIndex={-1}
+        >
           <Styled.BecomePresenterText>
             {intl.formatMessage(intlMessages.mustBePresenter)}
           </Styled.BecomePresenterText>

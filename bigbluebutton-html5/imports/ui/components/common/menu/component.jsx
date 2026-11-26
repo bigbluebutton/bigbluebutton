@@ -1,4 +1,5 @@
 import React from 'react';
+import { flushSync } from 'react-dom';
 import PropTypes from 'prop-types';
 import { defineMessages, injectIntl } from 'react-intl';
 import { Divider } from '@mui/material';
@@ -113,7 +114,7 @@ class BBBMenu extends React.Component {
     this.setState({ anchorEl: event.currentTarget });
   }
 
-  handleClose(event) {
+  handleClose() {
     const { onCloseCallback } = this.props;
     this.setState({ anchorEl: null }, onCloseCallback);
     const focusedOnClose = document.activeElement;
@@ -201,10 +202,16 @@ class BBBMenu extends React.Component {
             $roundButtons={roundButtons}
             $isToggle={isToggle}
             onClick={(event) => {
-              onClick(event);
               const close = !keepOpen && !key?.includes('setstatus') && !key?.includes('back');
               // prevent menu close for sub menu actions
-              if (close) this.handleClose(event);
+              if (close) {
+                const { onCloseCallback } = this.props;
+                flushSync(() => this.setState({ anchorEl: null }));
+                if (onCloseCallback) onCloseCallback();
+                this.restoreTriggerFocus();
+              }
+              onClick(event);
+              if (close) this.previousFocus = null;
               event.stopPropagation();
             }}
           >
@@ -230,7 +237,7 @@ class BBBMenu extends React.Component {
             tabIndex={isToggle ? 0 : undefined}
             onClick={isToggle && onClick ? onClick : undefined}
             onKeyDown={isToggle && onClick ? (e) => {
-              if ([KEY_CODES.ENTER, KEY_CODES.SPACE].includes(e.which)) {
+              if ([KEYS.ENTER, KEYS.SPACE].includes(e.key)) {
                 e.preventDefault();
                 onClick(e);
               }

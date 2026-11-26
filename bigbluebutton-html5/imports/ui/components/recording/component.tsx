@@ -133,6 +133,9 @@ const RecordingComponent: React.FC<RecordingComponentProps> = ({
       false,
       false,
     );
+    requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>('[data-test="cancelRecordingButton"]')?.focus();
+    });
   }, [
     cancelButtonLabel,
     confirmationButtonLabel,
@@ -147,6 +150,9 @@ const RecordingComponent: React.FC<RecordingComponentProps> = ({
   React.useEffect(() => {
     return () => {
       dismissRecordingToast();
+      requestAnimationFrame(() => {
+        document.querySelector<HTMLElement>('[data-test="recordingIndicator"] button')?.focus();
+      });
     };
   }, [dismissRecordingToast]);
 

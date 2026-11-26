@@ -1,0 +1,115 @@
+import { expect, Locator } from '@playwright/test';
+
+import { joinMutedMicrophone } from '../../audio/util';
+import { elements as e } from '../../core/elements';
+import { linkIssue } from '../../core/helpers';
+import { test } from '../../core/setup/fixtures';
+import { openSettings } from '../../options/util';
+import { MultiUsers } from '../../user/multiusers';
+
+const activateWithKeyboard = async (locator: Locator) => {
+  await locator.focus();
+  await locator.page().keyboard.press('Enter');
+};
+
+test.describe.parallel('Keyboard focus order', { tag: '@ci' }, () => {
+  test.beforeEach(() => linkIssue(26772));
+
+  test('does not leave a keyboard focus ring after a mouse click', async ({ browser, context, page }, testInfo) => {
+    const session = new MultiUsers(browser, context);
+    await session.initModPage(page, { testInfo });
+    const button = session.modPage.page.locator(e.raiseHandBtn);
+
+    await button.click();
+
+    await expect(button).toBeFocused();
+    await expect(button).not.toHaveCSS('outline-style', 'solid');
+    expect(await button.evaluate((element) => element.matches(':focus-visible'))).toBeFalsy();
+  });
+
+  test('keeps focus through view switches and button state changes', async ({ browser, context, page }, testInfo) => {
+    const session = new MultiUsers(browser, context);
+    await session.initModPage(page, { testInfo });
+    const { modPage } = session;
+
+    await activateWithKeyboard(modPage.page.locator(e.mediaAreaButton));
+    await activateWithKeyboard(modPage.page.locator(`${e.managePresentations} button`));
+    await expect(modPage.page.locator('[data-test="mediaSharingSubviewTitle"]')).toBeFocused();
+
+    await modPage.page.keyboard.press('Escape');
+    await activateWithKeyboard(modPage.page.locator(e.mediaAreaButton));
+    await activateWithKeyboard(modPage.page.locator('[data-test="shareExternalVideo"] button'));
+    await expect(modPage.page.locator('[data-test="mediaSharingSubviewTitle"]')).toBeFocused();
+
+    await modPage.page.keyboard.press('Escape');
+    for (const [before, after] of [
+      [e.raiseHandBtn, e.lowerHandBtn],
+      [e.lowerHandBtn, e.raiseHandBtn],
+      [e.nextSlide, e.nextSlide],
+      [e.prevSlide, e.prevSlide],
+      [e.minimizePresentation, e.restorePresentation],
+      [e.restorePresentation, e.minimizePresentation],
+    ]) {
+      await activateWithKeyboard(modPage.page.locator(before));
+      await expect(modPage.page.locator(after)).toBeFocused();
+    }
+
+    await openSettings(modPage);
+    await activateWithKeyboard(modPage.page.locator(e.increaseFontSize));
+    await expect(modPage.page.locator(e.increaseFontSize)).toBeFocused();
+  });
+
+  test('moves focus to replacement content and restores confirmation triggers', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    const session = new MultiUsers(browser, context);
+    await session.initModPage(page, { createParameter: 'record=true', testInfo });
+    await session.initUserPage(context, { testInfo });
+    const { modPage, userPage } = session;
+
+    await activateWithKeyboard(modPage.page.locator(e.recordingIndicator).locator('button').first());
+    await expect(modPage.page.locator(e.cancelRecordingButton)).toBeFocused();
+    await activateWithKeyboard(modPage.page.locator(e.cancelRecordingButton));
+    await expect(modPage.page.locator(e.recordingIndicator).locator('button').first()).toBeFocused();
+
+    await activateWithKeyboard(modPage.page.locator(e.leaveMeetingDropdown));
+    await activateWithKeyboard(modPage.page.locator(e.endMeetingButton));
+    await expect(modPage.page.locator(e.confirmationModalCancel)).toBeFocused();
+    await modPage.page.keyboard.press('Escape');
+    await expect(modPage.page.locator(e.leaveMeetingDropdown)).toBeFocused();
+
+    await modPage.waitAndClick(e.pollSidebarButton);
+    await modPage.waitAndClick(e.pollLetterAlternatives);
+    await activateWithKeyboard(modPage.page.locator(e.startPoll));
+    await expect(modPage.page.locator(e.cancelPollBtn)).toBeFocused();
+    await modPage.waitAndClick(e.cancelPollBtn);
+
+    await modPage.waitAndClick(e.breakoutRoomSidebarButton);
+    await modPage.page
+      .locator(e.unassignedUser, { hasText: userPage.username })
+      .dragTo(modPage.page.locator(e.breakoutBox1));
+    await activateWithKeyboard(modPage.page.locator(e.createBreakoutRoomsButton));
+    await expect(modPage.page.locator('[data-test="breakoutRoomManagerHeader"]')).toBeFocused();
+  });
+
+  test('returns focus after an unmute request', async ({ browser, context, page }, testInfo) => {
+    const session = new MultiUsers(browser, context);
+    await session.initModPage(page, {
+      testInfo,
+      createParameter: 'allowModsToUnmuteUsers=true&requireUserConsentBeforeUnmuting=true',
+    });
+    await session.initUserPage(context, { testInfo });
+    const { modPage, userPage } = session;
+
+    await joinMutedMicrophone(userPage);
+    await activateWithKeyboard(userPage.page.locator(e.raiseHandBtn));
+    await activateWithKeyboard(userPage.page.locator(e.lowerHandBtn));
+    await modPage.waitAndClick(e.usersListSidebarButton);
+    await modPage.page.locator(e.userListItem, { hasText: userPage.username }).locator(e.unmuteUser).click();
+    await expect(userPage.page.locator(e.confirmUnmuteButton)).toBeVisible();
+    await activateWithKeyboard(userPage.page.locator(e.confirmUnmuteButton));
+    await expect(userPage.page.locator(e.raiseHandBtn)).toBeFocused();
+  });
+});

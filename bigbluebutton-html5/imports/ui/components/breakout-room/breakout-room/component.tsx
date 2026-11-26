@@ -44,6 +44,13 @@ const BreakoutRoomContainer: React.FC = () => {
   const prevHasBreakoutRoom = usePreviousValue(hasBreakoutRoom);
 
   useEffect(() => {
+    if (hasBreakoutRoom && !prevHasBreakoutRoom) {
+      requestAnimationFrame(() => {
+        const heading = document.querySelector<HTMLElement>('[data-test="breakoutRoomManagerHeader"]');
+        heading?.setAttribute('tabindex', '-1');
+        heading?.focus();
+      });
+    }
     if (prevHasBreakoutRoom && !hasBreakoutRoom) {
       closePanel();
     }

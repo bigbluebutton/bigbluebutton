@@ -388,8 +388,7 @@ class ApplicationMenu extends BaseMenu {
           <Styled.PullContentRight>
             <Styled.Col>
               <Button
-                onClick={(e) => {
-                  e.currentTarget.blur();
+                onClick={() => {
                   this.handleDecreaseFontSize();
                 }}
                 size="lg"
@@ -408,8 +407,7 @@ class ApplicationMenu extends BaseMenu {
             </Styled.Col>
             <Styled.Col>
               <Button
-                onClick={(e) => {
-                  e.currentTarget.blur();
+                onClick={() => {
                   this.handleIncreaseFontSize();
                 }}
                 size="lg"
