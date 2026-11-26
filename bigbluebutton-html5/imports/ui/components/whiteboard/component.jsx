@@ -135,6 +135,46 @@ const intlMessages = defineMessages({
 // any individual component instance without serialization overhead.
 const _pageZoomRatioCache = {};
 
+// tldraw portals its menus and pickers inside #whiteboard-element, so the capture-phase
+// key handlers of the whiteboard also receive the keys typed while one of them has focus.
+const TLDRAW_UI_SELECTOR = [
+  '[role="menu"]',
+  '[role="listbox"]',
+  '[role="dialog"]',
+  '[data-radix-popper-content-wrapper]',
+  '.tlui-menu',
+  '.tlui-popover__content',
+].join(', ');
+
+const isEventInsideTldrawUi = (event) => event.target instanceof Element
+  && !!event.target.closest(TLDRAW_UI_SELECTOR);
+
+const STYLE_GRID_ARROW_STEP = {
+  ArrowRight: 1,
+  ArrowDown: 1,
+  ArrowLeft: -1,
+  ArrowUp: -1,
+};
+
+// The style picker grids (color, fill, dash, size) are plain buttons with no key handling in
+// tldraw. Grids inside a Radix menu ("More" shapes) already move the focus with the arrows.
+// The focus stops at the first and last button, like in the tldraw menus.
+const focusStyleGridButton = (event) => {
+  const step = STYLE_GRID_ARROW_STEP[event.key];
+  if (!step || !(event.target instanceof Element)) return false;
+
+  const button = event.target.closest('.tlui-button-grid__button');
+  const grid = button?.closest('.tlui-buttons__grid');
+  if (!grid || grid.closest('[role="menu"]')) return false;
+
+  const buttons = Array.from(grid.querySelectorAll('.tlui-button-grid__button'));
+  const nextIndex = Math.min(Math.max(buttons.indexOf(button) + step, 0), buttons.length - 1);
+  event.preventDefault();
+  event.stopPropagation();
+  buttons[nextIndex].focus();
+  return true;
+};
+
 const Whiteboard = React.memo((props) => {
   const {
     isPresenter = false,
@@ -681,6 +721,11 @@ const Whiteboard = React.memo((props) => {
   }, [tlEditorRef]);
 
   const handleKeyDown = useCallback((event) => {
+    if (focusStyleGridButton(event)) return;
+    // keys typed in an open tldraw menu or picker belong to it, not to the canvas.
+    // Escape still clears the selection below; it does not stop the menu from closing.
+    if (event.key !== KEYS.ESCAPE && isEventInsideTldrawUi(event)) return;
+
     if (event.repeat) {
       event.preventDefault();
       event.stopPropagation();
@@ -2133,6 +2178,8 @@ const Whiteboard = React.memo((props) => {
     };
 
     const handleKeyDown2 = (event) => {
+      if (isEventInsideTldrawUi(event)) return;
+
       if (
         (event.key === KEYS.ARROW_RIGHT
           || event.key === KEYS.ARROW_LEFT)
@@ -2151,6 +2198,8 @@ const Whiteboard = React.memo((props) => {
     };
 
     const handleKeyUp = (event) => {
+      if (isEventInsideTldrawUi(event)) return;
+
       if (event.key === KEYS.SPACE) {
         event.preventDefault();
         event.stopPropagation();
