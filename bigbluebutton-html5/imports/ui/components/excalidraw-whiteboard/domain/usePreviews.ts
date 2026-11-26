@@ -15,7 +15,7 @@ import useLatest from './useLatest';
 type SceneElement = ExcalidrawElement;
 
 /**
- * The server's preview.timeoutMs (bbb-whiteboard-server2 config, 2000 by default): with preview-delta
+ * The server's preview.timeoutMs (bbb-whiteboard-server config, 2000 by default): with preview-delta
  * it ends a stream without input for this long. The welcome does not carry it.
  */
 const SERVER_PREVIEW_TIMEOUT_MS = 2000;

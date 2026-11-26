@@ -10,7 +10,7 @@ const element = '[data-test="wbElement"]';
 
 /**
  * The whiteboard socket path the client is configured with (public.excalidrawWhiteboard.socketPath):
- * /whiteboard/ws for bbb-whiteboard-server, /whiteboard-v2/ws when the run targets the Go server.
+ * /whiteboard/ws by default; EXCALIDRAW_SOCKET_PATH sets another one.
  */
 export const WHITEBOARD_SOCKET_PATH = process.env.EXCALIDRAW_SOCKET_PATH || '/whiteboard/ws';
 

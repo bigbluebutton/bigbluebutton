@@ -85,7 +85,7 @@ jobs:
             build-list: bbb-html5
             cache-files-list: bigbluebutton-html5
           - package: bbb-whiteboard-server
-            cache-files-list: bbb-whiteboard-server2
+            cache-files-list: bbb-whiteboard-server
           - package: bbb-freeswitch
             build-list: bbb-freeswitch-core bbb-freeswitch-sounds
             cache-files-list: freeswitch.placeholder.sh
@@ -127,16 +127,16 @@ jobs:
         with:
           path: artifacts/
           key: ${{ runner.os }}-${{ matrix.package }}-${{ env.BIGBLUEBUTTON_RELEASE }}-commits-${{ env.CACHE_KEY_FILES }}-urls-${{ env.CACHE_KEY_URLS }}
-      # bbb-whiteboard-server is the Go server of bbb-whiteboard-server2: its binary is built here with
+      # bbb-whiteboard-server is the Go whiteboard server: its binary is built here with
       # the Go of its go.mod, and the package's build.sh (inside the build image) takes it from prebuilt/.
       - if: ${{ matrix.package == 'bbb-whiteboard-server' && steps.cache-action.outputs.cache-hit != 'true' }}
         uses: actions/setup-go@v6
         with:
-          go-version-file: bbb-whiteboard-server2/go.mod
-          cache-dependency-path: bbb-whiteboard-server2/go.sum
+          go-version-file: bbb-whiteboard-server/go.mod
+          cache-dependency-path: bbb-whiteboard-server/go.sum
       - if: ${{ matrix.package == 'bbb-whiteboard-server' && steps.cache-action.outputs.cache-hit != 'true' }}
         name: Build the whiteboard server binary
-        run: OUT="$PWD/build/packages-template/bbb-whiteboard-server/prebuilt" NAME=bbb-whiteboard-server bbb-whiteboard-server2/build-binary.sh
+        run: OUT="$PWD/build/packages-template/bbb-whiteboard-server/prebuilt" NAME=bbb-whiteboard-server bbb-whiteboard-server/build-binary.sh
       - if: ${{ steps.cache-action.outputs.cache-hit != 'true' }}
         name: Generate artifacts
         shell: bash

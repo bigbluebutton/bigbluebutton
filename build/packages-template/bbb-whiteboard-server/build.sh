@@ -1,10 +1,10 @@
 #!/bin/bash -ex
 
-# bbb-whiteboard-server: the Go whiteboard server (source bbb-whiteboard-server2/, see
-# build/package-names.inc.sh), one static binary. The package, the unit, the listener
-# (127.0.0.1:8788), the nginx location (/whiteboard/ws), the override file
-# (/etc/bigbluebutton/bbb-whiteboard-server.yml) and the database (bbb_whiteboard) are the ones the
-# Node server had, so export, recording, bbb-conf and the client need no change.
+# bbb-whiteboard-server: the Go whiteboard server (source bbb-whiteboard-server/), one static
+# binary. The package, the unit, the listener (127.0.0.1:8788), the nginx location
+# (/whiteboard/ws), the override file (/etc/bigbluebutton/bbb-whiteboard-server.yml) and the
+# database (bbb_whiteboard) are the ones the Node server had, so export, recording, bbb-conf and
+# the client need no change.
 
 TARGET=$(basename "$(pwd)")
 
@@ -39,7 +39,7 @@ if [ -x prebuilt/bbb-whiteboard-server ]; then
   cp prebuilt/bbb-whiteboard-server "$BIN"
 else
   go version
-  CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o "$BIN" ./cmd/bbb-whiteboard-server2
+  CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o "$BIN" ./cmd/bbb-whiteboard-server
 fi
 chmod 755 "$BIN"
 # The embedded defaults, for reference only: the server reads its own copy, settings go in
