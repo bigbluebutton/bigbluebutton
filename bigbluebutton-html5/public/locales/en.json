@@ -630,6 +630,7 @@
     "app.sidebarNavigation.toggle.ariaLabel": "Navigation sidebar toggle",
     "app.sidebarNavigation.toggle.newMessages": "with new message notification",
     "app.sidebarNavigation.toggle.newMsgAria": "New message notification",
+    "app.sidebarNavigation.ariaLabel": "Sidebar",
     "app.navBar.userListToggleBtnLabel": "User list toggle",
     "app.navBar.toggleUserList.ariaLabel": "Users and messages toggle",
     "app.navBar.toggleUserList.newMessages": "with new message notification",

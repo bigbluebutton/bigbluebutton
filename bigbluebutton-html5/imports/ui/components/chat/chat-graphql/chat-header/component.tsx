@@ -87,14 +87,11 @@ const ChatHeaderContainer: React.FC = () => {
   const isPublicChat = chatData.chat[0]?.public;
   const title = intl.formatMessage(intlMessages.messagesTitle);
   return (
-    <>
-      <h2 className="sr-only">{title}</h2>
-      <ChatHeader
-        chatId={idChatOpen}
-        isPublicChat={isPublicChat}
-        title={title}
-      />
-    </>
+    <ChatHeader
+      chatId={idChatOpen}
+      isPublicChat={isPublicChat}
+      title={title}
+    />
   );
 };
 

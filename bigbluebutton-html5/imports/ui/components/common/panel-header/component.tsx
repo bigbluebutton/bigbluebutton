@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useContext } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 import Styled from '/imports/ui/components/sidebar-content/styles';
 import MultifunctionalModeButton from '../multifunctional-mode-button/component';
@@ -39,6 +39,14 @@ interface PanelHeaderProps {
   customRightButton?: React.ReactElement | null;
 }
 
+export type PanelScope = 'main' | 'aux';
+
+export const PanelScopeContext = React.createContext<PanelScope>('main');
+
+export const getPanelTitleId = (panelId: string, scope: PanelScope) => (
+  `bbb-panel-title-${scope}-${panelId}`
+);
+
 const PanelHeader: React.FC<PanelHeaderProps> = ({
   panelId,
   title,
@@ -50,6 +58,7 @@ const PanelHeader: React.FC<PanelHeaderProps> = ({
   customRightButton,
 }) => {
   const intl = useIntl();
+  const panelScope = useContext(PanelScopeContext);
   const { closePanel } = usePanelClose(panelId, onBeforeClose);
   const isRTL = layoutSelect((i: Layout) => i.isRTL);
 
@@ -70,6 +79,7 @@ const PanelHeader: React.FC<PanelHeaderProps> = ({
       isRTL={isRTL}
       data-test={dataTest}
       title={title}
+      titleId={getPanelTitleId(panelId, panelScope)}
       rightButtonProps={{
         'aria-label': resolvedCloseLabel,
         'data-test': closeButtonDataTest,
