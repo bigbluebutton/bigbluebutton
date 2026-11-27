@@ -5,7 +5,8 @@ services:
   learning-dashboard:
     image: node:24.22.3@sha256:9d266751ca3d7fdbe651c878ffd5ad0a42fed49a18c283509267c97f025b7496
     working_dir: /app
-    # npm ci into the volume on the first start, or when package-lock.json changed
+    # npm ci into the volume on the first start, or when package.json no longer matches it (after a
+    # change of package-lock.json only: ./bbb-dev exec dashboard npm ci, then restart)
     command:
       - sh
       - -ec

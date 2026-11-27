@@ -10,7 +10,8 @@ services:
       NODE_ENV: development
       DETAILED_LOGS: "true"
       HOT_RELOAD: "true"
-    # npm ci into the volume on the first start, or when package-lock.json changed
+    # npm ci into the volume on the first start, or when package.json no longer matches it (after a
+    # change of package-lock.json only: ./bbb-dev exec html5 npm ci, then restart)
     command:
       - sh
       - -ec

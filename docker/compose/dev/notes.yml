@@ -8,7 +8,8 @@ services:
     working_dir: /app
     environment:
       SERVER_HOST: 0.0.0.0
-    # npm ci into the volume on the first start, or when package-lock.json changed; its
+    # npm ci into the volume on the first start, or when package.json no longer matches it (after a
+    # change of package-lock.json only: ./bbb-dev exec notes npm ci, then restart); its
     # postinstall downloads the emoji images of the PDF export to assets/twemoji
     command:
       - sh

@@ -7,7 +7,8 @@ services:
     working_dir: /app
     environment:
       SERVER_HOST: 0.0.0.0
-    # npm ci into the volume on the first start, or when package-lock.json changed
+    # npm ci into the volume on the first start, or when package.json no longer matches it (after a
+    # change of package-lock.json only: ./bbb-dev exec actions npm ci, then restart)
     command:
       - sh
       - -ec

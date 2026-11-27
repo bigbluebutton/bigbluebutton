@@ -148,7 +148,7 @@ Add `data/dev-ca/rootCA.pem` to the trusted certificates of your browser or oper
 
 ./bbb-dev logs web -f    # follow its logs
 ./bbb-dev restart web    # restart it
-./bbb-dev exec html5     # a shell in its container (or: ./bbb-dev exec html5 npm test)
+./bbb-dev exec html5     # a shell in its container (or: ./bbb-dev exec html5 npm run lint)
 
 ./bbb-dev apimate        # open API Mate for your server (prints the URL if no browser opens)
 ./bbb-dev tunnel         # experimental: share it on a temporary public URL until Ctrl-C
@@ -158,7 +158,7 @@ Add `data/dev-ca/rootCA.pem` to the trusted certificates of your browser or oper
 
 Open `https://bbb.localhost` (browsers resolve `*.localhost` to the loopback address). Another domain: `./bbb-dev setup <domain>` on the first run.
 
-The Node components (html5, dashboard, actions, notes, export) run live: a changed source file is recompiled or restarted without a rebuild. The first `enable` installs their dependencies into a volume, which takes a few minutes. The other components run the image of `./bbb-dev build`.
+The Node components (html5, dashboard, actions, notes, export) run live: a changed source file is recompiled or restarted without a rebuild. The first `enable` installs their dependencies into a volume, which takes a few minutes; after a change of `package-lock.json` only, run `./bbb-dev exec <component> npm ci` and `./bbb-dev restart <component>`. The other components run the image of `./bbb-dev build`.
 
 To run a Node component as its production image instead, build it and enable it with `--image`. After a source change, run both commands again; `enable` without `--image` switches back to live.
 

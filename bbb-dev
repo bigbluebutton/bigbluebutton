@@ -21,6 +21,17 @@ fail() {
   exit 1
 }
 
+# .env is rewritten through a temp file; it holds the secrets, so it is removed if the script stops
+tmp=
+trap 'rm -f "$tmp"' EXIT
+
+# Fails with the usage $2 if more than $1 arguments follow
+max_args() {
+  local max=$1 usage=$2
+  shift 2
+  (($# <= max)) || fail "Usage: ./bbb-dev $usage"
+}
+
 # Sets for component $1: its bake target, its services, how it runs live from the checkout (empty
 # for a local image), and the directories its volumes are mounted on: the source is mounted
 # read-only, so they have to exist in the checkout (all ignored by git).
@@ -101,7 +112,6 @@ env_value() {
 
 # Sets key $1 to $2 in .env, replacing it or appending it
 set_env() {
-  local tmp
   tmp=$(mktemp .env.XXXXXX)
   awk -v key="$1" -v value="$2" -F = '
     $1 == key { if (!done) print key "=" value; done = 1; next }
@@ -128,6 +138,8 @@ switch_to() {
   local files errors
   [[ -e .env ]] || fail "Run ./bbb-dev setup first."
   files=$(compose_file "$@")
+  [[ -z ${COMPOSE_FILE+x} ]] ||
+    echo "COMPOSE_FILE is set in your environment and overrides .env: unset it to use this." >&2
   # COMPOSE_FILE from the environment wins over .env, so .env is written only if the files are valid
   if ! errors=$(COMPOSE_FILE=$files docker compose config -q 2>&1); then
     echo "$errors" >&2
@@ -144,6 +156,7 @@ enabled_without() {
 
 cmd_enable() {
   local names c file image='' files='' missing=''
+  max_args 2 'enable <component>|all [--image]' "$@"
   if [[ ${2:-} == --image ]]; then
     image=1
   elif [[ -n ${2:-} ]]; then
@@ -175,6 +188,7 @@ cmd_enable() {
 }
 
 cmd_disable() {
+  max_args 1 'disable <component>|all' "$@"
   if [[ ${1:-} == all ]]; then
     switch_to
   else
@@ -185,9 +199,10 @@ cmd_disable() {
 }
 
 cmd_build() {
-  local arch no_cache='' target=default # the bake group of all images
+  local arch c='' no_cache='' target=default # the bake group of all images
   if [[ ${1:-} && $1 != --no-cache ]]; then
-    need_component "$1"
+    c=$1
+    need_component "$c"
     shift
   fi
   if [[ ${1:-} == --no-cache ]]; then
@@ -198,6 +213,10 @@ cmd_build() {
   arch=$(docker version -f '{{.Server.Arch}}')
   BBB_IMAGE_REGISTRY=localhost BBB_IMAGE_TAG=dev \
     docker buildx bake -f docker-bake.hcl --load --set "*.platform=linux/$arch" ${no_cache:+"$no_cache"} "$target"
+  # enable runs a live component from the checkout, not in this image
+  [[ -n $c && -n $live ]] || return 0
+  echo "./bbb-dev enable $c --image runs this image (enable $c without --image runs it live)."
+  [[ $c != export ]] || echo "To run your checkout live in this image, see $DEV/export.yml."
 }
 
 cmd_exec() {
@@ -227,6 +246,7 @@ cmd_status() {
 # Opens API Mate with this server's URL and secret; prints the link if no browser can be opened.
 cmd_apimate() {
   local domain secret url opener=xdg-open
+  max_args 0 apimate "$@"
   domain=$(env_value BBB_DOMAIN || true)
   secret=$(env_value BBB_SHARED_SECRET || true)
   [[ -n $domain && -n $secret ]] || fail "Run ./bbb-dev setup first."
@@ -261,6 +281,7 @@ wait_for_log() {
 # shortcut: enable and disable while this runs end the tunnel's setup; run tunnel again.
 cmd_tunnel() {
   local url addr
+  max_args 0 tunnel "$@"
   [[ -e .env ]] || fail "Run ./bbb-dev setup first."
   echo "./bbb-dev tunnel is experimental." >&2
   COMPOSE_FILE=$(env_value COMPOSE_FILE):$DEV/tunnel.yml
@@ -299,7 +320,7 @@ setup_domain() {
 
 # Fills the empty settings of .env (created from .env.sample if missing); keeps values already set.
 setup_env() {
-  local tmp line
+  local line
   [[ -e .env ]] || cp .env.sample .env
   chmod 600 .env
   tmp=$(mktemp .env.XXXXXX)
@@ -359,7 +380,17 @@ setup_truststore() {
 }
 
 cmd_setup() {
-  (($# <= 1)) || fail "Usage: ./bbb-dev setup [domain]"
+  max_args 1 'setup [domain]' "$@"
+  case "${1:-}" in
+    -h | --help)
+      usage
+      return
+      ;;
+    -*)
+      usage >&2
+      fail "Unknown option: $1"
+      ;;
+  esac
   local tool
   for tool in docker openssl; do
     command -v "$tool" >/dev/null || fail "$tool is not installed."

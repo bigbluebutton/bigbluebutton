@@ -1,7 +1,9 @@
 # ./bbb-dev enable export: bbb-export-annotations live from bbb-export-annotations/, restarted by
 # node on a change. It runs in its image, which has the tools it calls (ghostscript, cairosvg,
-# pdftocairo) and its node_modules: the checkout is mounted in a directory below them. A change
-# to package.json needs a new image.
+# pdftocairo) and its node_modules: the checkout is mounted in a directory below them. This file
+# keeps the service's image, so after a change to package.json run ./bbb-dev build export and set
+# BBB_EXPORT_ANNOTATIONS_IMAGE=localhost/bbb-export-annotations:dev in .env (enable export --image
+# runs that image without your checkout).
 services:
   export-annotations:
     working_dir: /usr/local/bigbluebutton/bbb-export-annotations/dev
