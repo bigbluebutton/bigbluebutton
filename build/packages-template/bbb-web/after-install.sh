@@ -1,5 +1,7 @@
 #!/bin/bash -e
 
+BBB_WEB_ETC_CONFIG=/etc/bigbluebutton/bbb-web.properties
+
 escape_quotes() {
     cat <<EOF | sed -e "s/'/\\\\'/g"
 $1
@@ -17,32 +19,62 @@ bbb_new_properties() {
          $SERVLET_DIR/WEB-INF/classes/bigbluebutton.properties
 }
 
+# The value of key $1 in /etc/bigbluebutton/bbb-web.properties, as bbb-web reads it: the last
+# line of the key wins, and the key is separated from its value by "=", ":" or whitespace (a key
+# alone has an empty value). Trailing whitespace is dropped.
+etc_property_value() {
+  sed -nE "s/^[[:space:]]*$1([[:space:]]*[=:]|[[:space:]]|$)[[:space:]]*//p" "$BBB_WEB_ETC_CONFIG" \
+    | tail -n 1 | sed -e 's/[[:space:]]*$//'
+}
+
+# A value bbb-web can use as a secret: not empty, not the placeholder $2 and not a ${...}
+# reference, which would make the secret equal to another property
+is_usable_secret() {
+  [ -n "$1" ] && [ "$1" != "$2" ] && case "$1" in *'${'*) false ;; *) true ;; esac
+}
+
+bbb_ensure_secrets() {
+  #
+  # The API secrets live in /etc/bigbluebutton/bbb-web.properties, which no
+  # package ships, so upgrades keep them. A secret is generated only when it
+  # has no usable value there (no key, an empty value, the CHANGE_ME
+  # placeholder or a ${...} reference to another property, such as the
+  # pageTokenSecret=${securitySalt} shipped up to 4.0.2); a usable one,
+  # including one set by hand, is never changed.
+  # The packaged bigbluebutton.properties keeps its CHANGE_ME placeholders.
+  #
+  mkdir -p /etc/bigbluebutton
+  # The file may be a symbolic link (configuration management): the edits below follow it and
+  # write to its target. A link whose target is missing is left alone instead of failing here.
+  if [ -L "$BBB_WEB_ETC_CONFIG" ] && [ ! -e "$BBB_WEB_ETC_CONFIG" ]; then
+    echo "Warning: $BBB_WEB_ETC_CONFIG is a symbolic link to a missing file; not writing securitySalt and pageTokenSecret" >&2
+    return 0
+  fi
+  if [ ! -f "$BBB_WEB_ETC_CONFIG" ]; then
+    touch "$BBB_WEB_ETC_CONFIG"
+    chmod 0644 "$BBB_WEB_ETC_CONFIG"
+  fi
+
+  for entry in securitySalt:CHANGE_ME_API_SECRET pageTokenSecret:CHANGE_ME_PAGE_TOKEN_SECRET; do
+    key=${entry%%:*}
+    placeholder=${entry#*:}
+    value=$(etc_property_value "$key")
+    if is_usable_secret "$value" "$placeholder"; then
+      continue
+    fi
+    # Drop the unusable lines of the key, so the file keeps a single one
+    sed -i --follow-symlinks -E "/^[[:space:]]*${key}([[:space:]]*[=:]|[[:space:]]|$)/d" "$BBB_WEB_ETC_CONFIG"
+    if [ -s "$BBB_WEB_ETC_CONFIG" ] && [ -n "$(tail -c 1 "$BBB_WEB_ETC_CONFIG")" ]; then
+      echo >> "$BBB_WEB_ETC_CONFIG"  # do not glue the new key to an unterminated last line
+    fi
+    echo "${key}=$(openssl rand -base64 32 | sed 's/=//g' | sed 's/+//g' | sed 's/\///g')" >> "$BBB_WEB_ETC_CONFIG"
+  done
+}
+
 bbb_config() {
 	bbb_new_properties
-	
-  #
-  # Now update the API examples
-	#
-	SECRET=$(openssl rand -base64 32 | sed 's/=//g' | sed 's/+//g' | sed 's/\///g')
-	PAGE_TOKEN_SECRET=$(openssl rand -base64 32 | sed 's/=//g' | sed 's/+//g' | sed 's/\///g')
 
-	HOST=$(cat $SERVLET_DIR/WEB-INF/classes/bigbluebutton.properties | sed -n '/^bigbluebutton.web.serverURL/{s/.*\///;p}')
-
-  sed -i "s/securitySalt=.*/securitySalt=$SECRET/g" \
-     $SERVLET_DIR/WEB-INF/classes/bigbluebutton.properties
-
-  sed -i "s/^pageTokenSecret=.*/pageTokenSecret=$PAGE_TOKEN_SECRET/g" \
-     $SERVLET_DIR/WEB-INF/classes/bigbluebutton.properties
-
-  BBB_WEB_ETC_CONFIG=/etc/bigbluebutton/bbb-web.properties
-  mkdir -p /etc/bigbluebutton
-  [ -f "$BBB_WEB_ETC_CONFIG" ] || touch "$BBB_WEB_ETC_CONFIG"
-  ETC_PAGE_TOKEN_SECRET=$(sed -nE 's/^[[:space:]]*pageTokenSecret([[:space:]]*[=:]|[[:space:]])[[:space:]]*//p' "$BBB_WEB_ETC_CONFIG" | tail -n 1)
-  if [ -z "$ETC_PAGE_TOKEN_SECRET" ] || [ "$ETC_PAGE_TOKEN_SECRET" = "CHANGE_ME_PAGE_TOKEN_SECRET" ]; then
-    sed -i -E '/^[[:space:]]*pageTokenSecret([[:space:]]*[=:]|[[:space:]]|$)/d' "$BBB_WEB_ETC_CONFIG"
-    [ -z "$(tail -c 1 "$BBB_WEB_ETC_CONFIG")" ] || echo >> "$BBB_WEB_ETC_CONFIG"
-    echo "pageTokenSecret=$PAGE_TOKEN_SECRET" >> "$BBB_WEB_ETC_CONFIG"
-  fi
+  bbb_ensure_secrets
 
 	#
 	# Update the placementsThreshold and imageTagThreshold
