@@ -135,6 +135,35 @@ async function dropWhiteboardConnection(page: PlaywrightPage) {
   }, WHITEBOARD_SOCKET_PATH);
 }
 
+/**
+ * The right end, in CSS px from the page's left, of the dark pixels of a page screenshot in the
+ * band of rows `y - 8` to `y + 8` between `xMin` and `xMax`; -1 when there are none. Dark means all
+ * three channels under 110: the pencil's black, not the colored cursors and labels of other users.
+ */
+async function darkRightEnd(page: PlaywrightPage, shot: Buffer, y: number, xMin: number, xMax: number) {
+  return page.evaluate(
+    async ({ png, top, from, to }) => {
+      const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
+      const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const context = canvas.getContext('2d')!;
+      context.drawImage(bitmap, 0, 0);
+      const ratio = bitmap.width / window.innerWidth;
+      const x0 = Math.round(from * ratio);
+      const x1 = Math.round(to * ratio);
+      const y0 = Math.round((top - 8) * ratio);
+      const rows = Math.round(16 * ratio);
+      const { data } = context.getImageData(x0, y0, x1 - x0, rows);
+      let end = -1;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] < 110 && data[i + 1] < 110 && data[i + 2] < 110) end = Math.max(end, (i / 4) % (x1 - x0));
+      }
+      return end < 0 ? -1 : (x0 + end) / ratio;
+    },
+    { png: shot.toString('base64'), top: y, from: xMin, to: xMax },
+  );
+}
+
 /** The reconnect backoff cap of the client (30 s) plus a margin. */
 const RECONNECT_CAP_WAIT = 35000;
 
@@ -382,6 +411,66 @@ export class ExcalidrawSync extends MultiUsers {
     await dragAcrossWhiteboard(this.userPage, 0.6, 0.7);
     await this.userPage.page.waitForTimeout(1000);
     await expectSameBoard(this.modPage, this.userPage, 1);
+  }
+
+  // A pencil stroke drawn fast, in few long segments, keeps its end where the pointer stopped: for
+  // the writer after the pointer goes up, for the other user and after that user reloads. Excalidraw
+  // draws a stroke without its last committed point as one still being drawn, its end trailing the
+  // last point by most of the last segment, and its scene import drops that point.
+  async fastStrokeKeepsItsEnd() {
+    await this.modPage.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
+    await this.userPage.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
+    await this.modPage.closeAllToastNotifications();
+    await this.userPage.closeAllToastNotifications();
+    await this.modPage.waitAndClick(e.wbPencilShape);
+    // A blank band of the default slide, between the feature cards and the closing line.
+    const [startX, endX, bandY] = [0.15, 0.75, 0.8];
+    const box = (await this.modPage.getElementBoundingBox(e.whiteboard))!;
+    const userBox = (await this.userPage.getElementBoundingBox(e.whiteboard))!;
+    const at = (b: typeof box, fx: number, fy: number) => [b.x + fx * b.width, b.y + fy * b.height] as const;
+    const [modEnd, modY] = at(box, endX, bandY);
+    const [userEnd, userY] = at(userBox, endX, bandY);
+    const ends = async (user: Page, end: number, y: number, b: typeof box) =>
+      darkRightEnd(user.page, await user.page.screenshot(), y, b.x + 0.05 * b.width, end + 0.1 * b.width);
+    expect(await ends(this.modPage, modEnd, modY, box), 'the band is blank before the stroke').toBe(-1);
+    expect(await ends(this.userPage, userEnd, userY, userBox), "the band is blank on the viewer's board").toBe(-1);
+
+    const [fromX, fromY] = at(box, startX, bandY);
+    await this.modPage.page.mouse.move(fromX, fromY);
+    await this.modPage.page.mouse.down();
+    for (let i = 1; i <= 4; i += 1) {
+      await this.modPage.page.mouse.move(fromX + ((modEnd - fromX) * i) / 4, fromY + (i % 2 ? 6 : -6));
+    }
+    await this.modPage.page.mouse.up();
+    await this.userPage.waitUntilHaveCountSelector(e.wbDraw, 1, ELEMENT_WAIT_LONGER_TIME);
+
+    // The pen's round end reaches about 6 px short of the pointer; a trailing end stops some 90 px short.
+    const reach = 15;
+    await expect
+      .poll(async () => modEnd - (await ends(this.modPage, modEnd, modY, box)), {
+        message: "the writer's stroke ends where the pointer stopped",
+        timeout: ELEMENT_WAIT_LONGER_TIME,
+      })
+      .toBeLessThanOrEqual(reach);
+    await expect
+      .poll(async () => userEnd - (await ends(this.userPage, userEnd, userY, userBox)), {
+        message: "the viewer's copy ends where the writer's pointer stopped",
+        timeout: ELEMENT_WAIT_LONGER_TIME,
+      })
+      .toBeLessThanOrEqual(reach);
+
+    await this.userPage.page.reload();
+    await this.userPage.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
+    await this.userPage.waitUntilHaveCountSelector(e.wbDraw, 1, ELEMENT_WAIT_LONGER_TIME);
+    await this.userPage.closeAllToastNotifications();
+    const reloadedBox = (await this.userPage.getElementBoundingBox(e.whiteboard))!;
+    const [reloadedEnd, reloadedY] = at(reloadedBox, endX, bandY);
+    await expect
+      .poll(async () => reloadedEnd - (await ends(this.userPage, reloadedEnd, reloadedY, reloadedBox)), {
+        message: 'the stroke loaded after a reload ends where the pointer stopped',
+        timeout: ELEMENT_WAIT_LONGER_TIME,
+      })
+      .toBeLessThanOrEqual(reach);
   }
 
   // Images pasted or dropped on the board are refused with the BBB toast for unsupported

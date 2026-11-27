@@ -68,6 +68,12 @@ test.describe.parallel('Excalidraw whiteboard sync', { tag: '@ci' }, () => {
     await sync.writeAccessRevoked();
   });
 
+  test('A stroke drawn fast keeps its end', async ({ browser, context, page }, testInfo) => {
+    const sync = new ExcalidrawSync(browser, context);
+    await sync.initPages(page, testInfo);
+    await sync.fastStrokeKeepsItsEnd();
+  });
+
   test('Pasted and dropped images are refused', async ({ browser, context, page }, testInfo) => {
     const sync = new ExcalidrawSync(browser, context);
     await sync.initPages(page, testInfo);

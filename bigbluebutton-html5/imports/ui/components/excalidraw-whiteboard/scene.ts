@@ -147,10 +147,23 @@ export function elementKind(element: AnyElement): string {
 /** Server elements as Excalidraw elements (defaults filled in, nothing re-numbered). */
 type RestoreInput = Parameters<typeof restoreElements>[0];
 
-export const fromWire = (elements: WireElement[]) => restoreElements(elements as unknown as RestoreInput, null, {
-  refreshDimensions: false,
-  repairBindings: false,
-}) as unknown as AnyElement[];
+export const fromWire = (elements: WireElement[]) => {
+  const restored = restoreElements(elements as unknown as RestoreInput, null, {
+    refreshDimensions: false,
+    repairBindings: false,
+  }) as unknown as AnyElement[];
+  // restoreElements clears lastCommittedPoint, and Excalidraw draws a freedraw without it as a stroke
+  // still being drawn: its end trails the last point (by most of the last segment when drawn fast).
+  // A committed stroke carries its last point from the writer's pointerup; a preview carries none.
+  const committedEnds = new Map<string, unknown>();
+  elements.forEach((el) => {
+    if (el.type === 'freedraw' && Array.isArray(el.lastCommittedPoint)) committedEnds.set(el.id, el.lastCommittedPoint);
+  });
+  if (!committedEnds.size) return restored;
+  return restored.map((el) => (
+    committedEnds.has(el.id) ? { ...el, lastCommittedPoint: committedEnds.get(el.id) } : el
+  ));
+};
 
 /**
  * Drops the points of a freedraw stroke that lie within `tolerance` scene units of the line
