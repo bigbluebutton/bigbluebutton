@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
+import { promisify } from 'util';
 import { fileURLToPath } from 'url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -12,6 +13,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const isSafariTarget = process.env.TARGET === 'safari';
 const detailedLogs = process.env.DETAILED_LOGS || false;
+const gzip = promisify(zlib.gzip);
 const DEV_ENTRY = '/html5client/client/main.tsx';
 
 process.stdout.write(`Building: ${process.env.TARGET || 'development'}\n`);
@@ -71,18 +73,25 @@ function gzipAssetsPlugin() {
   return {
     name: 'bbb-gzip-assets',
     apply: 'build',
-    async writeBundle(outputOptions) {
-      const outDir = outputOptions.dir || path.resolve(__dirname, 'dist');
-      const entries = fs.readdirSync(outDir, { recursive: true });
-      await Promise.all(entries.map(async (rel) => {
-        if (!/\.(js|css|html|svg)$/i.test(rel)) return;
-        if (rel.endsWith('.map') || rel.endsWith('.gz')) return;
-        const filePath = path.join(outDir, rel);
-        if (!fs.statSync(filePath).isFile()) return;
-        const source = fs.readFileSync(filePath);
-        if (source.length < 1024) return;
-        fs.writeFileSync(`${filePath}.gz`, zlib.gzipSync(source, { level: 9 }));
-      }));
+    writeBundle: {
+      // After viteStaticCopy has written its files
+      sequential: true,
+      order: 'post',
+      async handler(outputOptions) {
+        const outDir = outputOptions.dir || path.resolve(__dirname, 'dist');
+        const entries = await fs.promises.readdir(outDir, { recursive: true });
+        await Promise.all(entries.map(async (rel) => {
+          if (rel.endsWith('.gz')) return;
+          const filePath = path.join(outDir, rel);
+          if (!(await fs.promises.stat(filePath)).isFile()) return;
+          const source = await fs.promises.readFile(filePath);
+          const compressed = await gzip(source, { level: 9 });
+          // CompressionPlugin's default minRatio
+          if (compressed.length < source.length * 0.8) {
+            await fs.promises.writeFile(`${filePath}.gz`, compressed);
+          }
+        }));
+      },
     },
   };
 }
