@@ -39,6 +39,9 @@ module BigBlueButton
         # concatenating video. Use crf to balance the file size vs video quality tradeoff.
         '-preset', 'faster', '-tune', 'film', '-x264opts', 'subme=2:bframes=5:stitchable=1', '-crf', '23',
         '-force_key_frames', 'expr:gte(t,n_forced*10)', '-pix_fmt', 'yuv420p',
+        # Say which colour matrix the frames use (ffmpeg converts RGB with BT.601): untagged,
+        # browsers may read them as BT.709 and show the colours a little off
+        '-colorspace', 'smpte170m', '-color_primaries', 'smpte170m', '-color_trc', 'smpte170m',
       ]
       WF_EXT = 'mp4'
 
