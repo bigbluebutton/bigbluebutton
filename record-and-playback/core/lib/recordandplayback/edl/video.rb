@@ -377,6 +377,17 @@ module BigBlueButton
           raise
         end
 
+        # Where each video sat in each cut (composite_cut writes one file per cut):
+        # [{ start, end, tiles: [{ area, filename, x, y, width, height }] }], in
+        # milliseconds of the output
+        layout_cuts = concat.map do |segment|
+          cut_layout_file = "#{segment[:file]}.layout.json"
+          next nil unless File.exist?(cut_layout_file)
+
+          JSON.parse(File.read(cut_layout_file)).tap { File.delete(cut_layout_file) }
+        end
+        File.write("#{output_basename}.layout.json", JSON.generate(layout_cuts.compact))
+
         concat_file = "#{output_basename}.txt"
         File.open(concat_file, 'w') do |outio|
           outio.write("ffconcat version 1.0\n")
@@ -513,6 +524,8 @@ module BigBlueButton
         ffmpeg_input_pipes = {}
         ffmpeg_filter = String.new
         ffmpeg_filter << "color=c=#{background_color}:s=#{layout[:width]}x#{layout[:height]}:r=#{layout[:framerate]}"
+        # Where each video lands in the frame, for the playback (layout.json)
+        cut_tiles = []
 
         # Check for obscured (completely hidden) video areas, and skip processing for those areas
         layout[:areas].each_with_index do |layout_area, i|
@@ -596,6 +609,19 @@ module BigBlueButton
 
             video_source = video[:source]
 
+            # The picture inside its tile: fitted, centred (the pad below)
+            picture_width, picture_height = aspect_scale(
+              video_source.aspect_ratio&.numerator, video_source.aspect_ratio&.denominator, tile_width, tile_height
+            )
+            cut_tiles << {
+              area: layout_area[:name],
+              filename: video[:filename].is_a?(String) ? File.basename(video[:filename]) : nil,
+              height: picture_height,
+              width: picture_width,
+              x: layout_area[:x] + tile_offset_x + (tile_x * tile_width) + ((tile_width - picture_width) / 2),
+              y: layout_area[:y] + tile_offset_y + (tile_y * tile_height) + ((tile_height - picture_height) / 2),
+            }
+
             pad_name = "#{layout_area[:name]}_x#{tile_x}_y#{tile_y}"
 
             xstack_inputs << "[#{pad_name}]"
@@ -654,6 +680,11 @@ module BigBlueButton
           ffmpeg_filter << "[#{layout_area[:name]}];\n"
           ffmpeg_filter << "[#{layout_area[:name]}_in][#{layout_area[:name]}]overlay=x=#{layout_area[:x]}:y=#{layout_area[:y]}"
         end
+
+        File.write(
+          "#{output}.layout.json",
+          JSON.generate(start: cut[:timestamp], end: cut[:next_timestamp], tiles: cut_tiles)
+        )
 
         # As a safety measure, crop anything that might have made the frame too large.
         ffmpeg_filter << ",crop=w=#{layout[:width]}:h=#{layout[:height]}:x=0:y=0"
