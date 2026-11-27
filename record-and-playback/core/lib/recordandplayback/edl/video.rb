@@ -42,6 +42,15 @@ module BigBlueButton
       ]
       WF_EXT = 'mp4'
 
+      # Colour of the video's empty parts: around the areas, and the bars around a
+      # video that does not fill its tile. A preset sets it with `background_color`
+      # (video.yml)
+      @background_color = 'white'
+
+      class << self
+        attr_accessor :background_color
+      end
+
       def self.dump(edl)
         BigBlueButton.logger.debug "EDL Dump:"
         edl.each do |entry|
@@ -500,7 +509,7 @@ module BigBlueButton
         ffmpeg_inputs = []
         ffmpeg_input_pipes = {}
         ffmpeg_filter = String.new
-        ffmpeg_filter << "color=c=white:s=#{layout[:width]}x#{layout[:height]}:r=#{layout[:framerate]}"
+        ffmpeg_filter << "color=c=#{background_color}:s=#{layout[:width]}x#{layout[:height]}:r=#{layout[:framerate]}"
 
         # Check for obscured (completely hidden) video areas, and skip processing for those areas
         layout[:areas].each_with_index do |layout_area, i|
@@ -624,7 +633,7 @@ module BigBlueButton
           end
           ffmpeg_filter <<
             if xstack_inputs.length >= 2
-              "xstack=fill=white:inputs=#{xstack_inputs.length}:layout=#{xstack_layout.join('|')}"
+              "xstack=fill=#{background_color}:inputs=#{xstack_inputs.length}:layout=#{xstack_layout.join('|')}"
             else
               # xstack doesn't support 1 input; a kind of odd omission
               'null'

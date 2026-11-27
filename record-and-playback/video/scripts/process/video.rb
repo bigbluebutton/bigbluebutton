@@ -147,6 +147,10 @@ if preset.include?('presentation_layout') || preset.include?('nowebcam_layout')
   end
 end
 
+# The video's background colour (empty parts, bars around videos): the preset's
+# `background_color`, else white
+BigBlueButton::EDL::Video.background_color = preset['background_color'] if preset['background_color']
+
 # Convert the layout to have symbol keys and area names, as required by the EDL render method
 layout = preset.fetch('layout', {})
 
