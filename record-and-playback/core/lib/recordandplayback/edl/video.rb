@@ -584,6 +584,13 @@ module BigBlueButton
           xstack_inputs = []
           xstack_layout = []
 
+          # The presentation can be drawn at a lower rate than the video's (its
+          # pictures change seldom): `presentation_framerate` in the layout
+          area_framerate = layout[:framerate]
+          if layout_area[:name] == :presentation && layout[:presentation_framerate]
+            area_framerate = layout[:presentation_framerate]
+          end
+
           area.each do |video|
             BigBlueButton.logger.debug "    tile location (#{tile_x}, #{tile_y})"
 
@@ -605,7 +612,7 @@ module BigBlueButton
               tile_height,
               video[:timestamp],
               duration,
-              layout[:framerate],
+              area_framerate,
               "#{cut[:timestamp]}_#{pad_name}"
             )
 
@@ -623,7 +630,8 @@ module BigBlueButton
               # VideoSourceReader requires at least one of ffmpeg_input or ffmpeg_filter, so if ffmpeg_filter is nil,
               # ffmpeg_input must have been present. In that case, the video needs to be passed through to the correct pad name,
               # and the "null" ffmpeg filter handles that.
-              ffmpeg_filter << 'null'
+              # A lower drawing rate is brought back to the video's
+              ffmpeg_filter << (area_framerate == layout[:framerate] ? 'null' : "fps=#{layout[:framerate]}")
             else
               ffmpeg_filter << video_source_reader.ffmpeg_filter
             end
