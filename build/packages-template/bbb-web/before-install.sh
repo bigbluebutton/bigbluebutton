@@ -1,7 +1,84 @@
 #!/bin/bash -e
 
+BBB_WEB_ETC_CONFIG=/etc/bigbluebutton/bbb-web.properties
+BBB_WEB_PACKAGED_CONFIG=/usr/share/bbb-web/WEB-INF/classes/bigbluebutton.properties
+# SHA-256 of the retired default secret that BootStrap.groovy refuses
+RETIRED_SECRET_SHA256=f85c8c2934b5a89cea99f26c887ecef1216d900e8652bba4ac9a7982d68ec96a
+
+# The value of key $1 in properties file $2, as bbb-web reads it: the last line of the key wins,
+# and the key is separated from its value by "=", ":" or whitespace (a key alone has an empty
+# value). Trailing whitespace is dropped.
+property_value() {
+  sed -nE "s/^[[:space:]]*$1([[:space:]]*[=:]|[[:space:]]|$)[[:space:]]*//p" "$2" \
+    | tail -n 1 | sed -e 's/[[:space:]]*$//'
+}
+
+# A value bbb-web can use as secret: not empty, not the placeholder $2 and not a ${...}
+# reference (up to 4.0.2 the packaged file shipped pageTokenSecret=${securitySalt})
+is_usable_secret() {
+  [ -n "$1" ] && [ "$1" != "$2" ] && case "$1" in *'${'*) false ;; *) true ;; esac
+}
+
+#
+# Older postinsts wrote generated secrets into the packaged
+# bigbluebutton.properties, which this upgrade replaces. Copy each one that
+# /etc/bigbluebutton/bbb-web.properties has no usable value for (no key, an
+# empty value, the placeholder or a ${...} reference), so the secrets in use
+# survive the upgrade. A reference is not copied: the postinst then generates
+# an independent value.
+# Only essential packages are guaranteed in a preinst: use grep, sed and
+# coreutils only.
+#
+# $1 = key, $2 = placeholder shipped in the packaged file
+keep_packaged_secret() {
+  key=$1
+  placeholder=$2
+
+  if [ -f "$BBB_WEB_ETC_CONFIG" ]; then
+    etc_value=$(property_value "$key" "$BBB_WEB_ETC_CONFIG")
+    if is_usable_secret "$etc_value" "$placeholder"; then
+      return 0
+    fi
+  fi
+  if [ ! -f "$BBB_WEB_PACKAGED_CONFIG" ]; then
+    return 0
+  fi
+
+  secret=$(property_value "$key" "$BBB_WEB_PACKAGED_CONFIG")
+  if ! is_usable_secret "$secret" "$placeholder"; then
+    return 0
+  fi
+  if [ "$(printf '%s' "$secret" | sha256sum | cut -d ' ' -f 1)" = "$RETIRED_SECRET_SHA256" ]; then
+    return 0
+  fi
+
+  mkdir -p /etc/bigbluebutton
+  # The file may be a symbolic link (configuration management): the edits below follow it and
+  # write to its target. A link whose target is missing is left alone instead of failing here.
+  if [ -L "$BBB_WEB_ETC_CONFIG" ] && [ ! -e "$BBB_WEB_ETC_CONFIG" ]; then
+    echo "Warning: $BBB_WEB_ETC_CONFIG is a symbolic link to a missing file; not writing ${key}" >&2
+    return 0
+  fi
+  if [ ! -f "$BBB_WEB_ETC_CONFIG" ]; then
+    touch "$BBB_WEB_ETC_CONFIG"
+    chmod 0644 "$BBB_WEB_ETC_CONFIG"
+  fi
+  # Drop the unusable lines of the key, so the file keeps a single one
+  sed -i --follow-symlinks -E "/^[[:space:]]*${key}([[:space:]]*[=:]|[[:space:]]|$)/d" "$BBB_WEB_ETC_CONFIG"
+  if [ -s "$BBB_WEB_ETC_CONFIG" ] && [ -n "$(tail -c 1 "$BBB_WEB_ETC_CONFIG")" ]; then
+    echo >> "$BBB_WEB_ETC_CONFIG"
+  fi
+  printf '%s=%s\n' "$key" "$secret" >> "$BBB_WEB_ETC_CONFIG"
+  echo "Kept the existing ${key} in $BBB_WEB_ETC_CONFIG"
+}
+
 case "$1" in
-    install|upgrade|1|2)
+    upgrade|2)
+        keep_packaged_secret securitySalt CHANGE_ME_API_SECRET
+        keep_packaged_secret pageTokenSecret CHANGE_ME_PAGE_TOKEN_SECRET
+    ;;
+
+    install|1)
     ;;
 
     abort-upgrade)
@@ -11,4 +88,3 @@ case "$1" in
         echo "## preinst called with unknown argument \`$1'" >&2
     ;;
 esac
-
