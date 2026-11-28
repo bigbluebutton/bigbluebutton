@@ -35,7 +35,6 @@ export const elements = {
   closeModal: 'button[data-test="closeModal"]',
   confirmationModalCancel: 'button[data-test="confirmationModalCancel"]',
   isSharingScreen: 'div[data-test="isSharingScreen"]',
-  pdfFileName: '100PagesFile.pdf',
   reactionsButton,
   reactionsButtonLabel: `${reactionsButton} span:nth-child(2)`,
   singleReactionButton: 'li[data-test="reaction"]',

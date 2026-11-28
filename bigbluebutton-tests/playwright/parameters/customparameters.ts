@@ -8,9 +8,13 @@ import {
   VIDEO_LOADING_WAIT_TIME,
 } from '../core/constants';
 import { elements as e } from '../core/elements';
+import { PAGE_COUNT, PAGE_NUMBER_STRIPES_PDF, pageStripes } from '../core/pageNumberStripes';
 import { checkScreenshots } from '../layouts/util';
 import {
+  expectPageCount,
   expectSlideFitsCanvas,
+  expectSlideNumber,
+  expectSlideShows,
   EXTERNAL_VIDEO_URL,
   routeExternalVideo,
   uploadSinglePresentation,
@@ -409,7 +413,7 @@ export class CustomParameters extends MultiUsers {
     );
     await this.userPage.wasRemoved(e.whiteboard, 'should not display the whiteboard for the attendee');
 
-    await uploadSinglePresentation(this.modPage, e.pdfFileName, UPLOAD_PDF_WAIT_TIME * 2);
+    await uploadSinglePresentation(this.modPage, PAGE_NUMBER_STRIPES_PDF, UPLOAD_PDF_WAIT_TIME * 2);
 
     // The slide first renders at 100% zoom, cropped by the restored area, and is only fitted once the area stops
     // resizing; wait for the fitted state instead of comparing pixels of whichever frame comes first.
@@ -417,6 +421,25 @@ export class CustomParameters extends MultiUsers {
       this.modPage,
       'should fit the uploaded slide to the whiteboard canvas for the moderator',
     );
+    await expect(
+      this.modPage.page.locator(e.whiteboard).locator(e.wbImageShape),
+      'should show the uploaded slide on the whiteboard for the moderator',
+    ).toBeVisible();
+    // The page counter checks the interface and the stripes check what the whiteboard renders
+    await expectPageCount(
+      this.modPage,
+      PAGE_COUNT,
+      `should count the ${PAGE_COUNT} pages of the uploaded presentation for the moderator`,
+    );
+    await expectSlideNumber(this.modPage, 1, 'should select the first page for the moderator');
+    // Pins the encoding apart from the module that drew the fixture and the helper that reads it
+    expect(
+      pageStripes(1)
+        .map(({ name }) => name)
+        .join(' '),
+      'should encode page 1 as three red digits and a green one between black separators',
+    ).toBe('black red black red black red black green black');
+    await expectSlideShows(this.modPage, 1, 'should show page 1 of the uploaded presentation for the moderator');
 
     await this.modPage.hasElement(
       e.minimizePresentation,
@@ -427,6 +450,11 @@ export class CustomParameters extends MultiUsers {
       'should display the restore presentation button for the attendee',
     );
     await this.userPage.hasElement(e.whiteboard, 'should display the whiteboard for the attendee');
+    await expect(
+      this.userPage.page.locator(e.whiteboard).locator(e.wbImageShape),
+      'should show the uploaded slide on the whiteboard for the attendee',
+    ).toBeVisible();
+    await expectSlideShows(this.userPage, 1, 'should show page 1 of the uploaded presentation for the attendee');
   }
 
   async hidePresentationOnJoinWhenHeavyPresentationUploadAndNoRestoreOnUpdate() {
