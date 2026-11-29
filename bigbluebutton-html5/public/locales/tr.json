@@ -1372,7 +1372,7 @@
     "app.videoDock.webcamExitFullscreenLabel": "Tam ekran kameradan çık",
     "app.videoDock.webcamSqueezedButtonLabel": "Kamera seçenekleri",
     "app.videoDock.webcamUnpinLabel": "Sabitlemeyi kaldır",
-    "app.videoDock.webcamUnpinLabelDisabled": "Yalnızca sorumlular kullanıcıların sabitlemesini kaldırabilir",
+    "app.videoDock.webcamUnpinLabelDisabled": "Kullanıcıların sabitlemesini yalnızca sorumlular kaldırabilir",
     "app.videoDock.webcamUnpinDesc": "Seçilmiş kamera görüntüsünün sabitlemesini kaldırır",
     "app.videoDock.webcamPresenterLabel": "Sunucu",
     "app.videoDock.autoplayBlockedDesc": "Diğer kullanıcıların kameralarını size görüntüleyebilmemiz için izin vermeniz gerekiyor.",
