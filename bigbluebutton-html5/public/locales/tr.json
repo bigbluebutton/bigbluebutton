@@ -147,7 +147,7 @@
     "app.notes.importModal.dropzone.browse": "dosyalara göz at",
     "app.notes.importModal.dropzone.hint": "Kabul edilen dosyalar: .md, .markdown",
     "app.notes.importModal.dropzone.active": "Yüklenecek dosyayı buraya bırakın",
-    "app.notes.importModal.orDivider": "ya da aşağıdan yapıştırın",
+    "app.notes.importModal.orDivider": "ya da aşağıya yapıştırın",
     "app.notes.importModal.fileLoaded.remove": "Dosyayı kaldır",
     "app.notes.importModal.error.invalidType": "Lütfen bir .md veya .markdown dosyası seçin",
     "app.notes.importModal.error.tooLarge": "Bu dosya çok büyük",
