@@ -80,6 +80,7 @@ export class UserdataParameters extends MultiUsers {
     await this.modPage.wasRemoved(e.connectionStatusBtn, 'should not display the connection status button');
     await this.modPage.wasRemoved(e.leaveMeetingDropdown, 'should not display the leave button');
     await this.modPage.wasRemoved(e.optionsButton, 'should not display the options button');
+    await this.modPage.wasRemoved(e.optionsFullscreen, 'should not display the fullscreen button that replaces it');
     await this.modPage.wasRemoved(e.actionsBarBackground, 'should not display the actions bar');
   }
 
