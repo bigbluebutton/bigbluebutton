@@ -35,6 +35,10 @@ ext['tomcat.version'] = '11.0.27'
 ext['logback.version'] = '1.6.5'
 // TODO: remove once grailsVersion manages commons-codec >= 1.23.0 (8.0.0 manages 1.22.1).
 ext['commons-codec.version'] = '1.23.0'
+// TODO: remove once springVersion manages Spring Framework >= 7.0.11 (4.1.1 manages 7.0.9).
+ext['spring-framework.version'] = '7.0.11'
+// TODO: remove once grailsVersion manages asm >= 9.11.1 (8.0.0 manages 9.10.1).
+ext['asm.version'] = '9.11.1'
 
 apply plugin: "eclipse"
 apply plugin: "idea"

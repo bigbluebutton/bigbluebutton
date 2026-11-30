@@ -102,6 +102,33 @@ there compares like with like.
   from the same packages, for its rooms' new 601-second duration; only
   the duration changed.
 
+  On 2026-11-25 the presentation cases were added: insertDocument's
+  (`insertDocument/insertDocument.{errors,success,compat}.*`), create's
+  documents (`create/create.presentation.*`,
+  `create/create.default-presentation.*`), the body modules of
+  `create.client-settings.body*` (`body` and `body-and-url` under the
+  client-settings-body profile, `body-strict` under
+  client-settings-body-strict) and `create.shared-notes.body*`,
+  and the slide routes (`presentation/presentation.slides.*`,
+  `presentation/presentation.authz.*`). They were recorded from a stack
+  running packages built from v4.0.x-develop of that day (c9a1df59ca).
+
+  On 2026-11-27 the presentation upload cases were added: the token
+  requests (`presentation/presentation.upload-token.*`), checkPresentation
+  (`presentation/presentation.check.*`) and the uploads
+  (`presentation/presentation.upload.*`, `expiry` under the
+  short-upload-start-timeout profile). They were recorded from a stack
+  running packages built from v4.0.x-develop of that day (b40adcc3c8).
+
+  On 2026-11-27 the presentation conversion cases were added
+  (`presentation/presentation.conversion.*`; `blank-page` under the
+  tight-limits profile, `office-precheck` under office-precheck, `pngs`
+  under generate-pngs, `scan-failed-stored` under clamav-scan-unreachable,
+  and the `virus-*` cases under clamav-scan, with ClamAV running), from
+  the same packages. The `kinds` variants `odg` and `jpeg` and
+  `unsupported-reported` were added on 2026-11-30, from packages built
+  from v4.0.x-develop of that day (d23b070b75).
+
 ## Reviewing
 
 A recording becomes an expectation only after a person reviews it against the
