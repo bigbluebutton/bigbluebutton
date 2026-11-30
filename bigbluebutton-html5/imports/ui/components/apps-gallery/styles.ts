@@ -51,9 +51,6 @@ const PinnedAppsWrapper = styled.div`
   gap: ${appsPanelItemsSpacing};
   width: 100%;
   font-weight: ${headingsFontWeight};
-  list-style: none;
-  margin: 0;
-  padding: 0;
 `;
 
 const UnpinnedAppsWrapper = PinnedAppsWrapper;
@@ -265,9 +262,6 @@ const TileAppsWrapper = styled.div`
   grid-template-columns: repeat(2, 1fr);
   gap: ${appsPanelItemsSpacing};
   width: 100%;
-  list-style: none;
-  margin: 0;
-  padding: 0;
 `;
 
 const tilePaddingBlock = '2rem';
