@@ -21,7 +21,9 @@ case "$1" in
     HOST=""
     for PROPERTIES in /etc/bigbluebutton/bbb-web.properties $SERVLET_DIR/WEB-INF/classes/bigbluebutton.properties; do
       if [ -z "$HOST" ] && [ -f $PROPERTIES ]; then
-        HOST=$(sed -n '/^bigbluebutton.web.serverURL/{s/.*\///;p}' $PROPERTIES | tail -n 1 | tr -d '\r')
+        # The host after the scheme, without quotes, a trailing slash or a carriage return
+        HOST=$(sed -n '/^bigbluebutton.web.serverURL/p' $PROPERTIES | tail -n 1 | tr -d '\r"'"'"'' \
+          | sed -e 's/[[:space:]]*$//' -e 's/\/*$//' -e 's/.*\///')
       fi
     done
     if [ -z "$HOST" ]; then
