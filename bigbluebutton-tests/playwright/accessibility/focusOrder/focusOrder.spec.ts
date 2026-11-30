@@ -122,11 +122,13 @@ test.describe.parallel('Keyboard focus order', { tag: '@ci' }, () => {
     const session = new MultiUsers(browser, context);
     await session.initModPage(page, { testInfo });
     await session.initUserPage(context, { testInfo });
-    const { userPage } = session;
+    const { modPage, userPage } = session;
 
     await activateWithKeyboard(userPage.page.locator(e.mediaAreaButton));
     await activateWithKeyboard(userPage.page.locator(e.requestPresenterButton));
     await expect(userPage.page.locator('[data-test="waitingPresenterStatus"]')).toBeFocused();
+    await modPage.page.locator(e.approvePresenter).click();
+    await expect(userPage.page.locator('[data-test="startScreenShare"] button')).toBeFocused();
   });
 
   test('returns focus to the video link option after stopping an external video', async ({
@@ -158,8 +160,9 @@ test.describe.parallel('Keyboard focus order', { tag: '@ci' }, () => {
   }, testInfo) => {
     const session = new MultiUsers(browser, context);
     await session.initModPage(page, { createParameter: 'record=true', testInfo });
+    await session.initModPage2(context, { testInfo });
     await session.initUserPage(context, { testInfo });
-    const { modPage, userPage } = session;
+    const { modPage, modPage2, userPage } = session;
 
     await activateWithKeyboard(modPage.page.locator(e.recordingIndicator).locator('button').first());
     await expect(modPage.page.locator(e.cancelRecordingButton)).toBeFocused();
@@ -184,6 +187,12 @@ test.describe.parallel('Keyboard focus order', { tag: '@ci' }, () => {
         }, reopenedToastId),
       ).toBeTruthy();
     }
+
+    await modPage.page.locator(e.leaveMeetingDropdown).focus();
+    await activateWithKeyboard(modPage2.page.locator(e.recordingIndicator).locator('button').first());
+    await activateWithKeyboard(modPage2.page.locator(e.confirmRecordingButton));
+    await expect(modPage.page.locator(e.leaveMeetingDropdown)).toBeFocused();
+
     await activateWithKeyboard(reopenedCancel);
     await expect(modPage.page.locator(e.recordingIndicator).locator('button').first()).toBeFocused();
 

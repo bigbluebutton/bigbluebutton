@@ -169,6 +169,8 @@ const MediaSharingModal: React.FC<MediaSharingModalProps> = ({
   const [stopExternalVideoShare] = useMutation(EXTERNAL_VIDEO_STOP);
   const [currentView, setCurrentView] = useState<'main' | 'presentation' | 'externalVideo' | 'cameraAsContent'>('main');
   const previousView = useRef(currentView);
+  const wasWaitingPresenter = useRef(false);
+  const wasPresenter = useRef(amIPresenter);
   const [localRequestingPresenter, setLocalRequestingPresenter] = useState(false);
 
   // Mirror the presentation-upload view into in-memory storage so the document-title manager can
@@ -194,11 +196,17 @@ const MediaSharingModal: React.FC<MediaSharingModalProps> = ({
 
   useEffect(() => {
     const viewChanged = previousView.current !== currentView;
-    if (!open || (!viewChanged && !isWaitingPresenter)) return;
+    const presenterRequestResolved = wasWaitingPresenter.current && !isWaitingPresenter;
+    const becamePresenter = !wasPresenter.current && amIPresenter;
+    if (!open || (!viewChanged && !isWaitingPresenter && !presenterRequestResolved && !becamePresenter)) return;
     requestAnimationFrame(() => {
       let focusTarget: HTMLElement | null = null;
-      if (isWaitingPresenter) {
+      if (becamePresenter) {
+        focusTarget = document.querySelector('.bbb-media-sharing__options button');
+      } else if (isWaitingPresenter) {
         focusTarget = document.querySelector('[data-test="waitingPresenterStatus"]');
+      } else if (presenterRequestResolved) {
+        focusTarget = document.querySelector('.bbb-media-sharing__options button');
       } else if (currentView === 'main') {
         const triggerByView = {
           presentation: '[data-test="managePresentations"] button',
@@ -212,8 +220,10 @@ const MediaSharingModal: React.FC<MediaSharingModalProps> = ({
       }
       focusTarget?.focus();
       previousView.current = currentView;
+      wasWaitingPresenter.current = isWaitingPresenter;
+      wasPresenter.current = amIPresenter;
     });
-  }, [currentView, isWaitingPresenter, open]);
+  }, [amIPresenter, currentView, isWaitingPresenter, open]);
 
   const handleRequestPresenterWithFeedback = () => {
     setLocalRequestingPresenter(true);

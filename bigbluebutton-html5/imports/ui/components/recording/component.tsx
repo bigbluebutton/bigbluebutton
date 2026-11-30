@@ -145,12 +145,6 @@ const RecordingComponent: React.FC<RecordingComponentProps> = ({
       false,
       false,
     );
-    requestAnimationFrame(() => {
-      document
-        .getElementById(recordingToastId)
-        ?.querySelector<HTMLElement>('[data-test="cancelRecordingButton"]')
-        ?.focus();
-    });
   }, [
     cancelButtonLabel,
     confirmationButtonLabel,
@@ -161,6 +155,25 @@ const RecordingComponent: React.FC<RecordingComponentProps> = ({
     recordingStatus,
     recordingToastId,
   ]);
+
+  React.useEffect(() => {
+    const focusCancelButton = () => {
+      const cancelButton = document
+        .getElementById(recordingToastId)
+        ?.querySelector<HTMLElement>('[data-test="cancelRecordingButton"]');
+      cancelButton?.focus();
+      return Boolean(cancelButton);
+    };
+
+    if (focusCancelButton()) return undefined;
+
+    const observer = new MutationObserver(() => {
+      if (focusCancelButton()) observer.disconnect();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    return () => observer.disconnect();
+  }, [recordingToastId]);
 
   React.useEffect(() => {
     return () => {
