@@ -55,10 +55,11 @@ keep_packaged_secret() {
 
   mkdir -p /etc/bigbluebutton
   # The file may be a symbolic link (configuration management): the edits below follow it and
-  # write to its target. A link whose target is missing is left alone instead of failing here.
+  # write to its target. The packaged file holding the only copy of the secret is replaced
+  # right after this script, so with a link to a missing file stop the upgrade instead.
   if [ -L "$BBB_WEB_ETC_CONFIG" ] && [ ! -e "$BBB_WEB_ETC_CONFIG" ]; then
-    echo "Warning: $BBB_WEB_ETC_CONFIG is a symbolic link to a missing file; not writing ${key}" >&2
-    return 0
+    echo "Error: $BBB_WEB_ETC_CONFIG is a symbolic link to a missing file, so the ${key} in use cannot be kept there. Fix the link and run the upgrade again." >&2
+    exit 1
   fi
   if [ ! -f "$BBB_WEB_ETC_CONFIG" ]; then
     touch "$BBB_WEB_ETC_CONFIG"
