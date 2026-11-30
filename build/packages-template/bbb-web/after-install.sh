@@ -1,6 +1,8 @@
 #!/bin/bash -e
 
 BBB_WEB_ETC_CONFIG=/etc/bigbluebutton/bbb-web.properties
+# SHA-256 of the retired default secret that BootStrap.groovy refuses
+RETIRED_SECRET_SHA256=f85c8c2934b5a89cea99f26c887ecef1216d900e8652bba4ac9a7982d68ec96a
 
 escape_quotes() {
     cat <<EOF | sed -e "s/'/\\\\'/g"
@@ -39,9 +41,10 @@ bbb_ensure_secrets() {
   # The API secrets live in /etc/bigbluebutton/bbb-web.properties, which no
   # package ships, so upgrades keep them. A secret is generated only when it
   # has no usable value there (no key, an empty value, the CHANGE_ME
-  # placeholder or the pageTokenSecret=${securitySalt} reference shipped up to
-  # 4.0.2); a usable one, including one set by hand or a ${...} reference to an
-  # environment variable, is never changed.
+  # placeholder, the retired default secret or the
+  # pageTokenSecret=${securitySalt} reference shipped up to 4.0.2); a usable
+  # one, including one set by hand or a ${...} reference to an environment
+  # variable, is never changed.
   # The packaged bigbluebutton.properties keeps its CHANGE_ME placeholders.
   #
   mkdir -p /etc/bigbluebutton
@@ -65,7 +68,9 @@ bbb_ensure_secrets() {
     key=${entry%%:*}
     placeholder=${entry#*:}
     value=$(etc_property_value "$key")
-    if is_usable_secret "$value" "$placeholder"; then
+    # bbb-web refuses the retired default secret as well; the preinst never copies it either
+    if is_usable_secret "$value" "$placeholder" \
+        && [ "$(printf '%s' "$value" | sha256sum | cut -d ' ' -f 1)" != "$RETIRED_SECRET_SHA256" ]; then
       continue
     fi
     # Drop the lines of the key (the last one, which bbb-web reads, is unusable), so the file
