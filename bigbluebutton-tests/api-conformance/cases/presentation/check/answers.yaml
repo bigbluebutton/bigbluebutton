@@ -8,7 +8,8 @@
 #   200 "upload-success";
 # - a token it knows, with a length over the limit: 403 with
 #   X-File-Too-Large, which nginx turns into 413, and FILE_TOO_LARGE for
-#   the presentation on the bus;
+#   the presentation on the bus (the body says "file-empty": that is
+#   bbb-web's text for this answer);
 # - a token it doesn't know, or none: 403 "invalid auth token";
 # - OPTIONS (a CORS preflight): 200 "upload-success" for a token it
 #   knows, 403 "upload-fail" otherwise.
