@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
 
-import { ELEMENT_WAIT_LONGER_TIME, ELEMENT_WAIT_TIME } from '../core/constants';
+import { ELEMENT_WAIT_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
 import { Page } from '../core/page';
-import { uploadSinglePresentation } from '../presentation/util';
+import { expectSlideNumber, uploadSinglePresentation } from '../presentation/util';
 
 export async function openPoll(testPage: Page) {
   const { pollEnabled } = testPage.settings || {};
@@ -62,10 +62,7 @@ export async function uploadSPresentationForTestingPolls(testPage: Page, fileNam
 // made it the current one.
 export async function goToSlide(testPage: Page, slideNumber: number) {
   await testPage.selectSlide(`Slide ${slideNumber}`);
-  await expect(testPage.page.locator(e.skipSlide), `should show slide ${slideNumber} to the presenter`).toHaveValue(
-    `${slideNumber}`,
-    { timeout: ELEMENT_WAIT_LONGER_TIME },
-  );
+  await expectSlideNumber(testPage, slideNumber, `should show slide ${slideNumber} to the presenter`);
 }
 
 export async function countingVotes(testPage: Page, selector: string, count: number, textFilter: string) {
