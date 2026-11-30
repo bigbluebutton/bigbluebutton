@@ -19,18 +19,25 @@ test.describe.parallel('Keyboard focus order', { tag: '@ci' }, () => {
     const session = new MultiUsers(browser, context);
     await session.initModPage(page, { testInfo });
     const button = session.modPage.page.locator(e.raiseHandBtn);
-    const ring = button.locator(':scope > span').first();
 
     await button.click();
+    const focusedButton = session.modPage.page.locator(e.lowerHandBtn);
+    const ring = focusedButton.locator(':scope > span').first();
 
-    await expect(button).toBeFocused();
+    await expect(focusedButton).toBeFocused();
     await expect(ring).toHaveCSS('box-shadow', 'none');
-    expect(await button.evaluate((element) => element.matches(':focus-visible'))).toBeFalsy();
+    expect(await focusedButton.evaluate((element) => element.matches(':focus-visible'))).toBeFalsy();
 
     await session.modPage.page.keyboard.press('Tab');
-    await button.focus();
+    await focusedButton.focus();
     await expect(ring).not.toHaveCSS('box-shadow', 'none');
-    expect(await button.evaluate((element) => element.matches(':focus-visible'))).toBeTruthy();
+    expect(await focusedButton.evaluate((element) => element.matches(':focus-visible'))).toBeTruthy();
+
+    await focusedButton.click();
+    const loweredButton = session.modPage.page.locator(e.raiseHandBtn);
+    await expect(loweredButton).toBeFocused();
+    await expect(loweredButton.locator(':scope > span').first()).toHaveCSS('box-shadow', 'none');
+    expect(await loweredButton.evaluate((element) => element.matches(':focus-visible'))).toBeFalsy();
   });
 
   test('keeps focus through view switches and button state changes', async ({ browser, context, page }, testInfo) => {
