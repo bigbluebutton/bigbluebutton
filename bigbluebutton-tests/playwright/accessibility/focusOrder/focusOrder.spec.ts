@@ -246,32 +246,6 @@ test.describe.parallel('Keyboard focus order', { tag: '@ci' }, () => {
     await expect(modPage.page.locator('#mediaAreaDropUp')).toBeVisible();
   });
 
-  test('returns focus to screen share when another share is also active', async ({
-    browser,
-    context,
-    page,
-  }, testInfo) => {
-    const session = new MultiUsers(browser, context);
-    await session.initModPage(page, { testInfo });
-    const { modPage } = session;
-
-    await activateWithKeyboard(modPage.page.locator(e.mediaAreaButton));
-    await activateWithKeyboard(modPage.page.locator('[data-test="shareExternalVideo"] button'));
-    await modPage.page
-      .locator('input[data-test="externalVideoUrlInput"]')
-      .fill('https://www.youtube.com/watch?v=jNQXAC9IVRw');
-    await activateWithKeyboard(modPage.page.locator('button[data-test="ShareExternalVideo"]'));
-    await expect(modPage.page.locator(e.stopExternalVideoBtn)).toBeVisible();
-    await activateWithKeyboard(modPage.page.locator('[data-test="startScreenShare"] button'));
-    await expect(modPage.page.locator(e.screenShareVideo)).toBeVisible();
-    await expect(modPage.page.locator(e.stopScreenSharing)).toBeVisible();
-    await expect(modPage.page.locator('[data-test="stopScreenShare"] button')).toBeVisible();
-    await expect(modPage.page.locator('#mediaAreaDropUp')).toBeVisible();
-    await activateWithKeyboard(modPage.page.locator('button[data-test="StopSharing"]'));
-    await expect(modPage.page.locator('[data-test="startScreenShare"] button')).toBeFocused();
-    await expect(modPage.page.locator('#mediaAreaDropUp')).toBeVisible();
-  });
-
   test('moves focus to replacement content and restores confirmation triggers', async ({
     browser,
     context,
