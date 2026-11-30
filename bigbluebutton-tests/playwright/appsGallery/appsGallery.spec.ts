@@ -25,4 +25,16 @@ test.describe.parallel('Apps Gallery', { tag: '@ci' }, () => {
     await appsGallery.initModPage(page, { testInfo, createClientSettingsOverride: NEW_TIMER_SETTINGS_OVERRIDE });
     await appsGallery.hasNewAppAccessibleName();
   });
+
+  test('Includes plugin badge text in the app accessible name', async ({
+    browser,
+    context,
+    page,
+    request,
+  }, testInfo) => {
+    const appsGallery = new AppsGallery(browser, context);
+    const createParameter = await appsGallery.stubPlugin(context, request);
+    await appsGallery.initModPage(page, { testInfo, createParameter });
+    await appsGallery.hasPluginBadgeAccessibleName();
+  });
 });

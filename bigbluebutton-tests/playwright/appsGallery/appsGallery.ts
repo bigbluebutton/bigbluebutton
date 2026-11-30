@@ -2,7 +2,7 @@ import { expect, Locator } from '@playwright/test';
 
 import { elements as e } from '../core/elements';
 import { ClientSettingsOverrides } from '../core/page';
-import { MultiUsers } from '../user/multiusers';
+import { PresentationArea } from '../presentation-area/presentationArea';
 
 // A moderator who is also presenter gets these three apps, all pinned by default
 // (app.appsGallery.maxPinnedApps is 3).
@@ -21,7 +21,7 @@ export const NEW_TIMER_SETTINGS_OVERRIDE: ClientSettingsOverrides = {
   public: { sidebarNavigation: { appsToLabelAsNew: ['timer'] } },
 };
 
-export class AppsGallery extends MultiUsers {
+export class AppsGallery extends PresentationArea {
   async searchAndLaunchApp() {
     await this.openGallery();
     await this.hasGalleryApps(APP_NAMES, 'should list every app of a moderator presenter');
@@ -116,8 +116,8 @@ export class AppsGallery extends MultiUsers {
 
   galleryApp(name: string): Locator {
     return this.modPage.page
-      .getByRole('button', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\s|$)`) })
-      .filter({ hasNot: this.modPage.page.locator('[aria-pressed]') });
+      .locator(e.appsGalleryItem)
+      .filter({ has: this.modPage.page.getByText(name, { exact: true }) });
   }
 
   pinToggle(name: string): Locator {
@@ -150,6 +150,52 @@ export class AppsGallery extends MultiUsers {
     await this.modPage.dragResizeHandle(e.resizeSidebarContentMain, 500);
     await this.modPage.page.getByRole('button', { name: 'Grid view' }).click();
     await expect(this.galleryApp(e.timerApp)).toHaveAccessibleName(`${e.timerApp} New`);
+  }
+
+  async hasPluginBadgeAccessibleName() {
+    const itemId = 'apps-gallery-badge-item';
+    const itemName = 'Accessibility test app';
+    await this.modPage.page.waitForFunction(
+      ({ pluginName, id, name }) => {
+        const api = Object.values(
+          (
+            window as Window & {
+              bbb_plugins?: Record<
+                string,
+                {
+                  pluginName?: string;
+                  setGenericContentItems: (items: unknown[]) => string[];
+                }
+              >;
+            }
+          ).bbb_plugins || {},
+        ).find((plugin) => plugin.pluginName === pluginName);
+        if (!api) return false;
+        const items = api.setGenericContentItems([
+          {
+            id,
+            type: 'GENERIC_CONTENT_SIDEKICK_AREA',
+            name,
+            section: 'Tests',
+            buttonIcon: 'apps',
+            open: false,
+            dataTest: id,
+            contentFunction: () => ({ render: () => {}, unmount: () => {} }),
+          },
+        ]);
+        return items.length === 1;
+      },
+      { pluginName: this.pluginName, id: itemId, name: itemName },
+    );
+    await this.modPage.page.evaluate((id) => {
+      window.dispatchEvent(
+        new CustomEvent('SET_GENERIC_CONTENT_SIDEKICK_AREA_BADGE', {
+          detail: { id, badgeContent: '3' },
+        }),
+      );
+    }, itemId);
+    await this.openGallery();
+    await expect(this.galleryApp(itemName)).toHaveAccessibleName(`${itemName} 3`);
   }
 
   // the apps pinned to the sidebar, in the order they were pinned
