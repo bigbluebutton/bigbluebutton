@@ -5,7 +5,6 @@ import { elements as e } from '../../core/elements';
 import { linkIssue } from '../../core/helpers';
 import { test } from '../../core/setup/fixtures';
 import { openSettings } from '../../options/util';
-import { startScreenshare } from '../../screenshare/util';
 import { MultiUsers } from '../../user/multiusers';
 
 const activateWithKeyboard = async (locator: Locator) => {
@@ -162,6 +161,7 @@ test.describe.parallel('Keyboard focus order', { tag: '@ci' }, () => {
     await userPage.page.keyboard.press('Escape');
     await expect(userPage.page.locator('#mediaAreaDropUp')).toBeHidden();
     await modPage.page.locator(e.approvePresenter).click();
+    await expect(modPage.page.locator(e.approvePresenter)).toBeHidden();
     await activateWithKeyboard(userPage.page.locator(e.mediaAreaButton));
     await expect(userPage.page.locator(e.mediaAreaButton)).toBeFocused();
   });
@@ -175,7 +175,9 @@ test.describe.parallel('Keyboard focus order', { tag: '@ci' }, () => {
     await session.initModPage(page, { testInfo });
     const { modPage } = session;
 
-    await startScreenshare(modPage);
+    await activateWithKeyboard(modPage.page.locator(e.mediaAreaButton));
+    await activateWithKeyboard(modPage.page.locator('[data-test="startScreenShare"] button'));
+    await expect(modPage.page.locator(e.screenShareVideo)).toBeVisible();
     await modPage.page.keyboard.press('Alt+A');
     await expect(modPage.page.locator('#mediaAreaDropUp')).toBeVisible();
     await activateWithKeyboard(modPage.page.locator('button[data-test="StopSharing"]'));
