@@ -99,7 +99,7 @@ const AppItem: React.FC<AppItemProps> = ({
 
   if (viewMode === APPS_GALLERY_VIEW_MODE.GRID) {
     return (
-      <Styled.TileItem key={`${appKey}${isPinned}`} data-test={dataTest}>
+      <Styled.TileItem key={`${appKey}${isPinned}`} data-test={dataTest} role="listitem">
         {isNew && (
           <Styled.TileNewLabel id={newLabelId}>
             {intl.formatMessage(intlMessages.newAppLabel)}
@@ -136,7 +136,7 @@ const AppItem: React.FC<AppItemProps> = ({
   }
 
   return (
-    <Styled.RegisteredAppContent key={`${appKey}${isPinned}`} data-test={dataTest}>
+    <Styled.RegisteredAppContent key={`${appKey}${isPinned}`} data-test={dataTest} role="listitem">
       <Styled.ClickableArea
         role="button"
         tabIndex={0}

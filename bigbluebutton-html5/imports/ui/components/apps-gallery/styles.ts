@@ -45,7 +45,7 @@ const Wrapper = styled(ScrollboxVertical)`
   margin: 0px 0.25rem;
 `;
 
-const PinnedAppsWrapper = styled.ul`
+const PinnedAppsWrapper = styled.div`
   display: flex;
   flex-direction: column;
   gap: ${appsPanelItemsSpacing};
@@ -80,7 +80,7 @@ const AppTitle = styled.div`
   text-overflow: ellipsis;
 `;
 
-const RegisteredAppContent = styled.li`
+const RegisteredAppContent = styled.div`
   display: flex;
   flex-direction: row;
   flex-grow: 1;
@@ -260,7 +260,7 @@ const ViewToggleButton = styled.button<{ $active: boolean }>`
   }
 `;
 
-const TileAppsWrapper = styled.ul`
+const TileAppsWrapper = styled.div`
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: ${appsPanelItemsSpacing};
@@ -273,7 +273,7 @@ const TileAppsWrapper = styled.ul`
 const tilePaddingBlock = '2rem';
 const tilePaddingInline = '1rem';
 
-const TileItem = styled.li`
+const TileItem = styled.div`
   position: relative;
   display: flex;
   flex-direction: column;
