@@ -1,6 +1,9 @@
-import React, { memo } from 'react';
+import React, { memo, useContext } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
-import PanelHeader from '/imports/ui/components/common/panel-header/component';
+import PanelHeader, {
+  getPanelTitleId,
+  PanelScopeContext,
+} from '/imports/ui/components/common/panel-header/component';
 import { PANELS } from '/imports/ui/components/layout/enums';
 import Styled from './styles';
 
@@ -29,11 +32,13 @@ const intlMessages = defineMessages({
 
 const EmptyPanel: React.FC = () => {
   const intl = useIntl();
+  const panelScope = useContext(PanelScopeContext);
 
   return (
     <>
       <PanelHeader
         title=""
+        titleIsHeading={false}
         panelId={PANELS.NONE}
         dataTest="emptyPanelTitle"
         closeButtonDataTest="emptyPanelCloseButton"
@@ -47,7 +52,10 @@ const EmptyPanel: React.FC = () => {
       <Styled.PanelContent className="bbb-empty-panel">
         <Styled.Icon iconName="add_column" className="bbb-empty-panel__icon" />
         <Styled.WrapText>
-          <Styled.BodyTitle className="bbb-empty-panel__title">
+          <Styled.BodyTitle
+            id={getPanelTitleId(PANELS.NONE, panelScope)}
+            className="bbb-empty-panel__title"
+          >
             {intl.formatMessage(intlMessages.multifunctionalTitle)}
           </Styled.BodyTitle>
           <Styled.BodyDescription className="bbb-empty-panel__description">

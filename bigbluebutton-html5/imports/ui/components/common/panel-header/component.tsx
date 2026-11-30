@@ -18,6 +18,8 @@ interface PanelHeaderProps {
   panelId: string;
   /** Panel title displayed in the header */
   title: string;
+  /** Whether the title is rendered as the panel heading */
+  titleIsHeading?: boolean;
   /** data-test attribute forwarded to the header element */
   dataTest?: string;
   /** Accessible label and visible label for the close/minimize button */
@@ -50,6 +52,7 @@ export const getPanelTitleId = (panelId: string, scope: PanelScope) => (
 const PanelHeader: React.FC<PanelHeaderProps> = ({
   panelId,
   title,
+  titleIsHeading = true,
   dataTest,
   closeButtonLabel,
   closeButtonDataTest,
@@ -79,7 +82,8 @@ const PanelHeader: React.FC<PanelHeaderProps> = ({
       isRTL={isRTL}
       data-test={dataTest}
       title={title}
-      titleId={getPanelTitleId(panelId, panelScope)}
+      titleId={titleIsHeading ? getPanelTitleId(panelId, panelScope) : undefined}
+      titleIsHeading={titleIsHeading}
       rightButtonProps={{
         'aria-label': resolvedCloseLabel,
         'data-test': closeButtonDataTest,
