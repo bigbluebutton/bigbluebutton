@@ -54,3 +54,6 @@ expected:
   - id: presentation.conversion.error-in-progress
     reason: "after PAGE_COUNT_* or OFFICE_DOC_CONVERSION_*, the presentation's row keeps uploadInProgress true: updateErrors sets only the error"
     issue: https://github.com/bigbluebutton/bigbluebutton/issues/26795
+  - id: presentation.conversion.unsupported-reported
+    reason: "a GIF or TIFF given to create or insertDocument is deleted with only a log line: bbb-web sends INVALID_MIME_TYPE for an upload of it, not for these"
+    issue: https://github.com/bigbluebutton/bigbluebutton/issues/26813

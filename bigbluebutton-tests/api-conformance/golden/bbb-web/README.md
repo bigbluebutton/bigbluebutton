@@ -125,7 +125,9 @@ there compares like with like.
   tight-limits profile, `office-precheck` under office-precheck, `pngs`
   under generate-pngs, `scan-failed-stored` under clamav-scan-unreachable,
   and the `virus-*` cases under clamav-scan, with ClamAV running), from
-  the same packages.
+  the same packages. The `kinds` variants `odg` and `jpeg` and
+  `unsupported-reported` were added on 2026-11-30, from packages built
+  from v4.0.x-develop of that day (d23b070b75).
 
 ## Reviewing
 

@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=../../../runner/schema/case.schema.json
-# Each kind of document bbb-web takes converts into slides: a PDF page by
+# The kinds of document bbb-web takes convert into slides: a PDF page by
 # page, an Office or text document through LibreOffice first, an image as
 # one slide. When it is done, akka-apps announces the presentation with its
 # pages, and the presenter's row says it is complete, with no error. Its
@@ -7,7 +7,8 @@
 # looks at every page of a PDF); an image has no text, so its text file
 # says so. The documents are the presentation conversion
 # suite's fixtures, which the sink serves by ID; how the slides look is
-# that suite's concern.
+# that suite's concern. Not covered: .doc, which that suite has no fixture
+# for, and .xls and .ppt, which it has only as decks of 17 pages or more.
 id: presentation.conversion.kinds
 title: A ${kind} document converts into ${pages} slide(s)
 endpoint: presentation
@@ -22,9 +23,11 @@ variants:
   - {id: odt, vars: {kind: OpenDocument text, fixture: off-odt-one-page, name: text.odt, pages: 1, text: ODT heading}}
   - {id: odp, vars: {kind: OpenDocument presentation, fixture: off-odp-one-slide, name: slides.odp, pages: 1, text: ODP marker slide}}
   - {id: ods, vars: {kind: OpenDocument spreadsheet, fixture: off-ods-one-sheet, name: sheet.ods, pages: 1, text: Apple}}
+  - {id: odg, vars: {kind: OpenDocument drawing, fixture: off-odg-one-page, name: drawing.odg, pages: 1, text: ODG drawing}}
   - {id: rtf, vars: {kind: RTF, fixture: off-rtf-one-page, name: notes.rtf, pages: 1, text: RTF heading}}
   - {id: txt, vars: {kind: plain text, fixture: repo-hello-txt, name: hello.txt, pages: 1, text: Hello World}}
-  - {id: jpg, vars: {kind: JPEG, fixture: img-jpg-exif6-camera, name: photo.jpg, pages: 1, text: No text could be retrieved for the slide}}
+  - {id: jpg, vars: {kind: JPEG (.jpg), fixture: img-jpg-exif6-camera, name: photo.jpg, pages: 1, text: No text could be retrieved for the slide}}
+  - {id: jpeg, vars: {kind: JPEG (.jpeg), fixture: repo-sampleslide-jpeg, name: slide.jpeg, pages: 1, text: No text could be retrieved for the slide}}
   - {id: png, vars: {kind: PNG, fixture: img-png-alpha, name: picture.png, pages: 1, text: No text could be retrieved for the slide}}
   - {id: webp, vars: {kind: WebP, fixture: img-webp-lossless, name: picture.webp, pages: 1, text: No text could be retrieved for the slide}}
 steps:
