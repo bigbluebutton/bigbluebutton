@@ -509,8 +509,11 @@ const MediaSharingModal: React.FC<MediaSharingModalProps> = ({
 
   const handleStopSharing = () => {
     let focusTarget = '[data-test="stopScreenShare"] button';
-    if (isSharingVideo) focusTarget = '[data-test="shareExternalVideo"] button';
-    if (hasCameraAsContent) focusTarget = '[data-test="cameraAsContent"] button';
+    if (!isScreenGloballyBroadcasting && hasCameraAsContent) {
+      focusTarget = '[data-test="cameraAsContent"] button';
+    } else if (!isScreenGloballyBroadcasting && isSharingVideo) {
+      focusTarget = '[data-test="shareExternalVideo"] button';
+    }
     document.querySelector<HTMLElement>(focusTarget)?.focus();
     stopSharingAction?.();
   };
