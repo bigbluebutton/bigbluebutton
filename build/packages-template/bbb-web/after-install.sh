@@ -27,10 +27,11 @@ etc_property_value() {
     | tail -n 1 | sed -e 's/[[:space:]]*$//'
 }
 
-# A value bbb-web can use as a secret: not empty, not the placeholder $2 and not a ${...}
-# reference, which would make the secret equal to another property
+# A value bbb-web can use as a secret: not empty, not the placeholder $2 and not the
+# ${securitySalt} reference (pageTokenSecret=${securitySalt} shipped up to 4.0.2).
+# Other ${...} references, e.g. ${BBB_API_SECRET} resolved from bbb-web.env, are kept.
 is_usable_secret() {
-  [ -n "$1" ] && [ "$1" != "$2" ] && case "$1" in *'${'*) false ;; *) true ;; esac
+  [ -n "$1" ] && [ "$1" != "$2" ] && [ "$1" != '${securitySalt}' ]
 }
 
 bbb_ensure_secrets() {
@@ -38,9 +39,9 @@ bbb_ensure_secrets() {
   # The API secrets live in /etc/bigbluebutton/bbb-web.properties, which no
   # package ships, so upgrades keep them. A secret is generated only when it
   # has no usable value there (no key, an empty value, the CHANGE_ME
-  # placeholder or a ${...} reference to another property, such as the
-  # pageTokenSecret=${securitySalt} shipped up to 4.0.2); a usable one,
-  # including one set by hand, is never changed.
+  # placeholder or the pageTokenSecret=${securitySalt} reference shipped up to
+  # 4.0.2); a usable one, including one set by hand or a ${...} reference to an
+  # environment variable, is never changed.
   # The packaged bigbluebutton.properties keeps its CHANGE_ME placeholders.
   #
   mkdir -p /etc/bigbluebutton
