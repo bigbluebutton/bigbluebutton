@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=../../../runner/schema/case.schema.json
 # With generatePngs set, bbb-web also makes a PNG of each page
-# (pngs/slide-N.png), and the page's png route serves it.
+# (pngs/slide-<pageId>.png), and the page's png route serves it.
 id: presentation.conversion.pngs
 title: With generatePngs, each page also has a PNG, which its route serves
 endpoint: presentation
@@ -40,16 +40,19 @@ steps:
     capture:
       presId: $.core.body.presentation.id
       page1: "$.core.body.presentation.pages[?@.num==1].svgUri"
-  - fs: {path: "${intId}/${intId}/${presId}/pngs/slide-1.png"}
+      page1Id: "$.core.body.presentation.pages[?@.num==1].id"
+      page2Id: "$.core.body.presentation.pages[?@.num==2].id"
+      page3Id: "$.core.body.presentation.pages[?@.num==3].id"
+  - fs: {path: "${intId}/${intId}/${presId}/pngs/slide-${page1Id}.png"}
     golden: off
     expect: {exists: true}
-  - fs: {path: "${intId}/${intId}/${presId}/pngs/slide-2.png"}
+  - fs: {path: "${intId}/${intId}/${presId}/pngs/slide-${page2Id}.png"}
     golden: off
     expect: {exists: true}
-  - fs: {path: "${intId}/${intId}/${presId}/pngs/slide-3.png"}
+  - fs: {path: "${intId}/${intId}/${presId}/pngs/slide-${page3Id}.png"}
     golden: off
     expect: {exists: true}
-  - url: '${baseUrl}/bigbluebutton/presentation/${intId}/${intId}/${presId}/png/1?pageToken=${match(page1, "pageToken=([0-9a-f]+)")}&sessionToken=${annToken}'
+  - url: '${baseUrl}/bigbluebutton/presentation/${intId}/${intId}/${presId}/png/${page1Id}?pageToken=${match(page1, "pageToken=([0-9a-f]+)")}&sessionToken=${annToken}'
     client: ann
     golden: off
     expect:

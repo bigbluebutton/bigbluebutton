@@ -30,9 +30,6 @@ expected:
   - id: create.presentation.invalid-filename
     reason: "when create skips the first document for its filename, bbb-web makes none of the others current or the default presentation: it gives both to the skipped one"
     issue: https://github.com/bigbluebutton/bigbluebutton/issues/26780
-  - id: presentation.slides.list-by-kind
-    reason: "the thumbnails, svgs and textfiles list routes answer 500: they build their XML from an undefined f"
-    issue: https://github.com/bigbluebutton/bigbluebutton/issues/26744
   - id: presentation.slides.png-missing
     reason: "bbb-web answers a PNG that doesn't exist with 500, its body cut short: showPng renders nothing then"
     issue: https://github.com/bigbluebutton/bigbluebutton/issues/26745

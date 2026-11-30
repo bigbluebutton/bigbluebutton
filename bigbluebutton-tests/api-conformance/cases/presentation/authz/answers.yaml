@@ -37,20 +37,21 @@ steps:
       presId: $.core.body.presentation.id
       page1: "$.core.body.presentation.pages[?@.num==1].svgUri"
       page2: "$.core.body.presentation.pages[?@.num==2].svgUri"
+      page1Id: "$.core.body.presentation.pages[?@.num==1].id"
   - route: presentation-authz
     client: ann
-    headers: {X-Original-URI: '/bigbluebutton/presentation/${intId}/${intId}/${presId}/svg/1?pageToken=${match(page1, "pageToken=([0-9a-f]+)")}&sessionToken=${annToken}'}
+    headers: {X-Original-URI: '/bigbluebutton/presentation/${intId}/${intId}/${presId}/svg/${page1Id}?pageToken=${match(page1, "pageToken=([0-9a-f]+)")}&sessionToken=${annToken}'}
     expect: {status: 200, body: authorized}
   - route: presentation-authz
     client: ann
     expect: {status: 401, body: unauthorized}
   - route: presentation-authz
     client: ann
-    headers: {X-Original-URI: '/bigbluebutton/presentation/${intId}/${intId}/${presId}/svg/1?pageToken=${match(page1, "pageToken=([0-9a-f]+)")}&sessionToken=${annToken}x'}
+    headers: {X-Original-URI: '/bigbluebutton/presentation/${intId}/${intId}/${presId}/svg/${page1Id}?pageToken=${match(page1, "pageToken=([0-9a-f]+)")}&sessionToken=${annToken}x'}
     expect: {status: 401, body: unauthorized}
   - route: presentation-authz
     client: ann
-    headers: {X-Original-URI: '/bigbluebutton/presentation/${intId}x/${intId}x/${presId}/svg/1?pageToken=${match(page1, "pageToken=([0-9a-f]+)")}&sessionToken=${annToken}'}
+    headers: {X-Original-URI: '/bigbluebutton/presentation/${intId}x/${intId}x/${presId}/svg/${page1Id}?pageToken=${match(page1, "pageToken=([0-9a-f]+)")}&sessionToken=${annToken}'}
     expect: {status: 403, body: forbidden}
   - route: presentation-authz
     client: ann
@@ -58,7 +59,7 @@ steps:
     expect: {status: 403, body: forbidden}
   - route: presentation-authz
     client: ann
-    headers: {X-Original-URI: '/bigbluebutton/presentation/${intId}/${intId}/${presId}/svg/1?pageToken=${match(page2, "pageToken=([0-9a-f]+)")}&sessionToken=${annToken}'}
+    headers: {X-Original-URI: '/bigbluebutton/presentation/${intId}/${intId}/${presId}/svg/${page1Id}?pageToken=${match(page2, "pageToken=([0-9a-f]+)")}&sessionToken=${annToken}'}
     expect: {status: 403, body: invalid-token}
 teardown:
   - call: end

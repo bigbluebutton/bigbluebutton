@@ -29,7 +29,9 @@ steps:
     golden: off
     expect:
       jsonpath: {$.core.body.presentation.name: parent.pdf}
-    capture: {presId: $.core.body.presentation.id}
+    capture:
+      presId: $.core.body.presentation.id
+      page2Id: "$.core.body.presentation.pages[?@.num==2].id"
   - presence: {action: join, as: ann, args: {meetingID: "${uid}", fullName: Ann, role: MODERATOR}}
     golden: off
   # As the meeting's first moderator, Ann is made presenter a moment after
@@ -40,12 +42,12 @@ steps:
   - graphql:
       as: ann
       query: 'mutation SetPage($presId: String!, $pageId: String!) { presentationSetPage(presentationId: $presId, pageId: $pageId) }'
-      variables: {presId: "${presId}", pageId: "${presId}/2"}
+      variables: {presId: "${presId}", pageId: "${page2Id}"}
     golden: off
   - bus: {name: SetCurrentPageEvtMsg, meetingId: "${intId}", within: 10s}
     golden: off
     expect:
-      jsonpath: {$.core.body.pageId: "${presId}/2"}
+      jsonpath: {$.core.body.pageId: "${page2Id}"}
   # Two rooms, as the client asks for them: akka-apps wants at least two.
   - graphql:
       as: ann

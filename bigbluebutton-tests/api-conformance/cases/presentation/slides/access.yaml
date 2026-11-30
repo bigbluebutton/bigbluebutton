@@ -42,6 +42,7 @@ steps:
       presId: $.core.body.presentation.id
       page1: "$.core.body.presentation.pages[?@.num==1].svgUri"
       page2: "$.core.body.presentation.pages[?@.num==2].svgUri"
+      page1Id: "$.core.body.presentation.pages[?@.num==1].id"
   - call: create
     params: {meetingID: "${uid}-b", name: Slides}
     golden: off
@@ -53,23 +54,23 @@ steps:
     expect: {returncode: SUCCESS}
     capture: {bobToken: /response/session_token}
   # No pageToken.
-  - url: '${baseUrl}/bigbluebutton/presentation/${intId}/${intId}/${presId}/${kind}/1?sessionToken=${annToken}'
+  - url: '${baseUrl}/bigbluebutton/presentation/${intId}/${intId}/${presId}/${kind}/${page1Id}?sessionToken=${annToken}'
     client: ann
     expect: {status: 403}
   # Page 2's pageToken on page 1.
-  - url: '${baseUrl}/bigbluebutton/presentation/${intId}/${intId}/${presId}/${kind}/1?pageToken=${match(page2, "pageToken=([0-9a-f]+)")}&sessionToken=${annToken}'
+  - url: '${baseUrl}/bigbluebutton/presentation/${intId}/${intId}/${presId}/${kind}/${page1Id}?pageToken=${match(page2, "pageToken=([0-9a-f]+)")}&sessionToken=${annToken}'
     client: ann
     expect: {status: 403}
   # No sessionToken.
-  - url: '${baseUrl}/bigbluebutton/presentation/${intId}/${intId}/${presId}/${kind}/1?pageToken=${match(page1, "pageToken=([0-9a-f]+)")}'
+  - url: '${baseUrl}/bigbluebutton/presentation/${intId}/${intId}/${presId}/${kind}/${page1Id}?pageToken=${match(page1, "pageToken=([0-9a-f]+)")}'
     client: ann
     expect: {status: 401}
   # No session cookie.
-  - url: '${baseUrl}/bigbluebutton/presentation/${intId}/${intId}/${presId}/${kind}/1?pageToken=${match(page1, "pageToken=([0-9a-f]+)")}&sessionToken=${annToken}'
+  - url: '${baseUrl}/bigbluebutton/presentation/${intId}/${intId}/${presId}/${kind}/${page1Id}?pageToken=${match(page1, "pageToken=([0-9a-f]+)")}&sessionToken=${annToken}'
     client: other
     expect: {status: 401}
   # A user of another meeting.
-  - url: '${baseUrl}/bigbluebutton/presentation/${intId}/${intId}/${presId}/${kind}/1?pageToken=${match(page1, "pageToken=([0-9a-f]+)")}&sessionToken=${bobToken}'
+  - url: '${baseUrl}/bigbluebutton/presentation/${intId}/${intId}/${presId}/${kind}/${page1Id}?pageToken=${match(page1, "pageToken=([0-9a-f]+)")}&sessionToken=${bobToken}'
     client: bob
     expect: {status: 403}
 teardown:

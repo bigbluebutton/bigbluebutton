@@ -1,3 +1,0 @@
-# Recorded by bbb-conform record. Review it with bbb-conform review before committing.
-case presentation.slides.list-by-kind-textfiles
-target bbb-web

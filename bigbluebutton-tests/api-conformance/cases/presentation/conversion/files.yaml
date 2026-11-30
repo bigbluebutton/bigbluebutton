@@ -1,11 +1,13 @@
 # yaml-language-server: $schema=../../../runner/schema/case.schema.json
 # What a converted PDF leaves on disk, under
 # <presentationDir>/<meetingId>/<meetingId>/<presentationId>/: the
-# document itself, and for each page an SVG (svgs/slideN.svg), a thumbnail
-# (thumbnails/thumb-N.png) and its text (textfiles/slide-N.txt), which the
-# slide routes serve. The one-page PDFs the pages were cut into are gone
-# once the conversion completes, and there are no PNGs unless generatePngs
-# is set (presentation.conversion.pngs).
+# document itself, and for each page an SVG (svgs/slide<pageId>.svg), a
+# thumbnail (thumbnails/thumb-<pageId>.png) and its text
+# (textfiles/slide-<pageId>.txt), which the slide routes serve. The files
+# are named after the page's id, which changes from run to run, so the
+# text files are checked here instead of recorded. The one-page PDFs the
+# pages were cut into are gone once the conversion completes, and there are
+# no PNGs unless generatePngs is set (presentation.conversion.pngs).
 id: presentation.conversion.files
 title: A converted PDF has an SVG, a thumbnail and a text file for each page
 endpoint: presentation
@@ -35,33 +37,48 @@ steps:
     expect:
       jsonpath: {$.core.body.presName: slides.pdf}
     capture: {presId: $.core.body.presentationId}
+  # The pages' ids, as akka-apps announced them with the presentation.
+  - bus: {name: PresentationConversionCompletedEvtMsg, meetingId: "${intId}", within: 5s}
+    golden: off
+    expect:
+      jsonpath: {$.core.body.presentation.id: "${presId}"}
+    capture:
+      page1Id: "$.core.body.presentation.pages[?@.num==1].id"
+      page2Id: "$.core.body.presentation.pages[?@.num==2].id"
+      page3Id: "$.core.body.presentation.pages[?@.num==3].id"
   - fs: {path: "${intId}/${intId}/${presId}/${presId}.pdf"}
     golden: off
     expect: {exists: true}
-  - fs: {path: "${intId}/${intId}/${presId}/svgs/slide1.svg"}
+  - fs: {path: "${intId}/${intId}/${presId}/svgs/slide${page1Id}.svg"}
     golden: off
     expect: {exists: true}
-  - fs: {path: "${intId}/${intId}/${presId}/thumbnails/thumb-1.png"}
+  - fs: {path: "${intId}/${intId}/${presId}/thumbnails/thumb-${page1Id}.png"}
     golden: off
     expect: {exists: true}
-  - fs: {path: "${intId}/${intId}/${presId}/textfiles/slide-1.txt"}
-    expect: {exists: true}
-  - fs: {path: "${intId}/${intId}/${presId}/svgs/slide2.svg"}
+  - fs: {path: "${intId}/${intId}/${presId}/textfiles/slide-${page1Id}.txt"}
+    golden: off
+    expect:
+      contents: {contains: Page 1}
+  - fs: {path: "${intId}/${intId}/${presId}/svgs/slide${page2Id}.svg"}
     golden: off
     expect: {exists: true}
-  - fs: {path: "${intId}/${intId}/${presId}/thumbnails/thumb-2.png"}
+  - fs: {path: "${intId}/${intId}/${presId}/thumbnails/thumb-${page2Id}.png"}
     golden: off
     expect: {exists: true}
-  - fs: {path: "${intId}/${intId}/${presId}/textfiles/slide-2.txt"}
-    expect: {exists: true}
-  - fs: {path: "${intId}/${intId}/${presId}/svgs/slide3.svg"}
+  - fs: {path: "${intId}/${intId}/${presId}/textfiles/slide-${page2Id}.txt"}
+    golden: off
+    expect:
+      contents: {contains: The next page holds nothing but a number.}
+  - fs: {path: "${intId}/${intId}/${presId}/svgs/slide${page3Id}.svg"}
     golden: off
     expect: {exists: true}
-  - fs: {path: "${intId}/${intId}/${presId}/thumbnails/thumb-3.png"}
+  - fs: {path: "${intId}/${intId}/${presId}/thumbnails/thumb-${page3Id}.png"}
     golden: off
     expect: {exists: true}
-  - fs: {path: "${intId}/${intId}/${presId}/textfiles/slide-3.txt"}
-    expect: {exists: true}
+  - fs: {path: "${intId}/${intId}/${presId}/textfiles/slide-${page3Id}.txt"}
+    golden: off
+    expect:
+      contents: {regex: '^12\s*$'}
   - fs: {path: "${intId}/${intId}/${presId}/page-*.pdf", within: 10s}
     expect: {exists: false}
   - fs: {path: "${intId}/${intId}/${presId}/pngs/*", within: 10s}

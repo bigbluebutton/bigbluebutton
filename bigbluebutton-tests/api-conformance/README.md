@@ -1048,9 +1048,9 @@ serves by ID (`${sinkUrl}/${uid}/conversion/<id>`). Then:
   until it shows the outcome: akka-apps writes the row a moment after it
   passes the message on;
 - `fs` steps on the files under `<meetingId>/<meetingId>/<presentationId>/`,
-  `golden: off` for SVGs, thumbnails and page text, whose content is the
-  conversion suite's to compare (a blank page's SVG, which is the point of
-  `blank-page`, is recorded).
+  named after the page's id, `golden: off` for SVGs, thumbnails and page
+  text, whose content is the conversion suite's to compare (a blank page's
+  SVG, which is the point of `blank-page`, is checked with `expect`).
 
 #### Side effects: `bus`, `fs` and `redis`
 

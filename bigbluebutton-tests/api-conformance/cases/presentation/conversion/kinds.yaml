@@ -60,6 +60,7 @@ steps:
       jsonpath: {$.core.body.presentation.name: "${name}"}
     capture:
       presId: $.core.body.presentation.id
+      page1Id: "$.core.body.presentation.pages[?@.num==1].id"
   - graphql:
       as: ann
       query: >-
@@ -76,15 +77,15 @@ steps:
         "$.data.pres_presentation[0].uploadInProgress": false
         "$.data.pres_presentation[0].totalPages": "${pages}"
   # The slide and its thumbnail are the conversion suite's to compare.
-  - fs: {path: "${intId}/${intId}/${presId}/svgs/slide1.svg"}
+  - fs: {path: "${intId}/${intId}/${presId}/svgs/slide${page1Id}.svg"}
     golden: off
     expect: {exists: true}
-  - fs: {path: "${intId}/${intId}/${presId}/thumbnails/thumb-1.png"}
+  - fs: {path: "${intId}/${intId}/${presId}/thumbnails/thumb-${page1Id}.png"}
     golden: off
     expect: {exists: true}
   # Its text, as LibreOffice or pdftotext lays it out, isn't recorded:
   # a new version of either may space it differently.
-  - fs: {path: "${intId}/${intId}/${presId}/textfiles/slide-1.txt"}
+  - fs: {path: "${intId}/${intId}/${presId}/textfiles/slide-${page1Id}.txt"}
     golden: off
     expect:
       contents: {contains: "${text}"}

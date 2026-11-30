@@ -33,7 +33,8 @@ steps:
       presId: $.core.body.presentation.id
       page1: "$.core.body.presentation.pages[?@.num==1].svgUri"
       page2: "$.core.body.presentation.pages[?@.num==2].svgUri"
-  - url: '${baseUrl}/bigbluebutton/presentation/${intId}/${intId}/${presId}/png/1?pageToken=${match(page1, "pageToken=([0-9a-f]+)")}&sessionToken=${annToken}'
+      page1Id: "$.core.body.presentation.pages[?@.num==1].id"
+  - url: '${baseUrl}/bigbluebutton/presentation/${intId}/${intId}/${presId}/png/${page1Id}?pageToken=${match(page1, "pageToken=([0-9a-f]+)")}&sessionToken=${annToken}'
     client: ann
     golden: off
     expect: {status: 404}
