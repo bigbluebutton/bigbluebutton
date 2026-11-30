@@ -126,9 +126,11 @@ export class AppsGallery extends MultiUsers {
 
   async hasGalleryApps(names: string[], description: string) {
     await expect(this.modPage.page.locator(e.appsGalleryItem), description).toHaveCount(names.length);
-    await Promise.all(names.map(async (name) => {
-      await expect(this.galleryApp(name), `${description}: ${name}`).toHaveCount(1);
-    }));
+    await Promise.all(
+      names.map(async (name) => {
+        await expect(this.galleryApp(name), `${description}: ${name}`).toHaveCount(1);
+      }),
+    );
   }
 
   async hasAppLists(pinnedCount: number, otherCount: number) {

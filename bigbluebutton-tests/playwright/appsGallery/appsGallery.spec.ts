@@ -1,9 +1,5 @@
 import { test } from '../core/setup/fixtures';
-import {
-  AppsGallery,
-  NEW_TIMER_SETTINGS_OVERRIDE,
-  TWO_PINNED_APPS_SETTINGS_OVERRIDE,
-} from './appsGallery';
+import { AppsGallery, NEW_TIMER_SETTINGS_OVERRIDE, TWO_PINNED_APPS_SETTINGS_OVERRIDE } from './appsGallery';
 
 test.describe.parallel('Apps Gallery', { tag: '@ci' }, () => {
   test('Search the gallery and launch an app from it', async ({ browser, context, page }, testInfo) => {
