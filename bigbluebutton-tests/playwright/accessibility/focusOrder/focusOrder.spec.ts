@@ -33,6 +33,7 @@ test.describe.parallel('Keyboard focus order', { tag: '@ci' }, () => {
     await expect(ring).not.toHaveCSS('box-shadow', 'none');
     expect(await focusedButton.evaluate((element) => element.matches(':focus-visible'))).toBeTruthy();
 
+    await focusedButton.evaluate((element) => element.blur());
     await focusedButton.click();
     const loweredButton = session.modPage.page.locator(e.raiseHandBtn);
     await expect(loweredButton).toBeFocused();
