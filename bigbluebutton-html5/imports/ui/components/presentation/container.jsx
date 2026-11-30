@@ -1,4 +1,6 @@
 import React, {
+  useCallback,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -19,7 +21,6 @@ import {
   layoutSelectOutput,
   layoutDispatch,
 } from '../layout/context';
-import { DEVICE_TYPE } from '/imports/ui/components/layout/enums';
 import MediaService from '../media/service';
 import {
   CURRENT_PRESENTATION_PAGE_SUBSCRIPTION,
@@ -38,6 +39,24 @@ import usePreviousValue from '/imports/ui/hooks/usePreviousValue';
 
 const fetchedpresentation = {};
 const FORCE_RESTORE_PRESENTATION_ON_NEW_EVENTS = 'bbb_force_restore_presentation_on_new_events';
+const FULLSCREEN_ELEMENT_ID = 'Presentation';
+
+const projectMeetingForPresentation = (m) => ({
+  createdTime: m.createdTime,
+  usersPolicies: m.usersPolicies
+    ? { multiUserWhiteboardEnabled: m.usersPolicies.multiUserWhiteboardEnabled }
+    : m.usersPolicies,
+  lockSettings: m.lockSettings
+    ? { hideViewersAnnotation: m.lockSettings.hideViewersAnnotation }
+    : m.lockSettings,
+});
+
+const projectCurrentUserForPresentation = (user) => ({
+  presenter: user.presenter,
+  userId: user.userId,
+  isModerator: user.isModerator,
+  whiteboardWriteAccess: user.whiteboardWriteAccess,
+});
 
 const PresentationContainer = ({
   presentationIsOpen = true,
@@ -63,10 +82,7 @@ const PresentationContainer = ({
 
   const {
     data: currentMeeting,
-  } = useMeeting((m) => ({
-    createdTime: m.createdTime,
-    usersPolicies: m.usersPolicies,
-  }));
+  } = useMeeting(projectMeetingForPresentation);
 
   const { data: whiteboardWritersData } = useDeduplicatedSubscription(
     CURRENT_PAGE_WRITERS_SUBSCRIPTION,
@@ -138,7 +154,7 @@ const PresentationContainer = ({
   const APP_CONFIG = window.meetingClientSettings.public.app;
   const PRELOAD_NEXT_SLIDE = APP_CONFIG.preloadNextSlides;
 
-  const setMultiUserWhiteboardEnabled = () => {
+  const setMultiUserWhiteboardEnabled = useCallback(() => {
     logger.info({
       logCode: 'whiteboard_multi_user_toggle',
       extraInfo: { logType: 'presenter_action', enabled: true },
@@ -150,9 +166,9 @@ const PresentationContainer = ({
         whiteboardWriteAccess: true,
       },
     });
-  };
+  }, [userSetWhiteboardWriteAccess]);
 
-  const setMultiUserWhiteboardDisabled = () => {
+  const setMultiUserWhiteboardDisabled = useCallback(() => {
     logger.info({
       logCode: 'whiteboard_multi_user_toggle',
       extraInfo: { logType: 'presenter_action', enabled: false },
@@ -164,22 +180,19 @@ const PresentationContainer = ({
         whiteboardWriteAccess: false,
       },
     });
-  };
+  }, [userSetWhiteboardWriteAccess]);
 
-  const meeting = useMeeting((m) => ({
-    lockSettings: m?.lockSettings,
-  }));
+  const isViewersAnnotationsLocked = currentMeeting
+    ? currentMeeting.lockSettings?.hideViewersAnnotation : true;
 
-  const isViewersAnnotationsLocked = meeting ? meeting.lockSettings?.hideViewersAnnotation : true;
-
-  const multiUserData = {
+  const multiUserData = useMemo(() => ({
     active: whiteboardWritersData?.user_whiteboardWriteAccess?.filter(
       (u) => !u.presenter,
     ).length > 0,
     size: whiteboardWritersData?.user_whiteboardWriteAccess?.length || 0,
-  };
+  }), [whiteboardWritersData?.user_whiteboardWriteAccess]);
 
-  const currentSlide = currentPresentationPage ? {
+  const currentSlide = useMemo(() => (currentPresentationPage ? {
     content: currentPresentationPage.content,
     current: currentPresentationPage.isCurrentPage,
     height: currentPresentationPage.height,
@@ -190,133 +203,137 @@ const PresentationContainer = ({
     presentationId: currentPresentationPage?.presentationId,
     svgUri: slideSvgUrl,
     infiniteWhiteboard: currentPresentationPage.infiniteWhiteboard,
-  } : null;
+  } : null), [
+    currentPresentationPage?.content,
+    currentPresentationPage?.isCurrentPage,
+    currentPresentationPage?.height,
+    currentPresentationPage?.width,
+    currentPresentationPage?.pageId,
+    slideSvgUrl,
+    currentPresentationPage?.num,
+    currentPresentationPage?.presentationId,
+    currentPresentationPage?.infiniteWhiteboard,
+  ]);
 
-  let slidePosition;
-  if (currentSlide) {
+  const slidePosition = useMemo(() => (currentPresentationPage ? {
+    height: currentPresentationPage.scaledHeight,
+    id: currentPresentationPage.pageId,
+    presentationId: currentPresentationPage.presentationId,
+    viewBoxHeight: currentPresentationPage.scaledViewBoxHeight,
+    viewBoxWidth: currentPresentationPage.scaledViewBoxWidth,
+    width: currentPresentationPage.scaledWidth,
+    x: currentPresentationPage.xOffset,
+    y: currentPresentationPage.yOffset,
+  } : undefined), [
+    currentPresentationPage?.scaledHeight,
+    currentPresentationPage?.pageId,
+    currentPresentationPage?.presentationId,
+    currentPresentationPage?.scaledViewBoxHeight,
+    currentPresentationPage?.scaledViewBoxWidth,
+    currentPresentationPage?.scaledWidth,
+    currentPresentationPage?.xOffset,
+    currentPresentationPage?.yOffset,
+  ]);
+
+  useEffect(() => {
+    if (!currentSlide || !currentPresentationPage || !PRELOAD_NEXT_SLIDE) return;
     const { presentationId } = currentSlide;
 
-    slidePosition = {
-      height: currentPresentationPage.scaledHeight,
-      id: currentPresentationPage.pageId,
-      presentationId: currentPresentationPage.presentationId,
-      viewBoxHeight: currentPresentationPage.scaledViewBoxHeight,
-      viewBoxWidth: currentPresentationPage.scaledViewBoxWidth,
-      width: currentPresentationPage.scaledWidth,
-      x: currentPresentationPage.xOffset,
-      y: currentPresentationPage.yOffset,
-    };
-
-    if (PRELOAD_NEXT_SLIDE && !fetchedpresentation[presentationId]) {
+    if (!fetchedpresentation[presentationId]) {
       fetchedpresentation[presentationId] = {
         canFetch: true,
         fetchedSlide: {},
       };
     }
-    const presentation = fetchedpresentation[presentationId];
+    const presCache = fetchedpresentation[presentationId];
 
-    if (PRELOAD_NEXT_SLIDE
-      && !presentation.fetchedSlide[currentSlide.num + PRELOAD_NEXT_SLIDE]
-      && presentation.canFetch) {
+    if (!presCache.fetchedSlide[currentSlide.num + PRELOAD_NEXT_SLIDE] && presCache.canFetch) {
       const nextSlidesSvgUrl = (currentPresentationPage.nextPagesSvg || [])
         .map((url) => ({ svgUrl: Auth.authenticateURL(url) }));
-      const slidesToFetch = nextSlidesSvgUrl;
 
-      const promiseImageGet = slidesToFetch
+      const promiseImageGet = nextSlidesSvgUrl
         .filter((s) => !fetchedpresentation[presentationId].fetchedSlide[s.svgUrl])
         .map(async (slide) => {
-          if (presentation.canFetch) presentation.canFetch = false;
+          if (presCache.canFetch) presCache.canFetch = false;
           const image = await fetch(slide.svgUrl, { credentials: 'include' });
           if (image.ok) {
-            presentation.fetchedSlide[slide.svgUrl] = true;
+            presCache.fetchedSlide[slide.svgUrl] = true;
           }
         });
-      Promise.all(promiseImageGet).then(() => {
-        presentation.canFetch = true;
+      Promise.all(promiseImageGet).finally(() => {
+        presCache.canFetch = true;
       });
     }
-  }
+  }, [currentSlide, currentPresentationPage, PRELOAD_NEXT_SLIDE]);
 
-  const cameraDock = layoutSelectInput((i) => i.cameraDock);
+  const numCameras = layoutSelectInput((i) => i.cameraDock.numCameras);
   const isRTL = layoutSelect((i) => i.isRTL);
   const presentation = layoutSelectOutput((i) => i.presentation);
-  const fullscreen = layoutSelect((i) => i.fullscreen);
-  const deviceType = layoutSelect((i) => i.deviceType);
-  const layoutType = layoutSelect((i) => i.layoutType);
-
-  const { numCameras } = cameraDock;
-  const { element } = fullscreen;
-  const fullscreenElementId = 'Presentation';
-  const fullscreenContext = (element === fullscreenElementId);
+  const fullscreenContext = layoutSelect((i) => i.fullscreen.element === FULLSCREEN_ELEMENT_ID);
+  const isVideoFocusLayout = layoutSelect((i) => i.layoutType === 'videoFocus');
 
   const isIphone = !!(navigator.userAgent.match(/iPhone/i));
 
-  const { data: currentUser } = useCurrentUser((user) => ({
-    presenter: user.presenter,
-    userId: user.userId,
-    isModerator: user.isModerator,
-    whiteboardWriteAccess: user.whiteboardWriteAccess,
-  }));
+  const { data: currentUser } = useCurrentUser(projectCurrentUserForPresentation);
   const userIsPresenter = currentUser?.presenter;
 
-  const presentationAreaSize = {
+  const presentationAreaSize = useMemo(() => ({
     presentationAreaWidth: presentation?.width,
     presentationAreaHeight: presentation?.height,
-  };
+  }), [presentation?.width, presentation?.height]);
+
+  const downloadPresentationUri = useMemo(() => (
+    currentPresentationPage?.downloadFileUri
+      ? Auth.authenticateURL(`${APP_CONFIG.bbbWebBase}/${currentPresentationPage.downloadFileUri}`)
+      : undefined
+  ), [APP_CONFIG.bbbWebBase, currentPresentationPage?.downloadFileUri]);
 
   const shouldRestoreOnUpdate = userIsPresenter
     && currentPresentationId === prevPresentationId ? false : restoreOnUpdate;
 
-  if (layoutType === 'videoFocus' && presentation?.width === 0) return null;
+  if (isVideoFocusLayout && presentation?.width === 0) return null;
 
   const multiUserWhiteboardEnabled = currentMeeting?.usersPolicies?.multiUserWhiteboardEnabled
     ?? false;
 
   return (
     <Presentation
-      {
-        ...{
-          layoutContextDispatch,
-          numCameras,
-          presentationIsOpen,
-          setPresentationFitToWidth,
-          fitToWidth,
-          darkTheme,
-          userIsPresenter,
-          isRTL,
-          presentationBounds: presentation,
-          fullscreenContext,
-          fullscreenElementId,
-          isTabledLandscape: deviceType === DEVICE_TYPE.TABLET_LANDSCAPE,
-          isIphone,
-          currentSlide,
-          slidePosition,
-          hasWBAccess: currentUser?.whiteboardWriteAccess,
-          downloadPresentationUri: currentPresentationPage?.downloadFileUri
-            ? Auth.authenticateURL(`${APP_CONFIG.bbbWebBase}/${currentPresentationPage.downloadFileUri}`)
-            : undefined,
-          multiUser: (multiUserWhiteboardEnabled || multiUserData.active) && presentationIsOpen,
-          presentationIsDownloadable: currentPresentationPage?.downloadable,
-          mountPresentation: !!currentSlide,
-          currentPresentationId: currentPresentationPage?.presentationId,
-          totalPages: currentPresentationPage?.totalPages || 0,
-          notify,
-          restoreOnUpdate: shouldRestoreOnUpdate,
-          setMultiUserWhiteboardEnabled,
-          setMultiUserWhiteboardDisabled,
-          multiUserSize: multiUserData.size,
-          isViewersAnnotationsLocked,
-          setPresentationIsOpen: MediaService.setPresentationIsOpen,
-          isDefaultPresentation: currentPresentationPage?.isDefaultPresentation,
-          presentationAreaSize,
-          currentUser,
-          currentPresentationPage,
-          layoutType: selectedLayout || '',
-          annotationStreamData,
-          initialPageAnnotations,
-          refetchInitialPageAnnotations,
-        }
-      }
+      layoutContextDispatch={layoutContextDispatch}
+      numCameras={numCameras}
+      presentationIsOpen={presentationIsOpen}
+      setPresentationFitToWidth={setPresentationFitToWidth}
+      fitToWidth={fitToWidth}
+      darkTheme={darkTheme}
+      userIsPresenter={userIsPresenter}
+      isRTL={isRTL}
+      presentationBounds={presentation}
+      fullscreenContext={fullscreenContext}
+      fullscreenElementId={FULLSCREEN_ELEMENT_ID}
+      isIphone={isIphone}
+      currentSlide={currentSlide}
+      slidePosition={slidePosition}
+      hasWBAccess={currentUser?.whiteboardWriteAccess}
+      downloadPresentationUri={downloadPresentationUri}
+      multiUser={(multiUserWhiteboardEnabled || multiUserData.active) && presentationIsOpen}
+      presentationIsDownloadable={currentPresentationPage?.downloadable}
+      mountPresentation={!!currentSlide}
+      currentPresentationId={currentPresentationPage?.presentationId}
+      totalPages={currentPresentationPage?.totalPages || 0}
+      notify={notify}
+      restoreOnUpdate={shouldRestoreOnUpdate}
+      setMultiUserWhiteboardEnabled={setMultiUserWhiteboardEnabled}
+      setMultiUserWhiteboardDisabled={setMultiUserWhiteboardDisabled}
+      multiUserSize={multiUserData.size}
+      isViewersAnnotationsLocked={isViewersAnnotationsLocked}
+      setPresentationIsOpen={MediaService.setPresentationIsOpen}
+      isDefaultPresentation={currentPresentationPage?.isDefaultPresentation}
+      presentationAreaSize={presentationAreaSize}
+      currentUser={currentUser}
+      currentPresentationPage={currentPresentationPage}
+      layoutType={selectedLayout || ''}
+      annotationStreamData={annotationStreamData}
+      initialPageAnnotations={initialPageAnnotations}
+      refetchInitialPageAnnotations={refetchInitialPageAnnotations}
     />
   );
 };

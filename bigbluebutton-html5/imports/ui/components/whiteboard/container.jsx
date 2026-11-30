@@ -1,4 +1,5 @@
 import React, {
+  memo,
   useEffect,
   useRef,
   useState,
@@ -16,10 +17,8 @@ import {
   CURRENT_PAGE_WRITERS_SUBSCRIPTION,
 } from './queries';
 import {
-  initDefaultPages,
   persistShape,
   notifyNotAllowedChange,
-  notifyShapeNumberExceeded,
   toggleToolsAnimations,
 } from './service';
 import {
@@ -32,7 +31,6 @@ import {
   layoutDispatch,
 } from '/imports/ui/components/layout/context';
 import logger from '/imports/startup/client/logger';
-import FullscreenService from '/imports/ui/components/common/fullscreen-button/service';
 import deviceInfo from '/imports/utils/deviceInfo';
 import Whiteboard from './component';
 import ErrorBoundaryWithReload from '../common/error-boundary/error-boundary-with-reload/component';
@@ -53,6 +51,14 @@ import connectionStatus from '/imports/ui/core/graphql/singletons/connectionStat
 
 const RECONNECT_SYNC_DELAY_MS = 750;
 const VISIBILITY_REFETCH_DELAY_MS = 500;
+const EMPTY_WRITERS = [];
+
+const projectCurrentUserForWhiteboard = (user) => ({
+  presenter: user.presenter,
+  isModerator: user.isModerator,
+  userId: user.userId,
+  whiteboardWriteAccess: user.whiteboardWriteAccess,
+});
 
 const throttleWithTrailing = (func, interval) => {
   let pendingArgs = null;
@@ -121,12 +127,26 @@ const WhiteboardContainer = (props) => {
     refetchInitialPageAnnotations,
     annotationStreamData = [],
     restoreOnUpdate,
+    whiteboardId,
+    intl,
+    zoomValue,
+    presentationWidth,
+    presentationHeight,
+    presentationAreaWidth,
+    presentationAreaHeight,
+    setTldrawIsMounting,
+    setTldrawAPI,
+    isToolbarVisible,
+    darkTheme: propsDarkTheme,
   } = props;
 
   const WHITEBOARD_CONFIG = window.meetingClientSettings.public.whiteboard;
   const layoutContextDispatch = layoutDispatch();
 
-  const [editor, setEditor] = useState(null);
+  const editorRef = useRef(null);
+  const setEditor = useCallback((ed) => {
+    editorRef.current = ed;
+  }, []);
   const [shapes, setShapes] = useState([]);
   const [removedShapes, setRemovedShapes] = useState([]);
   const [isTabVisible, setIsTabVisible] = useState(document.visibilityState === 'visible');
@@ -137,6 +157,7 @@ const WhiteboardContainer = (props) => {
   const shapesQueueRef = useRef([]);
   const removedQueueRef = useRef([]);
   const flushScheduledRef = useRef(false);
+  const flushRafIdRef = useRef(null);
 
   const currentPresentationPageRef = useRef();
 
@@ -171,18 +192,22 @@ const WhiteboardContainer = (props) => {
   const scheduleFlush = useCallback(() => {
     if (!flushScheduledRef.current) {
       flushScheduledRef.current = true;
-      requestAnimationFrame(() => {
+      flushRafIdRef.current = requestAnimationFrame(() => {
+        flushRafIdRef.current = null;
         flushUpdates();
       });
     }
   }, [flushUpdates]);
 
-  const { data: currentUser } = useCurrentUser((user) => ({
-    presenter: user.presenter,
-    isModerator: user.isModerator,
-    userId: user.userId,
-    whiteboardWriteAccess: user.whiteboardWriteAccess,
-  }));
+  useEffect(() => () => {
+    if (flushRafIdRef.current !== null) {
+      cancelAnimationFrame(flushRafIdRef.current);
+      flushRafIdRef.current = null;
+      flushScheduledRef.current = false;
+    }
+  }, []);
+
+  const { data: currentUser } = useCurrentUser(projectCurrentUserForWhiteboard);
   const isPresenter = currentUser?.presenter;
   const isModerator = currentUser?.isModerator;
   const hasWBAccess = currentUser?.whiteboardWriteAccess;
@@ -214,6 +239,8 @@ const WhiteboardContainer = (props) => {
   curPageIdRef.current = curPageId;
 
   const presentationId = currentPresentationPage?.presentationId;
+  const presentationIdRef = useRef(presentationId);
+  presentationIdRef.current = presentationId;
 
   const { data: whiteboardWritersData } = useDeduplicatedSubscription(
     CURRENT_PAGE_WRITERS_SUBSCRIPTION,
@@ -222,7 +249,7 @@ const WhiteboardContainer = (props) => {
     },
   );
 
-  const whiteboardWriters = whiteboardWritersData?.user_whiteboardWriteAccess || [];
+  const whiteboardWriters = whiteboardWritersData?.user_whiteboardWriteAccess || EMPTY_WRITERS;
   const wBAccessChanged = usePrevious(hasWBAccess) !== hasWBAccess;
 
   const [presentationSetZoom] = useMutation(PRESENTATION_SET_ZOOM);
@@ -233,7 +260,7 @@ const WhiteboardContainer = (props) => {
 
   // Called from a key handler set up once: read the page row at call time, so the number is sent
   // with the total of the same row.
-  const skipToSlide = (slideNum) => {
+  const skipToSlide = useCallback((slideNum) => {
     const page = currentPresentationPageRef.current;
     if (!page) return;
     presentationSetPageByNum({
@@ -243,25 +270,26 @@ const WhiteboardContainer = (props) => {
         seenTotalPages: page.totalPages,
       },
     });
-  };
+  }, [presentationSetPageByNum]);
 
-  const removeShapes = (shapeIds) => {
+  const removeShapes = useCallback((shapeIds) => {
     presentationDeleteAnnotations({
       variables: {
         pageId: curPageIdRef.current,
         annotationsIds: shapeIds,
       },
     });
-  };
+  }, [presentationDeleteAnnotations]);
 
-  const zoomSlide = debounce((
-    widthRatio, heightRatio, xOffset, yOffset, currPage = currentPresentationPage,
+  const zoomSlide = useMemo(() => debounce((
+    widthRatio, heightRatio, xOffset, yOffset, currPage = currentPresentationPageRef.current,
   ) => {
-    const { pageId, num } = currPage;
+    if (!currPage) return;
+    const { pageId, num, presentationId: pagePresentationId } = currPage;
 
     presentationSetZoom({
       variables: {
-        presentationId,
+        presentationId: pagePresentationId ?? presentationIdRef.current,
         pageId,
         pageNum: num,
         xOffset,
@@ -270,9 +298,13 @@ const WhiteboardContainer = (props) => {
         heightRatio,
       },
     });
-  }, 500);
+  }, 500), [presentationSetZoom]);
 
-  const submitAnnotations = async (newAnnotations) => {
+  useEffect(() => () => {
+    zoomSlide.cancel?.();
+  }, [zoomSlide]);
+
+  const submitAnnotations = useCallback(async (newAnnotations) => {
     if (!curPageIdRef.current) return false;
     const isAnnotationSent = await presentationSubmitAnnotations({
       variables: {
@@ -282,27 +314,32 @@ const WhiteboardContainer = (props) => {
     });
 
     return isAnnotationSent?.data?.presAnnotationSubmit;
-  };
+  }, [presentationSubmitAnnotations]);
 
-  const persistShapeWrapper = (shape, whiteboardId, amIModerator) => {
-    persistShape(shape, whiteboardId, amIModerator, submitAnnotations);
-  };
+  const persistShapeWrapper = useCallback((shape, shapeWhiteboardId, amIModerator) => {
+    persistShape(shape, shapeWhiteboardId, amIModerator, submitAnnotations);
+  }, [submitAnnotations]);
 
   const publishCursorUpdate = useCallback((payload) => {
-    const { whiteboardId, xPercent, yPercent } = payload;
-    if (!whiteboardId || xPercent == null || yPercent == null || !(hasWBAccess || isPresenter)) return;
+    const { whiteboardId: targetWhiteboardId, xPercent, yPercent } = payload;
+    if (
+      !targetWhiteboardId
+      || xPercent == null
+      || yPercent == null
+      || !(hasWBAccess || isPresenter)
+    ) return;
 
     presentationPublishCursor({
       variables: {
-        whiteboardId,
+        whiteboardId: targetWhiteboardId,
         xPercent,
         yPercent,
       },
     });
   }, [hasWBAccess, isPresenter]);
 
-  const throttledPublishCursorUpdate = useMemo(() =>
-    throttleWithTrailing(
+  const throttledPublishCursorUpdate = useMemo(
+    () => throttleWithTrailing(
       publishCursorUpdate,
       WHITEBOARD_CONFIG.cursorInterval,
     ),
@@ -324,7 +361,8 @@ const WhiteboardContainer = (props) => {
 
   useEffect(() => {
     const syncTimer = setTimeout(async () => {
-      if (!currentPresentationPageRef.current?.pageId || !editor || !connectedStatus) return;
+      const currentEditor = editorRef.current;
+      if (!currentPresentationPageRef.current?.pageId || !currentEditor || !connectedStatus) return;
       try {
         const result = await refetchInitialPageAnnotations();
         const serverAnnotations = result?.data?.pres_annotation_curr || [];
@@ -334,7 +372,7 @@ const WhiteboardContainer = (props) => {
           serverMap.set(ann.annotationId, { ...ann, meta });
         });
 
-        const localShapes = editor.getCurrentPageShapes();
+        const localShapes = currentEditor.getCurrentPageShapes();
         const shapesToRemove = [];
         const shapesToResync = [];
 
@@ -431,15 +469,18 @@ const WhiteboardContainer = (props) => {
     // Schedule a flush on the next animation frame. This ensures that all rapid
     // subscription updates are batched together into a single state update,
     // synchronizing updates with the browser's rendering cycle.
-    scheduleFlush();
+    if (validShapes.length > 0 || annotationsToBeRemoved.size > 0) {
+      scheduleFlush();
+    }
   }, [annotationStreamData]);
 
   useEffect(() => {
-    if (!isTabVisible || !curPageIdRef.current || !connectedStatus) return;
+    if (!isTabVisible || !curPageIdRef.current || !connectedStatus) return undefined;
 
-    setTimeout(() => {
+    const timeoutId = setTimeout(() => {
       refetchInitialPageAnnotations();
     }, VISIBILITY_REFETCH_DELAY_MS);
+    return () => clearTimeout(timeoutId);
   }, [isTabVisible, connectedStatus, fitToWidth]);
 
   const processAnnotations = (data) => {
@@ -452,7 +493,7 @@ const WhiteboardContainer = (props) => {
         annotationsToBeRemoved.push(item.annotationId);
       } else {
         const annotationInfoParsed = JSON.parse(item.annotationInfo);
-        const existingShape = editor?.getCurrentPageShapes().find(
+        const existingShape = editorRef.current?.getCurrentPageShapes().find(
           (s) => s.id === item.annotationId,
         );
         if (existingShape) {
@@ -499,66 +540,64 @@ const WhiteboardContainer = (props) => {
     }
   }, [initialPageAnnotations]);
 
-  const bgShape = [];
+  const { isPhone } = deviceInfo;
 
-  const { isIphone, isPhone } = deviceInfo;
+  const scaledWidth = currentPresentationPage?.scaledWidth;
+  const scaledHeight = currentPresentationPage?.scaledHeight;
+  const svgUrl = currentPresentationPage?.svgUrl;
 
-  const assetId = AssetRecordType.createId(curPageId);
-  const assets = [{
-    id: assetId,
-    typeName: 'asset',
-    type: 'image',
-    meta: {},
-    props: {
-      w: currentPresentationPage?.scaledWidth,
-      h: currentPresentationPage?.scaledHeight,
-      src: currentPresentationPage?.svgUrl
-        ? Auth.authenticateURL(currentPresentationPage.svgUrl) : undefined,
-      name: '',
-      isAnimated: false,
-      mimeType: null,
-    },
-  }];
+  const { assets, bgShape } = useMemo(() => {
+    const assetId = AssetRecordType.createId(curPageId);
+    const nextAssets = [{
+      id: assetId,
+      typeName: 'asset',
+      type: 'image',
+      meta: {},
+      props: {
+        w: scaledWidth,
+        h: scaledHeight,
+        src: svgUrl ? Auth.authenticateURL(svgUrl) : undefined,
+        name: '',
+        isAnimated: false,
+        mimeType: null,
+      },
+    }];
+
+    // use -0.5 offset to avoid white borders rounding erros
+    const nextBgShape = [{
+      x: -0.5,
+      y: -0.5,
+      rotation: 0,
+      isLocked: true,
+      opacity: 1,
+      meta: {},
+      id: `shape:BG-${curPageId}`,
+      type: 'image',
+      props: {
+        w: scaledWidth + 1.5 || 1,
+        h: scaledHeight + 1.5 || 1,
+        assetId,
+        playing: true,
+        url: '',
+        crop: null,
+      },
+      parentId: `page:${curPageId}`,
+      index: 'a0',
+      typeName: 'shape',
+    }];
+
+    return { assets: nextAssets, bgShape: nextBgShape };
+  }, [curPageId, scaledWidth, scaledHeight, svgUrl]);
 
   const Settings = getSettingsSingletonInstance();
   const { isRTL } = Settings.application;
-  const width = layoutSelect((i) => i?.output?.presentation?.width);
-  const height = layoutSelect((i) => i?.output?.presentation?.height);
   const layoutType = layoutSelect((i) => i?.layoutType);
   const layoutChanged = usePrevious(layoutType) !== layoutType;
 
-  const sidebarNavigationWidth = layoutSelect(
-    (i) => i?.output?.sidebarNavigation?.width,
-  );
-  const { maxStickyNoteLength, maxNumberOfAnnotations, lockToolbarTools, pointerDiameter } = WHITEBOARD_CONFIG;
-  const fontFamily = WHITEBOARD_CONFIG.styles.text.family;
+  const { maxNumberOfAnnotations, lockToolbarTools, pointerDiameter } = WHITEBOARD_CONFIG;
   const {
     colorStyle, dashStyle, fillStyle, fontStyle, sizeStyle,
   } = WHITEBOARD_CONFIG.styles;
-  const handleToggleFullScreen = (ref) => FullscreenService.toggleFullScreen(ref);
-
-  // use -0.5 offset to avoid white borders rounding erros
-  bgShape.push({
-    x: -0.5,
-    y: -0.5,
-    rotation: 0,
-    isLocked: true,
-    opacity: 1,
-    meta: {},
-    id: `shape:BG-${curPageId}`,
-    type: 'image',
-    props: {
-      w: currentPresentationPage?.scaledWidth + 1.5 || 1,
-      h: currentPresentationPage?.scaledHeight + 1.5 || 1,
-      assetId,
-      playing: true,
-      url: '',
-      crop: null,
-    },
-    parentId: `page:${curPageId}`,
-    index: 'a0',
-    typeName: 'shape',
-  });
 
   if (!currentPresentationPage) return null;
 
@@ -566,59 +605,54 @@ const WhiteboardContainer = (props) => {
     <ErrorBoundaryWithReload>
       <Whiteboard
         key={presentationId}
-        {...{
-          isPresenter,
-          isModerator,
-          currentUser,
-          isRTL,
-          width,
-          height,
-          maxStickyNoteLength,
-          maxNumberOfAnnotations,
-          lockToolbarTools,
-          pointerDiameter,
-          fontFamily,
-          colorStyle,
-          dashStyle,
-          fillStyle,
-          fontStyle,
-          sizeStyle,
-          handleToggleFullScreen,
-          sidebarNavigationWidth,
-          layoutContextDispatch,
-          initDefaultPages,
-          persistShapeWrapper,
-          isMultiUserActive,
-          shapes,
-          removedShapes,
-          bgShape,
-          assets,
-          removeShapes,
-          zoomSlide,
-          notifyNotAllowedChange,
-          notifyShapeNumberExceeded,
-          whiteboardToolbarAutoHide: Settings?.application?.whiteboardToolbarAutoHide,
-          animations: Settings?.application?.animations,
-          toggleToolsAnimations,
-          isIphone,
-          isPhone,
-          currentPresentationPage,
-          numberOfPages: currentPresentationPage?.totalPages,
-          presentationId,
-          hasWBAccess,
-          whiteboardWriters,
-          zoomChanger,
-          skipToSlide,
-          locale: Settings?.application?.locale,
-          darkTheme: Settings?.application?.darkTheme,
-          selectedLayout: Settings?.layout?.selectedLayout,
-          isInfiniteWhiteboard,
-          curPageId,
-          setEditor,
-          layoutChanged,
-        }}
-        {...props}
-        meetingId={Auth.meetingID}
+        isPresenter={isPresenter}
+        isModerator={isModerator}
+        currentUser={currentUser}
+        isRTL={isRTL}
+        maxNumberOfAnnotations={maxNumberOfAnnotations}
+        lockToolbarTools={lockToolbarTools}
+        pointerDiameter={pointerDiameter}
+        colorStyle={colorStyle}
+        dashStyle={dashStyle}
+        fillStyle={fillStyle}
+        fontStyle={fontStyle}
+        sizeStyle={sizeStyle}
+        persistShapeWrapper={persistShapeWrapper}
+        isMultiUserActive={isMultiUserActive}
+        shapes={shapes}
+        removedShapes={removedShapes}
+        bgShape={bgShape}
+        assets={assets}
+        removeShapes={removeShapes}
+        zoomSlide={zoomSlide}
+        notifyNotAllowedChange={notifyNotAllowedChange}
+        whiteboardToolbarAutoHide={Settings?.application?.whiteboardToolbarAutoHide}
+        animations={Settings?.application?.animations}
+        toggleToolsAnimations={toggleToolsAnimations}
+        isPhone={isPhone}
+        currentPresentationPage={currentPresentationPage}
+        presentationId={presentationId}
+        hasWBAccess={hasWBAccess}
+        whiteboardWriters={whiteboardWriters}
+        zoomChanger={zoomChanger}
+        skipToSlide={skipToSlide}
+        locale={Settings?.application?.locale}
+        darkTheme={propsDarkTheme ?? Settings?.application?.darkTheme}
+        isInfiniteWhiteboard={isInfiniteWhiteboard}
+        curPageId={curPageId}
+        setEditor={setEditor}
+        layoutChanged={layoutChanged}
+        whiteboardId={whiteboardId}
+        fitToWidth={fitToWidth}
+        zoomValue={zoomValue}
+        presentationAreaHeight={presentationAreaHeight}
+        presentationAreaWidth={presentationAreaWidth}
+        setTldrawIsMounting={setTldrawIsMounting}
+        setTldrawAPI={setTldrawAPI}
+        isToolbarVisible={isToolbarVisible}
+        presentationWidth={presentationWidth}
+        presentationHeight={presentationHeight}
+        intl={intl}
         publishCursorUpdate={throttledPublishCursorUpdate}
         otherCursors={cursorArray}
         hideViewersCursor={userLocks?.hideViewersCursor}
@@ -635,4 +669,4 @@ WhiteboardContainer.propTypes = {
   fitToWidth: PropTypes.bool.isRequired,
 };
 
-export default WhiteboardContainer;
+export default memo(WhiteboardContainer);

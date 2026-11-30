@@ -1,6 +1,6 @@
 import * as React from 'react';
 import PropTypes from 'prop-types';
-import { useRef, useCallback, useState } from 'react';
+import { useRef, useCallback } from 'react';
 import { defineMessages } from 'react-intl';
 import { isEqual } from 'radash';
 import {
@@ -107,6 +107,21 @@ const defaultUser = {
 
 const customTools = [NoopTool, DeleteSelectedItemsTool];
 
+const MemoizedTldrawV2GlobalStyle = React.memo(Styled.TldrawV2GlobalStyle);
+
+const TOOLBAR_MIN_RANGE = { height: 345, top: 14 };
+const TOOLBAR_MAX_RANGE = { height: 1200, top: 384 };
+
+const interpolateToolbarTop = (height) => {
+  if (height <= TOOLBAR_MIN_RANGE.height) return `${TOOLBAR_MIN_RANGE.top}px`;
+  if (height >= TOOLBAR_MAX_RANGE.height) return `${TOOLBAR_MAX_RANGE.top}px`;
+
+  const slope = (TOOLBAR_MAX_RANGE.top - TOOLBAR_MIN_RANGE.top)
+    / (TOOLBAR_MAX_RANGE.height - TOOLBAR_MIN_RANGE.height);
+  const interpolatedTop = TOOLBAR_MIN_RANGE.top + slope * (height - TOOLBAR_MIN_RANGE.height);
+  return `${interpolatedTop}px`;
+};
+
 const intlMessages = defineMessages({
   yes: {
     id: 'app.poll.y',
@@ -135,7 +150,7 @@ const intlMessages = defineMessages({
 // any individual component instance without serialization overhead.
 const _pageZoomRatioCache = {};
 
-const Whiteboard = React.memo((props) => {
+const WhiteboardComponent = (props) => {
   const {
     isPresenter = false,
     removeShapes,
@@ -198,18 +213,15 @@ const Whiteboard = React.memo((props) => {
     && !isModerator
     && hasWBAccess;
 
-  clearTldrawCache();
-
   const [isMounting, setIsMounting] = React.useState(true);
   const [cursorType, setCursorType] = React.useState('');
-  const [cursorZoom, setCursorZoom] = React.useState({ slideZoom: 1, containerZoom: 1 });
   // Re-surfaces a deferred slide-swap failure into render so ErrorBoundaryWithReload can
   // catch it (see the decode-gate effect). Setting state with a function that throws makes
   // the throw happen during render, where the boundary sees it - a bare .catch could not.
   const [, setSwapError] = React.useState();
-  const updateCursorZoomRef = React.useRef(null);
 
   if (isMounting) {
+    clearTldrawCache();
     setDefaultEditorAssetUrls(getCustomEditorAssetUrls());
     setDefaultUiAssetUrls(getCustomAssetUrls());
   }
@@ -258,17 +270,26 @@ const Whiteboard = React.memo((props) => {
   const hasZoomSyncedRef = useRef(false);
   const lastForcedViewRef = useRef(null);
   const currentUserRef = useRef(currentUser);
+  const presentationAreaWidthRef = useRef(presentationAreaWidth);
+  const presentationAreaHeightRef = useRef(presentationAreaHeight);
+  const presentationWidthRef = useRef(presentationWidth);
+  const presentationHeightRef = useRef(presentationHeight);
 
   currentUserRef.current = currentUser;
+  presentationAreaWidthRef.current = presentationAreaWidth;
+  presentationAreaHeightRef.current = presentationAreaHeight;
+  presentationWidthRef.current = presentationWidth;
+  presentationHeightRef.current = presentationHeight;
 
-  const [pageZoomMap, setPageZoomMap] = useState(() => {
+  const pageZoomMapRef = useRef(null);
+  if (pageZoomMapRef.current === null) {
     try {
       const saved = localStorage.getItem('pageZoomMap');
-      return saved ? JSON.parse(saved) : {};
+      pageZoomMapRef.current = saved ? JSON.parse(saved) : {};
     } catch {
-      return {};
+      pageZoomMapRef.current = {};
     }
-  });
+  }
 
   const customUiOverrides = React.useMemo(() => ({
     tools: (editor, tools) => {
@@ -358,7 +379,7 @@ const Whiteboard = React.memo((props) => {
       };
       return acc;
     }, {}),
-  }), [intl, currentUser?.presenter, currentUser?.userId, isModerator, viewerCanPan]);
+  }), [intl, isPresenter, currentUser?.presenter, currentUser?.userId, isModerator, viewerCanPan]);
 
   const presenterChanged = usePrevious(isPresenter) !== isPresenter;
   const prevCurPageId = usePrevious(curPageId);
@@ -397,18 +418,20 @@ const Whiteboard = React.memo((props) => {
     }
   };
 
-  const debouncedSetInitialZoom = debounce(() => {
+  const debouncedSetInitialZoom = React.useMemo(() => debounce(() => {
+    const areaWidth = presentationAreaWidthRef.current;
+    const areaHeight = presentationAreaHeightRef.current;
+    const page = currentPresentationPageRef.current;
     if (
-      currentPresentationPageRef.current
-      && currentPresentationPageRef.current.scaledWidth > 0
-      && currentPresentationPageRef.current.scaledHeight > 0
-      && presentationAreaWidth > 0
-      && presentationAreaHeight > 0
+      page
+      && page.scaledWidth > 0
+      && page.scaledHeight > 0
+      && areaWidth > 0
+      && areaHeight > 0
     ) {
-      const slideAspectRatio = currentPresentationPageRef.current.scaledWidth
-        / currentPresentationPageRef.current.scaledHeight;
+      const slideAspectRatio = page.scaledWidth / page.scaledHeight;
 
-      const presentationAreaAspectRatio = presentationAreaWidth / presentationAreaHeight;
+      const presentationAreaAspectRatio = areaWidth / areaHeight;
 
       let initialZoom;
 
@@ -416,11 +439,9 @@ const Whiteboard = React.memo((props) => {
         slideAspectRatio > presentationAreaAspectRatio
         || (fitToWidthRef.current && isPresenterRef.current)
       ) {
-        initialZoom = presentationAreaWidth
-          / currentPresentationPageRef.current.scaledWidth;
+        initialZoom = areaWidth / page.scaledWidth;
       } else {
-        initialZoom = presentationAreaHeight
-          / currentPresentationPageRef.current.scaledHeight;
+        initialZoom = areaHeight / page.scaledHeight;
       }
 
       initialZoomRef.current = initialZoom;
@@ -428,19 +449,11 @@ const Whiteboard = React.memo((props) => {
       // zoom effect has already handled.
       prevZoomValueRef.current = zoomValueRef.current;
     }
-  }, 200);
-
-  React.useEffect(() => {
-    localStorage.setItem('pageZoomMap', JSON.stringify(pageZoomMap));
-  }, [pageZoomMap]);
+  }, 200), []);
 
   React.useEffect(() => {
     currentPresentationPageRef.current = currentPresentationPage;
   }, [currentPresentationPage]);
-
-  React.useEffect(() => {
-    updateCursorZoomRef.current?.();
-  }, [currentPresentationPage, presentationAreaWidth, presentationAreaHeight]);
 
   React.useEffect(() => {
     curPageIdRef.current = curPageId;
@@ -805,9 +818,11 @@ const Whiteboard = React.memo((props) => {
           zoomChanger(HUNDRED_PERCENT);
         },
         '@': () => {
+          const presWidth = presentationWidthRef.current;
+          const presHeight = presentationHeightRef.current;
           const selectionBounds = tlEditorRef.current?.getSelectionPageBounds();
           const selectionAspectRatio = selectionBounds.w / selectionBounds.h;
-          const presentationAreaAspectRatio = presentationWidth / presentationHeight;
+          const presentationAreaAspectRatio = presWidth / presHeight;
 
           let baseZoomToFitIn;
 
@@ -815,9 +830,9 @@ const Whiteboard = React.memo((props) => {
             selectionAspectRatio > presentationAreaAspectRatio
             || (fitToWidthRef.current && isPresenterRef.current)
           ) {
-            baseZoomToFitIn = presentationWidth / selectionBounds.w;
+            baseZoomToFitIn = presWidth / selectionBounds.w;
           } else {
-            baseZoomToFitIn = presentationHeight / selectionBounds.h;
+            baseZoomToFitIn = presHeight / selectionBounds.h;
           }
 
           const adjustedBaseZoomToFitIn = (Math.max(baseZoomToFitIn, initialZoomRef.current)) / initialZoomRef.current;
@@ -928,7 +943,7 @@ const Whiteboard = React.memo((props) => {
     }
   }, [
     tlEditorRef, isPresenterRef, hasWBAccessRef, previousTool, handleCut, handleCopy, handlePaste,
-    isInfiniteWhiteboard, zoomChanger, presentationHeight, presentationWidth,
+    isInfiniteWhiteboard, zoomChanger,
   ]);
 
   const createPage = (currentPageId) => [
@@ -1062,34 +1077,6 @@ const Whiteboard = React.memo((props) => {
   };
 
   calculateZoomWithGapValueRef.current = calculateZoomWithGapValue;
-
-  // updateCursorZoom is a plain function (not useCallback) so it always closes
-  // over fresh presentationAreaWidth/presentationAreaHeight/fitToWidth each render.
-  // updateCursorZoomRef.current keeps the store.listen closure pointed at the latest version.
-  const updateCursorZoom = () => {
-    const page = currentPresentationPageRef.current;
-    const editor = tlEditorRef.current;
-
-    if (!page || !(page.scaledWidth > 0) || !(page.scaledHeight > 0)) return;
-
-    const rawInitialZoom = initialZoomRef.current;
-    if (!(rawInitialZoom > 0)) return;
-
-    const rawCameraZ = editor?.getCamera()?.z;
-    if (!Number.isFinite(rawCameraZ) || rawCameraZ <= 0) return;
-
-    const newSlideZoom = rawCameraZ / rawInitialZoom;
-    const newContainerZoom = calculateZoomValue(page.scaledWidth, page.scaledHeight);
-
-    if (!Number.isFinite(newSlideZoom) || !Number.isFinite(newContainerZoom)) return;
-
-    setCursorZoom((prev) =>
-      prev.slideZoom === newSlideZoom && prev.containerZoom === newContainerZoom
-        ? prev
-        : { slideZoom: newSlideZoom, containerZoom: newContainerZoom },
-    );
-  };
-  updateCursorZoomRef.current = updateCursorZoom;
 
   const adjustCameraOnMount = (includeViewerLogic = true) => {
     try {
@@ -1634,7 +1621,6 @@ const Whiteboard = React.memo((props) => {
               pageActualZoomRatioRef.current[pKey] = nextCam.z / baseZ;
             }
           }
-          updateCursorZoomRef.current?.();
         }
       },
     );
@@ -1879,6 +1865,13 @@ const Whiteboard = React.memo((props) => {
     }
   };
 
+  const handleTldrawMountRef = React.useRef(handleTldrawMount);
+  handleTldrawMountRef.current = handleTldrawMount;
+  const stableOnTldrawMount = React.useCallback(
+    (editor) => handleTldrawMountRef.current(editor),
+    [],
+  );
+
   const syncCameraOnPresenterZoom = (pageZoom = zoomValueRef.current) => {
     if (
       !tlEditorRef.current
@@ -2094,7 +2087,8 @@ const Whiteboard = React.memo((props) => {
       whiteboardRef, tlEditorRef, isWheelZoomRef, isTouchZoomRef, initialZoomRef, isPresenterRef,
     },
     {
-      hasWBAccess: hasWBAccessRef.current,
+      hasWBAccess,
+      isPresenter,
       whiteboardToolbarAutoHide,
       animations,
       updateCursorPosition,
@@ -2172,8 +2166,12 @@ const Whiteboard = React.memo((props) => {
       capture: true,
     });
     return () => {
-      whiteboardRef.current?.removeEventListener('keydown', handleKeyDown2);
-      whiteboardRef.current?.removeEventListener('keyup', handleKeyUp);
+      whiteboardRef.current?.removeEventListener('keydown', handleKeyDown2, {
+        capture: true,
+      });
+      whiteboardRef.current?.removeEventListener('keyup', handleKeyUp, {
+        capture: true,
+      });
     };
   }, [whiteboardRef.current]);
 
@@ -2185,10 +2183,16 @@ const Whiteboard = React.memo((props) => {
 
   React.useEffect(() => {
     zoomValueRef.current = zoomValue;
-    setPageZoomMap((prev) => ({
-      ...prev,
-      [`${presentationIdRef.current}_${curPageIdRef.current}`]: zoomValue,
-    }));
+    const pageZoomKey = `${presentationIdRef.current}_${curPageIdRef.current}`;
+    const storedZoomForPage = pageZoomMapRef.current[pageZoomKey];
+    if (storedZoomForPage !== zoomValue) {
+      pageZoomMapRef.current[pageZoomKey] = zoomValue;
+      try {
+        localStorage.setItem('pageZoomMap', JSON.stringify(pageZoomMapRef.current));
+      } catch {
+        // Ignore storage errors
+      }
+    }
 
     if (pageChanged) {
       // On first mount, usePrevious returns undefined, causing a false-positive
@@ -2200,7 +2204,7 @@ const Whiteboard = React.memo((props) => {
         prevZoomValueRef.current = zoomValue;
         return;
       }
-      const storedZoom = pageZoomMap[`${presentationIdRef.current}_${curPageIdRef.current}`] || HUNDRED_PERCENT;
+      const storedZoom = storedZoomForPage || HUNDRED_PERCENT;
       incomingPageZoomRef.current = storedZoom;
       // The editor is keyed by fitToWidth, so a page change that flips it mounts a new
       // editor and the restore in applyPageSwap lands on the discarded one. The new
@@ -2260,6 +2264,10 @@ const Whiteboard = React.memo((props) => {
     }
   }, [fitToWidth, prevFitToWidth, isPresenter, zoomChanger, zoomSlide]);
 
+  React.useEffect(() => () => {
+    debouncedSetInitialZoom.cancel?.();
+  }, [debouncedSetInitialZoom]);
+
   React.useEffect(() => {
     debouncedSetInitialZoom();
   }, [
@@ -2277,11 +2285,17 @@ const Whiteboard = React.memo((props) => {
   React.useEffect(() => {
     if (isMountedPollingFrameRef.current !== null) {
       cancelAnimationFrame(isMountedPollingFrameRef.current);
+      isMountedPollingFrameRef.current = null;
+    }
+    if (innerWrapperPollingFrameRef.current !== null) {
+      cancelAnimationFrame(innerWrapperPollingFrameRef.current);
+      innerWrapperPollingFrameRef.current = null;
     }
     isMountedPollingFrameRef.current = requestAnimationFrame(() => {
       pollUntilMounted(() => {
         if (innerWrapperPollingFrameRef.current !== null) {
           cancelAnimationFrame(innerWrapperPollingFrameRef.current);
+          innerWrapperPollingFrameRef.current = null;
         }
         innerWrapperPollingFrameRef.current = requestAnimationFrame(() => {
           pollInnerWrapperDimensionsUntilStable(() => {
@@ -2298,7 +2312,20 @@ const Whiteboard = React.memo((props) => {
         );
       }, isMountedPollingFrameRef);
     });
-  }, [presentationHeight, presentationWidth, presentationAreaHeight, presentationAreaWidth, curPageId, presentationId]);
+    return () => {
+      if (isMountedPollingFrameRef.current !== null) {
+        cancelAnimationFrame(isMountedPollingFrameRef.current);
+        isMountedPollingFrameRef.current = null;
+      }
+      if (innerWrapperPollingFrameRef.current !== null) {
+        cancelAnimationFrame(innerWrapperPollingFrameRef.current);
+        innerWrapperPollingFrameRef.current = null;
+      }
+    };
+  }, [
+    presentationHeight, presentationWidth, presentationAreaHeight,
+    presentationAreaWidth, curPageId, presentationId,
+  ]);
 
   React.useEffect(() => {
     if (!isPresenter
@@ -2571,6 +2598,7 @@ const Whiteboard = React.memo((props) => {
     setTldrawIsMounting(true);
     return () => {
       isMountedRef.current = false;
+      clearTldrawCache();
       localStorage.removeItem('initialViewBoxWidth');
       localStorage.removeItem('initialViewBoxHeight');
       localStorage.removeItem('pageZoomMap');
@@ -2661,21 +2689,31 @@ const Whiteboard = React.memo((props) => {
     return [];
   }, [isPresenter, isModerator]);
 
+  const hideTldrawUi = !(hasWBAccess || isPresenter);
+
+  const memoizedTldraw = React.useMemo(() => (
+    <Tldraw
+      autoFocus={false}
+      key={`tldrawv2-${presentationId}-${animations}`}
+      forceMobile
+      hideUi={hideTldrawUi}
+      onMount={stableOnTldrawMount}
+      tools={customTools}
+      overrides={customUiOverrides}
+    />
+  ), [presentationId, animations, hideTldrawUi, stableOnTldrawMount, customUiOverrides]);
+
+  const isCompactToolbar = presentationHeight <= 405;
+  const toolbarBottomTop = interpolateToolbarTop(presentationHeight);
+
   return (
     <div
       ref={whiteboardRef}
       id="whiteboard-element"
       key={`animations=-${animations}-${whiteboardToolbarAutoHide}-${language}-${presentationId}-${fitToWidth}`}
+      style={{ '--wb-toolbar-bottom-top': toolbarBottomTop }}
     >
-      <Tldraw
-        autoFocus={false}
-        key={`tldrawv2-${presentationId}-${animations}`}
-        forceMobile
-        hideUi={!(hasWBAccess || isPresenter)}
-        onMount={handleTldrawMount}
-        tools={customTools}
-        overrides={customUiOverrides}
-      />
+      {memoizedTldraw}
       {!isPresenter && !hasWBAccess && (
         <div
           aria-hidden="true"
@@ -2687,24 +2725,26 @@ const Whiteboard = React.memo((props) => {
           }}
         />
       )}
-      <Styled.TldrawV2GlobalStyle
-        {...{
-          hasWBAccess,
-          bgSelected: bgSelectedRef.current,
-          isPresenter,
-          isRTL,
-          isMultiUserActive,
-          isToolbarVisible,
-          presentationHeight,
-          cursorType,
-          pointerDiameter,
-          hiddenGeoShapes,
-          viewerCanPan,
-        }}
+      <MemoizedTldrawV2GlobalStyle
+        hasWBAccess={hasWBAccess}
+        bgSelected={bgSelectedRef.current}
+        isPresenter={isPresenter}
+        isRTL={isRTL}
+        isMultiUserActive={isMultiUserActive}
+        isToolbarVisible={isToolbarVisible}
+        isCompactToolbar={isCompactToolbar}
+        cursorType={cursorType}
+        pointerDiameter={pointerDiameter}
+        hiddenGeoShapes={hiddenGeoShapes}
+        viewerCanPan={viewerCanPan}
       />
     </div>
   );
-});
+};
+
+WhiteboardComponent.displayName = 'Whiteboard';
+
+const Whiteboard = React.memo(WhiteboardComponent);
 
 export default Whiteboard;
 

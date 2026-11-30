@@ -1,21 +1,24 @@
 import React, {
-  useEffect, useContext, useState,
+  memo,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
 } from 'react';
 import PropTypes from 'prop-types';
 import { useReactiveVar } from '@apollo/client';
 import { defineMessages } from 'react-intl';
 import {
+  CONTENT_TYPE_CAMERA,
+  CONTENT_TYPE_SCREENSHARE,
   getSharingContentType,
-  useIsScreenGloballyBroadcasting,
-  useIsCameraAsContentGloballyBroadcasting,
-  useShouldEnableVolumeControl,
-  useIsScreenBroadcasting,
-  useIsCameraAsContentBroadcasting,
-  useScreenshareHasAudio,
-  useScreenshareStreamId,
-  useBroadcastContentType,
+  isLiveKitScreenshareBridge,
+  useScreenshare,
+  useIsSharing,
+  useSharingContentType,
   setBridge,
 } from './service';
+import { liveKitScreenshareHasAudioVar } from './livekit-screenshare-state';
 import useMeeting from '/imports/ui/core/hooks/useMeeting';
 import { PluginsContext } from '/imports/ui/components/components-data/plugin-context/context';
 import ScreenshareComponent from './component';
@@ -94,35 +97,42 @@ const cameraAsContentIntlMessages = defineMessages({
   },
 });
 
-const ScreenshareContainer = (props) => {
-  const { shouldShowScreenshare } = props;
+const FULLSCREEN_ELEMENT_ID = 'Screenshare';
+
+const projectMeetingForScreenshareContainer = (m) => ({
+  screenShareBridge: m.screenShareBridge,
+});
+
+const projectCurrentUserForScreenshare = (u) => ({
+  presenter: u.presenter,
+  bot: u.bot,
+});
+
+const ScreenshareActiveContainer = memo((props) => {
+  const {
+    shouldShowScreenshare,
+    isPresenter,
+    isBot,
+    broadcastContentType,
+    hasAudio,
+    isGloballyBroadcasting,
+    streamId,
+  } = props;
+
   const screenShare = layoutSelectOutput((i) => i.screenShare);
-  const fullscreen = layoutSelect((i) => i.fullscreen);
+  const fullscreenContext = layoutSelect((i) => i.fullscreen.element === FULLSCREEN_ELEMENT_ID);
   const layoutContextDispatch = layoutDispatch();
   const { pluginsExtensibleAreasAggregatedState } = useContext(PluginsContext);
-  const { data: currentMeeting } = useMeeting((m) => ({
-    screenShareBridge: m.screenShareBridge,
-  }));
-  const { data: currentUserData } = useCurrentUser((u) => ({ presenter: u.presenter, bot: u.bot }));
-  const [bridgeIsReady, setBridgeIsReady] = useState(false);
-
-  const { element } = fullscreen;
-  const fullscreenElementId = 'Screenshare';
-  const fullscreenContext = (element === fullscreenElementId);
-
-  useEffect(() => {
-    if (currentMeeting?.screenShareBridge) {
-      setBridge(currentMeeting.screenShareBridge);
-      setBridgeIsReady(true);
-    }
-  }, [currentMeeting?.screenShareBridge]);
+  const outputDeviceId = useReactiveVar(AudioManager._outputDeviceId.value);
+  const liveKitHasAudio = useReactiveVar(liveKitScreenshareHasAudioVar);
 
   const LAYOUT_CONFIG = window.meetingClientSettings.public.layout;
+  const SCREENSHARE_CONFIG = window.meetingClientSettings.public.kurento.screenshare;
+  const enableVolumeControl = SCREENSHARE_CONFIG.enableVolumeControl
+    && hasAudio
+    && (!isLiveKitScreenshareBridge() || liveKitHasAudio);
 
-  const isPresenter = currentUserData?.presenter || false;
-  const isBot = currentUserData?.bot || false;
-
-  const info = {
+  const info = useMemo(() => ({
     screenshare: {
       icon: 'desktop',
       locales: screenshareIntlMessages,
@@ -135,68 +145,107 @@ const ScreenshareContainer = (props) => {
       startPreviewSizeBig: true,
       showSwitchPreviewSizeButton: false,
     },
-  };
+  }), [isBot]);
 
-  const broadcastContentType = useBroadcastContentType();
-  const getContentType = () => (isPresenter ? getSharingContentType() : broadcastContentType);
-  const contentTypeInfo = info[getContentType()];
-  const defaultInfo = info.camera;
-  const selectedInfo = contentTypeInfo || defaultInfo;
-  const outputDeviceId = useReactiveVar(AudioManager._outputDeviceId.value);
-  const screenIsGloballyBroadcasting = useIsScreenGloballyBroadcasting();
-  const cameraAsContentIsGloballyBroadcasting = useIsCameraAsContentGloballyBroadcasting();
-  const enableVolumeControl = useShouldEnableVolumeControl();
-  const isScreenBroadcasting = useIsScreenBroadcasting();
-  const isCameraAsContentBroadcasting = useIsCameraAsContentBroadcasting();
-  const hasAudio = useScreenshareHasAudio();
-  const streamId = useScreenshareStreamId();
+  const contentType = isPresenter ? getSharingContentType() : broadcastContentType;
+  const selectedInfo = info[contentType] || info.camera;
 
-  let pluginScreenshareHelperItems = [];
-  if (pluginsExtensibleAreasAggregatedState.screenshareHelperItems) {
-    pluginScreenshareHelperItems = [
-      ...pluginsExtensibleAreasAggregatedState.screenshareHelperItems,
-    ];
-  }
+  const pluginScreenshareHelperItems = useMemo(() => (
+    pluginsExtensibleAreasAggregatedState.screenshareHelperItems
+      ? [...pluginsExtensibleAreasAggregatedState.screenshareHelperItems]
+      : []
+  ), [pluginsExtensibleAreasAggregatedState.screenshareHelperItems]);
 
-  if ((isScreenBroadcasting || isCameraAsContentBroadcasting)
-    && currentUserData
-    && bridgeIsReady
+  return (
+    <ScreenshareComponent
+      pluginScreenshareHelperItems={pluginScreenshareHelperItems}
+      layoutContextDispatch={layoutContextDispatch}
+      shouldShowScreenshare={shouldShowScreenshare}
+      {...screenShare}
+      fullscreenContext={fullscreenContext}
+      fullscreenElementId={FULLSCREEN_ELEMENT_ID}
+      outputDeviceId={outputDeviceId}
+      enableVolumeControl={enableVolumeControl}
+      hasAudio={hasAudio}
+      isGloballyBroadcasting={isGloballyBroadcasting}
+      hidePresentationOnJoin={getFromUserSettings(
+        'bbb_hide_presentation_on_join',
+        LAYOUT_CONFIG.hidePresentationOnJoin,
+      )}
+      {...selectedInfo}
+      isPresenter={isPresenter}
+      streamId={streamId}
+      isBot={isBot}
+    />
+  );
+});
+
+const ScreenshareContainer = (props) => {
+  const { shouldShowScreenshare } = props;
+  const { data: currentMeeting } = useMeeting(projectMeetingForScreenshareContainer);
+  const { data: currentUserData } = useCurrentUser(projectCurrentUserForScreenshare);
+  const [bridgeIsReady, setBridgeIsReady] = useState(false);
+
+  useEffect(() => {
+    if (currentMeeting?.screenShareBridge) {
+      setBridge(currentMeeting.screenShareBridge);
+      setBridgeIsReady(true);
+    }
+  }, [currentMeeting?.screenShareBridge]);
+
+  const { data: screenshareData } = useScreenshare();
+  const isSharingActive = useIsSharing();
+  const sharingContentType = useSharingContentType();
+
+  const firstScreenshare = screenshareData?.[0];
+  const screenIsGloballyBroadcasting = Boolean(
+    firstScreenshare
+    && firstScreenshare.contentType === CONTENT_TYPE_SCREENSHARE
+    && firstScreenshare.stream,
+  );
+  const cameraAsContentIsGloballyBroadcasting = Boolean(
+    firstScreenshare
+    && firstScreenshare.contentType === CONTENT_TYPE_CAMERA
+    && firstScreenshare.stream,
+  );
+  const isScreenBroadcasting = (
+    (isSharingActive && sharingContentType === CONTENT_TYPE_SCREENSHARE)
+    || screenIsGloballyBroadcasting
+  );
+  const isCameraAsContentBroadcasting = (
+    (isSharingActive && sharingContentType === CONTENT_TYPE_CAMERA)
+    || cameraAsContentIsGloballyBroadcasting
+  );
+
+  if (
+    !(isScreenBroadcasting || isCameraAsContentBroadcasting)
+    || !currentUserData
+    || !bridgeIsReady
   ) {
-    return (
-      <ScreenshareComponent
-        {
-        ...{
-          pluginScreenshareHelperItems,
-          layoutContextDispatch,
-          ...props,
-          ...screenShare,
-          fullscreenContext,
-          fullscreenElementId,
-          outputDeviceId,
-          enableVolumeControl,
-          hasAudio,
-          isGloballyBroadcasting: screenIsGloballyBroadcasting
-            || cameraAsContentIsGloballyBroadcasting,
-          hidePresentationOnJoin: getFromUserSettings(
-            'bbb_hide_presentation_on_join',
-            LAYOUT_CONFIG.hidePresentationOnJoin,
-          ),
-          ...selectedInfo,
-          isPresenter,
-          streamId,
-          shouldShowScreenshare,
-          isBot,
-        }
-        }
-      />
-    );
+    return null;
   }
 
-  return null;
+  const isPresenter = currentUserData.presenter || false;
+  const isBot = currentUserData.bot || false;
+  const hasAudio = Boolean(firstScreenshare?.hasAudio);
+  const streamId = firstScreenshare?.stream;
+  const broadcastContentType = firstScreenshare?.contentType || CONTENT_TYPE_CAMERA;
+
+  return (
+    <ScreenshareActiveContainer
+      shouldShowScreenshare={shouldShowScreenshare}
+      isPresenter={isPresenter}
+      isBot={isBot}
+      broadcastContentType={broadcastContentType}
+      hasAudio={hasAudio}
+      isGloballyBroadcasting={screenIsGloballyBroadcasting || cameraAsContentIsGloballyBroadcasting}
+      streamId={streamId}
+    />
+  );
 };
 
 ScreenshareContainer.propTypes = {
   shouldShowScreenshare: PropTypes.bool,
 };
 
-export default ScreenshareContainer;
+export default memo(ScreenshareContainer);

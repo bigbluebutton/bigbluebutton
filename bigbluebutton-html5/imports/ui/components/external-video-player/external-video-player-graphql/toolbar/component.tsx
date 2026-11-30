@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 import Styled from './styles';
 import VolumeSlide from './volume-slide/component';
@@ -6,7 +6,6 @@ import deviceInfo from '/imports/utils/deviceInfo';
 import ReloadButton from './reload-button/component';
 import Subtitles from './subtitles/component';
 import FullscreenButtonContainer from '/imports/ui/components/common/fullscreen-button/container';
-import { uniqueId } from '/imports/utils/string-utils';
 import { layoutSelect } from '../../../layout/context';
 import { Layout } from '../../../layout/layoutTypes';
 import ExternalVideoPlayerProgressBar from './progress-bar/component';
@@ -70,9 +69,7 @@ const ExternalVideoPlayerToolbar: React.FC<ExternalVideoPlayerToolbarProps> = ({
   const mobileTimout = React.useRef<ReturnType<typeof setTimeout>>();
   const volumeSliderRef = React.useRef<HTMLInputElement>(null);
 
-  const fullscreen = layoutSelect((i: Layout) => i.fullscreen);
-  const { element } = fullscreen;
-  const fullscreenContext = (element === 'ExternalVideo');
+  const fullscreenContext = layoutSelect((i: Layout) => i.fullscreen.element === 'ExternalVideo');
 
   return (
     <>
@@ -104,7 +101,7 @@ const ExternalVideoPlayerToolbar: React.FC<ExternalVideoPlayerToolbarProps> = ({
                 )}
               </Styled.ButtonsWrapper>
               <FullscreenButtonContainer
-                key={uniqueId('fullscreenButton-')}
+                key="fullscreenButton"
                 elementName={intl.formatMessage(intlMessages.fullscreenLabel)}
                 fullscreenRef={playerParent}
                 elementId="ExternalVideo"
@@ -147,4 +144,4 @@ const ExternalVideoPlayerToolbar: React.FC<ExternalVideoPlayerToolbarProps> = ({
   );
 };
 
-export default ExternalVideoPlayerToolbar;
+export default memo(ExternalVideoPlayerToolbar);
