@@ -130,7 +130,7 @@ const PrevSlideButton = styled(Button)`
   }
 
   &.buttonWrapper:focus:not(:focus-visible):not(:hover):not(:active) > span {
-    background-color: ${colorWhite} !important;
+    background-color: transparent !important;
   }
 
   i {
@@ -152,7 +152,7 @@ const NextSlideButton = styled(Button)`
   }
 
   &.buttonWrapper:focus:not(:focus-visible):not(:hover):not(:active) > span {
-    background-color: ${colorWhite} !important;
+    background-color: transparent !important;
   }
 
   i {

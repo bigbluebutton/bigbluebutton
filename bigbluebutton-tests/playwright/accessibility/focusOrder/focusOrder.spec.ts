@@ -39,6 +39,41 @@ test.describe.parallel('Keyboard focus order', { tag: '@ci' }, () => {
     await expect(loweredButton).toBeFocused();
     await expect(loweredButton.locator(':scope > span').first()).toHaveCSS('box-shadow', 'none');
     expect(await loweredButton.evaluate((element) => element.matches(':focus-visible'))).toBeFalsy();
+
+    const assertPointerAndKeyboardFocus = async (
+      beforeSelector: string,
+      afterSelector: string,
+      ringSelector?: string,
+    ) => {
+      const before = session.modPage.page.locator(beforeSelector);
+      await before.evaluate((element) => element.blur());
+      await session.modPage.page.mouse.move(5, 400);
+      const restingRing = ringSelector ? before.locator(ringSelector).first() : before;
+      const restingBoxShadow = await restingRing.evaluate((element) => getComputedStyle(element).boxShadow);
+      const restingBackground = await restingRing.evaluate((element) => getComputedStyle(element).backgroundColor);
+
+      await before.click();
+      await session.modPage.page.mouse.move(5, 400);
+      const after = session.modPage.page.locator(afterSelector);
+      const clickedRing = ringSelector ? after.locator(ringSelector).first() : after;
+      await expect(after).toBeFocused();
+      await expect(clickedRing).toHaveCSS('box-shadow', restingBoxShadow);
+      await expect(clickedRing).toHaveCSS('background-color', restingBackground);
+      expect(await after.evaluate((element) => element.matches(':focus-visible'))).toBeFalsy();
+
+      await session.modPage.page.keyboard.press('Tab');
+      await after.focus();
+      await expect(clickedRing).not.toHaveCSS('box-shadow', 'none');
+    };
+
+    await assertPointerAndKeyboardFocus(e.nextSlide, e.nextSlide, ':scope > span');
+    await assertPointerAndKeyboardFocus(e.prevSlide, e.prevSlide, ':scope > span');
+    await assertPointerAndKeyboardFocus(e.minimizePresentation, e.restorePresentation, ':scope > span');
+    await assertPointerAndKeyboardFocus(e.restorePresentation, e.minimizePresentation, ':scope > span');
+
+    await openSettings(session.modPage);
+    await assertPointerAndKeyboardFocus(e.increaseFontSize, e.increaseFontSize);
+    await assertPointerAndKeyboardFocus(e.decreaseFontSize, e.decreaseFontSize);
   });
 
   test('keeps focus through view switches and button state changes', async ({ browser, context, page }, testInfo) => {
