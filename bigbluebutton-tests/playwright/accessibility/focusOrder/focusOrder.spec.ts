@@ -44,6 +44,7 @@ test.describe.parallel('Keyboard focus order', { tag: '@ci' }, () => {
       beforeSelector: string,
       afterSelector: string,
       ringSelector?: string,
+      checkKeyboard = true,
     ) => {
       const before = session.modPage.page.locator(beforeSelector);
       await before.evaluate((element) => element.blur());
@@ -61,13 +62,22 @@ test.describe.parallel('Keyboard focus order', { tag: '@ci' }, () => {
       await expect(clickedRing).toHaveCSS('background-color', restingBackground);
       expect(await after.evaluate((element) => element.matches(':focus-visible'))).toBeFalsy();
 
-      await session.modPage.page.keyboard.press('Tab');
-      await after.focus();
-      await expect(clickedRing).not.toHaveCSS('box-shadow', 'none');
+      if (checkKeyboard) {
+        await session.modPage.page.keyboard.press('Tab');
+        await after.focus();
+        await expect(clickedRing).not.toHaveCSS('box-shadow', 'none');
+      }
     };
 
     await assertPointerAndKeyboardFocus(e.nextSlide, e.nextSlide, ':scope > span');
-    await assertPointerAndKeyboardFocus(e.prevSlide, e.prevSlide, ':scope > span');
+    await assertPointerAndKeyboardFocus(e.prevSlide, e.prevSlide, ':scope > span', false);
+    await session.modPage.page.locator(e.nextSlide).click();
+    await session.modPage.page.keyboard.press('Shift');
+    await session.modPage.page.locator(e.prevSlide).focus();
+    await expect(session.modPage.page.locator(e.prevSlide).locator(':scope > span').first()).not.toHaveCSS(
+      'box-shadow',
+      'none',
+    );
     await assertPointerAndKeyboardFocus(e.minimizePresentation, e.restorePresentation, ':scope > span');
     await assertPointerAndKeyboardFocus(e.restorePresentation, e.minimizePresentation, ':scope > span');
 
