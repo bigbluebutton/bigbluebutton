@@ -779,7 +779,7 @@ check_configuration() {
 
         if [ "$BBB_SECRET" != "$WEBHOOKS_SECRET" ]; then
             echo "# Warning: Webhooks API Shared Secret mismatch: "
-            echo "#  ${SERVLET_DIR}/WEB-INF/classes/bigbluebutton.properties = $BBB_SECRET"
+            echo "#  $BBB_WEB_ETC_CONFIG (securitySalt) = $BBB_SECRET"
             echo "#  $WEBHOOKS_CONF                       = $WEBHOOKS_SECRET"
             echo
         fi

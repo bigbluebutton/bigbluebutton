@@ -48,7 +48,7 @@ Many of the configuration files have local overrides so the administrator can sp
 
 <br /><br />
 
-For `bbb-web.properties`, the settings are name/value pair. For example, the following `bbb-web.properties` overrides the settings for `bigbluebutton.web.serverURL` and `securitySalt` (shared secret).
+For `bbb-web.properties`, the settings are name/value pair. For example, the following `bbb-web.properties` overrides the settings for `bigbluebutton.web.serverURL`, `securitySalt` (shared secret) and `pageTokenSecret` (secret of the presentation page tokens, independent from `securitySalt`).
 
 ```
 #
@@ -57,11 +57,14 @@ For `bbb-web.properties`, the settings are name/value pair. For example, the fol
 
 bigbluebutton.web.serverURL=https://droplet-7162.meetbbb.com
 securitySalt=UsanRxRk938d02cTWfAqSM9Cvin7bnzsREfqFfzpf2U
+pageTokenSecret=Lh2EwB6g9mXJqP0cTzR4uVnYd8sKfA1oWQiCe5bN7G
 ```
 
 This override will ensure that `bbb-web` uses the above values regardless of changes the packaging scripts make to the upgrade.
 
-The packages generate `securitySalt` and `pageTokenSecret` once, in this file, and never change a usable value that is already set here (one that is not empty, not a `CHANGE_ME` placeholder and not the `${securitySalt}` reference shipped as `pageTokenSecret` up to 4.0.2; a `${...}` reference to an environment variable, such as `${BBB_API_SECRET}` set in `/etc/bigbluebutton/bbb-web.env`, is kept). On an upgrade from a version that kept them only in `bigbluebutton.properties`, the values in use are copied here.
+The packages generate `securitySalt` and `pageTokenSecret` once, in this file, and never change a usable value that is already set here (one that is not empty, not a `CHANGE_ME` placeholder and not the `${securitySalt}` reference shipped as `pageTokenSecret` up to 4.0.2; a `${...}` reference to an environment variable, such as `${BBB_API_SECRET}` set in `/etc/bigbluebutton/bbb-web.env`, is kept). On an upgrade from a version that kept them only in `bigbluebutton.properties`, the values in use are copied here, with one exception: up to 4.0.2 the packaged `pageTokenSecret` was `${securitySalt}`, so an upgrade from 4.0.0 to 4.0.2 generates a new, independent `pageTokenSecret`, and presentation page tokens issued before the upgrade stop validating.
+
+Both keys must be set in this file: the packaged `bigbluebutton.properties` only holds the `CHANGE_ME_API_SECRET` and `CHANGE_ME_PAGE_TOKEN_SECRET` placeholders, and `bbb-web` refuses to start with a placeholder. A configuration-management template that writes this file must include `pageTokenSecret` as well as `securitySalt`.
 
 For `bbb-apps-akka` and `bbb-fsesl-akka`, the settings file are formatted as shown below. For example, the file `bbb-apps-akka.conf` overrides the settings for `/usr/share/bbb-apps-akka/conf/application.conf`.
 
