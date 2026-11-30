@@ -308,7 +308,9 @@ test.describe.parallel('Keyboard focus order', { tag: '@ci' }, () => {
     await expect(modPage.page.locator(e.cancelPollBtn)).toBeFocused();
     await modPage.page.locator(e.leaveMeetingDropdown).focus();
     await userPage.waitAndClick(e.pollAnswerOptionBtn);
-    await expect(modPage.page.locator(e.userVoteLiveResult)).toContainText('1');
+    await expect(
+      modPage.page.locator(e.pollLiveResultRow).filter({ hasText: userPage.username }).locator(e.userVoteLiveResult),
+    ).toHaveText('A');
     await expect(modPage.page.locator(e.leaveMeetingDropdown)).toBeFocused();
     await modPage.waitAndClick(e.cancelPollBtn);
 
