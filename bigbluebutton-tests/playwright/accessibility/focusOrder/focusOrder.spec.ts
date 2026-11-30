@@ -160,10 +160,31 @@ test.describe.parallel('Keyboard focus order', { tag: '@ci' }, () => {
     await expect(userPage.page.locator('[data-test="waitingPresenterStatus"]')).toBeFocused();
     await userPage.page.keyboard.press('Escape');
     await expect(userPage.page.locator('#mediaAreaDropUp')).toBeHidden();
+    const attendeeControl = userPage.page.locator(e.raiseHandBtn);
+    await attendeeControl.focus();
     await modPage.page.locator(e.approvePresenter).click();
-    await expect(modPage.page.locator(e.approvePresenter)).toBeHidden();
+    await expect(userPage.page.locator(e.nextSlide)).toBeVisible();
+    await expect(attendeeControl).toBeFocused();
     await activateWithKeyboard(userPage.page.locator(e.mediaAreaButton));
     await expect(userPage.page.locator(e.mediaAreaButton)).toBeFocused();
+  });
+
+  test('focuses a retained media subview after presenter approval', async ({ browser, context, page }, testInfo) => {
+    const session = new MultiUsers(browser, context);
+    await session.initModPage(page, { testInfo });
+    await session.initUserPage(context, { testInfo });
+    const { modPage, userPage } = session;
+
+    await session.makePresenter();
+    await activateWithKeyboard(userPage.page.locator(e.mediaAreaButton));
+    await activateWithKeyboard(userPage.page.locator('[data-test="shareExternalVideo"] button'));
+    await expect(userPage.page.locator('[data-test="mediaSharingSubviewTitle"]')).toBeFocused();
+    await modPage.page.locator(e.currentUser).locator(e.moreOptionsUserItemButton).click();
+    await modPage.page.locator(e.takePresenter).click();
+    await expect(userPage.page.locator(e.requestPresenterButton)).toBeVisible();
+    await activateWithKeyboard(userPage.page.locator(e.requestPresenterButton));
+    await modPage.page.locator(e.approvePresenter).click();
+    await expect(userPage.page.locator('[data-test="mediaSharingSubviewTitle"]')).toBeFocused();
   });
 
   test('returns focus to the screen share option after stopping screen sharing', async ({
@@ -266,6 +287,10 @@ test.describe.parallel('Keyboard focus order', { tag: '@ci' }, () => {
     await modPage.page.locator(e.leaveMeetingDropdown).focus();
     await activateWithKeyboard(modPage2.page.locator(e.recordingIndicator).locator('button').first());
     await activateWithKeyboard(modPage2.page.locator(e.confirmRecordingButton));
+    await expect(modPage.page.locator(e.recordingIndicator).locator('button').first()).toHaveAttribute(
+      'aria-label',
+      'Pause recording',
+    );
     await expect(modPage.page.locator(e.leaveMeetingDropdown)).toBeFocused();
 
     await activateWithKeyboard(reopenedCancel);
@@ -283,6 +308,7 @@ test.describe.parallel('Keyboard focus order', { tag: '@ci' }, () => {
     await expect(modPage.page.locator(e.cancelPollBtn)).toBeFocused();
     await modPage.page.locator(e.leaveMeetingDropdown).focus();
     await userPage.waitAndClick(e.pollAnswerOptionBtn);
+    await expect(modPage.page.locator(e.userVoteLiveResult)).toContainText('1');
     await expect(modPage.page.locator(e.leaveMeetingDropdown)).toBeFocused();
     await modPage.waitAndClick(e.cancelPollBtn);
 
