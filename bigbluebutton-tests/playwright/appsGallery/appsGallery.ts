@@ -61,6 +61,18 @@ export class AppsGallery extends MultiUsers {
       'aria-label',
       `Pin ${e.timerApp}`,
     );
+    await this.modPage.dragResizeHandle(e.resizeSidebarContentMain, 500);
+    await this.modPage.page.getByRole('button', { name: 'Grid view' }).click();
+    await expect(this.pinToggle(e.timerApp), 'should name the timer pin toggle in grid view').toHaveAttribute(
+      'aria-label',
+      `Pin ${e.timerApp}`,
+    );
+    await this.galleryApp(e.timerApp).focus();
+    await this.modPage.page.keyboard.press('Tab');
+    await expect(
+      this.pinToggle(e.timerApp),
+      'should focus the grid pin toggle after the app open button',
+    ).toBeFocused();
     await this.modPage.hasElement(e.timerStopwatchFeature, 'should bring the timer button back to the sidebar');
     await this.modPage.hasText(e.pinnedAppsCounter, '3 out of 3 pinned apps', 'should count the timer again');
     await this.modPage.waitAndClick(e.timerStopwatchFeature);
