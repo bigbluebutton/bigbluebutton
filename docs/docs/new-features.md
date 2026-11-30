@@ -63,6 +63,15 @@ The presenter can insert pages into the open presentation: a blank page, or the 
 - Each stage of an insert has a deadline in bbb-apps-akka; see [the configuration](/administration/customize#limit-the-time-an-insert-of-pages-may-take).
 - The PDF of each page of a presentation made from a PDF or an office document is kept, as `pages/page-<pageId>.pdf` in the directory of the presentation, and the conversion cache stores it. The annotated export and a breakout room with the current slide read the page from it; for a big page that is the downscaled version made at conversion.
 
+### Navigation bar and actions bar overflow
+
+When the navigation bar or the actions bar runs out of room, the least important items collapse into a "more" menu instead of overflowing the screen: in the navigation bar into the Options menu, in the actions bar into a "More actions" button at the start of the center group, before the microphone. Plugin selectors and toggle groups do not fit in a menu, so a "More tools" entry swaps the actions bar to show them in place, along with the plugin icon separators that label them, with a "Back" button (or `Escape`) to return. When a collapsed item is on (a raised hand, a reaction, captions or, in the navigation bar, a recording in progress or a poor connection), the button that holds it ("More actions", "Back" or Options) shows a notification dot like the sidebar's. Each item has a priority, a weight where higher means more important: the item with the lowest priority gives up its place first, and `100` or more never does. Plugin items have priority `0` and always leave first; native items with the same priority follow in reverse order. Screen share is only hidden, with no menu entry: the Media Area panel, opened by the (+) button, always offers a "Screen share" option, so a menu entry would only repeat it. Items left out of the lists below (leave meeting, options, audio, video, minimize/restore presentation, media area) never collapse. The actions bar "More actions" button is a translucent vertical oval, and it never stands for a single menu item: an item that would collapse alone stays in place until another one joins it.
+
+The new client setting `public.layout.barsOverflow` controls it:
+
+- `enabled` (default `true`) - set to `false` to keep both bars as in previous versions. Either way, an Options menu with a single entry is replaced by a button for that entry.
+- `priority.navBar` (defaults `recording: 50`, `connectionStatus: 50`) and `priority.actionsBar` (defaults `audioCaptions: 50`, `screenshare: 50`, `reactions: 50`, `layoutView: 50`, `raiseHand: 50`, `swapPresentation: 50`) - integers. The item with the lowest priority collapses first, ties collapse the last item first, and `100` or more pins the item to its bar so it never collapses. Values below `1` count as `1`, so plugin items still leave first; plugin items cannot be configured here.
+
 ### Installation
 
 #### Docker Compose
