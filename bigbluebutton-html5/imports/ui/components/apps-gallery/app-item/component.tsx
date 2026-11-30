@@ -29,6 +29,10 @@ const intlMessages = defineMessages({
     id: 'app.appsGallery.newAppLabel',
     description: 'Label for inidicate new apps in gallery panel title',
   },
+  pinAppLabel: {
+    id: 'app.appsGallery.pinAppLabel',
+    description: 'Accessible label for the app pin toggle',
+  },
 });
 
 const AppItem: React.FC<AppItemProps> = ({
@@ -46,6 +50,7 @@ const AppItem: React.FC<AppItemProps> = ({
 }) => {
   const layoutContextDispatch = layoutDispatch();
   const intl = useIntl();
+  const pinAppLabel = intl.formatMessage(intlMessages.pinAppLabel, { appName: name });
 
   const togglePinApp = (event: React.MouseEvent<HTMLDivElement> | React.KeyboardEvent<HTMLDivElement>) => {
     event.stopPropagation();
@@ -89,19 +94,6 @@ const AppItem: React.FC<AppItemProps> = ({
     return (
       <Styled.TileItem key={`${appKey}${isPinned}`} data-test={dataTest}>
         {isNew && <Styled.TileNewLabel>{intl.formatMessage(intlMessages.newAppLabel)}</Styled.TileNewLabel>}
-        <TooltipContainer title={isPinned ? unpinTooltip : pinTooltip}>
-          <Styled.TilePinApp
-            role="button"
-            aria-label={isPinned ? unpinTooltip : pinTooltip}
-            aria-pressed={isPinned}
-            onClick={togglePinApp}
-            onKeyDown={handlePinKeyDown}
-            tabIndex={0}
-            pinned={isPinned}
-          >
-            <Icon iconName={isPinned ? 'pin-video_on' : 'pin-video_off'} />
-          </Styled.TilePinApp>
-        </TooltipContainer>
         <Styled.TileClickableArea
           role="button"
           tabIndex={0}
@@ -115,6 +107,19 @@ const AppItem: React.FC<AppItemProps> = ({
           <Styled.TileTitle>{name}</Styled.TileTitle>
           {children}
         </Styled.TileClickableArea>
+        <TooltipContainer title={isPinned ? unpinTooltip : pinTooltip}>
+          <Styled.TilePinApp
+            role="button"
+            aria-label={pinAppLabel}
+            aria-pressed={isPinned}
+            onClick={togglePinApp}
+            onKeyDown={handlePinKeyDown}
+            tabIndex={0}
+            pinned={isPinned}
+          >
+            <Icon iconName={isPinned ? 'pin-video_on' : 'pin-video_off'} />
+          </Styled.TilePinApp>
+        </TooltipContainer>
       </Styled.TileItem>
     );
   }
@@ -140,7 +145,7 @@ const AppItem: React.FC<AppItemProps> = ({
       <TooltipContainer title={isPinned ? unpinTooltip : pinTooltip}>
         <Styled.PinApp
           role="button"
-          aria-label={isPinned ? unpinTooltip : pinTooltip}
+          aria-label={pinAppLabel}
           aria-pressed={isPinned}
           onClick={togglePinApp}
           onKeyDown={handlePinKeyDown}

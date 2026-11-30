@@ -50,13 +50,17 @@ export class AppsGallery extends MultiUsers {
 
     await timerPinToggle.click();
     await expect(timerPinToggle, 'should show the timer as unpinned').toHaveAttribute('aria-pressed', 'false');
-    await expect(timerPinToggle, 'should offer to pin the timer').toHaveAttribute('aria-label', 'Pin app');
+    await expect(timerPinToggle, 'should name the timer pin toggle').toHaveAttribute('aria-label', `Pin ${e.timerApp}`);
     await this.modPage.wasRemoved(e.timerStopwatchFeature, 'should remove the timer button from the sidebar');
     await this.modPage.hasText(e.pinnedAppsCounter, '2 out of 3 pinned apps', 'should count one pinned app less');
     await this.hasGalleryApps(APP_NAMES, 'should keep the unpinned timer in the gallery');
 
     await timerPinToggle.click();
     await expect(timerPinToggle, 'should show the timer as pinned again').toHaveAttribute('aria-pressed', 'true');
+    await expect(timerPinToggle, 'should keep the same accessible name when pressed').toHaveAttribute(
+      'aria-label',
+      `Pin ${e.timerApp}`,
+    );
     await this.modPage.hasElement(e.timerStopwatchFeature, 'should bring the timer button back to the sidebar');
     await this.modPage.hasText(e.pinnedAppsCounter, '3 out of 3 pinned apps', 'should count the timer again');
     await this.modPage.waitAndClick(e.timerStopwatchFeature);

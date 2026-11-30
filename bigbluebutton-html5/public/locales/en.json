@@ -199,6 +199,7 @@
     "app.appsGallery.maxpinnedApps": "{pinnedCount} out of {maxPinned} pinned apps",
     "app.appsGallery.maxpinnedAppsContinue": "in the sidebar.",
     "app.appsGallery.searchPlaceholder": "Search",
+    "app.appsGallery.pinAppLabel": "Pin {appName}",
     "app.appsGallery.pinTooltip": "Pin app",
     "app.appsGallery.unpinTooltip": "Unpin app",
     "app.appsGallery.gridViewLabel": "Grid view",
