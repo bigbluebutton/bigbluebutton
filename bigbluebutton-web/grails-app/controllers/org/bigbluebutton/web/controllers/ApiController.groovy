@@ -1959,6 +1959,10 @@ class ApiController {
               isDefaultPresentation,
       )
     } else {
+      if (pres != null) {
+        sendInvalidMimeType(meetingId, presId, presFilename, pres, filenameExt, current,
+                "preupload-raw-authz-token", isDefaultPresentation)
+      }
       org.bigbluebutton.presentation.Util.deleteDirectoryFromFileHandlingErrors(pres)
     }
   }
@@ -2082,9 +2086,35 @@ class ApiController {
               isDefaultPresentation,
       )
     } else {
+      if (pres != null) {
+        sendInvalidMimeType(meetingId, presId, presFilename, pres, filenameExt, current,
+                "preupload-download-authz-token", isDefaultPresentation)
+      }
       org.bigbluebutton.presentation.Util.deleteDirectoryFromFileHandlingErrors(pres)
       log.error("Document [${address}] sent is not supported as a presentation")
     }
+  }
+
+  // A document bbb-web has (pres is null when it couldn't be fetched or written, and that is
+  // reported, or not, where it failed) but won't convert, because of its type or a type that doesn't
+  // match its extension, is reported as INVALID_MIME_TYPE, as an upload of it is. Otherwise the caller
+  // got SUCCESS and the presenter is never told why the document is missing. Call it before the file
+  // is deleted: the message carries the type found in it.
+  private sendInvalidMimeType(meetingId, presId, filename, File presFile, filenameExt, current, authzToken,
+                              isDefaultPresentation) {
+    UploadedPresentation uploadedPres = new UploadedPresentation("DEFAULT_PRESENTATION_POD",
+            meetingId,
+            presId,
+            filename,
+            presentationService.presentationBaseUrl,
+            current,
+            authzToken,
+            false,
+            new ArrayList<String>(),
+            isDefaultPresentation
+    )
+    presentationService.sendDocConversionFailedOnMimeType(uploadedPres,
+            SupportedFileTypes.detectMimeType(presFile), filenameExt)
   }
 
 
