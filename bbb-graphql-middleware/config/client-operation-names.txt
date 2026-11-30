@@ -34,6 +34,7 @@ FetchPluginDataChannelEntry
 FetchPluginDataChannelPublicEntry
 GetAudioCaptionsCount
 GetChatData
+GetMentionUsers
 GetNotesLastUpdatedAt
 GetUserNames
 GridUsers
@@ -51,6 +52,7 @@ Patched_CurrentUserConnStatus
 Patched_FetchPluginDataChannelEntry
 Patched_FetchPluginDataChannelPublicEntry
 Patched_GetAudioCaptionsCount
+Patched_GetMentionUsers
 Patched_GetNotesLastUpdatedAt
 Patched_GridUsers
 Patched_GridUsersCount
@@ -114,6 +116,7 @@ PresentationRemove
 PresentationSetCurrent
 PresentationSetDownloadable
 PresentationSetPage
+PresentationSetPageByNum
 PresentationSetPageInfiniteWhiteboard
 PresentationSetUploadCompletionNotified
 PresentationSetZoom
@@ -151,6 +154,7 @@ UserEjectCameras
 UserJoin
 UserLeaveMeeting
 UserListSubscription
+UserRequestCamera
 UserSendActivitySign
 UserSetChatLocked
 UserSetDeafened
@@ -202,6 +206,7 @@ timerSetTime
 timerStart
 timerStop
 timerSwitchMode
+userCameraRequestAnswer
 userCurrentSubscription
 userIsInvited
 userLastSentPrivateChatMessage
