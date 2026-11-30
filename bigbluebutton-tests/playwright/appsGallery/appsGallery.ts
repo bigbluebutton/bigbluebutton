@@ -17,6 +17,10 @@ export const TWO_PINNED_APPS_SETTINGS_OVERRIDE: ClientSettingsOverrides = {
   public: { app: { appsGallery: { maxPinnedApps: 2 } } },
 };
 
+export const NEW_TIMER_SETTINGS_OVERRIDE: ClientSettingsOverrides = {
+  public: { sidebarNavigation: { appsToLabelAsNew: ['timer'] } },
+};
+
 export class AppsGallery extends MultiUsers {
   async searchAndLaunchApp() {
     await this.openGallery();
@@ -84,6 +88,7 @@ export class AppsGallery extends MultiUsers {
     await this.openGallery();
     await this.modPage.hasText(e.pinnedAppsCounter, '2 out of 2 pinned apps', 'should pin no more apps than allowed');
     await expect.poll(() => this.sidebarPinnedApps(), { message: 'should show two pinned apps' }).toHaveLength(2);
+    await this.hasAppLists(2, 1);
     const [oldestPinnedApp, newestPinnedApp] = await this.sidebarPinnedApps();
     const unpinnedApp = APP_NAMES.find((name) => name !== oldestPinnedApp && name !== newestPinnedApp)!;
     await expect(this.pinToggle(unpinnedApp), 'should show the third app as unpinned').toHaveAttribute(
@@ -110,7 +115,9 @@ export class AppsGallery extends MultiUsers {
   }
 
   galleryApp(name: string): Locator {
-    return this.modPage.page.locator(`${e.appsGalleryItem}[aria-label="${name}"]`);
+    return this.modPage.page
+      .getByRole('button', { name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\s|$)`) })
+      .filter({ hasNot: this.modPage.page.locator('[aria-pressed]') });
   }
 
   pinToggle(name: string): Locator {
@@ -118,13 +125,29 @@ export class AppsGallery extends MultiUsers {
   }
 
   async hasGalleryApps(names: string[], description: string) {
-    const galleryAppNames = () =>
-      this.modPage.page
-        .locator(e.appsGalleryItem)
-        .evaluateAll((items) => items.map((item) => item.getAttribute('aria-label') ?? ''));
-    await expect
-      .poll(async () => (await galleryAppNames()).sort(), { message: description })
-      .toEqual([...names].sort());
+    await expect(this.modPage.page.locator(e.appsGalleryItem), description).toHaveCount(names.length);
+    await Promise.all(names.map(async (name) => {
+      await expect(this.galleryApp(name), `${description}: ${name}`).toHaveCount(1);
+    }));
+  }
+
+  async hasAppLists(pinnedCount: number, otherCount: number) {
+    await expect(
+      this.modPage.page.getByRole('list', { name: 'Pinned apps' }).getByRole('listitem'),
+      'should expose pinned apps as list items',
+    ).toHaveCount(pinnedCount);
+    await expect(
+      this.modPage.page.getByRole('list', { name: 'Other apps' }).getByRole('listitem'),
+      'should expose other apps as list items',
+    ).toHaveCount(otherCount);
+  }
+
+  async hasNewAppAccessibleName() {
+    await this.openGallery();
+    await expect(this.galleryApp(e.timerApp)).toHaveAccessibleName(`${e.timerApp} New`);
+    await this.modPage.dragResizeHandle(e.resizeSidebarContentMain, 500);
+    await this.modPage.page.getByRole('button', { name: 'Grid view' }).click();
+    await expect(this.galleryApp(e.timerApp)).toHaveAccessibleName(`${e.timerApp} New`);
   }
 
   // the apps pinned to the sidebar, in the order they were pinned
