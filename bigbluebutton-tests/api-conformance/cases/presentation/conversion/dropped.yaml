@@ -1,10 +1,11 @@
 # yaml-language-server: $schema=../../../runner/schema/case.schema.json
-# A GIF or a TIFF, which bbb-web doesn't take, is dropped before
-# conversion: nothing is said about it, to akka-apps or the presenter.
-# (svg, empty files and documents whose content doesn't match their name
-# are create's and insertDocument's cases.)
+# A GIF or a TIFF, which bbb-web doesn't take, isn't converted: bbb-web
+# deletes it before its conversion starts, so akka-apps never hears of the
+# document. That the presenter isn't told either is a defect
+# (unsupported-reported). (svg, empty files and documents whose content
+# doesn't match their name are create's and insertDocument's cases.)
 id: presentation.conversion.dropped
-title: A ${kind} is dropped without a message
+title: A ${kind} isn't converted
 endpoint: presentation
 class: contract
 tags: [ci, conversion]
