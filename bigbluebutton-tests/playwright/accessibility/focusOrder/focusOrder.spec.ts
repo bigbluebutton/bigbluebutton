@@ -5,6 +5,7 @@ import { elements as e } from '../../core/elements';
 import { linkIssue } from '../../core/helpers';
 import { test } from '../../core/setup/fixtures';
 import { openSettings } from '../../options/util';
+import { startScreenshare } from '../../screenshare/util';
 import { MultiUsers } from '../../user/multiusers';
 
 const activateWithKeyboard = async (locator: Locator) => {
@@ -129,6 +130,78 @@ test.describe.parallel('Keyboard focus order', { tag: '@ci' }, () => {
     await expect(userPage.page.locator('[data-test="waitingPresenterStatus"]')).toBeFocused();
     await modPage.page.locator(e.approvePresenter).click();
     await expect(userPage.page.locator('[data-test="startScreenShare"] button')).toBeFocused();
+  });
+
+  test('returns focus to request presenter after a denied request', async ({ browser, context, page }, testInfo) => {
+    const session = new MultiUsers(browser, context);
+    await session.initModPage(page, { testInfo });
+    await session.initUserPage(context, { testInfo });
+    const { modPage, userPage } = session;
+
+    await activateWithKeyboard(userPage.page.locator(e.mediaAreaButton));
+    await activateWithKeyboard(userPage.page.locator(e.requestPresenterButton));
+    await expect(userPage.page.locator('[data-test="waitingPresenterStatus"]')).toBeFocused();
+    await modPage.page.locator(e.denyPresenter).click();
+    await expect(userPage.page.locator(e.requestPresenterButton)).toBeFocused();
+    await expect(userPage.page.locator('#mediaAreaDropUp')).toBeVisible();
+  });
+
+  test('does not move focus after promotion while the media area is closed', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    const session = new MultiUsers(browser, context);
+    await session.initModPage(page, { testInfo });
+    await session.initUserPage(context, { testInfo });
+    const { modPage, userPage } = session;
+
+    await activateWithKeyboard(userPage.page.locator(e.mediaAreaButton));
+    await activateWithKeyboard(userPage.page.locator(e.requestPresenterButton));
+    await expect(userPage.page.locator('[data-test="waitingPresenterStatus"]')).toBeFocused();
+    await userPage.page.keyboard.press('Escape');
+    await expect(userPage.page.locator('#mediaAreaDropUp')).toBeHidden();
+    await modPage.page.locator(e.approvePresenter).click();
+    await activateWithKeyboard(userPage.page.locator(e.mediaAreaButton));
+    await expect(userPage.page.locator(e.mediaAreaButton)).toBeFocused();
+  });
+
+  test('returns focus to the screen share option after stopping screen sharing', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    const session = new MultiUsers(browser, context);
+    await session.initModPage(page, { testInfo });
+    const { modPage } = session;
+
+    await startScreenshare(modPage);
+    await modPage.page.keyboard.press('Alt+A');
+    await expect(modPage.page.locator('#mediaAreaDropUp')).toBeVisible();
+    await activateWithKeyboard(modPage.page.locator('button[data-test="StopSharing"]'));
+    await expect(modPage.page.locator('[data-test="startScreenShare"] button')).toBeFocused();
+    await expect(modPage.page.locator('#mediaAreaDropUp')).toBeVisible();
+  });
+
+  test('returns focus to the camera option after stopping camera as content', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    const session = new MultiUsers(browser, context);
+    await session.initModPage(page, { testInfo });
+    const { modPage } = session;
+
+    await modPage.waitAndClick(e.mediaAreaButton);
+    await modPage.waitAndClick(e.shareCameraAsContent);
+    await modPage.hasElement(e.videoPreview, 'should display the camera preview when sharing camera as content');
+    await modPage.waitAndClick(e.startCameraAsContent);
+    await modPage.hasElement(e.screenShareVideo, 'should display camera as content');
+    await modPage.page.keyboard.press('Alt+A');
+    await expect(modPage.page.locator('#mediaAreaDropUp')).toBeVisible();
+    await activateWithKeyboard(modPage.page.locator('button[data-test="StopSharing"]'));
+    await expect(modPage.page.locator('[data-test="cameraAsContent"] button')).toBeFocused();
+    await expect(modPage.page.locator('#mediaAreaDropUp')).toBeVisible();
   });
 
   test('returns focus to the video link option after stopping an external video', async ({

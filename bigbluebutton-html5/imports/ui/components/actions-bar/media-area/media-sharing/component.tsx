@@ -198,6 +198,8 @@ const MediaSharingModal: React.FC<MediaSharingModalProps> = ({
     const viewChanged = previousView.current !== currentView;
     const presenterRequestResolved = wasWaitingPresenter.current && !isWaitingPresenter;
     const becamePresenter = !wasPresenter.current && amIPresenter;
+    wasWaitingPresenter.current = isWaitingPresenter;
+    wasPresenter.current = amIPresenter;
     if (!open || (!viewChanged && !isWaitingPresenter && !presenterRequestResolved && !becamePresenter)) return;
     requestAnimationFrame(() => {
       let focusTarget: HTMLElement | null = null;
@@ -206,7 +208,7 @@ const MediaSharingModal: React.FC<MediaSharingModalProps> = ({
       } else if (isWaitingPresenter) {
         focusTarget = document.querySelector('[data-test="waitingPresenterStatus"]');
       } else if (presenterRequestResolved) {
-        focusTarget = document.querySelector('.bbb-media-sharing__options button');
+        focusTarget = document.querySelector('.bbb-media-sharing__become-presenter button');
       } else if (currentView === 'main') {
         const triggerByView = {
           presentation: '[data-test="managePresentations"] button',
@@ -220,8 +222,6 @@ const MediaSharingModal: React.FC<MediaSharingModalProps> = ({
       }
       focusTarget?.focus();
       previousView.current = currentView;
-      wasWaitingPresenter.current = isWaitingPresenter;
-      wasPresenter.current = amIPresenter;
     });
   }, [amIPresenter, currentView, isWaitingPresenter, open]);
 
