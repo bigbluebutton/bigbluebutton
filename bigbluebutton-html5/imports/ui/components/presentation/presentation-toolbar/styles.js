@@ -125,6 +125,14 @@ const PresentationSlideControls = styled.div`
 `;
 
 const PrevSlideButton = styled(Button)`
+  &.buttonWrapper:focus:not(:focus-visible) > span {
+    box-shadow: none !important;
+  }
+
+  &.buttonWrapper:focus:not(:focus-visible):not(:hover):not(:active) > span {
+    background-color: ${colorWhite} !important;
+  }
+
   i {
     font-size: 1rem;
 
@@ -139,6 +147,14 @@ const PrevSlideButton = styled(Button)`
 `;
 
 const NextSlideButton = styled(Button)`
+  &.buttonWrapper:focus:not(:focus-visible) > span {
+    box-shadow: none !important;
+  }
+
+  &.buttonWrapper:focus:not(:focus-visible):not(:hover):not(:active) > span {
+    background-color: ${colorWhite} !important;
+  }
+
   i {
     font-size: 1rem;
     
@@ -178,6 +194,12 @@ const SkipSlideSelect = styled.select`
   &:focus {
     outline-style: solid;
     box-shadow: 0 0 0 1px #cdd6e0 !important;
+  }
+
+  &:focus:not(:focus-visible) {
+    box-shadow: none !important;
+    outline: none;
+    background-color: transparent;
   }
 `;
 

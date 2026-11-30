@@ -19,12 +19,18 @@ test.describe.parallel('Keyboard focus order', { tag: '@ci' }, () => {
     const session = new MultiUsers(browser, context);
     await session.initModPage(page, { testInfo });
     const button = session.modPage.page.locator(e.raiseHandBtn);
+    const ring = button.locator(':scope > span').first();
 
     await button.click();
 
     await expect(button).toBeFocused();
-    await expect(button).not.toHaveCSS('outline-style', 'solid');
+    await expect(ring).toHaveCSS('box-shadow', 'none');
     expect(await button.evaluate((element) => element.matches(':focus-visible'))).toBeFalsy();
+
+    await session.modPage.page.keyboard.press('Tab');
+    await button.focus();
+    await expect(ring).not.toHaveCSS('box-shadow', 'none');
+    expect(await button.evaluate((element) => element.matches(':focus-visible'))).toBeTruthy();
   });
 
   test('keeps focus through view switches and button state changes', async ({ browser, context, page }, testInfo) => {
@@ -70,7 +76,7 @@ test.describe.parallel('Keyboard focus order', { tag: '@ci' }, () => {
     await expect(userPage.page.locator('[data-test="waitingPresenterStatus"]')).toBeFocused();
   });
 
-  test('returns focus to the Media Area after stopping an external video', async ({
+  test('returns focus to the video link option after stopping an external video', async ({
     browser,
     context,
     page,
@@ -85,8 +91,10 @@ test.describe.parallel('Keyboard focus order', { tag: '@ci' }, () => {
       .locator('input[data-test="externalVideoUrlInput"]')
       .fill('https://www.youtube.com/watch?v=jNQXAC9IVRw');
     await activateWithKeyboard(modPage.page.locator('button[data-test="ShareExternalVideo"]'));
-    await activateWithKeyboard(modPage.page.locator('button[data-test="stopExternalVideoShare"]'));
-    await expect(modPage.page.locator(e.mediaAreaButton)).toBeFocused();
+    await activateWithKeyboard(modPage.page.locator(e.mediaAreaButton));
+    await activateWithKeyboard(modPage.page.locator('button[data-test="StopSharing"]'));
+    await expect(modPage.page.locator('[data-test="shareExternalVideo"] button')).toBeFocused();
+    await expect(modPage.page.locator('#mediaAreaDropUp')).toBeVisible();
   });
 
   test('moves focus to replacement content and restores confirmation triggers', async ({
@@ -101,7 +109,28 @@ test.describe.parallel('Keyboard focus order', { tag: '@ci' }, () => {
 
     await activateWithKeyboard(modPage.page.locator(e.recordingIndicator).locator('button').first());
     await expect(modPage.page.locator(e.cancelRecordingButton)).toBeFocused();
-    await activateWithKeyboard(modPage.page.locator(e.cancelRecordingButton));
+    await modPage.page.keyboard.press('Escape');
+    await expect(modPage.page.locator(e.recordingIndicator).locator('button').first()).toBeFocused();
+
+    await modPage.page.keyboard.press('Enter');
+    const reopenedCancel = modPage.page.locator(e.cancelRecordingButton).last();
+    await expect(reopenedCancel).toBeFocused();
+    const reopenedToastId = await reopenedCancel.evaluate((element) => element.closest('[id]')?.id);
+    expect(reopenedToastId).toBeTruthy();
+    for (let elapsed = 0; elapsed < 1500; elapsed += 100) {
+      await modPage.page.waitForTimeout(100);
+      expect(
+        await modPage.page.evaluate((toastId) => {
+          const { activeElement } = document;
+          return (
+            activeElement !== document.body &&
+            activeElement?.closest('[id]')?.id === toastId &&
+            !activeElement?.closest('[class*="exit"]')
+          );
+        }, reopenedToastId),
+      ).toBeTruthy();
+    }
+    await activateWithKeyboard(reopenedCancel);
     await expect(modPage.page.locator(e.recordingIndicator).locator('button').first()).toBeFocused();
 
     await activateWithKeyboard(modPage.page.locator(e.leaveMeetingDropdown));

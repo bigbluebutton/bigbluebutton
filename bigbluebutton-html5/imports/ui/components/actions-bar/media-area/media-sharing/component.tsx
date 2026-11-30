@@ -492,6 +492,14 @@ const MediaSharingModal: React.FC<MediaSharingModalProps> = ({
 
   const isSharing = isSharingVideo || hasCameraAsContent || isScreenGloballyBroadcasting;
 
+  const handleStopSharing = () => {
+    let focusTarget = '[data-test="stopScreenShare"] button';
+    if (isSharingVideo) focusTarget = '[data-test="shareExternalVideo"] button';
+    if (hasCameraAsContent) focusTarget = '[data-test="cameraAsContent"] button';
+    document.querySelector<HTMLElement>(focusTarget)?.focus();
+    stopSharingAction?.();
+  };
+
   return (
     <Styled.Overlay onClick={handleClose}>
       {/* Stop propagation so that clicking inside the modal doesn't close it */}
@@ -526,7 +534,7 @@ const MediaSharingModal: React.FC<MediaSharingModalProps> = ({
                     variant="primary"
                     color="danger"
                     disabled={!isSharingVideo && !hasCameraAsContent && !isScreenGloballyBroadcasting}
-                    onClick={() => stopSharingAction?.()}
+                    onClick={handleStopSharing}
                     iconStart={<Icon iconName={stopSharingIcon} />}
                     fullWidth
                   />

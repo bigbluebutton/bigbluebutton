@@ -1,8 +1,17 @@
 import styled from 'styled-components';
-import { colorWhite } from '/imports/ui/stylesheets/styled-components/palette';
+import {
+  btnDefaultBg,
+  btnPrimaryBg,
+  colorWhite,
+} from '/imports/ui/stylesheets/styled-components/palette';
 import Button from '/imports/ui/components/common/button/component';
 
 const RaiseHandButton = styled(Button)`
+  &.buttonWrapper:focus:not(:focus-visible) > span {
+    box-shadow: none !important;
+    background-color: ${({ color }) => (color === 'primary' ? btnPrimaryBg : btnDefaultBg)};
+  }
+
 ${({ ghost }) => ghost && `
   & > span {
     box-shadow: none;

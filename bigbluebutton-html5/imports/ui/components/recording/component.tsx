@@ -77,15 +77,23 @@ const RecordingComponent: React.FC<RecordingComponentProps> = ({
     toast.dismiss(recordingToastId);
   }, [recordingToastId]);
 
+  const focusRecordingButton = React.useCallback(() => {
+    requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>('[data-test="recordingIndicator"] button')?.focus();
+    });
+  }, []);
+
   const handleCancel = React.useCallback(() => {
     dismissRecordingToast();
     onRequestClose();
-  }, [dismissRecordingToast, onRequestClose]);
+    focusRecordingButton();
+  }, [dismissRecordingToast, focusRecordingButton, onRequestClose]);
 
   const handleConfirm = React.useCallback(() => {
     dismissRecordingToast();
     toggleRecording();
-  }, [dismissRecordingToast, toggleRecording]);
+    focusRecordingButton();
+  }, [dismissRecordingToast, focusRecordingButton, toggleRecording]);
 
   React.useEffect(() => {
     notify(
@@ -106,7 +114,11 @@ const RecordingComponent: React.FC<RecordingComponentProps> = ({
         toastId: recordingToastId,
       },
       (
-        <Styled.NotificationContent>
+        <Styled.NotificationContent
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') handleCancel();
+          }}
+        >
           <Styled.NotificationActions>
             <Styled.CancelButton
               data-test="cancelRecordingButton"
@@ -134,7 +146,10 @@ const RecordingComponent: React.FC<RecordingComponentProps> = ({
       false,
     );
     requestAnimationFrame(() => {
-      document.querySelector<HTMLElement>('[data-test="cancelRecordingButton"]')?.focus();
+      document
+        .getElementById(recordingToastId)
+        ?.querySelector<HTMLElement>('[data-test="cancelRecordingButton"]')
+        ?.focus();
     });
   }, [
     cancelButtonLabel,
@@ -150,9 +165,6 @@ const RecordingComponent: React.FC<RecordingComponentProps> = ({
   React.useEffect(() => {
     return () => {
       dismissRecordingToast();
-      requestAnimationFrame(() => {
-        document.querySelector<HTMLElement>('[data-test="recordingIndicator"] button')?.focus();
-      });
     };
   }, [dismissRecordingToast]);
 

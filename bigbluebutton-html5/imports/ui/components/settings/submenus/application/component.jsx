@@ -1,5 +1,4 @@
 import React from 'react';
-import Button from '/imports/ui/components/common/button/component';
 import SubMenusStyle from '../styles';
 import LocalesDropdown from '/imports/ui/components/common/locales-dropdown/component';
 import { defineMessages, injectIntl } from 'react-intl';
@@ -387,7 +386,7 @@ class ApplicationMenu extends BaseMenu {
         <Styled.Col style={{ justifyContent: 'flex-end' }}>
           <Styled.PullContentRight>
             <Styled.Col>
-              <Button
+              <Styled.FontSizeButton
                 onClick={() => {
                   this.handleDecreaseFontSize();
                 }}
@@ -406,7 +405,7 @@ class ApplicationMenu extends BaseMenu {
               </Styled.BoldLabel>
             </Styled.Col>
             <Styled.Col>
-              <Button
+              <Styled.FontSizeButton
                 onClick={() => {
                   this.handleIncreaseFontSize();
                 }}
