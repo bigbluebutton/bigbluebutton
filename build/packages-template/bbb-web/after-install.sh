@@ -51,9 +51,14 @@ bbb_ensure_secrets() {
     echo "Warning: $BBB_WEB_ETC_CONFIG is a symbolic link to a missing file; not writing securitySalt and pageTokenSecret" >&2
     return 0
   fi
-  if [ ! -f "$BBB_WEB_ETC_CONFIG" ]; then
+  if [ ! -e "$BBB_WEB_ETC_CONFIG" ]; then
     touch "$BBB_WEB_ETC_CONFIG"
     chmod 0644 "$BBB_WEB_ETC_CONFIG"
+  fi
+  # A directory, or a link to /dev/null or another non-regular file, is left alone as well
+  if [ ! -f "$BBB_WEB_ETC_CONFIG" ]; then
+    echo "Warning: $BBB_WEB_ETC_CONFIG is not a regular file; not writing securitySalt and pageTokenSecret" >&2
+    return 0
   fi
 
   for entry in securitySalt:CHANGE_ME_API_SECRET pageTokenSecret:CHANGE_ME_PAGE_TOKEN_SECRET; do

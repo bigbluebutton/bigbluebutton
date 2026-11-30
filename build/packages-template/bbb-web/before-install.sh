@@ -61,9 +61,14 @@ keep_packaged_secret() {
     echo "Error: $BBB_WEB_ETC_CONFIG is a symbolic link to a missing file, so the ${key} in use cannot be kept there. Fix the link and run the upgrade again." >&2
     exit 1
   fi
-  if [ ! -f "$BBB_WEB_ETC_CONFIG" ]; then
+  if [ ! -e "$BBB_WEB_ETC_CONFIG" ]; then
     touch "$BBB_WEB_ETC_CONFIG"
     chmod 0644 "$BBB_WEB_ETC_CONFIG"
+  fi
+  # A directory, or a link to /dev/null or another non-regular file, cannot hold the secret
+  if [ ! -f "$BBB_WEB_ETC_CONFIG" ]; then
+    echo "Error: $BBB_WEB_ETC_CONFIG is not a regular file, so the ${key} in use cannot be kept there. Make it a regular file and run the upgrade again." >&2
+    exit 1
   fi
   # Drop the unusable lines of the key, so the file keeps a single one
   sed -i --follow-symlinks -E "/^[[:space:]]*${key}([[:space:]]*[=:]|[[:space:]]|$)/d" "$BBB_WEB_ETC_CONFIG"
