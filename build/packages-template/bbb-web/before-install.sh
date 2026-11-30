@@ -70,8 +70,11 @@ keep_packaged_secret() {
     echo "Error: $BBB_WEB_ETC_CONFIG is not a regular file, so the ${key} in use cannot be kept there. Make it a regular file and run the upgrade again." >&2
     exit 1
   fi
-  # Drop the unusable lines of the key, so the file keeps a single one
-  sed -i --follow-symlinks -E "/^[[:space:]]*${key}([[:space:]]*[=:]|[[:space:]]|$)/d" "$BBB_WEB_ETC_CONFIG"
+  # Drop the lines of the key (the last one, which bbb-web reads, is unusable), so the file
+  # keeps a single one. Only when there is one: sed -i rewrites the file as a new inode.
+  if grep -qE "^[[:space:]]*${key}([[:space:]]*[=:]|[[:space:]]|$)" "$BBB_WEB_ETC_CONFIG"; then
+    sed -i --follow-symlinks -E "/^[[:space:]]*${key}([[:space:]]*[=:]|[[:space:]]|$)/d" "$BBB_WEB_ETC_CONFIG"
+  fi
   if [ -s "$BBB_WEB_ETC_CONFIG" ] && [ -n "$(tail -c 1 "$BBB_WEB_ETC_CONFIG")" ]; then
     echo >> "$BBB_WEB_ETC_CONFIG"
   fi

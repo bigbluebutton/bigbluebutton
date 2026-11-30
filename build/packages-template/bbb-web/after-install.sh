@@ -68,8 +68,11 @@ bbb_ensure_secrets() {
     if is_usable_secret "$value" "$placeholder"; then
       continue
     fi
-    # Drop the unusable lines of the key, so the file keeps a single one
-    sed -i --follow-symlinks -E "/^[[:space:]]*${key}([[:space:]]*[=:]|[[:space:]]|$)/d" "$BBB_WEB_ETC_CONFIG"
+    # Drop the lines of the key (the last one, which bbb-web reads, is unusable), so the file
+    # keeps a single one. Only when there is one: sed -i rewrites the file as a new inode.
+    if grep -qE "^[[:space:]]*${key}([[:space:]]*[=:]|[[:space:]]|$)" "$BBB_WEB_ETC_CONFIG"; then
+      sed -i --follow-symlinks -E "/^[[:space:]]*${key}([[:space:]]*[=:]|[[:space:]]|$)/d" "$BBB_WEB_ETC_CONFIG"
+    fi
     if [ -s "$BBB_WEB_ETC_CONFIG" ] && [ -n "$(tail -c 1 "$BBB_WEB_ETC_CONFIG")" ]; then
       echo >> "$BBB_WEB_ETC_CONFIG"  # do not glue the new key to an unterminated last line
     fi
