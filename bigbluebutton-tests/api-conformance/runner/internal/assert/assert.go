@@ -188,8 +188,8 @@ func (c *checker) expand(s string) (string, bool) {
 }
 
 // match applies m to the selected values. Value matchers (equals, regex,
-// type, contains, oneOf) need exactly one value, unless any is set: then
-// any one value may match, as for repeated headers.
+// type, contains, oneOf, noneOf) need exactly one value, unless any is
+// set: then any one value may match, as for repeated headers.
 func (c *checker) match(what string, m spec.Matcher, vals []string, any bool) {
 	if c.err != nil {
 		return
