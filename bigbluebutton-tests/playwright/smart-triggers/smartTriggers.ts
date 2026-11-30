@@ -1,6 +1,6 @@
 import { expect, type Page as PlaywrightPage } from '@playwright/test';
 
-import { ELEMENT_WAIT_LONGER_TIME } from '../core/constants';
+import { ELEMENT_WAIT_EXTRA_LONG_TIME, ELEMENT_WAIT_LONGER_TIME, ELEMENT_WAIT_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
 import { MultiUsers } from '../user/multiusers';
 
@@ -25,10 +25,22 @@ async function appearsWithin(page: PlaywrightPage, selector: string, durationMs:
 }
 
 export class SmartTriggers extends MultiUsers {
+  // toggleMuteMicrophone drops a toggle that lands within its debounce window
+  // of the previous one, and the server can flip the button back sooner than
+  // that. A click on the mute button only ever asks to mute, so it is repeated
+  // until the button reads muted.
+  private async muteMicrophone(description: string) {
+    const muteButton = this.modPage.page.locator(e.muteMicButton);
+    const unmuteButton = this.modPage.page.locator(e.unmuteMicButton);
+    await expect(async () => {
+      if (await muteButton.isVisible()) await muteButton.click();
+      await expect(unmuteButton, description).toBeVisible({ timeout: ELEMENT_WAIT_TIME });
+    }).toPass({ timeout: ELEMENT_WAIT_EXTRA_LONG_TIME });
+  }
+
   async mutedAlertStaysOffUntilUnmute() {
     await this.modPage.joinMicrophone();
-    await this.modPage.waitAndClick(e.muteMicButton);
-    await this.modPage.hasElement(e.unmuteMicButton, 'should display the unmute button after muting');
+    await this.muteMicrophone('should display the unmute button after muting');
     await this.modPage.hasElement(
       e.mutedAlert,
       'should warn that the user is talking while muted',
@@ -49,7 +61,7 @@ export class SmartTriggers extends MultiUsers {
 
     await this.modPage.waitAndClick(e.unmuteMicButton);
     await this.modPage.hasElement(e.muteMicButton, 'should display the mute button after unmuting');
-    await this.modPage.waitAndClick(e.muteMicButton);
+    await this.muteMicrophone('should display the unmute button after muting again');
     await this.modPage.hasElement(
       e.mutedAlert,
       'should warn again after the user unmuted and muted again',
