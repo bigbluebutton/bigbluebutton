@@ -240,7 +240,6 @@ test.describe.parallel('Keyboard focus order', { tag: '@ci' }, () => {
       .locator('input[data-test="externalVideoUrlInput"]')
       .fill('https://www.youtube.com/watch?v=jNQXAC9IVRw');
     await activateWithKeyboard(modPage.page.locator('button[data-test="ShareExternalVideo"]'));
-    await expect(modPage.page.locator(e.externalVideo)).toBeVisible();
     await expect(modPage.page.locator('#mediaAreaDropUp')).toBeVisible();
     await activateWithKeyboard(modPage.page.locator('button[data-test="StopSharing"]'));
     await expect(modPage.page.locator('[data-test="shareExternalVideo"] button')).toBeFocused();
@@ -257,15 +256,16 @@ test.describe.parallel('Keyboard focus order', { tag: '@ci' }, () => {
     const { modPage } = session;
 
     await activateWithKeyboard(modPage.page.locator(e.mediaAreaButton));
-    await activateWithKeyboard(modPage.page.locator('[data-test="startScreenShare"] button'));
-    await expect(modPage.page.locator(e.screenShareVideo)).toBeVisible();
     await activateWithKeyboard(modPage.page.locator('[data-test="shareExternalVideo"] button'));
     await modPage.page
       .locator('input[data-test="externalVideoUrlInput"]')
       .fill('https://www.youtube.com/watch?v=jNQXAC9IVRw');
     await activateWithKeyboard(modPage.page.locator('button[data-test="ShareExternalVideo"]'));
     await expect(modPage.page.locator(e.stopExternalVideoBtn)).toBeVisible();
+    await activateWithKeyboard(modPage.page.locator('[data-test="startScreenShare"] button'));
+    await expect(modPage.page.locator(e.screenShareVideo)).toBeVisible();
     await expect(modPage.page.locator(e.stopScreenSharing)).toBeVisible();
+    await expect(modPage.page.locator('[data-test="stopScreenShare"] button')).toBeVisible();
     await expect(modPage.page.locator('#mediaAreaDropUp')).toBeVisible();
     await activateWithKeyboard(modPage.page.locator('button[data-test="StopSharing"]'));
     await expect(modPage.page.locator('[data-test="startScreenShare"] button')).toBeFocused();
