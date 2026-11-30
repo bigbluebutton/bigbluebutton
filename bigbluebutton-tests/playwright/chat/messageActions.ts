@@ -6,6 +6,37 @@ import { Chat } from './chat';
 import { checkLastMessageSent, openPublicChat } from './util';
 
 export class MessageActions extends Chat {
+  async messageContentPrecedesToolbar() {
+    await openPublicChat(this.modPage);
+    await this.modPage.fill(e.chatBox, e.message);
+    await this.modPage.waitAndClick(e.sendButton);
+    await checkLastMessageSent(this.modPage, e.message);
+
+    const lastMessageItem = this.modPage.page.locator(e.chatMessageItem).last();
+    await lastMessageItem.hover();
+    await expect(
+      lastMessageItem.locator(e.messageToolbar),
+      'should display the message toolbar when hovering a message',
+    ).toBeVisible();
+
+    const contentPrecedesToolbar = await lastMessageItem.evaluate(
+      (messageItem, selectors) => {
+        const contentNode = messageItem.querySelector(selectors.content);
+        const toolbarNode = messageItem.querySelector(selectors.toolbar);
+
+        return (
+          contentNode !== null &&
+          toolbarNode !== null &&
+          // eslint-disable-next-line no-bitwise
+          Boolean(contentNode.compareDocumentPosition(toolbarNode) & Node.DOCUMENT_POSITION_FOLLOWING)
+        );
+      },
+      { content: e.chatMessageContent, toolbar: e.messageToolbar },
+    );
+
+    expect(contentPrecedesToolbar, 'should render the message content before its action toolbar').toBeTruthy();
+  }
+
   async editMessageFromToolbarButton() {
     await openPublicChat(this.modPage);
     // send a message

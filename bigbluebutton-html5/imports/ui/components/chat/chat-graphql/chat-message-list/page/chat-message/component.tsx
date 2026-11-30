@@ -991,27 +991,6 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
       $emphasizedMessage={message.chatEmphasizedText}
       role="listitem"
     >
-      <ChatMessageToolbar
-        isCustomPluginMessage={isCustomPluginMessage}
-        hasToolbar={hasToolbar && messageContent.showToolbar}
-        locked={locked}
-        deleted={!!deleteTime}
-        isPinned={isPinned}
-        own={message.user?.userId === currentUserId}
-        amIModerator={currentUserIsModerator}
-        messageSequence={message.messageSequence}
-        onReactionPopoverOpenChange={setIsToolbarReactionPopoverOpen}
-        reactionPopoverIsOpen={isToolbarReactionPopoverOpen}
-        chatDeleteEnabled={chatDeleteEnabled}
-        chatEditEnabled={chatEditEnabled}
-        chatReactionsEnabled={chatReactionsEnabled}
-        chatReplyEnabled={chatReplyEnabled}
-        onDelete={onDelete}
-        onEdit={onEdit}
-        onReply={onReply}
-        togglePin={togglePin}
-        isPublicChat={isPublicChat}
-      />
       {message.replyToMessage && !deleteTime && (
         <ChatMessageReplied
           message={message.replyToMessage.messageAsHtml || ''}
@@ -1066,6 +1045,27 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
           {intl.formatMessage(intlMessages.deleteMessage, { userName: message.deletedBy?.name })}
         </DeleteMessage>
       )}
+      <ChatMessageToolbar
+        isCustomPluginMessage={isCustomPluginMessage}
+        hasToolbar={hasToolbar && messageContent.showToolbar}
+        locked={locked}
+        deleted={!!deleteTime}
+        isPinned={isPinned}
+        own={message.user?.userId === currentUserId}
+        amIModerator={currentUserIsModerator}
+        messageSequence={message.messageSequence}
+        onReactionPopoverOpenChange={setIsToolbarReactionPopoverOpen}
+        reactionPopoverIsOpen={isToolbarReactionPopoverOpen}
+        chatDeleteEnabled={chatDeleteEnabled}
+        chatEditEnabled={chatEditEnabled}
+        chatReactionsEnabled={chatReactionsEnabled}
+        chatReplyEnabled={chatReplyEnabled}
+        onDelete={onDelete}
+        onEdit={onEdit}
+        onReply={onReply}
+        togglePin={togglePin}
+        isPublicChat={isPublicChat}
+      />
     </ChatMessageContentWrapper>
   );
 
