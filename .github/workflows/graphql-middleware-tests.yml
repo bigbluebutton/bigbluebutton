@@ -1,0 +1,44 @@
+name: GraphQL middleware - Go tests
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "bbb-graphql-middleware/**"
+      - ".github/workflows/graphql-middleware-tests.yml"
+permissions:
+  contents: read
+concurrency:
+  # A new push to a PR cancels its last run.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  middleware:
+    # The middleware's own tests run against in-process fakes (bbb-web,
+    # akka-apps, Hasura), so they need no BigBlueButton server.
+    runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: bbb-graphql-middleware
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: bbb-graphql-middleware/go.mod
+          cache-dependency-path: bbb-graphql-middleware/go.sum
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then echo "$unformatted"; exit 1; fi
+      # Linux only: the middleware runs only on Linux.
+      - name: go vet
+        run: go vet ./...
+      - name: go test, with the race detector
+        run: go test -race -count=2 ./...
+      # A second run, because the two end-to-end tests of
+      # internal/websrv/acceptedConnection_test.go are built only without the
+      # race detector (//go:build !race).
+      - name: go test, without the race detector
+        run: go test -count=1 ./...
