@@ -667,6 +667,7 @@ export const elements = {
   connectionStatusItemEmpty: 'li[data-test="connectionStatusItemEmpty"]',
   connectionStatusTab2: 'span[id="my-logs-tab"]',
   connectionStatusItemUser: 'li[data-test="connectionStatusItemUser"]',
+  connectionStatusLevel: '[data-test="connectionStatusLevel"]',
   connectionStatusLinkToSettings: `${networkDataContainer} span[role="button"]`,
   dataSavingWebcams: 'input[data-test="dataSavingWebcams"]',
   connectionStatusOfflineUser: 'div[data-test="offlineUser"]',
