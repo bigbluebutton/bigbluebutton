@@ -1721,7 +1721,7 @@ class ApiController {
               presentationService.submitPresentationTask(conf.getInternalId(), "default presentation") {
                 downloadAndProcessDocument(defaultPresentationUrl, conf.getInternalId(),
                         document.current /* default presentation */, defaultPresFilename, false,
-                        true, isDefaultPresentation, isPreUploadedPresentationFromParameter, isFromInsertAPI);
+                        true, isDefaultPresentation, isPreUploadedPresentationFromParameter);
               }
             }
           }
@@ -1770,7 +1770,7 @@ class ApiController {
             pendingPresentationTasks << {
               presentationService.submitPresentationTask(conf.getInternalId(), documentUrl) {
                 downloadAndProcessDocument(documentUrl, conf.getInternalId(), isCurrent /* default presentation */,
-                        presOrigFilename, isDownloadable, isRemovable, isDefaultPresentation, isPreUploadedPresentationFromParameter, isFromInsertAPI);
+                        presOrigFilename, isDownloadable, isRemovable, isDefaultPresentation, isPreUploadedPresentationFromParameter);
               }
             }
           }
@@ -1788,7 +1788,7 @@ class ApiController {
               def decodedBytes = b64.decode(document.text().getBytes())
               presentationService.submitPresentationTask(conf.getInternalId(), documentName) {
                 processDocumentFromRawBytes(decodedBytes, documentName,
-                        conf.getInternalId(), isCurrent, isDownloadable, isRemovable/* default presentation */, isDefaultPresentation, isFromInsertAPI);
+                        conf.getInternalId(), isCurrent, isDownloadable, isRemovable/* default presentation */, isDefaultPresentation);
               }
             }
           }
@@ -1897,7 +1897,7 @@ class ApiController {
   }
 
   private processDocumentFromRawBytes(bytes, presOrigFilename, meetingId, current, isDownloadable, isRemovable,
-                                  isDefaultPresentation, isFromInsertAPI) {
+                                  isDefaultPresentation) {
     def uploadFailed = false
     def uploadFailReasons = new ArrayList<String>()
     long maxFileSize = paramsProcessorUtil.getMaxPresentationFileUpload()
@@ -1918,11 +1918,11 @@ class ApiController {
       presId = Util.generatePresentationId(presFilename)
       uploadFailReasons.add("file_too_large")
       uploadFailed = true
-      if (isFromInsertAPI) {
-        meetingService.sendPresentationUploadMaxFilesizeMessage(
-                presId, "DEFAULT_PRESENTATION_POD", meetingId, presFilename,
-                "preupload-raw-authz-token", bytes.length, (int) Math.min(maxFileSize, Integer.MAX_VALUE))
-      }
+      // Reported for create's documents as for insertDocument's: either way the caller already got
+      // SUCCESS, and only this tells the presenter why the document is missing.
+      meetingService.sendPresentationUploadMaxFilesizeMessage(
+              presId, "DEFAULT_PRESENTATION_POD", meetingId, presFilename,
+              "preupload-raw-authz-token", bytes.length, (int) Math.min(maxFileSize, Integer.MAX_VALUE))
     } else {
       String presentationDir = presentationService.getPresentationDir()
       presId = Util.generatePresentationId(presFilename)
@@ -2001,7 +2001,7 @@ class ApiController {
   }
 
   private downloadAndProcessDocument(address, meetingId, current, presOrigFilename, isDownloadable, isRemovable,
-                                 isDefaultPresentation, isPreUploadedPresentationFromParameter, isFromInsertAPI) {
+                                 isDefaultPresentation, isPreUploadedPresentationFromParameter) {
     log.debug("ApiController#downloadAndProcessDocument(${address}, ${meetingId}, ${presOrigFilename})");
 
     def uploadFailed = false
@@ -2035,11 +2035,11 @@ class ApiController {
             log.warn("Upload failed. Downloaded file exceeded max ${maxFileSize} bytes for meeting=[${meetingId}], url=[${address}]")
             uploadFailReasons.add("file_too_large")
             uploadFailed = true
-            if (isFromInsertAPI) {
-              meetingService.sendPresentationUploadMaxFilesizeMessage(
-                      presId, "DEFAULT_PRESENTATION_POD", meetingId, presFilename,
-                      "preupload-download-authz-token", (int) Math.min(maxFileSize, Integer.MAX_VALUE), (int) Math.min(maxFileSize, Integer.MAX_VALUE))
-            }
+            // Reported for create's documents as for insertDocument's: either way the caller already
+            // got SUCCESS, and only this tells the presenter why the document is missing.
+            meetingService.sendPresentationUploadMaxFilesizeMessage(
+                    presId, "DEFAULT_PRESENTATION_POD", meetingId, presFilename,
+                    "preupload-download-authz-token", (int) Math.min(maxFileSize, Integer.MAX_VALUE), (int) Math.min(maxFileSize, Integer.MAX_VALUE))
             break
           default:
             log.error("Failed to download presentation=[${address}], meeting=[${meetingId}], fileName=[${presOrigFilename}]")
