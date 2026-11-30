@@ -51,6 +51,7 @@ interface VideoListItemProps {
   onHandleVideoFocus: ((id: string) => void) | null;
   onVideoItemMount: (ref: HTMLVideoElement) => void;
   onVideoItemUnmount: (stream: string) => void;
+  onVideoDataLoaded?: () => void;
   settingsSelfViewDisable: boolean;
   stream: VideoItem;
   makeDragOperations: (userId?: string) => {
@@ -161,6 +162,24 @@ const TalkingContent: React.FC<TalkingContentProps> = ({
   );
 };
 
+type CurrentUserProjectionArg = Parameters<NonNullable<Parameters<typeof useCurrentUser>[0]>>[0];
+
+const projectCurrentUserForConnectingTile = (u: CurrentUserProjectionArg) => ({
+  userId: u.userId,
+  pinned: u.pinned,
+  nameSortable: u.nameSortable,
+  name: u.name,
+  away: u.away,
+  role: u.role,
+  avatar: u.avatar,
+  color: u.color,
+  presenter: u.presenter,
+  clientType: u.clientType,
+  raiseHand: u.raiseHand,
+  isModerator: u.isModerator,
+  reactionEmoji: u.reactionEmoji,
+});
+
 interface WebcamConnectingProps {
   user: Partial<User>;
   stream: VideoItem;
@@ -192,13 +211,42 @@ const WebcamConnecting: React.FC<WebcamConnectingProps> = ({
   );
 };
 
+const ConnectingWebcamConnecting: React.FC<Omit<WebcamConnectingProps, 'user'>> = (props) => {
+  const { data: currentUser } = useCurrentUser(projectCurrentUserForConnectingTile);
+
+  // eslint-disable-next-line react/jsx-props-no-spreading
+  return <WebcamConnecting {...props} user={currentUser ?? {}} />;
+};
+
+interface ConnectingUserStatusProps {
+  voiceUser?: {
+    listenOnly: boolean;
+    joined: boolean;
+    deafened?: boolean;
+  };
+  stream: VideoItem;
+}
+
+const ConnectingUserStatus: React.FC<ConnectingUserStatusProps> = ({ voiceUser, stream }) => {
+  const { data: currentUser } = useCurrentUser(projectCurrentUserForConnectingTile);
+
+  return (
+    <UserStatus
+      voiceUser={voiceUser}
+      user={currentUser ?? {}}
+      stream={stream}
+    />
+  );
+};
+
 const VideoListItem: React.FC<VideoListItemProps> = (props) => {
   const {
     name, isFullscreenContext, layoutContextDispatch, onHandleVideoFocus,
     cameraId, canFocus, focused, onVideoItemMount, onVideoItemUnmount,
-    makeDragOperations, dragging, draggingOver, isRTL, isStream, settingsSelfViewDisable,
-    disabledCams, amIModerator, stream, setUserCamerasRequestedFromPlugin,
-    pluginUserCameraHelperPerPosition, raisedHandPosition,
+    onVideoDataLoaded, makeDragOperations, dragging, draggingOver, isRTL,
+    isStream, settingsSelfViewDisable, disabledCams, amIModerator, stream,
+    setUserCamerasRequestedFromPlugin, pluginUserCameraHelperPerPosition,
+    raisedHandPosition,
   } = props;
 
   const intl = useIntl();
@@ -232,24 +280,9 @@ const VideoListItem: React.FC<VideoListItemProps> = (props) => {
   const raiseHand = (stream.type === VIDEO_TYPES.GRID && stream?.raiseHand)
     || (stream.type === VIDEO_TYPES.STREAM && stream.user?.raiseHand)
     || (stream.type === VIDEO_TYPES.AUDIO_ONLY && stream.user?.raiseHand);
-  const { data: currentUser } = useCurrentUser((u) => ({
-    userId: u.userId,
-    pinned: u.pinned,
-    nameSortable: u.nameSortable,
-    name: u.name,
-    away: u.away,
-    disconnected: u.disconnected,
-    role: u.role,
-    avatar: u.avatar,
-    color: u.color,
-    presenter: u.presenter,
-    clientType: u.clientType,
-    raiseHand: u.raiseHand,
-    isModerator: u.isModerator,
-    reactionEmoji: u.reactionEmoji,
-  }));
+  const isConnecting = stream.type === VIDEO_TYPES.CONNECTING;
 
-  let user;
+  let user: Partial<User> = {};
   let streamId = '';
   switch (stream.type) {
     case VIDEO_TYPES.STREAM: {
@@ -268,7 +301,6 @@ const VideoListItem: React.FC<VideoListItemProps> = (props) => {
     }
     case VIDEO_TYPES.CONNECTING:
     default: {
-      user = currentUser ?? {};
       streamId = stream.stream;
       break;
     }
@@ -291,7 +323,7 @@ const VideoListItem: React.FC<VideoListItemProps> = (props) => {
 
   const onLoadedData = () => {
     setVideoDataLoaded(true);
-    window.dispatchEvent(new Event('resize'));
+    onVideoDataLoaded?.();
 
     /* used when re-sharing cameras after leaving a breakout room.
     it is needed in cases where the user has more than one active camera
@@ -303,17 +335,11 @@ const VideoListItem: React.FC<VideoListItemProps> = (props) => {
   // component did mount
   useEffect(() => {
     const isAudioOnly = stream.type === VIDEO_TYPES.AUDIO_ONLY;
-    const pluginSqueezedResizeObserver = new ResizeObserver((entry) => {
-      if (entry && entry[0]?.contentRect?.width < VIDEO_CONTAINER_PLUGIN_HELPERS_WIDTH_BOUND) {
-        return setIsVideoPluginHelperSqueezed(true);
-      }
-      return setIsVideoPluginHelperSqueezed(false);
-    });
-    const resizeObserver = new ResizeObserver((entry) => {
-      if (entry && entry[0]?.contentRect?.width < VIDEO_CONTAINER_WIDTH_BOUND) {
-        return setIsVideoSqueezed(true);
-      }
-      return setIsVideoSqueezed(false);
+    const resizeObserver = new ResizeObserver((entries) => {
+      const width = entries?.[0]?.contentRect?.width;
+      if (width === undefined) return;
+      setIsVideoPluginHelperSqueezed(width < VIDEO_CONTAINER_PLUGIN_HELPERS_WIDTH_BOUND);
+      setIsVideoSqueezed(width < VIDEO_CONTAINER_WIDTH_BOUND);
     });
 
     if (!isAudioOnly) {
@@ -325,7 +351,6 @@ const VideoListItem: React.FC<VideoListItemProps> = (props) => {
 
     if (videoContainer.current) {
       resizeObserver.observe(videoContainer.current);
-      pluginSqueezedResizeObserver.observe(videoContainer.current);
     }
 
     return () => {
@@ -333,7 +358,6 @@ const VideoListItem: React.FC<VideoListItemProps> = (props) => {
         videoTag?.current?.removeEventListener('loadeddata', onLoadedData);
         videoTag?.current?.removeEventListener('canplay', onCanPlay);
       }
-      pluginSqueezedResizeObserver.disconnect();
       resizeObserver.disconnect();
     };
   }, []);
@@ -412,7 +436,14 @@ const VideoListItem: React.FC<VideoListItemProps> = (props) => {
     );
   };
 
-  const renderWebcamConnecting = () => (
+  const renderWebcamConnecting = () => (isConnecting ? (
+    <ConnectingWebcamConnecting
+      stream={stream}
+      hasVoice={!!voiceUser}
+      unhealthyStream={videoDataLoaded && !isStreamHealthy}
+      squeezed={false}
+    />
+  ) : (
     <WebcamConnecting
       user={user}
       stream={stream}
@@ -420,9 +451,16 @@ const VideoListItem: React.FC<VideoListItemProps> = (props) => {
       unhealthyStream={videoDataLoaded && !isStreamHealthy}
       squeezed={false}
     />
-  );
+  ));
 
-  const renderWebcamConnectingSqueezed = () => (
+  const renderWebcamConnectingSqueezed = () => (isConnecting ? (
+    <ConnectingWebcamConnecting
+      stream={stream}
+      hasVoice={!!voiceUser}
+      unhealthyStream={videoDataLoaded && !isStreamHealthy}
+      squeezed
+    />
+  ) : (
     <WebcamConnecting
       user={user}
       stream={stream}
@@ -430,7 +468,7 @@ const VideoListItem: React.FC<VideoListItemProps> = (props) => {
       unhealthyStream={videoDataLoaded && !isStreamHealthy}
       squeezed
     />
-  );
+  ));
 
   const renderDefaultButtons = () => (
     <>
@@ -460,11 +498,18 @@ const VideoListItem: React.FC<VideoListItemProps> = (props) => {
           isFullscreenContext={isFullscreenContext}
           layoutContextDispatch={layoutContextDispatch}
         />
-        <UserStatus
-          voiceUser={voiceUser}
-          user={user}
-          stream={stream}
-        />
+        {isConnecting ? (
+          <ConnectingUserStatus
+            voiceUser={voiceUser}
+            stream={stream}
+          />
+        ) : (
+          <UserStatus
+            voiceUser={voiceUser}
+            user={user}
+            stream={stream}
+          />
+        )}
       </Styled.BottomBar>
     </>
   );
