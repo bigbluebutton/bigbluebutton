@@ -22,6 +22,18 @@ export class MessageActions extends Chat {
       lastMessageItem.getByRole('toolbar', { name: 'Message actions' }),
       'should group message actions in a named toolbar',
     ).toBeVisible();
+    await expect(
+      lastMessageItem,
+      'should name the focused message from its content without including its actions',
+    ).toHaveAccessibleName(new RegExp(e.message));
+    await expect(lastMessageItem).not.toHaveAccessibleName(/Message actions/);
+
+    await lastMessageItem.focus();
+    await this.modPage.press('Tab');
+    await expect(
+      lastMessageItem.getByRole('toolbar', { name: 'Message actions' }).locator(':focus'),
+      'should keep message actions reachable by Tab from the focused message',
+    ).toBeVisible();
 
     const contentPrecedesToolbar = await lastMessageItem.evaluate(
       (messageItem, selectors) => {
@@ -454,6 +466,11 @@ export class MessageActions extends Chat {
     await this.modPage.hasElement(e.chatMessageReplied, 'should display the message replied intention container');
     const messageReplied = lastMessageItem.locator(e.chatMessageReplied);
     await expect(messageReplied, 'should display the replied message content in the message sent').toBeVisible();
+    await expect(
+      lastMessageItem,
+      'should include the quoted and reply content in the accessible message name',
+    ).toHaveAccessibleName(new RegExp(`${e.message}.*${e.message2}`));
+    await expect(lastMessageItem).not.toHaveAccessibleName(/Message actions/);
   }
 
   async replyMessageWithTextBeforeLink() {

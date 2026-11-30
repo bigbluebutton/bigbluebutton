@@ -12,6 +12,7 @@ const intlMessages = defineMessages({
 });
 
 interface MessageRepliedProps {
+  id: string;
   message: string;
   sequence: number;
   deletedByUser: string | null;
@@ -19,13 +20,14 @@ interface MessageRepliedProps {
 
 const ChatMessageReplied: React.FC<MessageRepliedProps> = (props) => {
   const {
-    message, sequence, deletedByUser,
+    id, message, sequence, deletedByUser,
   } = props;
 
   const intl = useIntl();
 
   return (
     <Styled.Container
+      id={id}
       data-test="chatMessageReplied"
       onClick={(e) => {
         e.stopPropagation();
