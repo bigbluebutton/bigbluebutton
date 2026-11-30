@@ -18,6 +18,10 @@ export class MessageActions extends Chat {
       lastMessageItem.locator(e.messageToolbar),
       'should display the message toolbar when hovering a message',
     ).toBeVisible();
+    await expect(
+      lastMessageItem.getByRole('toolbar', { name: 'Message actions' }),
+      'should group message actions in a named toolbar',
+    ).toBeVisible();
 
     const contentPrecedesToolbar = await lastMessageItem.evaluate(
       (messageItem, selectors) => {

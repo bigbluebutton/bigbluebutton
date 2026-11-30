@@ -45,6 +45,7 @@
     "app.chat.editTime": "Last edited at {editTime}",
     "app.chat.deleteMessage": "This message has been deleted by {userName}",
     "app.chat.toolbar.reply": "Reply to message {messageSequence}",
+    "app.chat.toolbar.messageActions": "Message actions",
     "app.chat.toolbar.reply.cancel": "Cancel ({cancelKey})",
     "app.chat.toolbar.edit": "Edit",
     "app.chat.toolbar.delete": "Delete",
