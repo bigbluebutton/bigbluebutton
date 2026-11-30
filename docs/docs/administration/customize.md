@@ -2137,7 +2137,7 @@ The class names the client generates for its components change from build to bui
 - `bbb-<block>__<element>` names a part of it, for example `bbb-navigation__item` or `bbb-chat-message__time`;
 - `bbb-<block>--<state>` marks a state, for example `bbb-avatar--presenter`, `bbb-navigation__item--active` or `bbb-mute-toggle--muted`.
 
-The classes cover the avatars, the navigation sidebar and its items, the sidebar panels and their headers, the chat and its messages, the user list, buttons, the actions bar, the microphone and camera buttons, the nav bar and its items, the talking indicator, the presentation and its toolbar, webcams, the timer indicator and the notifications bar. For example, to highlight the open item of the navigation sidebar and to turn the microphone button red while the user is muted:
+The classes cover the avatars, the navigation sidebar and its items, the sidebar panels and their headers, the auxiliary sidebar panel of Multi-Functional Mode, the chat and its messages (including their reactions, the pinned message and the reply preview), the user list and its raised hands list, buttons, action buttons, menus and their items, the modal close button, the actions bar, the microphone and camera buttons, the media sharing panel and the presentation uploader, the poll panel, the nav bar and its items, the talking indicator, the presentation and its toolbar, webcams and their page controls, the timer indicator and the notifications bar. For example, to highlight the open item of the navigation sidebar and to turn the microphone button red while the user is muted:
 
 ```css
 .bbb-navigation__item--active {
