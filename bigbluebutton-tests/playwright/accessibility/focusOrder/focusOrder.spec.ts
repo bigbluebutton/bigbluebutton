@@ -91,7 +91,8 @@ test.describe.parallel('Keyboard focus order', { tag: '@ci' }, () => {
       .locator('input[data-test="externalVideoUrlInput"]')
       .fill('https://www.youtube.com/watch?v=jNQXAC9IVRw');
     await activateWithKeyboard(modPage.page.locator('button[data-test="ShareExternalVideo"]'));
-    await activateWithKeyboard(modPage.page.locator(e.mediaAreaButton));
+    await modPage.page.keyboard.press('Alt+A');
+    await expect(modPage.page.locator('#mediaAreaDropUp')).toBeVisible();
     await activateWithKeyboard(modPage.page.locator('button[data-test="StopSharing"]'));
     await expect(modPage.page.locator('[data-test="shareExternalVideo"] button')).toBeFocused();
     await expect(modPage.page.locator('#mediaAreaDropUp')).toBeVisible();
