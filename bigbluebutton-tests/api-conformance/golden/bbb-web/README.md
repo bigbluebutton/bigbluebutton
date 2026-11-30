@@ -129,6 +129,14 @@ there compares like with like.
   `unsupported-reported` were added on 2026-11-30, from packages built
   from v4.0.x-develop of that day (d23b070b75).
 
+  On 2026-11-30 bbb-web started reporting a document it won't convert,
+  given to create or insertDocument, as INVALID_MIME_TYPE, and akka-apps
+  started making the presenter's row for that error, FILE_VIRUS and
+  SCAN_FAILED (#26813, #26793). `unsupported-reported`, the new
+  `unsupported-inline`, `scan-failed-stored` and `virus-insert` (with
+  ClamAV running) were recorded again from packages built from that
+  change, on v4.0.x-develop of that day (14be447fd5).
+
 ## Reviewing
 
 A recording becomes an expectation only after a person reviews it against the
