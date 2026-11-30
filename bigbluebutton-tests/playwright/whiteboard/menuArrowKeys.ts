@@ -33,15 +33,15 @@ export class MenuArrowKeys extends MultiUsers {
 
     // "More" menu: ArrowDown moves the focus to the next shape and does not nudge the selection
     await this.modPage.waitAndClick(e.wbShapesButton);
-    const firstItem = this.modPage.page.locator(moreMenuItems).first();
-    await firstItem.focus();
-    const firstItemId = await firstItem.getAttribute('data-testid');
+    const menuItems = this.modPage.page.locator(moreMenuItems);
+    await menuItems.first().focus();
+    const secondItemId = await menuItems.nth(1).getAttribute('data-testid');
     await this.modPage.press('ArrowDown');
     await expect
       .poll(() => this.modPage.page.evaluate(() => document.activeElement?.getAttribute('data-testid')), {
-        message: 'should move the focus off the first item of the "More" menu',
+        message: 'should move the focus to the next item of the "More" menu',
       })
-      .not.toBe(firstItemId);
+      .toBe(secondItemId);
     expect(
       await shape.evaluate((el) => el.style.transform),
       'should keep the selected shape in place while the focus is in the "More" menu',
