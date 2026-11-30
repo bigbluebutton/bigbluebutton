@@ -301,7 +301,7 @@ The BigBlueButton server processes recordings as meetings finish: `bbb-rap-start
 0 21 * * * root systemctl start bbb-rap-resque-worker
 ```
 
-`bbb-conf --restart` also starts the worker, so a restart during the day resumes processing until the next stop.
+`bbb-conf --restart` and an upgrade of the `bbb-record-core` package also start the worker, so a restart or an upgrade during the day resumes processing until the next stop.
 
 Meetings are still archived as they end while `bbb-rap-resque-worker` is stopped, because archiving runs in `bbb-rap-archive-worker`. Data that is only kept for a short time after a meeting ends, such as the Learning Dashboard data, is therefore not lost.
 
