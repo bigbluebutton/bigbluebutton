@@ -378,7 +378,7 @@ Added in BigBlueButton 4.0.5. A server can be taken out of service only once eve
 
 #### Rebuild a single recording format
 
-Added in BigBlueButton 4.0.5. Adding `--format` to `bbb-record --rebuild`, `--rebuildall` or `--republish` processes and publishes only the named playback format and leaves every other format's output alone, which saves a full rebuild when a single format failed or when testing changes to one format's scripts:
+Added in BigBlueButton 4.0.5. `bbb-record` takes a new `--format` option that limits an action to one playback format and leaves every other format's output alone. With `--rebuild` or `--rebuildall` it processes and publishes only that format, which saves a full rebuild when a single format failed or when testing changes to one format's scripts. With `--republish` it only publishes the format again from its existing processed files; the processing scripts do not run, so a change to them needs `--rebuild`:
 
 ```bash
 $ sudo bbb-record --rebuild <recording_id> --format video
