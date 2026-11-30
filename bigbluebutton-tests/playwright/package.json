@@ -26,7 +26,8 @@
     "lint:fix": "eslint . --ext .ts,.js --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "tsc --noEmit --skipLibCheck -p ."
+    "typecheck": "tsc --noEmit --skipLibCheck -p .",
+    "fixtures:check": "node core/scripts/pageNumberStripesPdf.js --check"
   },
   "globals": {
     "window": true

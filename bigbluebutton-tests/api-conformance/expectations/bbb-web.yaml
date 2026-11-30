@@ -5,3 +5,55 @@ target: bbb-web
 expected:
   - id: getMeetings.checksum.missing-message
     reason: "without a checksum, bbb-web says either that it is missing or that it doesn't match, at random"
+  - id: getRecordings.pagination.formats
+    reason: "with limit, bbb-web keeps one format of each recording: it drops duplicate record IDs before merging formats"
+  - id: signOut.response.valid-token
+    reason: "with a live session token, bbb-web answers 500: signOut reads a result the session removal no longer returns"
+  - id: signOut.session.control-character
+    reason: "bbb-web answers 500 when the session token has a control character"
+  - id: stuns.session.control-character
+    reason: "bbb-web answers 500 when the session token has a control character: it validates the token without them, then looks it up as sent"
+  - id: sendChatMessage.response.message
+    reason: "bbb-web's success answer has an empty message: send-chat-message.ftlx reads names the controller doesn't set"
+  - id: sendChatMessage.params.raw-message
+    reason: "bbb-web checks the message trimmed and without control characters, but posts it as sent"
+  - id: sendChatMessage.params.raw-user-name
+    reason: "bbb-web checks userName trimmed, but posts it as sent, and defaults only an empty one to System"
+  - id: create.breakouts.sequence
+    reason: "bbb-web answers 500: it parses a breakout room's sequence as an integer without checking it"
+  - id: create.breakout-rooms.capture
+    reason: "bbb-web's Meeting setters for captureSlides and captureNotes ignore their argument, so a breakout room's meeting:breakout hash has both false"
+    issue: https://github.com/bigbluebutton/bigbluebutton/issues/26716
+  - id: create.default-presentation.param-without-body
+    reason: "with preUploadedPresentation, preUploadedPresentationOverrideDefault=false and no body, bbb-web marks the server's default presentation current and default as well as the param's document"
+    issue: https://github.com/bigbluebutton/bigbluebutton/issues/26746
+  - id: create.presentation.invalid-filename
+    reason: "when create skips the first document for its filename, bbb-web makes none of the others current or the default presentation: it gives both to the skipped one"
+    issue: https://github.com/bigbluebutton/bigbluebutton/issues/26780
+  - id: presentation.slides.list-by-kind
+    reason: "the thumbnails, svgs and textfiles list routes answer 500: they build their XML from an undefined f"
+    issue: https://github.com/bigbluebutton/bigbluebutton/issues/26744
+  - id: presentation.slides.png-missing
+    reason: "bbb-web answers a PNG that doesn't exist with 500, its body cut short: showPng renders nothing then"
+    issue: https://github.com/bigbluebutton/bigbluebutton/issues/26745
+  - id: presentation.upload.chunked
+    reason: "bbb-web's checkPresentation takes a chunked upload's missing Content-Length as 0 and refuses it as too large: nginx answers 413"
+    issue: https://github.com/bigbluebutton/bigbluebutton/issues/26787
+  - id: presentation.upload.empty-file
+    reason: "for an empty file or a filename without an extension, bbb-web sends INVALID_MIME_TYPE with no type instead of the reason it works out"
+    issue: https://github.com/bigbluebutton/bigbluebutton/issues/26789
+  - id: presentation.upload.missing-file
+    reason: "for an upload without the fileUpload part, bbb-web sends INVALID_MIME_TYPE with no type instead of the reason it works out"
+    issue: https://github.com/bigbluebutton/bigbluebutton/issues/26789
+  - id: presentation.conversion.scan-failed-stored
+    reason: "a create or insertDocument document whose scan fails (or finds a virus) gets no pres_presentation row: akka-apps stores the error with a plain UPDATE, and no row exists yet"
+    issue: https://github.com/bigbluebutton/bigbluebutton/issues/26793
+  - id: presentation.conversion.too-large-size
+    reason: "insertDocument reports a document fetched by URL over maxFileSizeUpload with the limit as its fileSize"
+    issue: https://github.com/bigbluebutton/bigbluebutton/issues/26794
+  - id: presentation.conversion.error-in-progress
+    reason: "after PAGE_COUNT_* or OFFICE_DOC_CONVERSION_*, the presentation's row keeps uploadInProgress true: updateErrors sets only the error"
+    issue: https://github.com/bigbluebutton/bigbluebutton/issues/26795
+  - id: presentation.conversion.unsupported-reported
+    reason: "a GIF or TIFF given to create or insertDocument is deleted with only a log line: bbb-web sends INVALID_MIME_TYPE for an upload of it, not for these"
+    issue: https://github.com/bigbluebutton/bigbluebutton/issues/26813

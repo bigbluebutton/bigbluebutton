@@ -27,7 +27,12 @@ const multipartBoundary = "bbb-conform-boundary-5f0c2a9e1d"
 
 // prepare builds the request a call step describes.
 func (x *exec) prepare(cs *spec.CallStep) (*client.Prepared, error) {
-	var base, query, call string
+	// cookiesFrom is set for a subrequest route, such as the nginx auth
+	// hooks on bbb-web's own port: nginx calls those with the browser's
+	// cookies, so the step sends the cookies its client holds under
+	// baseUrl, for X-Original-URI's path if the step sends one, else for
+	// the route's own.
+	var base, query, call, cookiesFrom string
 	switch {
 	case cs.HasCall:
 		var err error
@@ -69,6 +74,9 @@ func (x *exec) prepare(cs *spec.CallStep) (*client.Prepared, error) {
 			return nil, fmt.Errorf("route %s: %w", name, err)
 		}
 		base = root + path
+		if x.r.Target.Routes[name].Subrequest {
+			cookiesFrom = x.r.Target.BaseURL + path
+		}
 	}
 
 	switch {
@@ -105,7 +113,7 @@ func (x *exec) prepare(cs *spec.CallStep) (*client.Prepared, error) {
 	h := http.Header{}
 	h.Set("Accept", "*/*")
 	h.Set("User-Agent", "bbb-conform/"+x.r.Version)
-	p := &client.Prepared{Method: cs.Method, URL: full, Header: h}
+	p := &client.Prepared{Method: cs.Method, URL: full, Header: h, CookiesFrom: cookiesFrom}
 	if cs.Body != nil {
 		body, ctype, err := x.body(cs.Body)
 		if err != nil {
@@ -131,6 +139,14 @@ func (x *exec) prepare(cs *spec.CallStep) (*client.Prepared, error) {
 			return nil, err
 		}
 		h.Set(name, v)
+	}
+	// The browser sent nginx the cookies of the request it made, which nginx
+	// passes on as X-Original-URI when the hook takes it.
+	if p.CookiesFrom != "" {
+		if xo := h.Get("X-Original-URI"); strings.HasPrefix(xo, "/") {
+			xo, _, _ = strings.Cut(xo, "?")
+			p.CookiesFrom = x.r.Target.BaseURL + xo
+		}
 	}
 	return p, nil
 }
@@ -308,6 +324,9 @@ func writeJSONString(buf *bytes.Buffer, s string) {
 
 var quoteEscaper = strings.NewReplacer("\\", "\\\\", `"`, "\\\"")
 
+// fillerByte makes up a multipart file part given by size.
+const fillerByte = 'x'
+
 func (x *exec) multipart(m *spec.Multipart) ([]byte, string, error) {
 	var buf bytes.Buffer
 	w := multipart.NewWriter(&buf)
@@ -346,6 +365,11 @@ func (x *exec) multipart(m *spec.Multipart) ([]byte, string, error) {
 			if filename == "" {
 				filename = field
 			}
+		} else if f.HasSize {
+			content = bytes.Repeat([]byte{fillerByte}, int(f.Size))
+			if filename == "" {
+				filename = field
+			}
 		} else {
 			if content, err = x.readFixture(f.Path); err != nil {
 				return nil, "", err
@@ -354,7 +378,7 @@ func (x *exec) multipart(m *spec.Multipart) ([]byte, string, error) {
 				filename = filepath.Base(f.Path)
 			}
 		}
-		if bytes.Contains(content, []byte(multipartBoundary)) {
+		if !f.HasSize && bytes.Contains(content, []byte(multipartBoundary)) {
 			return nil, "", fmt.Errorf("multipart file %s contains the boundary", field)
 		}
 		if filename, err = x.expand(filename); err != nil {

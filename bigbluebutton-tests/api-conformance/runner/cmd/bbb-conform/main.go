@@ -13,9 +13,12 @@
 //	bbb-conform review --golden DIR [--cases DIR] [--id GLOB,..] [--since REV] [--html FILE]
 //	bbb-conform gap --results FILE [--results FILE ...] [--md FILE] [--html FILE]
 //	bbb-conform validate [--cases DIR] [--fixtures DIR] [--golden DIR]
+//	bbb-conform coverage --report FILE --triage FILE [--baseline FILE] [--drop-tolerance PP]
+//	                     [--fail-on-drop] [--md FILE] [--untriaged FILE] [--write-baseline FILE]
+//	                     [--sources DIR ...]
 //	bbb-conform tap [--listen ADDR] [--redis URL] [--data-dir DIR] [--watch DIR,..]
 //	                [--channels CH,..] [--redis-keys GLOB,..] [--max-mb N] [--max-age D]
-//	bbb-conform sink [--listen ADDR] [--cert FILE --key FILE [--listen-http ADDR]] [--fixtures DIR] [--max-mb N] [--max-age D]
+//	bbb-conform sink [--listen ADDR] [--cert FILE --key FILE [--listen-http ADDR]] [--fixtures DIR] [--repo DIR] [--max-mb N] [--max-age D]
 //	bbb-conform version
 package main
 
@@ -32,6 +35,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/bigbluebutton/bigbluebutton/bigbluebutton-tests/api-conformance/runner/internal/convfix"
 	"github.com/bigbluebutton/bigbluebutton/bigbluebutton-tests/api-conformance/runner/internal/diff"
 	"github.com/bigbluebutton/bigbluebutton/bigbluebutton-tests/api-conformance/runner/internal/expectations"
 	"github.com/bigbluebutton/bigbluebutton/bigbluebutton-tests/api-conformance/runner/internal/gap"
@@ -59,6 +63,8 @@ const (
   bbb-conform gap --results FILE... [--md F] [--html F] the gap matrix of several runs
   bbb-conform validate [--cases DIR] [--fixtures DIR] [--golden DIR]
                                                         check case files, and their recordings in DIR
+  bbb-conform coverage --report FILE --triage FILE [options]
+                                                        summarise bbb-web's coverage (make -C env coverage)
   bbb-conform tap [options]                             serve a server's bus, redis and files to the runner
   bbb-conform sink [options]                            record a server's callbacks and fetches, serve fixtures
   bbb-conform version                                   print the version
@@ -89,6 +95,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return cmdGap(args[1:], stdout, stderr)
 	case "validate":
 		return cmdValidate(args[1:], stdout, stderr)
+	case "coverage":
+		return cmdCoverage(args[1:], stdout, stderr)
 	case "tap":
 		return cmdTap(args[1:], stdout, stderr)
 	case "sink":
@@ -184,6 +192,17 @@ func checkRecordings(dir string, cases []*spec.Case) []string {
 	return append(out, orphans(dir, cases)...)
 }
 
+// repoDir finds the repository the fixtures directory is in, when it is
+// the suite's own (bigbluebutton-tests/api-conformance/fixtures) and the
+// conversion suite is beside it; "" otherwise.
+func repoDir(fixtures string) string {
+	repo := filepath.Join(fixtures, "..", "..", "..")
+	if st, err := os.Stat(filepath.Join(repo, filepath.FromSlash(convfix.ManifestDir))); err != nil || !st.IsDir() {
+		return ""
+	}
+	return repo
+}
+
 // load loads the cases, defaulting the fixtures directory to a sibling of
 // the cases directory. That one needn't exist until a case refers to a
 // fixture, which is then reported as not found. It returns the fixtures
@@ -199,7 +218,7 @@ func load(cases, fixtures string, stderr io.Writer) (*spec.Result, string, int) 
 		fmt.Fprintf(stderr, "bbb-conform: fixtures directory %q not found\n", fixtures)
 		return nil, "", exitUsage
 	}
-	res, err := spec.LoadDir(cases, spec.Options{FixturesDir: fixtures})
+	res, err := spec.LoadDir(cases, spec.Options{FixturesDir: fixtures, RepoDir: repoDir(fixtures)})
 	if err != nil {
 		fmt.Fprintf(stderr, "bbb-conform: %v\n", err)
 		return nil, "", exitUsage
@@ -224,7 +243,7 @@ func cmdRun(args []string, stdout, stderr io.Writer) int {
 	jsonFile := fl.String("json", "", "write a JSON report here")
 	expectFile := fl.String("expect", "", "the target's expected-failure list")
 	goldenDir := fl.String("golden", "", "compare each step with the recordings in this directory, e.g. golden/bbb-web")
-	masksFile := fl.String("masks", "", "with --golden: extra normalization rules (default: masks.yaml next to the cases directory)")
+	masksFile := fl.String("masks", "", "with --golden: extra normalization rules (default: masks.d/*.yaml and masks.yaml next to the cases directory)")
 	verbose := fl.Bool("v", false, "list every failed check and warning")
 	failOnSkip := fl.Bool("fail-on-skip", false, "fail the run if any case is skipped, e.g. in CI, where every case selected should run")
 	if err := fl.Parse(args); err != nil {
@@ -469,7 +488,7 @@ func cmdDiff(args []string, stdout, stderr io.Writer) int {
 	exclude := fl.String("exclude-tags", "", "skip cases with any of these comma-separated tags")
 	ids := fl.String("id", "", "only cases whose ID matches one of these comma-separated globs")
 	parallel := fl.Int("parallel", 4, "cases to run at once on each target")
-	masksFile := fl.String("masks", "", "extra normalization rules (default: masks.yaml next to the cases directory)")
+	masksFile := fl.String("masks", "", "extra normalization rules (default: masks.d/*.yaml and masks.yaml next to the cases directory)")
 	mdFile := fl.String("md", "", "write a Markdown report here")
 	jsonFile := fl.String("json", "", "write a JSON report here")
 	failOnDiff := fl.Bool("fail-on-diff", false, "exit 1 when any case differs, or couldn't be compared because a side ERRORed")
@@ -567,16 +586,32 @@ func cmdDiff(args []string, stdout, stderr io.Writer) int {
 }
 
 // loadRules returns the normalization rules: the built-in ones plus those
-// of masksFile, or of masks.yaml next to the cases directory if it exists.
+// of masksFile or, without it, those of the *.yaml files in masks.d and of
+// masks.yaml next to the cases directory, in that order. masks.d holds the
+// rules of a server that answers more than the suite records (a fork's own
+// fields), kept apart so the suite's masks.yaml stays the same.
 func loadRules(masksFile, cases string) (*normalize.Rules, error) {
-	if masksFile == "" {
-		def := filepath.Join(filepath.Dir(filepath.Clean(cases)), "masks.yaml")
-		if _, err := os.Stat(def); err != nil {
-			return normalize.Default(), nil
-		}
-		masksFile = def
+	if masksFile != "" {
+		return normalize.Load(masksFile)
 	}
-	return normalize.Load(masksFile)
+	dir := filepath.Dir(filepath.Clean(cases))
+	// ReadDir, not Glob: the path is literal, and an unreadable masks.d
+	// fails instead of loading no rules. It sorts the entries by name.
+	var files []string
+	entries, err := os.ReadDir(filepath.Join(dir, "masks.d"))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	for _, e := range entries {
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".yaml") {
+			files = append(files, filepath.Join(dir, "masks.d", e.Name()))
+		}
+	}
+	def := filepath.Join(dir, "masks.yaml")
+	if _, err := os.Stat(def); err == nil {
+		files = append(files, def)
+	}
+	return normalize.Load(files...)
 }
 
 type listFlag []string

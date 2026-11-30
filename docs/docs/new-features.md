@@ -91,6 +91,12 @@ Scrolling the mouse wheel over the whiteboard now pans the presentation, and hol
 
 This is configurable: set `public.whiteboard.wheelZoomRequiresCtrl` to `false` to restore the BigBlueButton 3.0 behavior, where the wheel zooms directly and no modifier key is involved.
 
+#### Keyboard shortcuts in button tooltips
+
+Added in BigBlueButton 4.0.5. The tooltip of a button that has a keyboard shortcut now shows it, for example "Mute (Alt + M)", so users can find the shortcuts without opening the shortcuts list in Settings. This covers the mute, join audio, leave audio, media area, raise hand, leave meeting and options buttons, and the user list and public chat buttons of the navigation sidebar. The modifier keys shown are the ones the user's browser and operating system use: `Alt` in Chrome and Edge, `Alt + Shift` in Firefox, `Control + Option` on macOS (shown as `⌃ ⌥`) and `Control + Alt` on iOS. With push-to-talk enabled, the mute button's tooltip also shows the `M` hint on a second line.
+
+The shortcut is not shown on mobile devices, for a shortcut disabled through `userdata-bbb_shortcuts`, or in a browser whose modifier keys are not known. Set `public.app.showShortcutsInTooltips` to `false` to turn the hints off for every user, or pass `userdata-bbb_show_shortcuts_in_tooltips=false` on the join URL to turn them off for one user.
+
 ### Engagement
 
 #### Request to Present
@@ -118,6 +124,16 @@ When `allowModsToUnmuteUsers` is enabled, BigBlueButton 4.0 can optionally ask t
 #### Multi-Functional Mode (auxiliary sidebar)
 
 A new **Multi-Functional Mode** adds an auxiliary sidebar content panel, allowing a second panel to be open alongside the primary one (for example, chat and the user list at the same time). It is disabled by default and enabled with `public.multiFunctionalMode.enabled` in `settings.yml`, and it can be disabled per meeting with the `multiFunctionalMode` value of `disabledFeatures`.
+
+#### Disable lock settings per meeting
+
+Added in BigBlueButton 4.0.5. Lock settings can be turned off for a meeting with the new `lockSettings` value of `disabledFeatures`. No viewer restriction then applies in the meeting or in its breakout rooms:
+
+- The `lockSettings*` create parameters, `webcamsOnlyForModerator` and their defaults in `bbb-web.properties` are ignored. Viewers join unlocked, `webcamsOnlyForModerator` is off and `lockSettingsPresenterPolicy` stays at `requireApproval`.
+- The "Permissions and Policies" dialog keeps only its "Guest Policy" tab. The "Participant Permissions" and "Presentation Policy" tabs are removed, and so is the "Propagate the current lock settings" option for breakout rooms.
+- The server ignores requests to change the lock settings, to lock or unlock a user and to switch `webcamsOnlyForModerator`.
+
+Moderators can still lock the public chat for a single user from the user list.
 
 #### Larger emoji-only chat messages (jumbomoji)
 
@@ -237,6 +253,10 @@ lists.
 
 Added in BigBlueButton 4.0.1 and off by default. On the LiveKit audio bridge every client receives the microphone of every unmuted user, so a meeting with many open microphones means as many audio tracks per client and a renegotiation for each one. With `public.media.livekit.selectiveSubscription.lastN.enabled: true`, each client instead ranks the microphones by who is speaking, the presenter, pinned users, recent speech and moderators, plays at most `audibleSize` of them (default `3`) and keeps `standbySize` (default `12`) subscribed but paused, so a new speaker is switched in without a renegotiation. A microphone that has just been unmuted counts as speaking, so its first words are not lost, but it gives way to a user heard talking. Viewers who cannot see the user list because of the lock settings are not told about other users' voice activity, so their client keeps every microphone subscribed. When enabled, Last-N replaces `audioSubscriptionPoolSize`.
 
+#### LiveKit checks in bbb-conf
+
+Added in BigBlueButton 4.0.5. `bbb-conf --check` now checks LiveKit, and so do `bbb-conf --restart` and `bbb-conf --clean` once BigBlueButton has started. It reports when livekit-server fails its health check, when LiveKit's address settings in `/etc/bigbluebutton/livekit.yaml` keep other components or outside clients from reaching it (for example on a server behind NAT), when its interface filter (`rtc.interfaces.includes`) leaves out the interface the server reaches the internet through or the one that holds the address mediasoup and FreeSWITCH announce, and when the copy of the LiveKit API key held by bbb-webrtc-sfu, bbb-webrtc-recorder or livekit-sip differs from `livekit.yaml`. bbb-webrtc-recorder now also checks its own connection to LiveKit when it starts and every 5 minutes. See [LiveKit](/support/troubleshooting#livekit) in the troubleshooting guide for what each warning means and how to fix it.
+
 
 ### Upgraded components
 
@@ -245,7 +265,7 @@ Under the hood, BigBlueButton 4.0 installs on Ubuntu 24.04 64-bit, and the follo
 - Grails 8.0.0
 - Gradle 9.8.1
 - Groovy 5.1.3
-- Spring Framework 7.0.9
+- Spring Framework 7.0.11
 - Spring Boot 4.1.1
 - Tomcat (embedded) 11.0.27
 
@@ -254,6 +274,9 @@ For full details on what is new in BigBlueButton 4.0, see the release notes.
 
 Recent releases:
 
+- [4.0.5](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v4.0.5)
+- [4.0.4](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v4.0.4)
+- [4.0.3](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v4.0.3)
 - [4.0.2](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v4.0.2)
 - [4.0.1](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v4.0.1)
 - [4.0.0](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v4.0.0)
@@ -349,6 +372,40 @@ It is an **optional** package, not a dependency of the `bigbluebutton` meta-pack
 See [Play recordings made with BigBlueButton 0.81 or 0.9](/administration/customize#play-recordings-made-with-bigbluebutton-081-or-09) for details.
 
 
+#### New API call: getRecordingProcessingInfo
+
+Added in BigBlueButton 4.0.5. A server can be taken out of service only once every recording on it has finished processing, or the raw data of the rest is lost. The new [getRecordingProcessingInfo](/development/api#get-post-getrecordingprocessinginfo) API call tells whether the server still has recordings queued, running or failed in the recording pipeline, how long the oldest queued work has waited and how long the oldest running step has run, so that a script can drain a server, for example one taken out of a Scalelite pool, without a shell on it.
+
+#### Rebuild a single recording format
+
+Added in BigBlueButton 4.0.5. `bbb-record` takes a new `--format` option that limits an action to one playback format and leaves every other format's output alone. With `--rebuild` or `--rebuildall` it processes and publishes only that format, which saves a full rebuild when a single format failed or when testing changes to one format's scripts. With `--republish` it only publishes the format again from its existing processed files; the processing scripts do not run, so a change to them needs `--rebuild`:
+
+```bash
+$ sudo bbb-record --rebuild <recording_id> --format video
+```
+
+The format has to be enabled in the recording steps, not only installed; `bbb-record --list-workflows` shows both. See [Rebuild a single recording format](/development/recording#rebuild-a-single-recording-format).
+
+#### Recordings archived by their own worker
+
+Added in BigBlueButton 4.0.5. Archiving a meeting's recording moved from `bbb-rap-resque-worker` to a new `bbb-rap-archive-worker` service, so a meeting is archived as soon as it ends instead of waiting for the recordings already being processed. `bbb-rap-resque-worker` still processes and publishes the recordings and keeps meeting events. The upgrade enables the new service and starts it if `bbb-rap-resque-worker` is running; `bbb-conf --status` and `bbb-record --list` show both.
+
+Two things follow for servers with customized recording workers:
+
+- A cron job that stops `bbb-rap-resque-worker` to [restrict the processing hours](/administration/customize#change-processing-time) no longer holds back archiving.
+- Raise `COUNT` on `bbb-rap-resque-worker` only, as described in [Increase the number of recording workers](/administration/customize#increase-the-number-of-recording-workers). `bbb-rap-archive-worker` must keep a single worker, because two archives of the same meeting must not run at the same time.
+
+#### Prometheus metrics from bbb-graphql-server
+
+Added in BigBlueButton 4.0.5. bbb-graphql-server (Hasura) now serves Prometheus metrics at `GET /v1/metrics`. The endpoint requires the header `Authorization: Bearer <secret>`, with the secret the package generates on install in `/etc/default/bbb-graphql-server-metrics-secret` (readable by root only, as `HASURA_GRAPHQL_METRICS_SECRET`). Without that file every request is refused. Each `bbb-graphql-server@` instance serves its own metrics on its port, `8085` by default, so query it from the server itself, for example:
+
+```bash
+$ SECRET=$(sudo sed -n 's/^HASURA_GRAPHQL_METRICS_SECRET=//p' /etc/default/bbb-graphql-server-metrics-secret)
+$ curl -s -H "Authorization: Bearer $SECRET" http://127.0.0.1:8085/v1/metrics
+```
+
+The secret can be changed at any time in that file; restart BigBlueButton afterwards.
+
 #### New administration tool: bbbctl
 
 The `bbb-config` package now ships [bbbctl](https://github.com/defnull/bbbctl) (v0.5.1), a community-maintained command-line tool by [@defnull](https://github.com/defnull) for interacting with a BigBlueButton server from the shell. Installed as `/usr/bin/bbbctl`, it talks to the server's own API and lets administrators list, inspect, and end meetings and work with recordings without crafting signed API calls by hand. Thank you for developing it, defnull!
@@ -371,7 +428,7 @@ If you set `html5PluginSdkVersion` in `/etc/bigbluebutton/bbb-web.properties`, r
 
 #### Static CSS classes for custom styles
 
-Added in BigBlueButton 4.0.1. The class names the client generates for its components change from build to build, so a custom stylesheet or a theme plugin had to find elements by their `data-test` attributes and their position in the page. Key components now also carry fixed class names with a `bbb-` prefix: `bbb-<block>` for a component (`bbb-navigation`, `bbb-avatar`), `bbb-<block>__<element>` for a part of it (`bbb-navigation__item`, `bbb-chat-message__time`) and `bbb-<block>--<state>` for a state (`bbb-avatar--presenter`, `bbb-mute-toggle--muted`). They cover the navigation sidebar, the sidebar panels, chat, the user list, buttons, the actions bar and nav bar, the talking indicator, the presentation and webcams. See [Static CSS classes for client elements](/administration/customize#static-css-classes-for-client-elements).
+Added in BigBlueButton 4.0.1. The class names the client generates for its components change from build to build, so a custom stylesheet or a theme plugin had to find elements by their `data-test` attributes and their position in the page. Key components now also carry fixed class names with a `bbb-` prefix: `bbb-<block>` for a component (`bbb-navigation`, `bbb-avatar`), `bbb-<block>__<element>` for a part of it (`bbb-navigation__item`, `bbb-chat-message__time`) and `bbb-<block>--<state>` for a state (`bbb-avatar--presenter`, `bbb-mute-toggle--muted`). They cover the navigation sidebar, the sidebar panels, chat, the user list, buttons, the actions bar and nav bar, the talking indicator, the presentation and webcams. BigBlueButton 4.0.5 adds classes for the raised hands list, action buttons, menus and their items, the modal close button, the media sharing panel and presentation uploader, the pinned chat message, chat message reactions, the chat reply preview, the camera page controls, the auxiliary sidebar panel of Multi-Functional Mode, and the poll panel. See [Static CSS classes for client elements](/administration/customize#static-css-classes-for-client-elements).
 
 #### Removing deprecated layout options
 
@@ -415,6 +472,7 @@ The deprecated REST endpoint `/api/rest/clientSettings` has been removed. Client
 - `html5PluginSdkVersion` bumped from `0.1.17` to `1.0.0-beta.3`. Plugins whose `requiredSdkVersion` only covers the `0.x` SDK no longer load; see [Plugin SDK 1.0 pre-release](#plugin-sdk-10-pre-release).
 - `disabledFeatures` accepts a new value: `pinChatMessage` (alongside the existing chat-related options).
 - `disabledFeatures` no longer lists `captions` as an option. It has had no effect since BBB 3.0, when typed captions moved to a plugin. A server that still sets it in `bbb-web.properties` keeps working: the value is accepted and ignored. Use `liveTranscription` to disable automatic transcription.
+- `disabledFeatures` accepts a new value: `lockSettings`, added in BBB 4.0.5 (no viewer restriction applies; see [Disable lock settings per meeting](#disable-lock-settings-per-meeting)).
 - `cameraBridge`, `screenShareBridge`, and `audioBridge` default changed from `bbb-webrtc-sfu` to `livekit` (see [LiveKit is the default media framework](#livekit-is-the-default-media-framework)).
 - `getJoinUrlUserdataBlocklist` no longer lists `bbb_fullaudio_bridge`, in BBB 4.0.2. The client has not read that parameter since BBB 3.0 (the audio bridge comes from the `audioBridge` `/create` parameter), so nothing changes in practice.
 
@@ -426,6 +484,7 @@ The deprecated REST endpoint `/api/rest/clientSettings` has been removed. Client
 - `maxPresentationsPerRequest` added in BBB 4.0.1 (default `10`). Maximum number of documents processed per `create`/`insertDocument` call; see [Limit the number of presentations per API request](/administration/customize#limit-the-number-of-presentations-per-api-request).
 - `insertDocumentMaxRequests` and `insertDocumentRateWindowSec` added in BBB 4.0.1 (default `30` per `60` seconds; `0` = disabled). Per-meeting rate limit on `insertDocument` calls; see [Limit `insertDocument` API calls](/administration/customize#limit-insertdocument-api-calls).
 - `presentationConversionMaxRequests` and `presentationConversionRateWindowSec` added in BBB 4.0.1 (default `20` per `60` seconds; `0` = disabled). Per-meeting cap on presentations entering the conversion pipeline from participant and API uploads; breakout-room captures are exempt. See [Rate limit presentation uploads](/administration/customize#rate-limit-presentation-uploads).
+- `presentationUploadStartTimeout` added in BBB 4.0.5 (default `300` seconds; `0` = disabled). Time a client has to start sending a presentation once it was given the upload token. An upload that has not started by then is shown to its uploader as failed at the next check (bbb-web checks every 15 seconds), instead of as uploading until the meeting ends ([#26518](https://github.com/bigbluebutton/bigbluebutton/issues/26518)). An upload that has started is not limited by this. See [Change how long a presentation upload may take to start](/administration/customize#change-how-long-a-presentation-upload-may-take-to-start).
 - `filterTagThreshold` added (default `1`; `0` = disabled). Slides whose generated SVG contains `N` or more `<filter>` tags (which `pdftocairo` emits for soft masks) are rendered with both `pdftocairo` and `pdftoppm`, and are rasterized only when the two renders noticeably differ. This fixes slides that showed up blank or with missing images ([#23953](https://github.com/bigbluebutton/bigbluebutton/issues/23953)); see [Verify slides with soft masks](/administration/customize#verify-slides-with-soft-masks).
 
 ### bbb-apps-akka settings changes
@@ -441,11 +500,12 @@ These changes apply to the client configuration file (`/etc/bigbluebutton/bbb-ht
 #### Added
 
 - `public.kurento.pagination.gridEnabled` (default `true`) - whether the camera-less avatar grid (the "webcam grid") is shown while the presentation is minimized. The grid can also be disabled per meeting with `disabledFeatures=webcamGrid`.
-- `public.kurento.pagination.paginationToggleModeratorOnly` (default `false`) - shows the "Video pagination" switch in Settings to moderators only. A user who cannot see the switch, whether because of this setting or `paginationToggleEnabled: false`, always gets the default from `public.app.defaultSettings.application.paginationEnabled`. See [Limit overall media streams](/administration/customize#limit-overall-media-streams). Added in BBB 4.0.1.
+- `public.kurento.pagination.paginationToggleModeratorOnly` (default `false`) - lets only moderators change the "Video pagination" switch in Settings. Viewers still see the switch, disabled, and always get the default from `public.app.defaultSettings.application.paginationEnabled`, as does every user when `paginationToggleEnabled: false` hides the switch. See [Limit overall media streams](/administration/customize#limit-overall-media-streams). Added in BBB 4.0.1; until BBB 4.0.5 the switch was hidden from viewers instead of shown disabled.
 - `public.app.audioCaptions.speechProcessing` (default `cloud`) - where the browser transcribes the speaker's audio for WebSpeech live captions: `cloud` leaves it to the browser, `local` always transcribes on the user's device (the language pack is downloaded on the user's confirmation) and `auto` transcribes on the device when the browser can and as `cloud` otherwise. See [Live captions transcribed on the user's device](#live-captions-transcribed-on-the-users-device). Added in BBB 4.0.1.
 - `public.app.audioFilterStorage` (default `session`) - where the user's audio-processing pick in Settings > Audio is kept: `session` scopes it to the browser session and the current meeting, `local` makes it follow `public.app.userSettingsStorage` like the other settings. Added in BBB 4.0.1.
 - `public.chat.announceUserAwayStatusInChat` (default `true`) - whether bbb-apps-akka posts a system message in the public chat when a user sets or clears the away status. Set it to `false` to keep these changes out of the chat; the away status itself is unchanged. Added in BBB 4.0.1.
 - `public.media.livekit.selectiveSubscription.lastN` (default `enabled: false`) - plays only the most relevant microphones on the LiveKit audio bridge: `audibleSize` (default `3`) microphones are heard at once, `standbySize` (default `12`) stay subscribed but paused, `speechHoldMs` (default `1500`) is the silence after which an audible speaker can be replaced, `minAudibleMs` (default `2000`) the minimum time a microphone stays audible and `standbyGraceMs` (default `5000`) the delay before a standby track is unsubscribed. When enabled it replaces `audioSubscriptionPoolSize`. See [Last-N audio for the LiveKit bridge](#last-n-audio-for-the-livekit-bridge-experimental). Added in BBB 4.0.1.
+- `public.kurento.userProfileEagerCameraPrompt` (default `true`) - whether the Profile panel opens the camera, prompting for camera access, as soon as it's opened. When `false` and the browser hasn't granted camera access yet, the panel shows an "Enable webcam" button instead. The camera is opened, and access requested, only after the user clicks it. Added in BBB 4.0.5.
 - `public.multiFunctionalMode.enabled` (default `false`) - enables the auxiliary/dual sidebar content panel.
 - `public.userList.searchBar.enabled` (default `true`) - enables the user list search field.
 - `public.app.appsGallery.maxPinnedApps` (default `3`) - maximum number of apps a user can pin in the Apps Gallery.
@@ -455,6 +515,7 @@ These changes apply to the client configuration file (`/etc/bigbluebutton/bbb-ht
 - `public.media.audio.audioWasmProcessing.intensity` (default `95`) - how strongly the `bbba` provider filters in Advanced Filtering, from `0` to `100`. There is no user control for it, `workadventureDtln` ignores it and Voice Isolation always runs at `100`. See [Advanced Filtering (WASM audio processing)](/administration/customize#advanced-filtering-wasm-audio-processing). Added in BBB 4.0.2.
 - `public.app.defaultSettings.audio.processingMode` (default `standard`) - which of the audio-processing modes (`voiceIsolation`, `advanced`, `standard`, `original`) comes pre-selected for a new user in Settings > Audio. `voiceIsolation` (added in BBB 4.0.2) and `advanced` fall back to `standard` when WASM processing is unsupported by the browser or disabled server-side, and `voiceIsolation` falls back to `advanced` with a provider other than `bbba`.
 - `public.app.defaultSettings.application.recordingIndicatorAutoCollapse` (default `false`) - collapses the recording indicator in the navigation bar to an icon-only button that reveals its label on hover or keyboard focus. Users can change it in Settings > Application ("Collapse recording button"); phones and the read-only indicator never collapse.
+- `public.app.defaultSettings.application.selfViewDisable` (default `false`) - hides a user's own webcam tiles; everyone else still receives the stream. Users can change it in Settings > Application ("Disable self-view (all cameras)"). The client has read the key for a long time, but it was missing from `settings.yml`, so an override of it was reported as an unknown key. Added in BBB 4.0.5, together with a fix: sharing a webcam no longer turns the setting off (the webcam preview switched it off while open and never switched it back).
 - `public.media.audio.microphoneConstraints` - browser-level audio constraints (auto gain control, echo cancellation, noise suppression) applied when the user selects the `standard` audio-processing mode (moved from `public.app.defaultSettings.application.microphoneConstraints`).
 - `public.timer.presets`, `public.timer.quickAddButtons`, `public.timer.maxHours`, `public.timer.serverSyncTimeInterval` - timer presets and behavior.
 - `public.app.breakouts.breakoutRoomMinimum` (default `2`) - minimum number of breakout rooms.
@@ -469,13 +530,14 @@ These changes apply to the client configuration file (`/etc/bigbluebutton/bbb-ht
 - `public.whiteboard.wheelZoomRequiresCtrl` (default `true`) - whether zooming the presentation with the mouse wheel requires holding `Ctrl` (`Cmd` on macOS). With the default, a bare wheel scroll pans the slide; set to `false` for the BigBlueButton 3.0 behavior where the wheel zooms directly. See [Whiteboard: scroll to pan, Ctrl+scroll to zoom](#whiteboard-scroll-to-pan-ctrlscroll-to-zoom).
 - `public.media.livekit.sdkLogBridge` (default `true`) - forwards livekit-client's own logs through the BigBlueButton client logger, so SDK-level media errors reach the usual client log destination.
 - `public.media.livekit.negotiationProbe` (default `false`) - debug instrumentation that logs how long a subscriber offer takes to be answered, from receive to socket dispatch. Off by default; enable only when diagnosing media negotiation latency.
+- `public.media.screenshare.enableOnMobile` (default `false`) - experimentally enables screen sharing on mobile browsers that expose the screen capture API. Added in BBB 4.0.5.
+- `public.app.showShortcutsInTooltips` (default `true`) - appends a button's keyboard shortcut to its tooltip, e.g. "Mute (Alt + M)". The `userdata-bbb_show_shortcuts_in_tooltips` join parameter overrides it per user. See [Keyboard shortcuts in button tooltips](#keyboard-shortcuts-in-button-tooltips). Added in BBB 4.0.5.
 
 #### Value changed
 
 - `public.chat.toolbar` now includes a `pin` option (for pinning chat messages).
 - `public.layout.showParticipantsOnLogin` default changed from `true` to `false`.
 - `public.layout.syncCameraDockSizeAndPosition` default changed from `false` to `true`.
-- The default layout under `defaultSettings` moved from `application.selectedLayout: 'custom'` to `layout.selectedLayout: 'unified'` (with `pushLayout` now nested under `layout`).
 - `public.user.label` gained `presenter` and `bot` entries (both default `true`), and `moderator` default changed from `false` to `true`.
 - `public.media.audio.defaultFullAudioBridge` and `public.media.audio.defaultListenOnlyBridge` defaults changed from `fullaudio` to `livekit`, aligning the client fallbacks with LiveKit as the default media framework. (`defaultFullAudioBridge` is superseded by the `audioBridge` create/property setting; both keys are marked deprecated.)
 - `public.app.defaultSettings.application.pushToTalkEnabled` default changed from `false` to `true` - push-to-talk (hold `M` to stay unmuted, added in BBB 3.0) is now enabled by default.
@@ -487,11 +549,14 @@ These changes apply to the client configuration file (`/etc/bigbluebutton/bbb-ht
 #### Removed
 
 - `public.layout.showPushLayoutButton`, `public.layout.showPushLayoutToggle`, and `public.layout.enableDeprecatedLayoutSelection`.
+- `public.app.defaultSettings.layout.selectedLayout` and `public.app.defaultSettings.layout.pushLayout` (in BBB 3.0: `public.app.defaultSettings.application.selectedLayout` / `pushLayout`), removed in BBB 4.0.5. Neither had an effect: the layout a client starts in is the meeting's - `defaultMeetingLayout` in `/etc/bigbluebutton/bbb-web.properties`, `meetingLayout` on `/create`, `userdata-bbb_default_layout` or `enforceLayout` on `/join` - and the "Update to everyone" toggle that `pushLayout` defaulted went with the layout selection modal. An `/etc/bigbluebutton/bbb-html5.yml` that still sets them gets an unknown-key warning from bbb-apps-akka (an error with `clientSettingsOverrideStrictValidation=true`).
 - `public.stats.log` (replaced by `public.stats.logMediaStats`).
 - `public.app.defaultSettings.application.audioWasmProcessing` and the commented-out `public.app.defaultSettings.application.microphoneConstraints` example - superseded by `public.app.defaultSettings.audio.processingMode` and `public.media.audio.microphoneConstraints` (see [Dedicated Audio settings tab](#dedicated-audio-settings-tab)).
 - The SIP.js / legacy-audio client settings, removed together with the SIP.js audio bridge now that LiveKit is the default audio path. Under `public.media`: `callTransferTimeout`, `callHangupTimeout`, `callHangupMaximumRetries`, `iceGatheringTimeout`, `audioConnectionTimeout`, `audioReconnectionDelay`, `audioReconnectionAttempts`, `sipjsHackViaWs`, `sipjsAllowMdns`, `sip_ws_host`, `websocketKeepAliveInterval`, `websocketKeepAliveDebounce`, `traceSip`, `sdpSemantics`; plus `public.app.ipv4FallbackDomain`. Any of these still set in `bbb-html5.yml` are now silently ignored.
 - `public.pads.url` (the Etherpad URL), removed together with Etherpad. Earlier 4.0 pre-releases wrote it into `bbb-html5.yml`; the upgrade removes the `public.pads` entry from that file (see [Removed Etherpad](#removed-etherpad)).
 - `public.app.dynamicGuestPolicy`, `public.app.guestPolicyExtraAllowOptions`, `public.app.alwaysShowWaitingRoomUI`, `public.app.emojiRain.intervalEmojis` and `public.stats.help`, removed in BBB 4.0.2. None of them had any effect: the first three lost their last reader with the [redesigned guest management panel](#redesigned-guest-management-panel), and the other two had been unused for years. A leftover value in `/etc/bigbluebutton/bbb-html5.yml` is reported as an unknown key: a warning by default, and a refused `bbb-apps-akka` start with `clientSettingsOverrideStrictValidation=true`. See [Validating client settings overrides](/administration/customize#validating-client-settings-overrides).
+- `public.presentation.panZoomThrottle`, removed in BBB 4.0.5. Nothing ever read it: zoom and pan changes are sent by the whiteboard and the presentation toolbar, neither of which used it. A leftover value in `/etc/bigbluebutton/bbb-html5.yml` is reported as an unknown key: a warning by default, and a refused `bbb-apps-akka` start with `clientSettingsOverrideStrictValidation=true`. See [Validating client settings overrides](/administration/customize#validating-client-settings-overrides).
+- The `descId` field of each `public.app.shortcuts` entry, removed in BBB 4.0.5. The client takes a shortcut's name from its entry key (`openOptions`, `toggleMute`, ...), which is also the name `userdata-bbb_shortcuts` lists; only `accesskey` is read. A leftover `descId` in `/etc/bigbluebutton/bbb-html5.yml` is reported as an unknown key: a warning by default, and a refused `bbb-apps-akka` start with `clientSettingsOverrideStrictValidation=true`.
 
 
 ## Development
