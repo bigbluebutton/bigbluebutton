@@ -121,7 +121,8 @@ get_properties_value() {
     key="$1"
     file="$2"
     if [[ -f $file ]]; then
-        val=$(grep "^$key" "$file"| cut -d = -f 2-)
+        # As bbb-web reads it: the key may be indented, and the last line of the key wins
+        val=$(sed -n "s/^[[:space:]]*${key}[[:space:]]*=[[:space:]]*//p" "$file" | tail -n 1)
         echo "$val"
         return 0
     fi
@@ -1832,9 +1833,11 @@ if [ -n "$HOST" ]; then
         echo "bigbluebutton.web.serverURL=$PROTOCOL://$HOST" >> "$BBB_WEB_ETC_CONFIG"
     fi
 
-    # Populate /etc/bigbluebutton/bbb-web.properties with the shared secret
-    if ! grep -q "^securitySalt" "$BBB_WEB_ETC_CONFIG"; then
-        echo "securitySalt=$(get_bbb_web_config_value securitySalt)" >> "$BBB_WEB_ETC_CONFIG"
+    # Populate /etc/bigbluebutton/bbb-web.properties with the shared secret. The packaged
+    # bigbluebutton.properties only holds the CHANGE_ME_API_SECRET placeholder, so a missing
+    # secret is generated, never copied from there.
+    if ! grep -qE "^[[:space:]]*securitySalt([[:space:]]*[=:]|[[:space:]])" "$BBB_WEB_ETC_CONFIG"; then
+        echo "securitySalt=$(openssl rand -base64 32 | sed 's/=//g' | sed 's/+//g' | sed 's/\///g')" >> "$BBB_WEB_ETC_CONFIG"
     fi
 
 
