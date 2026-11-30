@@ -89,6 +89,9 @@ export class AppsGallery extends PresentationArea {
     await this.modPage.hasText(e.pinnedAppsCounter, '2 out of 2 pinned apps', 'should pin no more apps than allowed');
     await expect.poll(() => this.sidebarPinnedApps(), { message: 'should show two pinned apps' }).toHaveLength(2);
     await this.hasAppLists(2, 1);
+    await this.modPage.dragResizeHandle(e.resizeSidebarContentMain, 500);
+    await this.modPage.page.getByRole('button', { name: 'Grid view' }).click();
+    await this.hasAppLists(2, 1);
     const [oldestPinnedApp, newestPinnedApp] = await this.sidebarPinnedApps();
     const unpinnedApp = APP_NAMES.find((name) => name !== oldestPinnedApp && name !== newestPinnedApp)!;
     await expect(this.pinToggle(unpinnedApp), 'should show the third app as unpinned').toHaveAttribute(
