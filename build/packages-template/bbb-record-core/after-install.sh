@@ -96,9 +96,12 @@ case "$1" in
     startService bbb-rap-resque-worker.service || echo "bbb-rap-resque-worker.service could not be registered or started"
     # Starting a stopped main worker also starts the archive worker (Wants=); a main worker that
     # was already running does not, so start archiving here, and only alongside the main worker.
-    systemctl enable bbb-rap-archive-worker.service
-    if systemctl is-active --quiet bbb-rap-resque-worker.service; then
-      systemctl start bbb-rap-archive-worker.service || true
+    # Same conditions as startService; a masked unit (the admin's way to keep it off) only warns.
+    if hash systemctl > /dev/null 2>&1 && [ ! -f /.dockerenv ]; then
+      systemctl enable bbb-rap-archive-worker.service || echo "bbb-rap-archive-worker.service could not be registered"
+      if systemctl is-active --quiet bbb-rap-resque-worker.service; then
+        systemctl start bbb-rap-archive-worker.service || true
+      fi
     fi
     startService bbb-rap-starter.service || echo "bbb-rap-starter.service could not be registered or started"
     startService bbb-rap-caption-inbox.service || echo "bbb-rap-caption-inbox.service could not be registered or started"
