@@ -42,7 +42,7 @@ RUN bundle config set --local deployment true \
     && rm -r vendor/bundle/ruby/*/cache \
     && find vendor/bundle -name '*.o' -delete
 
-FROM ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b
+FROM ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b AS production
 
 # The user of bbb-record-core's before-install with the packages' UID 998, created first:
 # systemd, pulled in by the GTK dependencies, would take 998 otherwise.
@@ -95,3 +95,33 @@ ENV QUEUE=rap:archive,rap:publish,rap:process,rap:sanity,rap:captions,rap:events
 USER 998:998
 WORKDIR /usr/local/bigbluebutton/core/scripts
 CMD ["bundle", "exec", "rake", "-f", "Rakefile", "resque:workers"]
+
+# ./bbb-dev enable builds this stage (docker-bake.hcl, <target>-dev): the production image
+# running the checkout mounted from docker/compose/dev/
+FROM production AS dev
+COPY --from=watchexec /watchexec /usr/local/bin/watchexec
+# Replaces the scripts of the image with those of the checkout in /src, as the production stage
+# copies them, so that a script removed there is gone here too. Then runs the command given from
+# core/scripts; again after every change of the checkout. Each recording service gives its command.
+COPY --chmod=755 <<'EOF' /usr/local/bin/bbb-recording-dev
+#!/bin/sh
+set -eu
+src=/src/record-and-playback core=/usr/local/bigbluebutton/core
+rm -rf "$core/lib" "$core/scripts" "$core/playback"
+cp -R "$src/core/Rakefile" "$src/core/lib" "$src/core/scripts" "$core/"
+for f in presentation video notes screenshare podcast; do
+  cp -R "$src/$f/scripts/." "$core/scripts/"
+done
+cp -R "$src/video/playback" "$core/playback"
+cp -R "$src/screenshare/playback" "$core/playback/screenshare"
+cd "$core/scripts"
+exec "$@"
+EOF
+USER root
+# only what the script replaces: a chown of the gems would copy them into another layer
+RUN cd /usr/local/bigbluebutton/core && chown 998:998 . Rakefile && chown -R 998:998 lib scripts playback
+USER 998:998
+ENTRYPOINT ["watchexec", "--shell=none", "--restart", "--no-vcs-ignore", "--watch", "/src/record-and-playback", "--", "bbb-recording-dev"]
+CMD ["bundle", "exec", "rake", "-f", "Rakefile", "resque:workers"]
+
+FROM production

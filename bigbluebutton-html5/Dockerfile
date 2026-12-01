@@ -1,10 +1,25 @@
-FROM node:24.22.3@sha256:49f7adaf9f1574bc45c20ea317139b39a59d7e758d0e93745e112fd85cb42623 AS build
+FROM node:24.22.3@sha256:49f7adaf9f1574bc45c20ea317139b39a59d7e758d0e93745e112fd85cb42623 AS deps
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
-ARG CLIENT_BUILD=0
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm CI=true npm ci
+
+# ./bbb-dev enable builds this stage (docker-bake.hcl, <target>-dev): the
+# dependencies; the source is mounted from the checkout
+FROM deps AS dev
+COPY --from=watchexec /watchexec /usr/local/bin/watchexec
+# node_modules is a volume that outlives the image: npm ci runs again when the lockfile or
+# Node differs from what it was installed for
+RUN { node -v; cat package-lock.json; } | sha1sum > node_modules/.bbb-lock
+# runs the checkout, and again when package-lock.json changes; the dev server
+# watches the source itself
+CMD ["watchexec", "--shell=none", "--restart", "--watch", "package-lock.json", "--", \
+     "sh", "-c", "s=$({ node -v; cat package-lock.json; } | sha1sum); [ \"$s\" = \"$(cat node_modules/.bbb-lock 2>/dev/null)\" ] || { npm ci && echo \"$s\" > node_modules/.bbb-lock; }; exec npx webpack serve --config webpack.config.js --port 8080"]
+HEALTHCHECK --start-period=30m --start-interval=2s --interval=15s CMD ["curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/"]
+
+FROM deps AS build
+ARG CLIENT_BUILD=0
 COPY . .
 
 # Same steps as build/packages-template/bbb-html5/build.sh

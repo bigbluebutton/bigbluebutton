@@ -12,7 +12,7 @@ WORKDIR /usr/local/bigbluebutton/bbb-webhooks
 RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev && yq '.bbb.auth2_0 = true | .modules."../out/webhooks/index.js".config.getRaw = false \
     | .modules."../out/webhooks/index.js".config.api.bind = "0.0.0.0"' config/default.example.yml > config/default.yml
 
-FROM node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
+FROM node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS production
 
 RUN addgroup -S -g 998 bigbluebutton && adduser -S -u 998 -G bigbluebutton bigbluebutton
 COPY --from=build /usr/local/bigbluebutton/bbb-webhooks /usr/local/bigbluebutton/bbb-webhooks
@@ -24,3 +24,13 @@ USER 998:998
 EXPOSE 3005
 CMD ["node", "app.js"]
 HEALTHCHECK CMD ["wget", "-q", "--spider", "http://127.0.0.1:3005/bigbluebutton/api/hooks/ping"]
+
+# ./bbb-dev enable builds this stage (docker-bake.hcl, <target>-dev): the production image
+# running the checkout mounted from docker/compose/dev/
+FROM production AS dev
+COPY --from=watchexec /watchexec /usr/local/bin/watchexec
+# it reads config/ of the working directory, the image's; the checkout is mounted in dev/
+CMD ["watchexec", "--shell=none", "--restart", "--no-vcs-ignore", "--watch", "dev", "--exts", "js,json,yml", "--ignore", "dev/node_modules/**", "--", "node", "dev/app.js"]
+HEALTHCHECK --start-period=30m --start-interval=2s --interval=15s CMD ["wget", "-q", "--spider", "http://127.0.0.1:3005/bigbluebutton/api/hooks/ping"]
+
+FROM production

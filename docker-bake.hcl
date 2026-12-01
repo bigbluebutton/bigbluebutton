@@ -39,6 +39,19 @@ target "_java-base" {
   context  = "./docker/java-base"
 }
 
+# watchexec for the dev stages (docker/watchexec)
+target "_watchexec" {
+  inherits = ["_image"]
+  context  = "./docker/watchexec"
+}
+
+# bbb-common-message's toolchain alone: the dev stages of the Java builds
+target "_sbt" {
+  inherits = ["_image"]
+  context  = "./bbb-common-message"
+  target   = "toolchain"
+}
+
 target "_bbb-common-message" {
   inherits = ["_image"]
   context  = "./bbb-common-message"
@@ -58,6 +71,7 @@ target "apps-akka" {
   contexts = {
     java-base          = "target:_java-base"
     bbb-common-message = "target:_bbb-common-message"
+    bbb-sbt            = "target:_sbt"
     html5-config       = "./bigbluebutton-html5/private/config"
   }
 }
@@ -70,6 +84,7 @@ target "web" {
   contexts = {
     java-base          = "target:_java-base"
     bbb-common-web     = "target:_bbb-common-web"
+    bbb-sbt            = "target:_sbt"
     slides             = "./bigbluebutton-config/slides"
     html5-config       = "./bigbluebutton-html5/private/config"
     libreoffice-assets = "./bbb-libreoffice/assets"
@@ -181,4 +196,22 @@ target "init" {
     graphql-server      = "./bbb-graphql-server"
     shared-notes-server = "./bbb-shared-notes-server"
   }
+}
+
+# What ./bbb-dev enable runs from the checkout: the "dev" stage of a component's Dockerfile, which
+# shares the stages before it with the production image. Not part of the default group.
+target "dev" {
+  name     = "${component}-dev"
+  matrix   = {
+    component = [
+      "apps-akka", "web", "html5-client", "learning-dashboard", "graphql-actions",
+      "graphql-middleware", "shared-notes-server", "webrtc-recorder", "playback",
+      "webrtc-sfu", "webhooks", "export-annotations", "graphql-server", "record-and-playback",
+    ]
+  }
+  inherits = [component]
+  # merged with the component's contexts
+  contexts = { watchexec = "target:_watchexec" }
+  target   = "dev"
+  tags     = ["localhost/bbb-${component}:dev"]
 }
