@@ -69,6 +69,9 @@ Server:
   status                  the domain, what runs from your checkout, docker compose ps
 
 Run from your checkout:
+  run                     start the containers and show them in tmux: a list on the left, the
+                          log of the selected one on the right; the keys are at the bottom
+  run <component|service> restart it and follow its log
   build [component] [--no-cache]
                           build its image from your checkout (localhost/bbb-<target>:prod), or all
                           images without a component
@@ -261,7 +264,36 @@ cmd_build() {
   bake ${no_cache:+"$no_cache"} "$target"
 }
 
-# bash in a container, or sh where there is none
+# The services that run from source
+source_services() {
+  local c
+  for c in $(enabled); do
+    [[ $c != *.image ]] && component "$c" && [[ -n $live ]] || continue
+    # shellcheck disable=SC2086 # one service per word
+    printf '%s\n' $services
+  done
+}
+
+# Without an argument: starts the containers and shows them all in tmux. With one, restarts it
+# and follows its log; Ctrl-C leaves it running.
+cmd_run() {
+  (($# <= 1)) && [[ ${1:-} != -* ]] || fail "Usage: ./bbb-dev run [component|service]"
+  (($#)) || command -v tmux >/dev/null || fail "tmux is not installed. Install it with your package manager."
+  # shellcheck disable=SC2046 # one component per line
+  prepare $(enabled)
+  docker compose up -d
+  if (($#)); then
+    local services_of=$1
+    ! component "$1" || services_of=$services
+    # shellcheck disable=SC2086 # one service per word
+    docker compose restart $services_of
+    # shellcheck disable=SC2086
+    exec docker compose logs -f --tail 100 $services_of
+  fi
+  view_run
+}
+
+# bash in a container, or sh where there is none (also for the shells of run)
 SHELL_IN='if command -v bash >/dev/null; then exec bash; else exec sh; fi'
 
 cmd_exec() {
@@ -322,13 +354,18 @@ cmd_status() {
   docker compose ps
 }
 
-# Opens API Mate with this server's URL and secret; prints the link if no browser can be opened.
-cmd_apimate() {
-  local domain secret url opener=xdg-open
-  domain=$(env_value BBB_DOMAIN || true)
+# The link to API Mate for domain $1 (by default BBB_DOMAIN of .env), with the shared secret
+apimate_url() {
+  local domain=${1:-$(env_value BBB_DOMAIN || true)} secret
   secret=$(env_value BBB_SHARED_SECRET || true)
   [[ -n $domain && -n $secret ]] || fail "Run ./bbb-dev setup first."
-  url="https://bigbluebutton.org/api-mate/#server=https://$domain/bigbluebutton/&sharedSecret=$secret"
+  echo "https://bigbluebutton.org/api-mate/#server=https://$domain/bigbluebutton/&sharedSecret=$secret"
+}
+
+# Opens API Mate with this server's URL and secret; prints the link if no browser can be opened.
+cmd_apimate() {
+  local url opener=xdg-open
+  url=$(apimate_url)
   # Not `open` everywhere: on some Linux distributions it is openvt
   [[ $(uname) != Darwin ]] || opener=open
   "$opener" "$url" >/dev/null 2>&1 || echo "$url"
@@ -379,7 +416,7 @@ cmd_tunnel() {
 Public until Ctrl-C: $url
 Media relay: $TUNNEL_TURN_URL
 API Mate (contains your shared secret, do not pass it on; share the join links):
-  https://bigbluebutton.org/api-mate/#server=$url/bigbluebutton/&sharedSecret=$(env_value BBB_SHARED_SECRET)
+  $(apimate_url "$BBB_DOMAIN")
 EOF
   docker compose logs -f --tail 0 cloudflared bore
 }
@@ -497,9 +534,15 @@ Test with API Mate:
 EOF
 }
 
+# run, and what its panes call
+# shellcheck source=docker/compose/dev/view.sh
+. "$DEV/view.sh"
+
 case "${1:-help}" in
   help | -h | --help) usage ;;
-  setup | build | enable | disable | exec | shell | status | apimate | tunnel)
+  unfollow) cmd_unfollow "${2:?}" ;;
+  view-list) view_list ;;
+  setup | build | enable | disable | run | follow | exec | shell | status | apimate | tunnel)
     command=$1
     shift
     "cmd_$command" "$@"

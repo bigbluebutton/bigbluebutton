@@ -141,6 +141,8 @@ Add `data/dev-ca/rootCA.pem` to the trusted certificates of your browser or oper
 
 ./bbb-dev enable html5   # the HTML5 client runs from your checkout
 ./bbb-dev enable all     # every component from your checkout
+./bbb-dev run            # start them all and show their logs (needs tmux)
+./bbb-dev run web        # or restart one and follow its log
 ./bbb-dev build          # build all images (--no-cache: without the build cache)
 ./bbb-dev disable all    # back to the published images
 
@@ -157,6 +159,20 @@ Add `data/dev-ca/rootCA.pem` to the trusted certificates of your browser or oper
 Open `https://bbb.localhost` (browsers resolve `*.localhost` to the loopback address). Another domain: `./bbb-dev setup <domain>` on the first run.
 
 A component enabled this way runs from source: its container starts the dev mode itself, so `./bbb-dev up -d` is all it takes, and `./bbb-dev logs`, `restart` and `exec` work as for any service. The container is the production image where that has what the source needs; otherwise `enable` builds the `dev` stage of the component's Dockerfile, which shares its base images and packages with the production stages. If the process fails in the first two minutes of the container, it is started again up to five times, as a dependency may not be up yet. If it ends otherwise, the container stays, so that you can read the log and open a shell, and shows as unhealthy; restart it to start the process again. In a shell, `bbb-run <service>` stops that process and runs it in the shell.
+
+`./bbb-dev run` shows every container in [tmux](https://github.com/tmux/tmux): a list on the left, in the groups `source/` and `image/`, and the log of the selected entry on the right. The bottom line shows the keys of where you are, and its `API Mate` button opens API Mate for your server.
+
+| Where | Keys |
+|---|---|
+| List | arrows or a click select, `Enter` moves into the log, `r` restarts the container, `/` searches its log, `q` quits; the containers keep running |
+| Log | `Ctrl-a` back to the list, `Ctrl-c` a shell (see below), scroll up and `?` to search (`Ctrl-b` `/` from the live log) |
+| Search | `n` older and `N` newer match, `q` back to the live log |
+
+The dot before a name is green while the container runs, yellow while it starts or its service is stopped for a shell, red when its process ended and grey when it finished.
+
+`Ctrl-c` in the log of a `source/` container stops its service and gives you a shell there: `bbb-run <service>` starts it in the shell until `Ctrl-c`, and `exit` restarts the container and goes back to the log. For an `image/` container the process keeps running. `run` has its own tmux server and does not read your tmux settings; inside your own tmux, press its prefix twice or your keys go to the outer one.
+
+`./bbb-dev run <component>` restarts one and follows its log. The first start downloads dependencies and compiles, which takes several minutes for `web` and `akka`.
 
 A source change is applied without a restart by hand: `html5`, `dashboard`, `actions`, `notes`, `export`, `webhooks` and `playback` reload themselves, `akka` is recompiled and restarted by sbt, and the others are restarted in their container (`web` builds again first, which takes a while). Restarting `akka` and other services disrupts running meetings. Changes of a database schema still need `./bbb-dev up -d`.
 
