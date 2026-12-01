@@ -2582,7 +2582,7 @@ const WhiteboardComponent = (props) => {
       }
       const fromPage = parseInt(tlEditorRef.current.getCurrentPageId().replace('page:', ''), 10);
       window.dispatchEvent(new CustomEvent(WHITEBOARD_PAGE_SWAP_EVENT, {
-        detail: { from: fromPage, to: formattedPageId },
+        detail: { from: fromPage, to: parseInt(swapPageId, 10) },
       }));
       tlEditorRef.current.store.mergeRemoteChanges(() => {
         tlEditorRef.current.batch(() => {
