@@ -204,7 +204,7 @@ async function sanitizeLog(
   msg: ConsoleMessage,
   { colorize, drop_references }: { colorize?: boolean; drop_references?: boolean } = {},
 ): Promise<string> {
-  const args = await Promise.all(msg.args().map((itm) => itm.jsonValue()));
+  const args = await Promise.all(msg.args().map((itm) => itm.jsonValue().catch(() => String(itm))));
 
   // Handle cases where args[0] might be undefined or not a string
   if (!args[0] || typeof args[0] !== 'string') {
