@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment */
-import styled, { css, keyframes } from 'styled-components';
+import styled, { keyframes } from 'styled-components';
 import ButtonEmoji from '/imports/ui/components/common/button/button-emoji/ButtonEmoji';
 import Button from '/imports/ui/components/common/button/component';
 import {
@@ -23,6 +23,18 @@ const pulse = keyframes`
   }
 `;
 
+const iconFade = keyframes`
+  from { opacity: 0; }
+`;
+
+const iconPopMuted = keyframes`
+  from { transform: scale(.5) rotate(12deg); }
+`;
+
+const iconPopUnmuted = keyframes`
+  from { transform: scale(.5) rotate(-12deg); }
+`;
+
 // @ts-ignore - as button comes from JS, we can't provide its props
 export const MuteToggleButton = styled(Button)`
   ${({ ghost }) => ghost && `
@@ -37,18 +49,31 @@ export const MuteToggleButton = styled(Button)`
     border-radius: 50%;
   `}
 
-  ${({ $talking, animations }) => $talking && animations && css`
-      animation: ${pulse} 1s infinite ease-in;
-    `}
+  /* State lives in data attributes: in a conditional block, a nested "&" resolves to the
+     component's class, so its rule would reach every state of the button. */
+  .bbbMotion &[data-talking] {
+    animation: ${pulse} var(--bbb-duration-ring) infinite var(--bbb-ease-out);
+  }
 
-  ${({ $talking, animations }) => $talking && !animations && css`
-      & span {
-        content: '';
-        outline: none !important;
-        background-clip: padding-box;
-        box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.5);
-      }
-    `}
+  html:not(.bbbMotion) &[data-talking] span {
+    content: '';
+    outline: none !important;
+    background-clip: padding-box;
+    box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.5);
+  }
+
+  /* The icon pops in when muted and unmuted swap; a keyframe per state restarts it. */
+  .bbbMotion.bbbMotionReady & i {
+    animation:
+      ${iconFade} var(--bbb-duration-icon-fade) ease both,
+      ${iconPopUnmuted} var(--bbb-duration-icon) var(--bbb-ease-spring) both;
+  }
+
+  .bbbMotion.bbbMotionReady &[data-muted] i {
+    animation:
+      ${iconFade} var(--bbb-duration-icon-fade) ease both,
+      ${iconPopMuted} var(--bbb-duration-icon) var(--bbb-ease-spring) both;
+  }
 `;
 
 export const RelativePositioningContainer = styled.div`
