@@ -55,6 +55,7 @@ const listItemBgHover = `var(--list-item-bg-hover, ${colorBlueAux})`;
 const colorTipBg = 'var(--color-tip-bg, #333333)';
 const itemFocusBorder = `var(--item-focus-border, ${colorPrimary})`;
 const focusRingColor = `var(--focus-ring-color, ${colorPrimary})`;
+const activeFocusRingColor = `var(--active-focus-ring-color, ${colorWhite})`;
 
 const btnDefaultColor = `var(--btn-default-color, ${colorGray})`;
 const btnDefaultBg = `var(--btn-default-bg, ${colorWhite})`;
@@ -235,6 +236,7 @@ export {
   colorTipBg,
   itemFocusBorder,
   focusRingColor,
+  activeFocusRingColor,
   btnDefaultColor,
   btnDefaultBg,
   btnDefaultBorder,

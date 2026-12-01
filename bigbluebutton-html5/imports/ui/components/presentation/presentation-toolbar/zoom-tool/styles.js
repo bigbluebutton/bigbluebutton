@@ -2,6 +2,7 @@ import styled from 'styled-components';
 import {
   colorOffWhite,
   toolbarButtonColor,
+  focusRingColor,
 } from '/imports/ui/stylesheets/styled-components/palette';
 import {
   whiteboardToolbarMargin,
@@ -38,10 +39,6 @@ const ResetZoomButton = styled(Button)`
   box-shadow: none !important;
   border: 0;
 
-  &:focus-visible {
-    outline-offset: calc(-1 * ${borderSize});
-  }
-
   &:focus,
   &:hover {
     outline: transparent;
@@ -58,6 +55,11 @@ const ResetZoomButton = styled(Button)`
   &:focus {
     outline-style: solid;
     box-shadow: 0 0 0 1px #cdd6e0 !important;
+  }
+
+  &:focus-visible {
+    outline: ${borderSize} solid ${focusRingColor};
+    outline-offset: calc(-1 * ${borderSize});
   }
 `;
 

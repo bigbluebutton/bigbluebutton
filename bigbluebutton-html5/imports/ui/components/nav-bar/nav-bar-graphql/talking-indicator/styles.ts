@@ -18,6 +18,7 @@ import {
   colorUserViewer,
   colorUserModerator,
   colorUserYou,
+  activeFocusRingColor,
 } from '/imports/ui/stylesheets/styled-components/palette';
 import {
   fontSizeBase,
@@ -49,7 +50,7 @@ const TalkingIndicatorButton = styled(Button)`
   box-shadow: none !important;
 
   &:focus-visible {
-    outline-color: ${colorWhite};
+    outline-color: ${activeFocusRingColor};
     outline-offset: calc(-1 * ${borderSize});
   }
 

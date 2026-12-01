@@ -10,6 +10,7 @@ import {
   colorPrimary,
   listItemBgHover,
   itemFocusBorder,
+  activeFocusRingColor,
   colorGrayIcons,
   colorGrayLightest,
 } from '/imports/ui/stylesheets/styled-components/palette';
@@ -72,7 +73,7 @@ export const ListItem = styled.div<ListItemProps>`
     }
 
     &:focus {
-      box-shadow: inset 0 0 0 ${borderSize} ${colorWhite}, inset 1px 0 0 1px ${colorWhite};
+      box-shadow: inset 0 0 0 ${borderSize} ${activeFocusRingColor}, inset 1px 0 0 1px ${activeFocusRingColor};
     }
   `}
 
