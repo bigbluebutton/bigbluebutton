@@ -6,10 +6,18 @@ import (
 	"runtime/debug"
 	"strings"
 	"testing"
+
+	"bbb-graphql-middleware/internal/common"
 )
 
-// The variables length check parses the query again to tell whether it is a mutation. Like the
-// depth check, that parse must not be reached with an unbounded nesting. The child process lowers
+// selectedOperationIsMutation is whether the operation the reader decides for a query is a
+// mutation: the decision parses the query once, through common.ParseQuery.
+func selectedOperationIsMutation(query string, operationName string) bool {
+	return common.DecideOperation(query, operationName).Type == common.Mutation
+}
+
+// Deciding the operation parses the query to tell whether it is a mutation. Like the depth check,
+// that parse must not be reached with an unbounded nesting. The child process lowers
 // the stack limit to 16 MiB so the test stays small.
 const mutationChildEnv = "MUTATION_NESTING_CHILD"
 
@@ -65,9 +73,8 @@ func TestMutationCheckNestingTokensDoNotExhaustTheStack(t *testing.T) {
 	}
 }
 
-// With the length and depth checks off and variables present, the writer parses the query to tell
-// whether it is a mutation. Above the nesting bound the document is refused before that, with the
-// message naming the limit.
+// With the length and depth checks off and variables present, a document above the nesting bound is
+// refused, with the message naming the limit.
 func TestLoopRefusesAboveTheNestingBoundWithVariables(t *testing.T) {
 	setLimits(t, 0, 0)
 	l := startWriterLoop(t)

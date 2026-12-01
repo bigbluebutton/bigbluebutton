@@ -73,7 +73,7 @@ func startWriterLoop(t *testing.T) *writerLoop {
 		ContextCancelFunc:              cancel,
 		ActiveSubscriptions:            map[string]common.GraphQlSubscription{},
 		ActiveStreamings:               map[string][]string{},
-		FromBrowserToHasuraChannel:     common.NewSafeChannelByte(16),
+		FromBrowserToHasuraChannel:     common.NewSafeChannel[*common.BrowserMessage](16),
 		FromHasuraToBrowserChannel:     common.NewSafeChannelByte(16),
 		FromBrowserToHasuraRateLimiter: rate.NewLimiter(rate.Inf, 0),
 		Logger:                         logrus.NewEntry(logger),
@@ -106,7 +106,7 @@ func loopSubscribeNamed(id, operationName, query string, variables map[string]an
 // message, or the error the browser received.
 func (l *writerLoop) send(t *testing.T, message []byte) (forwarded string, refusal string) {
 	t.Helper()
-	l.bc.FromBrowserToHasuraChannel.SendWait(context.Background(), message)
+	l.bc.FromBrowserToHasuraChannel.SendWait(context.Background(), asTheReaderSends(message))
 	select {
 	case f := <-l.forwarded:
 		return f, ""
@@ -249,8 +249,8 @@ func TestCompositeCursorVariableIsRetransmitted(t *testing.T) {
 
 			select {
 			case m := <-l.bc.FromBrowserToHasuraChannel.ReceiveChannel():
-				if !strings.Contains(string(m), `"id":"q1"`) {
-					t.Fatalf("unexpected retransmitted message: %s", m)
+				if !strings.Contains(string(m.Raw), `"id":"q1"`) {
+					t.Fatalf("unexpected retransmitted message: %s", m.Raw)
 				}
 			case <-time.After(5 * time.Second):
 				t.Fatal("the subscription was not retransmitted")
