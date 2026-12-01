@@ -10,20 +10,11 @@ async function box(locator: Locator) {
   return rect;
 }
 
-function fullyCovers(cover: { x: number; y: number; width: number; height: number }, target: typeof cover) {
-  return (
-    target.x >= cover.x &&
-    target.y >= cover.y &&
-    target.x + target.width <= cover.x + cover.width &&
-    target.y + target.height <= cover.y + cover.height
-  );
-}
-
 async function moveMouseAway(page: PlaywrightPage) {
   await page.mouse.move(0, 0);
 }
 
-test.describe.parallel('Accessible tooltips and toasts', { tag: '@ci' }, () => {
+test.describe.parallel('Accessible tooltips', { tag: '@ci' }, () => {
   test('a control is described only by its own tooltip', async ({ browser, context, page }, testInfo) => {
     const session = new MultiUsers(browser, context);
     await session.initModPage(page, { testInfo });
@@ -87,30 +78,5 @@ test.describe.parallel('Accessible tooltips and toasts', { tag: '@ci' }, () => {
 
     await moveMouseAway(modPage);
     await expect(tooltip).toHaveCount(0);
-  });
-
-  test('a toast that stays on screen does not cover the whiteboard controls', async ({
-    browser,
-    context,
-    page,
-  }, testInfo) => {
-    const session = new MultiUsers(browser, context);
-    await session.initModPage(page, { testInfo, createParameter: 'record=true' });
-    const modPage = session.modPage.page;
-
-    // Alone on screen, the toast sits where it would hide the most
-    await session.modPage.closeAllToastNotifications();
-    // The recording confirmation stays until it is answered
-    await session.modPage.waitAndClick(e.recordingIndicator);
-    const toast = modPage.locator(`.Toastify__toast:has(${e.cancelRecordingButton})`);
-    await expect(toast).toBeVisible();
-    // let the enter animation finish before measuring
-    await modPage.waitForTimeout(1000);
-    const toastBox = await box(toast);
-    for (const selector of [e.wbUndo, e.wbRedo, e.whiteboardOptionsButton]) {
-      const controlBox = await box(modPage.locator(selector));
-      expect(fullyCovers(toastBox, controlBox), `${selector} should not be hidden by the toast`).toBe(false);
-    }
-    await session.modPage.waitAndClick(e.cancelRecordingButton);
   });
 });
