@@ -34,6 +34,7 @@ import {
 } from '/imports/ui/components/video-provider/queries';
 import videoService from '/imports/ui/components/video-provider/service';
 import { useIsWebcamGridEnabled } from '/imports/ui/services/features';
+import { isMotionEnabled } from '/imports/ui/services/motion';
 import { CAMERA_BROADCAST_STOP } from '/imports/ui/components/video-provider/mutations';
 import {
   GridItem,
@@ -382,9 +383,14 @@ const OVERFLOW_TILE_PREVIEW_LIMIT = 3;
 export const useGridUsers = (visibleStreamCount: number, visibleUserCount: number) => {
   const gridSize = useGridSize();
   const isGridEnabled = useIsGridEnabled();
+  // With motion on, subscribed while the grid is off too (presentation open): when it turns on,
+  // its avatars and overflow tile are already known and land with the cameras instead of a beat
+  // later.
+  const isWebcamGridEnabled = useIsWebcamGridEnabled();
+  const skipGridUsers = isMotionEnabled() ? !isWebcamGridEnabled : !isGridEnabled;
   const { data: countData } = useDeduplicatedSubscription<UsersCountSubscriptionResponse>(
     GRID_USERS_COUNT_SUBSCRIPTION,
-    { skip: !isGridEnabled },
+    { skip: skipGridUsers },
   );
   const userCount = countData?.user_aggregate?.aggregate?.count ?? 0;
   const canOnlySeeModeratorCameras = useCanOnlySeeModeratorCameras();
@@ -434,7 +440,7 @@ export const useGridUsers = (visibleStreamCount: number, visibleUserCount: numbe
         limit: hasOverflow ? baseGridUserLimit + OVERFLOW_TILE_PREVIEW_LIMIT : baseGridUserLimit,
         moderatorValues: canOnlySeeModeratorCameras ? [true] : [true, false],
       },
-      skip: !isGridEnabled,
+      skip: skipGridUsers,
     },
     true,
   );
