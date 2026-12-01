@@ -11,6 +11,7 @@ FROM scratch
 
 COPY --from=build /src/bbb-graphql-middleware /usr/bin/bbb-graphql-middleware
 COPY --from=build /src/config/config.yml /usr/share/bbb-graphql-middleware/config.yml
+COPY --from=build /src/config/client-operation-names.txt /usr/share/bbb-graphql-middleware/client-operation-names.txt
 # Static busybox for the healthcheck only: 8378 is open once the Redis subscription is confirmed
 COPY --from=busybox:1.38.0-musl@sha256:ea2b9914a16a4ac1981994af97b318f7c7d4db76b580c56177f08bf76f4a0be8 /bin/busybox /usr/bin/busybox
 
