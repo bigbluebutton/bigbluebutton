@@ -53,6 +53,9 @@ test.describe.parallel('Accessibility', { tag: '@need-update' }, () => {
       await assertFocusIndicator(selector);
     }
 
+    if (await meetingPage.page.locator(e.audioSettingsModal).isVisible()) {
+      await meetingPage.page.locator(e.closeModal).click();
+    }
     await meetingPage.page.locator(e.timerStopwatchFeature).click();
     await assertFocusIndicator(e.timerPreset10min);
 
