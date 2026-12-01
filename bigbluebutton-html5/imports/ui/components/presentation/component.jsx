@@ -15,6 +15,7 @@ import { ACTIONS } from '../layout/enums';
 import browserInfo from '/imports/utils/browserInfo';
 import { addAlert } from '../screenreader-alert/service';
 import { debounce } from '/imports/utils/debounce';
+import { isMotionEnabled } from '/imports/ui/services/motion';
 import LocatedErrorBoundary from '/imports/ui/components/common/error-boundary/located-error-boundary/component';
 import FallbackView from '/imports/ui/components/common/fallback-errors/fallback-view/component';
 import TooltipContainer from '/imports/ui/components/common/tooltip/container';
@@ -95,7 +96,16 @@ class Presentation extends PureComponent {
     this.fitToWidthHandler = this.fitToWidthHandler.bind(this);
     this.onFullscreenChange = this.onFullscreenChange.bind(this);
     this.getPresentationSizesAvailable = this.getPresentationSizesAvailable.bind(this);
-    this.handleResize = debounce(this.handleResize.bind(this), 200);
+    // With motion on, the first change of a burst applies at once, so the slide's box follows
+    // the layout without lagging 200 ms behind it; a drag still coalesces.
+    const resize = this.handleResize.bind(this);
+    const resizeTrailing = debounce(resize, 200);
+    const resizeLeading = debounce(resize, 200, { leading: true });
+    this.handleResize = () => (isMotionEnabled() ? resizeLeading() : resizeTrailing());
+    this.handleResize.cancel = () => {
+      resizeTrailing.cancel?.();
+      resizeLeading.cancel?.();
+    };
     this.setTldrawAPI = this.setTldrawAPI.bind(this);
     this.setIsPanning = this.setIsPanning.bind(this);
     this.setIsToolbarVisible = this.setIsToolbarVisible.bind(this);
@@ -859,9 +869,12 @@ class Presentation extends PureComponent {
                 </LocatedErrorBoundary>
                 {isFullscreen && <PollingContainer />}
               </div>
-              {!tldrawIsMounting && presentationWidth > 0 && (
+              {(!tldrawIsMounting || isMotionEnabled()) && presentationWidth > 0 && (
                 <Styled.PresentationToolbar
                   ref={this.setPresentationToolbarRef}
+                  // With motion on, it is laid out while the whiteboard mounts, so the slide gets
+                  // its final area from the start instead of moving up when the toolbar shows.
+                  style={tldrawIsMounting ? { visibility: 'hidden' } : undefined}
                 >
                   {this.renderPresentationToolbar(toolbarWidth)}
                 </Styled.PresentationToolbar>
