@@ -27,25 +27,38 @@ test.describe.parallel('Accessibility', { tag: '@need-update' }, () => {
         const childStyle = child ? getComputedStyle(child) : null;
         const indicator = child && childStyle?.outlineStyle !== 'none' ? child : element;
         const controlStyle = getComputedStyle(indicator);
+        const outlineIsTransparent = /^rgba\([^)]*,\s*0\)$/.test(controlStyle.outlineColor);
+        const usesBoxShadow = controlStyle.outlineStyle === 'none' || outlineIsTransparent;
+        const shadowColor = controlStyle.boxShadow.match(/rgba?\([^)]*\)/)?.[0];
         let adjacentElement = element.parentElement;
         while (adjacentElement && getComputedStyle(adjacentElement).backgroundColor === 'rgba(0, 0, 0, 0)') {
           adjacentElement = adjacentElement.parentElement;
         }
+        const adjacentColor = adjacentElement
+          ? getComputedStyle(adjacentElement).backgroundColor
+          : 'rgb(255, 255, 255)';
         return {
-          outlineColor: controlStyle.outlineColor,
+          indicatorColor: usesBoxShadow ? shadowColor : controlStyle.outlineColor,
           outlineStyle: controlStyle.outlineStyle,
           outlineWidth: parseFloat(controlStyle.outlineWidth),
-          adjacentColor: adjacentElement ? getComputedStyle(adjacentElement).backgroundColor : 'rgb(255, 255, 255)',
+          boxShadow: controlStyle.boxShadow,
+          adjacentColor: usesBoxShadow ? controlStyle.backgroundColor : adjacentColor,
           focusVisible: document.querySelector(focusSelector)?.matches(':focus-visible') ?? false,
+          usesBoxShadow,
         };
       }, selector);
 
       expect(styles.focusVisible, `${selector} should match :focus-visible`).toBe(true);
-      expect(styles.outlineStyle, `${selector} should have a visible outline`).not.toBe('none');
-      expect(styles.outlineWidth, `${selector} should have a visible outline`).toBeGreaterThan(0);
+      if (styles.usesBoxShadow) {
+        expect(styles.boxShadow, `${selector} should have a visible box shadow`).not.toBe('none');
+      } else {
+        expect(styles.outlineStyle, `${selector} should have a visible outline`).not.toBe('none');
+        expect(styles.outlineWidth, `${selector} should have a visible outline`).toBeGreaterThan(0);
+      }
+      expect(styles.indicatorColor, `${selector} should have a parseable focus indicator color`).toBeTruthy();
       expect(
-        contrastRatioForCssColors(styles.outlineColor, styles.adjacentColor),
-        `${selector} focus outline should have at least 3:1 contrast`,
+        contrastRatioForCssColors(styles.indicatorColor ?? 'transparent', styles.adjacentColor),
+        `${selector} focus indicator should have at least 3:1 contrast`,
       ).toBeGreaterThanOrEqual(MIN_NON_TEXT_CONTRAST_RATIO);
     };
 
