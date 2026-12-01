@@ -7,6 +7,7 @@ import { flushSync } from 'react-dom';
 import { WHITEBOARD_FITTED_EVENT } from '/imports/ui/components/whiteboard/events';
 import { isMotionEnabled, isMotionReady, viewTransition } from '.';
 import { notePresentationToggle } from './presentation';
+import { nameTiles } from './cameras';
 
 type Action = { type: string; value?: unknown };
 type Dispatch = (action: Action) => void;
@@ -98,7 +99,9 @@ const wrapLayoutDispatch = (
     }
     const boxBefore = presentationBox();
     const done = kind === 'presentation-out' ? () => Promise.resolve() : () => settle(boxBefore);
+    const unname = kind === 'presentation-out' ? () => {} : nameTiles();
     viewTransition(kind, () => flushSync(() => actions.forEach(dispatch)), done).finally(() => {
+      unname();
       running = false;
       if (queue.length) run();
     });

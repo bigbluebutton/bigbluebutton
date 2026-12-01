@@ -120,6 +120,13 @@ html[data-bbb-vt]::view-transition-group(bbb-presentation) {
   overflow: clip;
 }
 
+/* Camera tiles travelling on their own (nameTiles, cameras.ts) fill their box as it resizes. */
+html[data-bbb-vt]::view-transition-old(.bbb-tile),
+html[data-bbb-vt]::view-transition-new(.bbb-tile) {
+  height: 100%;
+  object-fit: cover;
+}
+
 /* Presentation minimized: only its last picture takes part and fades over the live page, where
    the camera tiles glide into its place (cameras.ts). */
 @keyframes bbb-presentation-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(.96); } }
@@ -158,3 +165,25 @@ html[data-bbb-vt]::view-transition-new(bbb-screenshare):only-child,
 html[data-bbb-vt]::view-transition-new(bbb-cameras):only-child {
   animation: bbb-stage-in var(--bbb-duration-layout-fade) var(--bbb-ease-in-out) both;
 }
+
+/* Cameras: page carousel, like the slides (changePage, cameras.ts; the list names itself in
+   video-list/styles): pages slide side by side at their natural size. */
+html[data-bbb-vt^=page]::view-transition-group(bbb-camera-page) {
+  overflow: clip;
+  animation-duration: var(--bbb-duration-slide);
+  animation-timing-function: var(--bbb-ease-in-out);
+}
+html[data-bbb-vt^=page]::view-transition-old(bbb-camera-page),
+html[data-bbb-vt^=page]::view-transition-new(bbb-camera-page) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+}
+@keyframes bbb-page-from-right { from { transform: translateX(100%); } }
+@keyframes bbb-page-from-left { from { transform: translateX(-100%); } }
+@keyframes bbb-page-to-left { to { transform: translateX(-100%); } }
+@keyframes bbb-page-to-right { to { transform: translateX(100%); } }
+html[data-bbb-vt=page-next]::view-transition-new(bbb-camera-page) { animation: bbb-page-from-right var(--bbb-duration-slide) var(--bbb-ease-in-out) both; }
+html[data-bbb-vt=page-next]::view-transition-old(bbb-camera-page) { animation: bbb-page-to-left var(--bbb-duration-slide) var(--bbb-ease-in-out) both; }
+html[data-bbb-vt=page-prev]::view-transition-new(bbb-camera-page) { animation: bbb-page-from-left var(--bbb-duration-slide) var(--bbb-ease-in-out) both; }
+html[data-bbb-vt=page-prev]::view-transition-old(bbb-camera-page) { animation: bbb-page-to-right var(--bbb-duration-slide) var(--bbb-ease-in-out) both; }

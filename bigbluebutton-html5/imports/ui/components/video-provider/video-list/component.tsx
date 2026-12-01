@@ -15,6 +15,8 @@ import { getSettingsSingletonInstance } from '/imports/ui/services/settings';
 import { ACTIONS } from '/imports/ui/components/layout/enums';
 import { GridItem, VideoItem } from '/imports/ui/components/video-provider/types';
 import { VIDEO_TYPES } from '/imports/ui/components/video-provider/enums';
+import { animateTiles, changePage, measureTiles } from '/imports/ui/services/motion/cameras';
+import { isMotionEnabled } from '/imports/ui/services/motion';
 import { UserCameraHelperAreas } from '../../plugins-engine/extensible-areas/components/user-camera-helper/types';
 import { ElementSize } from '/imports/ui/core/hooks/useElementSize';
 
@@ -177,7 +179,26 @@ class VideoList extends Component<VideoListProps, VideoListState> {
     window.addEventListener('videoPlayFailed', this.handlePlayElementFailed);
   }
 
-  componentDidUpdate(prevProps: VideoListProps) {
+  // Motion: where the tiles were, when one joins, leaves or moves, or the dock or grid changes.
+  getSnapshotBeforeUpdate(prevProps: VideoListProps, prevState: VideoListState) {
+    if (!isMotionEnabled()) return null;
+    const {
+      streams, focusedId, overflowCount, cameraDock,
+    } = this.props;
+    const { optimalGrid } = this.state;
+    const order = (list: VideoListProps['streams'], overflow: number) => list
+      .map((item) => ('stream' in item && item.stream) || item.userId)
+      .concat(overflow > 0 ? ['overflow-tile'] : []).join('|');
+    const box = (dock: VideoListProps['cameraDock']) => [dock.top, dock.left, dock.width, dock.height].join();
+    if (order(streams, overflowCount) === order(prevProps.streams, prevProps.overflowCount)
+      && focusedId === prevProps.focusedId
+      && box(cameraDock) === box(prevProps.cameraDock)
+      && optimalGrid === prevState.optimalGrid) return null;
+    return measureTiles(this.grid, optimalGrid.columns !== prevState.optimalGrid.columns);
+  }
+
+  componentDidUpdate(prevProps: VideoListProps, _prevState: VideoListState, tiles: ReturnType<typeof measureTiles>) {
+    if (tiles && this.grid) animateTiles(this.grid, tiles);
     const {
       layoutType, canvasSize, streams, focusedId, overflowCount, numberOfPages, currentVideoPageIndex,
     } = this.props;
@@ -201,7 +222,9 @@ class VideoList extends Component<VideoListProps, VideoListState> {
       || streams.length !== prevStreams.length
       || overflowCount !== prevOverflowCount
       || numberOfPages !== prevNumberOfPages) {
-      this.handleCanvasResize();
+      // With motion on, before paint: the grid follows the dock in the same frame.
+      if (isMotionEnabled()) this.setOptimalGrid();
+      else this.handleCanvasResize();
     }
 
     if (deviceInfo.isMobile
@@ -484,11 +507,12 @@ class VideoList extends Component<VideoListProps, VideoListState> {
         color="primary"
         icon="right_arrow"
         size="md"
-        onClick={VideoService.getNextVideoPage}
+        onClick={() => changePage(VideoService.getNextVideoPage, 1, this.grid)}
         label={nextPageDetailedLabel}
         hideLabel
         position={position}
         data-test="nextPageVideoPaginationBtn"
+        data-motion-arrow="next"
       />
     );
   }
@@ -516,11 +540,12 @@ class VideoList extends Component<VideoListProps, VideoListState> {
         color="primary"
         icon="left_arrow"
         size="md"
-        onClick={VideoService.getPreviousVideoPage}
+        onClick={() => changePage(VideoService.getPreviousVideoPage, -1, this.grid)}
         label={prevPageDetailedLabel}
         hideLabel
         position={position}
         data-test="previousPageVideoPaginationBtn"
+        data-motion-arrow="prev"
       />
     );
   }
@@ -579,6 +604,8 @@ class VideoList extends Component<VideoListProps, VideoListState> {
           key={key}
           $focused={isFocused}
           data-test="webcamVideoItem"
+          data-motion-key={key}
+          data-motion-user={userId}
           data-video-type={isStream ? 'stream' : 'grid'}
           data-user-name={name}
         >
@@ -607,6 +634,7 @@ class VideoList extends Component<VideoListProps, VideoListState> {
           key="overflow-tile"
           $focused={false}
           data-test="overflowTile"
+          data-motion-key="overflow-tile"
           data-overflow-count={overflowCount}
         >
           <OverflowTile overflowCount={overflowCount} overflowUsers={overflowUsers} />
