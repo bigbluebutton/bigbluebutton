@@ -1,0 +1,38 @@
+/* Interface motion without a component of its own to live in: the modal library's DOM.
+   Rules apply under html.bbbMotion; index.ts sets the --bbb-duration-* and --bbb-ease-*
+   properties. */
+
+/* ---------- Modals (react-modal): overlay fade; dialog born from its trigger ---------- */
+html.bbbMotion .ReactModal__Overlay {
+  opacity: 0;
+  transition: opacity var(--bbb-duration-modal-in) var(--bbb-ease-out);
+}
+html.bbbMotion .ReactModal__Overlay--after-open { opacity: 1; }
+html.bbbMotion .ReactModal__Overlay--before-close {
+  opacity: 0;
+  transition: opacity var(--bbb-duration-modal-out) var(--bbb-ease-in);
+}
+html.bbbMotion .ReactModal__Overlay > [role=dialog] {
+  opacity: 0;
+  transform: translateY(10px) scale(.95);
+  filter: blur(4px);
+  transform-origin: var(--bbb-motion-origin, 50% 50%);
+  transition:
+    opacity var(--bbb-duration-modal-fade) var(--bbb-ease-out),
+    transform var(--bbb-duration-modal-move) var(--bbb-ease-spring),
+    filter var(--bbb-duration-modal-in) var(--bbb-ease-out);
+}
+html.bbbMotion .ReactModal__Overlay--after-open > [role=dialog] {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+html.bbbMotion .ReactModal__Overlay--before-close > [role=dialog] {
+  opacity: 0;
+  transform: translateY(10px) scale(.95);
+  filter: blur(4px);
+  transition:
+    opacity var(--bbb-duration-modal-out) var(--bbb-ease-in),
+    transform var(--bbb-duration-modal-out) var(--bbb-ease-in),
+    filter var(--bbb-duration-modal-out) var(--bbb-ease-in);
+}

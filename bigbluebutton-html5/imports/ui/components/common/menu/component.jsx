@@ -1,7 +1,8 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import { defineMessages, injectIntl } from 'react-intl';
-import { Divider } from '@mui/material';
+import { Divider, Fade } from '@mui/material';
+import { EASE, ms } from '/imports/ui/services/motion';
 import Icon from '/imports/ui/components/common/icon/component';
 import { SMALL_VIEWPORT_BREAKPOINT } from '/imports/ui/components/layout/enums';
 import KEYS from '/imports/utils/keys';
@@ -347,6 +348,9 @@ class BBBMenu extends React.Component {
           data-test={dataTest}
           onKeyDownCapture={this.handleKeyDown}
           $isHorizontal={isHorizontal}
+          TransitionComponent={Fade}
+          transitionDuration={{ enter: ms('popoverIn'), exit: ms('popoverOut') }}
+          TransitionProps={{ easing: { enter: EASE.out, exit: EASE.in } }}
           PaperProps={{
             style: paperStyle,
             className: overrideMobileStyles ? 'override-mobile-styles' : 'MuiPaper-root-mobile',

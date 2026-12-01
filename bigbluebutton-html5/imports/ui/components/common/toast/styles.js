@@ -1,4 +1,4 @@
-import styled, { createGlobalStyle } from 'styled-components';
+import styled, { createGlobalStyle, keyframes } from 'styled-components';
 import { ToastContainer as Toastify } from 'react-toastify';
 import Icon from '/imports/ui/components/common/icon/component';
 import {
@@ -199,7 +199,35 @@ const Toast = styled.div`
 
 const ToastifyContainer = Toastify;
 
+const toastIn = keyframes`
+  from { opacity: 0; transform: translateX(20px) scale(.97); filter: blur(3px); }
+  60% { opacity: 1; filter: none; }
+  to { opacity: 1; transform: none; filter: none; }
+`;
+
+const toastOut = keyframes`
+  to { opacity: 0; transform: translateX(20px) scale(.97); filter: blur(3px); }
+`;
+
 const ToastifyGlobalStyle = createGlobalStyle`
+  /* Enter and exit (the transition in container.jsx). The library waits for animationend, so
+     without motion they still run, in 1ms. */
+  .Toastify__toast.bbb-toast-enter {
+    animation: ${toastIn} 1ms both;
+  }
+
+  .Toastify__toast.bbb-toast-exit {
+    animation: ${toastOut} 1ms both;
+  }
+
+  .bbbMotion .Toastify__toast.bbb-toast-enter {
+    animation: ${toastIn} var(--bbb-duration-toast-in) var(--bbb-ease-spring) both;
+  }
+
+  .bbbMotion .Toastify__toast.bbb-toast-exit {
+    animation: ${toastOut} var(--bbb-duration-toast-out) var(--bbb-ease-in) both;
+  }
+
   .Toastify__toast-container {
     z-index: 998 !important;
     position: fixed !important;
