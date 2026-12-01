@@ -7,7 +7,7 @@ import { test } from '../core/setup/fixtures';
 import { MultiUsers } from '../user/multiusers';
 
 type CurrentUser = { userId: string };
-type BreakoutRoom = { sequence: number; joinURL: string | null };
+type BreakoutRoom = { sequence: number; joinURL: string | null; startedAt: string | null };
 type Meeting = { recordingPolicies: { record: boolean } };
 type RecordingStatus = { isRecording: boolean };
 
@@ -85,11 +85,14 @@ async function createBreakout(
       async () => {
         const breakouts = await readRows<BreakoutRoom>(
           users.modPage,
-          'subscription { breakoutRoom { sequence joinURL } }',
+          'subscription { breakoutRoom { sequence joinURL startedAt } }',
           'breakoutRoom',
         );
-        // The rows come in no particular order: pick the assigned room, not the first row.
-        joinURL = breakouts.find(({ sequence }) => sequence === ASSIGNED_ROOM_SEQUENCE)?.joinURL ?? undefined;
+        // The rows come in no particular order: pick the assigned room, not the first row. Its
+        // join URL is listed before the server has created the room; startedAt is set once every
+        // room exists, and a join before that is refused.
+        const assigned = breakouts.find(({ sequence }) => sequence === ASSIGNED_ROOM_SEQUENCE);
+        joinURL = assigned?.startedAt ? (assigned.joinURL ?? undefined) : undefined;
         return Boolean(joinURL);
       },
       { timeout: 30000 },
