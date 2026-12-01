@@ -29,9 +29,9 @@ COPY --chmod=755 images/unpack /usr/local/bin/unpack
 # and make -C env coverage writes the report (see the README, "Coverage").
 # Every bbb-web image gets them, so every uncached build (each CI run)
 # fetches them: from Maven Central, retried for up to a minute after a 429,
-# a 5xx or a timeout, then from Google's mirror of it, since Central's rate
-# limit at times refuses CI runners. The sums decide what is kept. A new
-# version needs its two sums here.
+# a 5xx or a timeout, then from Google's mirror of it, since Central at
+# times refuses CI runners (a 429, once a 404). The sums decide what is
+# kept. A new version needs its two sums here.
 FROM base AS jacoco
 RUN mkdir -p /opt/jacoco && cd /opt/jacoco \
  && fetch() { \
