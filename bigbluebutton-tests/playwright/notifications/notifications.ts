@@ -54,8 +54,7 @@ export class Notifications extends MultiUsers {
       .locator(e.smallToastMsg)
       .filter({ hasText: e.attendeeJoinedToast })
       .waitFor({ timeout: ELEMENT_WAIT_LONGER_TIME });
-    await this.initUserPage();
-    await joinToast;
+    await Promise.all([joinToast, this.initUserPage()]);
   }
 
   async raiseAndLowerHandNotification() {
