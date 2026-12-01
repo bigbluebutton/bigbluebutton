@@ -2399,7 +2399,7 @@ const WhiteboardComponent = (props) => {
       && !(isPresenter && fitToWidth)) {
       syncCameraWithPresentationArea();
       window.dispatchEvent(new Event(WHITEBOARD_FITTED_EVENT));
-      return;
+      return undefined;
     }
     if (isMountedPollingFrameRef.current !== null) {
       cancelAnimationFrame(isMountedPollingFrameRef.current);
