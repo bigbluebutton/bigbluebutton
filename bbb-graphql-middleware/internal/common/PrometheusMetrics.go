@@ -188,6 +188,15 @@ var (
 		},
 		[]string{"operationName"},
 	)
+	GqlMutationDuration = prometheus.NewHistogramVec(
+		prometheus.HistogramOpts{
+			Name: "gql_mutation_duration_seconds",
+			Help: "Duration of each mutation request to bbb-graphql-actions, in seconds, by result: ok, or error when the request failed or was refused",
+			// Finer than TimeBucketsSeconds at the low end: a mutation is accepted in a few milliseconds.
+			Buckets: []float64{0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5},
+		},
+		[]string{"operationName", "result"},
+	)
 	GqlReceivedDataCounter = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
 			Name: "gql_received_data_total",
@@ -270,6 +279,7 @@ func registerMetrics() {
 	prometheus.MustRegister(GqlReceivedDataCounter)
 	prometheus.MustRegister(GqlMutationsCounter)
 	prometheus.MustRegister(GqlMutationRateLimitExceededCounter)
+	prometheus.MustRegister(GqlMutationDuration)
 	prometheus.MustRegister(AuthHookRequestDuration)
 	prometheus.MustRegister(AuthHookRequestCounter)
 	prometheus.MustRegister(SessionVarsHookRequestDuration)
