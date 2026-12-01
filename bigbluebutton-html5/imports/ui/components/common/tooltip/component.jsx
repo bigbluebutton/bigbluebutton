@@ -3,19 +3,24 @@ import PropTypes from 'prop-types';
 import cx from 'classnames';
 import { ESCAPE } from '/imports/utils/keys';
 import { getSettingsSingletonInstance } from '/imports/ui/services/settings';
-import Tippy, { roundArrow } from 'tippy.js';
+import Tippy, { hideAll, roundArrow } from 'tippy.js';
 import 'tippy.js/dist/svg-arrow.css';
 import 'tippy.js/animations/shift-away.css';
 import './bbbtip.css';
 import BaseButton from '/imports/ui/components/common/button/base/component';
 import ButtonEmoji from '/imports/ui/components/common/button/button-emoji/ButtonEmoji';
 import { uniqueId } from '/imports/utils/string-utils';
+import { formatShortcut, getAriaKeyShortcuts } from '/imports/ui/core/hooks/useShortcutTooltip';
 
 const ANIMATION_DURATION = 350;
 const ANIMATION_DELAY = [150, 50];
 const DEFAULT_ANIMATION = 'shift-away';
 const ANIMATION_NONE = 'none';
 const TIP_OFFSET = [0, 10];
+// Prefix of the ids given to the wrapped elements. It must differ from tippy's
+// own "tippy-<n>" popper ids, otherwise the two sequences collide and
+// aria-describedby points to another control.
+const TRIGGER_ID_PREFIX = 'tooltip-trigger-';
 
 // Every tooltip updates on its parent's renders; the animation setting only
 // changes when the user edits it, so the document-wide re-sync runs once per change.
@@ -50,10 +55,16 @@ class Tooltip extends Component {
     );
   }
 
+  static keyShortcutsProps(component) {
+    const { accessKey, 'aria-keyshortcuts': ariaKeyShortcuts } = component.props;
+    if (ariaKeyShortcuts || !accessKey) return {};
+    return { 'aria-keyshortcuts': getAriaKeyShortcuts(accessKey) };
+  }
+
   constructor(props) {
     super(props);
 
-    this.tippySelectorId = uniqueId('tippy-');
+    this.tippySelectorId = uniqueId(TRIGGER_ID_PREFIX);
     this.onShow = this.onShow.bind(this);
     this.onHide = this.onHide.bind(this);
     this.handleEscapeHide = this.handleEscapeHide.bind(this);
@@ -80,7 +91,7 @@ class Tooltip extends Component {
     }
 
     const options = {
-      aria: null,
+      aria: this.getAriaOptions(),
       allowHTML: false,
       animation: animations ? DEFAULT_ANIMATION : ANIMATION_NONE,
       appendTo: document.body,
@@ -99,7 +110,8 @@ class Tooltip extends Component {
       content: title,
       delay: overrideDelay,
       duration: animations ? ANIMATION_DURATION : 0,
-      interactive: false,
+      // Keeps the tooltip open while the pointer moves onto it (WCAG 1.4.13)
+      interactive: true,
       interactiveBorder: 10,
       onShow: this.onShow,
       onHide: this.onHide,
@@ -121,7 +133,7 @@ class Tooltip extends Component {
     const elem = document.getElementById(this.tippySelectorId);
     const ownTippy = elem && elem._tippy;
     if (ownTippy && title !== prevProps.title) {
-      ownTippy.setProps({ content: title, appendTo: document.body });
+      ownTippy.setProps({ content: title, appendTo: document.body, aria: this.getAriaOptions() });
     } else if (ownTippy && ownTippy.state.isShown && ownTippy.popperInstance) {
       // The parent may have moved the element (e.g. a reordered list) without
       // changing the title; a shown tooltip has to follow it.
@@ -131,7 +143,7 @@ class Tooltip extends Component {
     if (animations === syncedAnimations) return;
     syncedAnimations = animations;
 
-    const elements = document.querySelectorAll('[id^="tippy-"]');
+    const elements = document.querySelectorAll(`[id^="${TRIGGER_ID_PREFIX}"]`);
 
     Array.from(elements).filter((e) => {
       const instance = e._tippy;
@@ -164,9 +176,14 @@ class Tooltip extends Component {
     }, 150);
   }
 
-  onShow() {
+  onShow(instance) {
     const { title } = this.props;
     if (!title) return false;
+
+    // An interactive tooltip stays while the pointer is over it, and it can be
+    // wider than its element: close it when the pointer reaches a neighbor
+    // with its own tooltip, so they don't pile up.
+    hideAll({ exclude: instance });
 
     document.addEventListener('keyup', this.handleEscapeHide);
     return true;
@@ -177,12 +194,29 @@ class Tooltip extends Component {
   }
 
   handleEscapeHide(e) {
-    if (this.tooltip
-      && e.key === ESCAPE
-      && this.tooltip.tooltips
-      && this.tooltip.tooltips[0]) {
-      this.tooltip.tooltips[0].hide();
-    }
+    if (e.key !== ESCAPE) return;
+    const tooltip = this.tooltip && this.tooltip[0];
+    if (tooltip) tooltip.hide();
+  }
+
+  // The tooltip describes the element only when it says more than the
+  // element's name and keyboard shortcut (which aria-keyshortcuts exposes),
+  // so screen readers don't read the name twice. tippy never sets
+  // aria-expanded: menu triggers manage it themselves.
+  getAriaOptions() {
+    const { title } = this.props;
+    const element = document.getElementById(this.tippySelectorId);
+    const name = element
+      && (element.getAttribute('aria-label') || element.textContent || '').trim();
+    // The access key may sit on a wrapper (e.g. menu triggers)
+    const accessKeyElement = element && element.closest('[accesskey]');
+    const shortcut = accessKeyElement
+      && formatShortcut(accessKeyElement.getAttribute('accesskey') || undefined);
+    const repeatsName = !title || (!!name && (
+      title === name || (!!shortcut && title === `${name} (${shortcut})`)
+    ));
+
+    return { content: repeatsName ? null : 'describedby', expanded: false };
   }
 
   render() {
@@ -208,6 +242,7 @@ class Tooltip extends Component {
         id: this.tippySelectorId,
         className: cx(WrappedComponent.props.className, className),
         key: this.tippySelectorId,
+        ...Tooltip.keyShortcutsProps(WrappedComponent),
       });
 
       const ParentComponent = React.Children.only(children);
@@ -223,6 +258,7 @@ class Tooltip extends Component {
       ...restProps,
       id: this.tippySelectorId,
       className: cx(children.props.className, className),
+      ...Tooltip.keyShortcutsProps(WrappedComponent),
     });
 
     return WrappedComponentBound;
