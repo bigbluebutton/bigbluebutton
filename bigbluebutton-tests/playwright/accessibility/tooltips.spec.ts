@@ -1,5 +1,6 @@
-import { expect, Locator, Page as PlaywrightPage } from '@playwright/test';
+import { expect, Locator, Page as PlaywrightPage, TestInfo } from '@playwright/test';
 
+import { ELEMENT_WAIT_EXTRA_LONG_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
 import { test } from '../core/setup/fixtures';
 import { MultiUsers } from '../user/multiusers';
@@ -78,5 +79,38 @@ test.describe.parallel('Accessible tooltips', { tag: '@ci' }, () => {
 
     await moveMouseAway(modPage);
     await expect(tooltip).toHaveCount(0);
+  });
+});
+
+test.describe.parallel('Accessible muted alert', { tag: ['@ci', '@media'] }, () => {
+  // Joined muted: the fake microphone's speech raises the muted alert
+  async function joinWithMutedAlert(session: MultiUsers, page: PlaywrightPage, testInfo: TestInfo) {
+    await session.initModPage(page, { testInfo, shouldCloseAudioModal: false });
+    await session.modPage.joinMicrophone({ shouldUnmute: false });
+    await expect(session.modPage.page.locator(e.closeMutedAlert)).toBeVisible({
+      timeout: ELEMENT_WAIT_EXTRA_LONG_TIME,
+    });
+  }
+
+  test('the close button gives the focus back to the microphone', async ({ browser, context, page }, testInfo) => {
+    const session = new MultiUsers(browser, context);
+    await joinWithMutedAlert(session, page, testInfo);
+    const modPage = session.modPage.page;
+
+    await modPage.locator(e.closeMutedAlert).focus();
+    await modPage.keyboard.press('Enter');
+    await expect(modPage.locator(e.closeMutedAlert)).toBeHidden();
+    await expect(modPage.locator(e.unmuteMicButton)).toBeFocused();
+  });
+
+  test('Esc gives the focus to the microphone from anywhere', async ({ browser, context, page }, testInfo) => {
+    const session = new MultiUsers(browser, context);
+    await joinWithMutedAlert(session, page, testInfo);
+    const modPage = session.modPage.page;
+
+    await modPage.locator(e.chatBox).focus();
+    await modPage.keyboard.press('Escape');
+    await expect(modPage.locator(e.closeMutedAlert)).toBeHidden();
+    await expect(modPage.locator(e.unmuteMicButton)).toBeFocused();
   });
 });
