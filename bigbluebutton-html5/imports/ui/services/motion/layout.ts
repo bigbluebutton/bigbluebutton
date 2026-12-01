@@ -4,6 +4,7 @@
 // Minimizing the presentation is its own kind: only the presentation takes part and the page
 // underneath stays live. Restoring is left to presentation.ts.
 import { flushSync } from 'react-dom';
+import logger from '/imports/startup/client/logger';
 import { WHITEBOARD_FITTED_EVENT } from '/imports/ui/components/whiteboard/events';
 import { isMotionEnabled, isMotionReady, viewTransition } from '.';
 import { notePresentationToggle } from './presentation';
@@ -81,49 +82,67 @@ const settle = (boxBefore: string) => new Promise<void>((resolve) => {
   tick();
 });
 
+type Queued = { action: Action; animate: boolean };
+
 const wrapLayoutDispatch = (
   dispatch: Dispatch,
   getState: () => LayoutState,
 ): Dispatch => {
-  let queue: Action[] = [];
+  // Actions not applied yet, in dispatch order: the ones that animate and everything dispatched
+  // after them.
+  let queue: Queued[] = [];
+  // A transition is collecting, capturing the old state or on screen.
   let running = false;
+  // The running transition's batch is not applied yet (the old state is being captured).
+  let unapplied = false;
 
   const run = () => {
-    const actions = queue;
+    const batch = queue;
     queue = [];
-    const kind = kindOf(actions, getState());
+    const animated = batch.filter((q) => q.animate).map((q) => q.action);
+    const kind = animated.length ? kindOf(animated, getState()) : null;
     if (!kind) {
-      actions.forEach(dispatch);
+      batch.forEach((q) => dispatch(q.action));
       running = false;
       return;
     }
+    const apply = () => {
+      // Cleared first: a batch that throws midway is not applied twice.
+      unapplied = false;
+      batch.forEach((q) => dispatch(q.action));
+      // What came in while the old state was captured follows the batch, up to the next action
+      // that animates: that one waits for its own transition.
+      while (queue.length && !queue[0].animate) dispatch((queue.shift() as Queued).action);
+    };
     const boxBefore = presentationBox();
     const done = kind === 'presentation-out' ? () => Promise.resolve() : () => settle(boxBefore);
     const unname = kind === 'presentation-out' ? () => {} : nameTiles();
-    viewTransition(kind, () => flushSync(() => actions.forEach(dispatch)), done).finally(() => {
-      unname();
-      running = false;
-      if (queue.length) run();
-    });
+    unapplied = true;
+    viewTransition(kind, () => flushSync(apply), done)
+      .catch((error) => {
+        logger.warn({ logCode: 'layout_view_transition_failed' }, `Layout transition failed: ${error}`);
+      })
+      .finally(() => {
+        // A batch the transition never applied still has to land.
+        if (unapplied) apply();
+        unname();
+        if (queue.length) run();
+        else running = false;
+      });
   };
 
   return (action: Action) => {
     if (action.type === 'setPresentationIsOpen') notePresentationToggle(action.value === true);
     const animate = (DISCRETE.has(action.type) || minimizes(action)) && isMotionEnabled() && isMotionReady()
       && !!document.startViewTransition;
-    // Anything else goes straight through, unless a transition is collecting or running:
-    // then it waits its turn, so actions keep their order.
-    if (!animate && !queue.length && !running) {
+    // Anything else goes straight through unless something waits before it, so actions keep
+    // their order.
+    if (!animate && !queue.length && !unapplied) {
       dispatch(action);
       return;
     }
-    if (!animate) {
-      if (running) dispatch(action);
-      else queue.push(action);
-      return;
-    }
-    queue.push(action);
-    if (queue.length === 1 && !running) {
+    queue.push({ action, animate });
+    if (!running) {
       running = true;
       // Callers dispatch several actions in a row (open + panel): one transition for all.
       queueMicrotask(run);
