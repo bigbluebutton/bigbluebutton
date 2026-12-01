@@ -42,6 +42,7 @@ const SidebarContentAuxiliary = (props: SidebarContentProps) => {
 
   return (
     <Styled.SidebarContentBackdrop
+      $auxiliary
       ref={setBackdrop}
       // its box comes from the CSS layout (layout/shell/styles.ts)
       data-layout-region="sidebar-content-auxiliary"
