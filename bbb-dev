@@ -72,6 +72,7 @@ Run from your checkout:
   run                     start the containers and show them in tmux: a list on the left, the
                           log of the selected one on the right; the keys are at the bottom
   run <component|service> restart it and follow its log
+  wait <component> [s]    wait until it is healthy (600 s); fails when its process ended
   build [component] [--no-cache]
                           build its image from your checkout (localhost/bbb-<target>:prod), or all
                           images without a component
@@ -165,10 +166,41 @@ prepare() {
   echo "Warning: the dev stages did not build (see above); the containers keep their earlier images." >&2
 }
 
+# The enabled components to prepare for `up` with arguments $@: those whose services are named,
+# or all when no service is named
+up_components() {
+  local all named='' c s
+  all=" $(docker compose config --services 2>/dev/null | tr '\n' ' ') "
+  for s in "$@"; do [[ $all != *" $s "* ]] || named+=" $s "; done
+  [[ -n $named ]] || {
+    enabled
+    return
+  }
+  for c in $(enabled); do
+    [[ $c != *.image ]] && component "$c" || continue
+    for s in $services; do [[ $named != *" $s "* ]] || {
+      echo "$c"
+      break
+    }; done
+  done
+}
+
+# The containers belong to the checkout they were created from: another one, such as a git
+# worktree, would take them over with its own source and secrets
+check_checkout() {
+  local dir project=${COMPOSE_PROJECT_NAME:-$(env_value COMPOSE_PROJECT_NAME || true)}
+  # else the name in docker-compose.yml
+  dir=$(docker ps -a --filter label=com.docker.compose.project="${project:-bigbluebutton}" \
+    --format '{{.Label "com.docker.compose.project.working_dir"}}' 2>/dev/null | head -n 1)
+  [[ -z $dir || $dir == "$(pwd -P)" || $dir == "$PWD" ]] ||
+    fail "The containers belong to the checkout in $dir. Run ./bbb-dev there."
+}
+
 # Switches to the components given: checks the new set of files, writes it to .env and starts it
 switch_to() {
   local files errors
   [[ -e .env ]] || fail "Run ./bbb-dev setup first."
+  check_checkout
   files=$(compose_file "$@")
   # COMPOSE_FILE from the environment wins over .env, so .env is written only if the files are valid
   if ! errors=$(COMPOSE_FILE=$files docker compose config -q 2>&1); then
@@ -278,15 +310,20 @@ source_services() {
 # and follows its log; Ctrl-C leaves it running.
 cmd_run() {
   (($# <= 1)) && [[ ${1:-} != -* ]] || fail "Usage: ./bbb-dev run [component|service]"
+  (($#)) || [[ -t 0 && -t 1 ]] ||
+    fail "run opens an interactive screen. Without a terminal, use up -d, wait and logs."
   (($#)) || command -v tmux >/dev/null || fail "tmux is not installed. Install it with your package manager."
-  # shellcheck disable=SC2046 # one component per line
-  prepare $(enabled)
+  check_checkout
+  local services_of=${1:-}
+  ! component "$services_of" || services_of=$services
+  # shellcheck disable=SC2046,SC2086 # one component per line, one service per word
+  prepare $(up_components $services_of)
   docker compose up -d
   if (($#)); then
-    local services_of=$1
-    ! component "$1" || services_of=$services
     # shellcheck disable=SC2086 # one service per word
     docker compose restart $services_of
+    # following the log would never return without a terminal
+    [[ -t 1 ]] || return 0
     # shellcheck disable=SC2086
     exec docker compose logs -f --tail 100 $services_of
   fi
@@ -339,7 +376,67 @@ service_shell() {
 cmd_shell() {
   need_component "${1:-}"
   [[ -n $live ]] || fail "$1 does not run from source: use ./bbb-dev exec $1"
+  check_checkout
   service_shell "${services%% *}"
+}
+
+# Whether service $1 runs and passes its healthcheck now: Docker's own status lags behind a restart
+is_ready() {
+  local id line test=()
+  id=$(docker compose ps -q --status running "$1")
+  [[ -n $id ]] || return 1
+  # one line per word of the test, the first being CMD or CMD-SHELL
+  while IFS= read -r line; do [[ -z $line ]] || test+=("$line"); done < <(docker inspect -f \
+    '{{if .Config.Healthcheck}}{{range .Config.Healthcheck.Test}}{{println .}}{{end}}{{end}}' "$id")
+  case ${test[0]:-NONE} in
+    NONE) return 0 ;;
+    CMD) docker exec "$id" "${test[@]:1}" >/dev/null 2>&1 ;;
+    CMD-SHELL) docker exec "$id" sh -c "${test[1]}" >/dev/null 2>&1 ;;
+  esac
+}
+
+# Waits until the services of component $1 are ready (running, and passing their healthcheck),
+# at most $2 seconds; fails as soon as one has exited or crashes, or, from source, has ended
+cmd_wait() {
+  local s end ended id state code restarts first
+  need_component "${1:-}"
+  [[ ${2:-600} =~ ^[0-9]+$ ]] || fail "Usage: ./bbb-dev wait <component> [seconds]"
+  end=$((SECONDS + ${2:-600}))
+  # shellcheck disable=SC2086 # one service per word
+  for s in $services; do
+    ended='' first=''
+    while :; do
+      # ended for 10 s: right after a fix, the change takes a moment to start it again
+      if ! has_ended "$s"; then
+        ended=''
+        ! is_ready "$s" || break
+      elif ((SECONDS - ${ended:=$SECONDS} >= 10)); then
+        docker compose logs --tail 50 "$s" >&2
+        fail "$s ended."
+      fi
+      # restart: unless-stopped turns a crash into "restarting", and more restarts than at the start
+      id=$(docker compose ps -aq "$s" | head -n 1)
+      if [[ -n $id ]] && read -r state code restarts < <(docker inspect -f \
+        '{{.State.Status}} {{.State.ExitCode}} {{.RestartCount}}' "$id" 2>/dev/null); then
+        first=${first:-$id:$restarts}
+        if [[ $state == exited && $code == 0 ]]; then
+          echo "$s has finished"
+          continue 2
+        elif [[ $state == exited || $state == dead || $state == restarting ||
+          ($first == "$id:"* && $restarts -gt ${first#*:}) ]]; then
+          docker compose logs --tail 50 "$s" >&2
+          [[ $state == exited || $state == dead ]] || fail "$s crashes and restarts."
+          fail "$s exited with $code."
+        fi
+      fi
+      if ((SECONDS >= end)); then
+        docker compose logs --tail 50 "$s" >&2
+        fail "$s is not up after ${2:-600} s."
+      fi
+      sleep 2
+    done
+    echo "$s is up"
+  done
 }
 
 cmd_status() {
@@ -397,6 +494,7 @@ wait_for_log() {
 cmd_tunnel() {
   local url addr
   [[ -e .env ]] || fail "Run ./bbb-dev setup first."
+  check_checkout
   echo "./bbb-dev tunnel is experimental." >&2
   COMPOSE_FILE=$(env_value COMPOSE_FILE):$DEV/tunnel.yml
   export COMPOSE_FILE
@@ -542,7 +640,7 @@ case "${1:-help}" in
   help | -h | --help) usage ;;
   unfollow) cmd_unfollow "${2:?}" ;;
   view-list) view_list ;;
-  setup | build | enable | disable | run | follow | exec | shell | status | apimate | tunnel)
+  setup | build | enable | disable | run | follow | exec | shell | wait | status | apimate | tunnel)
     command=$1
     shift
     "cmd_$command" "$@"
@@ -556,6 +654,13 @@ case "${1:-help}" in
     else
       docker compose "$@"
     fi
+    ;;
+  up)
+    check_checkout
+    # shellcheck disable=SC2046 # one component per line
+    [[ " $* " == *" --no-build "* || " $* " == *" --help "* || " $* " == *" -h "* ]] ||
+      prepare $(up_components "${@:2}")
+    docker compose "$@"
     ;;
   *) docker compose "$@" ;;
 esac

@@ -9,3 +9,5 @@ services:
     init: true
     volumes:
       - ./bbb-export-annotations:/usr/local/bigbluebutton/bbb-export-annotations/dev:ro
+      # README.md, read by a test at its path from the source
+      - ./docker:/usr/local/bigbluebutton/bbb-export-annotations/docker:ro

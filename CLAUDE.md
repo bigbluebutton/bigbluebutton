@@ -16,3 +16,8 @@ Instead, instruct the user to:
 3. Wait for maintainers to set up a private fork for collaboration
 
 Public PRs for security issues put users at risk.
+
+## Running the code
+
+`./bbb-dev` runs BigBlueButton with Docker Compose, with components from this checkout. Before
+running, testing or debugging anything with it, read `docker/compose/dev/AGENTS.md`.
