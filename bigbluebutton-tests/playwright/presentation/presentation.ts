@@ -693,8 +693,9 @@ export class Presentation extends MultiUsers {
 
     await this.modPage.waitAndClick(e.fitToWidthButton);
     await expect(fitToWidthButtonLocator, 'should turn fit to width on').toHaveCSS('border-color', 'rgb(6, 23, 42)');
+    // Toggling fit to width remounts the whiteboard: the locator waits out the moment it is gone.
     await expect
-      .poll(async () => (await this.modPage.getElementBoundingBox(e.whiteboard))?.width, {
+      .poll(async () => (await this.modPage.page.locator(e.whiteboard).boundingBox())?.width, {
         message: 'should widen the whiteboard',
       })
       .toBeGreaterThan(Number(width1));
