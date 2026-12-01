@@ -27,6 +27,10 @@ const ActionsBar = styled.div`
 `;
 
 const ActionsBarWrapper = styled.section`
+  html[data-bbb-vt] & {
+    view-transition-name: bbb-actionbar;
+  }
+
   flex: 1;
   padding: ${barsPadding};
   background-color: ${colorBackground};

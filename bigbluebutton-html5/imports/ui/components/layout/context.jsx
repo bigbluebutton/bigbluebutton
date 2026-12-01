@@ -13,6 +13,7 @@ import DEFAULT_VALUES from '/imports/ui/components/layout/defaultValues';
 import { INITIAL_INPUT_STATE, INITIAL_OUTPUT_STATE } from './initState';
 import useUpdatePresentationAreaContentForPlugin from '/imports/ui/components/plugins-engine/ui-data-hooks/layout/presentation-area/utils';
 import { useIsPresentationEnabled } from '/imports/ui/services/features';
+import wrapLayoutDispatch from '/imports/ui/services/motion/layout';
 import { usePrevious } from '../whiteboard/utils';
 import Session from '/imports/ui/services/storage/in-memory';
 import Local from '/imports/ui/services/storage/local';
@@ -2093,7 +2094,14 @@ const LayoutContextProvider = (props) => {
     !currentUser?.presenter && notInitialLayoutValues && layoutReplicatesPresentationState
   ) ? !meetingLayout.presentationMinimized : undefined;
 
-  const [layoutContextState, layoutContextDispatch] = useReducer(reducer, initState);
+  const [layoutContextState, rawLayoutContextDispatch] = useReducer(reducer, initState);
+  // Motion: discrete layout changes go through a View Transition.
+  const layoutStateRef = useRef(layoutContextState);
+  layoutStateRef.current = layoutContextState;
+  const layoutContextDispatch = useMemo(
+    () => wrapLayoutDispatch(rawLayoutContextDispatch, () => layoutStateRef.current),
+    [rawLayoutContextDispatch],
+  );
   const isPresentationEnabled = useIsPresentationEnabled();
   const { children } = props;
   const { layoutType } = layoutContextState;

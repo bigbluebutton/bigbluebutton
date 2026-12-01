@@ -5,6 +5,13 @@ import { getSettingsSingletonInstance } from '/imports/ui/services/settings';
 import Session from '/imports/ui/services/storage/in-memory';
 import './motion.css';
 
+// View Transitions API: missing from this TypeScript version's DOM lib.
+declare global {
+  interface Document {
+    startViewTransition?: (update: () => Promise<void> | void) => { finished: Promise<void> };
+  }
+}
+
 // Milliseconds.
 export const DURATIONS = {
   panelIn: 340,
@@ -117,4 +124,25 @@ export const originFromTrigger = (opening: HTMLElement): string | null => {
   const x = trigger.left + trigger.width / 2 - box.left;
   const y = trigger.top + trigger.height / 2 - box.top;
   return `${Math.round(x)}px ${Math.round(y)}px`;
+};
+
+// Runs `apply` inside a View Transition tagged `kind` (html[data-bbb-vt], motion.css), or plainly
+// without motion. `done` resolves when the new state is on screen; the result, when it ends.
+export const viewTransition = (
+  kind: string,
+  apply: () => void,
+  done: () => Promise<void>,
+): Promise<void> => {
+  if (!isMotionEnabled() || !isMotionReady() || !document.startViewTransition) {
+    apply();
+    return Promise.resolve();
+  }
+  const root = document.documentElement;
+  root.dataset.bbbVt = kind;
+  return document.startViewTransition(async () => {
+    apply();
+    await done();
+  }).finished.finally(() => {
+    if (root.dataset.bbbVt === kind) delete root.dataset.bbbVt;
+  });
 };

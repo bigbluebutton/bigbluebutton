@@ -23,6 +23,10 @@ import { ListItemProps } from './types';
 const smallHeight = '(max-height: 40em)';
 
 export const ListItem = styled.div<ListItemProps>`
+  html[data-bbb-vt] &[aria-expanded='true'] {
+    view-transition-name: bbb-nav-active;
+  }
+
   position: relative;
   display: flex;
   flex-flow: column;
