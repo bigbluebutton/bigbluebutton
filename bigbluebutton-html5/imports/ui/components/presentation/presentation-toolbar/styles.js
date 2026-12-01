@@ -39,6 +39,14 @@ const PresentationToolbarWrapper = styled.div`
   padding: 2px;
   box-sizing: border-box;
 
+  button:focus-visible {
+    outline-offset: calc(-1 * ${borderSize});
+
+    > span {
+      outline-offset: calc(-1 * ${borderSize});
+    }
+  }
+
   width: var(--slide-width, 100%);
   max-width: 100%;
 
@@ -126,10 +134,6 @@ const PresentationSlideControls = styled.div`
 `;
 
 const PrevSlideButton = styled(Button)`
-  &:focus-visible > span {
-    outline-offset: calc(-1 * ${borderSize});
-  }
-
   i {
     font-size: 1rem;
 
@@ -144,10 +148,6 @@ const PrevSlideButton = styled(Button)`
 `;
 
 const NextSlideButton = styled(Button)`
-  &:focus-visible > span {
-    outline-offset: calc(-1 * ${borderSize});
-  }
-
   i {
     font-size: 1rem;
     

@@ -5,7 +5,7 @@ import { Page } from '../core/page';
 import { test } from '../core/setup/fixtures';
 import { contrastRatioForCssColors, MIN_NON_TEXT_CONTRAST_RATIO } from './nonTextContrast';
 
-const FOCUSABLE_CONTROLS = [e.prevSlide, e.messagesSidebarButton];
+const FOCUSABLE_CONTROLS = [e.prevSlide, e.multiUsersWhiteboardOn, e.fitToWidthButton, e.messagesSidebarButton];
 
 // TODO(#26830): promote to @ci after the proxied dev environment can complete session teardown.
 // accessibility/menuTriggers.spec.ts times out in the same teardown after its assertions pass.
@@ -29,7 +29,7 @@ test.describe.parallel('Accessibility', { tag: '@need-update' }, () => {
         const controlStyle = getComputedStyle(indicator);
         const outlineIsTransparent = /^rgba\([^)]*,\s*0\)$/.test(controlStyle.outlineColor);
         const usesBoxShadow = controlStyle.outlineStyle === 'none' || outlineIsTransparent;
-        const shadowColor = controlStyle.boxShadow.match(/rgba?\([^)]*\)/)?.[0];
+        const shadowColors = controlStyle.boxShadow.match(/rgba?\([^)]*\)/g) ?? [];
         let adjacentElement = element.parentElement;
         while (adjacentElement && getComputedStyle(adjacentElement).backgroundColor === 'rgba(0, 0, 0, 0)') {
           adjacentElement = adjacentElement.parentElement;
@@ -38,7 +38,7 @@ test.describe.parallel('Accessibility', { tag: '@need-update' }, () => {
           ? getComputedStyle(adjacentElement).backgroundColor
           : 'rgb(255, 255, 255)';
         return {
-          indicatorColor: usesBoxShadow ? shadowColor : controlStyle.outlineColor,
+          indicatorColors: usesBoxShadow ? shadowColors : [controlStyle.outlineColor],
           outlineStyle: controlStyle.outlineStyle,
           outlineWidth: parseFloat(controlStyle.outlineWidth),
           boxShadow: controlStyle.boxShadow,
@@ -55,11 +55,13 @@ test.describe.parallel('Accessibility', { tag: '@need-update' }, () => {
         expect(styles.outlineStyle, `${selector} should have a visible outline`).not.toBe('none');
         expect(styles.outlineWidth, `${selector} should have a visible outline`).toBeGreaterThan(0);
       }
-      expect(styles.indicatorColor, `${selector} should have a parseable focus indicator color`).toBeTruthy();
-      expect(
-        contrastRatioForCssColors(styles.indicatorColor ?? 'transparent', styles.adjacentColor),
-        `${selector} focus indicator should have at least 3:1 contrast`,
-      ).toBeGreaterThanOrEqual(MIN_NON_TEXT_CONTRAST_RATIO);
+      expect(styles.indicatorColors, `${selector} should have a parseable focus indicator color`).not.toHaveLength(0);
+      const indicatorContrast = Math.max(
+        ...styles.indicatorColors.map((color) => contrastRatioForCssColors(color, styles.adjacentColor)),
+      );
+      expect(indicatorContrast, `${selector} focus indicator should have at least 3:1 contrast`).toBeGreaterThanOrEqual(
+        MIN_NON_TEXT_CONTRAST_RATIO,
+      );
     };
 
     for (const selector of FOCUSABLE_CONTROLS) {

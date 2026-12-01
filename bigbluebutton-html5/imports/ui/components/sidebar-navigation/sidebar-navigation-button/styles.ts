@@ -73,7 +73,9 @@ export const ListItem = styled.div<ListItemProps>`
     }
 
     &:focus {
-      box-shadow: inset 0 0 0 ${borderSize} ${activeFocusRingColor}, inset 1px 0 0 1px ${activeFocusRingColor};
+      box-shadow:
+        inset 0 0 0 ${borderSize} ${colorPrimary},
+        inset 0 0 0 calc(2 * ${borderSize}) ${activeFocusRingColor};
     }
   `}
 

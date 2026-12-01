@@ -1,7 +1,11 @@
 import styled from 'styled-components';
 import ReactPlayer from 'react-player';
 import React from 'react';
-import { lgBorderRadius } from '/imports/ui/stylesheets/styled-components/general';
+import {
+  borderSize,
+  lgBorderRadius,
+} from '/imports/ui/stylesheets/styled-components/general';
+import { focusRingColor } from '/imports/ui/stylesheets/styled-components/palette';
 import Button from '/imports/ui/components/common/button/component';
 
 type VideoPlayerWrapperProps = {
@@ -33,6 +37,11 @@ export const VideoPlayerWrapper = styled.div<VideoPlayerWrapperProps>`
   position: relative;
   width: 100%;
   height: 100%;
+
+  &:focus-within {
+    outline: ${borderSize} solid ${focusRingColor};
+    outline-offset: calc(-1 * ${borderSize});
+  }
 
   ${({ fullscreen }) => fullscreen && `
     position: fixed;

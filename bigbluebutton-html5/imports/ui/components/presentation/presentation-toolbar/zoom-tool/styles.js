@@ -10,17 +10,9 @@ import {
 } from '/imports/ui/stylesheets/styled-components/general';
 import Button from '/imports/ui/components/common/button/component';
 
-const DecreaseZoomButton = styled(Button)`
-  &:focus-visible > span {
-    outline-offset: calc(-1 * ${borderSize});
-  }
-`;
+const DecreaseZoomButton = styled(Button)``;
 
-const IncreaseZoomButton = styled(Button)`
-  &:focus-visible > span {
-    outline-offset: calc(-1 * ${borderSize});
-  }
-`;
+const IncreaseZoomButton = styled(Button)``;
 
 const ResetZoomButton = styled(Button)`
   text-align: center;
@@ -59,7 +51,6 @@ const ResetZoomButton = styled(Button)`
 
   &:focus-visible {
     outline: ${borderSize} solid ${focusRingColor};
-    outline-offset: calc(-1 * ${borderSize});
   }
 `;
 
