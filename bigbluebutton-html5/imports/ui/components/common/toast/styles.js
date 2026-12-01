@@ -197,25 +197,25 @@ const Toast = styled.div`
 const ToastifyContainer = Toastify;
 
 const ToastifyGlobalStyle = createGlobalStyle`
+  /* Top center, under the meeting name (or the camera dock when it is at the
+     top): the corners hold controls (whiteboard Undo/Redo/Options, navigation,
+     Leave) that a toast which stays on screen would hide (WCAG 2.4.11). */
   .Toastify__toast-container {
     z-index: 998 !important;
     position: fixed !important;
     box-sizing: border-box !important;
-    right: ${jumboPaddingY} !important;
-    left: auto !important;
-    top: 4.5rem !important;
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%) !important;
+    top: ${({ $top }) => $top || '4.5rem'} !important;
     max-height: 75vh !important;
     overflow: hidden !important;
-    /* Never exceed the available space between the right margin and the left viewport edge */
+    /* Sized by its content (a box offset by left: 50% would otherwise shrink to
+       half the viewport), never wider than the viewport minus a margin on each side */
+    width: max-content !important;
     max-width: min(320px, calc(100vw - 2 * ${jumboPaddingY})) !important;
-    width: auto !important;
     /* Make individual toasts fill the container instead of using their default fixed width */
     --toastify-toast-width: 100%;
-  }
-
-  [dir="rtl"] .Toastify__toast-container {
-    right: auto !important;
-    left: ${jumboPaddingY} !important;
   }
 `;
 
