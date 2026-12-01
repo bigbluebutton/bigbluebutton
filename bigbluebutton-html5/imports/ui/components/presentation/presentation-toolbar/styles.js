@@ -126,6 +126,10 @@ const PresentationSlideControls = styled.div`
 `;
 
 const PrevSlideButton = styled(Button)`
+  &:focus-visible > span {
+    outline-offset: calc(-1 * ${borderSize});
+  }
+
   i {
     font-size: 1rem;
 
@@ -140,6 +144,10 @@ const PrevSlideButton = styled(Button)`
 `;
 
 const NextSlideButton = styled(Button)`
+  &:focus-visible > span {
+    outline-offset: calc(-1 * ${borderSize});
+  }
+
   i {
     font-size: 1rem;
     
@@ -178,7 +186,7 @@ const SkipSlideSelect = styled.select`
 
   &:focus {
     outline: ${borderSize} solid ${focusRingColor};
-    outline-offset: ${borderSizeLarge};
+    outline-offset: calc(-1 * ${borderSize});
     box-shadow: none;
   }
 `;

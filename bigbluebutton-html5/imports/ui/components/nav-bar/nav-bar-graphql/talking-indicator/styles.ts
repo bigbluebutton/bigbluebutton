@@ -48,6 +48,10 @@ const TalkingIndicatorButton = styled(Button)`
   padding: ${talkerPaddingXsm} ${talkerPaddingLg} ${talkerPaddingXsm} ${talkerPaddingLg};
   box-shadow: none !important;
 
+  &:focus-visible {
+    outline-offset: calc(-1 * ${borderSize});
+  }
+
   @media ${phoneLandscape} {
     height: 1rem;
   }

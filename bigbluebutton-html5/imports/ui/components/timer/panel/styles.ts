@@ -447,6 +447,11 @@ const TimerPresetButton = styled.button<{disabled?: boolean; isActive?: boolean}
     color: ${colorGrayDark};
   }
 
+  &:focus-visible {
+    outline: ${borderSize} solid ${focusRingColor};
+    outline-offset: ${borderSizeSmall};
+  }
+
   &:active:not(:disabled) {
     background-color: color-mix(in srgb, ${colorPrimary} 15%, transparent);
     border-color: ${colorPrimary};

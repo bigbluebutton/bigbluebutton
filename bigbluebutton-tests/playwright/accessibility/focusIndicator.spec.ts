@@ -15,12 +15,13 @@ test.describe.parallel('Accessibility', { tag: '@need-update' }, () => {
     await meetingPage.init(true, { shouldCheckAllInitialSteps: false, testInfo });
     await meetingPage.page.locator(e.messagesSidebarButton).waitFor();
 
-    for (const selector of FOCUSABLE_CONTROLS) {
+    const assertFocusIndicator = async (selector: string, indicatorIsParent = false) => {
       const control = meetingPage.page.locator(selector).first();
       await meetingPage.page.keyboard.press('Shift');
       await control.focus();
 
-      const styles = await control.evaluate((element) => {
+      const indicator = indicatorIsParent ? control.locator('..') : control;
+      const styles = await indicator.evaluate((element, focusSelector) => {
         const child = element.querySelector(':scope > span');
         const childStyle = child ? getComputedStyle(child) : null;
         const indicator = child && childStyle?.outlineStyle !== 'none' ? child : element;
@@ -34,9 +35,9 @@ test.describe.parallel('Accessibility', { tag: '@need-update' }, () => {
           outlineStyle: controlStyle.outlineStyle,
           outlineWidth: parseFloat(controlStyle.outlineWidth),
           adjacentColor: adjacentElement ? getComputedStyle(adjacentElement).backgroundColor : 'rgb(255, 255, 255)',
-          focusVisible: element.matches(':focus-visible'),
+          focusVisible: document.querySelector(focusSelector)?.matches(':focus-visible') ?? false,
         };
-      });
+      }, selector);
 
       expect(styles.focusVisible, `${selector} should match :focus-visible`).toBe(true);
       expect(styles.outlineStyle, `${selector} should have a visible outline`).not.toBe('none');
@@ -45,6 +46,16 @@ test.describe.parallel('Accessibility', { tag: '@need-update' }, () => {
         contrastRatioForCssColors(styles.outlineColor, styles.adjacentColor),
         `${selector} focus outline should have at least 3:1 contrast`,
       ).toBeGreaterThanOrEqual(MIN_NON_TEXT_CONTRAST_RATIO);
+    };
+
+    for (const selector of FOCUSABLE_CONTROLS) {
+      await assertFocusIndicator(selector);
     }
+
+    await meetingPage.page.locator(e.timerStopwatchFeature).click();
+    await assertFocusIndicator(e.timerPreset10min);
+
+    await meetingPage.page.locator(e.appsGallerySidebarButton).click();
+    await assertFocusIndicator(e.appsGallerySearch, true);
   });
 });
