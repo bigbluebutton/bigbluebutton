@@ -1,2 +1,8 @@
 Dockerfile
 test/
+
+## build output, which would invalidate the image cache
+build
+.gradle
+pres-checker/build
+pres-checker/lib

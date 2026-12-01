@@ -7,7 +7,7 @@ WORKDIR /app
 RUN --mount=type=bind,from=placeholders,source=bbb-playback.placeholder.sh,target=/placeholder.sh \
     sh /placeholder.sh
 WORKDIR /app/bbb-playback
-RUN npm ci && npm run build && node -p "require('./package.json').version" > build/bbb-playback-version
+RUN --mount=type=cache,target=/root/.npm npm ci && npm run build && node -p "require('./package.json').version" > build/bbb-playback-version
 
 FROM nginxinc/nginx-unprivileged:1.30.6-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
 

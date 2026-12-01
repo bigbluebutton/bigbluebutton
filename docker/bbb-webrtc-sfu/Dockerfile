@@ -14,7 +14,7 @@ WORKDIR /usr/local/bigbluebutton/bbb-webrtc-sfu
 # Always build the mediasoup worker from source instead of fetching a prebuilt binary
 ENV MEDIASOUP_SKIP_WORKER_PREBUILT_DOWNLOAD=true
 # Drop the clone's history and the worker's build objects as the package does
-RUN npm install --unsafe-perm --omit=dev && rm -rf .git \
+RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev && rm -rf .git \
     node_modules/mediasoup/worker/out/Release/subprojects \
     node_modules/mediasoup/worker/out/Release/mediasoup-worker.p \
     node_modules/mediasoup/worker/out/Release/deps

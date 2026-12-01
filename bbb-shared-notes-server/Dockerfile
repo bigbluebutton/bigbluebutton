@@ -4,7 +4,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 # postinstall downloads the emoji images used by the PDF export
 COPY scripts scripts
-RUN npm ci --no-progress
+RUN --mount=type=cache,target=/root/.npm npm ci --no-progress
 COPY . .
 RUN npm run build && mv dist/index.js dist/bbb-shared-notes-server.js && npm prune --omit=dev
 

@@ -4,7 +4,9 @@ WORKDIR /bbb-apps-akka
 
 COPY . .
 
-RUN sbt stage
+RUN --mount=type=cache,target=/home/sbtuser/.cache,sharing=locked \
+    --mount=type=cache,target=/home/sbtuser/.sbt/boot,sharing=locked \
+    sbt stage
 
 FROM java-base
 

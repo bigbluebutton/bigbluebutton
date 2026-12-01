@@ -1,0 +1,6 @@
+# build output of sbt and IDEs, which would invalidate the image cache
+**/target
+**/.bsp
+**/.metals
+**/.idea
+lib_managed

@@ -4,7 +4,7 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 ARG CLIENT_BUILD=0
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN CI=true npm ci
+RUN --mount=type=cache,target=/root/.npm CI=true npm ci
 COPY . .
 
 # Same steps as build/packages-template/bbb-html5/build.sh

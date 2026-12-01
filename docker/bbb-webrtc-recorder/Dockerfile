@@ -8,7 +8,8 @@ RUN --mount=type=bind,from=placeholders,source=bbb-webrtc-recorder.placeholder.s
     sh /placeholder.sh
 WORKDIR /src/bbb-webrtc-recorder
 # VERSION holds "<version> <release>"
-RUN CGO_ENABLED=0 go build -o /bbb-webrtc-recorder \
+RUN --mount=type=cache,target=/root/.cache/go-build --mount=type=cache,target=/go/pkg/mod \
+    CGO_ENABLED=0 go build -o /bbb-webrtc-recorder \
     -ldflags="-X 'github.com/bigbluebutton/bbb-webrtc-recorder/internal.AppVersion=v$(tr ' ' - < VERSION)'" \
     ./cmd/bbb-webrtc-recorder
 

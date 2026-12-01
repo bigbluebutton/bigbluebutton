@@ -5,11 +5,13 @@ WORKDIR /bbb-web
 
 COPY . .
 
-RUN ./gradlew assemble
+RUN --mount=type=cache,target=/home/sbtuser/.gradle,sharing=locked \
+    ./gradlew assemble
 
 WORKDIR /bbb-web/pres-checker
 
-RUN ../gradlew resolveDeps jar \
+RUN --mount=type=cache,target=/home/sbtuser/.gradle,sharing=locked \
+    ../gradlew resolveDeps jar \
     && cp build/libs/bbb-pres-check-*.jar lib/
 
 WORKDIR /dist

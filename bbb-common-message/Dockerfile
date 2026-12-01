@@ -5,4 +5,7 @@ WORKDIR /bbb-common-message
 
 COPY . .
 
-RUN ./deploy.sh
+# downloads stay in BuildKit caches, so a source change does not fetch them again
+RUN --mount=type=cache,target=/home/sbtuser/.cache,sharing=locked \
+    --mount=type=cache,target=/home/sbtuser/.sbt/boot,sharing=locked \
+    ./deploy.sh
