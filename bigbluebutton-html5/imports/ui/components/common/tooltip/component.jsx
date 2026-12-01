@@ -61,6 +61,25 @@ class Tooltip extends Component {
     return { 'aria-keyshortcuts': getAriaKeyShortcuts(accessKey) };
   }
 
+  // tippy only links its popup through aria-describedby when it shows or
+  // hides, and not at all when aria.content is null: after a policy change it
+  // would keep pointing to the popup. Only the popup's own id is touched.
+  static syncDescribedBy(instance) {
+    const {
+      reference, popper, props, state,
+    } = instance;
+    const ids = (reference.getAttribute('aria-describedby') || '')
+      .split(/\s+/)
+      .filter((id) => id && id !== popper.id);
+    if (props.aria.content === 'describedby' && state.isVisible) ids.push(popper.id);
+
+    if (ids.length) {
+      reference.setAttribute('aria-describedby', ids.join(' '));
+    } else {
+      reference.removeAttribute('aria-describedby');
+    }
+  }
+
   constructor(props) {
     super(props);
 
@@ -134,6 +153,7 @@ class Tooltip extends Component {
     const ownTippy = elem && elem._tippy;
     if (ownTippy && title !== prevProps.title) {
       ownTippy.setProps({ content: title, appendTo: document.body, aria: this.getAriaOptions() });
+      Tooltip.syncDescribedBy(ownTippy);
     } else if (ownTippy && ownTippy.state.isShown && ownTippy.popperInstance) {
       // The parent may have moved the element (e.g. a reordered list) without
       // changing the title; a shown tooltip has to follow it.
