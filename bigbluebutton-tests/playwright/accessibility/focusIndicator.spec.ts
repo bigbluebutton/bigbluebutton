@@ -13,6 +13,7 @@ test.describe.parallel('Accessibility', { tag: '@need-update' }, () => {
   test('keyboard focus indicators meet non-text contrast requirements', async ({ browser, page }, testInfo) => {
     const meetingPage = new Page(browser, page, testInfo);
     await meetingPage.init(true, { shouldCheckAllInitialSteps: false, testInfo });
+    await meetingPage.page.keyboard.press('Escape');
     await meetingPage.page.locator(e.messagesSidebarButton).waitFor();
 
     const assertFocusIndicator = async (selector: string, indicatorIsParent = false) => {
