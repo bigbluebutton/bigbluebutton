@@ -97,6 +97,23 @@ async function createBreakout(
   return { child: new Page(browser, childPlaywrightPage, testInfo), parent: users.modPage };
 }
 
+// How long an allowed start has to show recording, and how long a refused start has to keep
+// showing it stopped, so both cases get the same time to change.
+const RECORDING_WINDOW_MS = 10_000;
+const RECORDING_CHECK_INTERVAL_MS = 500;
+
+// Whether any read during the window shows recording running.
+async function recordingSeenWithin(readStatus: () => Promise<boolean>): Promise<boolean> {
+  const deadline = Date.now() + RECORDING_WINDOW_MS;
+  for (;;) {
+    if (await readStatus()) return true;
+    if (Date.now() >= deadline) return false;
+    await new Promise((resolve) => {
+      setTimeout(resolve, RECORDING_CHECK_INTERVAL_MS);
+    });
+  }
+}
+
 async function startAndReadRecording(
   child: Page,
   waitForStart: boolean,
@@ -115,9 +132,6 @@ async function startAndReadRecording(
   );
   expect(answer.errors, 'recording status request should receive a normal response').toBeUndefined();
 
-  await new Promise((resolve) => {
-    setTimeout(resolve, 1500);
-  });
   const readStatus = async () => {
     const rows = await readRows<RecordingStatus>(
       child,
@@ -126,8 +140,15 @@ async function startAndReadRecording(
     );
     return rows[0]?.isRecording ?? false;
   };
-  if (waitForStart) await expect.poll(readStatus, { timeout: 10000 }).toBe(true);
-  const status = await readStatus();
+  let status: boolean;
+  if (waitForStart) {
+    await expect
+      .poll(readStatus, { message: 'recording should start for the control child', timeout: RECORDING_WINDOW_MS })
+      .toBe(true);
+    status = true;
+  } else {
+    status = await recordingSeenWithin(readStatus);
+  }
   return { policy: meeting.recordingPolicies.record, status };
 }
 
