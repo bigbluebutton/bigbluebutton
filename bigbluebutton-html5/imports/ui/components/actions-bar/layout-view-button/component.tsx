@@ -1,5 +1,5 @@
 import React, {
-  useEffect, useMemo, useRef, useState,
+  RefObject, useEffect, useMemo, useRef, useState,
 } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 import { useMutation } from '@apollo/client';
@@ -16,6 +16,7 @@ import { useIsLayoutViewEnabled, useIsWebcamGridEnabled } from '/imports/ui/serv
 import { useHideUsersWithoutCamera } from '/imports/ui/components/video-provider/hooks';
 import { SET_HIDE_USERS_WITHOUT_CAMERA } from '/imports/ui/core/graphql/mutations/userMutations';
 import { listItemBgHover } from '/imports/ui/stylesheets/styled-components/palette';
+import { useBarPriorityEntries } from '/imports/ui/core/hooks/useBarPriorityEntries';
 import Styled from './styles';
 
 const intlMessages = defineMessages({
@@ -45,8 +46,19 @@ const TITLE_ID = 'layoutViewTitle';
 const TOGGLE_THROTTLE_TIME = 300;
 // How long the requested value is shown after the server accepts it without reporting it back.
 const PENDING_VALUE_TIMEOUT = 2000;
+// Overflow menu entries are compared by icon identity, so the icon element must be stable.
+const OVERFLOW_ENTRY_ICON = { svgContent: <MdAutoAwesomeMosaic /> };
 
-const LayoutViewButton: React.FC = () => {
+interface LayoutViewButtonProps {
+  isOverflowed?: boolean;
+  // Where the popover opens when the button is collapsed into the overflow menu and hidden.
+  overflowAnchorRef?: RefObject<HTMLElement>;
+}
+
+const LayoutViewButton: React.FC<LayoutViewButtonProps> = ({
+  isOverflowed = false,
+  overflowAnchorRef,
+}) => {
   const intl = useIntl();
   const anchorRef = useRef<HTMLDivElement>(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -103,6 +115,16 @@ const LayoutViewButton: React.FC = () => {
     if (!isAvailable) setIsOpen(false);
   }, [isAvailable]);
 
+  const buttonLabel = intl.formatMessage(intlMessages.buttonLabel);
+
+  useBarPriorityEntries('actionsBar', 'layoutView', isAvailable ? [{
+    key: 'layoutView',
+    label: buttonLabel,
+    icon: OVERFLOW_ENTRY_ICON,
+    onClick: () => setIsOpen(true),
+    dataTest: 'layoutViewOption',
+  }] : []);
+
   if (!isAvailable) return null;
 
   const handleToggle = () => {
@@ -112,8 +134,6 @@ const LayoutViewButton: React.FC = () => {
     setPendingValue(nextValue);
     sendRequestedValue();
   };
-
-  const buttonLabel = intl.formatMessage(intlMessages.buttonLabel);
 
   return (
     <Styled.Anchor ref={anchorRef}>
@@ -135,7 +155,7 @@ const LayoutViewButton: React.FC = () => {
       />
       <Styled.Panel
         open={isOpen}
-        anchorEl={anchorRef.current}
+        anchorEl={isOverflowed ? overflowAnchorRef?.current : anchorRef.current}
         onClose={() => setIsOpen(false)}
         anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
         transformOrigin={{ vertical: 'bottom', horizontal: 'center' }}
