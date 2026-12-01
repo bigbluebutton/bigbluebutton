@@ -10,6 +10,7 @@ import {
   colorPrimary,
   listItemBgHover,
   itemFocusBorder,
+  focusRingColor,
   colorGrayIcons,
   colorGrayLightest,
 } from '/imports/ui/stylesheets/styled-components/palette';
@@ -59,6 +60,11 @@ export const ListItem = styled.div<ListItemProps>`
     outline-style: solid;
     background-color: ${listItemBgHover};
     box-shadow: inset 0 0 0 ${borderSize} ${itemFocusBorder}, inset 1px 0 0 1px ${itemFocusBorder};
+  }
+
+  &:focus-visible {
+    outline: ${borderSize} solid ${focusRingColor};
+    outline-offset: ${borderSize};
   }
 
   ${({ $active }: ListItemProps) => $active && `

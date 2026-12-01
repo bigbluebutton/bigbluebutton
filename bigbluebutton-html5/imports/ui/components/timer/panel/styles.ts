@@ -20,6 +20,7 @@ import {
   colorBlueLighter,
   colorText,
   colorGray,
+  focusRingColor,
 } from '../../../stylesheets/styled-components/palette';
 import { TextElipsis } from '../../../stylesheets/styled-components/placeholders';
 import Button from '/imports/ui/components/common/button/component';
@@ -506,6 +507,10 @@ const TimerAddButton = styled.button<{disabled?: boolean}>`
   transition: filter 120ms ease, transform 60ms ease;
 
   &:hover, &:focus { filter: brightness(0.98); }
+  &:focus-visible {
+    outline: ${borderSize} solid ${focusRingColor};
+    outline-offset: ${borderSize};
+  }
   &:active { transform: translateY(1px); }
 `;
 

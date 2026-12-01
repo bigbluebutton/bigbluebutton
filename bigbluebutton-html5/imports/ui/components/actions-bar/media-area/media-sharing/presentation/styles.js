@@ -5,6 +5,8 @@ import BackupIcon from '@mui/icons-material/BackupOutlined';
 import {
   lgPaddingX,
   borderRadius,
+  borderSize,
+  borderSizeSmall,
 } from '/imports/ui/stylesheets/styled-components/general';
 import {
   fontSizeSmaller,
@@ -20,6 +22,7 @@ import {
   colorOffWhite,
   colorGrayUserListToolbar,
   appsPanelTextColor,
+  focusRingColor,
 } from '/imports/ui/stylesheets/styled-components/palette';
 
 const UploadIcon = styled(BackupIcon)`
@@ -189,10 +192,14 @@ const PresentationThumbnail = styled.button`
   overflow: hidden; // Ensures image respects border-radius
   border: 0.5px solid ${colorGrayLighter};
 
-  &:hover,
-  &:focus {
+  &:hover {
     outline: none;
     border: 2px solid ${colorPrimary};
+  }
+
+  &:focus-visible {
+    outline: ${borderSize} solid ${focusRingColor};
+    outline-offset: ${borderSizeSmall};
   }
 
   ${({ selected }) => selected && `

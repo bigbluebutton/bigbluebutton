@@ -1,6 +1,27 @@
 import { Page as PlaywrightPage } from '@playwright/test';
 
-const MIN_NON_TEXT_CONTRAST_RATIO = 3;
+export const MIN_NON_TEXT_CONTRAST_RATIO = 3;
+
+type Rgb = { r: number; g: number; b: number };
+
+const parseRgb = (color: string): Rgb => {
+  const channels = color
+    .match(/[\d.]+/g)
+    ?.slice(0, 3)
+    .map(Number);
+  if (!channels || channels.length !== 3) throw new Error(`Unsupported CSS color: ${color}`);
+  return { r: channels[0], g: channels[1], b: channels[2] };
+};
+
+export function contrastRatioForCssColors(first: string, second: string): number {
+  const normalize = (value: number) => {
+    const channel = value / 255;
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance = ({ r, g, b }: Rgb) => 0.2126 * normalize(r) + 0.7152 * normalize(g) + 0.0722 * normalize(b);
+  const values = [luminance(parseRgb(first)), luminance(parseRgb(second))];
+  return (Math.max(...values) + 0.05) / (Math.min(...values) + 0.05);
+}
 
 export interface NonTextContrastViolation {
   selector: string;

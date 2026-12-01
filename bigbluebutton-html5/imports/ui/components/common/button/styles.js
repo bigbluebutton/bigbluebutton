@@ -56,6 +56,7 @@ import {
   btnMutedBg,
   colorWhite,
   colorGray,
+  focusRingColor,
 } from '/imports/ui/stylesheets/styled-components/palette';
 import { smallOnly } from '/imports/ui/stylesheets/styled-components/breakpoints';
 import BaseButton from './base/component';
@@ -182,6 +183,20 @@ const ButtonWrapper = styled(BaseButton)`
   vertical-align: middle;
   background: none;
   padding: 0 !important;
+
+  ${({ circle }) => !circle && `
+    &:focus-visible {
+      outline: ${borderSize} solid ${focusRingColor};
+      outline-offset: ${borderSizeSmall};
+    }
+  `}
+
+  ${({ circle }) => circle && `
+    &:focus-visible > span {
+      outline: ${borderSize} solid ${focusRingColor};
+      outline-offset: ${borderSizeSmall};
+    }
+  `}
 
   &[aria-disabled="true"] > span {
     cursor: not-allowed;
@@ -448,7 +463,7 @@ const ButtonSpan = styled.span`
     color: ${colorGray};
     
     &:focus,
-    .buttonWrapper:focus:not([aria-disabled="true"]) & {
+    .buttonWrapper:focus & {
       color: ${colorGray};
       box-shadow: 0 0 0 1px #CDD6E0 !important;
       background-color: #DCE4EC !important;
@@ -482,7 +497,7 @@ const ButtonSpan = styled.span`
     background: none !important;
     
     &:focus,
-    .buttonWrapper:focus:not([aria-disabled="true"]) & {
+    .buttonWrapper:focus & {
       color: ${colorWhite};
       box-shadow: 0 0 0 1px ${btnDefaultGhostBorder} !important;
       background-color: ${btnDefaultGhostBg} !important;

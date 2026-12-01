@@ -7,12 +7,15 @@ import {
   colorWhite,
   btnPrimaryActiveBg,
   colorDanger,
+  focusRingColor,
 } from '/imports/ui/stylesheets/styled-components/palette';
 import {
   smPaddingX,
   smPaddingY,
   mdPaddingY,
   mdPaddingX,
+  borderSize,
+  borderSizeSmall,
 } from '/imports/ui/stylesheets/styled-components/general';
 import {
   fontSizeSmall,
@@ -144,8 +147,9 @@ const NetworkDataContainer = styled(ScrollboxVertical)`
   scroll-snap-type: x mandatory;
   padding-bottom: 1.25rem;
 
-  &:focus {
-    outline: none;
+  &:focus-visible {
+    outline: ${borderSize} solid ${focusRingColor};
+    outline-offset: -${borderSizeSmall};
 
     &::-webkit-scrollbar-thumb {
       background: rgba(0,0,0,.5);

@@ -9,6 +9,7 @@ import {
   colorGrayDark,
   colorBlueLightest,
   toolbarButtonColorDisabled,
+  focusRingColor,
 } from '/imports/ui/stylesheets/styled-components/palette';
 import {
   whiteboardToolbarMargin,
@@ -176,8 +177,9 @@ const SkipSlideSelect = styled.select`
   }
 
   &:focus {
-    outline-style: solid;
-    box-shadow: 0 0 0 1px #cdd6e0 !important;
+    outline: ${borderSize} solid ${focusRingColor};
+    outline-offset: ${borderSizeLarge};
+    box-shadow: none;
   }
 `;
 
