@@ -82,11 +82,29 @@ async function readChildRecordingPolicy(page: import('@playwright/test').Page): 
   return record;
 }
 
+// How long an allowed start has to show recording, and how long a refused start has to keep
+// showing it stopped, so both cases get the same time to change.
+const RECORDING_WINDOW_MS = 10_000;
+const RECORDING_CHECK_INTERVAL_MS = 500;
+
+// Whether any read during the window shows recording running.
+async function recordingSeenWithin(readStatus: () => Promise<boolean>): Promise<boolean> {
+  const deadline = Date.now() + RECORDING_WINDOW_MS;
+  for (;;) {
+    if (await readStatus()) return true;
+    if (Date.now() >= deadline) return false;
+    await new Promise((resolve) => {
+      setTimeout(resolve, RECORDING_CHECK_INTERVAL_MS);
+    });
+  }
+}
+
 async function createBreakoutAndReadPolicy(
   browser: import('@playwright/test').Browser,
   context: import('@playwright/test').BrowserContext,
   page: import('@playwright/test').Page,
   createParameter: string,
+  expectRecording: boolean,
   testInfo: import('@playwright/test').TestInfo,
 ): Promise<{ policy: boolean; status: boolean }> {
   const users = new MultiUsers(browser, context);
@@ -168,13 +186,21 @@ async function createBreakoutAndReadPolicy(
   if (!statusAnswer.data || statusAnswer.errors) {
     throw new Error(`recording status request failed: ${JSON.stringify(statusAnswer.errors ?? 'no data')}`);
   }
-  await new Promise((resolve) => {
-    setTimeout(resolve, 1500);
-  });
-  const statusResult = await childPage.evaluate(browserGraphql, {
-    query: 'subscription { meeting_recording { isRecording } }',
-  });
-  const status = statusResult.data?.meeting_recording?.[0]?.isRecording ?? false;
+  const readStatus = async () => {
+    const statusResult = await childPage.evaluate(browserGraphql, {
+      query: 'subscription { meeting_recording { isRecording } }',
+    });
+    return statusResult.data?.meeting_recording?.[0]?.isRecording ?? false;
+  };
+  let status: boolean;
+  if (expectRecording) {
+    await expect
+      .poll(readStatus, { message: 'recording starts when the child policy allows it', timeout: RECORDING_WINDOW_MS })
+      .toBe(true);
+    status = true;
+  } else {
+    status = await recordingSeenWithin(readStatus);
+  }
   await childPage.close();
   await users.modPage.page.evaluate(browserGraphql, { query: 'mutation { breakoutRoomEndAll }' });
   await helpers.apiCall('end', { meetingID: users.modPage.meetingId, password: 'mp' });
@@ -187,13 +213,21 @@ test.describe('Breakout room recording policy', { tag: '@ci' }, () => {
     context,
     page,
   }, testInfo) => {
-    const disallowedByDefault = await createBreakoutAndReadPolicy(browser, context, page, 'record=false', testInfo);
+    const disallowedByDefault = await createBreakoutAndReadPolicy(
+      browser,
+      context,
+      page,
+      'record=false',
+      false,
+      testInfo,
+    );
     const secondPage = await context.newPage();
     const explicitlyDisallowed = await createBreakoutAndReadPolicy(
       browser,
       context,
       secondPage,
       'record=true&breakoutRoomsRecord=false',
+      false,
       testInfo,
     );
     const thirdPage = await context.newPage();
@@ -202,6 +236,7 @@ test.describe('Breakout room recording policy', { tag: '@ci' }, () => {
       context,
       thirdPage,
       'record=true&breakoutRoomsRecord=true',
+      true,
       testInfo,
     );
 
