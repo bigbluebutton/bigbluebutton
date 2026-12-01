@@ -1,8 +1,5 @@
 import styled, { css } from 'styled-components';
 import { BBButton } from '@bigbluebutton/bbb-ui-components-react';
-import FormControlLabel from '@mui/material/FormControlLabel';
-import Switch from '@mui/material/Switch';
-import { styled as materialStyled } from '@mui/material/styles';
 import {
   borderSize,
   borderSizeLarge,
@@ -28,7 +25,7 @@ import {
   Separator as BaseSeparator,
   PanelContent as BasePanelContent,
 } from '/imports/ui/components/sidebar-content/styles';
-import { fontSizeBase, textFontWeight } from '../../../stylesheets/styled-components/typography';
+import { fontSizeBase } from '../../../stylesheets/styled-components/typography';
 
 const Separator = styled(BaseSeparator)``;
 
@@ -359,58 +356,6 @@ const TimerScrollableContent = styled(ScrollboxVertical)`
   height: 100%;
 `;
 
-const MusicSwitchLabel = styled(FormControlLabel)`
-  margin-left: 0 !important;
-
-  .MuiFormControlLabel-label {
-    color: ${colorGrayDark};
-    font-size: ${fontSizeBase};
-    font-weight: ${textFontWeight};
-  }
-`;
-
-const MaterialSwitch = materialStyled(Switch)(({ theme }) => ({
-  width: 24,
-  height: 14,
-  padding: 0,
-  display: 'flex',
-  marginRight: '0.5rem',
-  '&:active': {
-    '& .MuiSwitch-thumb': {
-    },
-    '& .MuiSwitch-switchBase.Mui-checked': {
-      transform: 'translateX(9px)',
-    },
-  },
-  '& .MuiSwitch-switchBase': {
-    padding: 2,
-    '&.Mui-checked': {
-      transform: 'translateX(12px)',
-      color: '#fff',
-      '& + .MuiSwitch-track': {
-        opacity: 1,
-        backgroundColor: colorPrimary,
-      },
-    },
-  },
-  '& .MuiSwitch-thumb': {
-    boxShadow: '0 2px 4px 0 rgb(0 35 11 / 20%)',
-    width: 7,
-    height: 7,
-    borderRadius: 6,
-    transition: theme.transitions.create(['width'], {
-      duration: 200,
-    }),
-    transform: 'translateY(1px)',
-  },
-  '& .MuiSwitch-track': {
-    borderRadius: 16 / 2,
-    opacity: 1,
-    backgroundColor: 'rgba(0,0,0,.25)',
-    boxSizing: 'border-box',
-  },
-}));
-
 const TimerPresetsRow = styled.div`
   display: flex;
   justify-content: center;
@@ -555,8 +500,6 @@ export default {
   InputArrowButton,
   InputArrowButtonDown,
   TimerScrollableContent,
-  MusicSwitchLabel,
-  MaterialSwitch,
   ControlsContainer,
   ButtonRow,
   ActionButton,

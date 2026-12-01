@@ -14,6 +14,7 @@ import {
 } from '/imports/ui/stylesheets/styled-components/typography';
 
 import {
+  colorBlueDark,
   colorBlueLightest,
   colorGrayLight,
   colorBorder,
@@ -89,6 +90,12 @@ export const ChatMessageContentWrapper = styled.div<ChatMessageContentWrapperPro
   border-radius: 0.5rem;
   position: relative;
   border: 1px solid transparent;
+
+  /* Message bubbles are tinted, where the sidebar's primary link color falls below 4.5:1. */
+  && a,
+  && a:focus {
+    color: ${colorBlueDark};
+  }
 
   ${({ $isSystemSender, isCustomPluginMessage }) => !$isSystemSender && !isCustomPluginMessage
   && `

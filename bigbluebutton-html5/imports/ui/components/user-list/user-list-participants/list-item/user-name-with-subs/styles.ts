@@ -1,5 +1,5 @@
 import styled from 'styled-components';
-import { colorGrayDark, colorGrayIcons } from '/imports/ui/stylesheets/styled-components/palette';
+import { colorGrayDark, colorGrayLight } from '/imports/ui/stylesheets/styled-components/palette';
 import { smPaddingX } from '/imports/ui/stylesheets/styled-components/general';
 import { textFontWeight, titlesFontWeight } from '/imports/ui/stylesheets/styled-components/typography';
 import Icon from '/imports/ui/components/common/icon/icon-ts/component';
@@ -44,7 +44,7 @@ const UserNameSub = styled.span`
   margin: 0;
   font-size: 0.75rem;
   font-weight: 400;
-  color: ${colorGrayIcons};
+  color: ${colorGrayLight};
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

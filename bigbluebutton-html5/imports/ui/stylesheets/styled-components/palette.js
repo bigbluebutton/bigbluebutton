@@ -7,10 +7,10 @@ const colorBlack = 'var(--color-black, #000000)';
 
 const colorGray = 'var(--color-gray, #4E5A66)';
 const colorGrayDark = 'var(--color-gray-dark, #06172A)';
-const colorGrayLight = 'var(--color-gray-light, #8B9AA8)';
+const colorGrayLight = 'var(--color-gray-light, #5B6A78)';
 const colorGrayLighter = 'var(--color-gray-lighter, #A7B3BD)';
 const colorGrayLightest = 'var(--color-gray-lightest, #D4D9DF)';
-const colorGrayIcons = 'var(--color-gray-icons, #909CAF)';
+const colorGrayIcons = 'var(--color-gray-icons, #717C91)';
 const colorGrayUserListToolbar = 'var(--color-gray-user-list-toolbar, #F4F6FA)';
 
 const colorBorder = 'var(--color-border, #B8C9D8)';
@@ -27,7 +27,7 @@ const colorTransparent = 'var(--color-transparent, #ff000000)';
 
 const colorUserModerator = 'var(--color-user-moderator, #7B209F)';
 const colorUserYou = 'var(--color-user-you, #19237C)';
-const colorUserViewer = 'var(--color-user-viewer, #2296C9)';
+const colorUserViewer = 'var(--color-user-viewer, #1A7AA6)';
 
 const colorPrimary = 'var(--color-primary, #0F70D7)';
 const colorStandout = 'var(--color-standout, #A16207)';

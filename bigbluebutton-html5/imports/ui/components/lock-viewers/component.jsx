@@ -6,6 +6,7 @@ import { MenuItem } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import { BBButton } from '@bigbluebutton/bbb-ui-components-react';
+import { BBBToggle } from '@bigbluebutton/bbb-ui-components-react/Toggle';
 import TooltipContainer from '/imports/ui/components/common/tooltip/container';
 import UnsavedChangesModal from '/imports/ui/components/common/modal/unsaved-changes/component';
 import deviceInfo from '/imports/utils/deviceInfo';
@@ -363,30 +364,17 @@ class LockViewersComponent extends Component {
           </MenuItem>
         </Styled.GuestPolicySelector>
         <Styled.LobbyMessageSection>
-          <Styled.SwitchRow>
-            <Styled.MaterialSwitch
-              checked={lobbyMessageEnabled}
-              onChange={(_, checked) => {
-                this.setState({ lobbyMessageEnabled: checked });
-                if (!checked) {
-                  this.lobbyMessageDraft = '';
-                  this.lobbyMessageInitial = '';
-                }
-              }}
-            />
-            <Styled.SwitchLabel
-              onClick={() => {
-                const next = !lobbyMessageEnabled;
-                this.setState({ lobbyMessageEnabled: next });
-                if (!next) {
-                  this.lobbyMessageDraft = '';
-                  this.lobbyMessageInitial = '';
-                }
-              }}
-            >
-              {intl.formatMessage(intlMessages.lobbyMessageLabel)}
-            </Styled.SwitchLabel>
-          </Styled.SwitchRow>
+          <BBBToggle
+            checked={lobbyMessageEnabled}
+            onChange={(_, checked) => {
+              this.setState({ lobbyMessageEnabled: checked });
+              if (!checked) {
+                this.lobbyMessageDraft = '';
+                this.lobbyMessageInitial = '';
+              }
+            }}
+            label={intl.formatMessage(intlMessages.lobbyMessageLabel)}
+          />
           {lobbyMessageEnabled && (
             <LobbyMessageInput
               initialMessage={this.lobbyMessageInitial}

@@ -6,6 +6,7 @@ import { useMutation } from '@apollo/client';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import TooltipContainer from '/imports/ui/components/common/tooltip/container';
 import { BBButton } from '@bigbluebutton/bbb-ui-components-react';
+import { BBBToggle } from '@bigbluebutton/bbb-ui-components-react/Toggle';
 import Styled from './styles';
 import {
   Rooms,
@@ -684,15 +685,14 @@ const SidebarCreateBreakout: React.FC<SidebarCreateBreakoutProps> = ({
         {optionsConfig.filter((o) => o.allowed).map((opt) => {
           const switchId = (opt as { inputId?: string }).inputId ?? `opt-${opt.key}`;
           return (
-            <Styled.OptionRow key={opt.key} htmlFor={switchId}>
-              <Styled.MaterialSwitch
+            <Styled.OptionRow key={opt.key}>
+              <BBBToggle
                 id={switchId}
                 checked={opt.checked}
                 onChange={opt.onChange}
                 disabled={(opt as { disabled?: boolean }).disabled}
-                size="small"
+                label={opt.label}
               />
-              {opt.label}
             </Styled.OptionRow>
           );
         })}
