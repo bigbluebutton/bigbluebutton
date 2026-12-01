@@ -44,7 +44,9 @@ export const DURATIONS = {
   tileIn: 260,
   page: 350,
   arrowIn: 320,
-  slideFade: 200,
+  presentationIn: 240,
+  presentationOut: 150,
+  slide: 360,
 } as const;
 
 export const EASE = {

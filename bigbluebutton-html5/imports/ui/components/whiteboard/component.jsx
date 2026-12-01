@@ -45,6 +45,9 @@ import DeleteSelectedItemsTool from './custom-tools/delete-selected-items/compon
 import selectInitialTool from './initial-tool';
 import SessionStorage from '/imports/ui/services/storage/session';
 import { isMotionEnabled } from '/imports/ui/services/motion';
+import {
+  WHITEBOARD_FITTED_EVENT, WHITEBOARD_PAGE_SWAP_EVENT, WHITEBOARD_READY_EVENT,
+} from './events';
 
 setupColorThemePaletteOverrides();
 
@@ -1353,6 +1356,7 @@ const WhiteboardComponent = (props) => {
         ? slideImageRef.current.ready
         : waitForSlideImage(slideSrc, SLIDE_MOUNT_DECODE_TIMEOUT);
     }
+    let slideShown = Promise.resolve();
     if (typeof editor.history.setMaxStackSize === 'function') {
       editor.history.setMaxStackSize(window.meetingClientSettings.public.whiteboard.maxHistoryStackSize);
     } else {
@@ -1700,12 +1704,12 @@ const WhiteboardComponent = (props) => {
       // With motion on, the slide waits for its image: put before it decodes, it paints blank,
       // then pops in.
       const mountedPageId = curPageIdRef.current;
-      slideImage?.then(() => {
+      slideShown = slideImage?.then(() => {
         if (tlEditorRef.current !== editor || curPageIdRef.current !== mountedPageId) return;
         editor.store.mergeRemoteChanges(() => editor.store.put(bgShape));
       }).catch((error) => {
         logger.error({ logCode: 'SlideMountDecodeGate' }, `Deferred slide put failed: ${error}`);
-      });
+      }) ?? slideShown;
 
       // eslint-disable-next-line no-param-reassign
       editor.store.onBeforeChange = (prev, next, source) => {
@@ -1895,8 +1899,18 @@ const WhiteboardComponent = (props) => {
       setInitialWhiteboardTool(editor, toolbarSavedState);
     }
 
-    pollInnerWrapperDimensionsUntilStable(() => {
-      adjustCameraOnMount(!isPresenterRef.current);
+    const fitted = new Promise((resolve) => {
+      pollInnerWrapperDimensionsUntilStable(() => {
+        try {
+          adjustCameraOnMount(!isPresenterRef.current);
+        } finally {
+          resolve();
+        }
+      });
+    });
+    Promise.all([slideShown, fitted]).then(() => {
+      if (tlEditorRef.current !== editor) return;
+      requestAnimationFrame(() => window.dispatchEvent(new Event(WHITEBOARD_READY_EVENT)));
     });
 
     // New cursor hint shape: circle scaled by pointerDiameter, centered at (0,0)
@@ -2329,6 +2343,15 @@ const WhiteboardComponent = (props) => {
   ]);
 
   React.useEffect(() => {
+    // A layout change animated in one step (a panel, html[data-bbb-vt]) has its final size
+    // already, and frames wait until its new state is captured: refit now, not on a later frame.
+    // A presenter in fit-to-width publishes the view it refits to: it waits like any change.
+    if (document.documentElement.dataset.bbbVt && isMountedRef.current
+      && !(isPresenter && fitToWidth)) {
+      syncCameraWithPresentationArea();
+      window.dispatchEvent(new Event(WHITEBOARD_FITTED_EVENT));
+      return;
+    }
     if (isMountedPollingFrameRef.current !== null) {
       cancelAnimationFrame(isMountedPollingFrameRef.current);
       isMountedPollingFrameRef.current = null;
@@ -2557,6 +2580,10 @@ const WhiteboardComponent = (props) => {
       if (tlEditorRef.current.getEditingShape()) {
         tlEditorRef.current.complete();
       }
+      const fromPage = parseInt(tlEditorRef.current.getCurrentPageId().replace('page:', ''), 10);
+      window.dispatchEvent(new CustomEvent(WHITEBOARD_PAGE_SWAP_EVENT, {
+        detail: { from: fromPage, to: formattedPageId },
+      }));
       tlEditorRef.current.store.mergeRemoteChanges(() => {
         tlEditorRef.current.batch(() => {
           // Page + camera already exist (ensurePageAndCamera ran synchronously above).

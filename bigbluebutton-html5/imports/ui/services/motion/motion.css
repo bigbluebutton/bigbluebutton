@@ -108,6 +108,30 @@ html[data-bbb-vt=panel-switch]::view-transition-old(bbb-sidebar) {
   animation: bbb-panel-fade-out var(--bbb-duration-swap) ease both;
 }
 
+/* The presentation's box resizes while its slide often keeps its size (the height bounds it):
+   its pictures keep their natural size, centred, instead of stretching with the box. */
+html[data-bbb-vt]::view-transition-old(bbb-presentation),
+html[data-bbb-vt]::view-transition-new(bbb-presentation) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+}
+html[data-bbb-vt]::view-transition-group(bbb-presentation) {
+  overflow: clip;
+}
+
+/* Presentation minimized: only its last picture takes part and fades over the live page, where
+   the camera tiles glide into its place (cameras.ts). */
+@keyframes bbb-presentation-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(.96); } }
+html[data-bbb-vt=presentation-out] { view-transition-name: none; }
+html[data-bbb-vt=presentation-out] * { view-transition-name: none !important; }
+html[data-bbb-vt=presentation-out] [data-test=presentationContainer] {
+  view-transition-name: bbb-presentation !important;
+}
+html[data-bbb-vt=presentation-out]::view-transition-old(bbb-presentation) {
+  animation: bbb-presentation-out var(--bbb-duration-presentation-out) var(--bbb-ease-out) both;
+}
+
 /* Navigation: the active item's circle travels to the new item (spring), or pops in. */
 @keyframes bbb-blob-in { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
 html[data-bbb-vt]::view-transition-group(bbb-nav-active) {
