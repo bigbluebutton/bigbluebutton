@@ -103,11 +103,15 @@ env_value() {
 set_env() {
   local tmp
   tmp=$(mktemp .env.XXXXXX)
+  # it holds the secrets, so it does not outlive a failure
+  # shellcheck disable=SC2064 # tmp is local: expanded now
+  trap "rm -f '$tmp'" EXIT
   awk -v key="$1" -v value="$2" -F = '
     $1 == key { if (!done) print key "=" value; done = 1; next }
     { print }
     END { if (!done) print key "=" value }' .env > "$tmp"
   mv "$tmp" .env
+  trap - EXIT
 }
 
 # The components in COMPOSE_FILE; <component>.image for a live one that runs its built image
@@ -303,6 +307,8 @@ setup_env() {
   [[ -e .env ]] || cp .env.sample .env
   chmod 600 .env
   tmp=$(mktemp .env.XXXXXX)
+  # shellcheck disable=SC2064 # tmp is local: expanded now
+  trap "rm -f '$tmp'" EXIT
   while IFS= read -r line || [[ -n $line ]]; do
     case "$line" in
       BBB_DOMAIN=) line="BBB_DOMAIN=$DOMAIN" ;;
@@ -312,6 +318,7 @@ setup_env() {
     printf '%s\n' "$line"
   done < .env > "$tmp"
   mv "$tmp" .env
+  trap - EXIT
 }
 
 # The CA is kept between runs so that browsers only need to trust it once. Its name constraint
@@ -359,6 +366,13 @@ setup_truststore() {
 }
 
 cmd_setup() {
+  case ${1:-} in
+    -h | --help)
+      echo "Usage: ./bbb-dev setup [domain]"
+      return
+      ;;
+    -*) fail "Unknown option: $1" ;;
+  esac
   (($# <= 1)) || fail "Usage: ./bbb-dev setup [domain]"
   local tool
   for tool in docker openssl; do
