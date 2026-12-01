@@ -42,7 +42,11 @@ export const DURATIONS = {
   ring: 1200,
   reorder: 300,
   tileIn: 260,
-  page: 350,
+  tileOut: 220,
+  tileSwap: 240,
+  feed: 200,
+  avatarIn: 320,
+  freeze: 600,
   arrowIn: 320,
   presentationIn: 240,
   presentationOut: 150,
@@ -93,7 +97,13 @@ export const applyMotion = () => {
 // The element a person last pressed, so what opens can grow from it.
 let lastTrigger: { element: Element; at: number } | null = null;
 
+// A pointer is held down: something is being dragged (a panel edge, the camera dock).
+let held = false;
+export const isPointerHeld = () => held;
+const release = () => { held = false; };
+
 const rememberTrigger = (event: PointerEvent) => {
+  held = true;
   const target = event.target as Element | null;
   if (!target?.closest) return;
   lastTrigger = { element: target.closest('button, [role=button], a') ?? target, at: Date.now() };
@@ -113,6 +123,8 @@ export const initMotion = () => {
   initialized = true;
   globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener('change', applyMotion);
   document.addEventListener('pointerdown', rememberTrigger, true);
+  globalThis.addEventListener('pointerup', release, true);
+  globalThis.addEventListener('pointercancel', release, true);
   Session.registerObserver('layoutReady', markReadyOnceLaidOut);
 };
 
@@ -128,6 +140,8 @@ export const originFromTrigger = (opening: HTMLElement): string | null => {
   return `${Math.round(x)}px ${Math.round(y)}px`;
 };
 
+let running: Promise<void> = Promise.resolve();
+
 // Runs `apply` inside a View Transition tagged `kind` (html[data-bbb-vt], motion.css), or plainly
 // without motion. `done` resolves when the new state is on screen; the result, when it ends.
 export const viewTransition = (
@@ -141,10 +155,16 @@ export const viewTransition = (
   }
   const root = document.documentElement;
   root.dataset.bbbVt = kind;
-  return document.startViewTransition(async () => {
+  const finished = document.startViewTransition(async () => {
     apply();
     await done();
   }).finished.finally(() => {
     if (root.dataset.bbbVt === kind) delete root.dataset.bbbVt;
   });
+  running = finished.catch(() => {});
+  return finished;
 };
+
+// Resolves once no View Transition is on screen: anything animated while one runs plays hidden
+// under its snapshot.
+export const viewTransitionDone = (): Promise<void> => running;
