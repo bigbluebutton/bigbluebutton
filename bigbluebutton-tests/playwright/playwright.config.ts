@@ -23,6 +23,9 @@ export default defineConfig({
     trace: CI ? 'retain-on-failure' : 'on',
     video: CI ? 'retain-on-failure' : 'on',
     actionTimeout: ELEMENT_WAIT_LONGER_TIME,
+    // The client skips interface motion under reduced motion, so screenshots and clicks never
+    // land mid-transition.
+    reducedMotion: 'reduce',
   },
   projects: [
     {
