@@ -139,11 +139,9 @@ Add `data/dev-ca/rootCA.pem` to the trusted certificates of your browser or oper
 ./bbb-dev up -d          # start everything (any docker compose command works)
 ./bbb-dev status         # what runs from your checkout
 
-./bbb-dev enable html5   # the HTML5 client runs live from your checkout
-./bbb-dev build web      # build bbb-web from your checkout
-./bbb-dev enable web     # and run it
+./bbb-dev enable html5   # the HTML5 client runs from your checkout
+./bbb-dev enable all     # every component from your checkout
 ./bbb-dev build          # build all images (--no-cache: without the build cache)
-./bbb-dev enable all     # run every component from your checkout (needs the images of build)
 ./bbb-dev disable all    # back to the published images
 
 ./bbb-dev logs web -f    # follow its logs
@@ -158,9 +156,13 @@ Add `data/dev-ca/rootCA.pem` to the trusted certificates of your browser or oper
 
 Open `https://bbb.localhost` (browsers resolve `*.localhost` to the loopback address). Another domain: `./bbb-dev setup <domain>` on the first run.
 
-The Node components (html5, dashboard, actions, notes, export) run live: a changed source file is recompiled or restarted without a rebuild. The first `enable` installs their dependencies into a volume, which takes a few minutes. The other components run the image of `./bbb-dev build`.
+A component enabled this way runs from source: its container starts the dev mode itself, so `./bbb-dev up -d` is all it takes, and `./bbb-dev logs`, `restart` and `exec` work as for any service. The container is the production image where that has what the source needs; otherwise `enable` builds the `dev` stage of the component's Dockerfile, which shares its base images and packages with the production stages. If the process fails in the first two minutes of the container, it is started again up to five times, as a dependency may not be up yet. If it ends otherwise, the container stays, so that you can read the log and open a shell, and shows as unhealthy; restart it to start the process again. In a shell, `bbb-run <service>` stops that process and runs it in the shell.
 
-To run a Node component as its production image instead, build it and enable it with `--image`. After a source change, run both commands again; `enable` without `--image` switches back to live.
+A source change is applied without a restart by hand: `html5`, `dashboard`, `actions`, `notes`, `export`, `webhooks` and `playback` reload themselves, `akka` is recompiled and restarted by sbt, and the others are restarted in their container (`web` builds again first, which takes a while). Restarting `akka` and other services disrupts running meetings. Changes of a database schema still need `./bbb-dev up -d`.
+
+`bbb-webrtc-sfu`, `bbb-webrtc-recorder`, `bbb-webhooks` and `bbb-playback` live in their own repositories: `enable` clones them into the checkout (the version of their `*.placeholder.sh`). `nginx` and `init` have no process to develop and only run as images. While `graphql-server` or `notes` runs from your checkout, its database is created from the schema there; both enabling and disabling it (also with `--image`) empties that database if the schema differs from the one before.
+
+To run a component as its production image instead, build it and enable it with `--image`. After a source change, run both commands again; `enable` without `--image` switches back to source.
 
 ```bash
 ./bbb-dev build html5
@@ -169,7 +171,7 @@ To run a Node component as its production image instead, build it and enable it 
 
 Each component has a file in `docker/compose/dev/` with what is different in development, and `enable` adds it to `COMPOSE_FILE` in `.env`, so a plain `docker compose` runs the same setup. Your own settings go in `docker-compose.override.yml`, which is read last.
 
-`./bbb-dev tunnel` is experimental. It runs a [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/) for the web traffic and [bore](https://github.com/ekzhang/bore) for audio, video and screen sharing (a public TCP port of bore.pub to the TURN server) in containers; neither needs an account. It restarts the services that use the domain, so running meetings are interrupted, and switches back on Ctrl-C. Use the printed API Mate link to create meetings. Anyone with the URL reaches your development setup, including the dev servers of live components.
+`./bbb-dev tunnel` is experimental. It runs a [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/) for the web traffic and [bore](https://github.com/ekzhang/bore) for audio, video and screen sharing (a public TCP port of bore.pub to the TURN server) in containers; neither needs an account. It restarts the services that use the domain, so running meetings are interrupted, and switches back on Ctrl-C. Use the printed API Mate link to create meetings. Anyone with the URL reaches your development setup, including the dev servers of components that run from source.
 
 #### Alternative - add a development environment to a [locally running] working BigBlueButton server
 

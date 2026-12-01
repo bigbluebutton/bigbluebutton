@@ -1,5 +1,9 @@
-# ./bbb-dev enable webhooks: the image of ./bbb-dev build webhooks
+# ./bbb-dev enable webhooks: bbb-webhooks from bbb-webhooks/ (cloned by bbb-dev), in the dev stage on
+# top of its production image for its node_modules and config: the checkout is mounted below them.
 services:
   webhooks:
-    image: localhost/bbb-webhooks:prod
+    image: localhost/bbb-webhooks:dev
     pull_policy: never
+    init: true
+    volumes:
+      - ./bbb-webhooks:/usr/local/bigbluebutton/bbb-webhooks/dev:ro

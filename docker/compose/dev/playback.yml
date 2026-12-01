@@ -1,5 +1,40 @@
-# ./bbb-dev enable playback: the image of ./bbb-dev build playback
+# ./bbb-dev enable playback: the React dev server from bbb-playback/ (cloned by bbb-dev)
 services:
   playback:
-    image: localhost/bbb-playback:prod
+    image: localhost/bbb-playback:dev
     pull_policy: never
+    init: true
+    environment:
+      BROWSER: none
+      CI: "true"
+      PORT: "8080"
+      # the websocket for reloading the page, below the path that nginx passes on
+      WDS_SOCKET_PATH: /playback/presentation/2.3/ws
+      WDS_SOCKET_PORT: "0"
+    volumes:
+      - ./bbb-playback:/app/bbb-playback:ro
+      - playback-node-modules:/app/bbb-playback/node_modules
+  nginx:
+    configs:
+      - source: playback-dev.nginx
+        target: /usr/share/bigbluebutton/nginx/playback.nginx
+
+volumes:
+  playback-node-modules:
+
+configs:
+  # docker/compose/nginx/playback.nginx plus the websocket of the dev server for reloading the page
+  playback-dev.nginx:
+    content: |
+      location /playback/presentation/2.3 {
+          set $$playback http://playback:8080;
+          proxy_pass $$playback;
+      }
+      # the browser connects here (WDS_SOCKET_PATH); the dev server listens on /ws
+      location = /playback/presentation/2.3/ws {
+          set $$playback_ws http://playback:8080/ws;
+          proxy_pass $$playback_ws;
+          proxy_http_version 1.1;
+          proxy_set_header Upgrade $$http_upgrade;
+          proxy_set_header Connection "Upgrade";
+      }

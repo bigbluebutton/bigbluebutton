@@ -1,0 +1,5 @@
+# ./bbb-dev enable web --image: the image of ./bbb-dev build web
+services:
+  web:
+    image: localhost/bbb-web:prod
+    pull_policy: never

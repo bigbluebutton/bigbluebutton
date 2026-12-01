@@ -1,0 +1,5 @@
+# ./bbb-dev enable akka --image: the image of ./bbb-dev build akka
+services:
+  apps-akka:
+    image: localhost/bbb-apps-akka:prod
+    pull_policy: never

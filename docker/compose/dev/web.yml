@@ -1,5 +1,46 @@
-# ./bbb-dev enable web: the image of ./bbb-dev build web
+# ./bbb-dev enable web: the dev stage builds bigbluebutton-web/ and its libraries from the checkout
+# and runs it as its image does. Build output goes to volumes, so the checkout gets none.
 services:
   web:
-    image: localhost/bbb-web:prod
+    image: localhost/bbb-web:dev
     pull_policy: never
+    init: true
+    volumes:
+      - ./bbb-common-message:/src/bbb-common-message
+      - ./bbb-common-web:/src/bbb-common-web
+      - ./bigbluebutton-web:/src/bigbluebutton-web
+      - web-message-target:/src/bbb-common-message/target
+      - web-message-project-target:/src/bbb-common-message/project/target
+      - web-message-project-project:/src/bbb-common-message/project/project
+      - web-message-bsp:/src/bbb-common-message/.bsp
+      - web-common-target:/src/bbb-common-web/target
+      - web-common-project-target:/src/bbb-common-web/project/target
+      - web-common-project-project:/src/bbb-common-web/project/project
+      - web-common-bsp:/src/bbb-common-web/.bsp
+      - web-build:/src/bigbluebutton-web/build
+      - web-gradle:/src/bigbluebutton-web/.gradle
+      - web-prescheck-build:/src/bigbluebutton-web/pres-checker/build
+      - web-prescheck-lib:/src/bigbluebutton-web/pres-checker/lib
+      - web-prescheck-gradle:/src/bigbluebutton-web/pres-checker/.gradle
+      # directories, not files: a mounted file keeps the version from before git replaced it. The
+      # dev stage links the files from where the image has them.
+      - ./bbb-libreoffice/assets:/src/bbb-libreoffice/assets:ro
+      - ./bigbluebutton-config/slides:/usr/share/bigbluebutton/blank:ro
+      - ./bigbluebutton-html5/private/config:/src/html5-config:ro
+      - web-home:/home/bigbluebutton
+
+volumes:
+  web-message-target:
+  web-message-project-target:
+  web-message-project-project:
+  web-message-bsp:
+  web-common-target:
+  web-common-project-target:
+  web-common-project-project:
+  web-common-bsp:
+  web-build:
+  web-gradle:
+  web-prescheck-build:
+  web-prescheck-lib:
+  web-prescheck-gradle:
+  web-home:

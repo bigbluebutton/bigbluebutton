@@ -1,5 +1,18 @@
-# ./bbb-dev enable graphql-middleware: the image of ./bbb-dev build graphql-middleware
+# ./bbb-dev enable graphql-middleware: the checkout in the dev stage of its Dockerfile, which says
+# what to run and how to check it
 services:
   graphql-middleware:
-    image: localhost/bbb-graphql-middleware:prod
+    image: localhost/bbb-graphql-middleware:dev
     pull_policy: never
+    init: true
+    environment:
+      GOCACHE: /go/cache
+    volumes:
+      - ./bbb-graphql-middleware:/src:ro
+      # config.yml and client-operation-names.txt, as a directory: a mounted file keeps the version
+      # from before git replaced it
+      - ./bbb-graphql-middleware/config:/usr/share/bbb-graphql-middleware:ro
+      - go-cache:/go
+
+volumes:
+  go-cache:

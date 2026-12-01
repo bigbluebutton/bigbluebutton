@@ -1,14 +1,26 @@
-# ./bbb-dev enable recording: the image of ./bbb-dev build recording
+# ./bbb-dev enable recording: the scripts of record-and-playback/ in the dev stage on top of its
+# production image (gems, ffmpeg), which copies them over the image's and runs each service's
+# command, again after every change. The cleanup runs the daily script of the image, as it does.
+x-source: &source
+  image: localhost/bbb-record-and-playback:dev
+  pull_policy: never
+  init: true
+  volumes:
+    - ./record-and-playback:/src/record-and-playback:ro
+
 services:
   recording-workers:
-    image: localhost/bbb-record-and-playback:prod
-    pull_policy: never
+    <<: *source
+  recording-archive-worker:
+    <<: *source
   recording-starter:
-    image: localhost/bbb-record-and-playback:prod
-    pull_policy: never
+    <<: *source
+    command: [./rap-starter.rb]
   recording-caption-inbox:
-    image: localhost/bbb-record-and-playback:prod
-    pull_policy: never
+    <<: *source
+    command: [./rap-caption-inbox.rb]
   recording-cleanup:
-    image: localhost/bbb-record-and-playback:prod
-    pull_policy: never
+    <<: *source
+    # without watchexec, which would run the cleanup again on every change of the source
+    entrypoint: []
+    command: [sh, -c, "while :; do /etc/cron.daily/bigbluebutton; sleep 1d; done"]

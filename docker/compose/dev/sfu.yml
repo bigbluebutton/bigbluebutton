@@ -1,5 +1,10 @@
-# ./bbb-dev enable sfu: the image of ./bbb-dev build sfu
+# ./bbb-dev enable sfu: bbb-webrtc-sfu from bbb-webrtc-sfu/ (cloned by bbb-dev), in the dev stage on
+# top of its production image for its node_modules (mediasoup worker): the checkout is mounted
+# below them. A change to package.json needs a new image, which ./bbb-dev up -d builds.
 services:
   webrtc-sfu:
-    image: localhost/bbb-webrtc-sfu:prod
+    image: localhost/bbb-webrtc-sfu:dev
     pull_policy: never
+    init: true
+    volumes:
+      - ./bbb-webrtc-sfu:/usr/local/bigbluebutton/bbb-webrtc-sfu/dev:ro

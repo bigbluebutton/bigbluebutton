@@ -1,15 +1,11 @@
-# ./bbb-dev enable dashboard: the learning dashboard from the webpack dev server, live from
-# bbb-learning-dashboard/ (npm start, on the image's port 8080). nginx passes the dev server's
+# ./bbb-dev enable dashboard: the learning dashboard from the webpack dev server of the dev stage,
+# live from bbb-learning-dashboard/ (on the image's port 8080). nginx passes the dev server's
 # websocket for hot reload, as learning-dashboard-dev.nginx does on a package install.
 services:
   learning-dashboard:
-    image: node:24.22.3@sha256:9d266751ca3d7fdbe651c878ffd5ad0a42fed49a18c283509267c97f025b7496
-    working_dir: /app
-    # npm ci into the volume on the first start, or when package-lock.json changed
-    command:
-      - sh
-      - -ec
-      - npm ls --depth=0 >/dev/null 2>&1 || npm ci; exec npx webpack serve --mode development --port 8080
+    init: true
+    image: localhost/bbb-learning-dashboard:dev
+    pull_policy: never
     volumes:
       - ./bbb-learning-dashboard:/app:ro
       - dashboard-node-modules:/app/node_modules

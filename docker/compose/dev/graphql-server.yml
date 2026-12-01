@@ -1,5 +1,15 @@
-# ./bbb-dev enable graphql-server: the image of ./bbb-dev build graphql-server
+# ./bbb-dev enable graphql-server: Hasura with the metadata of bbb-graphql-server/metadata,
+# applied at every start of the container. init creates bbb_graphql again, empty, when the
+# schema it gets differs from the last one (on ./bbb-dev up -d): after a change to
+# bbb_schema.sql, and after enable or disable.
 services:
   graphql-server:
-    image: localhost/bbb-graphql-server:prod
+    image: localhost/bbb-graphql-server:dev
     pull_policy: never
+    init: true
+    volumes:
+      - ./bbb-graphql-server/metadata:/usr/share/bbb-graphql-server/metadata:ro
+  init:
+    volumes:
+      # the directory of bbb_schema.sql: a mounted file keeps the version from before git replaced it
+      - ./bbb-graphql-server:/usr/share/bbb-graphql-server:ro

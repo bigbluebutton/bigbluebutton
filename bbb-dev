@@ -21,11 +21,12 @@ fail() {
   exit 1
 }
 
-# Sets for component $1: its bake target, its services, how it runs live from the checkout (empty
-# for a local image), and the directories its volumes are mounted on: the source is mounted
-# read-only, so they have to exist in the checkout (all ignored by git).
+# Sets for component $1: its bake target, its services, how it runs from source (empty for a
+# local image only: nginx and init), the checkout of an external component that enable clones,
+# and the directories its volumes are mounted on: they have to exist in the checkout (all ignored
+# by git). A component that runs from source does so in the dev stage of its Dockerfile.
 component() {
-  target=$1 services=$1 live='' dirs=''
+  target=$1 services=$1 live='' dirs='' clone=''
   case "$1" in
     html5) target=html5-client services=html5-client live='webpack dev server' dirs=bigbluebutton-html5/node_modules ;;
     dashboard) target=learning-dashboard services=learning-dashboard live='webpack dev server' dirs=bbb-learning-dashboard/node_modules ;;
@@ -34,12 +35,20 @@ component() {
       target=shared-notes-server services=shared-notes-server live='nodemon and tsx'
       dirs='bbb-shared-notes-server/node_modules bbb-shared-notes-server/assets/twemoji'
       ;;
-    export) target=export-annotations services=export-annotations live='node --watch' ;;
-    akka) target=apps-akka services=apps-akka ;;
-    recording) target=record-and-playback services='recording-workers recording-starter recording-caption-inbox recording-cleanup' ;;
-    recorder) target=webrtc-recorder services=webrtc-recorder ;;
-    sfu) target=webrtc-sfu services=webrtc-sfu ;;
-    web | graphql-server | graphql-middleware | playback | webhooks | nginx | init) ;;
+    export) target=export-annotations services=export-annotations live='node' ;;
+    akka) target=apps-akka services=apps-akka live='sbt' ;;
+    web) live='sbt and gradle' ;;
+    graphql-server) live='your metadata, schema' ;;
+    graphql-middleware) live='go run' ;;
+    recording)
+      target=record-and-playback services='recording-workers recording-archive-worker recording-starter recording-caption-inbox recording-cleanup'
+      live='your ruby scripts'
+      ;;
+    recorder) target=webrtc-recorder services=webrtc-recorder live='go run' clone=bbb-webrtc-recorder ;;
+    sfu) target=webrtc-sfu services=webrtc-sfu live='node' clone=bbb-webrtc-sfu ;;
+    webhooks) live='node' clone=bbb-webhooks ;;
+    playback) live='react dev server' clone=bbb-playback dirs=bbb-playback/node_modules ;;
+    nginx | init) ;;
     *) return 1 ;;
   esac
 }
@@ -63,16 +72,21 @@ Run from your checkout:
   build [component] [--no-cache]
                           build its image from your checkout (localhost/bbb-<target>:prod), or all
                           images without a component
-  enable <component>      run it from your checkout: live, or the image of build
+  enable <component>      run it from your checkout: from source, in the dev stage of its
+                          Dockerfile, which enable builds; or the image of build for nginx and
+                          init
   enable <component> --image
-                          run the image of build, also for a component that runs live
-  enable all [--image]    every component from your checkout; needs the images of build
+                          run the image of build, also for a component that runs from source
+  enable all [--image]    every component from your checkout (--image needs the images of
+                          build; without it nginx and init are taken only if built)
   disable <component>|all run the published image again
 
 Work on a component:
   logs <component> [args] its logs (args as for docker compose logs, e.g. -f)
   restart <component>     restart it
   exec <component> [cmd]  run cmd in its container, or a shell
+  shell <component>       stop it and open a shell in a new container of it, to run it by
+                          hand; exit starts it again
 
 Test and share:
   apimate                 open API Mate for this server in the browser, or print its URL
@@ -81,7 +95,7 @@ Test and share:
 
   help                    this text
 
-Components (bake target; live from the checkout, or the local image of build):
+Components (bake target; how it runs from source):
 EOF
   local c
   for c in $COMPONENTS; do
@@ -127,6 +141,27 @@ compose_file() {
   echo "$files:$OVERRIDE"
 }
 
+# Gets the components given ready to start from source: clones an external one, creates the
+# mount points that a read-only checkout cannot get (git clean removes them), and builds the dev
+# stages (cached, so quick when nothing changed). <component>.image runs its image and is skipped.
+prepare() {
+  local c targets=()
+  for c in "$@"; do
+    [[ $c != *.image ]] && component "$c" && [[ -n $live ]] || continue
+    [[ -z $clone ]] || ensure_clone "$clone"
+    # shellcheck disable=SC2086 # one directory per word
+    [[ -z $dirs ]] || mkdir -p $dirs
+    targets+=("$target-dev")
+  done
+  ((${#targets[@]})) || return 0
+  bake "${targets[@]}" && return
+  for c in "${targets[@]}"; do
+    docker image inspect "localhost/bbb-${c%-dev}:dev" >/dev/null 2>&1 ||
+      fail "$c did not build, and there is no earlier image of it."
+  done
+  echo "Warning: the dev stages did not build (see above); the containers keep their earlier images." >&2
+}
+
 # Switches to the components given: checks the new set of files, writes it to .env and starts it
 switch_to() {
   local files errors
@@ -137,6 +172,7 @@ switch_to() {
     echo "$errors" >&2
     fail "Not switched: docker compose rejects COMPOSE_FILE=$files"
   fi
+  prepare "$@"
   set_env COMPOSE_FILE "$files"
   docker compose up -d --remove-orphans
 }
@@ -144,6 +180,20 @@ switch_to() {
 # The components in COMPOSE_FILE except $1, in either mode
 enabled_without() {
   enabled | grep -vxE "$1(\.image)?" || true
+}
+
+# Clones the external component in $1, at the version that the images and packages build; warns
+# when an existing clone is at another one
+ensure_clone() {
+  local want
+  if [[ ! -e $1/.git ]]; then
+    [[ ! -e $1 || -z $(ls -A "$1") ]] || fail "$1 exists but is no git clone. Move it away."
+    bash "$1.placeholder.sh"
+    return
+  fi
+  want=$(sed -n 's/.*--branch \([^ ]*\).*/\1/p' "$1.placeholder.sh")
+  git -C "$1" tag --points-at HEAD | grep -qxF "$want" ||
+    echo "Warning: $1 is not at $want, which $1.placeholder.sh builds. To clone it again, move it away." >&2
 }
 
 cmd_enable() {
@@ -161,13 +211,14 @@ cmd_enable() {
   fi
   for c in $names; do
     component "$c"
+    # all: nginx and init have no source to run, so they are only taken if built
+    [[ $1 != all || -n $image || -n $live ]] ||
+      docker image inspect "localhost/bbb-$target:prod" >/dev/null 2>&1 || continue
     file=$c
-    [[ -z $image || -z $live ]] || file=$c.image live='' dirs=''
+    [[ -z $image || -z $live ]] || file=$c.image live=''
     if [[ -z $live ]] && ! docker image inspect "localhost/bbb-$target:prod" >/dev/null 2>&1; then
       missing="$missing $c"
     fi
-    # shellcheck disable=SC2086 # one directory per word
-    [[ -z $dirs ]] || mkdir -p $dirs
     files="$files $file"
   done
   if [[ -n $missing ]]; then
@@ -188,8 +239,16 @@ cmd_disable() {
   fi
 }
 
+# Builds the bake targets given (and options of bake) as local images for this machine
+bake() {
+  local arch
+  arch=$(docker version -f '{{.Server.Arch}}')
+  BBB_IMAGE_REGISTRY=localhost BBB_IMAGE_TAG=prod \
+    docker buildx bake -f docker-bake.hcl --load --set "*.platform=linux/$arch" "$@"
+}
+
 cmd_build() {
-  local arch no_cache='' target=default # the bake group of all images
+  local no_cache='' target=default # the bake group of all images
   if [[ ${1:-} && $1 != --no-cache ]]; then
     need_component "$1"
     shift
@@ -199,10 +258,11 @@ cmd_build() {
     shift
   fi
   (($# == 0)) || fail "Usage: ./bbb-dev build [component] [--no-cache]"
-  arch=$(docker version -f '{{.Server.Arch}}')
-  BBB_IMAGE_REGISTRY=localhost BBB_IMAGE_TAG=prod \
-    docker buildx bake -f docker-bake.hcl --load --set "*.platform=linux/$arch" ${no_cache:+"$no_cache"} "$target"
+  bake ${no_cache:+"$no_cache"} "$target"
 }
+
+# bash in a container, or sh where there is none
+SHELL_IN='if command -v bash >/dev/null; then exec bash; else exec sh; fi'
 
 cmd_exec() {
   local service
@@ -212,8 +272,42 @@ cmd_exec() {
   if (($#)); then
     docker compose exec "$service" "$@"
   else
-    docker compose exec "$service" sh -c 'if command -v bash >/dev/null; then exec bash; else exec sh; fi'
+    docker compose exec "$service" sh -c "$SHELL_IN"
   fi
+}
+
+# Whether the log on stdin, of a service that runs from source, says that its process has ended
+# or waits for a fix: the last line about it decides. watchexec logs [Running: and [Command exited;
+# sbt ~, nodemon and the dev servers of webpack and React keep running after a failure and wait
+# for the next change.
+log_ended() {
+  grep -E "^\[(Running:|Command )|\[success\] Total time|Compilation failed|\[nodemon\] (starting|restarting|app crashed)|compiled (successfully|with [0-9]+ (error|warning))|Compiled successfully|Compiled with warnings|Failed to compile" |
+    tail -n 1 | grep -qE "^\[Command |Compilation failed|app crashed|compiled with [0-9]+ error|Failed to compile"
+}
+# The lines of a log that log_ended reads: enough that an earlier process which keeps logging
+# (sbt keeps it after a failed compile) does not push the failure out of sight
+LOG_ENDED_LINES=2000
+
+has_ended() {
+  docker compose logs --no-log-prefix --tail $LOG_ENDED_LINES "$1" 2>/dev/null | log_ended
+}
+
+# Stops service $1 and opens a shell in a new container of it, with the same mounts, settings and
+# network name; exit starts the service again
+service_shell() {
+  local service=$1 image
+  image=$(docker compose config --images "$service" | head -n 1)
+  docker compose stop "$service" >/dev/null
+  printf '\n%s is stopped. It runs:\n  %s\nexit starts it again.\n' "$service" \
+    "$(docker image inspect -f '{{join .Config.Cmd " "}}' "$image" 2>/dev/null)"
+  docker compose run --rm --no-deps --use-aliases --entrypoint sh "$service" -c "$SHELL_IN" || true
+  docker compose up -d --no-deps "$service"
+}
+
+cmd_shell() {
+  need_component "${1:-}"
+  [[ -n $live ]] || fail "$1 does not run from source: use ./bbb-dev exec $1"
+  service_shell "${services%% *}"
 }
 
 cmd_status() {
@@ -405,7 +499,7 @@ EOF
 
 case "${1:-help}" in
   help | -h | --help) usage ;;
-  setup | build | enable | disable | exec | status | apimate | tunnel)
+  setup | build | enable | disable | exec | shell | status | apimate | tunnel)
     command=$1
     shift
     "cmd_$command" "$@"

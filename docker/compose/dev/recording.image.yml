@@ -1,0 +1,17 @@
+# ./bbb-dev enable recording --image: the image of ./bbb-dev build recording
+services:
+  recording-workers:
+    image: localhost/bbb-record-and-playback:prod
+    pull_policy: never
+  recording-archive-worker:
+    image: localhost/bbb-record-and-playback:prod
+    pull_policy: never
+  recording-starter:
+    image: localhost/bbb-record-and-playback:prod
+    pull_policy: never
+  recording-caption-inbox:
+    image: localhost/bbb-record-and-playback:prod
+    pull_policy: never
+  recording-cleanup:
+    image: localhost/bbb-record-and-playback:prod
+    pull_policy: never

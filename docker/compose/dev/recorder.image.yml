@@ -1,0 +1,5 @@
+# ./bbb-dev enable recorder --image: the image of ./bbb-dev build recorder
+services:
+  webrtc-recorder:
+    image: localhost/bbb-webrtc-recorder:prod
+    pull_policy: never
