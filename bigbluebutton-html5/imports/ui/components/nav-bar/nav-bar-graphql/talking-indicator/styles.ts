@@ -49,6 +49,7 @@ const TalkingIndicatorButton = styled(Button)`
   box-shadow: none !important;
 
   &:focus-visible {
+    outline-color: ${colorWhite};
     outline-offset: calc(-1 * ${borderSize});
   }
 
