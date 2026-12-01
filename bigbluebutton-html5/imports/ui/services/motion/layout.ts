@@ -1,8 +1,12 @@
 // Layout changes animated with View Transitions. The layout engine computes absolute pixels in
 // JS, so the before and after states are only known around a dispatch: only discrete actions
 // (a click opens a panel, the layout changes) animate, never resize, drag or computed outputs.
+// Minimizing the presentation is its own kind: only the presentation takes part and the page
+// underneath stays live. Restoring is left to presentation.ts.
 import { flushSync } from 'react-dom';
+import { WHITEBOARD_FITTED_EVENT } from '/imports/ui/components/whiteboard/events';
 import { isMotionEnabled, isMotionReady, viewTransition } from '.';
+import { notePresentationToggle } from './presentation';
 
 type Action = { type: string; value?: unknown };
 type Dispatch = (action: Action) => void;
@@ -14,14 +18,16 @@ const DISCRETE = new Set([
   'setSidebarContentAuxiliaryIsOpen',
   'setSidebarcontentAuxiliaryPanel',
   'setSidebarNavigationIsOpen',
-  'setPresentationIsOpen',
   'setLayoutType',
   'setCameraDockPosition',
   'focusedId',
 ]);
 
 // The kind decides the curves and durations (motion.css, html[data-bbb-vt]).
+const minimizes = (a: Action) => a.type === 'setPresentationIsOpen' && a.value === false;
+
 const kindOf = (actions: Action[], state: LayoutState) => {
+  if (actions.some(minimizes)) return 'presentation-out';
   const { isOpen, sidebarContentPanel } = state.input.sidebarContent;
   const open = actions.find((a) => a.type === 'setSidebarContentIsOpen');
   const panel = actions.find((a) => a.type === 'setSidebarcontentPanel');
@@ -41,14 +47,33 @@ const whiteboardPending = () => {
   const presentation = document.querySelector('[data-test=presentationContainer]');
   return !!presentation && !presentation.querySelector('.tl-canvas');
 };
-const settle = () => new Promise<void>((resolve) => {
+// A resized presentation refits its slide a few frames later: wait for it (up to 400ms), or the
+// new state is captured with the slide at its old scale and it jumps after the transition.
+const REFIT_WAIT_MS = 400;
+const presentationBox = () => {
+  const box = document.querySelector('[data-test=presentationContainer]')?.getBoundingClientRect();
+  return box ? `${Math.round(box.width)}x${Math.round(box.height)}` : '';
+};
+const settle = (boxBefore: string) => new Promise<void>((resolve) => {
   const started = Date.now();
   let ticks = 10;
+  // The layout can reach the presentation in more than one pass: the refit that counts is the
+  // one made at its current size.
+  let refittedAt = '';
+  const onRefit = () => { refittedAt = presentationBox(); };
+  globalThis.addEventListener(WHITEBOARD_FITTED_EVENT, onRefit);
+  const refitPending = () => {
+    const now = presentationBox();
+    return !!boxBefore && now !== boxBefore && now !== refittedAt
+      && Date.now() - started < REFIT_WAIT_MS;
+  };
   const tick = () => {
     ticks -= 1;
-    if (ticks > 0 || (whiteboardPending() && Date.now() - started < WHITEBOARD_WAIT_MS)) {
+    if (ticks > 0 || (whiteboardPending() && Date.now() - started < WHITEBOARD_WAIT_MS)
+      || refitPending()) {
       setTimeout(tick, 8);
     } else {
+      globalThis.removeEventListener(WHITEBOARD_FITTED_EVENT, onRefit);
       resolve();
     }
   };
@@ -71,14 +96,17 @@ const wrapLayoutDispatch = (
       running = false;
       return;
     }
-    viewTransition(kind, () => flushSync(() => actions.forEach(dispatch)), settle).finally(() => {
+    const boxBefore = presentationBox();
+    const done = kind === 'presentation-out' ? () => Promise.resolve() : () => settle(boxBefore);
+    viewTransition(kind, () => flushSync(() => actions.forEach(dispatch)), done).finally(() => {
       running = false;
       if (queue.length) run();
     });
   };
 
   return (action: Action) => {
-    const animate = DISCRETE.has(action.type) && isMotionEnabled() && isMotionReady()
+    if (action.type === 'setPresentationIsOpen') notePresentationToggle(action.value === true);
+    const animate = (DISCRETE.has(action.type) || minimizes(action)) && isMotionEnabled() && isMotionReady()
       && !!document.startViewTransition;
     // Anything else goes straight through, unless a transition is collecting or running:
     // then it waits its turn, so actions keep their order.
