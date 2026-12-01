@@ -39,6 +39,14 @@ trait PresentationHasInvalidMimeTypeErrorPubMsgHdlr {
       "fileExtension" -> msg.body.fileExtension
     )
 
+    // A document given to create or insertDocument has no row until its conversion starts, and one
+    // refused before then never gets there, so a plain UPDATE would record nothing and the presenter
+    // would never be told. Insert the row with its reason (a no-op when the client's upload path already
+    // created it from the upload token), then record the error on the row that exists.
+    PresPresentationDAO.insertRejectedUpload(
+      liveMeeting.props.meetingProp.intId, "", "", msg.body.presentationId, msg.body.presentationName,
+      msg.body.messageKey, errorDetails
+    )
     PresPresentationDAO.updateErrors(msg.body.presentationId, msg.body.messageKey, errorDetails)
     broadcastEvent(msg)
 

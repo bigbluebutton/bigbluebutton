@@ -229,7 +229,7 @@ jobs:
             echo "run=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if printf '%s\n' "$files" | grep -qE '^(bigbluebutton-tests/api-conformance/|bigbluebutton-web/|bbb-common-web/|bbb-common-message/|akka-bbb-apps/|bbb-graphql-server/|bbb-graphql-middleware/|bbb-graphql-actions/|bigbluebutton-config/|bigbluebutton-html5/private/config/settings\.yml$|bbb-libreoffice/(docker|assets)/|build/(setup|setup-inside-docker|package-names\.inc|opts-global|deb-helper|get_external_dependencies)\.sh$|build/packages-template/(bbb-web|bbb-apps-akka|bbb-graphql-server|bbb-graphql-middleware|bbb-graphql-actions|bbb-config)/|\.gitlab-ci\.yml$|\.github/workflows/automated-tests\.yml$)'; then
+          if printf '%s\n' "$files" | grep -qE '^(bigbluebutton-tests/api-conformance/|bigbluebutton-tests/presentation-conversion/(fixtures|profiles)/|bigbluebutton-tests/playwright/core/media/|bigbluebutton-web/|bbb-common-web/|bbb-common-message/|akka-bbb-apps/|bbb-graphql-server/|bbb-graphql-middleware/|bbb-graphql-actions/|bigbluebutton-config/|bigbluebutton-html5/private/config/settings\.yml$|bbb-libreoffice/(docker|assets)/|build/(setup|setup-inside-docker|package-names\.inc|opts-global|deb-helper|get_external_dependencies)\.sh$|build/packages-template/(bbb-web|bbb-apps-akka|bbb-graphql-server|bbb-graphql-middleware|bbb-graphql-actions|bbb-config)/|\.gitlab-ci\.yml$|\.github/workflows/automated-tests\.yml$)'; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
@@ -289,11 +289,13 @@ jobs:
           ls -l env/.state/debs
       - name: Check the package files Tier 1 mirrors
         run: env/tier1/check-copies.sh
+      # bbb-web with JaCoCo's agent, to measure what of it the suite reaches.
       - name: Bring up Tier 1
-        run: make -C env up
+        run: make -C env up COVERAGE=1
       # Every case Tier 1 can run but the slow ones: all but full-stack and
       # slow. A skipped case fails the run.
       - name: Run the suite
+        id: suite
         run: |
           vars=$(make -s -C env env)
           eval "$vars"
@@ -311,6 +313,28 @@ jobs:
           cd runner
           go run ./cmd/bbb-conform gap --results ../out/results.json --md ../out/gap.md --html ../out/gap.html
           cat ../out/gap.md >> "$GITHUB_STEP_SUMMARY"
+      # What of bbb-web the suite reached: JaCoCo's reports go in out/coverage
+      # with the other results, and the per-package table in the summary. A
+      # package below the baseline is a warning; a triage file that doesn't
+      # fit the report fails the step. Until a baseline is enforced, a failed
+      # measurement doesn't fail the job: the suite's result stands apart.
+      - name: Measure bbb-web's coverage
+        if: ${{ !cancelled() && steps.suite.outcome != 'skipped' }}
+        continue-on-error: true
+        run: |
+          make -C env coverage
+          cd runner
+          set -- --report ../out/coverage/jacoco.xml --triage ../coverage/triage.yaml \
+            --md ../out/coverage/summary.md --untriaged ../out/coverage/untriaged.txt
+          # Where bbb-web's Groovy sources are, to name its closures.
+          for d in grails-app/controllers grails-app/services grails-app/init src/main/groovy; do
+            set -- "$@" --sources "../../../bigbluebutton-web/$d"
+          done
+          if [ -f ../coverage/baseline.json ]; then
+            set -- "$@" --baseline ../coverage/baseline.json
+          fi
+          go run ./cmd/bbb-conform coverage "$@"
+          cat ../out/coverage/summary.md >> "$GITHUB_STEP_SUMMARY"
       - name: Collect the services' logs
         if: failure()
         run: |
@@ -525,6 +549,12 @@ jobs:
           npm ci
           npx playwright install-deps
           npx playwright install
+      - name: Serve a stub plugin manifest for the plugin content tests
+        run: |
+          SDK_VERSION=$(grep -oP '^html5PluginSdkVersion=\K.*' bigbluebutton-web/grails-app/conf/bigbluebutton.properties)
+          sudo mkdir -p /var/www/bigbluebutton-default/assets/plugins
+          echo "{\"name\":\"E2eStubPlugin\",\"javascriptEntrypointUrl\":\"E2eStubPlugin.js\",\"requiredSdkVersion\":\"$SDK_VERSION\"}" \
+            | sudo tee /var/www/bigbluebutton-default/assets/plugins/E2eStubPlugin.json > /dev/null
       - name: Run tests
         working-directory: ./bigbluebutton-tests/playwright
         timeout-minutes: 40
@@ -533,6 +563,7 @@ jobs:
           ACTIONS_RUNNER_DEBUG: true
           BBB_URL: https://bbb-ci.test/bigbluebutton/
           BBB_SECRET: bbbci
+          PLUGIN_STUB_MANIFEST_URL: https://bbb-ci.test/plugins/E2eStubPlugin.json
         run: npm run test-chromium-ci -- --shard=${{ env.shard }}
       - name: Run Firefox tests
         working-directory: ./bigbluebutton-tests/playwright

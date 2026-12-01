@@ -874,6 +874,15 @@ object VoiceApp extends SystemConfiguration {
       }
   }
 
+  def withdrawUnmuteRequest(
+    liveMeeting: LiveMeeting,
+    userId:      String,
+  ): Unit = {
+    Users2x.findWithIntId(liveMeeting.users2x, userId)
+      .filter(_.requestedUnmuteByMod)
+      .foreach(_ => Users2x.resetUserUnmuteRequested(liveMeeting.users2x, userId))
+  }
+
   def muteUserInVoiceConf(
     liveMeeting:  LiveMeeting,
     outGW:        OutMsgRouter,
@@ -887,6 +896,8 @@ object VoiceApp extends SystemConfiguration {
         userId
       )
       } yield {
+        if (muted && recordMuteRequest) withdrawUnmuteRequest(liveMeeting, u.intId)
+
         // LiveKit keeps the voice session when audio is left. Its restore
         // request can arrive before undeafening, so retain that unmute until
         // it can be applied. A newer mute cancels the pending unmute.
@@ -1011,9 +1022,10 @@ object VoiceApp extends SystemConfiguration {
         outGW
       )
 
-      if (deafened && !du.muted) {
-        muteUserInVoiceConf(liveMeeting, outGW, du.intId, true)
-      } else if (!deafened && du.unmuteOnUndeafen) {
+      if (deafened) {
+        if (du.muted) withdrawUnmuteRequest(liveMeeting, du.intId)
+        else muteUserInVoiceConf(liveMeeting, outGW, du.intId, true)
+      } else if (du.unmuteOnUndeafen) {
         // Recheck the microphone lock in case it changed while audio was left.
         val micLocked = Users2x.findWithIntId(liveMeeting.users2x, du.intId)
           .exists(user => LockSettingsUtil.isMicrophoneSharingLocked(user, liveMeeting))

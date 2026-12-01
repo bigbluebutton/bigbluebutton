@@ -42,7 +42,7 @@ const minAttempt = 250 * time.Millisecond
 
 // Implemented lists the step types this runner can execute.
 var Implemented = map[spec.StepKind]bool{spec.KindCall: true, spec.KindWait: true, spec.KindPresence: true, spec.KindGraphQL: true,
-	spec.KindBus: true, spec.KindFS: true, spec.KindRedis: true, spec.KindSink: true, spec.KindRestore: true}
+	spec.KindBus: true, spec.KindFS: true, spec.KindRedis: true, spec.KindSink: true, spec.KindRestore: true, spec.KindCheck: true}
 
 // Runner runs cases against one target.
 type Runner struct {
@@ -71,6 +71,9 @@ type Runner struct {
 	// PingEvery is how often a presence user's connection pings;
 	// presence.DefaultPingEvery when zero.
 	PingEvery time.Duration
+	// Now is the clock the now() template function reads; time.Now when
+	// nil. Tests fix it.
+	Now func() time.Time
 	// Tap is the target's tap, for bus, fs and redis steps; nil without one.
 	Tap *tap.Client
 	// Sink is the target's sink, for sink steps; nil without one.
@@ -272,6 +275,8 @@ func (r *Runner) lookupTarget(name string) (string, bool) {
 		return t.SinkURL, t.SinkURL != ""
 	case "sinkHttpUrl":
 		return t.SinkHTTPURL, t.SinkHTTPURL != ""
+	case "sinkLocalUrl":
+		return t.SinkLocalURL, t.SinkLocalURL != ""
 	case "fixtureUrl":
 		return t.FixtureURL, t.FixtureURL != ""
 	}
@@ -530,6 +535,7 @@ func (r *Runner) RunCase(ctx context.Context, c *spec.Case, uid string) *report.
 		Checksum: func(alg, call, query string) (string, error) {
 			return signer.Checksum(alg, call, query, r.Target.Salt)
 		},
+		Now: r.Now,
 	}
 	start := time.Now()
 	for i, s := range c.Steps {
@@ -627,12 +633,38 @@ func (x *exec) step(ctx context.Context, phase string, i int, s spec.Step) repor
 		x.sink(ctx, phase, i, s, &sr)
 	case spec.KindRestore:
 		x.restore(ctx, s, &sr)
+	case spec.KindCheck:
+		x.check(s, &sr)
 	default:
 		sr.Status, sr.Message = report.Skip, "unimplemented: "+string(s.Kind)
 	}
 	sr.Message = x.redact(sr.Message)
 	sr.DurationMS = time.Since(start).Milliseconds()
 	return sr
+}
+
+// check compares values the case already has, such as earlier captures,
+// without sending anything.
+func (x *exec) check(s spec.Step, sr *report.StepResult) {
+	var results []assert.Result
+	for _, item := range s.Check {
+		v, err := x.expand(item.Value)
+		if err != nil {
+			sr.Status, sr.Message = report.Error, err.Error()
+			return
+		}
+		r, err := assert.Match(item.Value, item.M, []string{v}, x.expand)
+		if err != nil {
+			sr.Status, sr.Message = report.Error, err.Error()
+			return
+		}
+		results = append(results, r)
+	}
+	sr.Assertions = x.redactResults(results)
+	sr.Status = report.Pass
+	if !assert.Passed(results) {
+		sr.Status, sr.Message = report.Fail, assert.FirstFailure(results)
+	}
 }
 
 func (x *exec) call(ctx context.Context, phase string, index int, s spec.Step, sr *report.StepResult) {
@@ -662,7 +694,8 @@ func (x *exec) call(ctx context.Context, phase string, index int, s spec.Step, s
 			if rem := time.Until(deadline); rem < t {
 				t = max(rem, minAttempt)
 			}
-			obs, err := x.session.Do(ctx, p, cs.Client, cs.FollowRedirects, t)
+			obs, forwarded, err := x.session.Do(ctx, p, cs.Client, cs.FollowRedirects, t)
+			reportForwarded(sr, forwarded)
 			lastErr = err
 			if err == nil {
 				o = obs
@@ -671,6 +704,9 @@ func (x *exec) call(ctx context.Context, phase string, index int, s spec.Step, s
 					sr.Status, sr.Message = report.Error, aerr.Error()
 					return
 				}
+				// An answer cut short never meets until: like a failed
+				// connection, it is no answer to wait on, so the loop goes on.
+				until = append(until, truncated(obs)...)
 				if assert.Passed(until) {
 					break
 				}
@@ -708,7 +744,9 @@ func (x *exec) call(ctx context.Context, phase string, index int, s spec.Step, s
 			}
 		}
 	} else {
-		o, err = x.session.Do(ctx, p, cs.Client, cs.FollowRedirects, timeout)
+		var forwarded []string
+		o, forwarded, err = x.session.Do(ctx, p, cs.Client, cs.FollowRedirects, timeout)
+		reportForwarded(sr, forwarded)
 		if err != nil {
 			sr.Status, sr.Message = report.Error, err.Error()
 			return
@@ -720,6 +758,7 @@ func (x *exec) call(ctx context.Context, phase string, index int, s spec.Step, s
 		sr.Status, sr.Message = report.Error, err.Error()
 		return
 	}
+	pre = append(pre, truncated(o)...)
 	results, err := assert.Check(s.Expect, o, eval)
 	if err != nil {
 		sr.Status, sr.Message = report.Error, err.Error()
@@ -735,6 +774,19 @@ func (x *exec) call(ctx context.Context, phase string, index int, s spec.Step, s
 		}
 	}
 	x.captures(s, o, sr)
+}
+
+// truncated fails a step whose response ended before its body did: the
+// server's answer is broken, whatever the step expects of it.
+func truncated(o *observe.Observation) []assert.Result {
+	if !o.Truncated {
+		return nil
+	}
+	want := "a complete body"
+	if n := o.Header.Get("Content-Length"); n != "" {
+		want = "the " + n + " bytes Content-Length announced"
+	}
+	return []assert.Result{{What: "body", Expected: want, Actual: fmt.Sprintf("%d bytes, then the connection closed", len(o.Body))}}
 }
 
 func (x *exec) observe(phase string, index int, s spec.Step, p *client.Prepared, o *observe.Observation) ([]assert.Result, error) {
@@ -782,16 +834,32 @@ const (
 	maxResponseBody = 16 << 10
 )
 
+// reportForwarded names in the step's report the cookies a subrequest
+// forwarded from its client's jar, without their values.
+func reportForwarded(sr *report.StepResult, names []string) {
+	if len(names) == 0 {
+		return
+	}
+	parts := make([]string, len(names))
+	for i, n := range names {
+		parts[i] = n + "=<forwarded>"
+	}
+	if sr.Request.Headers == nil {
+		sr.Request.Headers = map[string]string{}
+	}
+	sr.Request.Headers["Cookie"] = strings.Join(parts, "; ")
+}
+
 func (x *exec) requestInfo(p *client.Prepared) *report.Request {
 	rq := &report.Request{Method: p.Method, URL: x.redact(p.URL), Headers: x.headerMap(p.Header), Chunked: p.Chunked}
 	if p.HasBody {
-		rq.Body = x.redact(clip(string(p.Body), maxRequestBody))
+		rq.Body = x.redact(clip(p.Body, maxRequestBody))
 	}
 	return rq
 }
 
 func (x *exec) responseInfo(o *observe.Observation) *report.Response {
-	return &report.Response{Status: o.Status, Format: o.Format(), Headers: x.headerMap(o.Header), Body: x.redact(clip(string(o.Body), maxResponseBody))}
+	return &report.Response{Status: o.Status, Format: o.Format(), Headers: x.headerMap(o.Header), Body: x.redact(clip(o.Body, maxResponseBody))}
 }
 
 func (x *exec) headerMap(h http.Header) map[string]string {
@@ -817,13 +885,14 @@ func (x *exec) redactResults(rs []assert.Result) []assert.Result {
 	return out
 }
 
-// clip shortens s to at most n bytes, at a character boundary.
-func clip(s string, n int) string {
+// clip shortens s to at most n bytes, at a character boundary. It takes a
+// body as bytes too, so that only what is kept is copied into a string.
+func clip[T string | []byte](s T, n int) string {
 	if len(s) <= n {
-		return s
+		return string(s)
 	}
 	for n > 0 && !utf8.RuneStart(s[n]) {
 		n--
 	}
-	return s[:n] + fmt.Sprintf("… (%d bytes more)", len(s)-n)
+	return string(s[:n]) + fmt.Sprintf("… (%d bytes more)", len(s)-n)
 }

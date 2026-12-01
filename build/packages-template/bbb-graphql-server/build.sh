@@ -26,10 +26,10 @@ done
 # Hasura GraphQL Engine and published as a per-distro release asset. The
 # expected sha256 for each distro is pinned here; copy it from the SHA256SUMS
 # asset of the release when bumping.
-HASURA_BBB_TAG=v2.50.7-bbb.2
+HASURA_BBB_TAG=v2.50.7-bbb.3
 declare -A HASURA_SHA256=(
-  [jammy]=0c2842baec1f9a4c5f537d28bb9ff3998753dbbc71a34d93afd846aa87c9d2f2
-  [noble]=42ed86ae87fe4a054eccb83a7eb22468e7579fe81dd0ab48df13ceff8b966ead
+  [jammy]=c1ffdc08fd496ac1fa09df0b89284bc49bce4f61680c1bdde09cd9938d9c7c71
+  [noble]=ec707ce4471349cbc9e772a20238f164ad870bf63ce76a8f4897a95a41a23dd4
 )
 
 HASURA_URL="https://github.com/bigbluebutton/hasura-graphql-engine/releases/download/${HASURA_BBB_TAG}/hasura-graphql-engine-${DISTRO}-amd64"
