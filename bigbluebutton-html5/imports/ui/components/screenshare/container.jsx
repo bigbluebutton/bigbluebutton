@@ -238,10 +238,22 @@ const ScreenshareContainer = (props) => {
       isBot={isBot}
       broadcastContentType={broadcastContentType}
       hasAudio={hasAudio}
-      isGloballyBroadcasting={screenIsGloballyBroadcasting || cameraAsContentIsGloballyBroadcasting}
+      // Base passed the hook's result object here, so this was always truthy. Keep that;
+      // passing the real flag changes the presenter's UI and is a separate change.
+      isGloballyBroadcasting
       streamId={streamId}
     />
   );
+};
+
+ScreenshareActiveContainer.propTypes = {
+  shouldShowScreenshare: PropTypes.bool,
+  isPresenter: PropTypes.bool,
+  isBot: PropTypes.bool,
+  broadcastContentType: PropTypes.string,
+  hasAudio: PropTypes.bool,
+  isGloballyBroadcasting: PropTypes.bool,
+  streamId: PropTypes.string,
 };
 
 ScreenshareContainer.propTypes = {

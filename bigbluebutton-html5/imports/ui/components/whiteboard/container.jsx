@@ -667,6 +667,16 @@ WhiteboardContainer.propTypes = {
   }).isRequired,
   zoomChanger: PropTypes.func.isRequired,
   fitToWidth: PropTypes.bool.isRequired,
+  whiteboardId: PropTypes.string,
+  zoomValue: PropTypes.number,
+  presentationWidth: PropTypes.number,
+  presentationHeight: PropTypes.number,
+  presentationAreaWidth: PropTypes.number,
+  presentationAreaHeight: PropTypes.number,
+  setTldrawIsMounting: PropTypes.func,
+  setTldrawAPI: PropTypes.func,
+  isToolbarVisible: PropTypes.bool,
+  darkTheme: PropTypes.bool,
 };
 
 export default memo(WhiteboardContainer);

@@ -1,5 +1,4 @@
 import React, { useEffect } from 'react';
-import { throttle } from 'radash';
 
 const hasBackgroundImageUrl = (el) => {
   const style = window.getComputedStyle(el);
@@ -88,13 +87,7 @@ const isSecondaryTouchPointer = (event) => !event.isPrimary && event.pointerType
 const useMouseEvents = ({
   whiteboardRef, tlEditorRef, isWheelZoomRef, isTouchZoomRef, initialZoomRef, isPresenterRef,
 }, options) => {
-  const {
-    hasWBAccess,
-    isPresenter,
-    whiteboardToolbarAutoHide,
-    animations,
-    toggleToolsAnimations,
-  } = options;
+  const { whiteboardToolbarAutoHide } = options;
 
   const optionsRef = React.useRef(options);
   optionsRef.current = options;
@@ -108,23 +101,26 @@ const useMouseEvents = ({
   const touchZoomResetTimeoutRef = React.useRef();
   const cursorResetTimeoutRef = React.useRef();
 
+  // Runs only when the auto-hide setting changes; access, presenter and animations
+  // are read from refs so a change in them does not fade the toolbar.
   React.useEffect(() => {
+    const { animations, hasWBAccess, toggleToolsAnimations } = optionsRef.current;
     if (whiteboardToolbarAutoHide) {
       toggleToolsAnimations(
         'fade-in',
         'fade-out',
         animations ? '3s' : '0s',
-        hasWBAccess || isPresenter,
+        hasWBAccess || isPresenterRef.current,
       );
     } else {
       toggleToolsAnimations(
         'fade-out',
         'fade-in',
         animations ? '.3s' : '0s',
-        hasWBAccess || isPresenter,
+        hasWBAccess || isPresenterRef.current,
       );
     }
-  }, [whiteboardToolbarAutoHide, animations, hasWBAccess, isPresenter, toggleToolsAnimations]);
+  }, [whiteboardToolbarAutoHide]);
 
   React.useEffect(() => {
     const setIsTouchZoom = (value) => {
@@ -259,9 +255,15 @@ const useMouseEvents = ({
       }, 150);
     };
 
-    const handleMouseWheel = throttle({ interval: 175 }, (event) => {
+    // At most one step per frame: the base rebuilt its 175 ms throttle on every
+    // camera-driven render, so about one wheel event per render got through; a stable
+    // 175 ms throttle would drop most of them, and no limit over-zooms on trackpads.
+    let wheelFrame = null;
+    const handleMouseWheel = (event) => {
       event.preventDefault();
       event.stopPropagation();
+      if (wheelFrame !== null) return;
+      wheelFrame = requestAnimationFrame(() => { wheelFrame = null; });
       const {
         currentPresentationPage,
         zoomChanger,
@@ -339,7 +341,7 @@ const useMouseEvents = ({
       }
 
       setWheelZoomTimeout();
-    });
+    };
 
     // tldraw (use-gesture) starts its own pinch on the second pointerdown it sees, so no
     // second touch pointer may reach it: the presenter's pinch is handled in handleTouchMove.
@@ -534,6 +536,7 @@ const useMouseEvents = ({
     }
 
     return () => {
+      if (wheelFrame !== null) cancelAnimationFrame(wheelFrame);
       clearTimeout(timeoutIdRef.current);
       clearTimeout(mouseLeaveTimeoutRef.current);
       clearTimeout(touchZoomResetTimeoutRef.current);

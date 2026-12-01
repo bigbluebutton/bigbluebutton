@@ -2596,7 +2596,11 @@ const WhiteboardComponent = (props) => {
 
   React.useEffect(() => {
     setTldrawIsMounting(true);
+    // The base cleared the cache on every render, so tldraw's user prefs never outlived
+    // the session. A reload does not unmount, so also clear it when the page goes away.
+    window.addEventListener('pagehide', clearTldrawCache);
     return () => {
+      window.removeEventListener('pagehide', clearTldrawCache);
       isMountedRef.current = false;
       clearTldrawCache();
       localStorage.removeItem('initialViewBoxWidth');
@@ -2744,11 +2748,7 @@ const WhiteboardComponent = (props) => {
 
 WhiteboardComponent.displayName = 'Whiteboard';
 
-const Whiteboard = React.memo(WhiteboardComponent);
-
-export default Whiteboard;
-
-Whiteboard.propTypes = {
+WhiteboardComponent.propTypes = {
   isPresenter: PropTypes.bool,
   isPhone: PropTypes.bool,
   removeShapes: PropTypes.func.isRequired,
@@ -2800,3 +2800,7 @@ Whiteboard.propTypes = {
   isInfiniteWhiteboard: PropTypes.bool,
   whiteboardWriters: PropTypes.arrayOf(PropTypes.shape).isRequired,
 };
+
+const Whiteboard = React.memo(WhiteboardComponent);
+
+export default Whiteboard;
