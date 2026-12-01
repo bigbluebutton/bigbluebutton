@@ -6,6 +6,7 @@
 # service. The list of files is COMPOSE_FILE in .env, so `docker compose` alone runs the same
 # stack; docker-compose.override.yml is yours and always read last.
 set -euo pipefail
+FROM=$PWD # relative paths in arguments are meant from here
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
 DEFAULT_DOMAIN=bbb.localhost
@@ -65,6 +66,10 @@ Usage: ./bbb-dev <command> [component] [args...]
 Server:
   setup [domain]          once: .env, a local CA and certificate, the truststore for bbb-web
                           (domain: BBB_DOMAIN in .env, else $DEFAULT_DOMAIN)
+  setup --cert <dir> [domain]
+                          the same with your own certificate, fullchain.pem and privkey.pem
+                          in <dir>; a later setup keeps it (remove $CERTS/own to
+                          get a generated one again)
   up -d, down, pull, ...  any other command is passed to docker compose with its arguments
   status                  the domain, what runs from your checkout, docker compose ps
 
@@ -580,14 +585,37 @@ setup_cert() {
   chmod 600 "$CERTS/privkey.pem"
 }
 
-# bbb-web loads the default slides from https://$DOMAIN, so it has to trust the CA
+# Your certificate $1 and key $2 have to belong together, be valid now and cover $DOMAIN
+check_cert() {
+  local pub
+  [[ -r $1 && -r $2 ]] || fail "Cannot read $1 and $2."
+  pub=$(openssl x509 -in "$1" -noout -pubkey) || fail "$1 is not a certificate."
+  [[ $pub == "$(openssl pkey -in "$2" -passin pass: -pubout)" ]] ||
+    fail "The key $2 does not match $1, or it has a passphrase."
+  openssl x509 -in "$1" -noout -checkend 0 >/dev/null || fail "$1 has expired."
+  # shortcut: LibreSSL, the openssl of macOS, has no -checkhost, so the name goes unchecked there
+  [[ $(openssl x509 -in "$1" -noout -checkhost "$DOMAIN" 2>/dev/null) != *"does NOT match"* ]] ||
+    fail "$1 is not for $DOMAIN."
+}
+
+# Copies your certificate from directory $1 and marks it, so that a later setup keeps it
+use_cert() {
+  mkdir -p "$CERTS"
+  [[ $1/fullchain.pem -ef $CERTS/fullchain.pem ]] || cp "$1/fullchain.pem" "$CERTS/fullchain.pem"
+  [[ $1/privkey.pem -ef $CERTS/privkey.pem ]] || (umask 077 && cp "$1/privkey.pem" "$CERTS/privkey.pem")
+  chmod 600 "$CERTS/privkey.pem"
+  touch "$CERTS/own"
+}
+
+# bbb-web loads the default slides from https://$DOMAIN, so it has to trust the file $1: the
+# local CA, or else your certificate (keytool takes the first one of fullchain.pem)
 # ($DEV/base.yml mounts this truststore). Only docker-compose.yml is read here: base.yml would
 # make Docker create data/certs/cacerts as a directory while the file is not there yet.
 # It runs as root, so that it can replace a cacerts left by an earlier run and write to data/certs
 # with rootless Docker or Podman too. The file then gets the owner of data/certs, which this script
 # created as the caller (rootless, the container's root is already the caller).
 setup_truststore() {
-  docker compose -f docker-compose.yml run --rm --no-deps --user 0 -v "$PWD/$CERTS:/certs" -v "$PWD/$CA/rootCA.pem:/ca.pem:ro" \
+  docker compose -f docker-compose.yml run --rm --no-deps --user 0 -v "$PWD/$CERTS:/certs" -v "$PWD/$1:/ca.pem:ro" \
     --entrypoint sh web -c \
     'cp "$JAVA_HOME/lib/security/cacerts" /certs/cacerts &&
      keytool -importcert -noprompt -alias local-ca -file /ca.pem -keystore /certs/cacerts -storepass changeit &&
@@ -595,23 +623,50 @@ setup_truststore() {
 }
 
 cmd_setup() {
-  case ${1:-} in
-    -h | --help)
-      echo "Usage: ./bbb-dev setup [domain]"
-      return
-      ;;
-    -*) fail "Unknown option: $1" ;;
-  esac
-  (($# <= 1)) || fail "Usage: ./bbb-dev setup [domain]"
+  local cert='' domain='' usage='Usage: ./bbb-dev setup [--cert <dir>] [domain]'
+  while (($#)); do
+    case $1 in
+      -h | --help)
+        echo "$usage"
+        return
+        ;;
+      --cert)
+        [[ -n ${2:-} ]] || fail "$usage"
+        cert=$2
+        shift
+        ;;
+      -*) fail "Unknown option: $1" ;;
+      *)
+        [[ -z $domain ]] || fail "$usage"
+        domain=$1
+        ;;
+    esac
+    shift
+  done
+  [[ -z $cert || $cert == /* ]] || cert=$FROM/$cert
   local tool
   for tool in docker openssl; do
     command -v "$tool" >/dev/null || fail "$tool is not installed."
   done
-  setup_domain "$@"
+  setup_domain "$domain"
+  # checked before anything is written
+  [[ -n $cert || ! -e $CERTS/own ]] || cert=$PWD/$CERTS
+  [[ -z $cert ]] || check_cert "$cert/fullchain.pem" "$cert/privkey.pem"
   setup_env
-  setup_ca
-  setup_cert
-  setup_truststore
+  local trust note
+  if [[ -n $cert ]]; then
+    use_cert "$cert"
+    trust=$CERTS/fullchain.pem
+    note="Using your certificate. $DOMAIN has to resolve to this machine. After replacing it, run
+setup --cert again and restart certbot and web."
+  else
+    setup_ca
+    setup_cert
+    trust=$CA/rootCA.pem
+    note="Trust the presented certificate or import $CA/rootCA.pem in your
+browser or system."
+  fi
+  setup_truststore "$trust"
   # COMPOSE_FILE lists the override, so it has to exist
   [[ -e $OVERRIDE ]] || cat > "$OVERRIDE" <<'YAML'
 # Your own settings for docker compose, read after the files of ./bbb-dev enable. bbb-dev does not
@@ -621,8 +676,8 @@ YAML
   # shellcheck disable=SC2046
   set_env COMPOSE_FILE "$(compose_file $(enabled))"
   cat <<EOF
-Set up https://$DOMAIN. Trust the presented certificate or import $CA/rootCA.pem in your
-browser or system, then run:
+Set up https://$DOMAIN. $note
+Then run:
 
   ./bbb-dev up -d
 
