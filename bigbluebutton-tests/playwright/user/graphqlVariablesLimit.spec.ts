@@ -36,8 +36,8 @@ type Shape = Record<string, unknown>;
 
 // Draw strokes shaped like the ones the whiteboard sends again when it reconnects, about 107 KB in all.
 function annotationBatch(pageId: string, pageNum: number, userId: string, run: string) {
-  const points = Array.from({ length: 210 }, (_, i) => ({ x: 10 + i, y: 20 + (i % 40), z: 0.5 }));
-  return Array.from({ length: 19 }, (_, i) => {
+  const points = Array.from({ length: 200 }, (_, i) => ({ x: 10 + i, y: 20 + (i % 40), z: 0.5 }));
+  return Array.from({ length: 20 }, (_, i) => {
     const id = `shape:variables-${run}-${i}`;
     const annotationInfo: Shape = {
       id,
@@ -77,15 +77,15 @@ test.describe('GraphQL variables limit', { tag: '@ci' }, () => {
     await users.initModPage(page, { testInfo });
     const { modPage } = users;
 
-    for (const length of [31932, 19042]) {
+    for (const length of [32000, 20000]) {
       const { data, errors } = await graphql(modPage, USERS, searchVariablesOfLength(length));
       expect(errorMessages(errors), `a ${length}-byte subscription should be refused`).toMatch(VARIABLES_LIMIT_ERROR);
       expect(data, `a ${length}-byte subscription should return no rows`).toBeUndefined();
     }
 
-    const { data, errors } = await graphql(modPage, USERS_QUERY, searchVariablesOfLength(19042));
-    expect(errorMessages(errors), 'a 19042-byte query should be refused').toMatch(VARIABLES_LIMIT_ERROR);
-    expect(data, 'a 19042-byte query should return no rows').toBeUndefined();
+    const { data, errors } = await graphql(modPage, USERS_QUERY, searchVariablesOfLength(20000));
+    expect(errorMessages(errors), 'a 20000-byte query should be refused').toMatch(VARIABLES_LIMIT_ERROR);
+    expect(data, 'a 20000-byte query should return no rows').toBeUndefined();
   });
 
   test('answers a subscription with variables under the limit', async ({ browser, context, page }, testInfo) => {
@@ -93,9 +93,9 @@ test.describe('GraphQL variables limit', { tag: '@ci' }, () => {
     await users.initModPage(page, { testInfo });
     const { modPage } = users;
 
-    const { data, errors } = await graphql(modPage, USERS, searchVariablesOfLength(9998));
-    expect(errors, 'a 9998-byte subscription should not be refused').toBeUndefined();
-    expect(data?.user, 'a 9998-byte subscription should be answered').toEqual([]);
+    const { data, errors } = await graphql(modPage, USERS, searchVariablesOfLength(9990));
+    expect(errors, 'a 9990-byte subscription should not be refused').toBeUndefined();
+    expect(data?.user, 'a 9990-byte subscription should be answered').toEqual([]);
 
     const rows = await readRows<{ name: string }>(modPage, 'subscription { user { name } }', 'user');
     expect(
@@ -146,6 +146,6 @@ test.describe('GraphQL variables limit', { tag: '@ci' }, () => {
           ).length,
         { message: 'every annotation of the batch should be stored', timeout: ELEMENT_WAIT_LONGER_TIME },
       )
-      .toBe(19);
+      .toBe(20);
   });
 });

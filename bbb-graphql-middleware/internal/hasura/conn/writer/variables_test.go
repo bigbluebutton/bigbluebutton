@@ -23,14 +23,14 @@ func variablesWithEncodedLength(t *testing.T, length int) map[string]interface{}
 // reconnects: a batch of annotations, about 107 KB once encoded.
 func annotationBatchVariables(t *testing.T) map[string]interface{} {
 	t.Helper()
-	annotations := make([]map[string]interface{}, 19)
+	annotations := make([]map[string]interface{}, 20)
 	for index := range annotations {
 		annotations[index] = map[string]interface{}{
 			"id":     "shape:annotation-" + strings.Repeat("0", 3) + string(rune('a'+index)),
 			"pageId": "page-1",
 			"annotationInfo": map[string]interface{}{
 				"type":  "draw",
-				"props": map[string]interface{}{"segments": strings.Repeat("{\"x\":120.5,\"y\":340.25,\"z\":0.5},", 146)},
+				"props": map[string]interface{}{"segments": strings.Repeat("{\"x\":120.5,\"y\":340.25,\"z\":0.5},", 137)},
 			},
 		}
 	}
@@ -54,13 +54,13 @@ func TestValidateQueryVariablesLength(t *testing.T) {
 		length    int
 		wantError bool
 	}{
-		{name: "under the limit", maxLength: 10000, length: 9998},
+		{name: "under the limit", maxLength: 10000, length: 9990},
 		{name: "at the limit", maxLength: 10000, length: 10000},
 		{name: "one byte over the limit", maxLength: 10000, length: 10001, wantError: true},
-		{name: "about twice the limit", maxLength: 10000, length: 19042, wantError: true},
-		{name: "far over the limit", maxLength: 10000, length: 114042, wantError: true},
-		{name: "disabled with zero", maxLength: 0, length: 114042},
-		{name: "disabled with a negative value", maxLength: -1, length: 114042},
+		{name: "about twice the limit", maxLength: 10000, length: 20000, wantError: true},
+		{name: "far over the limit", maxLength: 10000, length: 110000, wantError: true},
+		{name: "disabled with zero", maxLength: 0, length: 110000},
+		{name: "disabled with a negative value", maxLength: -1, length: 110000},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			length, err := validateQueryVariablesLength(variablesWithEncodedLength(t, test.length), test.maxLength)
@@ -148,9 +148,9 @@ func TestTheWriterRefusesOperationsWithVariablesOverTheLimit(t *testing.T) {
 		query     string
 		variables map[string]interface{}
 	}{
-		{"subscription", "subscription Users($where: user_bool_exp) { user(where: $where) { userId } }", variablesWithEncodedLength(t, 31932)},
-		{"query", "query Users($where: user_bool_exp) { user(where: $where) { userId } }", variablesWithEncodedLength(t, 19042)},
-		{"subscription far over the limit", "subscription Users($where: user_bool_exp) { user(where: $where) { userId } }", variablesWithEncodedLength(t, 114042)},
+		{"subscription", "subscription Users($where: user_bool_exp) { user(where: $where) { userId } }", variablesWithEncodedLength(t, 32000)},
+		{"query", "query Users($where: user_bool_exp) { user(where: $where) { userId } }", variablesWithEncodedLength(t, 20000)},
+		{"subscription far over the limit", "subscription Users($where: user_bool_exp) { user(where: $where) { userId } }", variablesWithEncodedLength(t, 110000)},
 	}
 	for _, test := range refused {
 		t.Run("refuses "+test.name, func(t *testing.T) {
@@ -169,7 +169,7 @@ func TestTheWriterRefusesOperationsWithVariablesOverTheLimit(t *testing.T) {
 		query     string
 		variables map[string]interface{}
 	}{
-		{"subscription under the limit", "subscription Users($where: user_bool_exp) { user(where: $where) { userId } }", variablesWithEncodedLength(t, 9998)},
+		{"subscription under the limit", "subscription Users($where: user_bool_exp) { user(where: $where) { userId } }", variablesWithEncodedLength(t, 9990)},
 		{"annotation batch mutation", annotationSubmit, annotationBatchVariables(t)},
 	}
 	for _, test := range accepted {
@@ -186,7 +186,7 @@ func TestTheWriterRefusesOperationsWithVariablesOverTheLimit(t *testing.T) {
 func TestTheWriterChecksTheSelectedOperation(t *testing.T) {
 	document := `mutation SaveData($payload: String!) { saveData(payload: $payload) }
 		subscription WatchData($payload: String!) { user { userId } }`
-	variables := variablesWithEncodedLength(t, 31932)
+	variables := variablesWithEncodedLength(t, 32000)
 
 	t.Run("selected subscription is refused", func(t *testing.T) {
 		w := startTestWriter(t)
