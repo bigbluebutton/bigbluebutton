@@ -396,7 +396,6 @@ const PushLayoutEngine = (props) => {
       && presentationIsOpen !== meetingPresentationIsOpen;
 
     if (pushLayoutMeeting !== undefined
-      && prev.pushLayout !== undefined
       && pushLayout !== prev.pushLayout
       && pushLayout !== pushLayoutMeeting) {
       if (isModerator) {

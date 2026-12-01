@@ -238,7 +238,7 @@ const resolveMeetingLayoutType = (rawLayoutType) => {
   if (!rawLayoutType) return undefined;
   return Object.prototype.hasOwnProperty.call(LAYOUT_TYPE, rawLayoutType)
     ? LAYOUT_TYPE[rawLayoutType]
-    : LAYOUT_TYPE.UNIFIED_LAYOUT;
+    : undefined;
 };
 
 export {
