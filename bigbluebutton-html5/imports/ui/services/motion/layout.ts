@@ -118,7 +118,14 @@ const wrapLayoutDispatch = (
     const done = kind === 'presentation-out' ? () => Promise.resolve() : () => settle(boxBefore);
     const unname = kind === 'presentation-out' ? () => {} : nameTiles();
     unapplied = true;
-    viewTransition(kind, () => flushSync(apply), done)
+    let transition: Promise<void>;
+    try {
+      transition = viewTransition(kind, () => flushSync(apply), done);
+    } catch (error) {
+      // A synchronous throw must still reach the finally below, or the queue stays stuck.
+      transition = Promise.reject(error);
+    }
+    transition
       .catch((error) => {
         logger.warn({ logCode: 'layout_view_transition_failed' }, `Layout transition failed: ${error}`);
       })
