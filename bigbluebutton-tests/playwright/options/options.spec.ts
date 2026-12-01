@@ -1,5 +1,6 @@
 import { initializePages, linkIssue } from '../core/helpers';
 import { test } from '../core/setup/fixtures';
+import { JOIN_PARAMETERS } from '../parameters/userdataParameters';
 import { Options } from './options';
 
 // Shown as "Join by URL" in the session details; the client never opens it.
@@ -38,8 +39,8 @@ test.describe.parallel('Options', { tag: '@ci' }, () => {
     await options.autoHideWhiteboardToolbar();
   });
 
-  test('Options dropdown keyboard navigation', async () => {
-    await options.keyboardNavigationOptionsDropdown();
+  test('Single option replaces the options dropdown', async () => {
+    await options.singleOptionBecomesDirectButton();
   });
 
   test('Unsaved settings changes', async () => {
@@ -85,7 +86,8 @@ test.describe.parallel('Session details', { tag: '@ci' }, () => {
 });
 
 // Client-settings override checks for public.app.shortcuts; like the other override-driven checks
-// they run nightly rather than in the gate.
+// they run nightly rather than in the gate. The direct leave button is off so that the options menu
+// has several entries and keeps its trigger, which carries the openOptions access key.
 test.describe.parallel('Keyboard shortcuts settings', { tag: '@nightly' }, () => {
   test('Remapped access keys apply to the buttons and to the shortcuts tab', async ({
     browser,
@@ -95,6 +97,7 @@ test.describe.parallel('Keyboard shortcuts settings', { tag: '@nightly' }, () =>
     const options = new Options(browser, context);
     await options.initModPage(page, {
       testInfo,
+      joinParameter: JOIN_PARAMETERS.directLeaveButtonOff,
       clientSettingsOverrides: {
         public: { app: { shortcuts: { openOptions: { accesskey: 'Q' }, toggleUserList: { accesskey: 'W' } } } },
       },
@@ -106,8 +109,20 @@ test.describe.parallel('Keyboard shortcuts settings', { tag: '@nightly' }, () =>
     const options = new Options(browser, context);
     await options.initModPage(page, {
       testInfo,
+      joinParameter: JOIN_PARAMETERS.directLeaveButtonOff,
       clientSettingsOverrides: { public: { app: { shortcuts: { openOptions: { descId: 'renamed' } } } } },
     });
     await options.shortcutsUnaffectedByStaleDescId();
+  });
+});
+
+test.describe('Options dropdown with several entries', { tag: '@ci' }, () => {
+  test('Options dropdown keyboard navigation', async ({ browser, context }, testInfo) => {
+    const options = new Options(browser, context);
+    await initializePages(options, browser, {
+      testInfo,
+      joinParameter: JOIN_PARAMETERS.directLeaveButtonOff,
+    });
+    await options.keyboardNavigationOptionsDropdown();
   });
 });
