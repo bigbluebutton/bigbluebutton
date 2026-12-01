@@ -18,27 +18,7 @@ const setPresentationIsOpen = debounce((layoutContextDispatch, value) => {
   });
 }, 50, { leading: true, trailing: false });
 
-const buildLayoutWhenPresentationAreaIsDisabled = (
-  layoutContextDispatch,
-  isSharingVideo,
-  isSharedNotesPinned,
-  isThereWebcam,
-  isScreenSharingEnabled,
-  isPresentationEnabled,
-) => {
-  const hasScreenshare = isScreenSharingEnabled;
-  const isGeneralMediaOff = !hasScreenshare && !isSharedNotesPinned && !isSharingVideo;
-  const webcamIsOnlyContent = isThereWebcam && isGeneralMediaOff;
-  const isThereNoMedia = !isThereWebcam && isGeneralMediaOff;
-  const isPresentationDisabled = !isPresentationEnabled;
-
-  if (isPresentationDisabled && (webcamIsOnlyContent || isThereNoMedia)) {
-    setPresentationIsOpen(layoutContextDispatch, false);
-  }
-};
-
 export default {
-  buildLayoutWhenPresentationAreaIsDisabled,
   shouldShowWhiteboard,
   shouldShowOverlay,
   setPresentationIsOpen,

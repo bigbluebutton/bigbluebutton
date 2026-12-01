@@ -15,8 +15,6 @@ import { SETTINGS } from '/imports/ui/services/settings/enums';
 import useSettings from '/imports/ui/services/settings/hooks/useSettings';
 import getFromUserSettings from '/imports/ui/services/users-settings';
 import useMeeting from '/imports/ui/core/hooks/useMeeting';
-import MediaService from '/imports/ui/components/media/service';
-import { useVideoStreamsCount } from '/imports/ui/components/video-provider/hooks';
 import { useIsChatEnabled, useIsPresentationEnabled, useIsScreenSharingEnabled } from '/imports/ui/services/features';
 import useUserChangedLocalSettings from '/imports/ui/services/settings/hooks/useUserChangedLocalSettings';
 import Session from '/imports/ui/services/storage/in-memory';
@@ -108,7 +106,6 @@ const LayoutObserver: React.FC = () => {
     }
   }, [currentPageId, loadingPresentationPageData, loadingMeeting, currentMeeting?.isBreakout]);
 
-  const isThereWebcam = useVideoStreamsCount() > 0;
   const isScreenSharingEnabled = useIsScreenSharingEnabled();
   const isPresentationEnabled = useIsPresentationEnabled();
   const isChatEnabled = useIsChatEnabled();
@@ -267,22 +264,25 @@ const LayoutObserver: React.FC = () => {
         value: true,
       });
     }
-  }, [meetingLayout, layoutContextDispatch, isSharedNotesPinned]);
+    // isSharedNotesPinned is read but deliberately not a dep: the pile also sets it when
+    // restoring a minimized presentation, which must not reopen it.
+  }, [meetingLayout, layoutContextDispatch]);
 
+  // With presentation disabled and no other media content, close the presentation area
+  // (webcams make no difference). Dispatched directly, not through MediaService's shared
+  // 50 ms debounce: it can swallow the close, and this effect only re-runs on its deps.
   useEffect(() => {
-    MediaService.buildLayoutWhenPresentationAreaIsDisabled(
-      layoutContextDispatch,
-      isSharingVideo,
-      isSharedNotesPinned,
-      isThereWebcam,
-      isScreenSharingEnabled,
-      isPresentationEnabled,
-    );
+    const isGeneralMediaOff = !isScreenSharingEnabled && !isSharedNotesPinned && !isSharingVideo;
+    if (!isPresentationEnabled && isGeneralMediaOff && presentationIsOpen) {
+      layoutContextDispatch({
+        type: ACTIONS.SET_PRESENTATION_IS_OPEN,
+        value: false,
+      });
+    }
   }, [
     layoutContextDispatch,
     isSharingVideo,
     isSharedNotesPinned,
-    isThereWebcam,
     isScreenSharingEnabled,
     isPresentationEnabled,
     presentationIsOpen,
