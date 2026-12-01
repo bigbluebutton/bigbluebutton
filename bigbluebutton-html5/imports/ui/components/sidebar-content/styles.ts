@@ -20,6 +20,10 @@ import Header from '../common/control-header/component';
 import { textFontWeight } from '../../stylesheets/styled-components/typography';
 
 const SidebarContentBackdrop = styled.div<{isRTL: boolean, isMobile: boolean}>`
+  html[data-bbb-vt] & {
+    view-transition-name: bbb-sidebar;
+  }
+
   position: absolute;
   ${({ isMobile, isRTL }) => !isMobile && `
     padding: ${isRTL

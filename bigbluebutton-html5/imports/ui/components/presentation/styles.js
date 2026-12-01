@@ -121,6 +121,10 @@ const ToastDownload = styled.span`
 `;
 
 const PresentationContainer = styled.div`
+  html[data-bbb-vt] & {
+    view-transition-name: bbb-presentation;
+  }
+
   display: flex;
   flex-direction: column;
   position: absolute;
