@@ -92,9 +92,10 @@ const TldrawV2GlobalStyle = createGlobalStyle`
   }}
 
   .tlui-toolbar__extras {
-    position: fixed !important;
+    position: absolute !important;
     top: 2px !important;
-    
+    max-width: calc(100% - 50px);
+    overflow-x: auto;
   }
 
   .tlui-toolbar__extras__controls {
@@ -163,20 +164,38 @@ const TldrawV2GlobalStyle = createGlobalStyle`
 
   .tlui-toolbar__inner {
     flex-direction: column-reverse !important;
+    flex-shrink: 0;
+    height: max-content !important;
+    max-width: 100%;
+    overflow-x: auto;
   }
 
   .tlui-toolbar__tools {
     flex-direction: column !important;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .tlui-toolbar__left {
+    max-width: 100%;
+    overflow-x: auto;
   }
 
   .tlui-toolbar {
     align-items: end !important;
+    max-width: 100% !important;
+    max-height: calc(100% - 4px) !important;
+    overflow-y: auto !important;
+    scrollbar-gutter: stable;
   }
 
   .tlui-layout__bottom {
     grid-row: auto / auto !important;
     position: absolute !important;
+    inset-block: 2px !important;
     right: 10px !important;
+    max-width: calc(100% - 10px);
+    overflow-x: auto;
   }
 
   .tlui-kbd > span {
@@ -221,6 +240,9 @@ const TldrawV2GlobalStyle = createGlobalStyle`
 
         .tlui-toolbar__tools {
           flex-direction: row !important;
+          flex-wrap: nowrap !important;
+          max-width: 100% !important;
+          overflow-x: auto;
         }
 
         .tlui-toolbar__inner {
@@ -240,6 +262,7 @@ const TldrawV2GlobalStyle = createGlobalStyle`
         .tlui-toolbar__inner,
         .tlui-toolbar__left {
           max-width: 100% !important;
+          overflow-x: auto;
         }
 
         .tlui-toolbar__tools {
