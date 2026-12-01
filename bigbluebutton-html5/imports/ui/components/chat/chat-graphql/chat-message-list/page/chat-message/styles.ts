@@ -92,10 +92,12 @@ export const ChatMessageContentWrapper = styled.div<ChatMessageContentWrapperPro
   border: 1px solid transparent;
 
   /* Message bubbles are tinted, where the sidebar's primary link color falls below 4.5:1. */
-  && a,
-  && a:focus {
-    color: ${colorBlueDark};
-  }
+  ${({ isCustomPluginMessage }) => !isCustomPluginMessage && `
+    && a,
+    && a:focus {
+      color: ${colorBlueDark};
+    }
+  `}
 
   ${({ $isSystemSender, isCustomPluginMessage }) => !$isSystemSender && !isCustomPluginMessage
   && `
