@@ -70,7 +70,9 @@ const READY_DELAY_MS = 1500;
 
 const html = () => document.documentElement;
 
-const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+// One query for the page's life: its `matches` follows the system setting.
+const reducedMotionQuery = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+const reducedMotion = () => !!reducedMotionQuery?.matches;
 
 const animationsSetting = () => {
   const settings = getSettingsSingletonInstance();
@@ -121,7 +123,7 @@ export const initMotion = () => {
   applyMotion();
   if (initialized) return;
   initialized = true;
-  globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener('change', applyMotion);
+  reducedMotionQuery?.addEventListener('change', applyMotion);
   document.addEventListener('pointerdown', rememberTrigger, true);
   globalThis.addEventListener('pointerup', release, true);
   globalThis.addEventListener('pointercancel', release, true);
