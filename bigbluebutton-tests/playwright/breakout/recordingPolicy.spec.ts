@@ -9,7 +9,7 @@ type GraphqlResult = {
     meeting?: Array<{ recordingPolicies?: { record?: boolean } }>;
     meeting_recording?: Array<{ isRecording?: boolean }>;
     user_current?: Array<{ userId?: string }>;
-    breakoutRoom?: Array<{ joinURL?: string }>;
+    breakoutRoom?: Array<{ joinURL?: string | null; startedAt?: string | null }>;
     breakoutRoomCreate?: boolean;
   };
   errors?: unknown;
@@ -165,12 +165,15 @@ async function createBreakoutAndReadPolicy(
     throw new Error(`breakout room creation failed: ${JSON.stringify(created.errors ?? 'no data')}`);
   }
 
-  const breakoutQuery = 'subscription { breakoutRoom { joinURL } }';
+  const breakoutQuery = 'subscription { breakoutRoom { joinURL startedAt } }';
   let joinURL: string | undefined;
   await expect
     .poll(async () => {
       const result = await users.modPage.page.evaluate(browserGraphql, { query: breakoutQuery });
-      joinURL = result.data?.breakoutRoom?.[0]?.joinURL;
+      // The join URL is listed before the server has created the room; startedAt is set once the
+      // room exists, and a join before that is refused.
+      const room = result.data?.breakoutRoom?.[0];
+      joinURL = room?.startedAt ? (room.joinURL ?? undefined) : undefined;
       return Boolean(joinURL);
     })
     .toBe(true);
