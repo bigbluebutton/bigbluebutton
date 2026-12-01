@@ -15,6 +15,15 @@ const ActionsBar = styled.div`
   flex-direction: row;
   align-items: center;
   height: 100%;
+
+  /* The bar's buttons ease between states (mic on, camera on, hand raised). */
+  .bbbMotion & button,
+  .bbbMotion & button > span {
+    transition:
+      background-color var(--bbb-duration-button) ease,
+      border-color var(--bbb-duration-button) ease,
+      color var(--bbb-duration-button) ease;
+  }
 `;
 
 const ActionsBarWrapper = styled.section`
