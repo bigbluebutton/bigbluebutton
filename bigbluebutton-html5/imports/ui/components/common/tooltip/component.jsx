@@ -22,9 +22,10 @@ const animationProps = () => (isMotionEnabled()
   ? { animation: MOTION_ANIMATION, duration: DURATIONS.tooltip, delay: [DURATIONS.tooltipDelay, 0] }
   : { animation: ANIMATION_NONE, duration: 0, delay: [SHOW_DELAY, 0] });
 
-// Every tooltip updates on its parent's renders; the animation setting only
-// changes when the user edits it, so the document-wide re-sync runs once per change.
-let syncedAnimations;
+// Every tooltip updates on its parent's renders; interface motion only changes with the
+// animations setting or the system's reduced-motion setting, so the document-wide re-sync runs
+// once per change.
+let syncedMotion;
 
 const propTypes = {
   title: PropTypes.string,
@@ -112,8 +113,6 @@ class Tooltip extends Component {
   }
 
   componentDidUpdate(prevProps) {
-    const Settings = getSettingsSingletonInstance();
-    const { animations } = Settings.application;
     const { title } = this.props;
 
     const elem = document.getElementById(this.tippySelectorId);
@@ -126,8 +125,9 @@ class Tooltip extends Component {
       ownTippy.popperInstance.update();
     }
 
-    if (animations === syncedAnimations) return;
-    syncedAnimations = animations;
+    const motion = isMotionEnabled();
+    if (motion === syncedMotion) return;
+    syncedMotion = motion;
 
     const elements = document.querySelectorAll('[id^="tippy-"]');
 
