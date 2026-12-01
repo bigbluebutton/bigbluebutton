@@ -15,7 +15,7 @@ import {
   layoutDispatch,
   layoutSelect,
 } from '/imports/ui/components/layout/context';
-import { DEVICE_TYPE, SMALL_VIEWPORT_BREAKPOINT } from '/imports/ui/components/layout/enums';
+import { DEVICE_TYPE } from '/imports/ui/components/layout/enums';
 import {
   useIsExternalVideoEnabled,
   useIsPollingEnabled,
@@ -38,8 +38,6 @@ import connectionStatus from '../../core/graphql/singletons/connectionStatus';
 import useSettings from '/imports/ui/services/settings/hooks/useSettings';
 import { SETTINGS } from '/imports/ui/services/settings/enums';
 import deviceInfo from '/imports/utils/deviceInfo';
-
-const isLayeredView = window.matchMedia(`(max-width: ${SMALL_VIEWPORT_BREAKPOINT}px)`);
 
 const ActionsBarContainer = (props) => {
   const { presentationIsOpen } = props;
@@ -102,7 +100,7 @@ const ActionsBarContainer = (props) => {
   const { isOpen: sidebarContentIsOpen } = sidebarContent;
   const ariaHidden = sidebarNavigationIsOpen
     && sidebarContentIsOpen
-    && (deviceInfo.isPhone || isLayeredView.matches);
+    && (deviceInfo.isPhone || isMobile);
 
   useEffect(() => {
     const handleDarkModeChange = (event) => {
