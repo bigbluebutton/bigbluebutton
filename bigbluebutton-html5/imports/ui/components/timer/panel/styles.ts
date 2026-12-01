@@ -5,6 +5,7 @@ import Switch from '@mui/material/Switch';
 import { styled as materialStyled } from '@mui/material/styles';
 import {
   borderSize,
+  borderSizeSmall,
   borderSizeLarge,
   toastContentWidth,
   lgBorderRadius,
