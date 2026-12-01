@@ -1,4 +1,4 @@
-import styled from 'styled-components';
+import styled, { keyframes } from 'styled-components';
 import Button from '/imports/ui/components/common/button/component';
 import Icon from '/imports/ui/components/common/icon/component';
 import MenuItem from '@mui/material/MenuItem';
@@ -15,7 +15,16 @@ import { mediumUp } from '/imports/ui/stylesheets/styled-components/breakpoints'
 import Menu from '@mui/material/Menu';
 import { PluginButtonIcon } from '/imports/ui/components/plugins/plugin-icon/styles';
 
+const menuPop = keyframes`
+  from { transform: scale(.94); }
+`;
+
 const MenuWrapper = styled(Menu)`
+  /* Grows from the anchor (MUI sets the transform origin); MenuWrapper's Fade does the opacity. */
+  .bbbMotion & .MuiMenu-paper {
+    animation: ${menuPop} var(--bbb-duration-popover-move) var(--bbb-ease-spring) both;
+  }
+
   ${({ isMobile }) => isMobile && `
     flex-direction: column;
     align-items: center;

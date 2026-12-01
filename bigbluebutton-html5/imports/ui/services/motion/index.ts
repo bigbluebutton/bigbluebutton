@@ -3,6 +3,7 @@
 // reach the stylesheet as --bbb-duration-* and --bbb-ease-* properties.
 import { getSettingsSingletonInstance } from '/imports/ui/services/settings';
 import Session from '/imports/ui/services/storage/in-memory';
+import './motion.css';
 
 // Milliseconds.
 export const DURATIONS = {
