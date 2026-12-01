@@ -184,13 +184,6 @@ const ButtonWrapper = styled(BaseButton)`
   background: none;
   padding: 0 !important;
 
-  ${({ circle }) => !circle && `
-    &:focus-visible {
-      outline: ${borderSize} solid ${focusRingColor};
-      outline-offset: ${borderSizeSmall};
-    }
-  `}
-
   ${({ circle }) => circle && `
     &:focus-visible > span {
       outline: ${borderSize} solid ${focusRingColor};
@@ -879,6 +872,11 @@ const Button = styled(BaseButton)`
     outline: transparent;
     outline-width: ${borderSize};
     outline-style: solid;
+  }
+
+  &:focus-visible {
+    outline: ${borderSize} solid ${focusRingColor};
+    outline-offset: ${borderSizeSmall};
   }
 
   &:active {

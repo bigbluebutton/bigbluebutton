@@ -7,7 +7,9 @@ import { contrastRatioForCssColors, MIN_NON_TEXT_CONTRAST_RATIO } from './nonTex
 
 const FOCUSABLE_CONTROLS = [e.prevSlide, e.messagesSidebarButton];
 
-test.describe.parallel('Accessibility', { tag: '@ci' }, () => {
+// TODO(#26830): promote to @ci after the proxied dev environment can complete session teardown.
+// accessibility/menuTriggers.spec.ts times out in the same teardown after its assertions pass.
+test.describe.parallel('Accessibility', { tag: '@need-update' }, () => {
   test('keyboard focus indicators meet non-text contrast requirements', async ({ browser, page }, testInfo) => {
     const meetingPage = new Page(browser, page, testInfo);
     await meetingPage.init(true, { shouldCheckAllInitialSteps: false, testInfo });
