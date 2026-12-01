@@ -7,9 +7,13 @@ import { test } from '../core/setup/fixtures';
 import { MultiUsers } from '../user/multiusers';
 
 type CurrentUser = { userId: string };
-type BreakoutRoom = { joinURL: string };
+type BreakoutRoom = { sequence: number; joinURL: string | null };
 type Meeting = { recordingPolicies: { record: boolean } };
 type RecordingStatus = { isRecording: boolean };
+
+// The room both participants are placed in. The other room stays empty, and the moderator's
+// row for it has no join URL.
+const ASSIGNED_ROOM_SEQUENCE = 1;
 
 async function createBreakout(
   browser: import('@playwright/test').Browser,
@@ -41,7 +45,7 @@ async function createBreakout(
     name: `Room ${sequence}`,
     sequence,
     shortName: String(sequence),
-    users: sequence === 1 ? [moderator.userId, attendee.userId] : [],
+    users: sequence === ASSIGNED_ROOM_SEQUENCE ? [moderator.userId, attendee.userId] : [],
     allPages: true,
     presId: '',
   }));
@@ -81,10 +85,11 @@ async function createBreakout(
       async () => {
         const breakouts = await readRows<BreakoutRoom>(
           users.modPage,
-          'subscription { breakoutRoom { joinURL } }',
+          'subscription { breakoutRoom { sequence joinURL } }',
           'breakoutRoom',
         );
-        joinURL = breakouts[0]?.joinURL;
+        // The rows come in no particular order: pick the assigned room, not the first row.
+        joinURL = breakouts.find(({ sequence }) => sequence === ASSIGNED_ROOM_SEQUENCE)?.joinURL ?? undefined;
         return Boolean(joinURL);
       },
       { timeout: 30000 },
