@@ -44,6 +44,7 @@ import NoopTool from './custom-tools/noop-tool/component';
 import DeleteSelectedItemsTool from './custom-tools/delete-selected-items/component';
 import selectInitialTool from './initial-tool';
 import SessionStorage from '/imports/ui/services/storage/session';
+import { isMotionEnabled } from '/imports/ui/services/motion';
 
 setupColorThemePaletteOverrides();
 
@@ -56,6 +57,23 @@ const CAMERA_TYPE = 'camera';
 // on a stale slide for long. Above this bound the original white flash still shows; the
 // gate mitigates the common near-cache case, it does not eliminate the worst (slow) case.
 const SLIDE_SWAP_DECODE_TIMEOUT_DEFAULT = 250;
+// On mount nothing stale is on screen, so the slide can wait longer for its image: shown
+// before it decodes, it paints as a blank page first.
+const SLIDE_MOUNT_DECODE_TIMEOUT = 1500;
+
+// Resolves once the slide image can paint, or after `timeoutMs`: a broken or slow asset
+// must never hold the slide back for good.
+const waitForSlideImage = (src, timeoutMs) => {
+  if (!src) return Promise.resolve();
+  const img = new Image();
+  img.src = src;
+  let timer;
+  return Promise.race([
+    img.decode().catch(() => {}),
+    new Promise((resolve) => { timer = setTimeout(resolve, timeoutMs); }),
+  ]).finally(() => clearTimeout(timer));
+};
+
 const colorStyles = [
   'black',
   'blue',
@@ -234,6 +252,16 @@ const WhiteboardComponent = (props) => {
   React.useEffect(() => {
     tlEditorRef.current?.user?.updateUserPreferences({ isDarkMode: Boolean(darkTheme) });
   }, [darkTheme]);
+  // With motion on, the slide image starts loading with the whiteboard, while tldraw is still
+  // mounting.
+  const slideImageRef = React.useRef(null);
+  const mountSlideSrc = assets?.[0]?.props?.src;
+  if (!slideImageRef.current && isMotionEnabled()) {
+    slideImageRef.current = {
+      src: mountSlideSrc,
+      ready: waitForSlideImage(mountSlideSrc, SLIDE_MOUNT_DECODE_TIMEOUT),
+    };
+  }
   const slideChanged = React.useRef(false);
   const slideNext = React.useRef(null);
   const prevZoomValueRef = React.useRef(null);
@@ -1317,6 +1345,14 @@ const WhiteboardComponent = (props) => {
   };
 
   const handleTldrawMount = (editor) => {
+    // Without motion the slide goes in with the page, as it always did.
+    const slideSrc = assets?.[0]?.props?.src;
+    let slideImage = null;
+    if (isMotionEnabled()) {
+      slideImage = slideImageRef.current?.src === slideSrc
+        ? slideImageRef.current.ready
+        : waitForSlideImage(slideSrc, SLIDE_MOUNT_DECODE_TIMEOUT);
+    }
     if (typeof editor.history.setMaxStackSize === 'function') {
       editor.history.setMaxStackSize(window.meetingClientSettings.public.whiteboard.maxHistoryStackSize);
     } else {
@@ -1653,12 +1689,22 @@ const WhiteboardComponent = (props) => {
           editor.store.put(page);
           editor.store.put(assets);
           editor.setCurrentPage(`page:${curPageIdRef.current}`);
-          editor.store.put(bgShape);
+          if (!slideImage) editor.store.put(bgShape);
           if (remoteShapesArray.length > 0) {
             editor.store.put(remoteShapesArray);
           }
           editor.history.clear();
         });
+      });
+
+      // With motion on, the slide waits for its image: put before it decodes, it paints blank,
+      // then pops in.
+      const mountedPageId = curPageIdRef.current;
+      slideImage?.then(() => {
+        if (tlEditorRef.current !== editor || curPageIdRef.current !== mountedPageId) return;
+        editor.store.mergeRemoteChanges(() => editor.store.put(bgShape));
+      }).catch((error) => {
+        logger.error({ logCode: 'SlideMountDecodeGate' }, `Deferred slide put failed: ${error}`);
       });
 
       // eslint-disable-next-line no-param-reassign
