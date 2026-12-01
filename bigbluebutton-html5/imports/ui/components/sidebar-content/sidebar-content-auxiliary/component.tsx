@@ -86,6 +86,7 @@ const SidebarContentAuxiliary = (props: SidebarContentProps) => {
 
   return (
     <Styled.SidebarContentBackdrop
+      $auxiliary
       // Generic sidekick panels carry their id in the panel name; the class keeps only the type
       className={`bbb-sidebar-content-auxiliary bbb-sidebar-content-auxiliary--${
         sidebarContentPanel.includes(PANELS.GENERIC_CONTENT_SIDEKICK)

@@ -20,9 +20,10 @@ import { SidebarContentPanelProps } from './types';
 import Header from '../common/control-header/component';
 import { textFontWeight } from '../../stylesheets/styled-components/typography';
 
-const SidebarContentBackdrop = styled.div<{isRTL: boolean, isMobile: boolean}>`
+const SidebarContentBackdrop = styled.div<{isRTL: boolean, isMobile: boolean, $auxiliary?: boolean}>`
+  /* View Transition names must be unique: the auxiliary panel shares this backdrop. */
   html[data-bbb-vt] & {
-    view-transition-name: bbb-sidebar;
+    view-transition-name: ${({ $auxiliary }) => ($auxiliary ? 'bbb-sidebar-auxiliary' : 'bbb-sidebar')};
   }
 
   position: absolute;
