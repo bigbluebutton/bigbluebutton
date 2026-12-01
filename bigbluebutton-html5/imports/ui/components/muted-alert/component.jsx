@@ -17,6 +17,12 @@ const propTypes = {
   isPresenter: PropTypes.bool.isRequired,
   isViewer: PropTypes.bool.isRequired,
   muted: PropTypes.bool.isRequired,
+  // Gives the focus back to the control that raised the alert
+  onCloseFocus: PropTypes.func,
+};
+
+const defaultProps = {
+  onCloseFocus: null,
 };
 
 const intlMessages = defineMessages({
@@ -114,7 +120,7 @@ class MutedAlert extends Component {
   }
 
   handleKeyDown(e) {
-    if (e.key === ESCAPE) this.closeAlert();
+    if (e.key === ESCAPE) this.closeAlert(true);
   }
 
   cloneMediaStream() {
@@ -177,10 +183,14 @@ class MutedAlert extends Component {
     if (nextRaise !== raise) this.setState({ raise: nextRaise });
   }
 
-  closeAlert() {
-    const { intl } = this.props;
+  // Esc and the close button move the focus to the control that raised the
+  // alert, once the alert (and the close button, if focused) is gone
+  closeAlert(restoreFocus = false) {
+    const { intl, onCloseFocus } = this.props;
 
-    this.setState({ visible: false });
+    this.setState({ visible: false }, () => {
+      if (restoreFocus && onCloseFocus) onCloseFocus();
+    });
     if (this.speechEvents) this.speechEvents.stop();
 
     notify(intl.formatMessage(intlMessages.disableMessage), 'info', 'mute');
@@ -215,6 +225,11 @@ class MutedAlert extends Component {
             type="button"
             aria-label={closeLabel}
             data-test="closeMutedAlert"
+            onClick={(e) => {
+              // Keep the click from reaching the alert and the audio options menu trigger
+              e.stopPropagation();
+              this.closeAlert(true);
+            }}
             // Keep Enter from reaching the audio options menu trigger, which
             // opens on keypress; the click it triggers closes the alert
             onKeyPress={(e) => e.stopPropagation()}
@@ -228,5 +243,6 @@ class MutedAlert extends Component {
 }
 
 MutedAlert.propTypes = propTypes;
+MutedAlert.defaultProps = defaultProps;
 
 export default injectIntl(MutedAlert);
