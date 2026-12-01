@@ -30,6 +30,7 @@ const DtfInvert = `
     --darkreader-bg--item-focus-border: ${colorPrimaryDarkTheme} !important;
     --darkreader-border--focus-ring-color: ${colorWhite} !important;
     --darkreader-border--active-focus-ring-color: ${colorWhite} !important;
+    --darkreader-bg--active-focus-ring-color: ${colorWhite} !important;
     --darkreader-bg--list-item-bg-hover: ${colorHoverBgDark} !important;
     --list-item-bg-hover: ${colorHoverBgDark} !important;
   }
