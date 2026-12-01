@@ -1,4 +1,6 @@
-import React, { useCallback, useEffect, useMemo } from 'react';
+import React, {
+  useCallback, useEffect, useMemo, useRef,
+} from 'react';
 import { useMutation, useReactiveVar } from '@apollo/client';
 import useMeeting from '/imports/ui/core/hooks/useMeeting';
 import useMeetingSettings from '/imports/ui/core/local-states/useMeetingSettings';
@@ -81,18 +83,23 @@ const VideoProviderContainer: React.FC<VideoProviderContainerProps> = (props) =>
     debounceTime: CAMERA_QUALITY_THR_DEBOUNCE = 2500,
   } = meetingSettings.public.kurento.cameraQualityThresholds;
 
-  const applyCameraProfile = useMemo(
-    () => debounce(
-      VideoService.applyCameraProfile,
-      CAMERA_QUALITY_THR_DEBOUNCE,
-      { leading: false, trailing: true },
-    ) as typeof VideoService.applyCameraProfile & { cancel?: () => void },
-    [CAMERA_QUALITY_THR_DEBOUNCE],
-  );
+  // A fresh debounce instance per render (as before memoization) keeps the original
+  // timing: each render's call applies 2.5 s later instead of being postponed by
+  // later updates, and pending calls still run after unmount. Only the function
+  // handed to VideoProvider is stable.
+  const applyCameraProfileRef = useRef<typeof VideoService.applyCameraProfile | null>(null);
+  applyCameraProfileRef.current = debounce(
+    VideoService.applyCameraProfile,
+    CAMERA_QUALITY_THR_DEBOUNCE,
+    { leading: false, trailing: true },
+  ) as typeof VideoService.applyCameraProfile;
 
-  useEffect(() => () => {
-    applyCameraProfile.cancel?.();
-  }, [applyCameraProfile]);
+  const applyCameraProfile = useCallback(
+    (...args: Parameters<typeof VideoService.applyCameraProfile>) => {
+      applyCameraProfileRef.current?.(...args);
+    },
+    [],
+  );
 
   const { data: currentMeeting } = useMeeting(projectMeetingForVideoProvider);
 

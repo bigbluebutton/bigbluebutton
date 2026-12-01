@@ -51,7 +51,6 @@ interface VideoListItemProps {
   onHandleVideoFocus: ((id: string) => void) | null;
   onVideoItemMount: (ref: HTMLVideoElement) => void;
   onVideoItemUnmount: (stream: string) => void;
-  onVideoDataLoaded?: () => void;
   settingsSelfViewDisable: boolean;
   stream: VideoItem;
   makeDragOperations: (userId?: string) => {
@@ -243,10 +242,9 @@ const VideoListItem: React.FC<VideoListItemProps> = (props) => {
   const {
     name, isFullscreenContext, layoutContextDispatch, onHandleVideoFocus,
     cameraId, canFocus, focused, onVideoItemMount, onVideoItemUnmount,
-    onVideoDataLoaded, makeDragOperations, dragging, draggingOver, isRTL,
-    isStream, settingsSelfViewDisable, disabledCams, amIModerator, stream,
-    setUserCamerasRequestedFromPlugin, pluginUserCameraHelperPerPosition,
-    raisedHandPosition,
+    makeDragOperations, dragging, draggingOver, isRTL, isStream, settingsSelfViewDisable,
+    disabledCams, amIModerator, stream, setUserCamerasRequestedFromPlugin,
+    pluginUserCameraHelperPerPosition, raisedHandPosition,
   } = props;
 
   const intl = useIntl();
@@ -323,7 +321,7 @@ const VideoListItem: React.FC<VideoListItemProps> = (props) => {
 
   const onLoadedData = () => {
     setVideoDataLoaded(true);
-    onVideoDataLoaded?.();
+    window.dispatchEvent(new Event('resize'));
 
     /* used when re-sharing cameras after leaving a breakout room.
     it is needed in cases where the user has more than one active camera

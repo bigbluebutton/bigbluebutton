@@ -26,7 +26,6 @@ interface VideoListItemContainerProps {
   onVideoItemUnmount: (stream: string) => void;
   onVirtualBgDrop: (stream: string | null, type: string, name: string, data: string) => Promise<unknown>;
   onVideoItemMount: (stream: string | null, ref: HTMLVideoElement) => void;
-  onVideoDataLoaded?: () => void;
   raisedHandPosition: number;
 }
 
@@ -50,7 +49,6 @@ const VideoListItemContainer: React.FC<VideoListItemContainerProps> = (props) =>
     onVideoItemMount,
     onVideoItemUnmount,
     onVirtualBgDrop,
-    onVideoDataLoaded,
     setUserCamerasRequestedFromPlugin,
     stream,
     pluginUserCameraHelperPerPosition,
@@ -104,7 +102,6 @@ const VideoListItemContainer: React.FC<VideoListItemContainerProps> = (props) =>
       onVideoItemMount={handleVideoItemMount}
       onVideoItemUnmount={onVideoItemUnmount}
       onVirtualBgDrop={handleVirtualBgDrop}
-      onVideoDataLoaded={onVideoDataLoaded}
       settingsSelfViewDisable={settingsSelfViewDisable}
       stream={stream}
       raisedHandPosition={raisedHandPosition}

@@ -590,7 +590,6 @@ class VideoList extends Component<VideoListProps, VideoListState> {
             stream={item}
             onVideoItemUnmount={onVideoItemUnmount}
             onVirtualBgDrop={this.handleVirtualBgDrop}
-            onVideoDataLoaded={this.handleCanvasResize}
           />
         </Styled.VideoListItem>
       );
