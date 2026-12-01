@@ -67,6 +67,9 @@ function annotationBatch(pageId: string, pageNum: number, userId: string, run: s
   });
 }
 
+const batchAnnotations = (run: string) =>
+  `subscription { pres_annotation_curr(where: {annotationId: {_like: "shape:variables-${run}-%"}}) { annotationId } }`;
+
 test.describe('GraphQL variables limit', { tag: '@ci' }, () => {
   test('refuses a subscription or a query with variables over the limit', async ({
     browser,
@@ -137,13 +140,7 @@ test.describe('GraphQL variables limit', { tag: '@ci' }, () => {
     await expect
       .poll(
         async () =>
-          (
-            await readRows<{ annotationId: string }>(
-              modPage,
-              `subscription { pres_annotation_curr(where: {annotationId: {_like: "shape:variables-${run}-%"}}) { annotationId } }`,
-              'pres_annotation_curr',
-            )
-          ).length,
+          (await readRows<{ annotationId: string }>(modPage, batchAnnotations(run), 'pres_annotation_curr')).length,
         { message: 'every annotation of the batch should be stored', timeout: ELEMENT_WAIT_LONGER_TIME },
       )
       .toBe(20);
