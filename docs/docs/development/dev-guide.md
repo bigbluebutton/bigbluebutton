@@ -124,72 +124,7 @@ It includes all you need to be able to run a local BigBlueButton development env
 
 #### Alternative - Develop with Docker Compose
 
-`docker-compose.yml` in the repository root runs BigBlueButton from the published container images (see [Install with Docker Compose](/administration/docker-compose) for the requirements). In a checkout of the repository, `./bbb-dev` runs it on your own machine, with the components you work on from your checkout. You need Docker and openssl; everything else runs in containers.
-
-```bash
-git clone https://github.com/bigbluebutton/bigbluebutton.git
-cd bigbluebutton
-git checkout v4.1.x-develop
-./bbb-dev setup          # once: .env, a local CA and certificate for bbb.localhost
-```
-
-Add `data/dev-ca/rootCA.pem` to the trusted certificates of your browser or operating system (running `setup` again keeps the CA, so you trust it only once). Then:
-
-```bash
-./bbb-dev up -d          # start everything (any docker compose command works)
-./bbb-dev status         # what runs from your checkout
-
-./bbb-dev enable html5   # the HTML5 client runs from your checkout
-./bbb-dev enable all     # every component from your checkout
-./bbb-dev run            # start them all and show their logs (needs tmux)
-./bbb-dev run web        # or restart one and follow its log
-./bbb-dev build          # build all images (--no-cache: without the build cache)
-./bbb-dev disable all    # back to the published images
-
-./bbb-dev logs web -f    # follow its logs
-./bbb-dev restart web    # restart it
-./bbb-dev exec html5     # a shell in its container (or: ./bbb-dev exec html5 npm test)
-
-./bbb-dev apimate        # open API Mate for your server (prints the URL if no browser opens)
-./bbb-dev tunnel         # experimental: share it on a temporary public URL until Ctrl-C
-
-./bbb-dev help           # all commands and components
-```
-
-Open `https://bbb.localhost` (browsers resolve `*.localhost` to the loopback address). Another domain: `./bbb-dev setup <domain>` on the first run.
-
-To use your own certificate instead, put the chain and its key (without a passphrase) in a directory as `fullchain.pem` and `privkey.pem`, and run `./bbb-dev setup --cert <dir> <domain>` with a domain it covers; the domain has to resolve to your machine. `setup` copies both files to `data/certs`, makes bbb-web trust the certificate, and keeps it when run again without `--cert`. After a renewal, run it with `--cert` again and then `./bbb-dev restart certbot` and `./bbb-dev restart web`. To go back to a generated certificate, remove `data/certs/own` and run `setup`.
-
-A component enabled this way runs from source: its container starts the dev mode itself, so `./bbb-dev up -d` is all it takes, and `./bbb-dev logs`, `restart` and `exec` work as for any service. The container is the production image where that has what the source needs; otherwise `enable` builds the `dev` stage of the component's Dockerfile, which shares its base images and packages with the production stages. If the process fails in the first two minutes of the container, it is started again up to five times, as a dependency may not be up yet. If it ends otherwise, the container stays, so that you can read the log and open a shell, and shows as unhealthy; restart it to start the process again. In a shell, `bbb-run <service>` stops that process and runs it in the shell.
-
-`./bbb-dev run` shows every container in [tmux](https://github.com/tmux/tmux): a list on the left, in the groups `source/` and `image/`, and the log of the selected entry on the right. The bottom line shows the keys of where you are, and its `API Mate` button opens API Mate for your server.
-
-| Where | Keys |
-|---|---|
-| List | arrows or a click select, `Enter` moves into the log, `r` restarts the container, `/` searches its log, `q` quits; the containers keep running |
-| Log | `Ctrl-a` back to the list, `Ctrl-c` a shell (see below), scroll up and `?` to search (`Ctrl-b` `/` from the live log) |
-| Search | `n` older and `N` newer match, `q` back to the live log |
-
-The dot before a name is green while the container runs, yellow while it starts or its service is stopped for a shell, red when its process ended and grey when it finished.
-
-`Ctrl-c` in the log of a `source/` container stops its service and gives you a shell there: `bbb-run <service>` starts it in the shell until `Ctrl-c`, and `exit` restarts the container and goes back to the log. For an `image/` container the process keeps running. `run` has its own tmux server and does not read your tmux settings; inside your own tmux, press its prefix twice or your keys go to the outer one.
-
-`./bbb-dev run <component>` restarts one and follows its log. The first start downloads dependencies and compiles, which takes several minutes for `web` and `akka`.
-
-A source change is applied without a restart by hand: `html5`, `dashboard`, `actions`, `notes`, `export`, `webhooks` and `playback` reload themselves, `akka` is recompiled and restarted by sbt, and the others are restarted in their container (`web` builds again first, which takes a while). Restarting `akka` and other services disrupts running meetings. Changes of a database schema still need `./bbb-dev up -d`.
-
-`bbb-webrtc-sfu`, `bbb-webrtc-recorder`, `bbb-webhooks` and `bbb-playback` live in their own repositories: `enable` clones them into the checkout (the version of their `*.placeholder.sh`). `nginx` and `init` have no process to develop and only run as images. While `graphql-server` or `notes` runs from your checkout, its database is created from the schema there; both enabling and disabling it (also with `--image`) empties that database if the schema differs from the one before.
-
-To run a component as its production image instead, build it and enable it with `--image`. After a source change, run both commands again; `enable` without `--image` switches back to source.
-
-```bash
-./bbb-dev build html5
-./bbb-dev enable html5 --image
-```
-
-Each component has a file in `docker/compose/dev/` with what is different in development, and `enable` adds it to `COMPOSE_FILE` in `.env`, so a plain `docker compose` runs the same setup. Your own settings go in `docker-compose.override.yml`, which is read last.
-
-`./bbb-dev tunnel` is experimental. It runs a [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/) for the web traffic and [bore](https://github.com/ekzhang/bore) for audio, video and screen sharing (a public TCP port of bore.pub to the TURN server) in containers; neither needs an account. It restarts the services that use the domain, so running meetings are interrupted, and switches back on Ctrl-C. Use the printed API Mate link to create meetings. Anyone with the URL reaches your development setup, including the dev servers of components that run from source.
+With `./bbb-dev`, Docker Compose runs BigBlueButton on your own machine, with the components you work on from your checkout. You don't need an installed BigBlueButton server for it. See [Develop with Docker Compose](/development/docker-compose).
 
 #### Alternative - add a development environment to a [locally running] working BigBlueButton server
 
