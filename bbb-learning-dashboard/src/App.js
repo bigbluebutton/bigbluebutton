@@ -36,6 +36,20 @@ const TABS = {
 const LEARNING_DASHBOARD_LEARN_MORE_LINK = 'learning-dashboard-learn-more-link';
 const LEARNING_DASHBOARD_FEEDBACK_LINK = 'learning-dashboard-feedback-link';
 
+// The data URL comes from the page address and the links from the loaded data, so only
+// web URLs (and mailto for links) are used.
+const DATA_URL_PROTOCOLS = ['http:', 'https:'];
+const LINK_PROTOCOLS = ['http:', 'https:', 'mailto:'];
+const toSafeUrl = (value, protocols) => {
+  if (typeof value !== 'string' || value === '') return '';
+  try {
+    const url = new URL(value, window.location.href);
+    return protocols.includes(url.protocol) ? url.href : '';
+  } catch {
+    return '';
+  }
+};
+
 class App extends React.Component {
   constructor(props) {
     super(props);
@@ -48,6 +62,7 @@ class App extends React.Component {
       learningDashboardAccessToken: '',
       ldAccessTokenCopied: false,
       sessionToken: '',
+      dataFetchUrl: '',
       lastUpdated: null,
       modalOpen: false,
       sessionDataDownloaded: false,
@@ -116,6 +131,7 @@ class App extends React.Component {
     let learningDashboardAccessToken = '';
     let meetingId = '';
     let sessionToken = '';
+    let dataFetchUrl = '';
 
     const urlSearchParams = new URLSearchParams(window.location.search);
     const params = Object.fromEntries(urlSearchParams.entries());
@@ -126,6 +142,10 @@ class App extends React.Component {
 
     if (typeof params.sessionToken !== 'undefined') {
       sessionToken = params.sessionToken;
+    }
+
+    if (typeof params.dataFetchUrl !== 'undefined') {
+      dataFetchUrl = toSafeUrl(params.dataFetchUrl, DATA_URL_PROTOCOLS);
     }
 
     if (typeof params.report !== 'undefined') {
@@ -151,7 +171,9 @@ class App extends React.Component {
       }
     }
 
-    this.setState({ learningDashboardAccessToken, meetingId, sessionToken }, () => {
+    this.setState({
+      learningDashboardAccessToken, meetingId, sessionToken, dataFetchUrl,
+    }, () => {
       if (typeof callback === 'function') callback();
     });
   }
@@ -211,11 +233,11 @@ class App extends React.Component {
 
   getErrorMessage() {
     const {
-      activitiesJson, learningDashboardAccessToken, sessionToken,
+      activitiesJson, learningDashboardAccessToken, sessionToken, dataFetchUrl,
     } = this.state;
     const { intl } = this.props;
     if (process.env.REACT_APP_STANDALONE_MODE !== 'true'
-        && learningDashboardAccessToken === '' && sessionToken === '') {
+        && learningDashboardAccessToken === '' && sessionToken === '' && dataFetchUrl === '') {
       return intl.formatMessage({ id: 'app.learningDashboard.errors.invalidToken', defaultMessage: 'Invalid session token' });
     }
 
@@ -268,7 +290,7 @@ class App extends React.Component {
 
   fetchActivitiesJson() {
     const {
-      learningDashboardAccessToken, meetingId, sessionToken, invalidSessionCount,
+      learningDashboardAccessToken, meetingId, sessionToken, invalidSessionCount, dataFetchUrl,
     } = this.state;
 
     // adjust user sessions to be compatible with old json
@@ -302,9 +324,11 @@ class App extends React.Component {
     };
 
     const isStandaloneMode = process.env.REACT_APP_STANDALONE_MODE === 'true';
+    // A file that won't change: the bundled one in standalone mode, or the dataFetchUrl param
+    const staticDataUrl = isStandaloneMode ? 'learning_dashboard_data.json' : dataFetchUrl;
 
-    if (isStandaloneMode) {
-      fetch('learning_dashboard_data.json')
+    if (staticDataUrl !== '') {
+      fetch(staticDataUrl)
         .then((response) => {
           if (!response.ok) throw new Error('not found');
           return response.json();
@@ -335,7 +359,7 @@ class App extends React.Component {
       handleFailure();
     }
 
-    if (process.env.REACT_APP_STANDALONE_MODE !== 'true') {
+    if (staticDataUrl === '') {
       setTimeout(() => {
         this.fetchActivitiesJson();
       }, 10000 * (2 ** invalidSessionCount));
@@ -387,6 +411,9 @@ class App extends React.Component {
       ? 'presentation'
       : null;
     const { intl } = this.props;
+    const otherData = activitiesJson?.other || {};
+    const learnMoreUrl = toSafeUrl(otherData[LEARNING_DASHBOARD_LEARN_MORE_LINK], LINK_PROTOCOLS);
+    const feedbackUrl = toSafeUrl(otherData[LEARNING_DASHBOARD_FEEDBACK_LINK], LINK_PROTOCOLS);
 
     const pluginUserDataCardTitle = activitiesJson?.pluginUserDataCardTitles?.[0];
     // This line generates an array of all the plugin entries of all users,
@@ -437,8 +464,7 @@ class App extends React.Component {
                 : null
             }
             <br />
-            { activitiesJson?.other
-              && activitiesJson.other[LEARNING_DASHBOARD_LEARN_MORE_LINK] !== ''
+            { learnMoreUrl !== ''
               && (
                 <>
                   <span className="text-sm font-light font-base mt-0">
@@ -447,7 +473,7 @@ class App extends React.Component {
                         <a
                           target="_blank"
                           rel="noreferrer"
-                          href={activitiesJson.other[LEARNING_DASHBOARD_LEARN_MORE_LINK]}
+                          href={learnMoreUrl}
                           className="underline"
                         >
                           {intl.formatMessage({ id: 'app.learningDashboard.learnMoreLinkText', defaultMessage: 'this article' })}
@@ -747,8 +773,7 @@ class App extends React.Component {
         </TabsUnstyled>
         <UserDetails dataJson={activitiesJson} />
         <hr className="my-8" />
-        { activitiesJson?.other
-          && activitiesJson.other[LEARNING_DASHBOARD_FEEDBACK_LINK] !== ''
+        { feedbackUrl !== ''
           && (
             <>
               <div className="mt-6 mb-4 text-sm font-light font-base text-gray-500">
@@ -757,7 +782,7 @@ class App extends React.Component {
                     <a
                       target="_blank"
                       rel="noreferrer"
-                      href={activitiesJson.other[LEARNING_DASHBOARD_FEEDBACK_LINK]}
+                      href={feedbackUrl}
                       className="underline"
                     >
                       {intl.formatMessage({ id: 'app.learningDashboard.feedbackLinkText', defaultMessage: 'here' })}
