@@ -172,7 +172,7 @@ export default defineConfig(({ command, mode }) => {
       hmr: {
         protocol: 'wss',
         clientPort: Number(process.env.HMR_CLIENT_PORT) || 443,
-        path: '/html5client/ws',
+        path: 'ws',
       },
       watch: {
         ignored: ['**/node_modules/**', '**/.yalc/**'],

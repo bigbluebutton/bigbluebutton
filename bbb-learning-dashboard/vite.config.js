@@ -64,7 +64,7 @@ export default defineConfig(({ mode }) => {
       hmr: {
         protocol: 'wss',
         clientPort: Number(process.env.HMR_CLIENT_PORT) || 443,
-        path: '/learning-analytics-dashboard/ws',
+        path: 'ws',
       },
     },
   };
