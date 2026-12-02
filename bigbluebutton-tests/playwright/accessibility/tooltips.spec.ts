@@ -29,13 +29,23 @@ test.describe.parallel('Accessible tooltips', { tag: '@ci' }, () => {
     await expect(mediaAreaButton).not.toHaveAttribute('aria-describedby', /.+/);
     await expect(mediaAreaButton).not.toHaveAttribute('id', /^tippy-/);
 
-    // The tooltip says more than the name: it describes the control, and only it does
+    // The tooltip's text is already in the name ("View users' connection status"): not a description
     const connectionStatusButton = modPage.locator(e.connectionStatusBtn);
     await connectionStatusButton.focus();
+    await expect(tooltip).toContainText('Connection status');
+    await expect(connectionStatusButton).not.toHaveAttribute('aria-describedby', /.+/);
+
+    // The tooltip says more than the name: it describes the control, and only it does
+    const skipSlide = modPage.locator(e.skipSlide);
+    await skipSlide.focus();
     await expect(tooltip).toHaveCount(1);
+    await expect(tooltip).toContainText('Select slide');
     const tooltipId = await tooltip.getAttribute('id');
     expect(tooltipId, 'the shown tooltip should have an id').toBeTruthy();
-    await expect(connectionStatusButton).toHaveAttribute('aria-describedby', tooltipId!);
+    // Its own popup is the only tooltip among the ids it is described by
+    const describedBy = ((await skipSlide.getAttribute('aria-describedby')) ?? '').split(/\s+/);
+    expect(describedBy).toContain(tooltipId);
+    expect(describedBy.filter((id) => id.startsWith('tippy-'))).toEqual([tooltipId]);
   });
 
   test('Esc hides a tooltip without moving focus', async ({ browser, context, page }, testInfo) => {
