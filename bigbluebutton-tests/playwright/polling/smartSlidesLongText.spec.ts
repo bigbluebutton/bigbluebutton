@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { Browser, BrowserContext, expect, TestInfo } from '@playwright/test';
 import fs from 'fs';
 import path from 'path';
 
@@ -81,65 +81,130 @@ class SmartSlidesLongText extends MultiUsers {
     await this.userPage.wasRemoved(e.pollingContainer, 'should remove the poll for the attendee once it is cancelled');
   }
 
-  // Longest time the presenter's main thread stayed busy while moving to a slide, from a 50 ms heartbeat.
-  static async busyTimeOnSlideChange(testPage: Page, slide: number): Promise<number> {
+  static async installBusyProbe(testPage: Page) {
     await testPage.page.evaluate(() => {
-      const w = window as unknown as { busyProbe?: { last: number; max: number } };
+      const w = window as unknown as { busyProbe?: { last: number; max: number; label: HTMLDivElement } };
       if (!w.busyProbe) {
-        const probe = { last: performance.now(), max: 0 };
+        const label = document.createElement('div');
+        label.textContent = 'longest pause since slide change: 0 ms';
+        Object.assign(label.style, {
+          background: 'rgba(0, 0, 0, 0.8)',
+          bottom: '12px',
+          color: 'white',
+          font: '14px sans-serif',
+          padding: '6px 8px',
+          position: 'fixed',
+          right: '12px',
+          zIndex: '2147483647',
+        });
+        document.body.appendChild(label);
+        const probe = { last: performance.now(), max: 0, label };
         w.busyProbe = probe;
         setInterval(() => {
           const now = performance.now();
           probe.max = Math.max(probe.max, now - probe.last - 50);
           probe.last = now;
+          probe.label.textContent = `longest pause since slide change: ${Math.round(probe.max)} ms`;
         }, 50);
       }
+    });
+  }
+
+  static async resetBusyProbe(testPage: Page) {
+    await SmartSlidesLongText.installBusyProbe(testPage);
+    await testPage.page.evaluate(() => {
+      const w = window as unknown as { busyProbe: { last: number; max: number; label: HTMLDivElement } };
       w.busyProbe.last = performance.now();
       w.busyProbe.max = 0;
+      w.busyProbe.label.textContent = 'longest pause since slide change: 0 ms';
     });
-    await util.goToSlide(testPage, slide);
-    await testPage.page.waitForTimeout(SETTLE_MS);
+  }
+
+  static async readBusyProbe(testPage: Page): Promise<number> {
     return testPage.page.evaluate(() => (window as unknown as { busyProbe: { max: number } }).busyProbe.max);
   }
+
+  async busyTimesOnSlideChange(slide: number): Promise<{ presenter: number; viewer: number }> {
+    await Promise.all([
+      SmartSlidesLongText.resetBusyProbe(this.modPage),
+      SmartSlidesLongText.resetBusyProbe(this.userPage),
+    ]);
+    await util.goToSlide(this.modPage, slide);
+    await Promise.all([this.modPage.page.waitForTimeout(SETTLE_MS), this.userPage.page.waitForTimeout(SETTLE_MS)]);
+    const [presenter, viewer] = await Promise.all([
+      SmartSlidesLongText.readBusyProbe(this.modPage),
+      SmartSlidesLongText.readBusyProbe(this.userPage),
+    ]);
+    return { presenter, viewer };
+  }
+}
+
+async function prepareSmartSlides(browser: Browser, context: BrowserContext, testInfo: TestInfo) {
+  const smartSlides = new SmartSlidesLongText(browser, context);
+  await initializePages(smartSlides, browser, { isMultiUser: true, recordVideo: true, testInfo });
+
+  const longLine = 'Lorem ipsum dolor sit amet consectetur adipiscing elit. '
+    .repeat(Math.ceil(LONG_LINE_LENGTH / 56))
+    .slice(0, LONG_LINE_LENGTH);
+  const pdfPath = testInfo.outputPath('long-text-line.pdf');
+  fs.writeFileSync(
+    pdfPath,
+    buildPdf([
+      { lines: ['Which colour do you prefer?', '', 'a) Blue', 'b) Green'], size: 18 },
+      // tiny font so that the whole line stays on the page and is extracted as one line
+      { lines: [longLine], size: 0.03 },
+      { lines: ['Which city is the capital of France?', '', 'a) Paris', 'b) Rome'], size: 18 },
+    ]),
+  );
+  await smartSlides.uploadDeck(pdfPath);
+  return smartSlides;
 }
 
 test.describe.parallel('Polling', { tag: '@ci' }, () => {
   test.describe('Smart Slides', () => {
-    test('Slide with a very long text line', async ({ browser, context }, testInfo) => {
-      const smartSlides = new SmartSlidesLongText(browser, context);
-      await initializePages(smartSlides, browser, { isMultiUser: true, testInfo });
-
-      const longLine = 'Lorem ipsum dolor sit amet consectetur adipiscing elit. '
-        .repeat(Math.ceil(LONG_LINE_LENGTH / 56))
-        .slice(0, LONG_LINE_LENGTH);
-      const pdfPath = testInfo.outputPath('long-text-line.pdf');
-      fs.writeFileSync(
-        pdfPath,
-        buildPdf([
-          { lines: ['Which colour do you prefer?', '', 'a) Blue', 'b) Green'], size: 18 },
-          // tiny font so that the whole line stays on the page and is extracted as one line
-          { lines: [longLine], size: 0.03 },
-          { lines: ['Which city is the capital of France?', '', 'a) Paris', 'b) Rome'], size: 18 },
-        ]),
-      );
-      await smartSlides.uploadDeck(pdfPath);
-
+    test('Regular quick-poll slide', async ({ browser, context }, testInfo) => {
+      const smartSlides = await prepareSmartSlides(browser, context, testInfo);
       await smartSlides.quickPollOffersAnswers(1, 'Which colour do you prefer?', ['a) Blue', 'b) Green']);
 
-      const controlBusyMs = await SmartSlidesLongText.busyTimeOnSlideChange(smartSlides.modPage, 3);
-      await SmartSlidesLongText.busyTimeOnSlideChange(smartSlides.modPage, 1);
-      const longLineBusyMs = await SmartSlidesLongText.busyTimeOnSlideChange(smartSlides.modPage, 2);
-      const allowedMs = Math.max(controlBusyMs * ALLOWED_FACTOR, MIN_ALLOWED_BUSY_MS);
+      const { presenter } = await smartSlides.busyTimesOnSlideChange(3);
       testInfo.annotations.push({
         type: 'busy time',
-        description: `regular quick-poll slide ${Math.round(controlBusyMs)} ms, long text line ${Math.round(longLineBusyMs)} ms, allowed ${Math.round(allowedMs)} ms`,
+        description: `regular quick-poll slide presenter ${Math.round(presenter)} ms`,
       });
-      expect(
-        longLineBusyMs,
-        'the presenter tab should stay about as responsive on a slide with a long text line as on a regular quick-poll slide',
-      ).toBeLessThanOrEqual(allowedMs);
+      expect(presenter, 'the presenter tab should stay responsive on a regular quick-poll slide').toBeLessThanOrEqual(
+        MIN_ALLOWED_BUSY_MS,
+      );
+    });
 
-      await smartSlides.quickPollOffersAnswers(1, 'Which colour do you prefer?', ['a) Blue', 'b) Green']);
+    test('Slide with a very long text line', async ({ browser, context }, testInfo) => {
+      const smartSlides = await prepareSmartSlides(browser, context, testInfo);
+      const control = await smartSlides.busyTimesOnSlideChange(3);
+      await smartSlides.busyTimesOnSlideChange(1);
+      const longLine = await smartSlides.busyTimesOnSlideChange(2);
+      const viewerAllowedMs = Math.max(control.viewer * ALLOWED_FACTOR, MIN_ALLOWED_BUSY_MS);
+      const presenterAllowedMs = Math.max(control.presenter * ALLOWED_FACTOR, MIN_ALLOWED_BUSY_MS);
+      testInfo.annotations.push({
+        type: 'busy time',
+        description: [
+          `regular slide presenter ${Math.round(control.presenter)} ms`,
+          `regular slide viewer ${Math.round(control.viewer)} ms`,
+          `long text line presenter ${Math.round(longLine.presenter)} ms`,
+          `long text line viewer ${Math.round(longLine.viewer)} ms`,
+        ].join(', '),
+      });
+
+      await expect(
+        smartSlides.userPage.page.locator(e.quickPoll),
+        'the attendee should not get quick-poll controls',
+      ).toHaveCount(0);
+      expect(
+        longLine.viewer,
+        'the attendee tab should stay about as responsive as it is on a regular slide',
+      ).toBeLessThanOrEqual(viewerAllowedMs);
+      expect(
+        longLine.presenter,
+        'the presenter tab should stay about as responsive on a slide with a long text line as on a regular quick-poll slide',
+      ).toBeLessThanOrEqual(presenterAllowedMs);
     });
   });
 });
