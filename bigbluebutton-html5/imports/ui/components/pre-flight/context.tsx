@@ -49,6 +49,12 @@ export interface PreFlightContextValue {
   // The moderator's changes to the picked mode's settings, staged the same way.
   roomModeEdits: RoomModeEdits;
   setRoomModeEdit: <K extends RoomModeEditableId>(id: K, value: RoomModeEditableValues[K]) => void;
+  // Shared with SetupPanel so the microphone activity preview opens the same
+  // device the user picked and waits for the permission check to settle.
+  inputDeviceId: string;
+  setInputDeviceId: React.Dispatch<React.SetStateAction<string>>;
+  microphoneReady: boolean;
+  setMicrophoneReady: (ready: boolean) => void;
   // Set by the setup panel so the join can persist the camera selections
   // (device, profile, virtual background) right before joining.
   commitCameraRef: React.MutableRefObject<(() => void) | null>;

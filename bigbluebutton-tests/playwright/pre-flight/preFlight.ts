@@ -124,6 +124,13 @@ export class PreFlight extends MultiUsers {
 
   async joinsAudioWithoutModal() {
     await this.initUserPageWithPreFlight();
+    if (this.modPage.testInfo?.project.name === 'Chromium') {
+      await this.userPage.hasElement(
+        `${e.preFlightMuteToggle}[data-talking="true"]`,
+        'should pulse the pre-flight microphone button on speech activity',
+        ELEMENT_WAIT_TIME,
+      );
+    }
     await this.confirmJoin();
 
     await this.userPage.hasElement(
@@ -141,7 +148,18 @@ export class PreFlight extends MultiUsers {
 
   async joinsMutedWhenMicToggledOff() {
     await this.initUserPageWithPreFlight();
+    if (this.modPage.testInfo?.project.name === 'Chromium') {
+      await this.userPage.hasElement(
+        `${e.preFlightMuteToggle}[data-talking="true"]`,
+        'should pulse the pre-flight microphone button before muting',
+        ELEMENT_WAIT_TIME,
+      );
+    }
     await this.userPage.waitAndClick(e.preFlightMuteToggle);
+    await this.userPage.wasRemoved(
+      `${e.preFlightMuteToggle}[data-talking="true"]`,
+      'should clear the pre-flight microphone activity state when muted',
+    );
     await this.confirmJoin();
 
     await this.userPage.hasElement(
