@@ -1616,6 +1616,7 @@
     "app.createBreakoutRoom.infoBannerTitle": "Did you know?",
     "app.createBreakoutRoom.infoBannerText": "You need to drag the names of the users to add them to a Breakout Room.",
     "app.createBreakoutRoom.infoBannerGotIt": "Got it!",
+    "app.createBreakoutRoom.infoBannerClose": "Close tip",
     "app.createBreakoutRoom.start": "Start",
     "app.createBreakoutRoom.megaphone": "Send message",
     "app.createBreakoutRoom.megaphoneTooltip": "Send message to all rooms",
