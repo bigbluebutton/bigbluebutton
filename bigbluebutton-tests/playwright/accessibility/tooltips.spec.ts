@@ -103,7 +103,18 @@ test.describe.parallel('Accessible muted alert', { tag: ['@ci', '@media'] }, () 
     await expect(modPage.locator(e.unmuteMicButton)).toBeFocused();
   });
 
-  test('Esc gives the focus to the microphone from anywhere', async ({ browser, context, page }, testInfo) => {
+  test('Esc on the alert gives the focus back to the microphone', async ({ browser, context, page }, testInfo) => {
+    const session = new MultiUsers(browser, context);
+    await joinWithMutedAlert(session, page, testInfo);
+    const modPage = session.modPage.page;
+
+    await modPage.locator(e.closeMutedAlert).focus();
+    await modPage.keyboard.press('Escape');
+    await expect(modPage.locator(e.closeMutedAlert)).toBeHidden();
+    await expect(modPage.locator(e.unmuteMicButton)).toBeFocused();
+  });
+
+  test('Esc from elsewhere closes the alert and keeps the focus', async ({ browser, context, page }, testInfo) => {
     const session = new MultiUsers(browser, context);
     await joinWithMutedAlert(session, page, testInfo);
     const modPage = session.modPage.page;
@@ -111,6 +122,6 @@ test.describe.parallel('Accessible muted alert', { tag: ['@ci', '@media'] }, () 
     await modPage.locator(e.chatBox).focus();
     await modPage.keyboard.press('Escape');
     await expect(modPage.locator(e.closeMutedAlert)).toBeHidden();
-    await expect(modPage.locator(e.unmuteMicButton)).toBeFocused();
+    await expect(modPage.locator(e.chatBox)).toBeFocused();
   });
 });

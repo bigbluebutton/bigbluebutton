@@ -120,7 +120,10 @@ class MutedAlert extends Component {
   }
 
   handleKeyDown(e) {
-    if (e.key === ESCAPE) this.closeAlert(true);
+    if (e.key !== ESCAPE) return;
+    // Focus elsewhere (e.g. typing in the chat) stays where it is
+    const warning = this.warningRef.current;
+    this.closeAlert(!!warning && warning.contains(document.activeElement));
   }
 
   cloneMediaStream() {
@@ -183,8 +186,8 @@ class MutedAlert extends Component {
     if (nextRaise !== raise) this.setState({ raise: nextRaise });
   }
 
-  // Esc and the close button move the focus to the control that raised the
-  // alert, once the alert (and the close button, if focused) is gone
+  // When the focus is on the alert (its close button), closing it moves the
+  // focus to the control that raised the alert, once the alert is gone
   closeAlert(restoreFocus = false) {
     const { intl, onCloseFocus } = this.props;
 
