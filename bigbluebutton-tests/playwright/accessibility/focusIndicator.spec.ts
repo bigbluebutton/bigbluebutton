@@ -10,6 +10,12 @@ const FOCUSABLE_CONTROLS = [e.prevSlide, e.multiUsersWhiteboardOn, e.fitToWidthB
 // TODO(#26830): promote to @ci after the proxied dev environment can complete session teardown.
 // accessibility/menuTriggers.spec.ts times out in the same teardown after its assertions pass.
 test.describe.parallel('Accessibility', { tag: '@need-update' }, () => {
+  test('focus indicator blending preserves color alpha', () => {
+    expect(blendCssColorWithBackground('rgba(15, 112, 215, 0.2)', 'rgb(255, 255, 255)', 0.5)).toBe(
+      'rgb(231, 241, 251)',
+    );
+  });
+
   test('keyboard focus indicators meet non-text contrast requirements', async ({ browser, page }, testInfo) => {
     const meetingPage = new Page(browser, page, testInfo);
     await meetingPage.init(true, { shouldCheckAllInitialSteps: false, testInfo });

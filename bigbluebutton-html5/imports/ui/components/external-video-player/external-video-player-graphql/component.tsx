@@ -623,12 +623,20 @@ const ExternalVideoPlayer: React.FC<ExternalVideoPlayerProps> = ({
       const iframe = playerParentRef.current?.querySelector('iframe');
       setIframeFocused(document.activeElement === iframe);
     };
+    let blurTimeout: number | undefined;
+    const syncIframeFocusAfterBlur = () => {
+      window.clearTimeout(blurTimeout);
+      blurTimeout = window.setTimeout(syncIframeFocus, 0);
+    };
 
-    window.addEventListener('blur', syncIframeFocus);
+    window.addEventListener('blur', syncIframeFocusAfterBlur);
     window.addEventListener('focus', syncIframeFocus);
+    document.addEventListener('focusin', syncIframeFocus);
     return () => {
-      window.removeEventListener('blur', syncIframeFocus);
+      window.clearTimeout(blurTimeout);
+      window.removeEventListener('blur', syncIframeFocusAfterBlur);
       window.removeEventListener('focus', syncIframeFocus);
+      document.removeEventListener('focusin', syncIframeFocus);
     };
   }, []);
 

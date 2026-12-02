@@ -2,15 +2,12 @@ import { Page as PlaywrightPage } from '@playwright/test';
 
 export const MIN_NON_TEXT_CONTRAST_RATIO = 3;
 
-type Rgb = { r: number; g: number; b: number };
+type Rgba = { r: number; g: number; b: number; a: number };
 
-const parseRgb = (color: string): Rgb => {
-  const channels = color
-    .match(/[\d.]+/g)
-    ?.slice(0, 3)
-    .map(Number);
-  if (!channels || channels.length !== 3) throw new Error(`Unsupported CSS color: ${color}`);
-  return { r: channels[0], g: channels[1], b: channels[2] };
+const parseRgb = (color: string): Rgba => {
+  const channels = color.match(/[\d.]+/g)?.map(Number);
+  if (!channels || channels.length < 3) throw new Error(`Unsupported CSS color: ${color}`);
+  return { r: channels[0], g: channels[1], b: channels[2], a: channels[3] ?? 1 };
 };
 
 export function contrastRatioForCssColors(first: string, second: string): number {
@@ -18,7 +15,7 @@ export function contrastRatioForCssColors(first: string, second: string): number
     const channel = value / 255;
     return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
   };
-  const luminance = ({ r, g, b }: Rgb) => 0.2126 * normalize(r) + 0.7152 * normalize(g) + 0.0722 * normalize(b);
+  const luminance = ({ r, g, b }: Rgba) => 0.2126 * normalize(r) + 0.7152 * normalize(g) + 0.0722 * normalize(b);
   const values = [luminance(parseRgb(first)), luminance(parseRgb(second))];
   return (Math.max(...values) + 0.05) / (Math.min(...values) + 0.05);
 }
@@ -26,8 +23,9 @@ export function contrastRatioForCssColors(first: string, second: string): number
 export function blendCssColorWithBackground(foreground: string, background: string, opacity: number): string {
   const foregroundRgb = parseRgb(foreground);
   const backgroundRgb = parseRgb(background);
+  const effectiveOpacity = foregroundRgb.a * opacity;
   const blend = (foregroundChannel: number, backgroundChannel: number) =>
-    Math.round(foregroundChannel * opacity + backgroundChannel * (1 - opacity));
+    Math.round(foregroundChannel * effectiveOpacity + backgroundChannel * (1 - effectiveOpacity));
   return `rgb(${blend(foregroundRgb.r, backgroundRgb.r)}, ${blend(foregroundRgb.g, backgroundRgb.g)}, ${blend(foregroundRgb.b, backgroundRgb.b)})`;
 }
 
