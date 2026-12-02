@@ -168,6 +168,9 @@ export default defineConfig(({ command, mode }) => {
           entryFileNames: 'assets/main.safari-[hash].js',
         },
       } : {},
+      // Licences of the bundled packages, as webpack's *.LICENSE.txt files. Not in .vite/:
+      // build.sh copies dist/*, which skips dot directories.
+      license: { fileName: 'licenses.txt' },
     },
   };
 });
