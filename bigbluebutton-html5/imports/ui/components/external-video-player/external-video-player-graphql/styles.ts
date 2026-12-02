@@ -38,7 +38,7 @@ export const VideoPlayerWrapper = styled.div<VideoPlayerWrapperProps>`
   width: 100%;
   height: 100%;
 
-  &:focus-within {
+  &.bbb-external-video-player--iframe-focused {
     outline: ${borderSize} solid ${focusRingColor};
     outline-offset: calc(-1 * ${borderSize});
   }
