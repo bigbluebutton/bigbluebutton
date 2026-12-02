@@ -137,6 +137,13 @@ there compares like with like.
   ClamAV running) were recorded again from packages built from that
   change, on v4.0.x-develop of that day (14be447fd5).
 
+  On 2026-12-02 the integrator cases were added (`*.greenlight.*`,
+  `*.moodle.*`, `*.scalelite.*` and `*.api-php.*`), with
+  `updateRecordings.meta.camel-case-key`, which took over the
+  `camel-case-key` variant of `updateRecordings.meta.update` as a defect
+  case. They were recorded from a stack running packages built from
+  v4.0.x-develop of that day (70e387b19d).
+
 ## Reviewing
 
 A recording becomes an expectation only after a person reviews it against the

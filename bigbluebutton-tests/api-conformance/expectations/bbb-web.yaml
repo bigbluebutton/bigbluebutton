@@ -51,3 +51,9 @@ expected:
   - id: presentation.conversion.error-in-progress
     reason: "after PAGE_COUNT_* or OFFICE_DOC_CONVERSION_*, the presentation's row keeps uploadInProgress true: updateErrors sets only the error"
     issue: https://github.com/bigbluebutton/bigbluebutton/issues/26795
+  - id: updateRecordings.meta.camel-case-key
+    reason: "updateRecordings lower-cases a meta_ param's name, so meta_meetingName adds meetingname beside the recording's meetingName instead of updating it"
+    issue: https://github.com/bigbluebutton/bigbluebutton/issues/26887
+  - id: updateRecordings.moodle.metadata
+    reason: "Moodle sends a recording's metadata back to rename it; bbb-web lower-cases the names, so meetingId, meetingName and isBreakout get lower-case copies beside them"
+    issue: https://github.com/bigbluebutton/bigbluebutton/issues/26887
