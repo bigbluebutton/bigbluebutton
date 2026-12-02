@@ -88,4 +88,14 @@ test.describe.parallel('Layout - new presenter propagation', { tag: '@ci' }, () 
     await layouts.initModPage2();
     await layouts.newPresenterPropagatesLocalPresentation(layouts.modPage2);
   });
+
+  test('A viewer that restored the presentation locally pushes it once made presenter', async ({
+    browser,
+    context,
+  }, testInfo) => {
+    const layouts = new Layouts(browser, context);
+    await initializePages(layouts, browser, { isMultiUser: true, testInfo, recordVideo: true });
+    await layouts.newPresenterPropagatesLocalPresentation(layouts.userPage);
+  });
 });
+

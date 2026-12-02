@@ -302,9 +302,10 @@ const PushLayoutEngine = (props) => {
         });
       }
     };
+    const becamePresenter = isPresenter && prevProps.isPresenter === false;
     // Sync local state of push layout
     if ((isModerator || isPresenter)
-      && pushLayoutMeetingDidChange
+      && (pushLayoutMeetingDidChange || becamePresenter)
       && pushLayoutMeeting !== pushLayout) {
       updateSettings({
         application: {
@@ -348,7 +349,6 @@ const PushLayoutEngine = (props) => {
       || !equalDouble(presentationVideoRate, prevProps.presentationVideoRate);
     // A follower's presentation state is local (never propagated) and its restore
     // memory may be stale: on becoming presenter, adopt what is being shown.
-    const becamePresenter = isPresenter && prevProps.isPresenter === false;
     if (becamePresenter) {
       Session.setItem('presentationLastState', presentationIsOpen);
     }
