@@ -5,6 +5,7 @@ import {
   colorOverlaysDarkTheme,
   colorTextDarkTheme,
   colorPrimaryDarkTheme,
+  colorPrimaryTextDarkTheme,
   colorHoverBgDark,
   colorToggleBgDisabledDarkTheme,
   colorTldrawBackground,
@@ -25,7 +26,7 @@ const DtfInvert = `
     --darkreader-text--color-white: ${colorTextDarkTheme} !important;
     --darkreader-text--color-gray-dark: ${colorTextDarkTheme} !important;
     --darkreader-bg--color-primary: ${colorPrimaryDarkTheme} !important;
-    --darkreader-text--color-primary: ${colorPrimaryDarkTheme} !important;
+    --darkreader-text--color-primary: ${colorPrimaryTextDarkTheme} !important;
     --darkreader-bg--item-focus-border: ${colorPrimaryDarkTheme} !important;
     --darkreader-bg--list-item-bg-hover: ${colorHoverBgDark} !important;
     --list-item-bg-hover: ${colorHoverBgDark} !important;
