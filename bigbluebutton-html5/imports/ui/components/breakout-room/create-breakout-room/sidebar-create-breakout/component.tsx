@@ -117,6 +117,10 @@ const intlMessages = defineMessages({
     id: 'app.createBreakoutRoom.infoBannerGotIt',
     description: 'Info banner got it button',
   },
+  infoBannerClose: {
+    id: 'app.createBreakoutRoom.infoBannerClose',
+    description: 'Info banner close button label',
+  },
   startLabel: {
     id: 'app.createBreakoutRoom.start',
     description: 'Start button label',
@@ -674,13 +678,14 @@ const SidebarCreateBreakout: React.FC<SidebarCreateBreakoutProps> = ({
         onClick={() => setMoreOptionsOpen(!moreOptionsOpen)}
         aria-label={intl.formatMessage(intlMessages.moreOptions)}
         aria-expanded={moreOptionsOpen}
+        aria-controls="breakout-more-options"
       >
         <Styled.ExpandIcon $expanded={moreOptionsOpen}>
           <ExpandMoreIcon />
         </Styled.ExpandIcon>
         {intl.formatMessage(intlMessages.moreOptions)}
       </Styled.MoreOptionsToggle>
-      <Styled.MoreOptionsContent $expanded={moreOptionsOpen}>
+      <Styled.MoreOptionsContent id="breakout-more-options" $expanded={moreOptionsOpen}>
         {optionsConfig.filter((o) => o.allowed).map((opt) => {
           const switchId = (opt as { inputId?: string }).inputId ?? `opt-${opt.key}`;
           return (
@@ -716,7 +721,7 @@ const SidebarCreateBreakout: React.FC<SidebarCreateBreakoutProps> = ({
             </Styled.InfoText>
             <Styled.InfoClose
               onClick={() => setInfoBannerVisible(false)}
-              aria-label={intl.formatMessage(intlMessages.dismissLabel)}
+              aria-label={intl.formatMessage(intlMessages.infoBannerClose)}
             >
               ✕
             </Styled.InfoClose>
