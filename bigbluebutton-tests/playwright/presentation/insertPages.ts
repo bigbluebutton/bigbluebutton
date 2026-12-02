@@ -45,6 +45,11 @@ type FileToInsert = string | GeneratedFile;
 // A file of 30 pages, whose conversion takes a while.
 const MANY_PAGES = buildPdfWithPages(30);
 
+// The event the plugin SDK dispatches for presentation.insertPages (PresentationCommandsEnum.INSERT_PAGES).
+const PLUGIN_INSERT_PAGES_COMMAND = 'PRESENTATION_INSERT_PAGES_COMMAND';
+// The event the plugin SDK dispatches for presentation.upload (PresentationCommandsEnum.UPLOAD).
+const PLUGIN_UPLOAD_COMMAND = 'PRESENTATION_UPLOAD_COMMAND';
+
 // What a page showed since the probe was installed: every toast, every screen-reader alert, the state of the
 // insert button, the image of the current slide, the status of the rows in progress of the upload toast and
 // the text of the export toast, each with the time it was seen.
@@ -916,9 +921,9 @@ export class InsertPages extends Create {
 
   // ---------- breakout rooms ----------
 
-  // The presenter of a breakout room is offered the button only when allowPresentationManagementInBreakouts is on,
-  // as the other entry points of presentation management (actions-bar/media-area/container.tsx).
-  async insertButtonInBreakoutRoom(allowedInRooms: boolean, overrides?: ClientSettingsOverrides) {
+  // Opens the first breakout room as its presenter (the moderator), once the room shows the presentation and its
+  // slide controls. Checks that the room runs with the expected allowPresentationManagementInBreakouts.
+  private async openBreakoutRoomAsPresenter(allowedInRooms: boolean, overrides?: ClientSettingsOverrides) {
     if (!this?.userPage) throw new Error('userPage not initialized');
     // control: the setting does not apply outside a breakout room
     await InsertPages.waitForPresentation(this.modPage);
@@ -942,10 +947,72 @@ export class InsertPages extends Create {
       'should show the slide controls to the room presenter',
       ELEMENT_WAIT_LONGER_TIME,
     );
+    await InsertPages.slidePath(room);
+    return room;
+  }
+
+  // The presenter of a breakout room is offered the button only when allowPresentationManagementInBreakouts is on,
+  // as the other entry points of presentation management (actions-bar/media-area/container.tsx).
+  async insertButtonInBreakoutRoom(allowedInRooms: boolean, overrides?: ClientSettingsOverrides) {
+    const room = await this.openBreakoutRoomAsPresenter(allowedInRooms, overrides);
     if (allowedInRooms) {
       await room.hasElement(e.insertPagesButton, 'should offer the room presenter to insert pages');
     } else {
       await room.wasRemoved(e.insertPagesButton, 'should not offer the room presenter to insert pages');
+    }
+    await room.page.close();
+  }
+
+  // The plugin command presentation.insertPages follows the same setting as the button: in a breakout room
+  // without presentation management, a blank page sent by a plugin is not inserted.
+  async pluginInsertInBreakoutRoom(allowedInRooms: boolean, overrides?: ClientSettingsOverrides) {
+    const room = await this.openBreakoutRoomAsPresenter(allowedInRooms, overrides);
+    const total = await InsertPages.totalSlides(room);
+
+    await InsertPages.sendInsertCommands(room, [{ position: 1 }]);
+
+    if (allowedInRooms) {
+      await InsertPages.expectTotalSlides(room, total + 1, 'should insert the blank page sent by the plugin');
+    } else {
+      // a blank page is inserted in well under this time when allowed
+      await room.page.waitForTimeout(NO_MORE_TOASTS_TIME);
+      await InsertPages.expectTotalSlides(room, total, 'should not insert the blank page sent by the plugin');
+    }
+    await room.page.close();
+  }
+
+  // The plugin command presentation.upload follows the same setting: in a breakout room without presentation
+  // management, a file sent by a plugin is not uploaded; with it, the file becomes the current presentation.
+  async pluginUploadInBreakoutRoom(allowedInRooms: boolean, overrides?: ClientSettingsOverrides) {
+    const room = await this.openBreakoutRoomAsPresenter(allowedInRooms, overrides);
+    this.watchUploadPosts(room);
+    const totalBefore = await InsertPages.totalSlides(room);
+    const slideBefore = await InsertPages.slidePath(room);
+
+    await InsertPages.sendUploadCommand(room, e.insertThreePagesFileName);
+
+    if (allowedInRooms) {
+      await expect
+        .poll(() => this.uploadPostCount(room), { message: 'should upload the file sent by the plugin' })
+        .toBe(1);
+      await InsertPages.expectTotalSlides(
+        room,
+        3,
+        'the file sent by the plugin should become the current presentation',
+      );
+      await expect
+        .poll(() => InsertPages.slidePath(room), {
+          message: 'should show the uploaded presentation',
+          timeout: ELEMENT_WAIT_LONGER_TIME,
+        })
+        .not.toBe(slideBefore);
+    } else {
+      // the upload POST of an allowed command starts in well under this time
+      await room.page.waitForTimeout(NO_MORE_TOASTS_TIME);
+      expect(this.uploadPostCount(room), 'should not upload the file sent by the plugin').toBe(0);
+      // the room presenter cannot open the presentation list here: the current presentation tells it
+      await InsertPages.expectTotalSlides(room, totalBefore, 'should keep the current presentation');
+      expect(await InsertPages.slidePath(room), 'should keep the current slide').toBe(slideBefore);
     }
     await room.page.close();
   }
@@ -1223,5 +1290,192 @@ export class InsertPages extends Create {
       this.modPage.page.locator(e.ariaPoliteAlert),
       'should alert the screen reader that the slide content changed',
     ).toHaveText(`${e.presentationChangedSlideLabel} 2`, { timeout: ELEMENT_WAIT_LONGER_TIME });
+  }
+
+  // ---------- Ac-C 1 and 2: the plugin command presentation.insertPages ----------
+
+  // Sends the plugin command the way the plugin SDK does: a CustomEvent on the window of the page.
+  private static async sendInsertCommands(testPage: Page, commands: { position: number; file?: string }[]) {
+    const details = commands.map(({ position, file }) =>
+      file
+        ? {
+            position,
+            content: { base64: fixtureFile(file).buffer.toString('base64') },
+            mimeType: 'application/pdf',
+            filename: file,
+          }
+        : { position, content: null },
+    );
+    await testPage.page.evaluate(
+      ([eventName, list]) => {
+        list.forEach((detail) => window.dispatchEvent(new CustomEvent(eventName, { detail })));
+      },
+      [PLUGIN_INSERT_PAGES_COMMAND, details] as const,
+    );
+  }
+
+  // Sends the plugin command presentation.upload the way the plugin SDK does, with a PDF of core/media.
+  private static async sendUploadCommand(testPage: Page, file: string) {
+    const detail = {
+      content: { base64: fixtureFile(file).buffer.toString('base64') },
+      mimeType: 'application/pdf',
+      filename: file,
+    };
+    await testPage.page.evaluate(
+      ([eventName, eventDetail]) => {
+        window.dispatchEvent(new CustomEvent(eventName, { detail: eventDetail }));
+      },
+      [PLUGIN_UPLOAD_COMMAND, detail] as const,
+    );
+  }
+
+  // Two commands whose content cannot be read, then two over the maximum size, sent in a row: each one gets a
+  // warning of its own, none replaces another, and nothing is uploaded.
+  async pluginWarningsInARow() {
+    await InsertPages.waitForPresentation(this.modPage);
+    await this.modPage.closeAllToastNotifications();
+    this.watchUploadPosts(this.modPage);
+    const total = await InsertPages.totalSlides(this.modPage);
+    const maxSize = await this.modPage.page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            meetingClientSettings: { public: { presentation: { mirroredFromBBBCore: { uploadSizeMax: number } } } };
+          }
+        ).meetingClientSettings.public.presentation.mirroredFromBBBCore.uploadSizeMax,
+    );
+
+    // the oversized content is built in the page: 30 MB would take a while to reach it
+    await this.modPage.page.evaluate(
+      ([eventName, size]) => {
+        const oversized = 'A'.repeat(Math.ceil((size + 1) / 3) * 4);
+        [
+          { position: 1, content: { dataUrl: 'not a data URL' }, filename: 'first.pdf' },
+          { position: 1, content: { dataUrl: 'not a data URL' }, filename: 'second.pdf' },
+          { position: 1, content: { base64: oversized }, filename: 'big-one.pdf' },
+          { position: 1, content: { base64: oversized }, filename: 'big-two.pdf' },
+        ].forEach((detail) => window.dispatchEvent(new CustomEvent(eventName, { detail })));
+      },
+      [PLUGIN_INSERT_PAGES_COMMAND, maxSize] as const,
+    );
+
+    for (const filename of ['first.pdf', 'second.pdf']) {
+      await InsertPages.expectToast(
+        this.modPage,
+        failedText(filename),
+        `should warn that the pages of ${filename} could not be inserted`,
+        ELEMENT_WAIT_LONGER_TIME,
+      );
+    }
+    for (const filename of ['big-one.pdf', 'big-two.pdf']) {
+      await InsertPages.expectToast(
+        this.modPage,
+        `${filename}: ${e.presentationTooLargeLabel} ${(maxSize / 1000 / 1000).toFixed(2)} MB`,
+        `should warn that ${filename} is too large`,
+        ELEMENT_WAIT_LONGER_TIME,
+      );
+    }
+    expect(this.uploadPostCount(this.modPage), 'should send no upload').toBe(0);
+    await InsertPages.expectTotalSlides(this.modPage, total, 'should insert no page');
+    this.expectNoPageErrors();
+  }
+
+  // From slide 2, three commands sent in a row, without waiting: the 3 pages of a PDF at position 3, a blank
+  // page at position 3 and a blank page at position 0. The blank page of position 3 comes right after the
+  // pages of the PDF, a new page 1 is added, the presenter stays on the same page and no alert fires.
+  async pluginCommandsInARow() {
+    await InsertPages.waitForPresentation(this.modPage);
+    const total = await InsertPages.totalSlides(this.modPage);
+    const deck = await InsertPages.slidePaths(this.modPage, 1, 3);
+    await InsertPages.goToSlide(this.modPage, 2);
+    // the chat message and each slide change leave an alert for 15 s
+    await InsertPages.waitForEmptyAlert(this.modPage, 5);
+    await InsertPages.installProbe(this.modPage);
+    const since = await InsertPages.now(this.modPage);
+
+    await InsertPages.sendInsertCommands(this.modPage, [
+      { position: 3, file: e.insertThreePagesFileName },
+      { position: 3 },
+      { position: 0 },
+    ]);
+
+    await InsertPages.expectTotalSlides(this.modPage, total + 5, 'should insert the 3 pages and the 2 blank pages');
+    await InsertPages.nextRender(this.modPage);
+    await InsertPages.nextRender(this.modPage);
+    expect(
+      (await InsertPages.probeMarks(this.modPage, 'alert', since)).filter((mark) => mark.value),
+      'should fire no screen reader alert',
+    ).toEqual([]);
+    await expect(this.modPage.page.locator(e.ariaPoliteAlert), 'the alert should stay empty').toHaveText('');
+    const shown = (await InsertPages.probeMarks(this.modPage, 'slide', since)).map((mark) => mark.value);
+    expect(
+      shown.filter((value) => value && value !== deck[1]),
+      'the presenter should not change page',
+    ).toEqual([]);
+    await InsertPages.expectCurrentSlide(this.modPage, 3, 'the current page should move from 2 to 3');
+    expect(await InsertPages.slidePath(this.modPage), 'the presenter should stay on the same page').toBe(deck[1]);
+
+    const after = await InsertPages.slidePaths(this.modPage, 1, 8);
+    expect(deck, 'slide 1 should be a new page').not.toContain(after[0]);
+    expect(after.slice(1, 3), 'the old slides 1 and 2 should move to 2 and 3').toEqual(deck.slice(0, 2));
+    const inserted = [
+      { width: 1024, height: 768 },
+      { width: 1280, height: 720 },
+      { width: 1024, height: 768 },
+    ];
+    for (const [index, size] of inserted.entries()) {
+      await InsertPages.goToSlide(this.modPage, index + 4);
+      expect(
+        await InsertPages.slideSize(this.modPage),
+        `slide ${index + 4} should be page ${index + 1} of the file`,
+      ).toEqual(size);
+    }
+    expect(deck, 'slide 7 should be a new page').not.toContain(after[6]);
+    expect(new Set(after.slice(0, 7)).size, 'slides 1 to 7 should be seven different pages').toBe(7);
+    expect(after[7], 'the old slide 3 should come after the blank page of position 3').toBe(deck[2]);
+    this.expectNoPageErrors();
+  }
+
+  // Two commands with a PDF, sent without waiting, with the upload POSTs held: both POSTs are pending at the
+  // same time, and once released the pages of the first command come before those of the second.
+  async pluginCommandsUploadInParallel() {
+    await InsertPages.waitForPresentation(this.modPage);
+    const total = await InsertPages.totalSlides(this.modPage);
+    const deck = await InsertPages.slidePaths(this.modPage, 1, 2);
+    await InsertPages.goToSlide(this.modPage, 1);
+    const held = await holdUploadRequests(this.modPage);
+
+    await InsertPages.sendInsertCommands(this.modPage, [
+      { position: 2, file: e.insertThreePagesFileName },
+      { position: 2, file: e.insertSquareFileName },
+    ]);
+    await expect
+      .poll(() => held.requests.length, {
+        message: 'should send the second upload POST while the first one is still pending',
+        timeout: ELEMENT_WAIT_LONGER_TIME,
+      })
+      .toBe(2);
+    held.release();
+
+    await InsertPages.expectTotalSlides(this.modPage, total + 5, 'should insert the pages of both files');
+    await InsertPages.expectCurrentSlide(this.modPage, 1, 'the presenter should stay on slide 1');
+    const after = await InsertPages.slidePaths(this.modPage, 1, 7);
+    expect(after[0], 'slide 1 should stay in place').toBe(deck[0]);
+    expect(after[6], 'the old slide 2 should come after the inserted pages').toBe(deck[1]);
+    const expected = [
+      { width: 1024, height: 768 },
+      { width: 1280, height: 720 },
+      { width: 1024, height: 768 },
+      { width: 600, height: 600 },
+      { width: 600, height: 600 },
+    ];
+    for (const [index, size] of expected.entries()) {
+      await InsertPages.goToSlide(this.modPage, index + 2);
+      expect(
+        await InsertPages.slideSize(this.modPage),
+        `slide ${index + 2} should be ${index < 3 ? `page ${index + 1} of the first file` : 'a page of the second file'}`,
+      ).toEqual(size);
+    }
+    this.expectNoPageErrors();
   }
 }
