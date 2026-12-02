@@ -330,7 +330,7 @@ Under the hood, BigBlueButton 3.0 installs on Ubuntu 22.04 64-bit, and the follo
 - Gradle 9.8.0
 - Groovy 5.1.3
 - Java 21
-- Spring 7.0.9
+- Spring 7.0.11
 - Spring Boot 4.1.1
 - Tomcat 11.0.27 (embedded in bbb-web)
 - FreeSWITCH 1.11.3 (since BigBlueButton 3.0.36; earlier 3.0 releases shipped a patched 1.10.12)
