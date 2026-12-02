@@ -352,7 +352,9 @@ export async function initializePages(
   initOptions?: InitOptions,
 ): Promise<void> {
   const { isMultiUser, createParameter, joinParameter, testInfo, recordVideo } = initOptions || {};
-  const context = await browser.newContext(recordVideo ? { recordVideo: { dir: 'test-results/' } } : {});
+  const context = await browser.newContext(
+    recordVideo ? { recordVideo: { dir: testInfo?.outputPath('videos') || 'test-results/' } } : {},
+  );
   const page = await context.newPage();
   await testInstance.initModPage(page, { createParameter, joinParameter, testInfo });
   if (isMultiUser) await testInstance.initUserPage(context, { createParameter, joinParameter, testInfo });
