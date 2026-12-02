@@ -157,6 +157,7 @@ class ActionsBar extends PureComponent {
       isPresentationEnabled,
       ariaHidden,
       isDarkThemeEnabled,
+      isMobile,
       showScreenshareQuickSwapButton,
       isReactionsButtonEnabled,
       isRaiseHandEnabled,
@@ -179,7 +180,6 @@ class ActionsBar extends PureComponent {
         role="region"
         aria-label={intl.formatMessage(intlMessages.actionsBarLabel)}
         aria-hidden={ariaHidden}
-        onFocus={(event) => event.target.scrollIntoView({ block: 'nearest', inline: 'nearest' })}
         style={
           {
             position: 'absolute',
@@ -188,8 +188,8 @@ class ActionsBar extends PureComponent {
             height: actionsBarStyle.height,
             width: actionsBarStyle.width,
             padding: actionsBarStyle.padding,
-            overflowX: 'auto',
-            overflowY: 'hidden',
+            ...(isMobile && { overflowX: 'auto' }),
+            ...(isMobile && { overflowY: 'hidden' }),
           }
         }
       >
