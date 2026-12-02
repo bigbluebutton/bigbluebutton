@@ -50,6 +50,13 @@ export const VideoPlayerWrapper = styled.div<VideoPlayerWrapperProps>`
     border-radius: ${lgBorderRadius};
   }
 
+  &:fullscreen.bbb-external-video-player--iframe-focused {
+    outline: none;
+    box-shadow:
+      inset 0 0 0 ${borderSize} ${focusRingColor},
+      inset 0 0 0 calc(2 * ${borderSize}) ${colorBlack};
+  }
+
   ${({ fullscreen }) => fullscreen && `
     position: fixed;
     top: 0;
@@ -57,13 +64,6 @@ export const VideoPlayerWrapper = styled.div<VideoPlayerWrapperProps>`
     width: 100vw;
     height: 100vh;
     z-index: 99;
-
-    &.bbb-external-video-player--iframe-focused {
-      outline: none;
-      box-shadow:
-        inset 0 0 0 ${borderSize} ${focusRingColor},
-        inset 0 0 0 calc(2 * ${borderSize}) ${colorBlack};
-    }
   `}
 `;
 
