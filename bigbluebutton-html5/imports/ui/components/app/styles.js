@@ -121,6 +121,12 @@ const DtfInvert = `
   button[data-test*="Background"][style*="background-image"] {
     background-image: var(--original-background-image, inherit) !important;
   }
+  [data-test="recordingIndicator"] button:focus-visible,
+  [data-test="leaveMeetingDropdown"]:focus-visible,
+  [data-test="optionsButton"]:focus-visible {
+    outline: 0.125rem solid ${colorPrimaryTextDarkTheme} !important;
+    outline-offset: 0.125rem !important;
+  }
 `;
 
 const DtfBrandingInvert = `
