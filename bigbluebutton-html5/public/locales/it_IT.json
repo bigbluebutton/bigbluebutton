@@ -1615,6 +1615,7 @@
     "app.createBreakoutRoom.infoBannerTitle": "Lo sapevi?",
     "app.createBreakoutRoom.infoBannerText": "È necessario trascinare i nomi degli utenti per aggiungerli ad una stanza separata.",
     "app.createBreakoutRoom.infoBannerGotIt": "Ho capito!",
+    "app.createBreakoutRoom.infoBannerClose": "Chiudi suggerimento",
     "app.createBreakoutRoom.start": "Avvia",
     "app.createBreakoutRoom.megaphone": "Invia messaggio",
     "app.createBreakoutRoom.megaphoneTooltip": "Invia messaggio a tutte le stanze",
