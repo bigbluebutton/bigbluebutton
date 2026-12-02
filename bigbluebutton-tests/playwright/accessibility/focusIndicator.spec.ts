@@ -77,13 +77,13 @@ test.describe.parallel('Accessibility', { tag: '@need-update' }, () => {
     if (await meetingPage.page.locator(e.audioSettingsModal).isVisible()) {
       await meetingPage.page.locator(e.closeModal).click();
     }
-    await meetingPage.page.locator(e.mediaAreaButton).click();
-    await meetingPage.page.locator(e.shareExternalVideoBtn).click();
-    await meetingPage.page.locator(e.startShareVideoBtn).evaluate((element) => {
+    await meetingPage.page.locator(e.settingsSidebarButton).click();
+    const regularDisabledButton = 'button[data-test="decreaseFontSize"]';
+    await meetingPage.page.locator(regularDisabledButton).evaluate((element) => {
       element.removeAttribute('disabled');
       element.setAttribute('aria-disabled', 'true');
     });
-    await assertFocusIndicator(e.startShareVideoBtn);
+    await assertFocusIndicator(regularDisabledButton);
     await meetingPage.page.keyboard.press('Escape');
 
     await meetingPage.page.locator(e.timerStopwatchFeature).click();
