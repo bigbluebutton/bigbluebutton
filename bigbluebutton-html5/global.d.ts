@@ -1,3 +1,10 @@
+/// <reference types="vite/client" />
+
+// Set by vite.config.js from CLIENT_BUILD
+interface ImportMetaEnv {
+  readonly VITE_CLIENT_BUILD: string;
+}
+
 // Type declarations for CSS imports
 declare module '*.css' {
   const content: Record<string, string>;
