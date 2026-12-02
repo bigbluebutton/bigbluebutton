@@ -217,7 +217,20 @@ export class PreFlight extends MultiUsers {
 
   async picksDevicesInTheSetupPanel() {
     await this.initUserPageWithPreFlight();
-    // The camera and quality selectors are disabled while the camera is off.
+
+    // The camera device selector is available even before the camera is turned on.
+    await this.userPage.hasElementDisabled(
+      e.preFlightCameraQuality,
+      'should keep camera quality disabled while the camera is off',
+    );
+    await this.userPage.waitAndClick(e.preFlightCameraDevice);
+    await this.userPage.hasElement(
+      `${e.selectMenuItem} >> nth=0`,
+      'should list camera devices while the camera is off',
+    );
+    await this.userPage.waitAndClick(`${e.selectMenuItem} >> nth=0`);
+    await this.userPage.wasRemoved(`${e.selectMenuItem} >> nth=0`, 'should close the camera dropdown');
+
     await this.enableCamera();
 
     const selectors = [
@@ -234,6 +247,26 @@ export class PreFlight extends MultiUsers {
       await this.userPage.waitAndClick(`${e.selectMenuItem} >> nth=0`);
       await this.userPage.wasRemoved(`${e.selectMenuItem} >> nth=0`, `should close the dropdown of ${selector}`);
     }
+
+    await this.userPage.waitAndClick(e.preFlightCameraToggle);
+    await this.userPage.wasRemoved(
+      e.webcamMirroredVideoPreview,
+      'should stop the camera preview when the camera is toggled off',
+    );
+    await this.userPage.hasElementDisabled(
+      e.preFlightCameraQuality,
+      'should disable camera quality again when the camera is turned off',
+    );
+    await this.userPage.waitAndClick(e.preFlightCameraDevice);
+    await this.userPage.hasElement(
+      `${e.selectMenuItem} >> nth=0`,
+      'should keep camera devices selectable after closing the camera',
+    );
+    await this.userPage.waitAndClick(`${e.selectMenuItem} >> nth=0`);
+    await this.userPage.wasRemoved(
+      `${e.selectMenuItem} >> nth=0`,
+      'should close the camera dropdown after toggling off',
+    );
 
     await this.confirmJoin();
     await this.userPage.hasElement(
