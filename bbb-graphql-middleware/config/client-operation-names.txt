@@ -3,7 +3,7 @@
 # change while the process runs (gauges go up and down by it, and counters do not leave the
 # registry), so the cap admits names in the order they arrive and cannot evict the least used; this
 # list keeps the client's own operations from falling into (other) when the cap fills.
-# bigbluebutton-html5/scripts/check-client-operation-names.js keeps it in sync with the client.
+# bigbluebutton-html5/scripts/check-client-operation-names.cjs keeps it in sync with the client.
 AudioOnlyUsers
 BreakoutRoomCallModerator
 BreakoutRoomCreate

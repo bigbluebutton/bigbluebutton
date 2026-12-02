@@ -4,7 +4,7 @@ on:
     types: [opened, synchronize, reopened]
     paths:
       - "bigbluebutton-html5/imports/**"
-      - "bigbluebutton-html5/scripts/check-client-operation-names.js"
+      - "bigbluebutton-html5/scripts/check-client-operation-names.cjs"
       - "bigbluebutton-html5/package.json"
       - "bigbluebutton-html5/package-lock.json"
       - "bbb-graphql-middleware/config/client-operation-names.txt"
@@ -29,4 +29,4 @@ jobs:
         run: npm ci
       - name: check the list against the client's operations
         working-directory: bigbluebutton-html5
-        run: node scripts/check-client-operation-names.js
+        run: node scripts/check-client-operation-names.cjs
