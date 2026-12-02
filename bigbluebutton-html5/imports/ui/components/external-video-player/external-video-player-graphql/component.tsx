@@ -629,6 +629,8 @@ const ExternalVideoPlayer: React.FC<ExternalVideoPlayerProps> = ({
       blurTimeout = window.setTimeout(syncIframeFocus, 0);
     };
 
+    setIframeFocused(false);
+    syncIframeFocusAfterBlur();
     window.addEventListener('blur', syncIframeFocusAfterBlur);
     window.addEventListener('focus', syncIframeFocus);
     document.addEventListener('focusin', syncIframeFocus);
@@ -638,7 +640,7 @@ const ExternalVideoPlayer: React.FC<ExternalVideoPlayerProps> = ({
       window.removeEventListener('focus', syncIframeFocus);
       document.removeEventListener('focusin', syncIframeFocus);
     };
-  }, []);
+  }, [playerUrl]);
 
   const handleOnReady = (player: ReactPlayer) => {
     // displayName rather than constructor.name: production builds minify class names, so the
