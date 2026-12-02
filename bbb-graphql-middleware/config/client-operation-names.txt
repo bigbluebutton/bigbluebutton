@@ -111,6 +111,7 @@ PollSubmitVote
 PresAnnotationDelete
 PresAnnotationSubmit
 PresentationExport
+PresentationInsertBlankPage
 PresentationPublishCursor
 PresentationRemove
 PresentationSetCurrent
