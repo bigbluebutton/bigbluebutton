@@ -28,7 +28,7 @@ test.describe('Touch drawing with browser zoom enabled', { tag: '@ci' }, () => {
     await expect.poll(() => editor.evaluate((value) => value.getCurrentPageShapes().length)).toBeGreaterThan(before);
 
     const offWhiteboard = await page.evaluate(() => {
-      const candidates = [...document.querySelectorAll('button, input, header, nav')];
+      const candidates = Array.from(document.querySelectorAll('button, input, header, nav'));
       const element = candidates.find((candidate) => {
         const rect = candidate.getBoundingClientRect();
         return !candidate.closest('#presentationInnerWrapper') && rect.width > 20 && rect.height > 20;
