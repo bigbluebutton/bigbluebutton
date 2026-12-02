@@ -57,6 +57,9 @@ function gzipAssetsPlugin() {
   };
 }
 
+// What index.html loads itself stays out of main, so it loads main only behind the gate
+const INDEX_OWN = /index\.html|^\0vite\/|client[\\/](entry\.ts|stylesheets[\\/])/;
+
 export default defineConfig(({ command, mode }) => {
   const isBuild = command === 'build';
   const isProd = mode === 'production' || isBuild;
@@ -167,7 +170,19 @@ export default defineConfig(({ command, mode }) => {
           codeSplitting: false,
           entryFileNames: 'assets/main.safari-[hash].js',
         },
-      } : {},
+      } : {
+        output: {
+          codeSplitting: {
+            // As webpack (#22817): no chunk to load in the middle of a meeting, except Mermaid
+            groups: [
+              { name: 'mermaid', test: /node_modules[\\/](mermaid|@mermaid-js)[\\/]/, priority: 1 },
+              { name: 'main', test: (id) => !INDEX_OWN.test(id) },
+            ],
+            // Else the preload helper, which main imports too, moves into main
+            includeDependenciesRecursively: false,
+          },
+        },
+      },
       // Licences of the bundled packages, as webpack's *.LICENSE.txt files. Not in .vite/:
       // build.sh copies dist/*, which skips dot directories.
       license: { fileName: 'licenses.txt' },
