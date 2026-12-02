@@ -16,6 +16,7 @@ import PreFlightContext, { AUDIO_MODES, AudioMode } from './context';
 import { setPreFlightCompleted, setPreFlightShareCamera } from './service';
 import { getAudioModeAvailability } from './audio-options';
 import { LoadingContext } from '/imports/ui/components/common/loading-screen/loading-screen-HOC/component';
+import { getStoredAudioInputDeviceId } from '/imports/api/audio/client/bridge/service';
 import AudioService, {
   setUserSelectedListenOnly,
   setUserSelectedMicrophone,
@@ -125,6 +126,10 @@ const PreFlight: React.FC<PreFlightProps> = ({
   // Where listen only is off, a denied microphone can still be passed over:
   // the user joins without audio and can join it from the session.
   const [microphoneSkipped, setMicrophoneSkipped] = useState(false);
+  const [inputDeviceId, setInputDeviceId] = useState<string>(
+    () => (getStoredAudioInputDeviceId() as string) || '',
+  );
+  const [microphoneReady, setMicrophoneReady] = useState(false);
   const commitCameraRef = useRef<(() => void) | null>(null);
   const audioModeTouched = useRef(false);
 
@@ -244,6 +249,10 @@ const PreFlight: React.FC<PreFlightProps> = ({
     devicesPending,
     permissionRetry,
     joiningWithoutAudio,
+    inputDeviceId,
+    setInputDeviceId,
+    microphoneReady,
+    setMicrophoneReady,
     commitCameraRef,
     commit,
   }), [
@@ -258,6 +267,8 @@ const PreFlight: React.FC<PreFlightProps> = ({
     devicesPending,
     permissionRetry,
     joiningWithoutAudio,
+    inputDeviceId,
+    microphoneReady,
     commit,
   ]);
 

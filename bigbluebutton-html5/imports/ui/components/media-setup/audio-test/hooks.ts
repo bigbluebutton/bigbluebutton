@@ -20,6 +20,10 @@ const VOLUME_POLLING_INTERVAL_MS = 100;
 // The "relevance factor" that turns hark's dB reading into a linear level: the
 // original formula divides by 20.
 const DB_AMPLIFICATION = 65;
+const NOISE_FLOOR_RATIO = 0.1;
+// Hold active speech briefly across short pauses between syllables so the
+// pulsing indicator does not flicker off mid-sentence.
+const ACTIVITY_HOLD_MS = 400;
 
 export interface AudioDevices {
   inputDevices: MediaDeviceInfo[];
@@ -122,11 +126,12 @@ export interface AudioPreviewStream {
 export const useAudioPreviewStream = (
   inputDeviceId: string,
   onStreamReady?: (stream: MediaStream) => void,
+  enabled = true,
 ): AudioPreviewStream => {
   const [preview, setPreview] = useState<AudioPreviewStream>({
     stream: null,
     deviceId: null,
-    loading: true,
+    loading: enabled,
   });
   const onStreamReadyRef = useRef(onStreamReady);
   onStreamReadyRef.current = onStreamReady;
@@ -134,6 +139,11 @@ export const useAudioPreviewStream = (
   useEffect(() => {
     let cancelled = false;
     let acquiredStream: MediaStream | null = null;
+
+    if (!enabled) {
+      setPreview({ stream: null, deviceId: null, loading: false });
+      return undefined;
+    }
 
     // The previous stream was released by the cleanup below.
     setPreview((current) => ({ ...current, stream: null, loading: true }));
@@ -170,7 +180,7 @@ export const useAudioPreviewStream = (
       cancelled = true;
       if (acquiredStream) releasePreviewStream(acquiredStream);
     };
-  }, [inputDeviceId]);
+  }, [inputDeviceId, enabled]);
 
   return preview;
 };
@@ -215,6 +225,105 @@ export const useStreamVolume = (
   }, [stream, range, floor, step]);
 
   return volume;
+};
+
+/**
+ * Reports whether a microphone stream exceeds the noise floor, smoothed with a
+ * short hold so callers only re-render on speech start/stop transitions.
+ */
+export const useStreamActivity = (stream: MediaStream | null): boolean => {
+  const activeRef = useRef(false);
+  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [active, setActive] = useState(false);
+
+  useEffect(() => {
+    const clearHoldTimer = () => {
+      if (holdTimerRef.current !== null) {
+        clearTimeout(holdTimerRef.current);
+        holdTimerRef.current = null;
+      }
+    };
+
+    const setInactive = () => {
+      clearHoldTimer();
+      if (activeRef.current) {
+        activeRef.current = false;
+        setActive(false);
+      }
+    };
+
+    if (!stream || typeof stream.getAudioTracks !== 'function' || stream.getAudioTracks().length === 0) {
+      setInactive();
+      return clearHoldTimer;
+    }
+
+    let observer: ReturnType<typeof hark> | null = null;
+    try {
+      observer = hark(stream, { interval: VOLUME_POLLING_INTERVAL_MS });
+    } catch {
+      setInactive();
+      return clearHoldTimer;
+    }
+    if (!observer || typeof observer.on !== 'function') {
+      setInactive();
+      return clearHoldTimer;
+    }
+
+    const resumeAudioContext = () => {
+      observer.resume?.().catch(() => {});
+    };
+
+    const removeResumeListeners = () => {
+      window.removeEventListener('pointerdown', resumeAudioContext);
+      window.removeEventListener('keydown', resumeAudioContext);
+    };
+
+    if (observer.state !== 'running') {
+      resumeAudioContext();
+      window.addEventListener('pointerdown', resumeAudioContext);
+      window.addEventListener('keydown', resumeAudioContext);
+    }
+
+    observer.on('state_change', (state: string) => {
+      if (state === 'running') {
+        removeResumeListeners();
+      } else {
+        setInactive();
+      }
+    });
+
+    observer.on('volume_change', (dbVolume: number) => {
+      if (observer.state !== 'running') {
+        setInactive();
+        return;
+      }
+
+      const linearVolume = 10 ** (dbVolume / DB_AMPLIFICATION);
+      if (linearVolume > NOISE_FLOOR_RATIO) {
+        clearHoldTimer();
+        if (!activeRef.current) {
+          activeRef.current = true;
+          setActive(true);
+        }
+      } else if (activeRef.current && holdTimerRef.current === null) {
+        holdTimerRef.current = setTimeout(() => {
+          holdTimerRef.current = null;
+          activeRef.current = false;
+          setActive(false);
+        }, ACTIVITY_HOLD_MS);
+      }
+    });
+
+    return () => {
+      // hark's stop() emits a final volume_change synchronously, which could arm
+      // a hold timer; stop first, then clean up listeners and timers.
+      observer.stop?.();
+      removeResumeListeners();
+      setInactive();
+    };
+  }, [stream]);
+
+  return active;
 };
 
 type LoopbackAgent = { stop: () => void };
