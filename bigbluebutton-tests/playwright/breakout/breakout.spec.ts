@@ -109,6 +109,13 @@ test.describe.parallel('Breakout', { tag: '@ci' }, () => {
       await create.inheritLockSettingsCheckboxIsNotOffered();
     });
 
+    test('Collapsed more options are hidden from the keyboard', async ({ browser, context, page }, testInfo) => {
+      linkIssue(26817);
+      const create = new Create(browser, context);
+      await create.initModPage(page, { testInfo });
+      await create.collapsedMoreOptionsAreHiddenFromKeyboard();
+    });
+
     test('Locked recording setting forces the record option on', async ({ browser, context, page }, testInfo) => {
       const create = new Create(browser, context);
       await create.initModPage(page, {
