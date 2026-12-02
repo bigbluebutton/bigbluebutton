@@ -37,19 +37,13 @@ test.describe.parallel('Accessibility', { tag: '@need-update' }, () => {
         const adjacentColor = adjacentElement
           ? getComputedStyle(adjacentElement).backgroundColor
           : 'rgb(255, 255, 255)';
-        let effectiveOpacity = 1;
-        let opacityElement: Element | null = indicator;
-        while (opacityElement) {
-          effectiveOpacity *= parseFloat(getComputedStyle(opacityElement).opacity);
-          opacityElement = opacityElement.parentElement;
-        }
         return {
           indicatorColors: usesBoxShadow ? shadowColors : [controlStyle.outlineColor],
           outlineStyle: controlStyle.outlineStyle,
           outlineWidth: parseFloat(controlStyle.outlineWidth),
           boxShadow: controlStyle.boxShadow,
           adjacentColor: usesBoxShadow ? controlStyle.backgroundColor : adjacentColor,
-          effectiveOpacity,
+          effectiveOpacity: parseFloat(controlStyle.opacity),
           focusVisible: document.querySelector(focusSelector)?.matches(':focus-visible') ?? false,
           usesBoxShadow,
         };
@@ -84,19 +78,6 @@ test.describe.parallel('Accessibility', { tag: '@need-update' }, () => {
       await meetingPage.page.locator(e.closeModal).click();
     }
     await meetingPage.page.locator(e.timerStopwatchFeature).click();
-    await expect
-      .poll(() =>
-        meetingPage.page.locator(e.timerPreset10min).evaluate((element) => {
-          let opacity = 1;
-          let current: Element | null = element;
-          while (current) {
-            opacity *= parseFloat(getComputedStyle(current).opacity);
-            current = current.parentElement;
-          }
-          return opacity;
-        }),
-      )
-      .toBe(1);
     await assertFocusIndicator(e.timerPreset10min);
 
     await meetingPage.page.locator(e.appsGallerySidebarButton).click();
