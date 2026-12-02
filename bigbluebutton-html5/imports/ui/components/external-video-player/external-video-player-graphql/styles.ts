@@ -52,9 +52,10 @@ export const VideoPlayerWrapper = styled.div<VideoPlayerWrapperProps>`
 
   &:fullscreen.bbb-external-video-player--iframe-focused {
     outline: none;
-    box-shadow:
-      inset 0 0 0 ${borderSize} ${focusRingColor},
-      inset 0 0 0 calc(2 * ${borderSize}) ${colorBlack};
+    box-sizing: border-box;
+    border: ${borderSize} solid ${focusRingColor};
+    padding: ${borderSize};
+    background: ${colorBlack};
   }
 
   ${({ fullscreen }) => fullscreen && `
