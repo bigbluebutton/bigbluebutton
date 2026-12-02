@@ -96,6 +96,8 @@ Work on a component:
   exec <component> [cmd]  run cmd in its container, or a shell
   shell <component>       stop it and open a shell in a new container of it, to run it by
                           hand; exit starts it again
+  reset <component>       remove what it keeps in volumes from source (build output,
+                          dependencies, caches) and start it again: it builds from scratch
 
 Test and share:
   apimate                 open API Mate for this server in the browser, or print its URL
@@ -383,6 +385,27 @@ cmd_shell() {
   [[ -n $live ]] || fail "$1 does not run from source: use ./bbb-dev exec $1"
   check_checkout
   service_shell "${services%% *}"
+}
+
+# Removes the volumes that the override file of component $1 declares, nothing else (no data of
+# the server), and starts it again, so that it builds from scratch
+cmd_reset() {
+  local project names v vols=() services_of
+  need_component "${1:-}"
+  services_of=$services
+  [[ -n $live ]] || fail "$1 only runs as an image and keeps nothing to reset."
+  enabled | grep -qxF "$1" || fail "$1 does not run from source: ./bbb-dev enable $1"
+  check_checkout
+  project=$(docker compose config | sed -n 's/^name: //p')
+  names=$(sed -n '/^volumes:/,/^[^ #]/s/^  \([a-z0-9-]*\):.*/\1/p' "$DEV/$1.yml")
+  [[ -n $names ]] || fail "$1 keeps nothing in volumes."
+  for v in $names; do vols+=("${project}_$v"); done
+  # shellcheck disable=SC2086 # one service per word
+  docker compose rm -sf $services_of
+  docker volume rm -f "${vols[@]}"
+  prepare "$1"
+  # shellcheck disable=SC2086
+  docker compose up -d --no-deps $services_of
 }
 
 # Whether service $1 runs and passes its healthcheck now: Docker's own status lags behind a restart
@@ -695,7 +718,7 @@ case "${1:-help}" in
   help | -h | --help) usage ;;
   unfollow) cmd_unfollow "${2:?}" ;;
   view-list) view_list ;;
-  setup | build | enable | disable | run | follow | exec | shell | wait | status | apimate | tunnel)
+  setup | build | enable | disable | run | follow | exec | shell | reset | wait | status | apimate | tunnel)
     command=$1
     shift
     "cmd_$command" "$@"

@@ -123,8 +123,21 @@ Some changes need one more step:
 
 - **Database schema** (`bbb_schema.sql` or `blocknote_schema.sql`): run `./bbb-dev up -d`. The database is created again, empty.
 - **npm dependencies** of `html5`, `dashboard`, `actions`, `notes` or `playback`: installed again when `package-lock.json` changes, before the service restarts.
-- **npm dependencies** of `export`, `sfu` or `webhooks`: they come from the image. Run `./bbb-dev enable COMPONENT` again, which builds it anew.
-- **The `dev` stage** of a component's Dockerfile: run `./bbb-dev enable COMPONENT` again.
+- **npm dependencies** of `export`, `sfu` or `webhooks`, and **the `dev` stage** of a component's Dockerfile: they are in the image. Run `./bbb-dev up -d`, which builds it again.
+
+## Switch branches
+
+After `git switch`, `git pull` or a rebase, run:
+
+```bash
+./bbb-dev up -d
+```
+
+`up` builds the `dev` stages that changed and recreates the containers whose files changed. If a stage doesn't build, for example without a network, `up` warns and starts the earlier images. `./bbb-dev run` does the same before it opens the viewer. Everything else follows by itself: changed source, `package-lock.json` files and the libraries of `akka` and `web` restart or rebuild the components that use them. A changed database schema empties that database.
+
+The clones of `bbb-webrtc-sfu`, `bbb-webrtc-recorder`, `bbb-webhooks` and `bbb-playback` are repositories of their own, which a switch here doesn't change. If the branch needs another version, `up` warns, and you switch the clone yourself.
+
+If a component still acts as if built from old code or dependencies, run `./bbb-dev reset COMPONENT` (see [Troubleshoot](#troubleshoot)).
 
 ## Watch and control the containers
 
@@ -173,6 +186,7 @@ The following commands act on one component. Replace `COMPONENT` with a name fro
 ./bbb-dev restart COMPONENT      # restart it
 ./bbb-dev wait COMPONENT         # wait until it is up
 ./bbb-dev exec COMPONENT         # open a shell in its container
+./bbb-dev reset COMPONENT        # remove its build output and caches, then start it again
 ```
 
 `wait` returns when the healthcheck of the component passes, and fails and prints the log as soon as its process ends, or its container exits or keeps restarting. It waits up to 600 seconds, or as many as you give after the name. For a component without a healthcheck, running is all it can check.
@@ -259,6 +273,7 @@ If the service ends, for example because a dependency isn't up yet or the code d
 The following list covers common problems:
 
 - **Your browser warns about the certificate.** Add `data/dev-ca/rootCA.pem` to its trusted certificates.
+- **A component from source acts as if built from old code or dependencies.** Run `./bbb-dev reset COMPONENT`. It removes the volumes of that component's file in `docker/compose/dev/` (build output, `node_modules`, caches; no meetings, recordings or databases) and starts it again, so it builds from scratch.
 - **A container is red in `run`, or `wait` says it ended.** Its process ended. Run `./bbb-dev logs COMPONENT`, fix the cause, then run `./bbb-dev restart COMPONENT`.
 - **`The containers belong to the checkout in ...`** The containers were created from another checkout. Run `./bbb-dev` there.
 - **`.env is set up for ..., not ...`** Change `BBB_DOMAIN` in `.env`, then run `setup` again.

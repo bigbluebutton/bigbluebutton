@@ -8,8 +8,8 @@ containers. The guide for people is `docs/docs/development/docker-compose.md`.
 
 - First `./bbb-dev status`: it shows the domain, what runs from the checkout and each
   container's health. Edits to a component that is not listed there change nothing.
-- The containers are shared with the user. Ask before `enable`, `disable`, `down`, `setup`,
-  `build`, or anything else that recreates containers or volumes.
+- The containers are shared with the user. Ask before `enable`, `disable`, `reset`, `down`,
+  `setup`, `build`, or anything else that recreates containers or volumes.
 - Never run `./bbb-dev` from another checkout or git worktree of this repository: it refuses.
 - Databases: a schema change (`bbb_schema.sql`, `blocknote_schema.sql`) empties the database
   at the next `up -d`.
