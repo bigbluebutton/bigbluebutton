@@ -86,9 +86,7 @@ class MutedAlert extends Component {
       });
       this.speechEvents.on('stopped_speaking', () => {
         if (this._isMounted) {
-          this.timer = setTimeout(() => this.setState(
-            { visible: false },
-          ), duration);
+          this.timer = setTimeout(() => this.hideAlert(), duration);
         }
       });
     }
@@ -184,6 +182,15 @@ class MutedAlert extends Component {
       ? Math.ceil(bottom - toolbarRect.top + PRESENTATION_TOOLBAR_GAP)
       : 0;
     if (nextRaise !== raise) this.setState({ raise: nextRaise });
+  }
+
+  // Hides the alert once the user stops talking. A focused close button would
+  // vanish with it: the focus goes to the control that raised the alert first.
+  hideAlert() {
+    const { onCloseFocus } = this.props;
+    const warning = this.warningRef.current;
+    if (warning && onCloseFocus && warning.contains(document.activeElement)) onCloseFocus();
+    this.setState({ visible: false });
   }
 
   // When the focus is on the alert (its close button), closing it moves the
