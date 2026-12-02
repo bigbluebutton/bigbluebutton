@@ -482,7 +482,7 @@ const WhiteboardContainer = (props) => {
 
     if (updatedAnnotations.length > 0 || newAnnotations.length > 0) {
       if (restoreOnUpdate) {
-        MediaService.setPresentationIsOpen(layoutContextDispatch, true);
+        MediaService.reopenPresentation(layoutContextDispatch);
       }
     }
 

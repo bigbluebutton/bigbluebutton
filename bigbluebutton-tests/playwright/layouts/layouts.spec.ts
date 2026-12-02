@@ -1,5 +1,5 @@
 import { elements as e } from '../core/elements';
-import { initializePages } from '../core/helpers';
+import { initializePages, linkIssue } from '../core/helpers';
 import { test } from '../core/setup/fixtures';
 import { Layouts } from './layouts';
 
@@ -99,3 +99,19 @@ test.describe.parallel('Layout - new presenter propagation', { tag: '@ci' }, () 
   });
 });
 
+test.describe.parallel('Layout - automatic reopen and shared content', { tag: '@ci' }, () => {
+  test('A presentation reopened by an upload stays open after a screen share', async ({
+    browser,
+    context,
+  }, testInfo) => {
+    linkIssue(26514);
+    const layouts = new Layouts(browser, context);
+    await initializePages(layouts, browser, {
+      isMultiUser: true,
+      joinParameter: 'userdata-bbb_hide_presentation_on_join=true',
+      testInfo,
+      recordVideo: true,
+    });
+    await layouts.autoReopenedPresentationSurvivesScreenshare();
+  });
+});

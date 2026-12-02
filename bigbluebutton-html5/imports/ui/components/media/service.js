@@ -1,4 +1,5 @@
 import getFromUserSettings from '/imports/ui/services/users-settings';
+import Session from '/imports/ui/services/storage/in-memory';
 import { ACTIONS } from '../layout/enums';
 
 function shouldShowWhiteboard() {
@@ -15,6 +16,11 @@ const setPresentationIsOpen = (layoutContextDispatch, value) => {
     type: ACTIONS.SET_PRESENTATION_IS_OPEN,
     value,
   });
+};
+
+const reopenPresentation = (layoutContextDispatch) => {
+  Session.setItem('presentationLastState', true);
+  setPresentationIsOpen(layoutContextDispatch, true);
 };
 
 const buildLayoutWhenPresentationAreaIsDisabled = (
@@ -41,4 +47,5 @@ export default {
   shouldShowWhiteboard,
   shouldShowOverlay,
   setPresentationIsOpen,
+  reopenPresentation,
 };
