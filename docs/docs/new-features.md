@@ -511,6 +511,12 @@ A local override at `/etc/bigbluebutton/nginx/sip.nginx` is left in place and re
 
 When a user sets themselves away or back to active, a note is added to the public chat. To stop these notes in every session, set the value to `false` in `/etc/bigbluebutton/bbb-html5.yml` and restart BigBlueButton (`sudo bbb-conf --restart`); to stop them in a single session, set it in a [client settings override](/development/api#clientsettingsoverride) on the create call. The away icon on the user's avatar is not affected. `public.chat.announcePresenterChangeInChat` does the same for the note announcing a new presenter.
 
+#### Configurable whiteboard annotation types
+
+The bbb-apps-akka package has a new configuration property under `whiteboard` called `allowedAnnotationTypes`. It lists the whiteboard shape types the server accepts, stores and broadcasts; annotations of any other type are discarded. The default covers the shape types the bundled client can produce, so no action is needed unless you run a customized client or a plugin that contributes its own shape type — in which case add that type to the list in `/etc/bigbluebutton/bbb-apps-akka.conf` and restart BigBlueButton. A configured list replaces the default rather than extending it. See [Change which whiteboard shape types the server accepts](/administration/customize#change-which-whiteboard-shape-types-the-server-accepts).
+
+Two related behaviour changes ship with it. The server now rejects the `video` shape type, which the HTML5 client still permits, so a video inserted on the whiteboard is drawn for its author but not shared or recorded. And annotations carrying a link that is not an `http://` or `https://` URL are rejected; the whiteboard's own link editor only ever produces `https://` URLs, so this does not affect normal use.
+
 ### Changes to events.xml
 
 Retired events
