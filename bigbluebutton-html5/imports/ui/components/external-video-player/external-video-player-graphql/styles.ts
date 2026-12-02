@@ -5,7 +5,10 @@ import {
   borderSize,
   lgBorderRadius,
 } from '/imports/ui/stylesheets/styled-components/general';
-import { focusRingColor } from '/imports/ui/stylesheets/styled-components/palette';
+import {
+  colorBlack,
+  focusRingColor,
+} from '/imports/ui/stylesheets/styled-components/palette';
 import Button from '/imports/ui/components/common/button/component';
 
 type VideoPlayerWrapperProps = {
@@ -54,6 +57,13 @@ export const VideoPlayerWrapper = styled.div<VideoPlayerWrapperProps>`
     width: 100vw;
     height: 100vh;
     z-index: 99;
+
+    &.bbb-external-video-player--iframe-focused {
+      outline: none;
+      box-shadow:
+        inset 0 0 0 ${borderSize} ${focusRingColor},
+        inset 0 0 0 calc(2 * ${borderSize}) ${colorBlack};
+    }
   `}
 `;
 
