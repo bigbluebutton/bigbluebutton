@@ -22,6 +22,13 @@ fail() {
   exit 1
 }
 
+# Fails with the usage $2 if more than $1 arguments follow
+max_args() {
+  local max=$1 usage=$2
+  shift 2
+  (($# <= max)) || fail "Usage: ./bbb-dev $usage"
+}
+
 # Sets for component $1: its bake target, its services, how it runs from source (empty for a
 # local image only: nginx and init), the checkout of an external component that enable clones,
 # and the directories its volumes are mounted on: they have to exist in the checkout (all ignored
@@ -209,6 +216,8 @@ switch_to() {
   [[ -e .env ]] || fail "Run ./bbb-dev setup first."
   check_checkout
   files=$(compose_file "$@")
+  [[ -z ${COMPOSE_FILE+x} ]] ||
+    echo "COMPOSE_FILE is set in your environment and overrides .env: unset it to use this." >&2
   # COMPOSE_FILE from the environment wins over .env, so .env is written only if the files are valid
   if ! errors=$(COMPOSE_FILE=$files docker compose config -q 2>&1); then
     echo "$errors" >&2
@@ -240,6 +249,7 @@ ensure_clone() {
 
 cmd_enable() {
   local names c file image='' files='' missing=''
+  max_args 2 'enable <component>|all [--image]' "$@"
   if [[ ${2:-} == --image ]]; then
     image=1
   elif [[ -n ${2:-} ]]; then
@@ -272,6 +282,7 @@ cmd_enable() {
 }
 
 cmd_disable() {
+  max_args 1 'disable <component>|all' "$@"
   if [[ ${1:-} == all ]]; then
     switch_to
   else
@@ -290,9 +301,10 @@ bake() {
 }
 
 cmd_build() {
-  local no_cache='' target=default # the bake group of all images
+  local c='' no_cache='' target=default # the bake group of all images
   if [[ ${1:-} && $1 != --no-cache ]]; then
-    need_component "$1"
+    c=$1
+    need_component "$c"
     shift
   fi
   if [[ ${1:-} == --no-cache ]]; then
@@ -301,6 +313,9 @@ cmd_build() {
   fi
   (($# == 0)) || fail "Usage: ./bbb-dev build [component] [--no-cache]"
   bake ${no_cache:+"$no_cache"} "$target"
+  # enable runs such a component from source, not this image
+  [[ -z $c || -z $live ]] ||
+    echo "./bbb-dev enable $c --image runs this image (enable $c without --image runs it from source)."
 }
 
 # The services that run from source
@@ -381,6 +396,7 @@ service_shell() {
 }
 
 cmd_shell() {
+  max_args 1 'shell <component>' "$@"
   need_component "${1:-}"
   [[ -n $live ]] || fail "$1 does not run from source: use ./bbb-dev exec $1"
   check_checkout
@@ -391,6 +407,7 @@ cmd_shell() {
 # the server), and starts it again, so that it builds from scratch
 cmd_reset() {
   local project names v vols=() services_of
+  max_args 1 'reset <component>' "$@"
   need_component "${1:-}"
   services_of=$services
   [[ -n $live ]] || fail "$1 only runs as an image and keeps nothing to reset."
@@ -427,6 +444,7 @@ is_ready() {
 # at most $2 seconds; fails as soon as one has exited or crashes, or, from source, has ended
 cmd_wait() {
   local s end ended id state code restarts first
+  max_args 2 'wait <component> [seconds]' "$@"
   need_component "${1:-}"
   [[ ${2:-600} =~ ^[0-9]+$ ]] || fail "Usage: ./bbb-dev wait <component> [seconds]"
   end=$((SECONDS + ${2:-600}))
@@ -469,6 +487,7 @@ cmd_wait() {
 
 cmd_status() {
   local c
+  max_args 0 status "$@"
   echo "Domain: $(env_value BBB_DOMAIN)"
   echo "From your checkout:"
   for c in $(enabled); do
@@ -490,6 +509,7 @@ apimate_url() {
 # Opens API Mate with this server's URL and secret; prints the link if no browser can be opened.
 cmd_apimate() {
   local url opener=xdg-open
+  max_args 0 apimate "$@"
   url=$(apimate_url)
   # Not `open` everywhere: on some Linux distributions it is openvt
   [[ $(uname) != Darwin ]] || opener=open
@@ -521,6 +541,7 @@ wait_for_log() {
 # shortcut: enable and disable while this runs end the tunnel's setup; run tunnel again.
 cmd_tunnel() {
   local url addr
+  max_args 0 tunnel "$@"
   [[ -e .env ]] || fail "Run ./bbb-dev setup first."
   check_checkout
   echo "./bbb-dev tunnel is experimental." >&2

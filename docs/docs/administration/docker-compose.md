@@ -73,8 +73,8 @@ echo "BBB_PAGE_TOKEN_SECRET=$(openssl rand -hex 32)" >> .env
 ```bash
 # a pull request build
 BBB_WEB_IMAGE=ghcr.io/bigbluebutton/bigbluebutton/bbb-web:pr-12345
-# a local build (docker buildx bake, see the development guide)
-BBB_SHARED_NOTES_SERVER_IMAGE=localhost/bbb-shared-notes-server:dev
+# a local build (./bbb-dev build, see the development guide)
+BBB_SHARED_NOTES_SERVER_IMAGE=localhost/bbb-shared-notes-server:prod
 # a fixed image by digest
 BBB_HTML5_CLIENT_IMAGE=ghcr.io/bigbluebutton/bigbluebutton/bbb-html5-client@sha256:<digest>
 ```
