@@ -1,0 +1,38 @@
+# ./bbb-dev enable akka: the checkout in the dev stage of its Dockerfile, which says what to run
+# and how to check it. Build output goes to volumes, so the checkout gets none.
+services:
+  apps-akka:
+    image: localhost/bbb-apps-akka:dev
+    pull_policy: never
+    init: true
+    volumes:
+      - ./akka-bbb-apps:/src/akka-bbb-apps
+      - ./bbb-common-message:/src/bbb-common-message
+      - akka-target:/src/akka-bbb-apps/target
+      - akka-project-target:/src/akka-bbb-apps/project/target
+      - akka-project-project:/src/akka-bbb-apps/project/project
+      - akka-bsp:/src/akka-bbb-apps/.bsp
+      - message-target:/src/bbb-common-message/target
+      - message-project-target:/src/bbb-common-message/project/target
+      - message-project-project:/src/bbb-common-message/project/project
+      - message-bsp:/src/bbb-common-message/.bsp
+      # the configuration, where the image has it and where conf/logback.xml of reStart is found
+      - ./akka-bbb-apps/src/universal:/usr/share/bbb-apps-akka:ro
+      - ./akka-bbb-apps/src/universal/conf:/src/akka-bbb-apps/conf:ro
+      # directories, not files: a mounted file keeps the version from before git replaced it
+      - ./bigbluebutton-html5/private/config:/src/html5-config:ro
+      - akka-home:/home/sbtuser
+      # the published libraries: sbt writes them below root's passwd home
+      - akka-ivy:/root/.ivy2
+
+volumes:
+  akka-target:
+  akka-project-target:
+  akka-project-project:
+  akka-bsp:
+  message-target:
+  message-project-target:
+  message-project-project:
+  message-bsp:
+  akka-home:
+  akka-ivy:

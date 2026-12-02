@@ -73,8 +73,8 @@ echo "BBB_PAGE_TOKEN_SECRET=$(openssl rand -hex 32)" >> .env
 ```bash
 # a pull request build
 BBB_WEB_IMAGE=ghcr.io/bigbluebutton/bigbluebutton/bbb-web:pr-12345
-# a local build (docker buildx bake, see the development guide)
-BBB_SHARED_NOTES_SERVER_IMAGE=localhost/bbb-shared-notes-server:dev
+# a local build (./bbb-dev build, see the development guide)
+BBB_SHARED_NOTES_SERVER_IMAGE=localhost/bbb-shared-notes-server:prod
 # a fixed image by digest
 BBB_HTML5_CLIENT_IMAGE=ghcr.io/bigbluebutton/bigbluebutton/bbb-html5-client@sha256:<digest>
 ```
@@ -100,7 +100,7 @@ then `docker compose up -d`. A variable applies to every service that runs its i
 | `playback` | `BBB_PLAYBACK_IMAGE` |
 | `webhooks` | `BBB_WEBHOOKS_IMAGE` |
 
-`docker compose pull` tries to pull a local image too and reports an error for it. To skip it, set `pull_policy: never` for that service in a `docker-compose.override.yml` (see `docker-compose.override.sample.yml`), or run `docker compose pull --ignore-pull-failures`.
+`docker compose pull` tries to pull a local image too and reports an error for it. To skip it, set `pull_policy: never` for that service in a `docker-compose.override.yml`, or run `docker compose pull --ignore-pull-failures`.
 
 ## Data and backup
 

@@ -1,0 +1,16 @@
+# ./bbb-dev enable actions: bbb-graphql-actions live from bbb-graphql-actions/ (npm start:
+# nodemon restarts ts-node on a change in src/). Its settings come from the environment, as in
+# the image.
+services:
+  graphql-actions:
+    init: true
+    image: localhost/bbb-graphql-actions:dev
+    pull_policy: never
+    environment:
+      SERVER_HOST: 0.0.0.0
+    volumes:
+      - ./bbb-graphql-actions:/app:ro
+      - actions-node-modules:/app/node_modules
+
+volumes:
+  actions-node-modules:

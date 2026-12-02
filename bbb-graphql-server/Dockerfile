@@ -33,7 +33,7 @@ RUN apt-get update \
  && echo "$HASURA_ENTRYPOINT_SHA256  /docker-entrypoint.sh" | sha256sum -c - \
  && chmod 0755 /graphql-engine /hasura-cli /docker-entrypoint.sh
 
-FROM ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b
+FROM ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b AS production
 
 # Libraries of the engine as in opts-noble.sh; netcat for Hasura's entrypoint; netbase for
 # /etc/protocols, without which the engine makes no outbound HTTP call (the auth hook)
@@ -71,3 +71,15 @@ EXPOSE 8085
 HEALTHCHECK CMD nc -z 127.0.0.1 8085 || exit 1
 ENTRYPOINT ["docker-entrypoint.sh"]
 CMD ["graphql-engine", "serve"]
+
+# ./bbb-dev enable builds this stage (docker-bake.hcl, <target>-dev): the production image
+# running the checkout mounted from docker/compose/dev/
+FROM production AS dev
+COPY --from=watchexec /watchexec /usr/local/bin/watchexec
+# Hasura applies the metadata mounted from the checkout when it starts, so it starts again on
+# every change of it
+ENTRYPOINT []
+CMD ["watchexec", "--shell=none", "--restart", "--watch", "/usr/share/bbb-graphql-server/metadata", "--", "docker-entrypoint.sh", "graphql-engine", "serve"]
+HEALTHCHECK --start-period=30m --start-interval=2s --interval=15s CMD ["nc", "-z", "127.0.0.1", "8085"]
+
+FROM production

@@ -1,0 +1,18 @@
+# ./bbb-dev enable recorder: go run from bbb-webrtc-recorder/ (cloned by bbb-dev). It runs as
+# bigbluebutton, as in the image, so that record-and-playback can read its files.
+services:
+  webrtc-recorder:
+    image: localhost/bbb-webrtc-recorder:dev
+    pull_policy: never
+    init: true
+    user: "998:998"
+    environment:
+      GOCACHE: /go/cache
+      HOME: /tmp
+    volumes:
+      - ./bbb-webrtc-recorder:/src/bbb-webrtc-recorder:ro
+      - ./bbb-webrtc-recorder/config:/etc/bbb-webrtc-recorder:ro
+      - recorder-go-cache:/go
+
+volumes:
+  recorder-go-cache:

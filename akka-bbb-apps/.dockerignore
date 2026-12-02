@@ -15,3 +15,8 @@ Dockerfile
 *~
 
 run-dev.sh
+
+## build output, which would invalidate the image cache
+**/target
+lib_managed
+.bsp

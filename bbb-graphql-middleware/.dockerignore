@@ -1,0 +1,2 @@
+# a binary from go build in the checkout, which would invalidate the image cache
+/bbb-graphql-middleware

@@ -34,3 +34,13 @@ data/bbb-webrtc-recorder
 data/bigbluebutton
 /data/
 /docker-compose.override.yml
+
+# bbb-dev's temporary copies of .env, which hold its secrets
+.env.*
+!.env.sample
+
+# external components cloned by ./bbb-dev enable
+/bbb-playback/
+/bbb-webhooks/
+/bbb-webrtc-recorder/
+/bbb-webrtc-sfu/

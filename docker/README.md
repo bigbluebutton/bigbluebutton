@@ -34,6 +34,39 @@ not), so `v4.1` always points to the latest `v4.1` release. The labels
 `org.opencontainers.image.revision` and `org.opencontainers.image.version` of each image hold the
 commit and the dated version, `org.opencontainers.image.title` its name.
 
+## Development stages
+
+`./bbb-dev enable` runs your checkout in the `dev` stage of a component's Dockerfile (bake targets
+`<target>-dev`), with the source mounted by its file in `docker/compose/dev/`. A `dev` stage
+follows these rules:
+
+- It builds on the stages of the production image: on the build stage that has the toolchain and
+  dependencies, or on the production stage itself (named `production`), and adds only what running
+  from source needs.
+- It isn't the last stage, which is the production image. After a `dev` stage on top of
+  `production`, the file ends with `FROM production`.
+- Its `CMD` runs the service from the mounted source with
+  [watchexec](https://github.com/watchexec/watchexec) (`docker/watchexec`, the named context
+  `watchexec`), which restarts it after a change, or after a change of `package-lock.json` where
+  the service's own tools watch the source. When the service ends, the container stays, and
+  watchexec logs `[Command exited with N]`, which `./bbb-dev wait` and `run` read (as they read
+  the failures of sbt, nodemon and the webpack and React dev servers, which keep
+  waiting for the next change).
+- Its `HEALTHCHECK` passes once the service answers: `--start-period=30m` for the first build,
+  checked every 2 s while starting and every 15 s after. A service without a port has none.
+- Its file in `docker/compose/dev/` mounts directories of the checkout, not single files: a
+  mounted file keeps the version from before git replaced it, such as on a branch switch. Where
+  the image needs a file at a path of its own, the `dev` stage links it into a mounted directory.
+
+The two local tags mean different things:
+
+- `localhost/bbb-<target>:dev`: the `dev` stage.
+- `localhost/bbb-<target>:prod`: the production image that `./bbb-dev build` builds from the
+  checkout, and that `./bbb-dev enable <component> --image` runs.
+
+To use `./bbb-dev`, see
+[Develop with Docker Compose](../docs/docs/development/docker-compose.md).
+
 ## Images
 
 | Image | Source | Port | Configuration (bare-metal path) |
@@ -195,5 +228,5 @@ is described in [Install with Docker Compose](../docs/docs/administration/docker
 page of the administration documentation.
 
 To run it on your own machine and replace an image with your own build (and the HTML5 client
-with the webpack dev server), see "Develop with Docker Compose" in the
-[development guide](../docs/docs/development/dev-guide.md).
+with the webpack dev server), see
+[Develop with Docker Compose](../docs/docs/development/docker-compose.md).

@@ -1,0 +1,5 @@
+# ./bbb-dev enable graphql-server --image: the image of ./bbb-dev build graphql-server
+services:
+  graphql-server:
+    image: localhost/bbb-graphql-server:prod
+    pull_policy: never

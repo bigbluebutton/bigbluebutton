@@ -1,0 +1,25 @@
+# ./bbb-dev enable notes: bbb-shared-notes-server live from bbb-shared-notes-server/ (npm start:
+# nodemon restarts tsx on a change in src/), with config/default.yml from the checkout and
+# /etc/bigbluebutton/bbb-shared-notes-server.yml as in the image. The PDF conversion
+# (shared-notes-conversion) stays the published image. init creates blocknote_app again, empty,
+# when its schema differs from the last one, also after enable or disable.
+services:
+  shared-notes-server:
+    init: true
+    image: localhost/bbb-shared-notes-server:dev
+    pull_policy: never
+    environment:
+      SERVER_HOST: 0.0.0.0
+    volumes:
+      - ./bbb-shared-notes-server:/app:ro
+      - notes-node-modules:/app/node_modules
+      - notes-twemoji:/app/assets/twemoji
+  init:
+    volumes:
+      # the directory of blocknote_schema.sql: a mounted file keeps the version from before git
+      # replaced it
+      - ./bbb-shared-notes-server:/usr/share/bbb-shared-notes-server:ro
+
+volumes:
+  notes-node-modules:
+  notes-twemoji:

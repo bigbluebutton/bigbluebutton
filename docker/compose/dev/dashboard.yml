@@ -1,0 +1,35 @@
+# ./bbb-dev enable dashboard: the learning dashboard from the webpack dev server of the dev stage,
+# live from bbb-learning-dashboard/ (on the image's port 8080). nginx passes the dev server's
+# websocket for hot reload, as learning-dashboard-dev.nginx does on a package install.
+services:
+  learning-dashboard:
+    init: true
+    image: localhost/bbb-learning-dashboard:dev
+    pull_policy: never
+    volumes:
+      - ./bbb-learning-dashboard:/app:ro
+      - dashboard-node-modules:/app/node_modules
+  nginx:
+    configs:
+      - source: learning-dashboard-dev.nginx
+        target: /usr/share/bigbluebutton/nginx/learning-dashboard.nginx
+
+volumes:
+  dashboard-node-modules:
+
+configs:
+  # docker/nginx/learning-dashboard.nginx with the websocket
+  learning-dashboard-dev.nginx:
+    content: |
+      location ~ ^/learning-analytics-dashboard/([^/]+)/([^/]+)/learning_dashboard_data\.json$$ {
+        alias /var/bigbluebutton/learning-dashboard/$$1/$$2/learning_dashboard_data.json;
+      }
+      location /learning-analytics-dashboard/ws {
+        proxy_pass http://bbb-learning-dashboard/ws;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $$http_upgrade;
+        proxy_set_header Connection "Upgrade";
+      }
+      location /learning-analytics-dashboard/ {
+        proxy_pass http://bbb-learning-dashboard;
+      }

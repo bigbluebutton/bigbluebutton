@@ -5,4 +5,6 @@ WORKDIR /bbb-common-web
 
 COPY . .
 
-RUN ./deploy.sh
+RUN --mount=type=cache,target=/home/sbtuser/.cache,sharing=locked \
+    --mount=type=cache,target=/home/sbtuser/.sbt/boot,sharing=locked \
+    ./deploy.sh

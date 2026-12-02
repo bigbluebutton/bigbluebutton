@@ -1,0 +1,13 @@
+# ./bbb-dev enable export: bbb-export-annotations from bbb-export-annotations/, in the dev stage on top
+# of its production image, which has the tools it calls (ghostscript, cairosvg, pdftocairo) and
+# its node_modules: the checkout is mounted in a directory below them. A change to package.json
+# needs a new image, which ./bbb-dev up -d builds.
+services:
+  export-annotations:
+    image: localhost/bbb-export-annotations:dev
+    pull_policy: never
+    init: true
+    volumes:
+      - ./bbb-export-annotations:/usr/local/bigbluebutton/bbb-export-annotations/dev:ro
+      # README.md, read by a test at its path from the source
+      - ./docker:/usr/local/bigbluebutton/bbb-export-annotations/docker:ro
