@@ -406,11 +406,8 @@ const ButtonSpan = styled.span`
 
   &[aria-disabled="true"] {
     cursor: not-allowed;
+    opacity: .65;
     box-shadow: none;
-
-    & > * {
-      opacity: .65;
-    }
   }
 
   &,
@@ -888,8 +885,11 @@ const Button = styled(BaseButton)`
 
   &[aria-disabled="true"] {
     cursor: not-allowed;
-    opacity: .65;
     box-shadow: none;
+
+    & > * {
+      opacity: .65;
+    }
   }
 
   &,

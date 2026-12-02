@@ -43,7 +43,7 @@ test.describe.parallel('Accessibility', { tag: '@need-update' }, () => {
           outlineWidth: parseFloat(controlStyle.outlineWidth),
           boxShadow: controlStyle.boxShadow,
           adjacentColor: usesBoxShadow ? controlStyle.backgroundColor : adjacentColor,
-          effectiveOpacity: parseFloat(controlStyle.opacity),
+          effectiveOpacity: element.matches('[aria-disabled="true"]') ? parseFloat(controlStyle.opacity) : 1,
           focusVisible: document.querySelector(focusSelector)?.matches(':focus-visible') ?? false,
           usesBoxShadow,
         };
@@ -77,6 +77,15 @@ test.describe.parallel('Accessibility', { tag: '@need-update' }, () => {
     if (await meetingPage.page.locator(e.audioSettingsModal).isVisible()) {
       await meetingPage.page.locator(e.closeModal).click();
     }
+    await meetingPage.page.locator(e.mediaAreaButton).click();
+    await meetingPage.page.locator(e.shareExternalVideoBtn).click();
+    await meetingPage.page.locator(e.startShareVideoBtn).evaluate((element) => {
+      element.removeAttribute('disabled');
+      element.setAttribute('aria-disabled', 'true');
+    });
+    await assertFocusIndicator(e.startShareVideoBtn);
+    await meetingPage.page.keyboard.press('Escape');
+
     await meetingPage.page.locator(e.timerStopwatchFeature).click();
     await assertFocusIndicator(e.timerPreset10min);
 
