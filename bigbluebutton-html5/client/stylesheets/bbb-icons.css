@@ -1,3 +1,11 @@
+@font-face {
+  font-family: 'bbb-icons';
+  src: url('../fonts/BbbIcons/bbb-icons.woff2') format('woff2'),
+  url('../fonts/BbbIcons/bbb-icons.woff') format('woff');
+  font-weight: normal;
+  font-style: normal;
+}
+
 [class^="icon-bbb-"], [class*=" icon-bbb-"] {
   /* use !important to prevent issues with browser extensions that change fonts */
   font-family: 'bbb-icons' !important;

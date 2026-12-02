@@ -49,7 +49,7 @@ Inventory of JavaScript/TypeScript build tools in the BigBlueButton monorepo and
 
 ## HTML5 boot
 
-Classic `public/boot.js` owns the UA gate and loads `window.__BBB_ENTRY__` (hashed `bundle.[hash].js` in prod). Vite does not inject a module tag into HTML. Thin-client `loader.js` / entry hosts are not unified yet (see PR #26115).
+`index.html` is the Vite entry. Its inline classic script owns the UA gate (it shows the unsupported-browser banner, so it must stay ES5) and sets `window.bbbBoot`; `client/entry.ts` then imports the client or, for Safari 14/15, the unminified twin from the dual build. Thin-client `loader.js` / entry hosts are not unified yet (see PR #26115).
 
 ## Oxc tooling
 

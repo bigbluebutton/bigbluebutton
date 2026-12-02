@@ -1,0 +1,121 @@
+html {
+  box-sizing: border-box;
+}
+
+*, *:before, *:after {
+  box-sizing: inherit;
+}
+
+body {
+  position: fixed;
+  height: 100%;
+  font-family: 'Source Sans Pro', Arial, sans-serif;
+  font-size: 1rem; /* 16px */
+  background-color: var(--color-background, #102133);
+}
+
+/* language-specific font */
+body.lang-fa {
+  font-family: Tahoma, 'Source Sans Pro', Arial, sans-serif;
+}
+
+:-webkit-full-screen {
+  background-color: inherit;
+}
+
+a {
+  color: inherit;
+}
+
+#app {
+  height: 100%;
+  width: 100vw;
+  overflow: hidden;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0,0,0,0);
+  border: 0;
+}
+
+.set-z-index {
+  z-index: 15;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.remove-z-index {
+  z-index: 0;
+}
+/* .full-screen {
+  height: 100% !important;
+  width: 100% !important;
+  transform: translateX(0) translateY(0) translateZ(0) !important;
+} */
+
+[hidden]:not([hidden="false"]) {
+  display: none !important;
+}
+
+::-webkit-input-placeholder {
+  color: var(--palette-placeholder-text, #787675);
+  opacity: 1;
+}
+
+:-moz-placeholder, /* Firefox 4 to 18 */
+::-moz-placeholder { /* Firefox 19+ */
+  color: var(--palette-placeholder-text, #787675);
+  opacity: 1;
+}
+
+main {
+  display: initial;
+}
+
+.overrideSelect {
+  background-color: var(--color-white-surface, var(--color-white, #FFF)) !important;
+  color: var(--color-black, #000) !important;
+}
+
+.select {
+  background-color: rgba(66, 133, 244, 1) !important;
+  color: #FFF !important;
+}
+
+.fade-in {
+  opacity: 1 !important;
+}
+
+.fade-out {
+  opacity: 0 !important;
+}
+
+.browserWarning {
+  border: 5px solid var(--color-off-white-border, var(--color-off-white, #F3F6F9));
+  border-radius: 0.5rem;
+  color: var(--color-off-white-text, var(--color-off-white, #F3F6F9));
+  text-align: center;
+  width: 500px;
+  position: fixed;
+  left: 50%;
+  margin-left: -250px;
+  top: 50%;
+  margin-top: -4rem;
+  font-size: 1.5rem;
+  padding: 10px;
+  font-family: 'Source Sans Pro', Arial, sans-serif;
+}
+
+@media only screen and (max-width: 40em) {
+  .browserWarning {
+    width: 95%;
+    left: 2.5%;
+    margin-left: 0;
+  }
+}

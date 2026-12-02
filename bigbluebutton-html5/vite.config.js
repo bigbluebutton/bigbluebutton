@@ -13,59 +13,20 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const isSafariTarget = process.env.TARGET === 'safari';
 const detailedLogs = process.env.DETAILED_LOGS || false;
+// Fills %VITE_CLIENT_BUILD% in index.html: the browser gate runs before the client settings
+// (html5ClientBuild) exist. Unstamped builds fall back to the build time.
+process.env.VITE_CLIENT_BUILD = process.env.CLIENT_BUILD || String(Date.now());
 const gzip = promisify(zlib.gzip);
-const DEV_ENTRY = '/html5client/client/main.tsx';
 
 process.stdout.write(`Building: ${process.env.TARGET || 'development'}\n`);
 
-function fillEntryUrl(html, entryUrl) {
-  return html.replaceAll('__BBB_ENTRY_URL__', entryUrl);
-}
-
-/**
- * Classic public/boot.js loads window.__BBB_ENTRY__.
- * Dev: transformIndexHtml fills the Vite ESM path.
- * Prod: JS entry + emit index.html (appType custom) with hashed URL + style.css
- * (cssCodeSplit:false emits style.css but does not inject a link without an HTML entry).
- */
-function htmlBootPlugin() {
-  const indexPath = path.resolve(__dirname, 'index.html');
-
-  return {
-    name: 'bbb-html-boot',
-    transformIndexHtml: {
-      order: 'pre',
-      handler(html, ctx) {
-        if (!ctx.server) return html;
-        return fillEntryUrl(html, DEV_ENTRY);
-      },
-    },
-    generateBundle(_options, bundle) {
-      // Safari build only emits the unminified JS; the default build owns index.html.
-      if (isSafariTarget) return;
-
-      const entry = Object.values(bundle).find(
-        (chunk) => chunk.type === 'chunk' && chunk.isEntry,
-      );
-      if (!entry) {
-        this.error('bbb-html-boot: no entry chunk found');
-      }
-
-      let html = fillEntryUrl(fs.readFileSync(indexPath, 'utf8'), `./${entry.fileName}`);
-      if (!html.includes('href="style.css')) {
-        html = html.replace(
-          '</head>',
-          '  <link rel="stylesheet" href="style.css?v=VERSION" crossorigin="anonymous"/>\n</head>',
-        );
-      }
-
-      this.emitFile({
-        type: 'asset',
-        fileName: 'index.html',
-        source: html,
-      });
-    },
-  };
+// The dual build's default pass loads the Safari twin, which build-safari wrote first
+function safariEntry() {
+  if (isSafariTarget || process.env.BBB_DUAL_BUILD !== '1') return null;
+  const twin = fs.readdirSync(path.resolve(__dirname, 'dist/assets'))
+    .find((file) => /^main\.safari-[\w-]+\.js$/.test(file));
+  if (!twin) throw new Error('Safari twin not found in dist/assets, run build-safari first');
+  return `./${twin}`;
 }
 
 /** Precompress assets for nginx gzip_static (recursive; prior CompressionPlugin). */
@@ -119,7 +80,6 @@ export default defineConfig(({ command, mode }) => {
         jsxRuntime: 'classic',
         exclude: [/worker\.ts$/],
       }),
-      htmlBootPlugin(),
       isBuild && viteStaticCopy({
         targets: [
           { src: 'private', dest: '.' },
@@ -130,6 +90,8 @@ export default defineConfig(({ command, mode }) => {
     define: {
       'process.env.NODE_ENV': JSON.stringify(isProd ? 'production' : 'development'),
       'process.env.DETAILED_LOGS': JSON.stringify(detailedLogs),
+      // Read by client/entry.ts
+      BBB_SAFARI_ENTRY: JSON.stringify(isBuild ? safariEntry() : null),
     },
     resolve: {
       extensions: ['.mjs', '.js', '.jsx', '.tsx', '.ts', '.json'],
@@ -184,33 +146,28 @@ export default defineConfig(({ command, mode }) => {
     build: {
       outDir: 'dist',
       // Dual packaging: build-safari then BBB_DUAL_BUILD=1 build. Safari clears
-      // dist; the default pass must keep bundle.safari.js. Solo `npm run build`
+      // dist; the default pass must keep the twin. Solo `npm run build`
       // still empties dist as usual.
       emptyOutDir: isSafariTarget || process.env.BBB_DUAL_BUILD !== '1',
 
       sourcemap: true,
-      // Checked before loading the client, see bigbluebutton-html5/public/boot.js
+      // Checked before loading the client, see the browser gate in bigbluebutton-html5/index.html
       // Note: Keep in sync with bbb-learning-dashboard/vite.config.js
       target: ['chrome87', 'edge88', 'firefox80', 'safari14'],
       cssCodeSplit: false,
       // Safari 14/15 mis-parse some minified JS; ship an unminified twin.
-      // Keep CSS minified for both targets (default build overwrites style.css).
       minify: isSafariTarget ? false : 'oxc',
       cssMinify: true,
       assetsInlineLimit: 0,
-      rolldownOptions: {
+      // Default: index.html is the entry. Safari: only the client, without code splitting,
+      // as Safari 14/15 stays one file. client/entry.ts picks it.
+      rolldownOptions: isSafariTarget ? {
         input: path.resolve(__dirname, 'client/main.tsx'),
         output: {
-          format: 'es',
-          // Lazy chunks keep Mermaid out of the main bundle; Safari 14/15 stays one file.
-          codeSplitting: !isSafariTarget,
-          entryFileNames: isSafariTarget ? 'bundle.safari.js' : 'bundle.[hash:20].js',
-          chunkFileNames: 'chunk.[name].[hash].js',
-          assetFileNames: '[name][extname]',
+          codeSplitting: false,
+          entryFileNames: 'assets/main.safari-[hash].js',
         },
-      },
+      } : {},
     },
-    // JS entry + custom HTML emit in production; SPA index.html in dev.
-    appType: isBuild ? 'custom' : 'spa',
   };
 });
