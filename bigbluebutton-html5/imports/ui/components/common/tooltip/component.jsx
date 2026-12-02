@@ -221,8 +221,9 @@ class Tooltip extends Component {
 
   // The tooltip describes the element only when it says more than the
   // element's name and keyboard shortcut (which aria-keyshortcuts exposes),
-  // so screen readers don't read the name twice. tippy never sets
-  // aria-expanded: menu triggers manage it themselves.
+  // so screen readers don't read the name twice: a tooltip whose text (without
+  // the shortcut) is already in the name, in any case, is not a description.
+  // tippy never sets aria-expanded: menu triggers manage it themselves.
   getAriaOptions() {
     const { title } = this.props;
     const element = document.getElementById(this.tippySelectorId);
@@ -232,9 +233,12 @@ class Tooltip extends Component {
     const accessKeyElement = element && element.closest('[accesskey]');
     const shortcut = accessKeyElement
       && formatShortcut(accessKeyElement.getAttribute('accesskey') || undefined);
-    const repeatsName = !title || (!!name && (
-      title === name || (!!shortcut && title === `${name} (${shortcut})`)
-    ));
+    const shortcutSuffix = shortcut ? ` (${shortcut})` : '';
+    const text = (shortcutSuffix && title && title.endsWith(shortcutSuffix)
+      ? title.slice(0, -shortcutSuffix.length)
+      : (title || '')).trim();
+    const repeatsName = !text
+      || (!!name && name.toLowerCase().includes(text.toLowerCase()));
 
     return { content: repeatsName ? null : 'describedby', expanded: false };
   }
