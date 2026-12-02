@@ -103,10 +103,10 @@ homepage := Some(url("https://www.bigbluebutton.org"))
 libraryDependencies ++= Seq(
   // Jakarta EE 11 / Spring Framework 7 levels (aligned with Spring Boot 4.1 dependency management)
   "jakarta.validation" % "jakarta.validation-api" % "3.1.1",
-  "org.springframework.data" % "spring-data-commons" % "4.1.1",
+  "org.springframework.data" % "spring-data-commons" % "4.1.3",
   "org.hibernate.validator" % "hibernate-validator" % "9.1.5.Final",
   "org.apache.httpcomponents" % "httpclient" % "4.5.13",
-  "org.postgresql" % "postgresql" % "42.7.14",
+  "org.postgresql" % "postgresql" % "42.7.15",
   "org.hibernate" % "hibernate-core" % "5.6.1.Final",
   "org.flywaydb" % "flyway-core" % "7.8.2",
   "com.zaxxer" % "HikariCP" % "4.0.3",
