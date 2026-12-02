@@ -84,6 +84,19 @@ test.describe.parallel('Accessibility', { tag: '@need-update' }, () => {
       await meetingPage.page.locator(e.closeModal).click();
     }
     await meetingPage.page.locator(e.timerStopwatchFeature).click();
+    await expect
+      .poll(() =>
+        meetingPage.page.locator(e.timerPreset10min).evaluate((element) => {
+          let opacity = 1;
+          let current: Element | null = element;
+          while (current) {
+            opacity *= parseFloat(getComputedStyle(current).opacity);
+            current = current.parentElement;
+          }
+          return opacity;
+        }),
+      )
+      .toBe(1);
     await assertFocusIndicator(e.timerPreset10min);
 
     await meetingPage.page.locator(e.appsGallerySidebarButton).click();
