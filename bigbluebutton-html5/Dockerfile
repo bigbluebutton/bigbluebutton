@@ -1,4 +1,4 @@
-FROM node:24.22.3@sha256:9d266751ca3d7fdbe651c878ffd5ad0a42fed49a18c283509267c97f025b7496 AS build
+FROM node:24.22.3@sha256:49f7adaf9f1574bc45c20ea317139b39a59d7e758d0e93745e112fd85cb42623 AS build
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 ARG CLIENT_BUILD=0

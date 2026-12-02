@@ -378,15 +378,18 @@ export async function createVirtualBackgroundService(parameters = null) {
     const simdSupported = await simd();
 
     const BASE_PATH = getBasePath();
+    // the models are requested by name (the wasm binaries carry a content hash):
+    // add the client build, so that a new build does not get a browser's cached copies
+    const VERSION = '?v=' + window.meetingClientSettings.public.app.html5ClientBuild;
 
     if (simdSupported) {
         const { default: createTFLiteSIMDModule } = await import('/client/wasm/tflite-simd.js');
         tflite = await createTFLiteSIMDModule({ locateFile: () => tfliteSimdWasm });
-        modelResponse = await fetch(BASE_PATH+MODELS.model144.path);
+        modelResponse = await fetch(BASE_PATH+MODELS.model144.path+VERSION);
     } else {
         const { default: createTFLiteModule } = await import('/client/wasm/tflite.js');
         tflite = await createTFLiteModule({ locateFile: () => tfliteWasm });
-        modelResponse = await fetch(BASE_PATH+MODELS.model96.path);
+        modelResponse = await fetch(BASE_PATH+MODELS.model96.path+VERSION);
     }
 
     const modelBufferOffset = tflite._getModelBufferMemoryOffset();

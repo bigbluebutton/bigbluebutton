@@ -4,8 +4,9 @@
 # server's tap (bbb-conform tap), for the bus, fs and redis steps, and
 # BBB_SINK_URL the sink (bbb-conform sink) as the server reaches it, for the
 # sink steps (BBB_SINK_READ_URL when the runner reaches it otherwise), with
-# BBB_SINK_HTTP_URL for its plain-HTTP listener and BBB_FIXTURE_URL for the
-# fixtures it serves: without them, those cases are skipped. On the Tier 1
+# BBB_SINK_HTTP_URL for its plain-HTTP listener, BBB_SINK_LOCAL_URL for it
+# at a local IP address the server reaches it by, and BBB_FIXTURE_URL for
+# the fixtures it serves: without them, those cases are skipped. On the Tier 1
 # stack (make -C env up), eval "$(make -s -C env env)" sets all of them.
 name: bbb-web
 capabilities: [akka, presence, presentation-conversion]
@@ -14,6 +15,10 @@ vars:
   # cases that check the credentials bbb-web hands out. TURN_SECRET gives the
   # target the turn capability; without it, those cases are skipped.
   turnSecret: {env: TURN_SECRET, secret: true, capability: turn}
+  # Set when the ClamAV daemon runs next to bbb-web (on Tier 1, make up
+  # CLAMAV=1), which gives the target the clamav capability: the cases that
+  # scan presentations need one. Without it, they are skipped.
+  clamav: {env: BBB_CLAMAV, capability: clamav}
   # bbb-web's pageTokenSecret, masked in recordings as the salt is. On Tier 1,
   # conform.env sets BBB_PAGE_TOKEN_SECRET; elsewhere, unset, nothing is masked.
   pageTokenSecret: {env: BBB_PAGE_TOKEN_SECRET, secret: true}
@@ -61,4 +66,16 @@ profiles:
   userdata-blocklist-padded: {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" userdata-blocklist-padded'}
   userdata-blocklist-all: {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" userdata-blocklist-all'}
   short-http-session:    {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" short-http-session'}
+  chapter-breaks:        {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" chapter-breaks'}
+  plugin-manifest-cache: {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" plugin-manifest-cache'}
+  client-settings-strict: {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" client-settings-strict'}
+  client-settings-body:  {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" client-settings-body'}
+  client-settings-body-strict: {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" client-settings-body-strict'}
+  fetch-blocked-host:    {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" fetch-blocked-host'}
+  short-fetch-timeouts:  {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" short-fetch-timeouts'}
+  short-upload-start-timeout: {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" short-upload-start-timeout'}
+  tight-limits:          {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" tight-limits'}
+  office-precheck:       {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" office-precheck'}
+  generate-pngs:         {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" generate-pngs'}
+  clamav-scan-unreachable: {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" clamav-scan-unreachable'}
   default:               {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" default'}
