@@ -17,11 +17,19 @@ type FocusMeasurement = {
   adjacent: string;
 };
 
-async function focusContrastRatio(name: string, focusTarget: Locator, indicatorTarget = focusTarget) {
+async function focusContrastRatio(
+  name: string,
+  focusTarget: Locator,
+  indicatorTarget = focusTarget,
+  requireFocusVisible = false,
+) {
   await expect(focusTarget).toBeVisible();
   await focusTarget.press('Tab');
   await focusTarget.focus();
   await expect(focusTarget).toBeFocused();
+  if (requireFocusVisible) {
+    expect(await focusTarget.evaluate((element) => element.matches(':focus-visible'))).toBe(true);
+  }
 
   return indicatorTarget.evaluate((element, controlName): FocusMeasurement => {
     type Rgba = { r: number; g: number; b: number; a: number };
@@ -165,9 +173,15 @@ test.describe.parallel('Dark theme text contrast', { tag: '@ci' }, () => {
       await focusContrastRatio('Modal Cancel', dialog.getByRole('button', { name: 'Cancel' })),
       await focusContrastRatio('Modal Save', dialog.getByRole('button', { name: 'Save' })),
     );
-    const languageInput = modPage.page.locator(e.languageSelectorInput);
+    const languageSelector = modPage.page.locator(e.languageSelector);
+    const languageCombobox = languageSelector.locator('div[role="combobox"]');
     measurements.push(
-      await focusContrastRatio('Settings language selector', languageInput, modPage.page.locator(e.languageSelector)),
+      await focusContrastRatio(
+        'Settings language selector',
+        languageCombobox,
+        languageSelector.locator('fieldset.MuiOutlinedInput-notchedOutline'),
+        true,
+      ),
     );
 
     await testInfo.attach('dark-focus-contrast.json', {
