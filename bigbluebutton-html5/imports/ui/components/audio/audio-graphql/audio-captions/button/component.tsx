@@ -110,6 +110,15 @@ const AudioCaptionsButton: React.FC<AudioCaptionsButtonProps> = ({
     if (!isCaptionLocaleSet()) selectedLocale.current = getSelectedLocaleValue;
   }, [currentCaptionLocale]);
 
+  // '' is listed for users who turned transcription off: no caption is ever in it
+  const firstCaptionLocale = availableVoices.find((locale) => locale !== '');
+
+  useEffect(() => {
+    if (active && !currentCaptionLocale && firstCaptionLocale) {
+      setUserCaptionLocale(firstCaptionLocale, PROVIDER);
+    }
+  }, [active, currentCaptionLocale, firstCaptionLocale]);
+
   const shouldRenderChevron = isSupported;
   const shouldRenderSelector = isSupported && availableVoices.length > 0;
 
@@ -220,9 +229,6 @@ const AudioCaptionsButton: React.FC<AudioCaptionsButtonProps> = ({
   };
   const onToggleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!currentCaptionLocale && !active) {
-      setUserCaptionLocale(availableVoices[0], PROVIDER);
-    }
     setAudioCaptions(!active);
   };
 
