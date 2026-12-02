@@ -3,7 +3,7 @@ import { devices, expect } from '@playwright/test';
 import { elements as e } from '../core/elements';
 import { test } from '../core/setup/fixtures';
 import { MultiUsers } from '../user/multiusers';
-import { dragAcrossWhiteboard, getTldrawEditor } from '../whiteboard/util';
+import { getTldrawEditor } from '../whiteboard/util';
 
 test.use({ ...devices['Pixel 7'] });
 
@@ -24,7 +24,26 @@ test.describe('Touch drawing with browser zoom enabled', { tag: '@ci' }, () => {
     await page.locator(e.wbPencilShape).click();
     const editor = await getTldrawEditor(page);
     const before = await editor.evaluate((value) => value.getCurrentPageShapes().length);
-    await dragAcrossWhiteboard(session.modPage, 0.7, 0.8);
+    const start = { x: box.x + 0.3 * box.width, y: box.y + 0.7 * box.height };
+    const end = { x: box.x + 0.6 * box.width, y: box.y + 0.8 * box.height };
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ id: 0, ...start }],
+    });
+    for (let step = 1; step <= 10; step += 1) {
+      await page.waitForTimeout(16);
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [
+          {
+            id: 0,
+            x: start.x + ((end.x - start.x) * step) / 10,
+            y: start.y + ((end.y - start.y) * step) / 10,
+          },
+        ],
+      });
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await expect.poll(() => editor.evaluate((value) => value.getCurrentPageShapes().length)).toBeGreaterThan(before);
 
     const offWhiteboard = await page.evaluate(() => {
