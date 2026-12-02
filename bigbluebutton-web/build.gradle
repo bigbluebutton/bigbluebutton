@@ -38,10 +38,12 @@ ext['lettuce.version'] = '7.7.0.RELEASE'
 ext['flyway.version'] = '11.7.2'
 // TODO: remove once grailsVersion manages logback >= 1.6.5 (8.0.0 manages 1.6.3).
 ext['logback.version'] = '1.6.5'
-// TODO: remove once springVersion manages PostgreSQL JDBC >= 42.7.14 (4.1.1 manages 42.7.13).
-ext['postgresql.version'] = '42.7.14'
+// TODO: remove once springVersion manages PostgreSQL JDBC >= 42.7.15 (4.1.1 manages 42.7.13).
+ext['postgresql.version'] = '42.7.15'
 // TODO: remove once grailsVersion manages commons-codec >= 1.23.0 (8.0.0 manages 1.22.1).
 ext['commons-codec.version'] = '1.23.0'
+// TODO: remove once springVersion manages Spring Framework >= 7.0.11 (4.1.1 manages 7.0.9).
+ext['spring-framework.version'] = '7.0.11'
 
 apply plugin: "eclipse"
 apply plugin: "idea"
