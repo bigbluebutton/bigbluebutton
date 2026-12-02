@@ -17,6 +17,10 @@ import {
 import logger from '/imports/startup/client/logger';
 
 import { simd } from 'wasm-feature-detect';
+/* eslint-disable import/extensions -- Vite ?url imports name the file */
+import tfliteWasm from '/client/wasm/tflite.wasm?url';
+import tfliteSimdWasm from '/client/wasm/tflite-simd.wasm?url';
+/* eslint-enable import/extensions */
 
 const blurValue = '25px';
 
@@ -376,10 +380,12 @@ export async function createVirtualBackgroundService(parameters = null) {
     const BASE_PATH = getBasePath();
 
     if (simdSupported) {
-        tflite = await window.createTFLiteSIMDModule();
+        const { default: createTFLiteSIMDModule } = await import('/client/wasm/tflite-simd.js');
+        tflite = await createTFLiteSIMDModule({ locateFile: () => tfliteSimdWasm });
         modelResponse = await fetch(BASE_PATH+MODELS.model144.path);
     } else {
-        tflite = await window.createTFLiteModule();
+        const { default: createTFLiteModule } = await import('/client/wasm/tflite.js');
+        tflite = await createTFLiteModule({ locateFile: () => tfliteWasm });
         modelResponse = await fetch(BASE_PATH+MODELS.model96.path);
     }
 

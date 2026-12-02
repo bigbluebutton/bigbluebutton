@@ -1,4 +1,3 @@
 Gruntfile.js
-public/compatibility/*
-public/wasm/*
+client/wasm/*.js
 dist/*
