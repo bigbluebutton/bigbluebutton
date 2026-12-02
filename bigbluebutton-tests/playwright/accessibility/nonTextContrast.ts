@@ -23,6 +23,14 @@ export function contrastRatioForCssColors(first: string, second: string): number
   return (Math.max(...values) + 0.05) / (Math.min(...values) + 0.05);
 }
 
+export function blendCssColorWithBackground(foreground: string, background: string, opacity: number): string {
+  const foregroundRgb = parseRgb(foreground);
+  const backgroundRgb = parseRgb(background);
+  const blend = (foregroundChannel: number, backgroundChannel: number) =>
+    Math.round(foregroundChannel * opacity + backgroundChannel * (1 - opacity));
+  return `rgb(${blend(foregroundRgb.r, backgroundRgb.r)}, ${blend(foregroundRgb.g, backgroundRgb.g)}, ${blend(foregroundRgb.b, backgroundRgb.b)})`;
+}
+
 export interface NonTextContrastViolation {
   selector: string;
   element: string;

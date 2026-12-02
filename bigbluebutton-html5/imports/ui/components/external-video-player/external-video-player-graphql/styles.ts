@@ -25,6 +25,11 @@ export const Container = styled.span<ContainerProps>`
   overflow: hidden;
   border-radius: ${lgBorderRadius};
 
+  &:has(.bbb-external-video-player--iframe-focused) {
+    outline: ${borderSize} solid ${focusRingColor};
+    outline-offset: ${borderSize};
+  }
+
   ${({ preventInteraction }) => preventInteraction && `
     pointer-events: none;
   `}
@@ -39,8 +44,7 @@ export const VideoPlayerWrapper = styled.div<VideoPlayerWrapperProps>`
   height: 100%;
 
   &.bbb-external-video-player--iframe-focused {
-    outline: ${borderSize} solid ${focusRingColor};
-    outline-offset: calc(-1 * ${borderSize});
+    border-radius: ${lgBorderRadius};
   }
 
   ${({ fullscreen }) => fullscreen && `

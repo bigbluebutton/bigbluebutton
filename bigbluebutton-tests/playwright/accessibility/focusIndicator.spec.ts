@@ -3,7 +3,7 @@ import { expect } from '@playwright/test';
 import { elements as e } from '../core/elements';
 import { Page } from '../core/page';
 import { test } from '../core/setup/fixtures';
-import { contrastRatioForCssColors, MIN_NON_TEXT_CONTRAST_RATIO } from './nonTextContrast';
+import { blendCssColorWithBackground, contrastRatioForCssColors, MIN_NON_TEXT_CONTRAST_RATIO } from './nonTextContrast';
 
 const FOCUSABLE_CONTROLS = [e.prevSlide, e.multiUsersWhiteboardOn, e.fitToWidthButton, e.messagesSidebarButton];
 
@@ -37,12 +37,19 @@ test.describe.parallel('Accessibility', { tag: '@need-update' }, () => {
         const adjacentColor = adjacentElement
           ? getComputedStyle(adjacentElement).backgroundColor
           : 'rgb(255, 255, 255)';
+        let effectiveOpacity = 1;
+        let opacityElement: Element | null = indicator;
+        while (opacityElement) {
+          effectiveOpacity *= parseFloat(getComputedStyle(opacityElement).opacity);
+          opacityElement = opacityElement.parentElement;
+        }
         return {
           indicatorColors: usesBoxShadow ? shadowColors : [controlStyle.outlineColor],
           outlineStyle: controlStyle.outlineStyle,
           outlineWidth: parseFloat(controlStyle.outlineWidth),
           boxShadow: controlStyle.boxShadow,
           adjacentColor: usesBoxShadow ? controlStyle.backgroundColor : adjacentColor,
+          effectiveOpacity,
           focusVisible: document.querySelector(focusSelector)?.matches(':focus-visible') ?? false,
           usesBoxShadow,
         };
@@ -57,7 +64,12 @@ test.describe.parallel('Accessibility', { tag: '@need-update' }, () => {
       }
       expect(styles.indicatorColors, `${selector} should have a parseable focus indicator color`).not.toHaveLength(0);
       const indicatorContrast = Math.max(
-        ...styles.indicatorColors.map((color) => contrastRatioForCssColors(color, styles.adjacentColor)),
+        ...styles.indicatorColors.map((color) =>
+          contrastRatioForCssColors(
+            blendCssColorWithBackground(color, styles.adjacentColor, styles.effectiveOpacity),
+            styles.adjacentColor,
+          ),
+        ),
       );
       expect(indicatorContrast, `${selector} focus indicator should have at least 3:1 contrast`).toBeGreaterThanOrEqual(
         MIN_NON_TEXT_CONTRAST_RATIO,

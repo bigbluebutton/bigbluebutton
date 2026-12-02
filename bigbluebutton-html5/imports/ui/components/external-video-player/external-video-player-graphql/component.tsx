@@ -619,17 +619,16 @@ const ExternalVideoPlayer: React.FC<ExternalVideoPlayerProps> = ({
   useEffect(() => () => autoplayMuteRecoveryRef.current.releaseGestureListener?.(), []);
 
   useEffect(() => {
-    const handleWindowBlur = () => {
+    const syncIframeFocus = () => {
       const iframe = playerParentRef.current?.querySelector('iframe');
       setIframeFocused(document.activeElement === iframe);
     };
-    const handleWindowFocus = () => setIframeFocused(false);
 
-    window.addEventListener('blur', handleWindowBlur);
-    window.addEventListener('focus', handleWindowFocus);
+    window.addEventListener('blur', syncIframeFocus);
+    window.addEventListener('focus', syncIframeFocus);
     return () => {
-      window.removeEventListener('blur', handleWindowBlur);
-      window.removeEventListener('focus', handleWindowFocus);
+      window.removeEventListener('blur', syncIframeFocus);
+      window.removeEventListener('focus', syncIframeFocus);
     };
   }, []);
 

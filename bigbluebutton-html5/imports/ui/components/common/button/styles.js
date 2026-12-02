@@ -185,7 +185,7 @@ const ButtonWrapper = styled(BaseButton)`
   padding: 0 !important;
 
   ${({ circle }) => circle && `
-    &:focus-visible > span {
+    &:focus-visible {
       outline: ${borderSize} solid ${focusRingColor};
       outline-offset: ${borderSizeSmall};
     }
@@ -406,8 +406,11 @@ const ButtonSpan = styled.span`
 
   &[aria-disabled="true"] {
     cursor: not-allowed;
-    opacity: .65;
     box-shadow: none;
+
+    & > * {
+      opacity: .65;
+    }
   }
 
   &,
