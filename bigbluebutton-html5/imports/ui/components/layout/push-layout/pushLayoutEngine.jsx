@@ -236,8 +236,11 @@ const PushLayoutEngine = (props) => {
       }
     };
 
+    // A change that arrived while still presenter was skipped: catch up on losing the role.
+    const lostPresenter = !isPresenter && prevProps.isPresenter === true;
     const replicatePresentationState = () => {
-      const meetingStateChanged = meetingPresentationIsOpen !== prevProps.meetingPresentationIsOpen;
+      const meetingStateChanged = meetingPresentationIsOpen !== prevProps.meetingPresentationIsOpen
+        || (lostPresenter && presentationIsOpen !== meetingPresentationIsOpen);
       if (meetingStateChanged || meetingLayoutUpdatedAt !== prevProps.meetingLayoutUpdatedAt) {
         layoutContextDispatch({
           type: ACTIONS.SET_PRESENTATION_IS_OPEN,
