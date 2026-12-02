@@ -8,7 +8,7 @@
   },
   "scripts": {
     "postinstall": "grep -q '\"bigbluebutton-html-plugin-sdk\" *: *\"https://codeload' package.json || exit 0 && echo executing postInstall... && cd node_modules/bigbluebutton-html-plugin-sdk && npm ci && npm run build && rm -rf node_modules",
-    "start": "NODE_ENV=development DETAILED_LOGS=true HOT_RELOAD=true vite",
+    "start": "NODE_ENV=development DETAILED_LOGS=true vite",
     "build": "NODE_ENV=production TARGET=default vite build --mode production",
     "build-dual": "NODE_ENV=production TARGET=default BBB_DUAL_BUILD=1 vite build --mode production",
     "build-safari": "NODE_ENV=production TARGET=safari vite build --mode production",
