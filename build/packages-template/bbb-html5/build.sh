@@ -38,7 +38,7 @@ npm -v
 echo "Node version:"
 node -v
 
-CI=true npm ci --legacy-peer-deps
+CI=true npm ci
 CLIENT_BUILD="${CLIENT_BUILD}" ./build-client.sh
 
 cp -r dist/* staging/usr/share/bigbluebutton/html5-client

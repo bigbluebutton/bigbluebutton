@@ -33,7 +33,7 @@ fi
 # Install missing dependencies if needed
 if [ ! -d ./node_modules ] || ! npm ls --depth=0 >/dev/null 2>&1; then
   echo "Running npm install..."
-  npm ci --legacy-peer-deps --no-progress
+  npm ci --no-progress
 fi
 
 # Build
