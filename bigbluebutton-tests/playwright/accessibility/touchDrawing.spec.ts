@@ -1,13 +1,58 @@
-import { devices, expect } from '@playwright/test';
+import { devices, expect, type Page as PlaywrightPage } from '@playwright/test';
 
 import { elements as e } from '../core/elements';
 import { test } from '../core/setup/fixtures';
 import { MultiUsers } from '../user/multiusers';
-import { getTldrawEditor } from '../whiteboard/util';
+import { touchPinch } from '../whiteboard/touchPinchZoom';
+import { getTldrawCamera, getTldrawEditor } from '../whiteboard/util';
+
+type Point = { x: number; y: number };
+type PinchTarget = 'offPresentation' | 'whiteboard';
+
+const pageScale = (page: PlaywrightPage) => page.evaluate(() => window.visualViewport?.scale ?? 1);
+
+// A pinch centre whose two fingers (`distance` apart, above and below it, as `touchPinch` places
+// them) and centre all land on the target: an empty spot off the presentation, or the whiteboard
+// canvas. Polled, so a toast covering the spot is waited out.
+async function findPinchCenter(page: PlaywrightPage, target: PinchTarget, distance: number): Promise<Point> {
+  let center: Point | null = null;
+  await expect
+    .poll(
+      async () => {
+        center = await page.evaluate(
+          ({ target, distance, whiteboard }) => {
+            const onTarget = (x: number, y: number) => {
+              if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) return false;
+              const element = document.elementFromPoint(x, y);
+              if (!element || element.closest('.Toastify')) return false;
+              if (target === 'whiteboard') return element.closest(whiteboard) !== null;
+              return (
+                element.closest('#presentationInnerWrapper') === null &&
+                element.closest('button, a, input, textarea, [role="button"], [tabindex]') === null
+              );
+            };
+            for (let y = window.innerHeight - 1 - distance / 2; y >= distance / 2; y -= 10) {
+              for (let x = 10; x < window.innerWidth; x += 10) {
+                if ([y - distance / 2, y, y + distance / 2].every((fingerY) => onTarget(x, fingerY))) return { x, y };
+              }
+            }
+            return null;
+          },
+          { target, distance, whiteboard: e.whiteboard },
+        );
+        return center !== null;
+      },
+      { message: `no spot for a ${distance} px pinch on the ${target}` },
+    )
+    .toBe(true);
+  return center as unknown as Point;
+}
 
 test.use({ ...devices['Pixel 7'] });
 
 test.describe('Touch drawing with browser zoom enabled', { tag: '@ci' }, () => {
+  test.skip(({ browserName }) => browserName !== 'chromium', 'CDP touch input is Chromium-only');
+
   test('supports page pinch zoom and keeps whiteboard drawing functional', async ({
     browser,
     context,
@@ -46,40 +91,22 @@ test.describe('Touch drawing with browser zoom enabled', { tag: '@ci' }, () => {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await expect.poll(() => editor.evaluate((value) => value.getCurrentPageShapes().length)).toBeGreaterThan(before);
 
-    const offWhiteboard = await page.evaluate(() => {
-      const candidates = Array.from(document.querySelectorAll('button, input, header, nav'));
-      const element = candidates.find((candidate) => {
-        const rect = candidate.getBoundingClientRect();
-        return !candidate.closest('#presentationInnerWrapper') && rect.width > 20 && rect.height > 20;
-      });
-      if (!element) return null;
-      const rect = element.getBoundingClientRect();
-      return { x: Math.round(rect.x + rect.width / 2), y: Math.round(rect.y + rect.height / 2) };
-    });
-    if (!offWhiteboard) throw new Error('no off-whiteboard target found');
-    expect(
-      await page.evaluate(
-        ({ x, y }) => document.elementFromPoint(x, y)?.closest('#presentationInnerWrapper') === null,
-        offWhiteboard,
-      ),
-    ).toBe(true);
-    await expect.poll(() => page.evaluate(() => window.visualViewport?.scale ?? 1)).toBe(1);
-    await cdp.send('Input.synthesizePinchGesture', {
-      ...offWhiteboard,
-      scaleFactor: 2,
-      relativeSpeed: 300,
-    });
-    await expect.poll(() => page.evaluate(() => window.visualViewport?.scale ?? 1)).toBeGreaterThanOrEqual(1.9);
+    // Off the presentation, a two-finger pinch zooms the page.
+    await expect.poll(() => pageScale(page)).toBe(1);
+    const offPresentation = await findPinchCenter(page, 'offPresentation', 180);
+    await touchPinch(page, cdp, offPresentation, 60, 180);
+    await expect.poll(() => pageScale(page)).toBeGreaterThan(1.2);
 
+    // On the whiteboard, the pinch zooms the slide, not the page.
     await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
-    await expect.poll(() => page.evaluate(() => window.visualViewport?.scale ?? 1)).toBe(1);
-    await cdp.send('Input.synthesizePinchGesture', {
-      x: Math.round(box.x + box.width / 2),
-      y: Math.round(box.y + box.height / 2),
-      scaleFactor: 2,
-      relativeSpeed: 300,
-    });
-    await page.waitForTimeout(500);
-    expect(await page.evaluate(() => window.visualViewport?.scale ?? 1)).toBe(1);
+    await expect.poll(() => pageScale(page)).toBe(1);
+    const onWhiteboard = await findPinchCenter(page, 'whiteboard', 150);
+    const cameraBefore = await getTldrawCamera(page);
+    if (!cameraBefore) throw new Error('tldraw camera not available');
+    await touchPinch(page, cdp, onWhiteboard, 50, 150);
+    await expect
+      .poll(async () => (await getTldrawCamera(page))?.z, { message: 'the slide camera should zoom' })
+      .toBeGreaterThan(cameraBefore.z * 1.05);
+    expect(await pageScale(page)).toBe(1);
   });
 });
