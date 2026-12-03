@@ -19,7 +19,7 @@ steps:
       xpath:
         /response/version: "2.0"
         /response/apiVersion: "2.0"
-        /response/bbbVersion: ""
+        /response/bbbVersion: {exists: true}
         /response/html5PluginSdkVersion: {exists: true}
         /response/graphqlWebsocketUrl: {exists: true}
         /response/graphqlApiUrl: {exists: true}

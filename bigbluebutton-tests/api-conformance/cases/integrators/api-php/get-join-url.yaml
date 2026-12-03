@@ -28,7 +28,7 @@ steps:
     params: {meetingID: "${uid}", fullName: Ann Example, redirect: "false", role: MODERATOR}
     golden: off
     expect: {returncode: SUCCESS}
-    capture: {token: /response/session_token}
+    capture: {token: /response/session_token, userId: /response/user_id}
   - presence: {action: join, as: ann, sessionToken: "${token}"}
     golden: off
   # bbb-web learns of the join from akka-apps a moment later.
@@ -41,7 +41,7 @@ steps:
       format: json
       returncode: SUCCESS
       jsonpath:
-        $.response.url: {regex: "/join\\?.*existingUserID=w_"}
+        $.response.url: {regex: "/join\\?(.*&)?existingUserID=${userId}(&|$)"}
         $.response.sessionToken: {absent: true}
 teardown:
   # Again until bbb-web no longer knows the meeting: an end that reaches

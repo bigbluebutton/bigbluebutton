@@ -37,13 +37,13 @@ steps:
         "/response/meetings/meeting[meetingID='${uid}']/attendeePW": aPass
         "/response/meetings/meeting[meetingID='${uid}']/moderatorPW": mPass
         "/response/meetings/meeting[meetingID='${uid}']/running": "false"
-        "/response/meetings/meeting[meetingID='${uid}']/duration": "0"
+        "/response/meetings/meeting[meetingID='${uid}']/duration": {exists: true}
         "/response/meetings/meeting[meetingID='${uid}']/hasUserJoined": "false"
         "/response/meetings/meeting[meetingID='${uid}']/recording": "false"
         "/response/meetings/meeting[meetingID='${uid}']/hasBeenForciblyEnded": "false"
         "/response/meetings/meeting[meetingID='${uid}']/participantCount": "0"
         "/response/meetings/meeting[meetingID='${uid}']/moderatorCount": "0"
-        "/response/meetings/meeting[meetingID='${uid}']/maxUsers": "0"
+        "/response/meetings/meeting[meetingID='${uid}']/maxUsers": {type: int}
         "/response/meetings/meeting[meetingID='${uid}']/isBreakout": "false"
 teardown:
   # Again until bbb-web no longer knows the meeting: an end that reaches

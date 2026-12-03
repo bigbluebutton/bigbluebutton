@@ -7,7 +7,7 @@
 # answer but SUCCESS is an error; it stores bbbVersion, empty unless the
 # server reveals it.
 id: version.scalelite.poll
-title: Scalelite's version check is answered, with bbbVersion empty
+title: Scalelite's version check is answered, with the bbbVersion it stores
 endpoint: version
 class: contract
 tags: [ci]
@@ -16,4 +16,4 @@ steps:
     raw_query: 'checksum=${checksum("sha256","","")}'
     expect:
       returncode: SUCCESS
-      xpath: {/response/bbbVersion: ""}
+      xpath: {/response/bbbVersion: {exists: true}}

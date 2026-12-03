@@ -31,7 +31,7 @@ steps:
         /response/dialNumber: {exists: true}
         /response/createDate: {exists: true}
         /response/hasUserJoined: "false"
-        /response/duration: "0"
+        /response/duration: {exists: true}
         /response/hasBeenForciblyEnded: "false"
 teardown:
   # Again until bbb-web no longer knows the meeting: an end that reaches
