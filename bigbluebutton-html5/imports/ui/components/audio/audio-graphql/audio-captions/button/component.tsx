@@ -112,9 +112,17 @@ const AudioCaptionsButton: React.FC<AudioCaptionsButtonProps> = ({
 
   // '' is listed for users who turned transcription off: no caption is ever in it
   const firstCaptionLocale = availableVoices.find((locale) => locale !== '');
+  // Only after this button turned the captions on: a plugin's setDisplayAudioCaptions turns them on
+  // with a language of its own, which the user has only once the server stored it
+  const shouldPickCaptionLocale = useRef(false);
 
   useEffect(() => {
-    if (active && !currentCaptionLocale && firstCaptionLocale) {
+    if (!active || currentCaptionLocale) {
+      shouldPickCaptionLocale.current = false;
+      return;
+    }
+    if (shouldPickCaptionLocale.current && firstCaptionLocale) {
+      shouldPickCaptionLocale.current = false;
       setUserCaptionLocale(firstCaptionLocale, PROVIDER);
     }
   }, [active, currentCaptionLocale, firstCaptionLocale]);
@@ -229,6 +237,7 @@ const AudioCaptionsButton: React.FC<AudioCaptionsButtonProps> = ({
   };
   const onToggleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
+    shouldPickCaptionLocale.current = !active && !currentCaptionLocale;
     setAudioCaptions(!active);
   };
 
