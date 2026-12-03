@@ -12,6 +12,9 @@ import { AUDIO_MODES, usePreFlight } from '../context';
 import { getAudioModeAvailability } from '../audio-options';
 import useCurrentUser from '/imports/ui/core/hooks/useCurrentUser';
 import getFromUserSettings from '/imports/ui/services/users-settings';
+import useSettings from '/imports/ui/services/settings/hooks/useSettings';
+import { SETTINGS } from '/imports/ui/services/settings/enums';
+import { useAudioPreviewStream, useStreamActivity } from '/imports/ui/components/media-setup/audio-test/hooks';
 
 const intlMessages = defineMessages({
   username: {
@@ -52,7 +55,10 @@ const SetupPanel: React.FC = () => {
     joinMuted,
     setJoinMuted,
     microphoneDenied,
+    inputDeviceId,
+    microphoneReady,
   } = usePreFlight();
+  const { animations = true } = useSettings(SETTINGS.APPLICATION) as { animations?: boolean };
 
   const { data: currentUserData } = useCurrentUser((user) => ({
     name: user.name,
@@ -63,6 +69,10 @@ const SetupPanel: React.FC = () => {
   // No microphone the toggle could mute: listen only, or one the browser
   // refused (which also covers joining without audio past it).
   const micUnavailable = isListenOnly || microphoneDenied;
+  const shouldMonitorMic = !micUnavailable && !joinMuted && microphoneReady;
+  const { stream: micStream } = useAudioPreviewStream(inputDeviceId, undefined, shouldMonitorMic);
+  const isMicActive = useStreamActivity(micStream);
+  const isMicTalking = shouldMonitorMic && isMicActive;
 
   const KURENTO_CONFIG = window.meetingClientSettings.public.kurento;
   const enableVideo = !!getFromUserSettings('bbb_enable_video', KURENTO_CONFIG.enableVideo);
@@ -71,9 +81,12 @@ const SetupPanel: React.FC = () => {
     <Styled.PreviewControlButton
       $active={!joinMuted && !micUnavailable}
       $overMedia={overMedia}
+      $talking={isMicTalking}
+      $animations={animations}
       disabled={micUnavailable}
       onClick={() => setJoinMuted(!joinMuted)}
       aria-label={formatMessage(joinMuted ? intlMessages.unmuteLabel : intlMessages.muteLabel)}
+      data-talking={isMicTalking ? 'true' : undefined}
       data-test="preFlightMuteToggle"
     >
       {joinMuted || micUnavailable ? <MicOffIcon /> : <MicIcon />}

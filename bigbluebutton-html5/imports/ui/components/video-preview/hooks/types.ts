@@ -82,6 +82,8 @@ export interface UseVideoPreviewReturn {
   getInitialCameraStream: (deviceId: string | null) => Promise<string | null>;
   // Drops whatever camera acquisition is in flight.
   invalidateCameraAcquisition: () => void;
+  enumerateWebcams: () => Promise<void>;
+  selectWebcamDevice: (deviceId: string | null) => void;
   initializeCameras: () => void;
   startPreview: () => void;
   displayPreview: () => void;

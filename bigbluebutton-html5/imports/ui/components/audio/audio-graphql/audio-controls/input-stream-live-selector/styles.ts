@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment */
-import styled, { css, keyframes } from 'styled-components';
+import styled, { css } from 'styled-components';
+import { talkingPulse, TALKING_STATIC_RING } from '../talking-pulse';
 import ButtonEmoji from '/imports/ui/components/common/button/button-emoji/ButtonEmoji';
 import Button from '/imports/ui/components/common/button/component';
 import {
@@ -10,18 +11,6 @@ import {
   colorSuccess,
   colorWhiteBorder,
 } from '/imports/ui/stylesheets/styled-components/palette';
-
-const pulse = keyframes`
-  0% {
-    box-shadow: 0 0 0 0 white;
-  }
-  70% {
-    box-shadow: 0 0 0 0.5625rem transparent;
-  }
-  100% {
-    box-shadow: 0 0 0 0 transparent;
-  }
-`;
 
 // @ts-ignore - as button comes from JS, we can't provide its props
 export const MuteToggleButton = styled(Button)`
@@ -38,7 +27,7 @@ export const MuteToggleButton = styled(Button)`
   `}
 
   ${({ $talking, animations }) => $talking && animations && css`
-      animation: ${pulse} 1s infinite ease-in;
+      animation: ${talkingPulse} 1s infinite ease-in;
     `}
 
   ${({ $talking, animations }) => $talking && !animations && css`
@@ -46,7 +35,7 @@ export const MuteToggleButton = styled(Button)`
         content: '';
         outline: none !important;
         background-clip: padding-box;
-        box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.5);
+        box-shadow: 0 0 0 4px ${TALKING_STATIC_RING};
       }
     `}
 `;

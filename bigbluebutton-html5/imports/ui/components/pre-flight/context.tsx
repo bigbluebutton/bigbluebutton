@@ -37,6 +37,12 @@ export interface PreFlightContextValue {
   // The user passed over a denied microphone where listen only is off: the
   // join carries no audio, and the microphone controls read as such.
   joiningWithoutAudio: boolean;
+  // Shared with SetupPanel so the microphone activity preview opens the same
+  // device the user picked and waits for the permission check to settle.
+  inputDeviceId: string;
+  setInputDeviceId: React.Dispatch<React.SetStateAction<string>>;
+  microphoneReady: boolean;
+  setMicrophoneReady: (ready: boolean) => void;
   // Set by the setup panel so the join can persist the camera selections
   // (device, profile, virtual background) right before joining.
   commitCameraRef: React.MutableRefObject<(() => void) | null>;
