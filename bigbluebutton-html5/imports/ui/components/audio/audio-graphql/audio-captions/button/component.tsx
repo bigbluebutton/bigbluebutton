@@ -112,6 +112,9 @@ const AudioCaptionsButton: React.FC<AudioCaptionsButtonProps> = ({
 
   // '' is listed for users who turned transcription off: no caption is ever in it
   const firstCaptionLocale = availableVoices.find((locale) => locale !== '');
+  const captionLocaleToPick = availableVoices.includes(navigator.language)
+    ? navigator.language
+    : firstCaptionLocale;
   // Only after this button turned the captions on: a plugin's setDisplayAudioCaptions turns them on
   // with a language of its own, which the user has only once the server stored it
   const shouldPickCaptionLocale = useRef(false);
@@ -121,11 +124,11 @@ const AudioCaptionsButton: React.FC<AudioCaptionsButtonProps> = ({
       shouldPickCaptionLocale.current = false;
       return;
     }
-    if (shouldPickCaptionLocale.current && firstCaptionLocale) {
+    if (shouldPickCaptionLocale.current && captionLocaleToPick) {
       shouldPickCaptionLocale.current = false;
-      setUserCaptionLocale(firstCaptionLocale, PROVIDER);
+      setUserCaptionLocale(captionLocaleToPick, PROVIDER);
     }
-  }, [active, currentCaptionLocale, firstCaptionLocale]);
+  }, [active, currentCaptionLocale, captionLocaleToPick]);
 
   const shouldRenderChevron = isSupported;
   const shouldRenderSelector = isSupported && availableVoices.length > 0;
