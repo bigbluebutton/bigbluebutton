@@ -735,6 +735,8 @@ Background images should not be too large as clients have to download them. You
 can optimize them using the `jpegoptim` command which is available as an Ubuntu
 package.
 
+If the client loads its files from a CDN, it requests these images from the CDN too: see [Serve client sounds and images from a CDN](#serve-client-sounds-and-images-from-a-cdn).
+
 ### Audio
 
 #### Mute all users on startup
@@ -1849,6 +1851,57 @@ public:
 Finally, run the following command to reload the configuration:
 
 `sudo service nginx reload && sudo bbb-conf --restart`
+
+#### Serve client sounds and images from a CDN
+
+The HTML5 client can load some of its static files from another server, such as a content delivery network (CDN), instead of the BigBlueButton server. Set the address of that server in `public.app.cdn`, which is empty by default. The client puts it in front of the client path (`public.app.basename`, `/html5client` by default) when it builds the URLs of these files: with `cdn: https://cdn.example.com`, it plays the chat alert from `https://cdn.example.com/html5client/resources/sounds/notify.mp3`.
+
+Only these files are loaded from the CDN:
+
+- the alert sounds and the timer music, in `resources/sounds/`
+- the whiteboard tool cursors, in `resources/images/whiteboard-cursor/`
+- the virtual background images and their thumbnails, from `imagesPath` and `thumbnailsPath` in `public.virtualBackgrounds` (with `storedOnBBB: false` there, these two are complete URLs of their own, and the CDN setting does not apply to them)
+- the segmentation models for virtual backgrounds and blur, in `resources/tfmodels/`
+
+The BigBlueButton server keeps serving everything else: the client page and its JavaScript, CSS, fonts and locales, the WebAssembly files of virtual backgrounds and Advanced Filtering, the whiteboard's fonts, icons and translations, the default avatars, and also the presentations, the API, the media and the recordings. The JavaScript bundle is by far the largest download, so a CDN takes only a small part of the load off the server.
+
+To set it up:
+
+1. Put a copy of `/usr/share/bigbluebutton/html5-client/resources/` on the CDN, under `<cdn><client path>/resources/`, for example `https://cdn.example.com/html5client/resources/`. If you [use custom images for virtual background](#use-custom-images-for-virtual-background), copy them too, under `<cdn><client path><imagesPath>` and `<cdn><client path><thumbnailsPath>`.
+
+   A pull CDN can fetch the files from the BigBlueButton server instead, which serves them under the same paths.
+
+2. Serve the files over HTTPS with the header `Access-Control-Allow-Origin: *` (or with your BigBlueButton server's origin, such as `https://bbb.example.com`, as its value). The client loads the segmentation models and the virtual background images with CORS requests: without the header, browsers block them, and blur and virtual backgrounds do not work. Sounds, cursors and thumbnails load without it.
+
+   For a pull CDN that passes on the headers of the BigBlueButton server, nginx can add the header. Create `/etc/bigbluebutton/nginx/html5-resources-cors.nginx` with the following (use your client path, if you changed it), then reload nginx with `sudo systemctl reload nginx`:
+
+   ```nginx
+   location /html5client/resources/ {
+       alias /usr/share/bigbluebutton/html5-client/resources/;
+       gzip_static on;
+       add_header Access-Control-Allow-Origin "*" always;
+   }
+   ```
+
+   If you serve custom virtual background images through nginx, add the same `add_header` line to their `location`.
+
+   To check the header on the CDN, run the following, which should print it:
+
+   ```bash
+   curl -sI -H 'Origin: https://bbb.example.com' https://cdn.example.com/html5client/resources/images/virtual-backgrounds/home.jpg | grep -i '^access-control-allow-origin'
+   ```
+
+3. Set the address of the CDN, without a trailing slash, in `/etc/bigbluebutton/bbb-html5.yml`:
+
+   ```yaml
+   public:
+     app:
+       cdn: https://cdn.example.com
+   ```
+
+   Restart `bbb-apps-akka` with `sudo systemctl restart bbb-apps-akka` for the change to take effect. It applies to meetings created after the restart.
+
+The setting in `/etc/bigbluebutton/bbb-html5.yml` is kept on upgrades, but the files on the CDN are not updated. A new version can add files to `resources/` or change them, and a changed file keeps its URL, except for the segmentation models, whose URLs carry the client build. So after each upgrade, purge the CDN's cache, and copy the directory to the CDN again unless it is a pull CDN. Nothing reports a file that is missing on the CDN: the sound does not play, the whiteboard tool shows the default cursor, the background thumbnail stays empty, and blur and virtual backgrounds fail with "Failed to apply camera effect. Try again."
 
 #### Enable live captions
 
