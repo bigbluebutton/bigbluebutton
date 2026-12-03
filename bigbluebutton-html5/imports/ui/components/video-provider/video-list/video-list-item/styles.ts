@@ -1,5 +1,3 @@
-// @ts-nocheck
-/* eslint-disable */
 import styled, { keyframes, css } from 'styled-components';
 import {
   colorBlackBorder,
@@ -12,16 +10,7 @@ import {
   webcamTalkingBackgroundColor,
 } from '/imports/ui/stylesheets/styled-components/palette';
 import { TextElipsis } from '/imports/ui/stylesheets/styled-components/placeholders';
-import { UserCameraButtonsContainerWrapperProps } from './types'
-
-const rotate360 = keyframes`
-  from {
-    transform: rotate(360deg);
-  }
-  to {
-    transform: rotate(0deg);
-  }
-`;
+import { UserCameraButtonsContainerWrapperProps } from './types';
 
 const fade = keyframes`
   from {
@@ -35,7 +24,7 @@ const fade = keyframes`
 const Content = styled.div<{
   isStream: boolean;
   talking: boolean;
-  customHighlight: boolean;
+  customHighlight: number[];
   animations: boolean;
   dragging: boolean;
   draggingOver: boolean;
@@ -102,7 +91,7 @@ const Content = styled.div<{
 const WebcamConnecting = styled.div<{
   animations: boolean;
   talking: boolean;
-  customHighlight: boolean;
+  customHighlight: number[];
 }>`
   display: flex;
   justify-content: center;
