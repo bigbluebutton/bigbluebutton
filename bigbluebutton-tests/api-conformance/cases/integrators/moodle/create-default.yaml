@@ -1,0 +1,85 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Moodle's BigBlueButton activity creates the meeting when the first
+# moderator joins, with an activity's default settings
+# (moodle/moodle@7e0fe78324, public/mod/bigbluebuttonbn/classes/meeting.php:
+# 163-187, 385-473, classes/local/proxy/bigbluebutton_proxy.php:472-507):
+# SHA-256, the params in the order it adds them, then the meta_ ones. The
+# meetingID is <seed>-<course>-<activity>[<group>]; the welcome text has
+# %%CONFNAME%% and the recording warning after <br><br>; each lock setting
+# is sent, false; two metadata values are empty. From the answer it reads
+# meetingID, internalMeetingID, attendeePW, moderatorPW and
+# hasBeenForciblyEnded. The meeting takes the welcome with its name in
+# place, and the metadata, the empty values included.
+id: create.moodle.default
+title: Moodle's create starts the meeting with an activity's default settings
+endpoint: create
+class: contract
+tags: [ci]
+requires: [akka, bus]
+steps:
+  - call: create
+    sign: sha256
+    params:
+      meetingID: "${uid}-2-5[0]"
+      name: Weekly seminar
+      attendeePW: Vp3kQ8sW2mRt
+      moderatorPW: Mx7nB4cZ9hLd
+      logoutURL: https://moodle.test/mod/bigbluebuttonbn/bbb_view.php?action=logout&id=12&courseid=2
+      record: "true"
+      welcome: Welcome to %%CONFNAME%%.<br><br>This session may be recorded.
+      lockSettingsDisableCam: "false"
+      lockSettingsDisableMic: "false"
+      lockSettingsDisablePrivateChat: "false"
+      lockSettingsDisablePublicChat: "false"
+      lockSettingsDisableNotes: "false"
+      lockSettingsHideUserList: "false"
+      meta_bbb-origin: Moodle
+      meta_bbb-origin-version: "5.2dev (Build: 20261124)"
+      meta_bbb-origin-server-name: moodle.test
+      meta_bbb-origin-server-common-name: ""
+      meta_bbb-origin-tag: moodle-mod_bigbluebuttonbn (2026100500)
+      meta_bbb-context: Introduction to Testing
+      meta_bbb-context-id: "2"
+      meta_bbb-context-name: Introduction to Testing
+      meta_bbb-context-label: TEST101
+      meta_bbb-recording-name: Weekly seminar
+      meta_bbb-recording-description: Ask questions about this week's material.
+      meta_bbb-recording-tags: ""
+    expect:
+      returncode: SUCCESS
+      xpath:
+        /response/meetingID: "${uid}-2-5[0]"
+        /response/internalMeetingID: {exists: true}
+        /response/attendeePW: Vp3kQ8sW2mRt
+        /response/moderatorPW: Mx7nB4cZ9hLd
+        /response/hasBeenForciblyEnded: "false"
+    capture: {intId: /response/internalMeetingID}
+  - bus: {name: MeetingCreatedEvtMsg, meetingId: "${intId}", within: 5s}
+    select:
+      - $.core.body.props.welcomeProp.welcomeMsg
+      - $.core.body.props.recordProp.record
+      - $.core.body.props.systemProps.logoutUrl
+    expect:
+      jsonpath:
+        $.core.body.props.welcomeProp.welcomeMsg: {regex: "^Welcome to Weekly seminar\\.\\n<br>\\n<br>\\nThis session may be recorded\\."}
+        $.core.body.props.recordProp.record: "true"
+        $.core.body.props.systemProps.logoutUrl: https://moodle.test/mod/bigbluebuttonbn/bbb_view.php?action=logout&id=12&courseid=2
+  - call: getMeetingInfo
+    sign: sha256
+    params: {meetingID: "${uid}-2-5[0]"}
+    expect:
+      returncode: SUCCESS
+      xpath:
+        /response/metadata/bbb-origin: Moodle
+        /response/metadata/bbb-origin-server-common-name: ""
+        /response/metadata/bbb-context-id: "2"
+        /response/metadata/bbb-recording-name: Weekly seminar
+        /response/metadata/bbb-recording-tags: ""
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    sign: sha256
+    params: {meetingID: "${uid}-2-5[0]"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

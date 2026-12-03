@@ -1,0 +1,62 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Scalelite passes a front end's create on to the server it picks
+# (blindsidenetworks/scalelite@86bc1df883,
+# app/controllers/bigbluebutton_api_controller.rb:170-272,
+# app/controllers/concerns/api_helper.rb:49-54, 149-160, 226-251,
+# app/models/meeting.rb:210-245). It re-encodes the params in the order the
+# front end sent them, adds moderatorPW (8 random letters and digits) when
+# the front end gave none, and always sets voiceBridge to a 9-digit number
+# it allocates, then signs with SHA-256. The front end here is Greenlight
+# v3 starting a room. The answer goes back to the front end as is: it
+# echoes the voiceBridge and moderatorPW, and the meeting takes the
+# voiceBridge. The voiceBridge is fixed, and must be unique on the server,
+# so the case runs alone.
+id: create.scalelite.proxied
+title: Scalelite's create, passed on for a front end, starts the meeting with its voiceBridge and moderatorPW
+endpoint: create
+class: contract
+tags: [ci, serial]
+requires: [akka, bus]
+steps:
+  - call: create
+    sign: sha256
+    params:
+      guestPolicy: ALWAYS_ACCEPT
+      loginURL: https://greenlight.test/rooms/abc-def-ghi-jkl/join
+      logoutURL: https://greenlight.test/rooms/abc-def-ghi-jkl/join
+      meetingEndedURL: https://greenlight.test/meeting_ended?token=eyJhbGciOiJIUzI1NiJ9.eyJtZWV0aW5nX2lkIjoieCJ9.c2lnbmF0dXJl
+      meetingID: "${uid}"
+      meta_bbb-context-id: abc-def-ghi-jkl
+      meta_bbb-context-name: Ann's Room
+      meta_bbb-origin: greenlight
+      meta_bbb-origin-server-name: greenlight.test
+      meta_bbb-origin-version: v3
+      moderatorOnlyMessage: "To invite someone to the meeting, send them this link:<br>https://greenlight.test/rooms/abc-def-ghi-jkl/join"
+      muteOnStart: "true"
+      name: Ann's Room
+      record: "true"
+      moderatorPW: Q7mZ2kXp
+      voiceBridge: "712345678"
+    expect:
+      returncode: SUCCESS
+      xpath:
+        /response/createTime: {type: int}
+        /response/voiceBridge: "712345678"
+        /response/moderatorPW: Q7mZ2kXp
+    capture: {intId: /response/internalMeetingID}
+  - bus: {name: MeetingCreatedEvtMsg, meetingId: "${intId}", within: 5s}
+    select:
+      - $.core.body.props.voiceProp.voiceConf
+      - $.core.body.props.password.moderatorPass
+    expect:
+      jsonpath:
+        $.core.body.props.voiceProp.voiceConf: "712345678"
+        $.core.body.props.password.moderatorPass: Q7mZ2kXp
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    sign: sha256
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

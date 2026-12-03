@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# A Greenlight v3 room with a presentation starts its meeting with the
+# create POSTed and the document's URL in the body
+# (bigbluebutton/greenlight@8650a22aee, app/services/meeting_starter.rb:109-113
+# and app/services/big_blue_button_api.rb:37-45; the body is
+# bigbluebutton-api-ruby 2.0.0's BigBlueButtonModules#to_xml, with an XML
+# declaration and a space before "/>"). The document goes on to conversion
+# under the name its URL ends with.
+id: create.greenlight.presentation
+title: Greenlight's create with a room presentation uploads it
+endpoint: create
+class: contract
+tags: [ci, conversion]
+requires: [akka, bus, presentation-conversion]
+steps:
+  - call: create
+    method: POST
+    sign: sha1
+    params: {guestPolicy: ALWAYS_ACCEPT, meetingID: "${uid}", name: Ann's Room, record: "true"}
+    body: {xml: '<?xml version="1.0" encoding="UTF-8"?><modules><module name="presentation"><document url="${fixtureUrl}/presentations/two-pages.pdf" /></module></modules>'}
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  - bus: {name: PresentationConversionStartedSysPubMsg, meetingId: "${intId}", within: 180s}
+    select: [$.core.body.common.presentationName]
+    expect:
+      jsonpath: {$.core.body.common.presentationName: two-pages.pdf}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

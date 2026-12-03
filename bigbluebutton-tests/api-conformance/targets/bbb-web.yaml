@@ -28,6 +28,11 @@ vars:
 # them, or they are skipped as not-routed. They are subrequests: nginx calls
 # them with the browser's cookies, and the browser never sees their answer.
 routes:
+  # The API prefix itself, with its trailing slash: integrations that build
+  # call URLs as prefix + call name ask for the version endpoint this way.
+  # Like the routes below, it assumes bbb-web under /bigbluebutton/, so it
+  # matches the API prefix BBB_URL gives only when BBB_URL ends there.
+  api-root:                  {path: "/bigbluebutton/api/"}
   presentation-upload:       {path: "/bigbluebutton/presentation/{authzToken}/upload"}
   presentation-test-convert: {path: "/bigbluebutton/presentation/test-convert"}
   presentation-slides:       {path: "/bigbluebutton/presentation/{conference}/{room}/{presentationName}/slides"}
