@@ -45,7 +45,6 @@ const Input = styled.input`
   }
 `;
 
-// @ts-ignore
 const SendButton = styled(Button)`
   && {
     align-self: center;

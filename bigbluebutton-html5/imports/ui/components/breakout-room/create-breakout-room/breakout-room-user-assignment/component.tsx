@@ -243,7 +243,7 @@ const BreakoutRoomUserAssignment: React.FC<ChildComponentProps> = ({
   };
 
   const changeRoomPresentation = (position: number) => (ev: React.ChangeEvent<HTMLSelectElement>) => {
-    // @ts-ignore-next-line
+    // @ts-expect-error - RoomPresentations is not declared as iterable
     const newRoomsPresentations = [...roomPresentations];
     newRoomsPresentations[position] = ev.target.value;
     setRoomPresentations(newRoomsPresentations);

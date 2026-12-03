@@ -41,7 +41,7 @@ const Image = styled.div`
   left: 0;
 `;
 
-const Img = styled.img`
+const Img = styled.img<{ moderator: boolean }>`
   object-fit: cover;
   overflow: hidden;
 
@@ -65,7 +65,7 @@ const pulse = keyframes`
   }
 `;
 
-const Talking = styled.div`
+const Talking = styled.div<{ talking: boolean; animations?: boolean }>`
   position: absolute;
   top: 0;
   right: 0;
@@ -97,7 +97,16 @@ const Talking = styled.div`
   }
 `;
 
-const Avatar = styled.div`
+const Avatar = styled.div<{
+  moderator: boolean;
+  presenter: boolean;
+  you: boolean;
+  viewer: boolean;
+  isChrome: boolean;
+  isFirefox: boolean;
+  isEdge: boolean;
+  animations?: boolean;
+}>`
   position: relative;
   aspect-ratio: 1;
   border-radius: ${avatarBorderRadius};
@@ -154,7 +163,7 @@ const Avatar = styled.div`
     background-color: ${colorUserViewer};
     color: ${colorUserViewer};
   `}
-    
+
   ${({ moderator }) => moderator && `
     border-radius: ${moderatorAvatarBorderRadius};
     background-color: ${colorUserModerator};
@@ -168,7 +177,7 @@ const Avatar = styled.div`
 `;
 
 const Skeleton = styled.div`
-  & .react-loading-skeleton {    
+  & .react-loading-skeleton {
     height: 2.25rem;
     width: 2.25rem;
   }

@@ -80,7 +80,7 @@ export function getSubscriptionHash(
 }
 
 class GrahqlSubscriptionStore {
-  // @ts-ignore
+  // @ts-expect-error - SubscriptionStructure is used without its type argument
   private graphqlSubscriptions: { [key: string]: ReactiveVar<SubscriptionStructure> } = {};
 
   // Hooks listen here, per hash, so a frame runs only the hooks of its query.
@@ -142,9 +142,9 @@ class GrahqlSubscriptionStore {
         values.loading = false;
 
         if (data.data.patch) {
-          // @ts-ignore
+          // @ts-expect-error - values.data is T | null: it may be null and T has no index signature
           const accessKey = Object.keys(values.data)[0];
-          // @ts-ignore
+          // @ts-expect-error - values.data is T | null: it may be null and T has no index signature
           const patchedData = applyPatch(deepClone(values.data[accessKey]), data.data.patch).newDocument;
           values.data = {
             [accessKey]: patchedData,

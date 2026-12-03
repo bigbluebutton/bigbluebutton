@@ -35,8 +35,7 @@ const MenuWrapper = styled.div<{
   `}
 `;
 
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore - as button comes from JS, we can't provide its props
+// @ts-expect-error - as button comes from JS, we can't provide its props
 const OptionsButton = styled(Button)`
   padding: 5px;
   transform: rotate(90deg);

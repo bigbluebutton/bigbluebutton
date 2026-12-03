@@ -1,5 +1,4 @@
 /* eslint-disable no-underscore-dangle */
-/* eslint-disable @typescript-eslint/ban-ts-comment */
 import { useReactiveVar } from '@apollo/client';
 import React, { useCallback, useEffect } from 'react';
 import deviceInfo from '/imports/utils/deviceInfo';
@@ -113,7 +112,6 @@ const InputStreamLiveSelector: React.FC<InputStreamLiveSelectorProps> = ({
   const [inputDevices, setInputDevices] = React.useState<InputDeviceInfo[]>([]);
   const [outputDevices, setOutputDevices] = React.useState<MediaDeviceInfo[]>([]);
   const { isMobile } = deviceInfo;
-  // @ts-ignore - temporary, while meteor exists in the project
   const { enableDynamicAudioDeviceSelection } = window.meetingClientSettings.public.app;
 
   const updateRemovedDevices = useCallback((
@@ -282,23 +280,22 @@ const InputStreamLiveSelectorContainer: React.FC<InputStreamLiveSelectorContaine
       isBreakout: m?.isBreakout,
     };
   });
-  // @ts-ignore - temporary while hybrid (meteor+GraphQl)
+  // @ts-expect-error - AudioManager is JS, its reactive fields are not typed
   const isConnecting = useReactiveVar(AudioManager._isConnecting.value) as boolean;
-  // @ts-ignore - temporary while hybrid (meteor+GraphQl)
+  // @ts-expect-error - AudioManager is JS, its reactive fields are not typed
   const isHangingUp = useReactiveVar(AudioManager._isHangingUp.value) as boolean;
-  // @ts-ignore - temporary while hybrid (meteor+GraphQl)
+  // @ts-expect-error - inferred as ReactiveVar<null> from makeVar(null) in AudioManager, so the cast is rejected
   const inputDeviceId = useReactiveVar(AudioManager._inputDeviceId.value) as string;
-  // @ts-ignore - temporary while hybrid (meteor+GraphQl)
-  // @ts-ignore - temporary while hybrid (meteor+GraphQl)
+  // @ts-expect-error - inferred as ReactiveVar<null> from makeVar(null) in AudioManager, so the cast is rejected
   const outputDeviceId = useReactiveVar(AudioManager._outputDeviceId.value) as string;
-  // @ts-ignore - temporary while hybrid (meteor+GraphQl)
+  // @ts-expect-error - inferred as ReactiveVar<null> from makeVar(null) in AudioManager, so the cast is rejected
   const inputStream = useReactiveVar(AudioManager._inputStream) as string;
-  // @ts-ignore - temporary while hybrid (meteor+GraphQl)
+  // @ts-expect-error - AudioManager is JS, its reactive fields are not typed
   const permissionStatus = useReactiveVar(AudioManager._permissionStatus.value) as string;
-  // @ts-ignore - temporary while hybrid (meteor+GraphQl)
+  // @ts-expect-error - AudioManager is JS, its reactive fields are not typed
   const supportsTransparentListenOnly = useReactiveVar(AudioManager._transparentListenOnlySupported.value) as boolean;
   const isConnected = useIsAudioConnected();
-  // @ts-ignore - temporary while hybrid (meteor+GraphQl)
+  // @ts-expect-error - AudioManager is JS, its reactive fields are not typed
   const mediaInterrupted = useReactiveVar(AudioManager._isReconnecting.value) as boolean;
 
   const updateInputDevices = (devices: InputDeviceInfo[] = []) => {

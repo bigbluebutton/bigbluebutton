@@ -39,7 +39,7 @@ const UserListParticipants: React.FC<UserListParticipantsProps> = ({
       const visibleUserArr = keys.sort().reduce((acc, key) => {
         return [
           ...acc,
-          // @ts-ignore
+          // @ts-expect-error - visibleUsers is indexed by a string key
           ...visibleUsers[key],
         ];
       }, [] as User[]);

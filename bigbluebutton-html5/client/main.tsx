@@ -16,13 +16,13 @@ const STARTUP_CRASH_METADATA = { logCode: 'app_startup_crash', logMessage: 'Poss
 /* eslint-disable */
 if (
   process.env.NODE_ENV === 'production'
-  //  @ts-ignore
+  // @ts-expect-error - __REACT_DEVTOOLS_GLOBAL_HOOK__ is not declared on window
   && window.__REACT_DEVTOOLS_GLOBAL_HOOK__
 ) {
-  //  @ts-ignore
+  // @ts-expect-error - __REACT_DEVTOOLS_GLOBAL_HOOK__ is not declared on window
   for (const prop in window.__REACT_DEVTOOLS_GLOBAL_HOOK__) {
     if (prop === 'renderers' || prop === 'rendererInterfaces') {
-      //  @ts-ignore
+      // @ts-expect-error - __REACT_DEVTOOLS_GLOBAL_HOOK__ is not declared on window
       // prevents console error when dev tools try to iterate of renderers
       // rendererInterfaces must stay a Map as well: the React DevTools
       // (>= 6.0) hook's console override reads hook.rendererInterfaces.values()
@@ -30,7 +30,7 @@ if (
       window.__REACT_DEVTOOLS_GLOBAL_HOOK__[prop] = new Map();
       continue;
     }
-    //  @ts-ignore
+    // @ts-expect-error - __REACT_DEVTOOLS_GLOBAL_HOOK__ is not declared on window
     window.__REACT_DEVTOOLS_GLOBAL_HOOK__[prop] = typeof window.__REACT_DEVTOOLS_GLOBAL_HOOK__[prop] === 'function'
       ? Function.prototype
       : null;

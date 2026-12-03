@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/ban-ts-comment */
 import React, { ReactNode, useContext, useMemo } from 'react';
 import * as PluginSdk from 'bigbluebutton-html-plugin-sdk';
 import Auth from '/imports/ui/services/auth';
@@ -87,7 +86,6 @@ const TalkingAvatar: React.FC<TalkingAvatarProps> = ({ user, children }) => {
       avatar={userAvatarFiltered}
       you={user.userId === Auth.userID}
     >
-      {/* @ts-ignore - UserAvatar is JS, so its inferred children type is null */}
       {children}
     </Styled.Avatar>
   );

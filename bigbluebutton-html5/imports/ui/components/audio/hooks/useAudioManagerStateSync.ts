@@ -18,9 +18,9 @@ const useAudioManagerStateSync = () => {
   const { data: currentUserTalking, loading: talkingLoading } = useWhoIsTalking(currentUserId);
   const shouldUseLiveKitAudioState = useShouldUseLiveKitAudioState();
   /* eslint no-underscore-dangle: 0 */
-  // @ts-ignore - AudioManager is untyped
+  // @ts-expect-error - AudioManager is untyped
   const currentMuteState = useReactiveVar(AudioManager._isMuted.value) as boolean;
-  // @ts-ignore - AudioManager is untyped
+  // @ts-expect-error - AudioManager is untyped
   const currentTalkingState = useReactiveVar(AudioManager._isTalking.value) as boolean;
 
   // Synchronize mute state

@@ -262,7 +262,6 @@ const ChatMentionPicker: React.FC<ChatMentionPickerProps> = ({
                 color={user.color}
                 moderator={user.isModerator}
               >
-                {/* @ts-ignore */}
                 <AvatarContent user={user} />
               </Styled.MentionAvatar>
               <Styled.UserName aria-hidden="true">{user.name}</Styled.UserName>

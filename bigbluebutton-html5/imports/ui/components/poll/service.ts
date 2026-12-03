@@ -249,7 +249,7 @@ export const getSplittedQuestionAndOptions = (questionAndOptions: string[] | str
 
   const optionsList = optList.map((val) => {
     const option = validateInput(val);
-    // @ts-ignore
+    // @ts-expect-error - pollTypesKeys is indexed by an arbitrary string
     return { key: pollTypesKeys[option] ?? option, val: option };
   });
 

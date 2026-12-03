@@ -246,7 +246,7 @@ const UserActions: React.FC<UserActionProps> = (props) => {
                 },
               });
 
-              // @ts-ignore JS code
+              // @ts-expect-error - JS code
               FullscreenService.toggleFullScreen(videoContainer?.current);
             }, 100);
           },
