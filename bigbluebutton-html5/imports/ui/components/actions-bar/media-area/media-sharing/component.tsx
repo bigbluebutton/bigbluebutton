@@ -244,7 +244,6 @@ const MediaSharingModal: React.FC<MediaSharingModalProps> = ({
               dataTest="managePresentations"
               color={hasPresentation ? 'active' : 'default'}
               text={intl.formatMessage(intlMessages.mediaSharingSlides)}
-              // @ts-expect-error - jsx code
               icon={(<Icon iconName="file" color={hasPresentation ? colorPrimary : undefined} />)}
               onClick={handlePresentationClick}
             />

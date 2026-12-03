@@ -163,7 +163,7 @@ const TalkingIndicatorButton = styled(Button)`
   `}
 `;
 
-const CCIcon = styled(Icon)`
+const CCIcon = styled(Icon)<{ muted?: boolean; talking?: boolean; }>`
   align-self: center;
   color: ${colorWhite};
   margin: 0 ${borderRadius};
