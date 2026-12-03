@@ -8,7 +8,7 @@ export function useShortcut(param: string): string {
   const BASE_SHORTCUTS = window.meetingClientSettings.public.app.shortcuts;
 
   useEffect(() => {
-    const ENABLED_SHORTCUTS = getFromUserSettings('bbb_shortcuts', null) as string[] | null;
+    const ENABLED_SHORTCUTS = getFromUserSettings<string[] | null>('bbb_shortcuts', null);
     const enabled = ENABLED_SHORTCUTS?.map((name) => name.toLowerCase());
 
     const shortcutsString: string = Object.entries(BASE_SHORTCUTS)
