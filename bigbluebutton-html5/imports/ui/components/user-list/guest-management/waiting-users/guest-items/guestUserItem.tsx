@@ -82,7 +82,7 @@ const GuestUserItem: React.FC<GuestUserItemProps> = ({
               avatar={avatar}
               color={color}
             >
-              {/* @ts-ignore */}
+              {/* @ts-expect-error - UserAvatar is JS, so its inferred children type is null */}
               <span>{getNameInitials(name)}</span>
             </Styled.Avatar>
           </Styled.UserAvatarContainer>

@@ -17,8 +17,6 @@ const SkeletonUserListItem: React.FC<SkeletonUserListItemProps> = ({
   enableAnimation = true,
 }) => {
   const Settings = getSettingsSingletonInstance();
-  // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-  // @ts-ignore - temporary while settings are still in .js
   const { isRTL } = Settings.application;
 
   return (
@@ -32,7 +30,7 @@ const SkeletonUserListItem: React.FC<SkeletonUserListItemProps> = ({
           <listItemStyles.UserItemContents>
             <Styled.UserAvatar data-test="userAvatar">
               <listItemStyles.Avatar isSkeleton>
-                {/* @ts-ignore */}
+                {/* @ts-expect-error - UserAvatar is JS, so its inferred children type is null */}
                 <Skeleton circle />
               </listItemStyles.Avatar>
             </Styled.UserAvatar>

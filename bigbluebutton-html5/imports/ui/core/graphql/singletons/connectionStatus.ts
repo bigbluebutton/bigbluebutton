@@ -64,7 +64,7 @@ class ConnectionStatus {
   // allowed. Nothing new can load until the client reconnects, so it stays set until reload.
   private subscriptionLimitReached = makeVar(false);
 
-  // @ts-ignore
+  // @ts-expect-error - the placeholder value does not satisfy NetworkData
   private networkData: ReactiveVar<NetworkData> = makeVar({
     // These are placeholder values for the connstats modal to render something
     // other than *undefined* while initial data is being collected.

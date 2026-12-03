@@ -3,7 +3,7 @@ import {
   useCallback, useEffect, useRef, useState,
 } from 'react';
 import { useReactiveVar } from '@apollo/client';
-// @ts-ignore - it has no types
+// @ts-expect-error - it has no types
 import hark from 'hark';
 import AudioManager from '/imports/ui/services/audio-manager';
 import AudioService from '/imports/ui/components/audio/service';
@@ -35,7 +35,7 @@ export interface AudioDevices {
 export const useAudioDevices = (): AudioDevices => {
   const [inputDevices, setInputDevices] = useState<MediaDeviceInfo[]>([]);
   const [outputDevices, setOutputDevices] = useState<MediaDeviceInfo[]>([]);
-  // @ts-ignore - temporary while hybrid (meteor+GraphQl)
+  // @ts-expect-error - AudioManager is JS, its reactive fields are not typed
   const permissionStatus = useReactiveVar(AudioManager._permissionStatus.value) as string;
 
   const refreshDevices = useCallback(() => navigator.mediaDevices.enumerateDevices()
