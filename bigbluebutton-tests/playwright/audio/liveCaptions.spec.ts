@@ -3,7 +3,7 @@ import { randomUUID } from 'crypto';
 
 import { ELEMENT_WAIT_LONGER_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
-import { graphql, GraphqlResult, readRows } from '../core/graphql';
+import { graphql, GraphqlResult, readRows, waitForServerToCatchUp } from '../core/graphql';
 import { endMeetings } from '../core/helpers';
 import { Page } from '../core/page';
 import { test } from '../core/setup/fixtures';
@@ -15,6 +15,9 @@ const SUBMIT_TEXT =
 const SET_SPEECH_LOCALE =
   'mutation SetSpeechLocale($locale: String!, $provider: String!) { userSetSpeechLocale(locale: $locale, provider: $provider) }';
 const ACTIVE_LOCALES = 'subscription { caption_activeLocales { locale } }';
+const CAPTION_LOCALE = 'subscription { user_current { captionLocale } }';
+// The ui command a plugin sends with captions.setDisplayAudioCaptions
+const SET_DISPLAY_AUDIO_CAPTIONS = 'SET_SHOW_AUDIO_CAPTIONS_COMMAND';
 
 const expectAccepted = (result: GraphqlResult, field: string, description: string) => {
   expect(result.errors, description).toBeUndefined();
@@ -44,6 +47,20 @@ async function turnTranscriptionOff(page: Page): Promise<void> {
 async function captionLanguages(page: Page): Promise<string[]> {
   const rows = await readRows<{ locale: string }>(page, ACTIVE_LOCALES, 'caption_activeLocales');
   return rows.map((row) => row.locale);
+}
+
+async function captionLanguage(page: Page): Promise<string> {
+  const [user] = await readRows<{ captionLocale: string }>(page, CAPTION_LOCALE, 'user_current');
+  return user?.captionLocale ?? '';
+}
+
+async function showCaptionsFromPlugin(page: Page, locale: string): Promise<void> {
+  await page.page.evaluate(
+    ([command, displayAudioCaptions]) => {
+      window.dispatchEvent(new CustomEvent(command, { detail: { displayAudioCaptions } }));
+    },
+    [SET_DISPLAY_AUDIO_CAPTIONS, locale],
+  );
 }
 
 async function liveCaptionsText(page: Page): Promise<string> {
@@ -125,6 +142,41 @@ test.describe('Live captions', { tag: '@ci' }, () => {
       await userPage.waitAndClick(e.startClosedCaptions);
       await userPage.hasElement(e.stopClosedCaptions, 'should turn the captions on');
       await speakUntilShown(modPage, userPage, 'captions of a speaker who started later');
+    } finally {
+      await endMeetings(request, [multiUsers.modPage.meetingId]);
+    }
+  });
+
+  test('Keep the caption language a plugin turns the captions on with', async ({
+    browser,
+    context,
+    page,
+    request,
+  }, testInfo) => {
+    const multiUsers = new MultiUsers(browser, context);
+    await multiUsers.initModPage(page, {
+      testInfo,
+      shouldCloseAudioModal: false,
+      clientSettingsOverrides: audioCaptionsOverrides('disabled'),
+    });
+    try {
+      const { modPage } = multiUsers;
+      await modPage.joinMicrophone({ shouldUnmute: false });
+      await speak(modPage, 'the first caption');
+      await expect
+        .poll(() => captionLanguages(modPage), { message: "should list the speaker's language" })
+        .toContain('en-US');
+      // Joining afterwards, the viewer's closed captions button already has a language it could pick
+      await multiUsers.initUserPage(modPage.context, {
+        testInfo,
+        clientSettingsOverrides: audioCaptionsOverrides('disabled'),
+      });
+      const { userPage } = multiUsers;
+
+      await showCaptionsFromPlugin(userPage, 'pt-BR');
+      await userPage.hasElement(e.stopClosedCaptions, 'should turn the captions on');
+      await waitForServerToCatchUp(userPage);
+      expect(await captionLanguage(userPage), 'should keep the language the plugin chose').toBe('pt-BR');
     } finally {
       await endMeetings(request, [multiUsers.modPage.meetingId]);
     }
