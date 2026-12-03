@@ -23,10 +23,6 @@ interface AvatarProps {
   isSkeleton?: boolean;
 }
 
-interface RaisedHandAvatarProps extends AvatarProps {
-  children?: React.ReactNode;
-}
-
 interface UserItemContentsProps {
   selected?: boolean;
   isActionsOpen?: boolean;
@@ -131,7 +127,7 @@ const SvgContentUserListIconMargin = styled(PluginButtonIcon)`
 `;
 
 // ===== Raised-Hands Avatar =====
-const RaiseHandAvatar = styled(UserAvatar as React.ComponentType<RaisedHandAvatarProps>)<RaisedHandAvatarProps>`
+const RaiseHandAvatar = styled(UserAvatar)<AvatarProps>`
   position: relative;
   text-align: center;
   font-size: .85rem;

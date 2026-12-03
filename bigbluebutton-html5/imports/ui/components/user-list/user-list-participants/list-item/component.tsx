@@ -86,7 +86,6 @@ const TalkingAvatar: React.FC<TalkingAvatarProps> = ({ user, children }) => {
       avatar={userAvatarFiltered}
       you={user.userId === Auth.userID}
     >
-      {/* @ts-expect-error - UserAvatar is JS, so its inferred children type is null */}
       {children}
     </Styled.Avatar>
   );

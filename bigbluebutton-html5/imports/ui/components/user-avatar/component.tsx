@@ -1,28 +1,27 @@
 import React from 'react';
-import PropTypes from 'prop-types';
 import cx from 'classnames';
 import useSettings from '/imports/ui/services/settings/hooks/useSettings';
 import { SETTINGS } from '/imports/ui/services/settings/enums';
 import Styled from './styles';
 import browserInfo from '/imports/utils/browserInfo';
 
-const propTypes = {
-  children: PropTypes.node,
-  moderator: PropTypes.bool,
-  presenter: PropTypes.bool,
-  you: PropTypes.bool,
-  talking: PropTypes.bool,
-  muted: PropTypes.bool,
-  color: PropTypes.string,
-  emoji: PropTypes.bool,
-  avatar: PropTypes.string,
-  className: PropTypes.string,
-  isSkeleton: PropTypes.bool,
-};
+interface UserAvatarProps {
+  children?: React.ReactNode;
+  moderator?: boolean;
+  presenter?: boolean;
+  you?: boolean;
+  talking?: boolean;
+  muted?: boolean;
+  color?: string;
+  emoji?: boolean;
+  avatar?: string | null;
+  className?: string;
+  isSkeleton?: boolean;
+}
 
 const { isChrome, isFirefox, isEdge } = browserInfo;
 
-const UserAvatar = ({
+const UserAvatar: React.FC<UserAvatarProps> = ({
   children = null,
   moderator = false,
   presenter = false,
@@ -35,7 +34,7 @@ const UserAvatar = ({
   avatar = '',
   isSkeleton = false,
 }) => {
-  const { animations } = useSettings(SETTINGS.APPLICATION);
+  const { animations } = useSettings(SETTINGS.APPLICATION) as { animations?: boolean };
 
   return (
     <>
@@ -85,7 +84,5 @@ const UserAvatar = ({
     </>
   );
 };
-
-UserAvatar.propTypes = propTypes;
 
 export default UserAvatar;
