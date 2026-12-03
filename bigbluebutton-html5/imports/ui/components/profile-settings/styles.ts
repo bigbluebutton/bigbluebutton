@@ -107,7 +107,6 @@ const CameraPreviewPlaceholderIcon = styled(CameraIcon)`
   color: ${colorGrayDark};
 `;
 
-// @ts-ignore - JS code
 const EnableWebcamButton = styled(Button)`
   border-radius: ${lgBorderRadius};
 `;
@@ -588,7 +587,6 @@ const SaveButtonContainer = styled.div`
   padding: 0.5rem 1rem 1rem 1rem;
 `;
 
-// @ts-ignore - JS code
 const SaveButton = styled(Button)`
   border-radius: ${lgBorderRadius};
   height: 3.5rem;
@@ -599,7 +597,6 @@ const StopSharingButtonContainer = styled.div`
   padding: 0.5rem 1rem 0 3.5rem;
 `;
 
-// @ts-ignore - JS code
 const StopSharingButton = styled(Button)`
   border-radius: ${lgBorderRadius};
 `;

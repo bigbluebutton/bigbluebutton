@@ -43,11 +43,11 @@ const AudioSelectors: React.FC<AudioSelectorsProps> = ({
   const [inputDevices, setInputDevices] = React.useState<InputDeviceInfo[]>([]);
   const [outputDevices, setOutputDevices] = React.useState<MediaDeviceInfo[]>([]);
   const { enableDynamicAudioDeviceSelection } = window.meetingClientSettings.public.app;
-  // @ts-ignore - temporary while hybrid (meteor+GraphQl)
+  // @ts-expect-error - inferred as ReactiveVar<null> from makeVar(null) in AudioManager, so the cast is rejected
   const inputDeviceId = useReactiveVar(AudioManager._inputDeviceId.value) as string;
-  // @ts-ignore - temporary while hybrid (meteor+GraphQl)
+  // @ts-expect-error - inferred as ReactiveVar<null> from makeVar(null) in AudioManager, so the cast is rejected
   const outputDeviceId = useReactiveVar(AudioManager._outputDeviceId.value) as string;
-  // @ts-ignore - temporary while hybrid (meteor+GraphQl)
+  // @ts-expect-error - AudioManager is JS, its reactive fields are not typed
   const permissionStatus = useReactiveVar(AudioManager._permissionStatus.value) as string;
   const updateInputDevices = (devices: InputDeviceInfo[] = []) => {
     AudioManager.inputDevices = devices;

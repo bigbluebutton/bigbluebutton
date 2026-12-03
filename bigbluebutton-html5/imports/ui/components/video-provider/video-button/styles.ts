@@ -5,7 +5,6 @@ const OffsetBottom = styled.div`
   position: relative;
 `;
 
-// @ts-ignore - as button comes from JS, we can't provide its props
 export const VideoDropdown = styled(ButtonEmoji)`
   span {
     i {

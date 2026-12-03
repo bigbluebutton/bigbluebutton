@@ -262,7 +262,7 @@ interface ButtonProps {
   'data-test'?: string;
 }
 
-// @ts-ignore - Button is a JS component
+// @ts-expect-error - Button is a JS component
 export const RandomAssignBtn = styled<ButtonProps>(Button)`
   border-radius: 2rem !important;
   flex: 1;

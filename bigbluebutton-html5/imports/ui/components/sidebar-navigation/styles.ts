@@ -58,7 +58,6 @@ const NavigationSidebar = styled.div<{animations: boolean, isMobile: boolean, is
   `)}
 `;
 
-// @ts-ignore - js component
 const NavigationToggleButton = styled(Button)`
   margin: 0;
   z-index: 3;

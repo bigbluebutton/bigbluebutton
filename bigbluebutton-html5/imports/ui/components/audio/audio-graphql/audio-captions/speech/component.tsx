@@ -3,9 +3,9 @@ import React, {
   useEffect,
   useRef,
 } from 'react';
-// @ts-ignore - it has no types
+// @ts-expect-error - it has no types
 import { diff } from '@mconf/bbb-diff';
-// @ts-ignore - it has no types
+// @ts-expect-error - it has no types
 import hark from 'hark';
 import { useReactiveVar, useMutation } from '@apollo/client';
 import { defineMessages, useIntl } from 'react-intl';
@@ -614,9 +614,8 @@ const AudioCaptionsSpeech: React.FC<AudioCaptionsSpeechProps> = ({
 
 const AudioCaptionsSpeechContainer: React.FC = () => {
   /* eslint no-underscore-dangle: 0 */
-  // @ts-ignore
+  // @ts-expect-error - AudioManager is JS, its reactive fields are not typed
   const isMuted = useReactiveVar(AudioManager._isMuted.value) as boolean;
-  // @ts-ignore
   const inputStream = useReactiveVar(AudioManager._inputStream) as MediaStream | null;
   const isConnected = useIsAudioConnected();
 

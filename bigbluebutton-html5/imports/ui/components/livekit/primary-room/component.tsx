@@ -81,9 +81,9 @@ const PrimaryObserver: React.FC<PrimaryObserverProps> = ({ room, url, usingAudio
   const connectionState = useConnectionState(room);
   const hasActiveSecondary = useHasActiveNonPrimaryMembership();
   const { quality } = useConnectionQualityIndicator({ participant: localParticipant });
-  // @ts-ignore
+  // @ts-expect-error - AudioManager is JS, its reactive fields are not typed
   const isMuted = useReactiveVar(AudioManager._isMuted.value) as boolean;
-  // @ts-ignore
+  // @ts-expect-error - AudioManager is JS, its reactive fields are not typed
   const isDeafened = useReactiveVar(AudioManager._isDeafened.value) as boolean;
 
   useEffect(() => {
@@ -150,7 +150,6 @@ const PrimaryObserver: React.FC<PrimaryObserverProps> = ({ room, url, usingAudio
   useEffect(() => {
     if (!usingAudio) return undefined;
 
-    // @ts-ignore - AudioManager.bridge is any of the audio bridges
     const micRoomKey = AudioManager.bridge?.micRoomKey;
     // AudioManager is only concerned with the primary room's microphone for now.
     const ownsMic = micRoomKey === undefined || micRoomKey === PRIMARY_KEY;
