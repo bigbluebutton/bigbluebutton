@@ -50,7 +50,7 @@ const UserAvatarVideo: React.FC<UserAvatarVideoProps> = (props) => {
       talking={talking}
       whiteboardAccess={false}
     >
-      {/* @ts-ignore */}
+      {/* @ts-expect-error - UserAvatar is JS, so its inferred children type is null */}
       {handleUserIcon()}
     </Styled.UserAvatarStyled>
   );

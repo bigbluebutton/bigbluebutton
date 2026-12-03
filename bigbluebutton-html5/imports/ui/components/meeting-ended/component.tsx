@@ -251,7 +251,7 @@ const MeetingEnded: React.FC<MeetingEndedProps> = ({
             isURL(logoutUrl, {
               // This option is merged with isFQDN
               // so it's not a valid ts error /validator/lib/isURL.js line 153
-              // @ts-ignore
+              // @ts-expect-error - allow_numeric_tld is missing from the IsURLOptions typings
               allow_numeric_tld: true,
             }) ? (
               <Styled.MeetingEndedButton

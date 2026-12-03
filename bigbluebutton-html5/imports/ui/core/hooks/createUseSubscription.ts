@@ -47,7 +47,7 @@ function createUseSubscription<T>(
     skip = false,
   ): GraphqlDataHookSubscriptionResponse<Array<Partial<T>>> {
     const observer = useRef({
-      //  @ts-ignore
+      // @ts-expect-error - observer callback parameters are not typed
       next(response) {
         const { data, loading } = response;
 
@@ -83,7 +83,7 @@ function createUseSubscription<T>(
           setProjectedData(objectFromProjectionToSave);
         }
       },
-      //  @ts-ignore
+      // @ts-expect-error - observer callback parameters are not typed
       error(err) {
         // eslint-disable-next-line no-console
         console.error('err', err);

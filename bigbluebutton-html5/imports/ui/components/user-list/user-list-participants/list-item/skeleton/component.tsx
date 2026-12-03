@@ -30,7 +30,7 @@ const SkeletonUserListItem: React.FC<SkeletonUserListItemProps> = ({
           <listItemStyles.UserItemContents>
             <Styled.UserAvatar data-test="userAvatar">
               <listItemStyles.Avatar isSkeleton>
-                {/* @ts-ignore */}
+                {/* @ts-expect-error - UserAvatar is JS, so its inferred children type is null */}
                 <Skeleton circle />
               </listItemStyles.Avatar>
             </Styled.UserAvatar>

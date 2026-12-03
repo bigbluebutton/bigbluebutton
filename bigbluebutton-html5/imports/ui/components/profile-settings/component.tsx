@@ -230,7 +230,7 @@ const ProfileSettings: React.FC<ProfileSettingsProps> = () => {
 
   const settingsStorage = window.meetingClientSettings.public.app.userSettingsStorage;
   const lastUsedWebcamDeviceId = useStorageKey('WebcamDeviceId', settingsStorage) as string || null;
-  // @ts-ignore
+  // @ts-expect-error - userProfileEagerCameraPrompt is missing from the Kurento settings type
   const { userProfileEagerCameraPrompt = true } = window.meetingClientSettings.public.kurento;
 
   const [cameraSections, setCameraSections] = React.useState<CameraSection[]>([]);

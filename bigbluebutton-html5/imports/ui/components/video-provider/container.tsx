@@ -82,7 +82,7 @@ const VideoProviderContainer: React.FC<VideoProviderContainerProps> = (props) =>
   }));
 
   const currentUserId = currentUser?.userId ?? '';
-  // @ts-ignore Untyped object
+  // @ts-expect-error - Untyped object
   const { viewParticipantsWebcams } = useSettings(SETTINGS.DATA_SAVING);
 
   const isClientConnected = useReactiveVar(ConnectionStatus.getConnectedStatusVar());

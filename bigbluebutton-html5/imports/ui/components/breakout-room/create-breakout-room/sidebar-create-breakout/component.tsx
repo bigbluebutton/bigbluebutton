@@ -656,7 +656,7 @@ const SidebarCreateBreakout: React.FC<SidebarCreateBreakoutProps> = ({
             </Styled.RoomCountArrow>
           </TooltipContainer>
         </Styled.RoomCountControl>
-        {/* @ts-ignore */}
+        {/* @ts-expect-error - Button is a JS component, its props are not typed */}
         <Styled.RandomAssignBtn
           color="primary"
           icon={assignmentState === 'allAssigned' ? 'undo' : 'random'}

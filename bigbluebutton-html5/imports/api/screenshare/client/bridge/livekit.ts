@@ -569,7 +569,7 @@ export default class LiveKitScreenshareBridge {
         audioPublications.forEach((publication) => {
           const { track } = publication;
 
-          // @ts-ignore
+          // @ts-expect-error - setVolume only exists on RemoteAudioTrack
           if (track && track?.setVolume) track.setVolume(volume);
         });
 
@@ -587,12 +587,12 @@ export default class LiveKitScreenshareBridge {
       const remote = audioPublications.find((publication) => {
         const { track } = publication;
 
-        // @ts-ignore
+        // @ts-expect-error - setVolume only exists on RemoteAudioTrack
         return track && track.setVolume;
       });
 
       if (remote) {
-        // @ts-ignore
+        // @ts-expect-error - volume does not exist on the track, the API is getVolume()
         return remote?.track?.volume;
       }
     }

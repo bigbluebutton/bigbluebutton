@@ -111,7 +111,7 @@ const CrowdActionButtons: React.FC = () => {
           <Styled.ActionButtonLabel className="bbb-crowd-actions__label">
             {intl.formatMessage(intlMessages.muteAllExceptPresenterLabel)}
           </Styled.ActionButtonLabel>
-          {/* @ts-ignore - button is js component */}
+          {/* @ts-expect-error - button is js component */}
           <Styled.ActionButton
             hideLabel
             label={intl.formatMessage(intlMessages.muteAllExceptPresenterDesc)}
@@ -126,7 +126,7 @@ const CrowdActionButtons: React.FC = () => {
           <Styled.ActionButtonLabel className="bbb-crowd-actions__label">
             {intl.formatMessage(intlMessages.lockSettingsButtonLabel)}
           </Styled.ActionButtonLabel>
-          {/* @ts-ignore - button is js component */}
+          {/* @ts-expect-error - button is js component */}
           <Styled.ActionButton
             hideLabel
             label={intl.formatMessage(intlMessages.lockSettingsButtonDescription)}

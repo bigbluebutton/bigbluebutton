@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/ban-ts-comment */
 import styled, { css, keyframes } from 'styled-components';
 import Button from '/imports/ui/components/common/button/component';
 import { smallOnly } from '/imports/ui/stylesheets/styled-components/breakpoints';
@@ -17,7 +16,7 @@ const pulse = keyframes`
   }
 `;
 
-// @ts-ignore - as button comes from JS, we can't provide its props
+// @ts-expect-error - as button comes from JS, we can't provide its props
 const LeaveButtonWithoutLiveStreamSelector = styled(Button)`
   ${({ ghost }) => ghost && `
     span {
@@ -27,7 +26,7 @@ const LeaveButtonWithoutLiveStreamSelector = styled(Button)`
   `}
 `;
 
-// @ts-ignore - as button comes from JS, we can't provide its props
+// @ts-expect-error - as button comes from JS, we can't provide its props
 const MuteToggleButton = styled(Button)`
   margin-right: ${smPaddingX};
   margin-left: 0;

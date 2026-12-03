@@ -60,9 +60,9 @@ const PreFlightAudioSelectors: React.FC<PreFlightAudioSelectorsProps> = ({ liste
   );
   const { enableDynamicAudioDeviceSelection } = window.meetingClientSettings.public.app;
   const managerInputDeviceId = useReactiveVar(AudioManager._inputDeviceId.value) as string | null;
-  // @ts-ignore - temporary while hybrid (meteor+GraphQl)
+  // @ts-expect-error - inferred as ReactiveVar<null> from makeVar(null) in AudioManager, so the cast is rejected
   const outputDeviceId = useReactiveVar(AudioManager._outputDeviceId.value) as string;
-  // @ts-ignore - temporary while hybrid (meteor+GraphQl)
+  // @ts-expect-error - AudioManager is JS, its reactive fields are not typed
   const permissionStatus = useReactiveVar(AudioManager._permissionStatus.value) as string;
 
   const updateDevices = useCallback(() => {

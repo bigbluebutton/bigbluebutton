@@ -42,7 +42,7 @@ const ActionButtonLabel = styled.span`
   white-space: nowrap;
 `;
 
-// @ts-ignore - Button is JSX element
+// @ts-expect-error - Button is JSX element
 const ActionButton = styled<ActionButtonProps>(Button)`
   justify-content: center;
   align-items: center;
@@ -52,7 +52,7 @@ const ActionButton = styled<ActionButtonProps>(Button)`
   background: ${colorGrayUserListToolbar};
 `;
 
-// @ts-ignore - Button is JSX element
+// @ts-expect-error - Button is JSX element
 const ClearReactionsButton = styled(Button)`
   grid-column: 1 / -1;
   padding: ${$2xlPadding} 0.2rem;

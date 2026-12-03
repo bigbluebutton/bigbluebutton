@@ -300,7 +300,7 @@ export const useVideoPreview = ({
         deviceId || webcamDeviceId.current,
         targetStream.virtualBgType,
         targetStream.virtualBgName,
-        // @ts-ignore
+        // @ts-expect-error - setSessionVirtualBackgroundInfo is JS, its parameter type comes from the default value
         targetStream.virtualBgUniqueId,
       );
     }

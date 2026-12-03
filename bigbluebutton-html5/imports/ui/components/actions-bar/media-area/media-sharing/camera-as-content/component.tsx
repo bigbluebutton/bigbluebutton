@@ -157,7 +157,7 @@ const CameraAsContentView: React.FC<CameraAsContentViewProps> = ({
 
     const handleFailure = (error: unknown) => {
       const {
-        // @ts-ignore - jsx code
+        // @ts-expect-error - UNKNOWN_ERROR is added at runtime by expandErrors()
         errorCode = SCREENSHARING_ERRORS.UNKNOWN_ERROR.errorCode,
         errorMessage = (error as Error).message,
       } = error as { errorCode?: number, errorMessage?: string };

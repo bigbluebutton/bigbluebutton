@@ -535,7 +535,7 @@ export default class LiveKitAudioBridge extends BaseAudioBridge {
   }
 
   private handleTrackSubscribed(
-    // @ts-ignore - unused for now
+    // @ts-expect-error - unused for now
     track: RemoteTrack,
     publication: RemoteTrackPublication,
   ): void {
@@ -2124,7 +2124,7 @@ export default class LiveKitAudioBridge extends BaseAudioBridge {
       if (this.inputDeviceId) {
         // exact, as getAudioConstraints does everywhere else. doGUM will handle
         // fallbacks if necessary.
-        // @ts-ignore - deviceId is a valid MediaTrackConstraints member
+        // @ts-expect-error - matchConstraints is typed as Object, which has no deviceId
         matchConstraints.deviceId = { exact: this.inputDeviceId };
       }
 

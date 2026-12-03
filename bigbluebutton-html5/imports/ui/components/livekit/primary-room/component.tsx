@@ -81,9 +81,9 @@ const PrimaryObserver: React.FC<PrimaryObserverProps> = ({ room, url, usingAudio
   const connectionState = useConnectionState(room);
   const hasActiveSecondary = useHasActiveNonPrimaryMembership();
   const { quality } = useConnectionQualityIndicator({ participant: localParticipant });
-  // @ts-ignore
+  // @ts-expect-error - AudioManager is JS, its reactive fields are not typed
   const isMuted = useReactiveVar(AudioManager._isMuted.value) as boolean;
-  // @ts-ignore
+  // @ts-expect-error - AudioManager is JS, its reactive fields are not typed
   const isDeafened = useReactiveVar(AudioManager._isDeafened.value) as boolean;
 
   useEffect(() => {
