@@ -17,6 +17,23 @@ bbb_new_properties() {
          $SERVLET_DIR/WEB-INF/classes/bigbluebutton.properties
 }
 
+# pageTokenSecret is no longer used: bbb-web makes a new page-token key each time it starts.
+# Earlier postinsts wrote it to /etc/bigbluebutton/bbb-web.properties, so drop it there, and
+# the beans.presentationService.pageTokenSecret override with it. bbb-web would only warn
+# about them at each start.
+bbb_drop_page_token_secret() {
+  local etc_config=/etc/bigbluebutton/bbb-web.properties
+  # A regular file, or a symbolic link to one (the edit follows it)
+  [ -f "$etc_config" ] || return 0
+  local key
+  for key in 'pageTokenSecret' 'beans\.presentationService\.pageTokenSecret'; do
+    # Only when there is one: sed -i rewrites the file as a new inode.
+    if grep -qE "^[[:space:]]*${key}([[:space:]]*[=:]|[[:space:]]|$)" "$etc_config"; then
+      sed -i --follow-symlinks -E "/^[[:space:]]*${key}([[:space:]]*[=:]|[[:space:]]|$)/d" "$etc_config"
+    fi
+  done
+}
+
 bbb_config() {
 	bbb_new_properties
 	
@@ -29,6 +46,8 @@ bbb_config() {
 
   sed -i "s/securitySalt=.*/securitySalt=$SECRET/g" \
      $SERVLET_DIR/WEB-INF/classes/bigbluebutton.properties
+
+  bbb_drop_page_token_secret
 
 	#
 	# Update the placementsThreshold and imageTagThreshold
