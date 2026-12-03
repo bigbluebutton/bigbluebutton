@@ -37,7 +37,6 @@ import useDeduplicatedSubscription from '../../core/hooks/useDeduplicatedSubscri
 import connectionStatus from '../../core/graphql/singletons/connectionStatus';
 import useSettings from '/imports/ui/services/settings/hooks/useSettings';
 import { SETTINGS } from '/imports/ui/services/settings/enums';
-import deviceInfo from '/imports/utils/deviceInfo';
 
 const ActionsBarContainer = (props) => {
   const { presentationIsOpen } = props;
@@ -100,7 +99,7 @@ const ActionsBarContainer = (props) => {
   const { isOpen: sidebarContentIsOpen } = sidebarContent;
   const ariaHidden = sidebarNavigationIsOpen
     && sidebarContentIsOpen
-    && (deviceInfo.isPhone || isMobile);
+    && isMobile;
 
   useEffect(() => {
     const handleDarkModeChange = (event) => {
