@@ -588,6 +588,7 @@ Modified/added events
 - `maxClientSettingsOverrideJsonUrlPayloadSize` added
 - `pageTokenSecret` added in BBB 3.0.27
 - `beans.presentationService.pageTokenSecret` added in BBB 3.0.27
+- `pageTokenSecret` and `beans.presentationService.pageTokenSecret` removed in BBB 3.0.43 — bbb-web makes a new key for the presentation page tokens each time it starts, so there is nothing to configure. A page token is only checked for a session of the bbb-web that issued it, and sessions end when bbb-web restarts, so a fixed key kept nothing working. A leftover `pageTokenSecret` in `/etc/bigbluebutton/bbb-web.properties` is ignored: bbb-web logs a warning at start, and `bbb-conf --check` lists it for removal.
 - `pluginManifestCacheEnabled` added in BBB 3.0.27
 - `pluginManifestCacheDirectory` added in BBB 3.0.27
 - `pluginManifestCacheRefreshIntervalMinutes` added in BBB 3.0.27
