@@ -120,17 +120,17 @@ class PresentationControllerAuthorizationSpec extends Specification implements C
     action << ['numberOfSlides', 'numberOfThumbnails', 'numberOfSvgs', 'numberOfTextfiles']
   }
 
-  def "#action rejects a room that climbs into another meeting with a #tokenKind token"() {
+  def "#action rejects a presentation name that climbs into another meeting with a #tokenKind token"() {
     given:
     String otherMeeting = 'meeting-2'
-    String climbingRoom = "../${otherMeeting}/${otherMeeting}"
+    String climbingName = "../../${otherMeeting}/${otherMeeting}/${PRESENTATION}"
     createPresentationFiles(otherMeeting, otherMeeting, PRESENTATION)
     params.sessionToken = SESSION
     params.conference = MEETING
-    params.room = climbingRoom
-    params.presentation_name = PRESENTATION
+    params.room = MEETING
+    params.presentation_name = climbingName
     params.id = '1'
-    params.pageToken = tokenKind == 'unbound' ? legacyToken(PRESENTATION, 1) : token(MEETING, climbingRoom, PRESENTATION, 1)
+    params.pageToken = tokenKind == 'unbound' ? legacyToken(PRESENTATION, 1) : token(MEETING, MEETING, climbingName, 1)
     request.format = 'xml'
 
     when:
