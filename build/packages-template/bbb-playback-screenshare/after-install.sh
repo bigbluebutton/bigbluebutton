@@ -24,7 +24,7 @@ case "$1" in
       rm /var/bigbluebutton/published/screenshare/index.html
     fi
  
-    if [ ! -f /.dockerenv ]; then
+    if [ ! -f /.dockerenv ] && nginxConfigIsValid; then
       systemctl restart nginx
     fi
     
