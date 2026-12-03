@@ -93,7 +93,7 @@ class PresentationControllerAuthorizationSpec extends Specification implements C
     params.room = MEETING
     params.presentation_name = '../other-room/slides'
     params.id = '1'
-    params.pageToken = legacyToken('../other-room/slides', 1)
+    params.pageToken = token(MEETING, MEETING, '../other-room/slides', 1)
 
     when:
     controller.showSvgImage()
