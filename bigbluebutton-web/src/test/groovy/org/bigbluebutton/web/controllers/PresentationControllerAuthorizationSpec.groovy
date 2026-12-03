@@ -65,6 +65,27 @@ class PresentationControllerAuthorizationSpec extends Specification implements C
     response.status == 403
   }
 
+  def "a token bound to another #boundTo is refused for this meeting's page"() {
+    given:
+    params.sessionToken = SESSION
+    params.conference = MEETING
+    params.room = MEETING
+    params.presentation_name = PRESENTATION
+    params.id = '1'
+    params.pageToken = token(tokenConference, tokenRoom, PRESENTATION, 1)
+
+    when:
+    controller.showSvgImage()
+
+    then:
+    response.status == 403
+
+    where:
+    boundTo      | tokenConference    | tokenRoom
+    'room'       | MEETING            | 'other-room'
+    'conference' | 'other-conference' | MEETING
+  }
+
   def "a controller action rejects a presentation traversal before reading a file"() {
     given:
     params.sessionToken = SESSION
