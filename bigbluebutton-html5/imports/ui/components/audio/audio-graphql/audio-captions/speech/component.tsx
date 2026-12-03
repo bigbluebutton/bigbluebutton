@@ -616,7 +616,6 @@ const AudioCaptionsSpeechContainer: React.FC = () => {
   /* eslint no-underscore-dangle: 0 */
   // @ts-ignore
   const isMuted = useReactiveVar(AudioManager._isMuted.value) as boolean;
-  // @ts-ignore
   const inputStream = useReactiveVar(AudioManager._inputStream) as MediaStream | null;
   const isConnected = useIsAudioConnected();
 

@@ -321,7 +321,6 @@ const VideoPreview: React.FC<VideoPreviewProps> = ({
 
     if (cameraAsContent) return null;
 
-    // @ts-ignore
     const CAMERA_PROFILES = (window.meetingClientSettings.public.kurento.cameraProfiles || []) as CameraProfileProps[];
     const PREVIEW_CAMERA_PROFILES = CAMERA_PROFILES.filter((p) => !p.hidden);
 
@@ -388,7 +387,6 @@ const VideoPreview: React.FC<VideoPreviewProps> = ({
   );
 
   const renderBrightnessInput = () => {
-    // @ts-ignore
     const ENABLE_CAMERA_BRIGHTNESS = window.meetingClientSettings.public.app.enableCameraBrightness;
     if (!ENABLE_CAMERA_BRIGHTNESS || cameraAsContent || isCameraAsContentDevice(webcamDeviceId)) return null;
 
@@ -454,7 +452,6 @@ const VideoPreview: React.FC<VideoPreviewProps> = ({
       uniqueId: currentVideoStream.current.virtualBgUniqueId,
     } : getSessionVirtualBackgroundInfoWithDefault(webcamDeviceId);
 
-    // @ts-ignore
     const { showThumbnails: SHOW_THUMBNAILS = true } = window.meetingClientSettings.public.virtualBackgrounds;
 
     return (
@@ -654,7 +651,6 @@ const VideoPreview: React.FC<VideoPreviewProps> = ({
     && !isCameraAsContentDevice(webcamDeviceId)
     && isVirtualBackgroundSupported();
 
-  // @ts-ignore
   const BASE_NAME = window.meetingClientSettings.public.app.basename;
   const WebcamSettingsImg = `${BASE_NAME}/resources/images/webcam_settings.svg`;
   const WebcamBackgroundImg = `${BASE_NAME}/resources/images/webcam_background.svg`;

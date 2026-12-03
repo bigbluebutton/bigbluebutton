@@ -23,7 +23,6 @@ export const NotifyPublishedPoll = (
 
 function ringGuestWaitingBell() {
   const Settings = getSettingsSingletonInstance();
-  // @ts-ignore - JS code
   if (Settings.application.guestWaitingAudioAlerts) {
     const CDN = window.meetingClientSettings.public.app.cdn;
     const BASENAME = window.meetingClientSettings.public.app.basename;
@@ -45,7 +44,6 @@ export const pendingGuestAlert = (
   notifier: (notification: Notification) => void,
 ) => {
   const Settings = getSettingsSingletonInstance();
-  // @ts-ignore - JS code
   if (Settings.application.guestWaitingPushAlerts) {
     notifier(notification);
   }
@@ -61,7 +59,6 @@ export const userJoinPushAlert = (
   const {
     userJoinAudioAlerts,
     userJoinPushAlerts,
-    // @ts-ignore - JS code
   } = Settings.application;
 
   if (!userJoinAudioAlerts && !userJoinPushAlerts) return;
@@ -91,7 +88,6 @@ export const userLeavePushAlert = (
   const {
     userLeaveAudioAlerts,
     userLeavePushAlerts,
-    // @ts-ignore - JS code
   } = Settings.application;
 
   if (!userLeaveAudioAlerts && !userLeavePushAlerts) return;
