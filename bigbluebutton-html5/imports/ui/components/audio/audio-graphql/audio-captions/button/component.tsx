@@ -150,7 +150,7 @@ const AudioCaptionsButton: React.FC<AudioCaptionsButtonProps> = ({
     const availableVoicesObjectToMenu: (MenuOptionItemType | MenuSeparatorItemType)[] = availableVoices
       .filter((availableVoice) => availableVoice !== 'auto' && availableVoice !== '')
       .map((availableVoice: string, index: number) => {
-        if (availableVoice === availableVoices[0]) {
+        if (availableVoice === firstCaptionLocale) {
           indexToInsertSeparator = index;
         }
 
@@ -166,7 +166,7 @@ const AudioCaptionsButton: React.FC<AudioCaptionsButtonProps> = ({
             iconRight: selectedLocale.current === availableVoice ? 'check' : null,
             customStyles: (selectedLocale.current === availableVoice) && Styled.SelectedLabel,
             disabled: !isAudioTranscriptionEnabled,
-            dividerTop: !AudioCaptionsService.isGladia() && availableVoice === availableVoices[0],
+            dividerTop: !AudioCaptionsService.isGladia() && availableVoice === firstCaptionLocale,
             onClick: () => {
               selectedLocale.current = availableVoice;
               setUserLocaleProperty(selectedLocale.current, setUserCaptionLocale);
