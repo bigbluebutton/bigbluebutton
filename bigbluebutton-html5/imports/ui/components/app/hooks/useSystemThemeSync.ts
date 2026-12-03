@@ -12,7 +12,7 @@ import {
 //  - the bbb_prefer_dark_theme join parameter, or
 //  - a manually saved "Dark mode" toggle (persisted as a changed setting).
 const hasUserThemePreference = () => {
-  if (getFromUserSettings('bbb_prefer_dark_theme', undefined) !== undefined) {
+  if (getFromUserSettings<boolean | undefined>('bbb_prefer_dark_theme', undefined) !== undefined) {
     return true;
   }
   return hasPersistedChange(SETTINGS.APPLICATION, 'darkTheme');
