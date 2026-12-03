@@ -25,14 +25,14 @@ const expectAccepted = (result: GraphqlResult, field: string, description: strin
 };
 
 // What the speech recognition of a participant in audio sends (audio-captions/speech)
-async function speak(speaker: Page, text: string): Promise<void> {
+async function speak(speaker: Page, text: string, locale = 'en-US'): Promise<void> {
   const result = await graphql(speaker, SUBMIT_TEXT, {
     transcriptId: randomUUID(),
     start: 0,
     end: 0,
     text,
     transcript: text,
-    locale: 'en-US',
+    locale,
     isFinal: true,
   });
   expectAccepted(result, 'captionSubmitText', `should accept the caption "${text}"`);
@@ -70,11 +70,11 @@ async function liveCaptionsText(page: Page): Promise<string> {
 
 // The live captions only show what was written in the last few seconds, so the speaker keeps
 // talking until the viewer shows the text
-async function speakUntilShown(speaker: Page, viewer: Page, text: string): Promise<void> {
+async function speakUntilShown(speaker: Page, viewer: Page, text: string, locale = 'en-US'): Promise<void> {
   await expect
     .poll(
       async () => {
-        await speak(speaker, text);
+        await speak(speaker, text, locale);
         return liveCaptionsText(viewer);
       },
       { timeout: ELEMENT_WAIT_LONGER_TIME, intervals: [1000], message: `the viewer should show "${text}"` },
@@ -142,6 +142,44 @@ test.describe('Live captions', { tag: '@ci' }, () => {
       await userPage.waitAndClick(e.startClosedCaptions);
       await userPage.hasElement(e.stopClosedCaptions, 'should turn the captions on');
       await speakUntilShown(modPage, userPage, 'captions of a speaker who started later');
+    } finally {
+      await endMeetings(request, [multiUsers.modPage.meetingId]);
+    }
+  });
+
+  test("Pick the viewer's browser language when it is listed", async ({
+    browser,
+    context,
+    page,
+    request,
+  }, testInfo) => {
+    const multiUsers = new MultiUsers(browser, context);
+    await multiUsers.initModPage(page, {
+      testInfo,
+      shouldCloseAudioModal: false,
+      clientSettingsOverrides: audioCaptionsOverrides('disabled'),
+    });
+    try {
+      const { modPage } = multiUsers;
+      await modPage.joinMicrophone({ shouldUnmute: false });
+      await speak(modPage, 'the first caption');
+      await speak(modPage, 'a primeira legenda', 'pt-BR');
+      await expect
+        .poll(() => captionLanguages(modPage), { message: 'should list both languages' })
+        .toEqual(expect.arrayContaining(['en-US', 'pt-BR']));
+      const viewerContext = await browser.newContext({ locale: 'pt-BR' });
+      await multiUsers.initUserPage(viewerContext, {
+        testInfo,
+        clientSettingsOverrides: audioCaptionsOverrides('disabled'),
+      });
+      const { userPage } = multiUsers;
+
+      await userPage.waitAndClick(e.startClosedCaptions);
+      await userPage.hasElement(e.stopClosedCaptions, 'should turn the captions on');
+      await expect
+        .poll(() => captionLanguage(userPage), { message: "should pick the browser's language" })
+        .toBe('pt-BR');
+      await speakUntilShown(modPage, userPage, 'legendas no idioma do navegador', 'pt-BR');
     } finally {
       await endMeetings(request, [multiUsers.modPage.meetingId]);
     }
