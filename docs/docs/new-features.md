@@ -93,7 +93,7 @@ This is configurable: set `public.whiteboard.wheelZoomRequiresCtrl` to `false` t
 
 #### Keyboard shortcuts in button tooltips
 
-Added in BigBlueButton 4.0.5. The tooltip of a button that has a keyboard shortcut now shows it, for example "Mute (Alt + M)", so users can find the shortcuts without opening the shortcuts list in Settings. This covers the mute, join audio, leave audio, media area, raise hand, leave meeting and options buttons, and the user list and public chat buttons of the navigation sidebar. The modifier keys shown are the ones the user's browser and operating system use: `Alt` in Chrome and Edge, `Alt + Shift` in Firefox, `Control + Option` on macOS (shown as `⌃ ⌥`) and `Control + Alt` on iOS. With push-to-talk enabled, the mute button's tooltip also shows the `M` hint on a second line.
+Added in BigBlueButton 4.0.5. The tooltip of a button that has a keyboard shortcut now shows it, for example "Mute (Alt + M)", so users can find the shortcuts without opening the shortcuts list in Settings. This covers the mute, join audio, leave audio, media area, raise hand, leave meeting and options buttons, and the user list and public chat buttons of the navigation sidebar. The modifier keys shown are the ones the user's browser and operating system use: `Alt` in Chrome and Edge, `Alt + Shift` in Firefox, `Control + Option` on macOS (shown as `⌃ ⌥`) and `Control + Alt` on iOS. With push-to-talk enabled, the mute button's tooltip also shows the push-to-talk key (`M` by default, see `public.app.pushToTalkKey`) on a second line.
 
 The shortcut is not shown on mobile devices, for a shortcut disabled through `userdata-bbb_shortcuts`, or in a browser whose modifier keys are not known. Set `public.app.showShortcutsInTooltips` to `false` to turn the hints off for every user, or pass `userdata-bbb_show_shortcuts_in_tooltips=false` on the join URL to turn them off for one user.
 
@@ -532,6 +532,7 @@ These changes apply to the client configuration file (`/etc/bigbluebutton/bbb-ht
 - `public.media.livekit.negotiationProbe` (default `false`) - debug instrumentation that logs how long a subscriber offer takes to be answered, from receive to socket dispatch. Off by default; enable only when diagnosing media negotiation latency.
 - `public.media.screenshare.enableOnMobile` (default `false`) - experimentally enables screen sharing on mobile browsers that expose the screen capture API. Added in BBB 4.0.5.
 - `public.app.showShortcutsInTooltips` (default `true`) - appends a button's keyboard shortcut to its tooltip, e.g. "Mute (Alt + M)". The `userdata-bbb_show_shortcuts_in_tooltips` join parameter overrides it per user. See [Keyboard shortcuts in button tooltips](#keyboard-shortcuts-in-button-tooltips). Added in BBB 4.0.5.
+- `public.app.pushToTalkKey` (default `m`) - the key a user holds for push-to-talk. A character (`m`) follows the keyboard layout; a key name (`KeyM`, `F9`, `ControlRight`) is the physical key, and a modifier key such as `ControlRight` works on its own. See [Change the push-to-talk key](/administration/customize#change-the-push-to-talk-key). Added in BBB 4.0.6.
 
 #### Value changed
 
