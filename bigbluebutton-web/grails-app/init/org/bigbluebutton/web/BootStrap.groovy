@@ -14,9 +14,12 @@ class BootStrap {
     String securitySalt
 
     // No longer used: bbb-web makes a new page-token key each time it starts (PageTokenKey).
-    // Read only to say so when it is still set.
+    // Read only to say so when they are still set.
     @Value('${pageTokenSecret:}')
     String pageTokenSecret
+
+    @Value('${beans.presentationService.pageTokenSecret:}')
+    String presentationServicePageTokenSecret
 
     String retiredDefaultSha256 = RETIRED_DEFAULT_SHA256
 
@@ -28,9 +31,14 @@ class BootStrap {
                 'then restart bbb-web.'
             )
         }
-        if (pageTokenSecret) {
-            log.warn('pageTokenSecret is set but no longer used: bbb-web makes a new presentation ' +
-                'page-token key each time it starts. Remove it from /etc/bigbluebutton/bbb-web.properties.')
+        [
+            'pageTokenSecret': pageTokenSecret,
+            'beans.presentationService.pageTokenSecret': presentationServicePageTokenSecret
+        ].each { key, value ->
+            if (value) {
+                log.warn(key + ' is set but no longer used: bbb-web makes a new presentation ' +
+                    'page-token key each time it starts. Remove it from /etc/bigbluebutton/bbb-web.properties.')
+            }
         }
     }
     def destroy = {
