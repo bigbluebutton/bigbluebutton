@@ -29,29 +29,28 @@ etc_property_value() {
     | tail -n 1 | sed -e 's/[[:space:]]*$//'
 }
 
-# A value bbb-web can use as a secret: not empty, not the placeholder $2 and not the
-# ${securitySalt} reference (pageTokenSecret=${securitySalt} shipped up to 4.0.2).
-# Other ${...} references, e.g. ${BBB_API_SECRET} resolved from bbb-web.env, are kept.
+# A value bbb-web can use as a secret: not empty and not the placeholder $2.
+# ${...} references, e.g. ${BBB_API_SECRET} resolved from bbb-web.env, are kept.
 is_usable_secret() {
-  [ -n "$1" ] && [ "$1" != "$2" ] && [ "$1" != '${securitySalt}' ]
+  [ -n "$1" ] && [ "$1" != "$2" ]
 }
 
 bbb_ensure_secrets() {
   #
-  # The API secrets live in /etc/bigbluebutton/bbb-web.properties, which no
-  # package ships, so upgrades keep them. A secret is generated only when it
-  # has no usable value there (no key, an empty value, the CHANGE_ME
-  # placeholder, the retired default secret or the
-  # pageTokenSecret=${securitySalt} reference shipped up to 4.0.2); a usable
-  # one, including one set by hand or a ${...} reference to an environment
-  # variable, is never changed.
-  # The packaged bigbluebutton.properties keeps its CHANGE_ME placeholders.
+  # The API secret lives in /etc/bigbluebutton/bbb-web.properties, which no
+  # package ships, so upgrades keep it. It is generated only when it has no
+  # usable value there (no key, an empty value, the CHANGE_ME placeholder or
+  # the retired default secret); a usable one, including one set by hand or a
+  # ${...} reference to an environment variable, is never changed.
+  # The packaged bigbluebutton.properties keeps its CHANGE_ME placeholder.
+  # pageTokenSecret is no longer used (bbb-web makes its own key at each
+  # start); a value left in the file is ignored, and not touched here.
   #
   mkdir -p /etc/bigbluebutton
   # The file may be a symbolic link (configuration management): the edits below follow it and
   # write to its target. A link whose target is missing is left alone instead of failing here.
   if [ -L "$BBB_WEB_ETC_CONFIG" ] && [ ! -e "$BBB_WEB_ETC_CONFIG" ]; then
-    echo "Warning: $BBB_WEB_ETC_CONFIG is a symbolic link to a missing file; not writing securitySalt and pageTokenSecret" >&2
+    echo "Warning: $BBB_WEB_ETC_CONFIG is a symbolic link to a missing file; not writing securitySalt" >&2
     return 0
   fi
   if [ ! -e "$BBB_WEB_ETC_CONFIG" ]; then
@@ -60,11 +59,11 @@ bbb_ensure_secrets() {
   fi
   # A directory, or a link to /dev/null or another non-regular file, is left alone as well
   if [ ! -f "$BBB_WEB_ETC_CONFIG" ]; then
-    echo "Warning: $BBB_WEB_ETC_CONFIG is not a regular file; not writing securitySalt and pageTokenSecret" >&2
+    echo "Warning: $BBB_WEB_ETC_CONFIG is not a regular file; not writing securitySalt" >&2
     return 0
   fi
 
-  for entry in securitySalt:CHANGE_ME_API_SECRET pageTokenSecret:CHANGE_ME_PAGE_TOKEN_SECRET; do
+  for entry in securitySalt:CHANGE_ME_API_SECRET; do
     key=${entry%%:*}
     placeholder=${entry#*:}
     value=$(etc_property_value "$key")
