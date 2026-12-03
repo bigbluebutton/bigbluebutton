@@ -4,12 +4,14 @@
   "description": "BigBlueButton's Presentation Annotation Exporter",
   "scripts": {
     "start": "node master.js",
+    "test": "node --test test/*.test.mjs",
     "lint:fix": "eslint --fix '**/*.js' --ignore-pattern 'node_modules/'",
     "lint": "eslint '**/*.js' --ignore-pattern 'node_modules/'"
   },
   "dependencies": {
     "@svgdotjs/svg.js": "^3.2.4",
     "axios": "^1.20.0",
+    "config": "^4.4.2",
     "form-data": "^4.0.4",
     "harfbuzzjs": "^1.6.3",
     "perfect-freehand": "^1.2.2",

@@ -93,6 +93,22 @@ if [ "$MODE" = "db" ]; then
     fi
 fi
 
+# The units of this checkout: since the metadata reads the BigBlueButton database URL from the
+# environment, an older unit without it leaves that source inconsistent
+UNITS_SRC=../build/packages-template/bbb-graphql-server
+if ! cmp -s "$UNITS_SRC/bbb-graphql-server.service" /usr/lib/systemd/system/bbb-graphql-server.service \
+  || ! cmp -s "$UNITS_SRC/bbb-graphql-server@.service" /usr/lib/systemd/system/bbb-graphql-server@.service; then
+  echo "Installing the systemd units"
+  sudo cp "$UNITS_SRC/bbb-graphql-server.service" "$UNITS_SRC/bbb-graphql-server@.service" /usr/lib/systemd/system/
+  sudo systemctl daemon-reload
+  # A running Hasura keeps the old unit's environment until it restarts; with --metadata-only
+  # (or an unchanged schema) it was not stopped above
+  if [ "$(sudo systemctl is-active bbb-graphql-server)" = "active" ]; then
+    echo "Stopping Hasura to load the new units"
+    sudo systemctl stop bbb-graphql-server
+  fi
+fi
+
 if [ "$(sudo systemctl is-active bbb-graphql-server)" != "active" ]; then
     echo "Starting Hasura"
     sudo systemctl start bbb-graphql-server

@@ -124,7 +124,8 @@ get_properties_value() {
     key="$1"
     file="$2"
     if [[ -f $file ]]; then
-        val=$(grep "^$key" "$file"| cut -d = -f 2-)
+        # As bbb-web reads it: the key may be indented, and the last line of the key wins
+        val=$(sed -n "s/^[[:space:]]*${key}[[:space:]]*=[[:space:]]*//p" "$file" | tail -n 1)
         echo "$val"
         return 0
     fi
@@ -459,6 +460,10 @@ display_bigbluebutton_status () {
         units="$units bbb-rap-resque-worker"
     fi
 
+    if [ -f /usr/lib/systemd/system/bbb-rap-archive-worker.service ]; then
+        units="$units bbb-rap-archive-worker"
+    fi
+
     if [ -f /usr/lib/systemd/system/bbb-rap-starter.service ]; then
         units="$units bbb-rap-starter"
     fi
@@ -777,6 +782,18 @@ check_configuration() {
 
     BBB_SECRET="$(get_bbb_web_config_value securitySalt)"
 
+    # bbb-web refuses to start while a secret is still the placeholder of the packaged file
+    for secret_key in securitySalt pageTokenSecret; do
+        case "$(get_bbb_web_config_value "$secret_key")" in
+            CHANGE_ME_*)
+                echo "# Warning: $secret_key is the CHANGE_ME_* placeholder of the packaged bigbluebutton.properties,"
+                echo "#   so bbb-web refuses to start. Set it in $BBB_WEB_ETC_CONFIG"
+                echo "#   (bbb-conf --setsecret sets securitySalt)."
+                echo
+                ;;
+        esac
+    done
+
 
     if [ -f /usr/lib/systemd/system/bbb-webhooks.service ]; then
         WEBHOOKS_CONF=/usr/local/bigbluebutton/bbb-webhooks/config/default.yml
@@ -784,7 +801,7 @@ check_configuration() {
 
         if [ "$BBB_SECRET" != "$WEBHOOKS_SECRET" ]; then
             echo "# Warning: Webhooks API Shared Secret mismatch: "
-            echo "#  ${SERVLET_DIR}/WEB-INF/classes/bigbluebutton.properties = $BBB_SECRET"
+            echo "#  $BBB_WEB_ETC_CONFIG (securitySalt) = $BBB_SECRET"
             echo "#  $WEBHOOKS_CONF                       = $WEBHOOKS_SECRET"
             echo
         fi
@@ -846,6 +863,41 @@ check_configuration() {
         fi
     done
     if [ $RETIRED_FOUND -eq 1 ]; then
+        echo
+    fi
+
+    EXPORT_OVERRIDE=/etc/bigbluebutton/bbb-export-annotations/production.json
+    if [ -f /etc/bigbluebutton/bbb-export-annotations.json ]; then
+        echo
+        echo "# Warning: /etc/bigbluebutton/bbb-export-annotations.json is no longer read by bbb-export-annotations."
+        if [ -f $EXPORT_OVERRIDE ]; then
+            echo "#   Merge it into $EXPORT_OVERRIDE and remove it"
+        else
+            echo "#   Move it to $EXPORT_OVERRIDE"
+        fi
+        echo
+    fi
+    # Since 4.1 the database URL of the BigBlueButton source comes from the packaged unit; a copy
+    # of an older unit in /etc/systemd/system hides it and the metadata turns inconsistent
+    GQL_PID=$(systemctl show -p MainPID --value bbb-graphql-server@8085 2>/dev/null)
+    if [ -n "$GQL_PID" ] && [ "$GQL_PID" != 0 ] && ! tr '\0' '\n' < "/proc/$GQL_PID/environ" | grep -q '^HASURA_GRAPHQL_BBB_DATABASE_URL='; then
+        echo
+        echo "# Warning: bbb-graphql-server runs without HASURA_GRAPHQL_BBB_DATABASE_URL"
+        echo "#   ($(systemctl show -p FragmentPath --value bbb-graphql-server@8085)). Remove a copy of the unit in"
+        echo "#   /etc/systemd/system, or set the variable in /etc/bigbluebutton/bbb-graphql-server.env"
+        echo
+    fi
+
+    if [ -f $EXPORT_OVERRIDE ] && ! sudo -u bigbluebutton test -r $EXPORT_OVERRIDE; then
+        echo
+        if ! sudo -u bigbluebutton test -x "$(dirname "$EXPORT_OVERRIDE")"; then
+            echo "# Warning: bbb-export-annotations (user bigbluebutton) cannot open $(dirname "$EXPORT_OVERRIDE"),"
+            echo "#   so it skips $EXPORT_OVERRIDE and runs with its defaults."
+        else
+            echo "# Warning: bbb-export-annotations (user bigbluebutton) cannot read $EXPORT_OVERRIDE"
+            echo "#   and stops at start."
+        fi
+        echo "#   The file and its directory must be readable by bigbluebutton."
         echo
     fi
 
@@ -1838,9 +1890,11 @@ if [ -n "$HOST" ]; then
         echo "bigbluebutton.web.serverURL=$PROTOCOL://$HOST" >> "$BBB_WEB_ETC_CONFIG"
     fi
 
-    # Populate /etc/bigbluebutton/bbb-web.properties with the shared secret
-    if ! grep -q "^securitySalt" "$BBB_WEB_ETC_CONFIG"; then
-        echo "securitySalt=$(get_bbb_web_config_value securitySalt)" >> "$BBB_WEB_ETC_CONFIG"
+    # Populate /etc/bigbluebutton/bbb-web.properties with the shared secret. The packaged
+    # bigbluebutton.properties only holds the CHANGE_ME_API_SECRET placeholder, so a missing
+    # secret is generated, never copied from there.
+    if ! grep -qE "^[[:space:]]*securitySalt([[:space:]]*[=:]|[[:space:]])" "$BBB_WEB_ETC_CONFIG"; then
+        echo "securitySalt=$(openssl rand -base64 32 | sed 's/=//g' | sed 's/+//g' | sed 's/\///g')" >> "$BBB_WEB_ETC_CONFIG"
     fi
 
 

@@ -1,0 +1,89 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# What a converted PDF leaves on disk, under
+# <presentationDir>/<meetingId>/<meetingId>/<presentationId>/: the
+# document itself, and for each page an SVG (svgs/slide<pageId>.svg), a
+# thumbnail (thumbnails/thumb-<pageId>.png) and its text
+# (textfiles/slide-<pageId>.txt), which the slide routes serve. The files
+# are named after the page's id, which changes from run to run, so the
+# text files are checked here instead of recorded. The one-page PDFs the
+# pages were cut into are gone once the conversion completes, and there are
+# no PNGs unless generatePngs is set (presentation.conversion.pngs).
+id: presentation.conversion.files
+title: A converted PDF has an SVG, a thumbnail and a text file for each page
+endpoint: presentation
+class: contract
+tags: [ci, conversion]
+requires: [akka, bus, fs, callbacks, presentation-conversion]
+steps:
+  # A one-page image instead of the 15-page default presentation, so that
+  # the suite's conversions stay short.
+  - call: create
+    method: POST
+    params: {meetingID: "${uid}", name: Conversion}
+    body: {xml: '<modules><module name="presentation"><document url="${sinkUrl}/${uid}-start/fixtures/presentations/image.png" filename="start.png"/></module></modules>'}
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  - bus: {name: MeetingCreatedEvtMsg, meetingId: "${intId}", within: 5s}
+    golden: off
+  - call: insertDocument
+    method: POST
+    params: {meetingID: "${uid}"}
+    body: {xml: '<modules><module name="presentation"><document url="${sinkUrl}/${uid}/conversion/pdf-base14-text-3p" filename="slides.pdf"/></module></modules>'}
+    golden: off
+    expect: {returncode: SUCCESS}
+  - bus: {name: PresentationConversionEndedEventMsg, meetingId: "${intId}", within: 180s}
+    golden: off
+    expect:
+      jsonpath: {$.core.body.presName: slides.pdf}
+    capture: {presId: $.core.body.presentationId}
+  # The pages' ids, as akka-apps announced them with the presentation.
+  - bus: {name: PresentationConversionCompletedEvtMsg, meetingId: "${intId}", within: 5s}
+    golden: off
+    expect:
+      jsonpath: {$.core.body.presentation.id: "${presId}"}
+    capture:
+      page1Id: "$.core.body.presentation.pages[?@.num==1].id"
+      page2Id: "$.core.body.presentation.pages[?@.num==2].id"
+      page3Id: "$.core.body.presentation.pages[?@.num==3].id"
+  - fs: {path: "${intId}/${intId}/${presId}/${presId}.pdf"}
+    golden: off
+    expect: {exists: true}
+  - fs: {path: "${intId}/${intId}/${presId}/svgs/slide${page1Id}.svg"}
+    golden: off
+    expect: {exists: true}
+  - fs: {path: "${intId}/${intId}/${presId}/thumbnails/thumb-${page1Id}.png"}
+    golden: off
+    expect: {exists: true}
+  - fs: {path: "${intId}/${intId}/${presId}/textfiles/slide-${page1Id}.txt"}
+    golden: off
+    expect:
+      contents: {contains: Page 1}
+  - fs: {path: "${intId}/${intId}/${presId}/svgs/slide${page2Id}.svg"}
+    golden: off
+    expect: {exists: true}
+  - fs: {path: "${intId}/${intId}/${presId}/thumbnails/thumb-${page2Id}.png"}
+    golden: off
+    expect: {exists: true}
+  - fs: {path: "${intId}/${intId}/${presId}/textfiles/slide-${page2Id}.txt"}
+    golden: off
+    expect:
+      contents: {contains: The next page holds nothing but a number.}
+  - fs: {path: "${intId}/${intId}/${presId}/svgs/slide${page3Id}.svg"}
+    golden: off
+    expect: {exists: true}
+  - fs: {path: "${intId}/${intId}/${presId}/thumbnails/thumb-${page3Id}.png"}
+    golden: off
+    expect: {exists: true}
+  - fs: {path: "${intId}/${intId}/${presId}/textfiles/slide-${page3Id}.txt"}
+    golden: off
+    expect:
+      contents: {regex: '^12\s*$'}
+  - fs: {path: "${intId}/${intId}/${presId}/page-*.pdf", within: 10s}
+    expect: {exists: false}
+  - fs: {path: "${intId}/${intId}/${presId}/pngs/*", within: 10s}
+    expect: {exists: false}
+teardown:
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true

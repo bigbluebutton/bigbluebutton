@@ -19,17 +19,19 @@ COPY bigbluebutton-web/loadbalancer.nginx \
      build/packages-template/bbb-shared-notes-server/bbb-shared-notes-server.nginx \
      build/packages-template/bbb-webrtc-sfu/webrtc-sfu.nginx \
      record-and-playback/notes/scripts/notes-playback.nginx \
+     record-and-playback/podcast/scripts/podcast.nginx \
      record-and-playback/presentation/scripts/presentation.nginx \
      record-and-playback/screenshare/scripts/recording-screenshare.nginx \
      record-and-playback/video/scripts/playback-video.nginx \
      /usr/share/bigbluebutton/nginx/
-# These three proxy to the static-app images (html5, dashboard, player) by their default service
-# names, as bbb-upstreams.conf does for the backends.
+# These three proxy to the static-app images (html5 and dashboard through bbb-upstreams.conf)
+# by their default service names.
 COPY docker/nginx/bbb-html5.nginx docker/nginx/learning-dashboard.nginx docker/nginx/playback.nginx \
      /usr/share/bigbluebutton/nginx/
 # webhooks is optional: this location resolves its name per request instead of in an upstream
 COPY docker/nginx/webhooks.nginx /usr/share/bigbluebutton/nginx/
-# The base image's entrypoint renders the resolver for webhooks into /tmp at start (read-only root).
+# The base image's entrypoint renders the resolver for the names resolved at run time (the
+# upstreams, graphql-server and webhooks) into /tmp at start (read-only root).
 ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 NGINX_ENVSUBST_OUTPUT_DIR=/tmp
 COPY docker/nginx/bbb-resolver.conf.template /etc/nginx/templates/
 
@@ -45,10 +47,11 @@ RUN rm /etc/nginx/conf.d/default.conf \
     && sed -i -e '/include \/etc\/nginx\/conf.d\/\*.conf;/a\    include /etc/nginx/sites-enabled/*;' \
         -e '/include \/etc\/nginx\/conf.d\/\*.conf;/a\    include /tmp/*.conf;' \
         -e 's/worker_connections  1024;/worker_connections 10000;/' \
-        -e 's/^events {/worker_rlimit_nofile 10000;\n\nevents {/' /etc/nginx/nginx.conf \
+        -e 's/^events {/worker_rlimit_nofile 10000;\n\nevents {/' \
+        -e 's|^error_log  /var/log/nginx/error.log notice;|error_log  /var/log/nginx/error.log error;|' /etc/nginx/nginx.conf \
     && sed -i -e 's/listen   80;/listen   8080;/' -e 's/listen \[::\]:80;/listen [::]:8080;/' \
         /etc/nginx/sites-available/bigbluebutton \
-    && sed -i -e 's/listen 127.0.0.1:8185;/listen 8185;/' -e 's/server 127.0.0.1:8085;/server graphql-server:8085;/' \
+    && sed -i -e 's/listen 127.0.0.1:8185;/listen 8185;/' -e 's/server 127.0.0.1:8085;/server graphql-server:8085 resolve;/' \
         /etc/nginx/sites-available/hasura-loadbalancer.conf \
     && ln -s /dev/stdout /var/log/nginx/bigbluebutton.access.log
 
