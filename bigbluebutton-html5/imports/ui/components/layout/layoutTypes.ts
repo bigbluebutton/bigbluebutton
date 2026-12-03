@@ -50,6 +50,7 @@ interface CameraDock {
     focusedId: string;
     isDragging?: boolean;
     isResizing?: boolean;
+    isLocalChange?: boolean;
     isLocalOnly?: boolean;
     numCameras?: number;
     position: string;

@@ -5,10 +5,16 @@ import { Input, Output } from '/imports/ui/components/layout/layoutTypes';
 import { SidebarContentContanerProps } from './types';
 
 const SidebarContentContainer = ({ isSharedNotesPinned }: SidebarContentContanerProps) => {
-  const sidebarContentInput = layoutSelectInput((i: Input) => i.sidebarContent);
-  const sidebarContentOutput = layoutSelectOutput((i: Output) => i.sidebarContent);
+  const sidebarContentPanel = layoutSelectInput(
+    (i: Input) => i.sidebarContent.sidebarContentPanel,
+  );
+  const sidebarContentOutput = layoutSelectOutput(
+    (i: Output) => (i.sidebarContent.display === false ? null : i.sidebarContent),
+  );
   const layoutContextDispatch = layoutDispatch();
-  const { sidebarContentPanel } = sidebarContentInput;
+
+  if (!sidebarContentOutput) return null;
+
   const {
     top,
     left,
@@ -23,8 +29,6 @@ const SidebarContentContainer = ({ isSharedNotesPinned }: SidebarContentContaner
     isResizable,
     resizableEdge,
   } = sidebarContentOutput;
-
-  if (sidebarContentOutput.display === false) return null;
 
   return (
     <SidebarContent
@@ -47,4 +51,4 @@ const SidebarContentContainer = ({ isSharedNotesPinned }: SidebarContentContaner
   );
 };
 
-export default SidebarContentContainer;
+export default React.memo(SidebarContentContainer);

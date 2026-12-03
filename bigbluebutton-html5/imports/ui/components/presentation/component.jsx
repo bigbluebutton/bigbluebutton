@@ -67,6 +67,11 @@ const getToolbarHeight = () => {
 
 const IGNORE_PRESENTATION_RESTORATION_TIMEOUT = 5000;
 
+const APP_CRASH_METADATA = {
+  logCode: 'whiteboard_crash',
+  logMessage: 'Possible whiteboard crash',
+};
+
 class Presentation extends PureComponent {
   constructor() {
     super();
@@ -97,8 +102,15 @@ class Presentation extends PureComponent {
     this.handlePanShortcut = this.handlePanShortcut.bind(this);
     this.renderPresentationMenu = this.renderPresentationMenu.bind(this);
 
-    this.onResize = () => setTimeout(this.handleResize.bind(this), 0);
+    this.onResizeTimeout = null;
+    this.ignorePresentationRestoringTimeout = null;
+    this.onResize = () => {
+      clearTimeout(this.onResizeTimeout);
+      this.onResizeTimeout = setTimeout(this.handleResize, 0);
+    };
     this.setPresentationRef = this.setPresentationRef.bind(this);
+    this.setPresentationInnerRef = this.setPresentationInnerRef.bind(this);
+    this.setPresentationToolbarRef = this.setPresentationToolbarRef.bind(this);
     this.setTldrawIsMounting = this.setTldrawIsMounting.bind(this);
     Session.setItem('componentPresentationWillUnmount', false);
   }
@@ -189,7 +201,7 @@ class Presentation extends PureComponent {
       });
     }
 
-    setTimeout(() => {
+    this.ignorePresentationRestoringTimeout = setTimeout(() => {
       this.setState({ ignorePresentationRestoring: false });
     }, IGNORE_PRESENTATION_RESTORATION_TIMEOUT);
   }
@@ -251,8 +263,11 @@ class Presentation extends PureComponent {
       );
     }
 
-    if (presentationBounds !== prevPresentationBounds
-      || (!presentationWidth && !presentationHeight)) {
+    if (
+      presentationBounds?.width !== prevPresentationBounds?.width
+      || presentationBounds?.height !== prevPresentationBounds?.height
+      || (!presentationWidth && !presentationHeight)
+    ) {
       this.onResize();
     }
 
@@ -326,6 +341,10 @@ class Presentation extends PureComponent {
 
   componentWillUnmount() {
     Session.setItem('componentPresentationWillUnmount', true);
+    clearTimeout(this.onResizeTimeout);
+    clearTimeout(this.ignorePresentationRestoringTimeout);
+    this.handleResize.cancel?.();
+    this.zoomChanger.cancel?.();
     const { fullscreenContext, layoutContextDispatch } = this.props;
 
     window.removeEventListener('resize', this.onResize, false);
@@ -417,6 +436,14 @@ class Presentation extends PureComponent {
 
   setPresentationRef(ref) {
     this.refPresentationContainer = ref;
+  }
+
+  setPresentationInnerRef(ref) {
+    this.refPresentation = ref;
+  }
+
+  setPresentationToolbarRef(ref) {
+    this.refPresentationToolbar = ref;
   }
 
   // returns a ref to the svg element, which is required by a WhiteboardOverlay
@@ -718,10 +745,6 @@ class Presentation extends PureComponent {
 
     const presentationZIndex = fullscreenContext ? presentationBounds.zIndex : undefined;
 
-    const APP_CRASH_METADATA = {
-      logCode: 'whiteboard_crash',
-      logMessage: 'Possible whiteboard crash',
-    };
     const presentationIsHidden = !presentationBounds
       || presentationBounds.width === 0
       || presentationBounds.height === 0;
@@ -735,9 +758,7 @@ class Presentation extends PureComponent {
           className="bbb-presentation"
           role="region"
           data-test="presentationContainer"
-          ref={(ref) => {
-            this.refPresentationContainer = ref;
-          }}
+          ref={this.setPresentationRef}
           isRTL={isRTL}
           style={{
             top: presentationBounds.top,
@@ -754,9 +775,7 @@ class Presentation extends PureComponent {
           <h2 className="sr-only">{intl.formatMessage(intlMessages.presentationHeader)}</h2>
           <Styled.Presentation
             className="bbb-presentation__content"
-            ref={(ref) => {
-              this.refPresentation = ref;
-            }}
+            ref={this.setPresentationInnerRef}
           >
             <Styled.SvgContainer
               style={{
@@ -842,9 +861,7 @@ class Presentation extends PureComponent {
               </div>
               {!tldrawIsMounting && presentationWidth > 0 && (
                 <Styled.PresentationToolbar
-                  ref={(ref) => {
-                    this.refPresentationToolbar = ref;
-                  }}
+                  ref={this.setPresentationToolbarRef}
                 >
                   {this.renderPresentationToolbar(toolbarWidth)}
                 </Styled.PresentationToolbar>

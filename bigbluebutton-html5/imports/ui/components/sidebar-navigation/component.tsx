@@ -82,7 +82,9 @@ const SidebarNavigation = ({
   const Settings = getSettingsSingletonInstance();
   const animations = Settings?.application?.animations;
   const hasNotification = hasUnreadMessages || hasUnreadNotes;
-  const { sidebarContentPanel } = layoutSelectInput((i: Input) => i.sidebarContent);
+  const mobileSidebarContentPanel = layoutSelectInput(
+    (i: Input) => (isMobile ? i.sidebarContent.sidebarContentPanel : PANELS.NONE),
+  );
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -139,11 +141,11 @@ const SidebarNavigation = ({
 
   useEffect(() => {
     if (!isMobile) return;
-    const panelWasOpened = sidebarContentPanel !== PANELS.NONE;
+    const panelWasOpened = mobileSidebarContentPanel !== PANELS.NONE;
     if (panelWasOpened) {
       setIsExpanded(false);
     }
-  }, [sidebarContentPanel]);
+  }, [isMobile, mobileSidebarContentPanel]);
 
   useEffect(() => {
     [...topButtons, ...centerButtons, ...bottomButtons].forEach((buttonId) => {
