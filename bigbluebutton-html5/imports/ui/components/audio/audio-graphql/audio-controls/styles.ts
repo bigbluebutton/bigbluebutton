@@ -16,7 +16,6 @@ const pulse = keyframes`
   }
 `;
 
-// @ts-expect-error - as button comes from JS, we can't provide its props
 const LeaveButtonWithoutLiveStreamSelector = styled(Button)`
   ${({ ghost }) => ghost && `
     span {
@@ -26,7 +25,6 @@ const LeaveButtonWithoutLiveStreamSelector = styled(Button)`
   `}
 `;
 
-// @ts-expect-error - as button comes from JS, we can't provide its props
 const MuteToggleButton = styled(Button)`
   margin-right: ${smPaddingX};
   margin-left: 0;

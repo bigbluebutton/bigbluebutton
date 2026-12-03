@@ -329,7 +329,6 @@ const AssignBtnsContainer = styled.div`
   margin-top: auto;
   padding-bottom: 0.5rem;
 `;
-// @ts-expect-error - Button is a JS component
 const AssignBtns = styled(Button)`
   color: ${colorDanger};
   font-size: ${fontSizeSmall};
@@ -464,7 +463,6 @@ const ItemTitle = styled.h2`
   color: ${colorBlueLight};
 `;
 
-// @ts-expect-error - Button is a JS component
 const ItemButton = styled(Button)`
   padding: 0;
   outline: none !important;
@@ -511,7 +509,6 @@ const ActionButtonContainer = styled.div`
   justify-content: flex-end;
 `;
 
-// @ts-expect-error - Button is a JS component
 const ActionButton = styled(Button)`
   padding: 1rem 1.5rem;
   border-radius: 1rem;

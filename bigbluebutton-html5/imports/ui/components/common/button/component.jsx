@@ -19,14 +19,12 @@ const propTypes = {
   ...BaseButton.propTypes,
   /**
    * Defines the button size style
-   * @type {("lg"|"md"|"sm")}
    * @defaultValue 'md'
    */
   size: PropTypes.oneOf(SIZES),
 
   /**
    * Defines the button color style
-   * @type {("default"|"primary"|"danger"|"success")}
    * @defaultValue 'md'
    */
   color: PropTypes.oneOf(COLORS),
@@ -93,10 +91,9 @@ const propTypes = {
   * @defaultValue undefined
   */
   hovercolor: PropTypes.string,
-  
+
   /**
    * Defines a data-test attribute for testing purposes
-   * @type {string}
    * @defaultValue ''
    */
   dataTest: PropTypes.string,
@@ -117,8 +114,9 @@ const defaultProps = {
 };
 
 export default class Button extends BaseButton {
+  // eslint-disable-next-line class-methods-use-this
   _cleanProps(otherProps) {
-    const remainingProps = Object.assign({}, otherProps);
+    const remainingProps = { ...otherProps };
     delete remainingProps.icon;
     delete remainingProps.svgIcon;
     delete remainingProps.customIcon;

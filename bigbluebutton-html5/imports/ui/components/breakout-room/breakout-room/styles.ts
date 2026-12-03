@@ -69,7 +69,6 @@ const AlreadyConnected = styled.span`
   vertical-align: middle;
   white-space: nowrap;
 `;
-// @ts-expect-error - as button comes from JS, we can't provide its props
 const JoinButton = styled(Button)`
   flex: 0 1 48%;
   color: ${colorPrimary};
@@ -77,7 +76,6 @@ const JoinButton = styled(Button)`
   font-weight: inherit;
   padding: 0 .5rem 0 .5rem !important;
 `;
-// @ts-expect-error - as button comes from JS, we can't provide its props
 const AudioButton = styled(Button)`
   flex: 0 1 48%;
   color: ${colorPrimary};
@@ -234,7 +232,6 @@ const SetDurationInput = styled.input`
 const WithError = styled.span`
   color: ${colorDanger};
 `;
-// @ts-expect-error - as button comes from JS, we can't provide its props
 const EndButton = styled(Button)`
   padding: .5rem;
   font-weight: ${headingsFontWeight} !important;
@@ -320,7 +317,6 @@ const Input = styled(TextareaAutosize)`
     outline-width: ${borderSize};
   }
 `;
-// @ts-expect-error - as button comes from JS, we can't provide its props
 const SendButton = styled(Button)`
   margin:0 0 0 ${smPaddingX};
   align-self: center;

@@ -43,7 +43,6 @@ const TimerTitle = styled.div`
     max-width: ${toastContentWidth};
   }
 `;
-// @ts-expect-error - JS code
 const TimerMinimizeButton = styled(Button)`
   position: relative;
   background-color: ${colorWhiteSurface};
@@ -98,7 +97,6 @@ const TimerType = styled.div`
   justify-content: center;
   padding-bottom: 2rem;
 `;
-// @ts-expect-error - JS code
 const TimerSwitchButton = styled(Button)`
   width: 100%;
   height: 3rem;
@@ -128,7 +126,6 @@ const TimeInputGroup = styled.div`
   gap: 1rem; 
 `;
 
-// @ts-expect-error - JS code
 const IncrementDecrementButton = styled(Button)`
   border-radius: ${lgBorderRadius};
   width: 2.6rem;
@@ -282,7 +279,6 @@ const InputArrows = styled.div<{disabled?: boolean; isSelected?: boolean}>`
   transition: all 150ms ease;
 `;
 
-// @ts-expect-error - JS code
 const InputArrowButton = styled(Button)<{isSelected?: boolean}>`
   flex: 1;
   min-width: auto;
@@ -317,7 +313,6 @@ const InputArrowButton = styled(Button)<{isSelected?: boolean}>`
   }
 `;
 
-// @ts-expect-error - JS code
 const InputArrowButtonDown = styled(Button)<{isSelected?: boolean}>`
   flex: 1;
   min-width: auto;
@@ -466,7 +461,6 @@ const TimerPresetButton = styled.button<{disabled?: boolean; isActive?: boolean}
   }
 `;
 
-// @ts-expect-error - JS code
 const PresetArrowButton = styled(Button)`
   padding: 0.25rem 0.35rem;
   min-width: auto;

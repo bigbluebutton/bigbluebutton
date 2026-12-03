@@ -9,7 +9,6 @@ const Wrapper = styled.div`
   margin: 2px;
 `;
 
-// @ts-expect-error - Button is a JS file
 const ReloadButton = styled(Button)`
   &,
   &:active,

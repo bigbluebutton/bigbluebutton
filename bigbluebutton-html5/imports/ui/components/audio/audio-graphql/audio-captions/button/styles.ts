@@ -9,7 +9,6 @@ import {
   colorWhiteBorder,
 } from '/imports/ui/stylesheets/styled-components/palette';
 
-// @ts-expect-error - as button comes from JS, we can't provide its props
 const ClosedCaptionToggleButton = styled(Button)`
   ${({ ghost }) => ghost && `
     span {

@@ -7,7 +7,6 @@ import { CAMERADOCK_POSITION } from '../../layout/enums';
 
 export const MOBILE_PAGINATION_BAR_HEIGHT = 22;
 
-// @ts-expect-error -> Untyped component.
 const NextPageButton = styled(Button)`
   color: ${colorWhite};
   width: ${mdPaddingX};
@@ -34,7 +33,6 @@ const NextPageButton = styled(Button)`
   `}
 `;
 
-// @ts-expect-error -> Untyped component.
 const PreviousPageButton = styled(Button)`
   color: ${colorWhite};
   width: ${mdPaddingX};
@@ -158,7 +156,6 @@ const PaginationCounter = styled.div`
   line-height: 1;
 `;
 
-// @ts-expect-error -> Untyped component.
 const PaginationArrow = styled(Button)`
   color: ${colorWhite};
   padding: 0;

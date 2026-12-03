@@ -44,7 +44,6 @@ const RaisedHandsItem = styled.div`
   margin-left: 0.45rem;
 `;
 
-// @ts-expect-error - as button comes from JS, we can't provide its props
 const ClearButton = styled(Button)`
   position: relative;
   background-color: transparent !important;

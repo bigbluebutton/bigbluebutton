@@ -15,7 +15,6 @@ const ButtonWrapper = styled(Styled.BreakoutActions)`
   }
 `;
 
-// @ts-expect-error -> Untyped component.
 const ManyUsersButton = styled(Button)`
   flex: 0 1 48%;
   color: ${colorPrimary};

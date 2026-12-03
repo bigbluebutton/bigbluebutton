@@ -132,7 +132,6 @@ const TypedResponseInput = styled.input`
   margin-bottom: 1rem;
 `;
 
-// @ts-expect-error - Until everything in Typescript
 const SubmitVoteButton = styled(Button)`
   font-size: ${fontSizeBase};
   border-radius: ${borderRadiusRounded};

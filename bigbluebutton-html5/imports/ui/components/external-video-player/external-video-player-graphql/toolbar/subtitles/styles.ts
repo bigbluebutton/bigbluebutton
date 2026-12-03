@@ -15,7 +15,6 @@ const SubtitlesWrapper = styled.div`
     left : auto;
   }
 `;
-// @ts-expect-error - Button is not typed
 const SubtitlesButton = styled(Button)`
   &,
   &:active,

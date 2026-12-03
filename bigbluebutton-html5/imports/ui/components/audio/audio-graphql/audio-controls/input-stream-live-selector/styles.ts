@@ -22,7 +22,6 @@ const pulse = keyframes`
   }
 `;
 
-// @ts-expect-error - as button comes from JS, we can't provide its props
 export const MuteToggleButton = styled(Button)`
   ${({ ghost }) => ghost && `
     span {
@@ -86,7 +85,6 @@ export const DangerColor = {
   paddingLeft: 12,
 };
 
-// @ts-expect-error - as button comes from JS, we can't provide its props
 export const AudioDropdown = styled(ButtonEmoji)`
   span {
     i {
