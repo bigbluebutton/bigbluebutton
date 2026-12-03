@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useRef } from 'react';
 import { Resizable } from 're-resizable';
 import { ACTIONS, DEVICE_TYPE, PANELS } from '../layout/enums';
 import ChatContainer from '/imports/ui/components/chat/chat-graphql/component';
@@ -43,28 +43,13 @@ const SidebarContent = (props: SidebarContentProps) => {
     isSharedNotesPinned,
   } = props;
 
-  const [resizableWidth, setResizableWidth] = useState(width);
-  const [resizableHeight, setResizableHeight] = useState(height);
-  const [isResizing, setIsResizing] = useState(false);
-  const [resizeStartWidth, setResizeStartWidth] = useState(0);
-  const [resizeStartHeight, setResizeStartHeight] = useState(0);
+  const resizeStartRef = useRef({ width: 0, height: 0 });
   const isRTL = layoutSelect((i: Layout) => i.isRTL);
-  const deviceType = layoutSelect((i: Layout) => i.deviceType);
-  const isMobile = deviceType === DEVICE_TYPE.MOBILE;
-
-  useEffect(() => {
-    if (!isResizing) {
-      setResizableWidth(width);
-      setResizableHeight(height);
-    }
-  }, [width, height]);
+  const isMobile = layoutSelect((i: Layout) => i.deviceType === DEVICE_TYPE.MOBILE);
 
   const setSidebarContentSize = (dWidth: number, dHeight: number) => {
-    const newWidth = resizeStartWidth + dWidth;
-    const newHeight = resizeStartHeight + dHeight;
-
-    setResizableWidth(newWidth);
-    setResizableHeight(newHeight);
+    const newWidth = resizeStartRef.current.width + dWidth;
+    const newHeight = resizeStartRef.current.height + dHeight;
 
     contextDispatch({
       type: ACTIONS.SET_SIDEBAR_CONTENT_SIZE,
@@ -139,15 +124,11 @@ const SidebarContent = (props: SidebarContentProps) => {
         handleWrapperClass="resizeSidebarContentWrapper"
         data-test="sidebarContentMain"
         onResizeStart={() => {
-          setIsResizing(true);
-          setResizeStartWidth(resizableWidth);
-          setResizeStartHeight(resizableHeight);
+          resizeStartRef.current = { width, height };
         }}
         onResize={(...[, , , delta]) => setSidebarContentSize(delta.width, delta.height)}
         onResizeStop={() => {
-          setIsResizing(false);
-          setResizeStartWidth(0);
-          setResizeStartHeight(0);
+          resizeStartRef.current = { width: 0, height: 0 };
         }}
         style={{
           position: 'absolute',
@@ -202,4 +183,4 @@ const SidebarContent = (props: SidebarContentProps) => {
   );
 };
 
-export default SidebarContent;
+export default React.memo(SidebarContent);

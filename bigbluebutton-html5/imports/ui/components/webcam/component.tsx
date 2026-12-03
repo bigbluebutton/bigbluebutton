@@ -23,7 +23,6 @@ import VideoService from '/imports/ui/components/video-provider/service';
 import Storage from '/imports/ui/services/storage/session';
 import Styled from './styles';
 import { Input, Layout, Output } from '/imports/ui/components/layout/layoutTypes';
-import { VideoItem } from '/imports/ui/components/video-provider/types';
 import { VIDEO_TYPES } from '/imports/ui/components/video-provider/enums';
 import useDeduplicatedSubscription from '/imports/ui/core/hooks/useDeduplicatedSubscription';
 import { useStorageKey } from '/imports/ui/services/storage/hooks';
@@ -60,7 +59,7 @@ interface WebcamComponentProps {
   swapLayout: boolean;
   focusedId: string;
   layoutContextDispatch: (...args: unknown[]) => void;
-  fullscreen: Layout['fullscreen'];
+  isWebcamFullscreen: boolean;
   isPresenter: boolean;
   displayPresentation: boolean;
   cameraOptimalGridSize: Input['cameraDock']['cameraOptimalGridSize'];
@@ -73,7 +72,7 @@ const WebcamComponent: React.FC<WebcamComponentProps> = ({
   swapLayout,
   focusedId,
   layoutContextDispatch,
-  fullscreen,
+  isWebcamFullscreen,
   isPresenter,
   displayPresentation,
   cameraOptimalGridSize: cameraSize,
@@ -82,17 +81,33 @@ const WebcamComponent: React.FC<WebcamComponentProps> = ({
 }) => {
   const [isResizing, setIsResizing] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-  const [isFullScreen, setIsFullScreen] = useState(false);
+  const isFullScreen = isWebcamFullscreen;
   const [resizeStart, setResizeStart] = useState({ width: 0, height: 0 });
   const [cameraMaxWidth, setCameraMaxWidth] = useState(0);
   const [draggedAtLeastOneTime, setDraggedAtLeastOneTime] = useState(false);
   const cameraDockRef = useRef(cameraDock);
   const cameraSizeRef = useRef(cameraSize);
   const cameraDockGridSettleTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isLocalDockResizingRef = useRef(false);
+  const pendingSnapPrevHeightRef = useRef<number | null>(null);
+  const isResizingResetTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const intl = useIntl();
 
   cameraDockRef.current = cameraDock;
   cameraSizeRef.current = cameraSize;
+
+  const stopCameraDockResize = useCallback(() => {
+    pendingSnapPrevHeightRef.current = null;
+    if (cameraDockGridSettleTimeoutRef.current !== null) {
+      clearTimeout(cameraDockGridSettleTimeoutRef.current);
+      cameraDockGridSettleTimeoutRef.current = null;
+    }
+    isLocalDockResizingRef.current = false;
+    layoutContextDispatch({
+      type: ACTIONS.SET_CAMERA_DOCK_IS_RESIZING,
+      value: false,
+    });
+  }, [layoutContextDispatch]);
 
   const lastSize = Storage.getItem('webcamSize') || { width: 0, height: 0 };
   const { height: lastHeight } = lastSize as { width: number, height: number };
@@ -118,14 +133,30 @@ const WebcamComponent: React.FC<WebcamComponentProps> = ({
   }, []);
 
   useEffect(() => () => {
+    pendingSnapPrevHeightRef.current = null;
     if (cameraDockGridSettleTimeoutRef.current !== null) {
       clearTimeout(cameraDockGridSettleTimeoutRef.current);
+      cameraDockGridSettleTimeoutRef.current = null;
     }
-  }, []);
+    if (isResizingResetTimeoutRef.current !== null) {
+      clearTimeout(isResizingResetTimeoutRef.current);
+      isResizingResetTimeoutRef.current = null;
+    }
+    if (isLocalDockResizingRef.current) {
+      isLocalDockResizingRef.current = false;
+      layoutContextDispatch({
+        type: ACTIONS.SET_CAMERA_DOCK_IS_RESIZING,
+        value: false,
+      });
+    }
+  }, [layoutContextDispatch]);
 
   useEffect(() => {
-    setIsFullScreen(fullscreen.group === 'webcams');
-  }, [fullscreen]);
+    if (pendingSnapPrevHeightRef.current !== null
+      && cameraDock.height !== pendingSnapPrevHeightRef.current) {
+      stopCameraDockResize();
+    }
+  }, [cameraDock.height, stopCameraDockResize]);
 
   useEffect(() => {
     const newCameraMaxWidth = (isPresenter && cameraDock.presenterMaxWidth)
@@ -189,7 +220,7 @@ const WebcamComponent: React.FC<WebcamComponentProps> = ({
   };
 
   const snapCameraDockToGrid = () => {
-    if (!snapToCameraGrid) return;
+    if (!snapToCameraGrid) return null;
 
     const currentCameraDock = cameraDockRef.current;
     const currentCameraSize = cameraSizeRef.current;
@@ -205,7 +236,7 @@ const WebcamComponent: React.FC<WebcamComponentProps> = ({
       )
       : currentCameraDock.height;
 
-    if (height === currentCameraDock.height) return;
+    if (height === currentCameraDock.height) return null;
 
     layoutContextDispatch({
       type: ACTIONS.SET_CAMERA_DOCK_SIZE,
@@ -216,6 +247,7 @@ const WebcamComponent: React.FC<WebcamComponentProps> = ({
         browserHeight: window.innerHeight,
       },
     });
+    return currentCameraDock.height;
   };
 
   const handleWebcamDragStart = () => {
@@ -313,10 +345,16 @@ const WebcamComponent: React.FC<WebcamComponentProps> = ({
               height: isDragging ? cameraSize?.height : cameraDock.height,
             }}
             onResizeStart={() => {
+              pendingSnapPrevHeightRef.current = null;
               if (cameraDockGridSettleTimeoutRef.current !== null) {
                 clearTimeout(cameraDockGridSettleTimeoutRef.current);
                 cameraDockGridSettleTimeoutRef.current = null;
               }
+              if (isResizingResetTimeoutRef.current !== null) {
+                clearTimeout(isResizingResetTimeoutRef.current);
+                isResizingResetTimeoutRef.current = null;
+              }
+              isLocalDockResizingRef.current = true;
               setIsResizing(true);
               setResizeStart({ width: cameraDock.width, height: cameraDock.height });
               onResizeHandle(cameraDock.width, cameraDock.height);
@@ -330,13 +368,13 @@ const WebcamComponent: React.FC<WebcamComponentProps> = ({
             }}
             onResizeStop={() => {
               setResizeStart({ width: 0, height: 0 });
-              setTimeout(() => setIsResizing(false), 500);
-              const stopCameraDockResize = () => {
-                layoutContextDispatch({
-                  type: ACTIONS.SET_CAMERA_DOCK_IS_RESIZING,
-                  value: false,
-                });
-              };
+              if (isResizingResetTimeoutRef.current !== null) {
+                clearTimeout(isResizingResetTimeoutRef.current);
+              }
+              isResizingResetTimeoutRef.current = setTimeout(() => {
+                isResizingResetTimeoutRef.current = null;
+                setIsResizing(false);
+              }, 500);
 
               if (snapToCameraGrid && isCameraTopOrBottom) {
                 // Let the throttled grid calculation observe the final pointer size before
@@ -346,8 +384,19 @@ const WebcamComponent: React.FC<WebcamComponentProps> = ({
                 }
                 cameraDockGridSettleTimeoutRef.current = setTimeout(() => {
                   cameraDockGridSettleTimeoutRef.current = null;
-                  snapCameraDockToGrid();
-                  stopCameraDockResize();
+                  const preSnapHeight = snapCameraDockToGrid();
+                  if (preSnapHeight !== null) {
+                    // Wait for LayoutEngine to commit the snapped cameraDock.height before
+                    // ending resize so PushLayoutEngine commits the final rate once.
+                    pendingSnapPrevHeightRef.current = preSnapHeight;
+                    // Fallback in case clamping leaves cameraDock.height unchanged.
+                    cameraDockGridSettleTimeoutRef.current = setTimeout(() => {
+                      cameraDockGridSettleTimeoutRef.current = null;
+                      stopCameraDockResize();
+                    }, 50);
+                  } else {
+                    stopCameraDockResize();
+                  }
                 }, CAMERA_DOCK_GRID_SETTLE_DELAY);
               } else {
                 stopCameraDockResize();
@@ -402,37 +451,35 @@ const WebcamComponent: React.FC<WebcamComponentProps> = ({
   );
 };
 
+const MemoWebcamComponent = React.memo(WebcamComponent);
+
+type CurrentUserProjectionArg = Parameters<NonNullable<Parameters<typeof useCurrentUser>[0]>>[0];
+
+const projectCurrentUserForWebcam = (user: CurrentUserProjectionArg) => ({
+  presenter: user.presenter,
+});
+
 const WebcamContainer: React.FC = () => {
-  const fullscreen = layoutSelect((i: Layout) => i.fullscreen);
+  const isWebcamFullscreen = layoutSelect((i: Layout) => i.fullscreen.group === 'webcams');
   const isRTL = layoutSelect((i: Layout) => i.isRTL);
-  const cameraDockInput = layoutSelectInput((i: Input) => i.cameraDock);
-  const presentationInput = layoutSelectInput((i: Input) => i.presentation);
-  const presentation = layoutSelectOutput((i: Output) => i.presentation);
-  const cameraDock = layoutSelectOutput((i: Output) => i.cameraDock);
+  const cameraOptimalGridSize = layoutSelectInput(
+    (i: Input) => i.cameraDock.cameraOptimalGridSize,
+  );
+  const presentationIsOpen = layoutSelectInput((i: Input) => i.presentation.isOpen);
+  const displayPresentation = layoutSelectOutput((i: Output) => Boolean(i.presentation.display));
+  const cameraDock = layoutSelectOutput(
+    (i: Output) => (!i.cameraDock.display ? null : i.cameraDock),
+  );
   const layoutContextDispatch = layoutDispatch();
   const { data: presentationPageData } = useDeduplicatedSubscription<
     CurrentPresentationPageSubscriptionResponse>(CURRENT_PRESENTATION_PAGE_SUBSCRIPTION);
   const presentationPage = presentationPageData?.pres_page_curr[0];
   const hasPresentation = !!presentationPage?.presentationId;
-  const { isOpen: presentationIsOpen } = presentationInput;
   const isLayoutSwapped = !presentationIsOpen;
 
   const swapLayout = !hasPresentation || isLayoutSwapped;
 
-  let floatingOverlay = false;
-  let hideOverlay = false;
-
-  if (swapLayout) {
-    floatingOverlay = true;
-    hideOverlay = true;
-  }
-
-  const { cameraOptimalGridSize } = cameraDockInput;
-  const { display: displayPresentation } = presentation;
-
-  const { data: currentUserData } = useCurrentUser((user) => ({
-    presenter: user.presenter,
-  }));
+  const { data: currentUserData } = useCurrentUser(projectCurrentUserForWebcam);
   const { selectedLayout } = useSettings(SETTINGS.LAYOUT) as { selectedLayout: string };
   const isUnifiedLayout = selectedLayout === LAYOUT_TYPE.UNIFIED_LAYOUT;
   const snapToCameraGrid = isUnifiedLayout;
@@ -455,39 +502,27 @@ const WebcamContainer: React.FC = () => {
     });
   }, [numCamerasValue]);
 
-  let usersVideo: VideoItem[];
-  if (gridUsers.length > 0) {
-    usersVideo = [
-      ...videoUsers,
-      ...gridUsers,
-    ];
-  } else {
-    usersVideo = videoUsers;
-  }
-
+  const hasAnyVideo = videoUsers.length > 0 || gridUsers.length > 0;
   const audioModalIsOpen = useStorageKey('audioModalIsOpen');
 
-  return cameraDock?.display && !audioModalIsOpen && (usersVideo.length > 0 || isGridEnabled)
+  return cameraDock && !audioModalIsOpen && (hasAnyVideo || isGridEnabled)
     ? (
-      <WebcamComponent
+      <MemoWebcamComponent
         {...{
           swapLayout,
-          usersVideo,
           focusedId: cameraDock.focusedId,
           cameraDock,
           cameraOptimalGridSize,
           snapToCameraGrid,
           layoutContextDispatch,
-          fullscreen,
+          isWebcamFullscreen,
           isPresenter: currentUserData?.presenter ?? false,
           displayPresentation,
           isRTL,
-          floatingOverlay,
-          hideOverlay,
         }}
       />
     )
     : null;
 };
 
-export default WebcamContainer;
+export default React.memo(WebcamContainer);
