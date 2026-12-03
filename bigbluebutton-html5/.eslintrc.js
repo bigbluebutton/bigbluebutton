@@ -33,7 +33,14 @@ module.exports = {
       parser: '@typescript-eslint/parser',
       plugins: ['@typescript-eslint'],
       rules: {
-        '@typescript-eslint/ban-ts-comment': 'off',
+        '@typescript-eslint/ban-ts-comment': [
+          'error',
+          {
+            'ts-ignore': true,
+            'ts-expect-error': 'allow-with-description',
+            'ts-nocheck': false,
+          },
+        ],
         camelcase: 'off',
         'no-use-before-define': 'off',
         'arrow-body-style': 'off',

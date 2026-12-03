@@ -677,7 +677,7 @@ export const useMediaSenders = (
 export const useMediaSubscriptions = (liveKitRoom: Room | undefined) => {
   const [autoplayState] = useAutoplayState(liveKitRoom);
   /* eslint no-underscore-dangle: 0 */
-  // @ts-ignore
+  // @ts-expect-error - AudioManager is JS, its reactive fields are not typed
   const willinglyDeafened = useReactiveVar(AudioManager._isDeafened.value) as boolean;
   // While the user is in a non-primary LK room (e.g., listening to a
   // breakout), the primary room must be effectively deafened. That may change in the

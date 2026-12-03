@@ -1,6 +1,6 @@
 import styled from 'styled-components';
 
-const Icon = styled.i`
+const Icon = styled.i<{ color?: string; $rotate: boolean }>`
   ${({ color }) => color && `
     color: ${color};
   `}

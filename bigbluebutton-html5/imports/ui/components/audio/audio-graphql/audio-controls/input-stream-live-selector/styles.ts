@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/ban-ts-comment */
 import styled, { css, keyframes } from 'styled-components';
 import ButtonEmoji from '/imports/ui/components/common/button/button-emoji/ButtonEmoji';
 import Button from '/imports/ui/components/common/button/component';
@@ -23,7 +22,7 @@ const pulse = keyframes`
   }
 `;
 
-// @ts-ignore - as button comes from JS, we can't provide its props
+// @ts-expect-error - as button comes from JS, we can't provide its props
 export const MuteToggleButton = styled(Button)`
   ${({ ghost }) => ghost && `
     span {
@@ -87,7 +86,7 @@ export const DangerColor = {
   paddingLeft: 12,
 };
 
-// @ts-ignore - as button comes from JS, we can't provide its props
+// @ts-expect-error - as button comes from JS, we can't provide its props
 export const AudioDropdown = styled(ButtonEmoji)`
   span {
     i {

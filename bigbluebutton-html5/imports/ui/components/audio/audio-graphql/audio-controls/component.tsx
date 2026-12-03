@@ -1,5 +1,4 @@
 /* eslint-disable no-underscore-dangle */
-/* eslint-disable @typescript-eslint/ban-ts-comment */
 import React, { useCallback, useEffect, useMemo } from 'react';
 import { User } from '/imports/ui/Types/user';
 import deviceInfo from '/imports/utils/deviceInfo';
@@ -200,15 +199,14 @@ export const AudioControlsContainer: React.FC = () => {
   // and I can use it to make my component reactive
 
   const isConnected = useIsAudioConnected();
-  // @ts-ignore - temporary while hybrid (meteor+GraphQl)
+  // @ts-expect-error - AudioManager is JS, its reactive fields are not typed
   const isDeafened = useReactiveVar(AudioManager._isDeafened.value) as boolean;
-  // @ts-ignore - temporary while hybrid (meteor+GraphQl)
+  // @ts-expect-error - AudioManager is JS, its reactive fields are not typed
   const isConnecting = useReactiveVar(AudioManager._isConnecting.value) as boolean;
-  // @ts-ignore - temporary while hybrid (meteor+GraphQl)
+  // @ts-expect-error - AudioManager is JS, its reactive fields are not typed
   const isHangingUp = useReactiveVar(AudioManager._isHangingUp.value) as boolean;
-  // @ts-ignore - temporary while hybrid (meteor+GraphQl)
+  // @ts-expect-error - AudioManager is JS, its reactive fields are not typed
   const isEchoTest = useReactiveVar(AudioManager._isEchoTest.value) as boolean;
-  // @ts-ignore
   const audioInputDevice = useReactiveVar(AudioManager._inputDeviceId.value);
 
   const isClientConnected = useReactiveVar(connectionStatus.getConnectedStatusVar());

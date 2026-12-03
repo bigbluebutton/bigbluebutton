@@ -30,8 +30,7 @@ import { phoneLandscape } from '/imports/ui/stylesheets/styled-components/breakp
 import Button from '/imports/ui/components/common/button/component';
 import Icon from '/imports/ui/components/common/icon/component';
 
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore - as button comes from JS, we can't provide its props
+// @ts-expect-error - as button comes from JS, we can't provide its props
 const TalkingIndicatorButton = styled(Button)`
   display: flex;
   flex-direction: row;
@@ -164,7 +163,7 @@ const TalkingIndicatorButton = styled(Button)`
   `}
 `;
 
-const CCIcon = styled(Icon)`
+const CCIcon = styled(Icon)<{ muted?: boolean; talking?: boolean; }>`
   align-self: center;
   color: ${colorWhite};
   margin: 0 ${borderRadius};

@@ -244,7 +244,6 @@ const MediaSharingModal: React.FC<MediaSharingModalProps> = ({
               dataTest="managePresentations"
               color={hasPresentation ? 'active' : 'default'}
               text={intl.formatMessage(intlMessages.mediaSharingSlides)}
-              // @ts-ignore - jsx code
               icon={(<Icon iconName="file" color={hasPresentation ? colorPrimary : undefined} />)}
               onClick={handlePresentationClick}
             />
@@ -284,7 +283,7 @@ const MediaSharingModal: React.FC<MediaSharingModalProps> = ({
                     <Icon iconName={icon?.iconName || ''} />
                   ) : (
                     <SvgIcon fontSize="large" sx={{ color: btnDefaultColor }}>
-                      {/* @ts-ignore */}
+                      {/* @ts-expect-error - svgContent only exists on PluginIconSvgContent */}
                       {icon?.svgContent}
                     </SvgIcon>
                   )}

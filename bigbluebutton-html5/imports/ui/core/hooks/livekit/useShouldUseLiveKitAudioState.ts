@@ -4,7 +4,7 @@ import useMeetingSettings from '/imports/ui/core/local-states/useMeetingSettings
 import AudioManager from '/imports/ui/services/audio-manager';
 
 export const useIsUsingLiveKitAudio = (): boolean => {
-  // @ts-ignore - AudioManager is untyped
+  // @ts-expect-error - AudioManager is untyped
   // eslint-disable-next-line no-underscore-dangle
   return useReactiveVar(AudioManager._isUsingLiveKit.value) as boolean;
 };

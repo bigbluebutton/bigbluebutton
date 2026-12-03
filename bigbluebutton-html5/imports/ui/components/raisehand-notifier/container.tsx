@@ -34,7 +34,7 @@ const RaiseHandNotifierContainer: React.FC = () => {
       extraInfo: { usersError },
     }, 'Error on requesting raise hand data');
   }
-  // @ts-ignore
+  // @ts-expect-error - useSettings returns an untyped object
   const { raiseHandAudioAlerts, raiseHandPushAlerts } = useSettings(SETTINGS.APPLICATION);
   if (!currentUser || !meeting) return null;
 

@@ -10,7 +10,7 @@ const UNMUTE_SOUND_PATH = '/resources/sounds/conf-unmuted.mp3';
 
 const useMuteSoundAlert = () => {
   /* eslint no-underscore-dangle: 0 */
-  // @ts-ignore
+  // @ts-expect-error - AudioManager is JS, its reactive fields are not typed
   const isMuted = useReactiveVar(AudioManager._isMuted.value) as boolean;
 
   const prevMutedStateRef = useRef<boolean | undefined>(isMuted);

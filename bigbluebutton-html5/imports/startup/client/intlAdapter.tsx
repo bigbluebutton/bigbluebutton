@@ -32,7 +32,6 @@ export const getRestoredLocale = (currentLocale: string): string | null => {
   const { bbb_override_default_locale } = localUserSettings();
   if (typeof bbb_override_default_locale === 'string') return bbb_override_default_locale;
 
-  // @ts-ignore - JS code
   const { locale } = getSettingsSingletonInstance().application;
   if (typeof locale === 'string' && locale !== currentLocale) {
     const { overrideLocale } = window.meetingClientSettings.public.app.defaultSettings.application;
@@ -73,10 +72,8 @@ const IntlAdapter: React.FC<IntlAdapterProps> = ({
   const setUp = () => {
     if (currentLocale) {
       const { language } = formatLocaleCode(currentLocale);
-      // @ts-ignore - JS code
       Settings.application.locale = currentLocale;
       const isRTL = applyLocaleToDocument(currentLocale);
-      // @ts-ignore - JS code
       Settings.application.isRTL = isRTL;
       layoutContextDispatch({
         type: ACTIONS.SET_IS_RTL,

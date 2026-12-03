@@ -54,7 +54,7 @@ const VideoListItemContainer: React.FC<VideoListItemContainerProps> = (props) =>
   const isFullscreenContext = (element === cameraId);
   const layoutContextDispatch = layoutDispatch();
   const isRTL = layoutSelect((i: Layout) => i.isRTL);
-  // @ts-ignore Untyped object
+  // @ts-expect-error - Untyped object
   const { selfViewDisable: settingsSelfViewDisable } = useSettings(SETTINGS.APPLICATION);
 
   const { data: currentUserData } = useCurrentUser((user) => ({
