@@ -15,9 +15,11 @@ import { ACTIONS } from '../layout/enums';
 import browserInfo from '/imports/utils/browserInfo';
 import { addAlert } from '../screenreader-alert/service';
 import { debounce } from '/imports/utils/debounce';
+import { isMotionEnabled } from '/imports/ui/services/motion';
 import LocatedErrorBoundary from '/imports/ui/components/common/error-boundary/located-error-boundary/component';
 import FallbackView from '/imports/ui/components/common/fallback-errors/fallback-view/component';
 import TooltipContainer from '/imports/ui/components/common/tooltip/container';
+import { playPresentationIn } from '/imports/ui/services/motion/presentation';
 
 const intlMessages = defineMessages({
   presentationLabel: {
@@ -67,6 +69,14 @@ const getToolbarHeight = () => {
 
 const IGNORE_PRESENTATION_RESTORATION_TIMEOUT = 5000;
 
+const APP_CRASH_METADATA = {
+  logCode: 'whiteboard_crash',
+  logMessage: 'Possible whiteboard crash',
+};
+
+const isShown = ({ presentationIsOpen, presentationBounds }) => presentationIsOpen
+  && !!presentationBounds?.width && !!presentationBounds?.height;
+
 class Presentation extends PureComponent {
   constructor() {
     super();
@@ -90,15 +100,35 @@ class Presentation extends PureComponent {
     this.fitToWidthHandler = this.fitToWidthHandler.bind(this);
     this.onFullscreenChange = this.onFullscreenChange.bind(this);
     this.getPresentationSizesAvailable = this.getPresentationSizesAvailable.bind(this);
-    this.handleResize = debounce(this.handleResize.bind(this), 200);
+    // With motion on, the first change of a burst applies at once, so the slide's box follows
+    // the layout without lagging 200 ms behind it; a drag still coalesces.
+    this.resizeNow = this.handleResize.bind(this);
+    const resizeTrailing = debounce(this.resizeNow, 200);
+    const resizeLeading = debounce(this.resizeNow, 200, { leading: true });
+    this.handleResize = () => (isMotionEnabled() ? resizeLeading() : resizeTrailing());
+    this.handleResize.cancel = () => {
+      resizeTrailing.cancel?.();
+      resizeLeading.cancel?.();
+    };
     this.setTldrawAPI = this.setTldrawAPI.bind(this);
     this.setIsPanning = this.setIsPanning.bind(this);
     this.setIsToolbarVisible = this.setIsToolbarVisible.bind(this);
     this.handlePanShortcut = this.handlePanShortcut.bind(this);
     this.renderPresentationMenu = this.renderPresentationMenu.bind(this);
 
-    this.onResize = () => setTimeout(this.handleResize.bind(this), 0);
+    this.onResizeTimeout = null;
+    this.ignorePresentationRestoringTimeout = null;
+    // Inside a layout change animated in one step (html[data-bbb-vt], only with motion on) every
+    // pass applies at once: the debounce would land the last one after the new state is captured.
+    this.onResize = () => {
+      clearTimeout(this.onResizeTimeout);
+      this.onResizeTimeout = setTimeout(() => (
+        document.documentElement.dataset.bbbVt ? this.resizeNow() : this.handleResize()
+      ), 0);
+    };
     this.setPresentationRef = this.setPresentationRef.bind(this);
+    this.setPresentationInnerRef = this.setPresentationInnerRef.bind(this);
+    this.setPresentationToolbarRef = this.setPresentationToolbarRef.bind(this);
     this.setTldrawIsMounting = this.setTldrawIsMounting.bind(this);
     Session.setItem('componentPresentationWillUnmount', false);
   }
@@ -135,6 +165,7 @@ class Presentation extends PureComponent {
   }
 
   componentDidMount() {
+    if (isShown(this.props)) playPresentationIn(this.refPresentationContainer);
     this.getInitialPresentationSizes();
     if (this.refPresentationContainer) {
       this.refPresentationContainer.addEventListener(
@@ -189,12 +220,15 @@ class Presentation extends PureComponent {
       });
     }
 
-    setTimeout(() => {
+    this.ignorePresentationRestoringTimeout = setTimeout(() => {
       this.setState({ ignorePresentationRestoring: false });
     }, IGNORE_PRESENTATION_RESTORATION_TIMEOUT);
   }
 
   componentDidUpdate(prevProps) {
+    if (!isShown(prevProps) && isShown(this.props)) {
+      playPresentationIn(this.refPresentationContainer);
+    }
     const {
       slidePosition,
       presentationIsOpen,
@@ -221,6 +255,10 @@ class Presentation extends PureComponent {
       hadPresentation,
       ignorePresentationRestoring,
     } = this.state;
+    if (isShown(this.props) && prevProps.currentPresentationId
+      && prevProps.currentPresentationId !== currentPresentationId) {
+      playPresentationIn(this.refPresentationContainer, true);
+    }
     const {
       numCameras: prevNumCameras,
       presentationBounds: prevPresentationBounds,
@@ -251,8 +289,11 @@ class Presentation extends PureComponent {
       );
     }
 
-    if (presentationBounds !== prevPresentationBounds
-      || (!presentationWidth && !presentationHeight)) {
+    if (
+      presentationBounds?.width !== prevPresentationBounds?.width
+      || presentationBounds?.height !== prevPresentationBounds?.height
+      || (!presentationWidth && !presentationHeight)
+    ) {
       this.onResize();
     }
 
@@ -326,6 +367,10 @@ class Presentation extends PureComponent {
 
   componentWillUnmount() {
     Session.setItem('componentPresentationWillUnmount', true);
+    clearTimeout(this.onResizeTimeout);
+    clearTimeout(this.ignorePresentationRestoringTimeout);
+    this.handleResize.cancel?.();
+    this.zoomChanger.cancel?.();
     const { fullscreenContext, layoutContextDispatch } = this.props;
 
     window.removeEventListener('resize', this.onResize, false);
@@ -417,6 +462,14 @@ class Presentation extends PureComponent {
 
   setPresentationRef(ref) {
     this.refPresentationContainer = ref;
+  }
+
+  setPresentationInnerRef(ref) {
+    this.refPresentation = ref;
+  }
+
+  setPresentationToolbarRef(ref) {
+    this.refPresentationToolbar = ref;
   }
 
   // returns a ref to the svg element, which is required by a WhiteboardOverlay
@@ -718,10 +771,6 @@ class Presentation extends PureComponent {
 
     const presentationZIndex = fullscreenContext ? presentationBounds.zIndex : undefined;
 
-    const APP_CRASH_METADATA = {
-      logCode: 'whiteboard_crash',
-      logMessage: 'Possible whiteboard crash',
-    };
     const presentationIsHidden = !presentationBounds
       || presentationBounds.width === 0
       || presentationBounds.height === 0;
@@ -735,9 +784,7 @@ class Presentation extends PureComponent {
           className="bbb-presentation"
           role="region"
           data-test="presentationContainer"
-          ref={(ref) => {
-            this.refPresentationContainer = ref;
-          }}
+          ref={this.setPresentationRef}
           isRTL={isRTL}
           style={{
             top: presentationBounds.top,
@@ -754,9 +801,7 @@ class Presentation extends PureComponent {
           <h2 className="sr-only">{intl.formatMessage(intlMessages.presentationHeader)}</h2>
           <Styled.Presentation
             className="bbb-presentation__content"
-            ref={(ref) => {
-              this.refPresentation = ref;
-            }}
+            ref={this.setPresentationInnerRef}
           >
             <Styled.SvgContainer
               style={{
@@ -840,11 +885,12 @@ class Presentation extends PureComponent {
                 </LocatedErrorBoundary>
                 {isFullscreen && <PollingContainer />}
               </div>
-              {!tldrawIsMounting && presentationWidth > 0 && (
+              {(!tldrawIsMounting || isMotionEnabled()) && presentationWidth > 0 && (
                 <Styled.PresentationToolbar
-                  ref={(ref) => {
-                    this.refPresentationToolbar = ref;
-                  }}
+                  ref={this.setPresentationToolbarRef}
+                  // With motion on, it is laid out while the whiteboard mounts, so the slide gets
+                  // its final area from the start instead of moving up when the toolbar shows.
+                  style={tldrawIsMounting ? { visibility: 'hidden' } : undefined}
                 >
                   {this.renderPresentationToolbar(toolbarWidth)}
                 </Styled.PresentationToolbar>

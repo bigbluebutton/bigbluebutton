@@ -49,9 +49,12 @@ export class Notifications extends MultiUsers {
     await this.userJoinNotification();
     // close all notifications before checking the join notification
     await this.modPage.closeAllToastNotifications();
-    await this.initUserPage();
-    await this.modPage.waitForSelector(e.smallToastMsg, ELEMENT_WAIT_LONGER_TIME);
-    await util.checkNotificationText(this.modPage, e.attendeeJoinedToast);
+    // The join toast closes itself after 5 s, and the attendee's join can take longer than that.
+    const joinToast = this.modPage.page
+      .locator(e.smallToastMsg)
+      .filter({ hasText: e.attendeeJoinedToast })
+      .waitFor({ timeout: ELEMENT_WAIT_LONGER_TIME });
+    await Promise.all([joinToast, this.initUserPage()]);
   }
 
   async raiseAndLowerHandNotification() {

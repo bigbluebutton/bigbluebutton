@@ -4,10 +4,17 @@ import { layoutSelectInput, layoutSelectOutput, layoutDispatch } from '/imports/
 import { Input, Output } from '/imports/ui/components/layout/layoutTypes';
 
 const SidebarContentAuxiliaryContainer = () => {
-  const sidebarContentAuxiliaryInput = layoutSelectInput((i: Input) => i.sidebarContentAuxiliary);
-  const sidebarContentAuxiliaryOutput = layoutSelectOutput((i: Output) => i.sidebarContentAuxiliary);
+  const isOpen = layoutSelectInput((i: Input) => i.sidebarContentAuxiliary.isOpen);
+  const sidebarContentPanel = layoutSelectInput(
+    (i: Input) => i.sidebarContentAuxiliary.sidebarContentPanel,
+  );
+  const sidebarContentAuxiliaryOutput = layoutSelectOutput(
+    (i: Output) => (i.sidebarContentAuxiliary.display === false ? null : i.sidebarContentAuxiliary),
+  );
   const layoutContextDispatch = layoutDispatch();
-  const { sidebarContentPanel } = sidebarContentAuxiliaryInput;
+
+  if (!isOpen || !sidebarContentAuxiliaryOutput) return null;
+
   const {
     top,
     left,
@@ -22,8 +29,6 @@ const SidebarContentAuxiliaryContainer = () => {
     isResizable,
     resizableEdge,
   } = sidebarContentAuxiliaryOutput;
-
-  if (!sidebarContentAuxiliaryInput.isOpen || sidebarContentAuxiliaryOutput.display === false) return null;
 
   return (
     <SidebarContentAuxiliary
@@ -46,4 +51,4 @@ const SidebarContentAuxiliaryContainer = () => {
   );
 };
 
-export default SidebarContentAuxiliaryContainer;
+export default React.memo(SidebarContentAuxiliaryContainer);

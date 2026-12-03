@@ -1,4 +1,6 @@
-import React, { useEffect } from 'react';
+import React, {
+  useCallback, useEffect, useMemo, useRef,
+} from 'react';
 import { useMutation, useReactiveVar } from '@apollo/client';
 import useMeeting from '/imports/ui/core/hooks/useMeeting';
 import useMeetingSettings from '/imports/ui/core/local-states/useMeetingSettings';
@@ -39,6 +41,21 @@ interface VideoProviderContainerProps {
   handleVideoFocus:(id: string) => void;
 }
 
+type MeetingProjectionArg = Parameters<NonNullable<Parameters<typeof useMeeting>[0]>>[0];
+type CurrentUserProjectionArg = Parameters<NonNullable<Parameters<typeof useCurrentUser>[0]>>[0];
+
+const projectMeetingForVideoProvider = (m: MeetingProjectionArg) => ({
+  usersPolicies: m.usersPolicies
+    ? { webcamsOnlyForModerator: m.usersPolicies.webcamsOnlyForModerator }
+    : m.usersPolicies,
+  cameraBridge: m.cameraBridge,
+});
+
+const projectCurrentUserForVideoProvider = (user: CurrentUserProjectionArg) => ({
+  locked: user.locked,
+  userId: user.userId,
+});
+
 const VideoProviderContainer: React.FC<VideoProviderContainerProps> = (props) => {
   const {
     cameraDock,
@@ -49,37 +66,44 @@ const VideoProviderContainer: React.FC<VideoProviderContainerProps> = (props) =>
   const [meetingSettings] = useMeetingSettings();
   const connectingStream = useConnectingStream();
 
-  const sendUserShareWebcam = (cameraId: string) => {
-    return cameraBroadcastStart({ variables: { cameraId, contentType: 'camera' } });
-  };
+  const sendUserShareWebcam = useCallback(
+    (cameraId: string) => cameraBroadcastStart({ variables: { cameraId, contentType: 'camera' } }),
+    [cameraBroadcastStart],
+  );
 
-  const playStart = (cameraId: string) => {
+  const playStart = useCallback((cameraId: string) => {
     if (VideoService.isLocalStream(cameraId)) {
       sendUserShareWebcam(cameraId).then(() => {
         VideoService.joinedVideo();
       });
     }
-  };
+  }, [sendUserShareWebcam]);
 
   const {
     debounceTime: CAMERA_QUALITY_THR_DEBOUNCE = 2500,
   } = meetingSettings.public.kurento.cameraQualityThresholds;
 
-  const applyCameraProfile = debounce(
+  // A fresh debounce instance per render (as before memoization) keeps the original
+  // timing: each render's call applies 2.5 s later instead of being postponed by
+  // later updates, and pending calls still run after unmount. Only the function
+  // handed to VideoProvider is stable.
+  const applyCameraProfileRef = useRef<typeof VideoService.applyCameraProfile | null>(null);
+  applyCameraProfileRef.current = debounce(
     VideoService.applyCameraProfile,
     CAMERA_QUALITY_THR_DEBOUNCE,
     { leading: false, trailing: true },
   ) as typeof VideoService.applyCameraProfile;
 
-  const { data: currentMeeting } = useMeeting((m) => ({
-    usersPolicies: m.usersPolicies,
-    cameraBridge: m.cameraBridge,
-  }));
+  const applyCameraProfile = useCallback(
+    (...args: Parameters<typeof VideoService.applyCameraProfile>) => {
+      applyCameraProfileRef.current?.(...args);
+    },
+    [],
+  );
 
-  const { data: currentUser } = useCurrentUser((user) => ({
-    locked: user.locked,
-    userId: user.userId,
-  }));
+  const { data: currentMeeting } = useMeeting(projectMeetingForVideoProvider);
+
+  const { data: currentUser } = useCurrentUser(projectCurrentUserForVideoProvider);
 
   const currentUserId = currentUser?.userId ?? '';
   // @ts-ignore Untyped object
@@ -96,26 +120,30 @@ const VideoProviderContainer: React.FC<VideoProviderContainerProps> = (props) =>
     totalNumberOfOtherStreams,
   } = useVideoStreams();
 
-  let usersVideo: VideoItem[] = streams;
+  const webcamsOnlyForModerator = currentMeeting?.usersPolicies?.webcamsOnlyForModerator;
+  const isCurrentUserLocked = currentUser?.locked;
 
-  if (gridUsers.length > 0) {
-    usersVideo = usersVideo.concat(gridUsers);
-  }
+  const usersVideo: VideoItem[] = useMemo(() => {
+    let combined: VideoItem[] = streams;
 
-  if (
-    currentMeeting?.usersPolicies?.webcamsOnlyForModerator
-    && currentUser?.locked
-  ) {
-    usersVideo = usersVideo.filter(
-      (uv) => (
-        (
-          (uv.type === VIDEO_TYPES.STREAM && uv.user.isModerator)
-          || (uv.type === VIDEO_TYPES.GRID && uv.isModerator)
-        )
-        || uv.userId === currentUserId
-      ),
-    );
-  }
+    if (gridUsers.length > 0) {
+      combined = combined.concat(gridUsers);
+    }
+
+    if (webcamsOnlyForModerator && isCurrentUserLocked) {
+      combined = combined.filter(
+        (uv) => (
+          (
+            (uv.type === VIDEO_TYPES.STREAM && uv.user.isModerator)
+            || (uv.type === VIDEO_TYPES.GRID && uv.isModerator)
+          )
+          || uv.userId === currentUserId
+        ),
+      );
+    }
+
+    return combined;
+  }, [streams, gridUsers, webcamsOnlyForModerator, isCurrentUserLocked, currentUserId]);
 
   const isUserLocked = useIsCamSharingLocked();
   const currentVideoPageIndex = useCurrentVideoPageIndex();
@@ -200,4 +228,4 @@ const VideoProviderContainer: React.FC<VideoProviderContainerProps> = (props) =>
   }
 };
 
-export default VideoProviderContainer;
+export default React.memo(VideoProviderContainer);

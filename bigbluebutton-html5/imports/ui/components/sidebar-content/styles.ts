@@ -21,6 +21,16 @@ import Header from '../common/control-header/component';
 import { textFontWeight } from '../../stylesheets/styled-components/typography';
 
 const SidebarContentBackdrop = styled.div<{isRTL: boolean, isMobile: boolean}>`
+  /* View Transition names must be unique, and the auxiliary panel shares this backdrop: each
+     names itself by its own class (a prop here would reach every instance of the backdrop). */
+  html[data-bbb-vt] &.bbb-sidebar-content {
+    view-transition-name: bbb-sidebar;
+  }
+
+  html[data-bbb-vt] &.bbb-sidebar-content-auxiliary {
+    view-transition-name: bbb-sidebar-auxiliary;
+  }
+
   position: absolute;
   background-color: ${colorBackground};
   ${({ isMobile, isRTL }) => !isMobile && `

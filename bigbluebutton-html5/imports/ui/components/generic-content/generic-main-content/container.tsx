@@ -1,4 +1,10 @@
-import React, { useContext, useEffect, useRef } from 'react';
+import React, {
+  memo,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+} from 'react';
 import * as PluginSdk from 'bigbluebutton-html-plugin-sdk';
 
 import {
@@ -20,6 +26,42 @@ import useCurrentUser from '/imports/ui/core/hooks/useCurrentUser';
 import useEjectPresentationAreaContent from '/imports/ui/core/hooks/useEjectPresentationAreaContent';
 import { GenericContentMainAreaContainerProps } from '../types';
 import { addsNewContent, startContentRestore } from './restored-content';
+import { User } from '/imports/ui/Types/user';
+
+const EMPTY_GENERIC_CONTENT_ITEMS: PluginSdk.GenericContentMainArea[] = [];
+
+const projectCurrentUserForGenericMainContent = (u: Partial<User>) => ({
+  presenter: u.presenter,
+});
+
+interface GenericContentMainAreaActiveProps {
+  genericMainContentId: string;
+  renderFunctionComponents: PluginSdk.GenericContentMainArea[];
+}
+
+const GenericContentMainAreaActiveComponent: React.FC<GenericContentMainAreaActiveProps> = ({
+  genericMainContentId,
+  renderFunctionComponents,
+}) => {
+  const genericContentLayoutInformation: GenericContentMainAreaFromLayout = layoutSelectOutput(
+    (i: Output) => i.genericMainContent,
+  );
+  const isCameraDockResizingLocally = layoutSelectInput(
+    (i: Input) => Boolean(i.cameraDock.isResizing && i.cameraDock.isLocalChange),
+  );
+
+  return (
+    <GenericMainContent
+      genericContentId={genericMainContentId}
+      renderFunctionComponents={renderFunctionComponents}
+      isResizing={isCameraDockResizingLocally}
+      isLocalChange={isCameraDockResizingLocally}
+      genericContentLayoutInformation={genericContentLayoutInformation}
+    />
+  );
+};
+
+const GenericContentMainAreaActive = memo(GenericContentMainAreaActiveComponent);
 
 const GenericContentMainAreaContainer: React.FC<GenericContentMainAreaContainerProps> = (
   props: GenericContentMainAreaContainerProps,
@@ -30,15 +72,16 @@ const GenericContentMainAreaContainer: React.FC<GenericContentMainAreaContainerP
     pluginsExtensibleAreasAggregatedState,
   } = useContext(PluginsContext);
   const layoutContextDispatch: DispatcherFunction = layoutDispatch();
-  const { data: currentUser } = useCurrentUser((u) => ({ presenter: u.presenter }));
+  const { data: currentUser } = useCurrentUser(projectCurrentUserForGenericMainContent);
   const ejectPresentationAreaContent = useEjectPresentationAreaContent();
   const previousMainAreaIds = useRef<string[]>([]);
-  let genericContainerContentExtensibleArea = [] as PluginSdk.GenericContentMainArea[];
 
-  if (pluginsExtensibleAreasAggregatedState.genericContentItems) {
-    genericContainerContentExtensibleArea = pluginsExtensibleAreasAggregatedState.genericContentItems
-      .filter((g) => g.type === GenericContentType.MAIN_AREA) as PluginSdk.GenericContentMainArea[];
-  }
+  const genericContainerContentExtensibleArea = useMemo(() => (
+    pluginsExtensibleAreasAggregatedState.genericContentItems
+      ? pluginsExtensibleAreasAggregatedState.genericContentItems
+        .filter((g) => g.type === GenericContentType.MAIN_AREA) as PluginSdk.GenericContentMainArea[]
+      : EMPTY_GENERIC_CONTENT_ITEMS
+  ), [pluginsExtensibleAreasAggregatedState.genericContentItems]);
 
   const mainAreaIds = genericContainerContentExtensibleArea.map((g) => g.id);
   const mainAreaIdsKey = mainAreaIds.join(',');
@@ -86,25 +129,14 @@ const GenericContentMainAreaContainer: React.FC<GenericContentMainAreaContainerP
     }
   }, [mainAreaIdsKey]);
 
-  const genericContentLayoutInformation: GenericContentMainAreaFromLayout = layoutSelectOutput(
-    (i: Output) => i.genericMainContent,
-  );
+  if (!genericMainContentId || genericContainerContentExtensibleArea.length === 0) return null;
 
-  const cameraDock = layoutSelectInput((i: Input) => i.cameraDock);
-  const { isResizing, isLocalChange } = cameraDock;
-
-  if (!genericContainerContentExtensibleArea
-    || genericContainerContentExtensibleArea.length === 0
-    || !genericMainContentId) return null;
   return (
-    <GenericMainContent
-      genericContentId={genericMainContentId}
+    <GenericContentMainAreaActive
+      genericMainContentId={genericMainContentId}
       renderFunctionComponents={genericContainerContentExtensibleArea}
-      isResizing={isResizing}
-      isLocalChange={isLocalChange}
-      genericContentLayoutInformation={genericContentLayoutInformation}
     />
   );
 };
 
-export default GenericContentMainAreaContainer;
+export default memo(GenericContentMainAreaContainer);

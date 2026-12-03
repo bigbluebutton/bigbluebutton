@@ -9,6 +9,10 @@ import { fontSizeBase, fontSizeSmall } from '/imports/ui/stylesheets/styled-comp
 import { phoneLandscape, smallOnly } from '/imports/ui/stylesheets/styled-components/breakpoints';
 
 const Navbar = styled.header`
+  html[data-bbb-vt] & {
+    view-transition-name: bbb-navbar;
+  }
+
   position: absolute;
   display: flex;
   flex-direction: column;

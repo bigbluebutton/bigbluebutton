@@ -1,4 +1,4 @@
-import styled from 'styled-components';
+import styled, { keyframes } from 'styled-components';
 import { colorWhite, colorGrayLighter } from '/imports/ui/stylesheets/styled-components/palette';
 import { mediumUp } from '/imports/ui/stylesheets/styled-components/breakpoints';
 import { actionsBarHeight, navbarHeight, mdPaddingX } from '/imports/ui/stylesheets/styled-components/general';
@@ -7,8 +7,16 @@ import { CAMERADOCK_POSITION } from '../../layout/enums';
 
 export const MOBILE_PAGINATION_BAR_HEIGHT = 22;
 
+// Pagination arrows appear from their own side when a second page exists.
+const arrowInNext = keyframes`from { opacity: 0; translate: 32px 0; scale: .8; }`;
+const arrowInPrev = keyframes`from { opacity: 0; translate: -32px 0; scale: .8; }`;
+
 // @ts-expect-error -> Untyped component.
 const NextPageButton = styled(Button)`
+  .bbbMotion.bbbMotionReady & {
+    animation: ${arrowInNext} var(--bbb-duration-arrow-in) var(--bbb-ease-spring) both;
+  }
+
   color: ${colorWhite};
   width: ${mdPaddingX};
 
@@ -36,6 +44,10 @@ const NextPageButton = styled(Button)`
 
 // @ts-expect-error -> Untyped component.
 const PreviousPageButton = styled(Button)`
+  .bbbMotion.bbbMotionReady & {
+    animation: ${arrowInPrev} var(--bbb-duration-arrow-in) var(--bbb-ease-spring) both;
+  }
+
   color: ${colorWhite};
   width: ${mdPaddingX};
 
@@ -101,6 +113,11 @@ const VideoCanvas = styled.div<{
 `;
 
 const VideoList = styled.div`
+  /* Paging slides the whole page like a carousel (changePage, services/motion/cameras.ts). */
+  html[data-bbb-vt^=page] & {
+    view-transition-name: bbb-camera-page;
+  }
+
   display: grid;
 
   grid-auto-flow: dense;

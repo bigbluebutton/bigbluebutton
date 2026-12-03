@@ -1,5 +1,6 @@
 /* eslint-disable no-param-reassign */
 import React, {
+  memo,
   useCallback,
   useEffect,
   useMemo,
@@ -44,6 +45,21 @@ import PeerTube from '../custom-players/peertube';
 import { ArcPlayer } from '../custom-players/arc-player';
 import Panopto from '../custom-players/panopto';
 import getStorageSingletonInstance from '/imports/ui/services/storage';
+import { Meeting } from '/imports/ui/Types/meeting';
+import { User } from '/imports/ui/Types/user';
+
+type MeetingProjectionArg = Parameters<NonNullable<Parameters<typeof useMeeting>[0]>>[0];
+
+const FULLSCREEN_ELEMENT_ID = 'ExternalVideo';
+
+const projectMeetingForExternalVideo = (m: MeetingProjectionArg) => ({
+  externalVideo: m.externalVideo,
+});
+
+const projectCurrentUserForExternalVideo = (user: Partial<User>) => ({
+  presenter: user.presenter,
+  bot: user.bot,
+});
 
 const AUTO_PLAY_BLOCK_DETECTION_TIMEOUT_SECONDS = 5;
 const TWITCH_VIDEO_SEEK_TIME_WINDOW = 1; // Twitch video seek time in seconds
@@ -1038,17 +1054,81 @@ const ExternalVideoPlayer: React.FC<ExternalVideoPlayerProps> = ({
   );
 };
 
-const ExternalVideoPlayerContainer: React.FC = () => {
+interface ExternalVideoPlayerActiveContainerProps {
+  currentVolume: React.MutableRefObject<number>;
+  isMuted: React.MutableRefObject<boolean>;
+  sendMessage: (
+    event: string,
+    data: { rate: number | Promise<number>; time: number; state?: string },
+  ) => Promise<void>;
+  externalVideoMeeting: NonNullable<Meeting['externalVideo']>;
+}
+
+const ExternalVideoPlayerActiveComponent: React.FC<ExternalVideoPlayerActiveContainerProps> = ({
+  currentVolume,
+  isMuted,
+  sendMessage,
+  externalVideoMeeting,
+}) => {
   /* eslint no-underscore-dangle: "off" */
   // @ts-ignore - temporary while hybrid (meteor+GraphQl)
   const isEchoTest = useReactiveVar(audioManager._isEchoTest.value) as boolean;
-  const { data: currentUser } = useCurrentUser((user) => ({
-    presenter: user.presenter,
-    bot: user.bot,
-  }));
-  const { data: currentMeeting } = useMeeting((m) => ({
-    externalVideo: m.externalVideo,
-  }));
+  const { data: currentUser } = useCurrentUser(projectCurrentUserForExternalVideo);
+  const [timeSync] = useTimeSync();
+  const externalVideo: ExternalVideo = layoutSelectOutput((i: Output) => i.externalVideo);
+  const isCameraDockResizingLocally = layoutSelectInput(
+    (i: Input) => Boolean(i.cameraDock.isResizing && i.cameraDock.isLocalChange),
+  );
+  const fullscreenContext = layoutSelect((i: Layout) => i.fullscreen.element === FULLSCREEN_ELEMENT_ID);
+  const [key, setKey] = React.useState(() => uniqueId('react-player'));
+
+  if (!currentUser || !externalVideo?.display) return null;
+
+  const isPresenter = currentUser.presenter ?? false;
+  const isBot = currentUser.bot ?? false;
+  const {
+    updatedAt = new Date().toISOString(),
+    playerPlaybackRate = 1,
+    playerPlaying: playing = false,
+    externalVideoUrl: videoUrl = '',
+  } = externalVideoMeeting;
+  const getServerCurrentTime = () => calculateCurrentTime(timeSync, externalVideoMeeting);
+
+  return (
+    <ExternalVideoPlayer
+      currentVolume={currentVolume}
+      isMuted={isMuted}
+      isEchoTest={isEchoTest}
+      isPresenter={isPresenter}
+      isBot={isBot}
+      videoUrl={videoUrl}
+      playing={playing}
+      playerPlaybackRate={playerPlaybackRate}
+      isResizing={isCameraDockResizingLocally}
+      isLocalChange={isCameraDockResizingLocally}
+      fullscreenContext={fullscreenContext}
+      externalVideo={externalVideo}
+      getServerCurrentTime={getServerCurrentTime}
+      playerKey={key}
+      setPlayerKey={setKey}
+      sendMessage={sendMessage}
+      updatedAt={updatedAt}
+    />
+  );
+};
+
+const ExternalVideoPlayerActiveContainer = memo(ExternalVideoPlayerActiveComponent);
+
+const ExternalVideoPlayerContainer: React.FC = () => {
+  const { data: currentMeeting } = useMeeting(projectMeetingForExternalVideo);
+  const hasExternalVideoOnLayout: boolean = layoutSelectInput(
+    (i: Input) => i.externalVideo?.hasExternalVideo,
+  );
+  const externalVideoDisplay = layoutSelectOutput(
+    (i: Output) => Boolean(i.externalVideo?.display),
+  );
+  const layoutContextDispatch = layoutDispatch();
+
   const currentVolume = React.useRef(0);
   const isMuted = React.useRef(false);
   const hasExternalVideo = useRef(false);
@@ -1061,7 +1141,10 @@ const ExternalVideoPlayerContainer: React.FC = () => {
 
   const [updateExternalVideo] = useMutation(EXTERNAL_VIDEO_UPDATE);
 
-  const sendMessage = async (event: string, data: { rate: number | Promise<number>; time: number; state?: string }) => {
+  const sendMessage = useCallback(async (
+    event: string,
+    data: { rate: number | Promise<number>; time: number; state?: string },
+  ) => {
     const resolvedRate = data.rate instanceof Promise ? await data.rate : data.rate;
 
     // don't register to redis a viewer joined message
@@ -1084,7 +1167,7 @@ const ExternalVideoPlayerContainer: React.FC = () => {
         state,
       },
     });
-  };
+  }, [updateExternalVideo]);
 
   useEffect(() => {
     // clear lastMessageRef when video is changed
@@ -1158,51 +1241,18 @@ const ExternalVideoPlayerContainer: React.FC = () => {
   }, []);
   // --- End of plugin related code ---
 
-  const [timeSync] = useTimeSync();
-
-  const fullscreenElementId = 'ExternalVideo';
-  const externalVideo: ExternalVideo = layoutSelectOutput((i: Output) => i.externalVideo);
-  const hasExternalVideoOnLayout: boolean = layoutSelectInput((i: Input) => i.externalVideo?.hasExternalVideo);
-  const cameraDock = layoutSelectInput((i: Input) => i.cameraDock);
-  const { isResizing, isLocalChange } = cameraDock;
-  const layoutContextDispatch = layoutDispatch();
-  const fullscreen = layoutSelect((i: Layout) => i.fullscreen);
-  const { element } = fullscreen;
-  const fullscreenContext = (element === fullscreenElementId);
-  const [key, setKey] = React.useState(uniqueId('react-player'));
-  if (!currentUser || !currentMeeting?.externalVideo || !externalVideo?.display) return null;
-  if (!hasExternalVideoOnLayout) return null;
-  const isPresenter = currentUser.presenter ?? false;
-  const isBot = currentUser.bot ?? false;
-  const {
-    updatedAt = new Date().toISOString(),
-    playerPlaybackRate = 1,
-    playerPlaying: playing = false,
-    externalVideoUrl: videoUrl = '',
-  } = currentMeeting.externalVideo;
-  const getServerCurrentTime = () => calculateCurrentTime(timeSync, currentMeeting.externalVideo);
+  if (!currentMeeting?.externalVideo || !externalVideoDisplay || !hasExternalVideoOnLayout) {
+    return null;
+  }
 
   return (
-    <ExternalVideoPlayer
+    <ExternalVideoPlayerActiveContainer
       currentVolume={currentVolume}
       isMuted={isMuted}
-      isEchoTest={isEchoTest}
-      isPresenter={isPresenter}
-      isBot={isBot}
-      videoUrl={videoUrl}
-      playing={playing}
-      playerPlaybackRate={playerPlaybackRate}
-      isResizing={isResizing}
-      isLocalChange={isLocalChange}
-      fullscreenContext={fullscreenContext}
-      externalVideo={externalVideo}
-      getServerCurrentTime={getServerCurrentTime}
-      playerKey={key}
-      setPlayerKey={setKey}
       sendMessage={sendMessage}
-      updatedAt={updatedAt}
+      externalVideoMeeting={currentMeeting.externalVideo}
     />
   );
 };
 
-export default ExternalVideoPlayerContainer;
+export default memo(ExternalVideoPlayerContainer);
