@@ -33,7 +33,7 @@ class TestCallbackDestination < Minitest::Test
       @received = []
       @thread = Thread.new do
         loop { answer(@server.accept, reply) }
-      rescue IOError
+      rescue IOError, SystemCallError
         nil
       end
     end
