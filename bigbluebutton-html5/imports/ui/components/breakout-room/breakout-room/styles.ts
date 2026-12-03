@@ -8,15 +8,15 @@ import {
   contentSidebarBottomScrollPadding,
 } from '/imports/ui/stylesheets/styled-components/general';
 import {
-  colorBorder,
-  colorPrimary,
-  colorGray,
-  colorDanger,
-  userListBg,
-  colorWhite,
   colorBlueAux,
-  listItemBgHover,
+  colorBorder,
+  colorDanger,
+  colorGray,
+  colorPrimary,
   colorText,
+  colorWhiteSurface,
+  listItemBgHover,
+  userListBg,
 } from '/imports/ui/stylesheets/styled-components/palette';
 import {
   headingsFontWeight,
@@ -26,6 +26,7 @@ import {
 import { ScrollboxVertical } from '/imports/ui/stylesheets/styled-components/scrollable';
 import Button from '/imports/ui/components/common/button/component';
 import TextareaAutosize from 'react-autosize-textarea';
+import { BBButton } from '@bigbluebutton/bbb-ui-components-react';
 import {
   Separator as BaseSeparator,
   PanelContent as BasePanelContent,
@@ -34,6 +35,21 @@ import {
 const Separator = styled(BaseSeparator)``;
 
 const PanelContent = styled(BasePanelContent)``;
+
+// A bottom bar's button, used with labelOverflow="ellipsis". The pair drops to one per
+// line before the buttons get narrow enough to truncate. Only for rows: in a column the
+// 10rem basis becomes a height.
+const BottomBarButton = styled(BBButton)`
+  flex: 1 1 10rem;
+`;
+
+// A room card's button, used with labelOverflow="wrap". A card can be as narrow as
+// 7.5rem, so a word that doesn't fit is hyphenated where the browser can. The button
+// fills its card's spare height, so the buttons of one row of cards match.
+const CardButton = styled(BBButton)`
+  flex-grow: 1;
+  hyphens: auto;
+`;
 
 const BreakoutActions = styled.div`
   display: flex;
@@ -232,12 +248,12 @@ const Duration = styled.span`
 `;
 
 const Content = styled(ScrollboxVertical)`
-  background: linear-gradient(${colorWhite} 30%, rgba(255,255,255,0)),
-    linear-gradient(rgba(255,255,255,0), ${colorWhite} 70%) 0 100%,
+  background: linear-gradient(${colorWhiteSurface} 30%, rgba(255,255,255,0)),
+    linear-gradient(rgba(255,255,255,0), ${colorWhiteSurface} 70%) 0 100%,
     radial-gradient(farthest-side at 50% 0, rgba(0,0,0,.2), rgba(0,0,0,0)),
     radial-gradient(farthest-side at 50% 100%, rgba(0,0,0,.2), rgba(0,0,0,0)) 0 100%;
 
-  background-color: #fff;
+  background-color: ${colorWhiteSurface};
   padding: ${contentSidebarPadding} ${contentSidebarPadding} ${contentSidebarBottomScrollPadding};
   display: flex;
   flex-grow: 1;
@@ -269,7 +285,7 @@ const Wrapper = styled.div`
 
 const Input = styled(TextareaAutosize)`
   flex: 1;
-  background: #fff;
+  background: ${colorWhiteSurface};
   background-clip: padding-box;
   margin: 0;
   color: ${colorText};
@@ -363,6 +379,8 @@ const NotAssignedHelpText = styled.p`
 export default {
   Separator,
   PanelContent,
+  BottomBarButton,
+  CardButton,
   BreakoutActions,
   AlreadyConnected,
   JoinButton,

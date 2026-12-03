@@ -60,15 +60,32 @@ test.describe.parallel('Polling', { tag: '@ci' }, () => {
     test('Poll results in a different presentation', async () => {
       await polling.pollResultsInDifferentPresentation();
     });
+
+    test('Publishing poll results restores a hidden presentation', async () => {
+      await polling.publishingResultsRestoresHiddenPresentation();
+    });
   });
 
-  // sometimes fails in 3.1
-  test.describe('Smart Slides', { tag: '@flaky-3.1' }, () => {
+  test.describe('Quiz', () => {
+    test('Quiz live results mark correct and incorrect answers', async () => {
+      await polling.quizLiveResults();
+    });
+
+    test('Quiz cannot start without a correct answer', async () => {
+      await polling.quizWithoutCorrectAnswer();
+    });
+
+    test('Quiz results in chat message show the correct answer', async () => {
+      await polling.quizResultsOnChat();
+    });
+  });
+
+  test.describe('Smart Slides', () => {
     test('A/B/C/D/E - One option answer', async () => {
       await polling.oneOptionAnswer();
     });
 
-    test('Multiple Choices - Two question marks', async () => {
+    test('Multiple Choices - Two question marks', { tag: '@nightly' }, async () => {
       await polling.twoQuestionMarks();
     });
 
@@ -76,7 +93,7 @@ test.describe.parallel('Polling', { tag: '@ci' }, () => {
       await polling.trueFalse();
     });
 
-    test('Yes/No', async () => {
+    test('Yes/No', { tag: '@nightly' }, async () => {
       await polling.yesNo();
     });
 
@@ -88,15 +105,23 @@ test.describe.parallel('Polling', { tag: '@ci' }, () => {
       await polling.parentheticalQuestionLetterPoll();
     });
 
-    test('Parenthetical question preserved - typed response - issue 25320', async () => {
+    test('Parenthetical question preserved - typed response - issue 25320', { tag: '@nightly' }, async () => {
       await polling.parentheticalQuestionTypedResponse();
+    });
+
+    test('Footer text is not an answer option - issue 24230', async () => {
+      await polling.footerTextNotAnOption();
+    });
+
+    test('Answers laid out in a grid', { tag: '@nightly' }, async () => {
+      await polling.answersInGrid();
     });
 
     test('Hiding pools - Poll anywhere in the slide', async () => {
       await polling.pollAnywhereSlide();
     });
 
-    test('Hiding poll - white box', async () => {
+    test('Hiding poll - white box', { tag: '@nightly' }, async () => {
       await polling.whiteBox();
     });
   });

@@ -1,11 +1,13 @@
 /* eslint-disable jsx-a11y/no-access-key */
 import React, { useCallback, memo } from 'react';
+import cx from 'classnames';
 import KEYS from '/imports/utils/keys';
 import resolveIcon from '/imports/ui/components/plugins/plugin-icon/utils';
 import { layoutDispatch, layoutSelectInput } from '/imports/ui/components/layout/context';
 import { Input } from '/imports/ui/components/layout/layoutTypes';
 import { ACTIONS, PANELS } from '/imports/ui/components/layout/enums';
 import TooltipContainer from '/imports/ui/components/common/tooltip/container';
+import useShortcutTooltip from '/imports/ui/core/hooks/useShortcutTooltip';
 import { SidebarNavigationButtonProps } from './types';
 import Styled from './styles';
 import { useIsMultiFunctionalModeEnabled } from '/imports/ui/services/features';
@@ -36,6 +38,7 @@ const SidebarNavigationButton: React.FC<SidebarNavigationButtonProps> = ({
   } = sidebarContentAuxiliaryInput;
   const isInAuxiliaryPanel = isAuxiliaryOpen && sidebarContentPanelAuxiliary === panel;
   const isMultiFunctionalModeEnabled = useIsMultiFunctionalModeEnabled();
+  const withShortcut = useShortcutTooltip();
 
   const togglePanel = useCallback(() => {
     const willOpen = !isOpened;
@@ -88,11 +91,17 @@ const SidebarNavigationButton: React.FC<SidebarNavigationButtonProps> = ({
 
   return (
     <TooltipContainer
-      title={label}
+      title={withShortcut(label, accessKey)}
       position="right"
     >
       <Styled.ListItem
         id={id}
+        className={cx('bbb-navigation__item', {
+          'bbb-navigation__item--active': isOpened,
+          'bbb-navigation__item--notification': hasNotification || hasPrivateNotification,
+          'bbb-navigation__item--disabled': isDisabled,
+          'bbb-navigation__item--locked': isLocked,
+        })}
         accessKey={accessKey}
         aria-label={label}
         aria-describedby={ariaDescribedBy}

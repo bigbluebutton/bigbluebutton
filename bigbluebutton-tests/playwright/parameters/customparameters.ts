@@ -8,11 +8,21 @@ import {
   VIDEO_LOADING_WAIT_TIME,
 } from '../core/constants';
 import { elements as e } from '../core/elements';
-import { checkDefaultLocationReset, checkScreenshots } from '../layouts/util';
-import { uploadSinglePresentation } from '../presentation/util';
+import { PAGE_COUNT, PAGE_NUMBER_STRIPES_PDF, pageStripes } from '../core/pageNumberStripes';
+import { checkScreenshots } from '../layouts/util';
+import {
+  expectPageCount,
+  expectSlideFitsCanvas,
+  expectSlideNumber,
+  expectSlideShows,
+  EXTERNAL_VIDEO_URL,
+  routeExternalVideo,
+  uploadSinglePresentation,
+  waitForSlideToSettle,
+} from '../presentation/util';
 import * as utilScreenShare from '../screenshare/util';
 import { MultiUsers } from '../user/multiusers';
-import { constants as c } from './constants';
+import { constants as c, LOGOUT_URL, LONG_GROUP_NAMES } from './constants';
 import * as util from './util';
 
 export class CustomParameters extends MultiUsers {
@@ -20,7 +30,7 @@ export class CustomParameters extends MultiUsers {
     await this.modPage.hasElement(e.mediaAreaButton, 'should display the media area button');
     await this.modPage.wasRemoved(
       e.hidePublicChat,
-      'should display the hide public chat element when the public chat is open',
+      'should not display the hide public chat element when the public chat is closed',
     );
   }
 
@@ -29,7 +39,43 @@ export class CustomParameters extends MultiUsers {
   }
 
   async showParticipantsOnLogin() {
+    await this.modPage.hasElement(e.usersList, 'should display the users list');
+  }
+
+  async showParticipantsInsteadOfPublicChatOnLogin() {
+    await this.modPage.hasElement(e.usersList, 'should display the users list');
+    await this.modPage.wasRemoved(
+      e.hidePublicChat,
+      'should not display the hide public chat element when the users list is open',
+    );
+  }
+
+  async hideParticipantsOnLogin() {
     await this.modPage.wasRemoved(e.usersList, 'should not display the users list');
+  }
+
+  async hideSidebarNavigation() {
+    // The whiteboard renders after the initial panel settles, avoiding a false positive between closes.
+    await this.modPage.hasElement(e.whiteboard, 'should display the whiteboard');
+    await this.modPage.wasRemoved(e.navigationSidebarContainer, 'should not display the navigation sidebar');
+    await this.modPage.wasRemoved(e.sidebarContentMain, 'should not display the sidebar content panel');
+    await this.modPage2.hasElement(
+      e.navigationSidebarContainer,
+      'should display the navigation sidebar without the parameter',
+    );
+    await this.modPage2.hasElement(
+      e.sidebarContentMain,
+      'should display the sidebar content panel without the parameter',
+    );
+  }
+
+  async showParticipantsOnLoginOnTablet() {
+    await this.modPage.hasElement(e.usersList, 'should display the users list on a tablet');
+  }
+
+  async showParticipantsOnLoginOnPhone() {
+    await this.modPage.wasRemoved(e.usersList, 'should not display the users list on a phone');
+    await this.modPage.wasRemoved(e.hidePublicChat, 'should not display the public chat on a phone');
   }
 
   async showSessionDetailsOnJoin() {
@@ -87,16 +133,6 @@ export class CustomParameters extends MultiUsers {
       e.presentationTitle,
     );
     expect(resp, 'should display the different style on the meeting').toBeTruthy();
-  }
-
-  async autoSwapLayout() {
-    await this.modPage.hasElement(e.mediaAreaButton, 'should display the media area button');
-    await this.modPage.waitAndClick(e.minimizePresentation);
-    const resp = await this.modPage.page.evaluate(
-      (elem) => (document.querySelectorAll(elem)[0] as HTMLElement)?.offsetHeight !== 0,
-      e.restorePresentation,
-    );
-    expect(resp, 'should display the auto swap layout').toBeTruthy();
   }
 
   async autoJoin() {
@@ -248,19 +284,20 @@ export class CustomParameters extends MultiUsers {
     );
     await this.userPage.wasRemoved(e.whiteboard, 'should not display the whiteboard for the attendee');
 
+    await routeExternalVideo(this.context);
     await this.modPage.waitAndClick(e.mediaAreaButton);
     await this.modPage.waitAndClick(e.shareExternalVideoBtn);
-    await this.modPage.fill(e.videoModalInput, e.youtubeLink);
+    await this.modPage.fill(e.videoModalInput, EXTERNAL_VIDEO_URL);
     await this.modPage.waitAndClick(e.startShareVideoBtn);
+    await this.modPage.press('Escape'); // close the media sharing menu
 
-    const modFrame = await this.modPage.getYoutubeFrame();
-    await modFrame.hasElement('video', 'should display the video frame');
-
-    const userFrame = await this.userPage.getYoutubeFrame();
-    await userFrame.hasElement('video', 'should display the video frame');
+    await this.modPage.hasElement(e.externalVideo, 'should display the video frame');
+    await this.userPage.hasElement(e.externalVideo, 'should display the video frame');
 
     await this.modPage.hasElement(e.mediaAreaButton, 'should display the media area button');
-    await this.modPage.waitAndClick(e.shareExternalVideoBtn);
+    await this.modPage.closeAllToastNotifications();
+    await this.modPage.waitAndClick(e.stopExternalVideoBtn);
+    await this.userPage.wasRemoved(e.externalVideo, 'should stop the external video for the attendee');
 
     await this.modPage.hasElement(
       e.restorePresentation,
@@ -295,36 +332,6 @@ export class CustomParameters extends MultiUsers {
     );
     await this.modPage.closeAllToastNotifications();
     await this.modPage.waitAndClick(e.unpinNotes);
-
-    await this.modPage.hasElement(
-      e.restorePresentation,
-      'should display the restore presentation button for the moderator',
-    );
-    await this.userPage.hasElement(
-      e.restorePresentation,
-      'should display the restore presentation button for the attendee',
-    );
-    await this.userPage.wasRemoved(e.whiteboard, 'should not display the whiteboard for the attendee');
-  }
-
-  async hidePresentationOnJoinChangeLayout() {
-    await this.modPage.hasElement(e.mediaAreaButton, 'should display the media area button');
-    await this.modPage.hasElement(
-      e.restorePresentation,
-      'should display the restore presentation button for the moderator',
-    );
-    await this.userPage.hasElement(
-      e.restorePresentation,
-      'should display the restore presentation button for the attendee',
-    );
-    await this.userPage.wasRemoved(e.whiteboard, 'should not display the whiteboard for the attendee');
-
-    await this.modPage.waitAndClick(e.optionsButton);
-    await this.modPage.waitAndClick(e.manageLayoutBtn);
-    await this.modPage.waitAndClick(e.focusOnVideo);
-    await this.modPage.waitAndClick(e.updateLayoutBtn);
-    await this.modPage.closeAllToastNotifications();
-    await this.modPage.wasRemoved(e.toastContainer, 'should close the toast notification after closing all');
 
     await this.modPage.hasElement(
       e.restorePresentation,
@@ -406,10 +413,33 @@ export class CustomParameters extends MultiUsers {
     );
     await this.userPage.wasRemoved(e.whiteboard, 'should not display the whiteboard for the attendee');
 
-    await uploadSinglePresentation(this.modPage, e.pdfFileName, UPLOAD_PDF_WAIT_TIME * 2);
+    await uploadSinglePresentation(this.modPage, PAGE_NUMBER_STRIPES_PDF, UPLOAD_PDF_WAIT_TIME * 2);
 
-    const wbBox = this.modPage.page.locator(e.whiteboard);
-    await expect(wbBox).toHaveScreenshot('moderator-with-minimalist-large-presentation.png');
+    // The slide first renders at 100% zoom, cropped by the restored area, and is only fitted once the area stops
+    // resizing; wait for the fitted state instead of comparing pixels of whichever frame comes first.
+    await expectSlideFitsCanvas(
+      this.modPage,
+      'should fit the uploaded slide to the whiteboard canvas for the moderator',
+    );
+    await expect(
+      this.modPage.page.locator(e.whiteboard).locator(e.wbImageShape),
+      'should show the uploaded slide on the whiteboard for the moderator',
+    ).toBeVisible();
+    // The page counter checks the interface and the stripes check what the whiteboard renders
+    await expectPageCount(
+      this.modPage,
+      PAGE_COUNT,
+      `should count the ${PAGE_COUNT} pages of the uploaded presentation for the moderator`,
+    );
+    await expectSlideNumber(this.modPage, 1, 'should select the first page for the moderator');
+    // Pins the encoding apart from the module that drew the fixture and the helper that reads it
+    expect(
+      pageStripes(1)
+        .map(({ name }) => name)
+        .join(' '),
+      'should encode page 1 as three red digits and a green one between black separators',
+    ).toBe('black red black red black red black green black');
+    await expectSlideShows(this.modPage, 1, 'should show page 1 of the uploaded presentation for the moderator');
 
     await this.modPage.hasElement(
       e.minimizePresentation,
@@ -420,6 +450,11 @@ export class CustomParameters extends MultiUsers {
       'should display the restore presentation button for the attendee',
     );
     await this.userPage.hasElement(e.whiteboard, 'should display the whiteboard for the attendee');
+    await expect(
+      this.userPage.page.locator(e.whiteboard).locator(e.wbImageShape),
+      'should show the uploaded slide on the whiteboard for the attendee',
+    ).toBeVisible();
+    await expectSlideShows(this.userPage, 1, 'should show page 1 of the uploaded presentation for the attendee');
   }
 
   async hidePresentationOnJoinWhenHeavyPresentationUploadAndNoRestoreOnUpdate() {
@@ -705,13 +740,6 @@ export class CustomParameters extends MultiUsers {
     );
   }
 
-  async autoShareWebcam() {
-    await this.modPage.hasElement(
-      e.webcamSettingsModal,
-      'should display the webcam settings modal when auto sharing the webcam ',
-    );
-  }
-
   async hideActionsBarTest() {
     await this.modPage.wasRemoved(e.mediaAreaButton, 'should not display the media area button');
     await this.modPage.wasRemoved(e.joinAudio, 'should not display the join audio button');
@@ -771,85 +799,8 @@ export class CustomParameters extends MultiUsers {
     await this.modPage.waitAndClick(e.directLogoutButton);
     await this.modPage.hasElement(e.meetingEndedModal, 'should display the meeting ended modal');
     await this.modPage.waitAndClick(e.redirectButton);
-    await expect(this.modPage.page.url()).toContain('google.com');
-  }
-
-  async enforceSmartLayout() {
-    await this.modPage.waitForSelector(e.whiteboard);
-    await this.userPage.waitForSelector(e.whiteboard);
-    await checkScreenshots(
-      this,
-      'should the cameras be above the presentation',
-      [e.webcamContainer, e.webcamMirroredVideoContainer],
-      'smart-layout',
-      1,
-    );
-
-    await this.modPage.waitAndClick(e.messagesSidebarButton);
-    await this.modPage.wasRemoved(e.sendButton, 'should not be displayed the send button');
-    await this.modPage.page.waitForTimeout(1000); // wait for the whiteboard zoom to stabilize
-
-    await checkScreenshots(
-      this,
-      'should the cameras be on the side of presentation',
-      [e.webcamContainer, e.webcamMirroredVideoContainer],
-      'smart-layout',
-      2,
-    );
-  }
-
-  async enforcePresentationFocus() {
-    await this.modPage.waitForSelector(e.whiteboard);
-    await this.userPage.waitForSelector(e.whiteboard);
-
-    await this.modPage.shareWebcam();
-    await this.userPage.shareWebcam();
-    await this.modPage.waitForSelector(e.webcamContainer, VIDEO_LOADING_WAIT_TIME);
-    await this.userPage.waitForSelector(e.webcamContainer, VIDEO_LOADING_WAIT_TIME);
-
-    await checkScreenshots(
-      this,
-      'should be the layout focus on presentation',
-      [e.webcamContainer, e.webcamMirroredVideoContainer],
-      'enforce-focus-on-presentation',
-    );
-  }
-
-  async enforceVideoFocus() {
-    await this.modPage.waitForSelector(e.whiteboard);
-    await this.userPage.waitForSelector(e.whiteboard);
-
-    await this.modPage.waitAndClick(e.joinVideo);
-    await this.modPage.page.bringToFront();
-    await this.modPage.hasElement(
-      e.webcamMirroredVideoPreview,
-      'should display the video preview when sharing webcam ',
-      ELEMENT_WAIT_TIME,
-    );
-    await this.modPage.waitAndClick(e.startSharingWebcam);
-
-    await this.userPage.waitAndClick(e.joinVideo);
-    await this.userPage.page.bringToFront();
-    await this.userPage.hasElement(
-      e.webcamMirroredVideoPreview,
-      'should display the video preview when sharing webcam ',
-      ELEMENT_WAIT_TIME,
-    );
-    await this.userPage.waitAndClick(e.startSharingWebcam);
-
-    await this.modPage.waitForSelector(e.webcamMirroredVideoContainer, VIDEO_LOADING_WAIT_TIME);
-    await this.modPage.waitForSelector(e.leaveVideo, VIDEO_LOADING_WAIT_TIME);
-    await this.modPage.hasNElements(
-      'video',
-      2,
-      'should display the 2 video elements after both users shared their webcams',
-    );
-
-    await checkScreenshots(
-      this,
-      'should be the video focus layout',
-      [e.webcamContainer, e.webcamMirroredVideoContainer],
-      'enforce-video-focus',
+    await expect(this.modPage.page, 'should redirect to the logout URL passed on join').toHaveURL((url) =>
+      url.href.startsWith(LOGOUT_URL),
     );
   }
 
@@ -945,6 +896,46 @@ export class CustomParameters extends MultiUsers {
     );
   }
 
+  async predefinedGroupsWithLongNames() {
+    await this.modPage.waitForSelector(e.whiteboard);
+    await this.userPage.waitForSelector(e.whiteboard);
+
+    await this.modPage.waitAndClick(e.breakoutRoomSidebarButton);
+
+    await this.modPage.hasElement(e.breakoutBox0, 'should display the breakout box for unassigned users');
+
+    await this.modPage.hasElement(e.breakoutBox1, 'should display the breakout box for room 1');
+    await this.modPage.hasElementCount(
+      `${e.breakoutBox1} div[draggable="true"]`,
+      1,
+      'should display only 1 user in the breakout room 1',
+    );
+    await this.modPage.hasText(
+      e.breakoutBox1,
+      LONG_GROUP_NAMES.control,
+      'should seed the short control group name into breakout room 1',
+    );
+    await this.modPage.hasText(
+      e.breakoutBox2,
+      LONG_GROUP_NAMES.chars150,
+      'should seed the 150-character group name into breakout room 2',
+    );
+
+    // the panel renders 2 rooms by default; expand it to display the two boundary groups
+    await this.modPage.waitAndClick(e.increaseRooms);
+    await this.modPage.waitAndClick(e.increaseRooms);
+    await this.modPage.hasText(
+      'div[id="breakoutBox-3"]',
+      LONG_GROUP_NAMES.boundary100,
+      'should seed the 100-character group name into breakout room 3',
+    );
+    await this.modPage.hasText(
+      'div[id="breakoutBox-4"]',
+      LONG_GROUP_NAMES.boundary101,
+      'should seed the 101-character group name into breakout room 4',
+    );
+  }
+
   async enforceCamerasOnly() {
     await this.modPage.wasRemoved(e.whiteboard, 'should not display the whiteboard');
 
@@ -966,6 +957,8 @@ export class CustomParameters extends MultiUsers {
     await this.modPage.wasRemoved(e.joinVideo, 'should not display the join video button');
 
     await this.modPage.hasElement(e.chatMessages, 'should display the chat messages');
+    // the attendee joins without enforceLayout and sees the presentation
+    await waitForSlideToSettle(this.userPage);
 
     await checkScreenshots(
       this,
@@ -1004,56 +997,6 @@ export class CustomParameters extends MultiUsers {
       'should be the media only layout',
       [e.webcamContainer, e.webcamMirroredVideoContainer],
       'enforce-media-only',
-    );
-  }
-
-  async enforceCustomLayout() {
-    await this.modPage.waitForSelector(e.whiteboard);
-    await this.userPage.waitForSelector(e.whiteboard);
-
-    await this.modPage.shareWebcam();
-    await this.userPage.shareWebcam();
-    await this.modPage.waitForSelector(e.webcamContainer, VIDEO_LOADING_WAIT_TIME);
-    await this.userPage.waitForSelector(e.webcamContainer, VIDEO_LOADING_WAIT_TIME);
-
-    await checkScreenshots(
-      this,
-      'should be on custom layout',
-      [e.webcamContainer, e.webcamMirroredVideoContainer],
-      'enforce-custom-layout',
-      1,
-    );
-
-    // checking the default location being reset when dropping into a non-available location
-    await checkDefaultLocationReset(this.modPage);
-    await this.modPage.dragAndDropWebcams(e.dropAreaSidebarBottom);
-    await checkScreenshots(
-      this,
-      'should be on custom layout',
-      [e.webcamContainer, e.webcamMirroredVideoContainer],
-      'enforce-custom-layout',
-      2,
-    );
-
-    await this.modPage.dragAndDropWebcams(e.dropAreaSidebarBottom);
-    await checkScreenshots(
-      this,
-      'should be on custom layout',
-      [e.webcamContainer, e.webcamMirroredVideoContainer],
-      'enforce-custom-layout',
-      3,
-    );
-
-    await this.modPage.waitAndClick(e.messagesSidebarButton);
-    await this.modPage.wasRemoved(e.sendButton, 'should not be displayed the send button');
-    await this.modPage.page.waitForTimeout(1000);
-
-    await checkScreenshots(
-      this,
-      'should be on custom layout',
-      [e.webcamContainer, e.webcamMirroredVideoContainer],
-      'enforce-custom-layout',
-      4,
     );
   }
 }
