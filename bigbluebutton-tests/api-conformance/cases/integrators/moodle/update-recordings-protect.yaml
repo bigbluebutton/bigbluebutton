@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Where the site lets teachers protect recordings, Moodle's BigBlueButton
+# activity sends updateRecordings with recordID and protect
+# (moodle/moodle@7e0fe78324, public/mod/bigbluebuttonbn/classes/local/proxy/
+# recording_proxy.php:89-109, classes/recording.php:490-494). It reads only
+# returncode. bbb-web doesn't know protect: it answers SUCCESS and the
+# recording has no protected element. The recording is
+# conform-rec-mut-pub; serial, with it put back before and after.
+id: updateRecordings.moodle.protect
+title: Moodle's updateRecordings with protect is accepted
+endpoint: updateRecordings
+class: contract
+tags: [ci, serial]
+requires: [recordings-fs]
+defs:
+  rec: &rec 4d64ff980226cdc0de5d24362bf27a829e1a8ab2-1700025200000
+steps:
+  - restore: {recordings: [*rec]}
+  - call: updateRecordings
+    sign: sha256
+    params: {recordID: *rec, protect: "true"}
+    expect:
+      returncode: SUCCESS
+      xpath: {/response/updated: "true"}
+  - call: getRecordings
+    sign: sha256
+    params: {recordID: *rec, state: any}
+    expect:
+      returncode: SUCCESS
+      xpath:
+        /response/recordings/recording/published: "true"
+        /response/recordings/recording/protected: {absent: true}
+teardown:
+  - restore: {recordings: [*rec]}
