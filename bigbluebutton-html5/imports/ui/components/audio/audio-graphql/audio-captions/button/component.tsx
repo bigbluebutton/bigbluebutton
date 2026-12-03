@@ -238,6 +238,7 @@ const AudioCaptionsButton: React.FC<AudioCaptionsButtonProps> = ({
       icon={active ? 'closed_caption' : 'closed_caption_stop'}
       label={intl.formatMessage(active ? intlMessages.stop : intlMessages.start)}
       color={active ? 'primary' : 'default'}
+      data-test={active ? 'stopClosedCaptions' : 'startClosedCaptions'}
       hideLabel
       circle
       size={getStartStopButtonSize()}
