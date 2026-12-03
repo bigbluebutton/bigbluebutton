@@ -1,83 +1,23 @@
 import { expect } from '@playwright/test';
 
+import { graphql, readRows } from '../core/graphql';
 import * as helpers from '../core/helpers';
+import { Page } from '../core/page';
 import { test } from '../core/setup/fixtures';
 import { MultiUsers } from '../user/multiusers';
 
-type GraphqlResult = {
-  data?: {
-    meeting?: Array<{ recordingPolicies?: { record?: boolean } }>;
-    meeting_recording?: Array<{ isRecording?: boolean }>;
-    user_current?: Array<{ userId?: string }>;
-    breakoutRoom?: Array<{ joinURL?: string | null; startedAt?: string | null }>;
-    breakoutRoomCreate?: boolean;
-  };
-  errors?: unknown;
-};
+type CurrentUser = { userId: string };
+type BreakoutRoom = { joinURL: string | null; startedAt: string | null };
+type Meeting = { recordingPolicies: { record: boolean } };
+type RecordingStatus = { isRecording: boolean };
 
-function browserGraphql({
-  query,
-  variables = {},
-}: {
-  query: string;
-  variables?: Record<string, unknown>;
-}): Promise<GraphqlResult> {
-  return new Promise((resolve, reject) => {
-    const sessionToken = sessionStorage.getItem('sessionToken');
-    const clientSessionUUID = sessionStorage.getItem('clientSessionUUID') || 'breakout-policy-test';
-    if (!sessionToken) {
-      reject(new Error('no session token'));
-      return;
-    }
-
-    const ws = new WebSocket(`wss://${window.location.host}/graphql`, 'graphql-transport-ws');
-    const timer = setTimeout(() => {
-      ws.close();
-      reject(new Error('GraphQL request timed out'));
-    }, 30000);
-    const send = (value: unknown) => ws.send(JSON.stringify(value));
-    ws.onerror = () => {
-      clearTimeout(timer);
-      reject(new Error('GraphQL websocket error'));
-    };
-    ws.onopen = () =>
-      send({
-        type: 'connection_init',
-        payload: {
-          headers: {
-            'X-Session-Token': sessionToken,
-            'X-ClientSessionUUID': clientSessionUUID,
-            'X-ClientType': 'HTML5',
-            'X-ClientIsMobile': 'false',
-          },
-        },
-      });
-    ws.onmessage = (event) => {
-      const message = JSON.parse(event.data as string);
-      if (message.type === 'ping') {
-        send({ type: 'pong' });
-        return;
-      }
-      if (message.type === 'connection_ack') {
-        send({ id: 'request', type: 'subscribe', payload: { query, variables } });
-      } else if (message.id === 'request' && message.type === 'next') {
-        clearTimeout(timer);
-        ws.close();
-        resolve(message.payload);
-      } else if (message.id === 'request' && message.type === 'error') {
-        clearTimeout(timer);
-        ws.close();
-        resolve({ errors: message.payload });
-      }
-    };
-  });
-}
-
-async function readChildRecordingPolicy(page: import('@playwright/test').Page): Promise<boolean> {
-  const result = await page.evaluate(browserGraphql, {
-    query: 'subscription { meeting { recordingPolicies { record } } }',
-  });
-  const record = result.data?.meeting?.[0]?.recordingPolicies?.record;
+async function readChildRecordingPolicy(child: Page): Promise<boolean> {
+  const [meeting] = await readRows<Meeting>(
+    child,
+    'subscription { meeting { recordingPolicies { record } } }',
+    'meeting',
+  );
+  const record = meeting?.recordingPolicies?.record;
   if (typeof record !== 'boolean') throw new Error('child recording policy was not available');
   return record;
 }
@@ -110,10 +50,12 @@ async function createBreakoutAndReadPolicy(
   const users = new MultiUsers(browser, context);
   await users.initModPage(page, { createParameter, testInfo });
 
-  const currentUser = await users.modPage.page.evaluate(browserGraphql, {
-    query: 'subscription { user_current { userId } }',
-  });
-  const userId = currentUser.data?.user_current?.[0]?.userId;
+  const [currentUser] = await readRows<CurrentUser>(
+    users.modPage,
+    'subscription { user_current { userId } }',
+    'user_current',
+  );
+  const userId = currentUser?.userId;
   if (!userId) throw new Error('moderator user id was not available');
 
   const mutation = `mutation Create(
@@ -149,17 +91,14 @@ async function createBreakoutAndReadPolicy(
       presId: '',
     },
   ];
-  const created = await users.modPage.page.evaluate(browserGraphql, {
-    query: mutation,
-    variables: {
-      record: true,
-      captureNotes: false,
-      captureSlides: false,
-      durationInMinutes: 10,
-      sendInviteToModerators: true,
-      inheritLockSettings: true,
-      rooms,
-    },
+  const created = await graphql(users.modPage, mutation, {
+    record: true,
+    captureNotes: false,
+    captureSlides: false,
+    durationInMinutes: 10,
+    sendInviteToModerators: true,
+    inheritLockSettings: true,
+    rooms,
   });
   if (!created.data || created.errors) {
     throw new Error(`breakout room creation failed: ${JSON.stringify(created.errors ?? 'no data')}`);
@@ -169,10 +108,9 @@ async function createBreakoutAndReadPolicy(
   let joinURL: string | undefined;
   await expect
     .poll(async () => {
-      const result = await users.modPage.page.evaluate(browserGraphql, { query: breakoutQuery });
+      const [room] = await readRows<BreakoutRoom>(users.modPage, breakoutQuery, 'breakoutRoom');
       // The join URL is listed before the server has created the room; startedAt is set once the
       // room exists, and a join before that is refused.
-      const room = result.data?.breakoutRoom?.[0];
       joinURL = room?.startedAt ? (room.joinURL ?? undefined) : undefined;
       return Boolean(joinURL);
     })
@@ -181,19 +119,25 @@ async function createBreakoutAndReadPolicy(
   const childPage = await context.newPage();
   await childPage.goto(joinURL!, { waitUntil: 'networkidle' });
   await childPage.waitForFunction(() => sessionStorage.getItem('sessionToken') !== null);
-  const policy = await readChildRecordingPolicy(childPage);
-  const statusAnswer = await childPage.evaluate(browserGraphql, {
-    query: 'mutation SetRecordingStatus($recording: Boolean!) { meetingRecordingSetStatus(recording: $recording) }',
-    variables: { recording: true },
-  });
+  const child = new Page(browser, childPage, testInfo);
+  const policy = await readChildRecordingPolicy(child);
+  const statusAnswer = await graphql(
+    child,
+    'mutation SetRecordingStatus($recording: Boolean!) { meetingRecordingSetStatus(recording: $recording) }',
+    { recording: true },
+  );
   if (!statusAnswer.data || statusAnswer.errors) {
     throw new Error(`recording status request failed: ${JSON.stringify(statusAnswer.errors ?? 'no data')}`);
   }
+  // A failed read fails the test. A room gets its first meeting_recording row only once
+  // recording starts, so no row means stopped.
   const readStatus = async () => {
-    const statusResult = await childPage.evaluate(browserGraphql, {
-      query: 'subscription { meeting_recording { isRecording } }',
-    });
-    return statusResult.data?.meeting_recording?.[0]?.isRecording ?? false;
+    const rows = await readRows<RecordingStatus>(
+      child,
+      'subscription { meeting_recording { isRecording } }',
+      'meeting_recording',
+    );
+    return rows[0]?.isRecording ?? false;
   };
   let status: boolean;
   if (expectRecording) {
@@ -205,7 +149,7 @@ async function createBreakoutAndReadPolicy(
     status = await recordingSeenWithin(readStatus);
   }
   await childPage.close();
-  await users.modPage.page.evaluate(browserGraphql, { query: 'mutation { breakoutRoomEndAll }' });
+  await graphql(users.modPage, 'mutation { breakoutRoomEndAll }');
   await helpers.apiCall('end', { meetingID: users.modPage.meetingId, password: 'mp' });
   return { policy, status };
 }
