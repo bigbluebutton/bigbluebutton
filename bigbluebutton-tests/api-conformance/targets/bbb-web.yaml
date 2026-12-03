@@ -73,5 +73,6 @@ profiles:
   tight-limits:          {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" tight-limits'}
   office-precheck:       {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" office-precheck'}
   generate-pngs:         {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" generate-pngs'}
+  leftover-page-token-keys: {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" leftover-page-token-keys'}
   clamav-scan-unreachable: {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" clamav-scan-unreachable'}
   default:               {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" default'}

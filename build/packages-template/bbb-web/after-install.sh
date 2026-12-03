@@ -43,8 +43,6 @@ bbb_ensure_secrets() {
   # the retired default secret); a usable one, including one set by hand or a
   # ${...} reference to an environment variable, is never changed.
   # The packaged bigbluebutton.properties keeps its CHANGE_ME placeholder.
-  # pageTokenSecret is no longer used (bbb-web makes its own key at each
-  # start); a value left in the file is ignored, and not touched here.
   #
   mkdir -p /etc/bigbluebutton
   # The file may be a symbolic link (configuration management): the edits below follow it and
@@ -84,10 +82,27 @@ bbb_ensure_secrets() {
   done
 }
 
+# pageTokenSecret is no longer used: bbb-web makes a new page-token key each time it starts.
+# Earlier postinsts wrote it to /etc/bigbluebutton/bbb-web.properties, so drop it there, and
+# the beans.presentationService.pageTokenSecret override with it. bbb-web would only warn
+# about them at each start.
+bbb_drop_page_token_secret() {
+  # A regular file, or a symbolic link to one (the edit follows it)
+  [ -f "$BBB_WEB_ETC_CONFIG" ] || return 0
+  local key
+  for key in 'pageTokenSecret' 'beans\.presentationService\.pageTokenSecret'; do
+    # Only when there is one: sed -i rewrites the file as a new inode.
+    if grep -qE "^[[:space:]]*${key}([[:space:]]*[=:]|[[:space:]]|$)" "$BBB_WEB_ETC_CONFIG"; then
+      sed -i --follow-symlinks -E "/^[[:space:]]*${key}([[:space:]]*[=:]|[[:space:]]|$)/d" "$BBB_WEB_ETC_CONFIG"
+    fi
+  done
+}
+
 bbb_config() {
 	bbb_new_properties
 
   bbb_ensure_secrets
+  bbb_drop_page_token_secret
 
 	#
 	# Update the placementsThreshold and imageTagThreshold

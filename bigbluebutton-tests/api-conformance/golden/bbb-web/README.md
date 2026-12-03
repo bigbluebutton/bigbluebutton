@@ -112,6 +112,10 @@ there compares like with like.
   and the slide routes (`presentation/presentation.slides.*`,
   `presentation/presentation.authz.*`). They were recorded from a stack
   running packages built from v4.0.x-develop of that day (c9a1df59ca).
+  `presentation.slides.leftover-page-token-keys`, under the
+  leftover-page-token-keys profile, was added on 2026-12-03, from packages
+  built from the change that stops reading pageTokenSecret (#26889), on
+  v4.0.x-develop 8fd253ad7b.
 
   On 2026-11-27 the presentation upload cases were added: the token
   requests (`presentation/presentation.upload-token.*`), checkPresentation

@@ -65,7 +65,7 @@ The packages generate `securitySalt` once, in this file, and never change a usab
 
 `securitySalt` must be set in this file: the packaged `bigbluebutton.properties` only holds the `CHANGE_ME_API_SECRET` placeholder, and `bbb-web` refuses to start with it. A configuration-management template that writes this file must include `securitySalt`.
 
-The key that signs presentation page tokens needs no setting: `bbb-web` makes a new one each time it starts. `pageTokenSecret`, which BigBlueButton 4.0.3 to 4.0.5 required in this file, is no longer read; `bbb-web` logs a warning while it is still set.
+The key that signs presentation page tokens needs no setting: `bbb-web` makes a new one each time it starts. `pageTokenSecret`, which BigBlueButton 4.0.3 to 4.0.5 required, is no longer read, and neither is `beans.presentationService.pageTokenSecret`: the `bbb-web` package removes both from this file when it is installed or upgraded, and `bbb-web` logs a warning if either is set again.
 
 For `bbb-apps-akka` and `bbb-fsesl-akka`, the settings file are formatted as shown below. For example, the file `bbb-apps-akka.conf` overrides the settings for `/usr/share/bbb-apps-akka/conf/application.conf`.
 

@@ -208,6 +208,7 @@ RETIRED_BBB_WEB_PROPERTIES=(
     enteredUsersTimeout               # Removed in BBB 4.0
     accessControlAllowOrigin          # Removed in BBB 4.0.1 (no effect since BBB 2.2; use grails.cors.* instead)
     pageTokenSecret                   # Removed in BBB 4.0.6 (bbb-web makes a new page-token key each time it starts)
+    beans.presentationService.pageTokenSecret  # Removed in BBB 4.0.6 (bbb-web makes a new page-token key each time it starts)
 )
 NGINX_IP=$(cat /etc/nginx/sites-available/bigbluebutton | grep -v '#' | sed -n '/server_name/{s/.*server_name[ ]*//;s/;//;p}' | cut -d' ' -f1 | head -n 1)
 

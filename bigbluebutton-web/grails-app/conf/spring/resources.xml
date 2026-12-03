@@ -100,7 +100,8 @@ with BigBlueButton; if not, see <http://www.gnu.org/licenses/>.
     </bean>
 
     <!-- The presentation page-token key: one per start, shared by the code that signs page
-         tokens (bbbWebApiGWApp) and the one that checks them (presentationService). -->
+         tokens (bbbWebApiGWApp) and the one that checks them (PresentationController, which
+         gets it by name). -->
     <bean id="pageTokenKey" class="org.bigbluebutton.web.PageTokenKey" factory-method="generate"/>
 
     <bean id="bbbWebApiGWApp" class="org.bigbluebutton.api2.BbbWebApiGWApp">
