@@ -27,8 +27,6 @@ export const parsePresentationMetadata = (metadata: string) => {
 const getPresentationDownloadData = (metadata: string) => {
   const presentationData = parsePresentationMetadata(metadata);
 
-  // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-  // @ts-ignore
   const APP_CONFIG = window.meetingClientSettings.public.app;
   const downloadUrl = Auth.authenticateURL(`${APP_CONFIG.bbbWebBase}/${presentationData.fileURI}`);
 

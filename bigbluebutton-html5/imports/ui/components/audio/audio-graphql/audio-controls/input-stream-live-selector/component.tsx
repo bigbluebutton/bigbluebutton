@@ -113,7 +113,6 @@ const InputStreamLiveSelector: React.FC<InputStreamLiveSelectorProps> = ({
   const [inputDevices, setInputDevices] = React.useState<InputDeviceInfo[]>([]);
   const [outputDevices, setOutputDevices] = React.useState<MediaDeviceInfo[]>([]);
   const { isMobile } = deviceInfo;
-  // @ts-ignore - temporary, while meteor exists in the project
   const { enableDynamicAudioDeviceSelection } = window.meetingClientSettings.public.app;
 
   const updateRemovedDevices = useCallback((
@@ -288,7 +287,6 @@ const InputStreamLiveSelectorContainer: React.FC<InputStreamLiveSelectorContaine
   const isHangingUp = useReactiveVar(AudioManager._isHangingUp.value) as boolean;
   // @ts-ignore - temporary while hybrid (meteor+GraphQl)
   const inputDeviceId = useReactiveVar(AudioManager._inputDeviceId.value) as string;
-  // @ts-ignore - temporary while hybrid (meteor+GraphQl)
   // @ts-ignore - temporary while hybrid (meteor+GraphQl)
   const outputDeviceId = useReactiveVar(AudioManager._outputDeviceId.value) as string;
   // @ts-ignore - temporary while hybrid (meteor+GraphQl)

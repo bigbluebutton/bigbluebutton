@@ -65,7 +65,6 @@ interface CaptureSettings {
 }
 
 const getCaptureSettings = (stream: MediaStream): CaptureSettings => {
-  // @ts-ignore
   const configVideo = window.meetingClientSettings.public.media?.livekit?.screenshare
     ?.constraints?.video;
   const configWidth = configVideo?.width?.max ?? DEFAULT_WIDTH;
@@ -504,7 +503,6 @@ export default class LiveKitScreenshareBridge {
 
   private unsubscribe(mainPublication: RemoteTrackPublication): void {
     if (this.role === RECV_ROLE) {
-      // @ts-ignore
       const withSelectiveSub = window.meetingClientSettings?.public?.media?.livekit?.selectiveSubscription?.enabled
         ?? true;
       const { track } = mainPublication;
@@ -695,7 +693,6 @@ export default class LiveKitScreenshareBridge {
   }
 
   async share(stream: MediaStream, onFailure: (error: Error) => void, contentType: string): Promise<void> {
-    // @ts-ignore
     const configScreenPubOpts = window.meetingClientSettings.public.media?.livekit?.screenshare?.publishOptions
       || {};
     const configPresets = window.meetingClientSettings.public.media?.livekit?.screenshare?.presets;
@@ -717,7 +714,6 @@ export default class LiveKitScreenshareBridge {
         })),
       },
     }, `LiveKit: resolved screen share presets (p=${presets.length}, l=${layers?.length})`);
-    // @ts-ignore
     const configAudioPubOpts = window.meetingClientSettings.public.media?.livekit?.audio?.publishOptions || {};
     const baseAudioOptions: TrackPublishOptions = {
       audioPreset: AudioPresets.music,
