@@ -35,6 +35,9 @@ export class ConnectionStatus extends MultiUsers {
   }
 
   async reportUserInConnectionIssues() {
+    const connectionStatusButton = this.modPage.page.locator(e.connectionStatusBtn);
+    const normalAccessibleName = await connectionStatusButton.getAttribute('aria-label');
+
     await openConnectionStatus(this.modPage);
     await this.modPage.waitAndClick(e.connectionStatusTab2);
     await this.modPage.hasElement(e.connectionStatusItemEmpty, 'should display no users with connection issues');
@@ -58,6 +61,8 @@ export class ConnectionStatus extends MultiUsers {
         1,
         'should display one user with connection issues',
       );
+      await expect(connectionStatusButton).not.toHaveAttribute('aria-label', normalAccessibleName || '');
+      await this.modPage.hasElement(e.connectionStatusLevel, 'should expose the connection level as text');
     } finally {
       await this.modPage.page.unroute('**/rtt-check**');
     }
