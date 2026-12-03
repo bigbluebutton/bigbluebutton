@@ -42,6 +42,7 @@ const HeaderElipsis = styled.h3`
   text-overflow: ellipsis;
 `;
 
+// @ts-expect-error - Button is a JS component, its props are not typed
 const ButtonElipsis = styled(Button)`
   min-width: 0;
   display: inline-block;

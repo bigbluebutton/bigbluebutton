@@ -167,6 +167,7 @@ const btnMutedBg = `var(--btn-muted-bg, ${colorMutedBackground})`;
 const btnMutedBgText = `var(--btn-muted-bg-text, ${btnMutedBg})`;
 
 const toolbarButtonColor = `var(--toolbar-button-color, ${btnDefaultColor})`;
+// eslint-disable-next-line max-len
 const toolbarButtonColorDisabled = `var(--toolbar-button-color-disabled, var(--toolbar-button-color, ${colorGrayLight}))`;
 const userThumbnailBorder = `var(--user-thumbnail-border, ${colorBorder})`;
 const loaderBg = `var(--loader-bg, ${colorGrayDark})`;
@@ -253,6 +254,7 @@ const colorInfoBoxQuizBg = 'var(--color-info-box-quiz-bg, #F0FDF4)';
 const colorInfoBoxQuizBorder = `var(--color-info-box-quiz-border, ${colorSuccess})`;
 
 const colorSelectedCorrectAnswerText = 'var(--color-selected-correct-answer-text, #A16207)';
+// eslint-disable-next-line max-len
 const colorSelectedCorrectAnswerTextBorder = `var(--color-selected-correct-answer-text-border, ${colorSelectedCorrectAnswerText})`;
 const colorSelectedCorrectAnswerBg = 'var(--color-selected-correct-answer-bg, #FEF9C3)';
 
