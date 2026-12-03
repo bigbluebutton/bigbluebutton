@@ -15,6 +15,7 @@ const propTypes = {
   }),
   isCritical: PropTypes.bool,
   captureGlobalLogs: PropTypes.bool,
+  onError: PropTypes.func,
 };
 
 const defaultProps = {
@@ -26,6 +27,7 @@ const defaultProps = {
   },
   isCritical: false,
   captureGlobalLogs: false,
+  onError: null,
 };
 
 class ErrorBoundary extends Component {
@@ -156,7 +158,7 @@ class ErrorBoundary extends Component {
   }
 
   componentDidCatch(error, errorInfo) {
-    const { isCritical } = this.props;
+    const { isCritical, onError } = this.props;
 
     if (isCritical) {
       window.dispatchEvent(new Event('StopAudioTracks'));
@@ -185,6 +187,7 @@ class ErrorBoundary extends Component {
     }
 
     this.setState({ error, errorInfo });
+    if (onError) onError(error, errorInfo);
   }
 
   componentWillUnmount() {
