@@ -21,7 +21,7 @@ const rotate = keyframes`
   100% { transform: rotate(360deg); }
 `;
 
-const ToastIcon = styled(Icon)`
+const ToastIcon = styled(Icon)<{ done?: boolean; error?: boolean; loading?: boolean }>`
   font-size: 117%;
   width: ${statusIconSize};
   height: ${statusIconSize};
