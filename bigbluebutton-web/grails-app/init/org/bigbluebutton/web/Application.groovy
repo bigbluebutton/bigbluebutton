@@ -5,6 +5,13 @@ import grails.boot.config.GrailsAutoConfiguration
 
 class Application extends GrailsAutoConfiguration {
     static void main(String[] args) {
-        GrailsApp.run(Application, args)
+        try {
+            GrailsApp.run(Application, args)
+        } catch (Throwable ignored) {
+            // Spring has logged why the start failed. Exit, so that the failure shows and systemd
+            // starts bbb-web again: threads that some services start are not daemon threads, and
+            // they would keep the JVM running with nothing listening.
+            System.exit(1)
+        }
     }
 }
