@@ -8,6 +8,7 @@ import react from '@vitejs/plugin-react';
 import autoprefixer from 'autoprefixer';
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { viteStaticCopy } from 'vite-plugin-static-copy';
+import { noiseSuppressionAudioWorkletVitePlugin } from "@workadventure/noise-suppression/vite";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -63,10 +64,11 @@ const INDEX_OWN = /index\.html|^\0vite\/|client[\\/](entry\.ts|stylesheets[\\/])
 export default defineConfig(({ command, mode }) => {
   const isBuild = command === 'build';
   const isProd = mode === 'production' || isBuild;
+  // Dev: nginx proxies /html5client/ without stripping. Prod: relative URLs.
+  const base = isBuild ? './' : '/html5client/';
 
   return {
-    // Dev: nginx proxies /html5client/ without stripping. Prod: relative URLs.
-    base: isBuild ? './' : '/html5client/',
+    base,
     publicDir: 'public',
     // Vite 8 / Rolldown "consistent CJS interop": because package.json has
     // "type":"module", default imports from babel-style CJS (__esModule +
@@ -79,6 +81,11 @@ export default defineConfig(({ command, mode }) => {
       inconsistentCjsInterop: true,
     },
     plugins: [
+      // Its middleware runs before Vite strips the base, so the URL must carry it.
+      // Any free path works: the plugin locates the processor file itself.
+      noiseSuppressionAudioWorkletVitePlugin({
+        moduleUrl: `${base}noise-suppression-audio-worklet-processor.js`,
+      }),
       react({
         jsxRuntime: 'classic',
         exclude: [/worker\.ts$/],
