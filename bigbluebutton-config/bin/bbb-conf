@@ -207,6 +207,8 @@ RETIRED_BBB_WEB_PROPERTIES=(
     clientLogoutTimerInMinutes        # Removed in BBB 4.0
     enteredUsersTimeout               # Removed in BBB 4.0
     accessControlAllowOrigin          # Removed in BBB 4.0.1 (no effect since BBB 2.2; use grails.cors.* instead)
+    pageTokenSecret                   # Removed in BBB 4.0.6 (bbb-web makes a new page-token key each time it starts)
+    beans.presentationService.pageTokenSecret  # Removed in BBB 4.0.6 (bbb-web makes a new page-token key each time it starts)
 )
 NGINX_IP=$(cat /etc/nginx/sites-available/bigbluebutton | grep -v '#' | sed -n '/server_name/{s/.*server_name[ ]*//;s/;//;p}' | cut -d' ' -f1 | head -n 1)
 
@@ -772,17 +774,15 @@ check_configuration() {
 
     BBB_SECRET="$(get_bbb_web_config_value securitySalt)"
 
-    # bbb-web refuses to start while a secret is still the placeholder of the packaged file
-    for secret_key in securitySalt pageTokenSecret; do
-        case "$(get_bbb_web_config_value "$secret_key")" in
-            CHANGE_ME_*)
-                echo "# Warning: $secret_key is the CHANGE_ME_* placeholder of the packaged bigbluebutton.properties,"
-                echo "#   so bbb-web refuses to start. Set it in $BBB_WEB_ETC_CONFIG"
-                echo "#   (bbb-conf --setsecret sets securitySalt)."
-                echo
-                ;;
-        esac
-    done
+    # bbb-web refuses to start while the API secret is still the placeholder of the packaged file
+    case "$BBB_SECRET" in
+        CHANGE_ME_*)
+            echo "# Warning: securitySalt is the CHANGE_ME_* placeholder of the packaged bigbluebutton.properties,"
+            echo "#   so bbb-web refuses to start. Set it in $BBB_WEB_ETC_CONFIG"
+            echo "#   (bbb-conf --setsecret sets securitySalt)."
+            echo
+            ;;
+    esac
 
 
     if [ -f /usr/lib/systemd/system/bbb-webhooks.service ]; then

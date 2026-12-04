@@ -27,11 +27,22 @@ COPY --chmod=755 images/unpack /usr/local/bin/unpack
 # JaCoCo's agent and command line, for measuring which of bbb-web's code the
 # suite reaches: make -C env up COVERAGE=1 starts bbb-web with the agent,
 # and make -C env coverage writes the report (see the README, "Coverage").
-# A new version needs its two sums here.
+# Every bbb-web image gets them, so every uncached build (each CI run)
+# fetches them: from Maven Central, retried for up to a minute after a 429,
+# a 5xx or a timeout, then from Google's mirror of it, since Central at
+# times refuses CI runners (a 429, once a 404). The sums decide what is
+# kept. A new version needs its two sums here.
 FROM base AS jacoco
 RUN mkdir -p /opt/jacoco && cd /opt/jacoco \
- && curl -fsSL -o jacocoagent.jar https://repo1.maven.org/maven2/org/jacoco/org.jacoco.agent/0.8.13/org.jacoco.agent-0.8.13-runtime.jar \
- && curl -fsSL -o jacococli.jar https://repo1.maven.org/maven2/org/jacoco/org.jacoco.cli/0.8.13/org.jacoco.cli-0.8.13-nodeps.jar \
+ && fetch() { \
+      for repo in https://repo1.maven.org/maven2 https://maven-central.storage-download.googleapis.com/maven2; do \
+        curl -fsSL --retry 3 --retry-max-time 60 -o "$1" "$repo/$2" && return 0; \
+        echo "fetch: $repo/$2 failed" >&2; \
+      done; \
+      return 1; \
+    } \
+ && fetch jacocoagent.jar org/jacoco/org.jacoco.agent/0.8.13/org.jacoco.agent-0.8.13-runtime.jar \
+ && fetch jacococli.jar org/jacoco/org.jacoco.cli/0.8.13/org.jacoco.cli-0.8.13-nodeps.jar \
  && printf '%s  %s\n' \
       47e700ccb0fdb9e27c5241353f8161938f4e53c3561dd35e063c5fe88dc3349b jacocoagent.jar \
       8f748683833d4dc4d72cea5d6b43f49344687b831e0582c97bcb9b984e3de0a3 jacococli.jar \
@@ -63,9 +74,8 @@ COPY --chmod=755 images/bbb-web/convert.sh /usr/share/bbb-libreoffice-conversion
 RUN missing=$(ldd /opt/libreoffice*/program/soffice.bin /opt/libreoffice*/program/libmergedlo.so | grep 'not found' || true) \
  && if [ -n "$missing" ]; then echo "LibreOffice is missing: $missing" >&2; exit 1; fi
 RUN --mount=type=bind,from=debs,target=/debs unpack 'bbb-web_*.deb' \
- # What after-install.sh does to the packaged properties, but the host, the
- # salt and the page-token secret, which the stack's
- # /etc/bigbluebutton/bbb-web.properties sets.
+ # What after-install.sh does to the packaged properties, but the host and
+ # the salt, which the stack's /etc/bigbluebutton/bbb-web.properties sets.
  && props=/usr/share/bbb-web/WEB-INF/classes/bigbluebutton.properties \
  && sed -i -e 's/placementsThreshold=8000/placementsThreshold=800/g' \
       -e 's/imageTagThreshold=8000/imageTagThreshold=800/g' \

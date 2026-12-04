@@ -1,4 +1,5 @@
 import getFromUserSettings from '/imports/ui/services/users-settings';
+import Session from '/imports/ui/services/storage/in-memory';
 import { ACTIONS } from '../layout/enums';
 import { debounce } from '/imports/utils/debounce';
 
@@ -17,6 +18,11 @@ const setPresentationIsOpen = debounce((layoutContextDispatch, value) => {
     value,
   });
 }, 50, { leading: true, trailing: false });
+
+const reopenPresentation = (layoutContextDispatch) => {
+  Session.setItem('presentationLastState', true);
+  setPresentationIsOpen(layoutContextDispatch, true);
+};
 
 const buildLayoutWhenPresentationAreaIsDisabled = (
   layoutContextDispatch,
@@ -42,4 +48,5 @@ export default {
   shouldShowWhiteboard,
   shouldShowOverlay,
   setPresentationIsOpen,
+  reopenPresentation,
 };
