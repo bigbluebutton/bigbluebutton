@@ -233,7 +233,7 @@ const WebcamComponent: React.FC<WebcamComponentProps> = ({
     document.body.style.overflow = 'auto';
     const dropAreaId = (e.target as HTMLDivElement).id;
 
-    if (Object.values(CAMERADOCK_POSITION).includes(dropAreaId) && draggedAtLeastOneTime) {
+    if ((Object.values(CAMERADOCK_POSITION) as string[]).includes(dropAreaId) && draggedAtLeastOneTime) {
       const layout = document.getElementById('layout');
       layout?.setAttribute('data-cam-position', dropAreaId);
 

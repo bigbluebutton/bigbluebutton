@@ -5,7 +5,7 @@ export const LAYOUT_TYPE = {
   PARTICIPANTS_AND_CHAT_ONLY: 'participantsAndChatOnly',
   PLUGINS_ONLY: 'pluginsOnly',
   MEDIA_ONLY: 'mediaOnly',
-};
+} as const;
 
 export const DEVICE_TYPE = {
   MOBILE: 'mobile',
@@ -13,12 +13,12 @@ export const DEVICE_TYPE = {
   TABLET_LANDSCAPE: 'tablet_landscape',
   TABLET: 'tablet',
   DESKTOP: 'desktop',
-};
+} as const;
 
 export const DEVICE_ORIENTATION = {
   PORTRAIT: 'portrait',
   LANDSCAPE: 'landscape',
-};
+} as const;
 
 export const SMALL_VIEWPORT_BREAKPOINT = 640;
 
@@ -30,7 +30,7 @@ export const CAMERADOCK_POSITION = {
   CONTENT_BOTTOM: 'contentBottom',
   CONTENT_LEFT: 'contentLeft',
   SIDEBAR_CONTENT_BOTTOM: 'sidebarContentBottom',
-};
+} as const;
 
 // list of layouts that are only available through join parameters
 export const HIDDEN_LAYOUTS = [
@@ -48,12 +48,12 @@ export const LAYOUT_ELEMENTS = {
   FOCUSED_CAMERA: 'focusedCamera',
   CAMERA_DOCK_SIZE: 'cameraDockSize',
   CAMERA_DOCK_POSITION: 'cameradockPosition',
-};
+} as const;
 
 export const SYNC = {
   PROPAGATE_ELEMENTS: 'propagateElements',
   REPLICATE_ELEMENTS: 'replicateElements',
-};
+} as const;
 
 export const ACTIONS = {
   SET_LAYOUT_LOADING: 'setLayoutLoading',
@@ -150,7 +150,7 @@ export const ACTIONS = {
   SET_CAPTIONS_OUTPUT: 'setCaptionsOutput',
 
   SET_PILE_CONTENT_FOR_PRESENTATION_AREA: 'setPileContentForPresentationArea',
-};
+} as const;
 
 export const PRESENTATION_AREA = {
   GENERIC_CONTENT: 'genericContent',
@@ -158,7 +158,7 @@ export const PRESENTATION_AREA = {
   EXTERNAL_VIDEO: 'externalVideo',
   SCREEN_SHARE: 'screenShare',
   WHITEBOARD_OPEN: 'whiteboardOpen',
-};
+} as const;
 
 export const PANELS = {
   PROFILE: 'profile',
@@ -176,4 +176,4 @@ export const PANELS = {
   WAITING_USERS: 'waiting-users',
   AUDIO_CAPTIONS: 'audio-captions',
   NONE: 'none',
-};
+} as const;
