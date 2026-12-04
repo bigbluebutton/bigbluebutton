@@ -39,7 +39,7 @@ import {
   selectParticipantsToSubscribe,
 } from '/imports/ui/components/livekit/selective-subscription/service';
 import createUseSubscription from '/imports/ui/core/hooks/createUseSubscription';
-import AudioManager from '/imports/ui/services/audio-manager';
+import audioManagerVar from '/imports/ui/services/audio-manager/reactive';
 import { useAutoplayState } from '/imports/ui/components/livekit/autoplay-modal/hooks';
 import useWhoIsUnmutedLiveKit from '/imports/ui/core/hooks/livekit/useWhoIsUnmutedLiveKit';
 import { useHasActiveNonPrimaryMembership } from '/imports/ui/components/livekit/memberships-manager/hooks';
@@ -676,9 +676,7 @@ export const useMediaSenders = (
 
 export const useMediaSubscriptions = (liveKitRoom: Room | undefined) => {
   const [autoplayState] = useAutoplayState(liveKitRoom);
-  /* eslint no-underscore-dangle: 0 */
-  // @ts-ignore
-  const willinglyDeafened = useReactiveVar(AudioManager._isDeafened.value) as boolean;
+  const willinglyDeafened = useReactiveVar(audioManagerVar('isDeafened'));
   // While the user is in a non-primary LK room (e.g., listening to a
   // breakout), the primary room must be effectively deafened. That may change in the
   // future (prlanzarin)

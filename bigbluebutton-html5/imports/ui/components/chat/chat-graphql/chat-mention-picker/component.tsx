@@ -262,7 +262,7 @@ const ChatMentionPicker: React.FC<ChatMentionPickerProps> = ({
                 color={user.color}
                 moderator={user.isModerator}
               >
-                {/* @ts-ignore */}
+                {/* @ts-expect-error - UserAvatar is JS, so its inferred children type is null */}
                 <AvatarContent user={user} />
               </Styled.MentionAvatar>
               <Styled.UserName aria-hidden="true">{user.name}</Styled.UserName>

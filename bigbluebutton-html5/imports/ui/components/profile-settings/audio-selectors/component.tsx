@@ -1,7 +1,7 @@
-/* eslint-disable no-underscore-dangle */
 import { useReactiveVar } from '@apollo/client';
 import React, { useCallback, useEffect } from 'react';
 import AudioManager from '/imports/ui/services/audio-manager';
+import audioManagerVar from '/imports/ui/services/audio-manager/reactive';
 import logger from '/imports/startup/client/logger';
 import { defineMessages, useIntl } from 'react-intl';
 import {
@@ -43,12 +43,9 @@ const AudioSelectors: React.FC<AudioSelectorsProps> = ({
   const [inputDevices, setInputDevices] = React.useState<InputDeviceInfo[]>([]);
   const [outputDevices, setOutputDevices] = React.useState<MediaDeviceInfo[]>([]);
   const { enableDynamicAudioDeviceSelection } = window.meetingClientSettings.public.app;
-  // @ts-ignore - temporary while hybrid (meteor+GraphQl)
-  const inputDeviceId = useReactiveVar(AudioManager._inputDeviceId.value) as string;
-  // @ts-ignore - temporary while hybrid (meteor+GraphQl)
-  const outputDeviceId = useReactiveVar(AudioManager._outputDeviceId.value) as string;
-  // @ts-ignore - temporary while hybrid (meteor+GraphQl)
-  const permissionStatus = useReactiveVar(AudioManager._permissionStatus.value) as string;
+  const inputDeviceId = useReactiveVar(audioManagerVar('inputDeviceId'));
+  const outputDeviceId = useReactiveVar(audioManagerVar('outputDeviceId'));
+  const permissionStatus = useReactiveVar(audioManagerVar('permissionStatus'));
   const updateInputDevices = (devices: InputDeviceInfo[] = []) => {
     AudioManager.inputDevices = devices;
   };

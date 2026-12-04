@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import AudioManager from '/imports/ui/services/audio-manager';
+import audioManagerVar from '/imports/ui/services/audio-manager/reactive';
 import { getSettingsSingletonInstance } from '/imports/ui/services/settings';
 import { useReactiveVar } from '@apollo/client';
 import logger from '/imports/startup/client/logger';
@@ -9,9 +10,7 @@ const MUTE_SOUND_PATH = '/resources/sounds/conf-muted.mp3';
 const UNMUTE_SOUND_PATH = '/resources/sounds/conf-unmuted.mp3';
 
 const useMuteSoundAlert = () => {
-  /* eslint no-underscore-dangle: 0 */
-  // @ts-ignore
-  const isMuted = useReactiveVar(AudioManager._isMuted.value) as boolean;
+  const isMuted = useReactiveVar(audioManagerVar('isMuted'));
 
   const prevMutedStateRef = useRef<boolean | undefined>(isMuted);
 

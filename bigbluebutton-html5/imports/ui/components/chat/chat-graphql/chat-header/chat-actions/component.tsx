@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/ban-ts-comment */
 import React, {
   useEffect, useMemo, useRef, useState,
 } from 'react';

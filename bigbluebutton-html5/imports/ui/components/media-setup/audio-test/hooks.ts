@@ -1,11 +1,11 @@
-/* eslint-disable no-underscore-dangle */
 import {
   useCallback, useEffect, useRef, useState,
 } from 'react';
 import { useReactiveVar } from '@apollo/client';
-// @ts-ignore - it has no types
+// @ts-expect-error - it has no types
 import hark from 'hark';
 import AudioManager from '/imports/ui/services/audio-manager';
+import audioManagerVar from '/imports/ui/services/audio-manager/reactive';
 import AudioService from '/imports/ui/components/audio/service';
 import LocalEchoService from '/imports/ui/components/audio/local-echo/service';
 import { destroyWasmProcessor } from '/imports/ui/components/audio/audio-processor/service';
@@ -35,8 +35,7 @@ export interface AudioDevices {
 export const useAudioDevices = (): AudioDevices => {
   const [inputDevices, setInputDevices] = useState<MediaDeviceInfo[]>([]);
   const [outputDevices, setOutputDevices] = useState<MediaDeviceInfo[]>([]);
-  // @ts-ignore - temporary while hybrid (meteor+GraphQl)
-  const permissionStatus = useReactiveVar(AudioManager._permissionStatus.value) as string;
+  const permissionStatus = useReactiveVar(audioManagerVar('permissionStatus'));
 
   const refreshDevices = useCallback(() => navigator.mediaDevices.enumerateDevices()
     .then((devices) => {

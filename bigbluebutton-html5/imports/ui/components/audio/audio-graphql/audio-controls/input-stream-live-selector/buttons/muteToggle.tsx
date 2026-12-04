@@ -53,7 +53,7 @@ export interface MuteToggleProps {
   noInputDevice?: boolean;
   openAudioSettings: (props?: { unmuteOnExit?: boolean }) => void;
   showMutedAlert: boolean;
-  inputStream: string;
+  inputStream: MediaStream | null;
   isModerator: boolean;
   isPresenter: boolean;
 }

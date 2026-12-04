@@ -141,7 +141,7 @@ const MobileAppModalGraphqlContainer: React.FC<MobileAppModalGraphqlContainerPro
   priority,
 }) => {
   /* eslint no-underscore-dangle: "off" */
-  // @ts-ignore Due to Meteor legacy reasons
+  // @ts-expect-error - Auth._sessionToken is typed as possibly undefined
   const sessionToken = useReactiveVar(Auth._sessionToken) as string;
   const { loading, data: currentMeeting } = useMeeting((m) => {
     return {

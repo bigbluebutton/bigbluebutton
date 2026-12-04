@@ -7,7 +7,7 @@ import React, {
 } from 'react';
 import ReactPlayer from 'react-player';
 import { defineMessages, useIntl } from 'react-intl';
-import audioManager from '/imports/ui/services/audio-manager';
+import audioManagerVar from '/imports/ui/services/audio-manager/reactive';
 import { useReactiveVar, useMutation } from '@apollo/client';
 import useCurrentUser from '/imports/ui/core/hooks/useCurrentUser';
 import { ExternalVideoVolumeCommandsEnum } from 'bigbluebutton-html-plugin-sdk/dist/cjs/ui-commands/external-video/volume/enums';
@@ -143,11 +143,11 @@ interface ExternalVideoPlayerProps {
   updatedAt: string;
 }
 
-// @ts-ignore - PeerTubePlayer is not typed
+// @ts-expect-error - PeerTubePlayer is not typed
 Styled.VideoPlayer.addCustomPlayer(PeerTube);
-// @ts-ignore - ArcPlayer is not typed
+// @ts-expect-error - ArcPlayer is not typed
 Styled.VideoPlayer.addCustomPlayer(ArcPlayer);
-// @ts-ignore - Panopto is not typed
+// @ts-expect-error - Panopto is not typed
 Styled.VideoPlayer.addCustomPlayer(Panopto);
 
 const truncateTime = (time: number) => (time < 1 ? 0 : time);
@@ -620,7 +620,7 @@ const ExternalVideoPlayer: React.FC<ExternalVideoPlayerProps> = ({
   const handleOnReady = (player: ReactPlayer) => {
     // displayName rather than constructor.name: production builds minify class names, so the
     // latter never matched there.
-    // @ts-ignore accessing lib private property
+    // @ts-expect-error - accessing lib private property
     const name = player?.player?.player?.constructor?.displayName;
     setPlayerName(name);
     if (name !== 'YouTube') return;
@@ -1039,9 +1039,7 @@ const ExternalVideoPlayer: React.FC<ExternalVideoPlayerProps> = ({
 };
 
 const ExternalVideoPlayerContainer: React.FC = () => {
-  /* eslint no-underscore-dangle: "off" */
-  // @ts-ignore - temporary while hybrid (meteor+GraphQl)
-  const isEchoTest = useReactiveVar(audioManager._isEchoTest.value) as boolean;
+  const isEchoTest = useReactiveVar(audioManagerVar('isEchoTest'));
   const { data: currentUser } = useCurrentUser((user) => ({
     presenter: user.presenter,
     bot: user.bot,

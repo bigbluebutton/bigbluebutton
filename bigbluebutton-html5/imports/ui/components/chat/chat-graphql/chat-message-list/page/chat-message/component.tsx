@@ -1151,7 +1151,7 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
                 moderator={messageContent.isModerator}
                 you={message.user?.userId === Auth.userID}
               >
-                {/* @ts-ignore */}
+                {/* @ts-expect-error - UserAvatar is JS, so its inferred children type is null */}
                 {typeof avatarDisplay === 'string' ? <span>{avatarDisplay}</span> : avatarDisplay}
               </ChatAvatar>
             )}

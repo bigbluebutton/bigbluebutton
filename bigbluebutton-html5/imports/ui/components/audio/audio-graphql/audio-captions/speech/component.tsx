@@ -3,9 +3,9 @@ import React, {
   useEffect,
   useRef,
 } from 'react';
-// @ts-ignore - it has no types
+// @ts-expect-error - it has no types
 import { diff } from '@mconf/bbb-diff';
-// @ts-ignore - it has no types
+// @ts-expect-error - it has no types
 import hark from 'hark';
 import { useReactiveVar, useMutation } from '@apollo/client';
 import { defineMessages, useIntl } from 'react-intl';
@@ -26,7 +26,7 @@ import {
   useFixedLocale,
 } from './service';
 import logger from '/imports/startup/client/logger';
-import AudioManager from '/imports/ui/services/audio-manager';
+import audioManagerVar from '/imports/ui/services/audio-manager/reactive';
 import MediaStreamUtils from '/imports/utils/media-stream-utils';
 import browserInfo from '/imports/utils/browserInfo';
 import useCurrentUser from '/imports/ui/core/hooks/useCurrentUser';
@@ -613,11 +613,8 @@ const AudioCaptionsSpeech: React.FC<AudioCaptionsSpeechProps> = ({
 };
 
 const AudioCaptionsSpeechContainer: React.FC = () => {
-  /* eslint no-underscore-dangle: 0 */
-  // @ts-ignore
-  const isMuted = useReactiveVar(AudioManager._isMuted.value) as boolean;
-  // @ts-ignore
-  const inputStream = useReactiveVar(AudioManager._inputStream) as MediaStream | null;
+  const isMuted = useReactiveVar(audioManagerVar('isMuted'));
+  const inputStream = useReactiveVar(audioManagerVar('inputStream'));
   const isConnected = useIsAudioConnected();
 
   const {
