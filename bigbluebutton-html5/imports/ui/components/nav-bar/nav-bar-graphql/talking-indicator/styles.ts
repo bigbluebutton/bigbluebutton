@@ -30,6 +30,12 @@ import { phoneLandscape } from '/imports/ui/stylesheets/styled-components/breakp
 import Button from '/imports/ui/components/common/button/component';
 import Icon from '/imports/ui/components/common/icon/component';
 
+// A pill whose user stopped talking or is muted is dimmed through its background only:
+// fading the whole pill took its white label below the 4.5:1 text contrast minimum.
+const pillColor = (color: string, dimmed?: boolean) => (dimmed
+  ? `color-mix(in srgb, ${color} 50%, ${colorBackground})`
+  : color);
+
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore - as button comes from JS, we can't provide its props
 const TalkingIndicatorButton = styled(Button)`
@@ -101,8 +107,6 @@ const TalkingIndicatorButton = styled(Button)`
 
   ${({ $spoke }) => $spoke
     && `
-    opacity: ${spokeOpacity};
-
     [dir="rtl"]  & {
       padding-right: ${talkerPaddingLg}
     }
@@ -121,44 +125,44 @@ const TalkingIndicatorButton = styled(Button)`
     pointer-events: none;
   `}
 
-  ${({ $talkingUserIsViewer }) => $talkingUserIsViewer && `
-    border: solid 2px ${colorUserViewer} !important;
-    background-color: ${colorUserViewer} !important;
+  ${({ $talkingUserIsViewer, $spoke, $muted }) => $talkingUserIsViewer && `
+    border: solid 2px ${pillColor(colorUserViewer, $spoke || $muted)} !important;
+    background-color: ${pillColor(colorUserViewer, $spoke || $muted)} !important;
     &:hover {
-      background-color: ${colorUserViewer} !important;
+      background-color: ${pillColor(colorUserViewer, $spoke || $muted)} !important;
       color: ${colorWhite} !important;
     }
     
     &:focus {
-      background-color: ${colorUserViewer} !important;
+      background-color: ${pillColor(colorUserViewer, $spoke || $muted)} !important;
       color: ${colorWhite} !important;
     }
   `}
   
-  ${({ $moderator }) => $moderator && `
-    border: solid 2px ${colorUserModerator} !important;
-    background-color: ${colorUserModerator} !important;
+  ${({ $moderator, $spoke, $muted }) => $moderator && `
+    border: solid 2px ${pillColor(colorUserModerator, $spoke || $muted)} !important;
+    background-color: ${pillColor(colorUserModerator, $spoke || $muted)} !important;
     &:hover {
-      background-color: ${colorUserModerator} !important;
+      background-color: ${pillColor(colorUserModerator, $spoke || $muted)} !important;
       color: ${colorWhite} !important;
     }
     
     &:focus {
-      background-color: ${colorUserModerator} !important;
+      background-color: ${pillColor(colorUserModerator, $spoke || $muted)} !important;
       color: ${colorWhite} !important;
     }
   `}
 
-  ${({ $you }) => $you && `
-    border: solid 2px ${colorUserYou} !important;
-    background-color: ${colorUserYou} !important;
+  ${({ $you, $spoke, $muted }) => $you && `
+    border: solid 2px ${pillColor(colorUserYou, $spoke || $muted)} !important;
+    background-color: ${pillColor(colorUserYou, $spoke || $muted)} !important;
     &:hover {
-      background-color: ${colorUserYou} !important;
+      background-color: ${pillColor(colorUserYou, $spoke || $muted)} !important;
       color: ${colorWhite} !important;
     }
     
     &:focus {
-      background-color: ${colorUserYou} !important;
+      background-color: ${pillColor(colorUserYou, $spoke || $muted)} !important;
       color: ${colorWhite} !important;
     }
   `}
@@ -176,7 +180,6 @@ const TalkingIndicatorWrapper = styled.div<{ muted?: boolean; talking?: boolean;
   border-radius: ${talkerBorderRadius} ${talkerBorderRadius};
   display: flex;
   margin: 0 ${borderRadius};
-  opacity: ${({ muted, talking }) => ((muted || !talking) && `${spokeOpacity};`) || '1;'};
   background: ${({ talking }) => (talking ? `${colorSuccess}` : `${colorBackground};`)};
 `;
 
