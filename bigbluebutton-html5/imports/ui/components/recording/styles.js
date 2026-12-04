@@ -7,13 +7,8 @@ const NotificationContent = styled.div`
   align-items: flex-start;
 `;
 
-// The same actions row as a modal footer: the buttons keep their own width at
-// the end of the row, and wrap only when the pair does not fit the toast.
-const NotificationActions = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.75rem;
+// The same actions row as a modal footer.
+const NotificationActions = styled(ModalStyles.FooterActions)`
   margin-top: 1.5rem;
   width: 100%;
 `;

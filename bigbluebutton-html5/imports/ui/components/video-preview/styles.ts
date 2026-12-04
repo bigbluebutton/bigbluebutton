@@ -28,6 +28,7 @@ import { ScrollboxVertical } from '/imports/ui/stylesheets/styled-components/scr
 import {
   Tab, Tabs, TabList,
 } from 'react-tabs';
+import ModalStyles from '/imports/ui/components/common/modal/styles';
 
 const Warning = styled.div`
   text-align: center;
@@ -172,23 +173,11 @@ const Footer = styled.div`
   flex-direction: column;
 `;
 
-// The same row as the other modal footers: the buttons keep their own width at
-// the end of the row and wrap when they do not fit, instead of stacking full
-// width on a phone. Stop sharing all webcams sits at the start of the row.
-const FooterContainer = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.75rem;
-`;
+// The same row as the other modal footers. Stop sharing all webcams sits at
+// the start of the row.
+const FooterContainer = ModalStyles.FooterActions;
 
-const Actions = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.75rem;
-`;
+const Actions = ModalStyles.FooterActions;
 
 const ExtraActions = styled.div`
   margin-inline-end: auto;
