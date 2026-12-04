@@ -43,6 +43,10 @@ test.describe.parallel('Polling', { tag: '@ci' }, () => {
       await polling.customInput();
     });
 
+    test('Custom answer named like the vote count label keeps its text', async () => {
+      await polling.customAnswerNamedLikeVoteCount();
+    });
+
     test('Allow multiple choices', async () => {
       await polling.allowMultipleChoices();
     });
@@ -107,6 +111,14 @@ test.describe.parallel('Polling', { tag: '@ci' }, () => {
 
     test('Parenthetical question preserved - typed response - issue 25320', { tag: '@nightly' }, async () => {
       await polling.parentheticalQuestionTypedResponse();
+    });
+
+    test('Footer text is not an answer option - issue 24230', async () => {
+      await polling.footerTextNotAnOption();
+    });
+
+    test('Answers laid out in a grid', { tag: '@nightly' }, async () => {
+      await polling.answersInGrid();
     });
 
     test('Hiding pools - Poll anywhere in the slide', async () => {

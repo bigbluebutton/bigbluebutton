@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Greenlight v3 deletes a recording on the server when the recording, its
+# room or its owner is deleted (bigbluebutton/greenlight@8650a22aee,
+# app/models/recording.rb:41, 76-78, app/services/big_blue_button_api.rb:84-86),
+# through bigbluebutton-api-ruby 2.0.0: SHA-1, recordID only. The recording
+# is conform-rec-mut-pub; serial, with it put back before and after.
+id: deleteRecordings.greenlight.delete
+title: Greenlight's deleteRecordings deletes the recording
+endpoint: deleteRecordings
+class: contract
+tags: [ci, serial]
+requires: [recordings-fs]
+defs:
+  rec: &rec 4d64ff980226cdc0de5d24362bf27a829e1a8ab2-1700025200000
+steps:
+  - restore: {recordings: [*rec]}
+  - call: deleteRecordings
+    sign: sha1
+    params: {recordID: *rec}
+    expect:
+      returncode: SUCCESS
+      xpath: {/response/deleted: "true"}
+  - call: getRecordings
+    sign: sha1
+    params: {recordID: *rec}
+    expect:
+      returncode: SUCCESS
+      messageKey: noRecordings
+teardown:
+  - restore: {recordings: [*rec]}

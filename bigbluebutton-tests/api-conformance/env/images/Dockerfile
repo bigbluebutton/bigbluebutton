@@ -7,7 +7,7 @@
 # The LibreOffice the bbb-libreoffice-docker package converts Office
 # documents with; make -C env passes the tag bbb-libreoffice/docker/Dockerfile
 # names.
-ARG LIBREOFFICE_IMAGE=bigbluebutton/bbb-libreoffice:25.8.4.2-20260129-151200
+ARG LIBREOFFICE_IMAGE=bigbluebutton/bbb-libreoffice:26.8.3.1-20261120-120000
 FROM ${LIBREOFFICE_IMAGE} AS libreoffice
 
 # Ubuntu 24.04, as packaged servers run, with the bigbluebutton user every
@@ -23,6 +23,31 @@ RUN apt-get update \
  && useradd -u "$BBB_UID" -g bigbluebutton -d /home/bigbluebutton -m -s /bin/false bigbluebutton
 # unpack PATTERN: unpack the one deb in /debs matching PATTERN into /.
 COPY --chmod=755 images/unpack /usr/local/bin/unpack
+
+# JaCoCo's agent and command line, for measuring which of bbb-web's code the
+# suite reaches: make -C env up COVERAGE=1 starts bbb-web with the agent,
+# and make -C env coverage writes the report (see the README, "Coverage").
+# Every bbb-web image gets them, so every uncached build (each CI run)
+# fetches them: from Maven Central, retried for up to a minute after a 429,
+# a 5xx or a timeout, then from Google's mirror of it, since Central at
+# times refuses CI runners (a 429, once a 404). The sums decide what is
+# kept. A new version needs its two sums here.
+FROM base AS jacoco
+RUN mkdir -p /opt/jacoco && cd /opt/jacoco \
+ && fetch() { \
+      for repo in https://repo1.maven.org/maven2 https://maven-central.storage-download.googleapis.com/maven2; do \
+        curl -fsSL --retry 3 --retry-max-time 60 -o "$1" "$repo/$2" && return 0; \
+        echo "fetch: $repo/$2 failed" >&2; \
+      done; \
+      return 1; \
+    } \
+ && fetch jacocoagent.jar org/jacoco/org.jacoco.agent/0.8.13/org.jacoco.agent-0.8.13-runtime.jar \
+ && fetch jacococli.jar org/jacoco/org.jacoco.cli/0.8.13/org.jacoco.cli-0.8.13-nodeps.jar \
+ && printf '%s  %s\n' \
+      47e700ccb0fdb9e27c5241353f8161938f4e53c3561dd35e063c5fe88dc3349b jacocoagent.jar \
+      8f748683833d4dc4d72cea5d6b43f49344687b831e0582c97bcb9b984e3de0a3 jacococli.jar \
+    | sha256sum -c - \
+ && chmod 644 jacocoagent.jar jacococli.jar
 
 # Creates the data directory tree as bbb-config, bbb-record-core and
 # bbb-web do at install, then exits.
@@ -50,7 +75,7 @@ RUN missing=$(ldd /opt/libreoffice*/program/soffice.bin /opt/libreoffice*/progra
  && if [ -n "$missing" ]; then echo "LibreOffice is missing: $missing" >&2; exit 1; fi
 RUN --mount=type=bind,from=debs,target=/debs unpack 'bbb-web_*.deb' \
  # What after-install.sh does to the packaged properties, but the host and
- # salt, which the stack's /etc/bigbluebutton/bbb-web.properties sets.
+ # the salt, which the stack's /etc/bigbluebutton/bbb-web.properties sets.
  && props=/usr/share/bbb-web/WEB-INF/classes/bigbluebutton.properties \
  && sed -i -e 's/placementsThreshold=8000/placementsThreshold=800/g' \
       -e 's/imageTagThreshold=8000/imageTagThreshold=800/g' \
@@ -71,6 +96,8 @@ COPY --chmod=755 images/bbb-web/run-in-systemd.sh /usr/share/bbb-web/run-in-syst
 # The stack's rendered configuration is mounted at /etc/bigbluebutton/conform;
 # a profile switch rewrites the file there.
 RUN ln -s conform/bbb-web.properties /etc/bigbluebutton/bbb-web.properties
+# Unused unless JAVA_TOOL_OPTIONS asks for the agent (COVERAGE=1).
+COPY --from=jacoco /opt/jacoco /opt/jacoco
 COPY --chmod=755 images/bbb-web/start /usr/local/bin/start-bbb-web
 CMD ["start-bbb-web"]
 HEALTHCHECK --interval=5s --timeout=5s --start-period=180s \
@@ -172,7 +199,7 @@ HEALTHCHECK --interval=2s --timeout=5s --start-period=30s \
 FROM base AS sink
 COPY --from=runner-build /bbb-conform /usr/local/bin/bbb-conform
 USER bigbluebutton
-CMD ["bbb-conform", "sink", "--listen", "0.0.0.0:8444", "--listen-http", "0.0.0.0:8445", "--fixtures", "/fixtures", \
+CMD ["bbb-conform", "sink", "--listen", "0.0.0.0:8444", "--listen-http", "0.0.0.0:8445", "--fixtures", "/fixtures", "--repo", "/repo", \
      "--cert", "/etc/bigbluebutton/conform/certs/server.crt", "--key", "/etc/bigbluebutton/conform/certs/server.key"]
 HEALTHCHECK --interval=2s --timeout=5s --start-period=30s \
   CMD curl -fsS --cacert /etc/bigbluebutton/conform/certs/ca.crt https://sink.test:8444/_info -o /dev/null \

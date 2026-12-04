@@ -1,0 +1,41 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Scalelite answers a front end's join by redirecting the browser to the
+# server's join, with the front end's params re-encoded in the order sent
+# and a SHA-256 checksum (blindsidenetworks/scalelite@86bc1df883,
+# app/controllers/bigbluebutton_api_controller.rb:316-343,
+# app/controllers/concerns/api_helper.rb:149-160). The front end here is
+# Greenlight v3: an empty password=, role=Moderator, its userID and the
+# createTime create gave. The browser is sent on to the client, and the
+# user enters the meeting as a moderator.
+id: join.scalelite.redirect
+title: Scalelite's join redirect lets the user in
+endpoint: join
+class: contract
+tags: [ci, presence]
+requires: [akka, presence]
+steps:
+  - call: create
+    sign: sha256
+    params: {guestPolicy: ALWAYS_ACCEPT, meetingID: "${uid}", muteOnStart: "true", name: Ann's Room, record: "true", moderatorPW: Q7mZ2kXp}
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {createTime: /response/createTime}
+  - call: join
+    sign: sha256
+    client: ann
+    params: {createTime: "${createTime}", fullName: Ann Example, meetingID: "${uid}", password: "", role: Moderator, userID: gl-6f1c2a8e-4b7d-4e3a-9c5f-1d2e3f4a5b6c}
+    expect:
+      status: 302
+      redirect: {path: /html5client/, query: {sessionToken: {exists: true}}}
+    capture: {token: location:query.sessionToken}
+  - presence: {action: join, as: ann, sessionToken: "${token}"}
+    expect:
+      jsonpath: {$.role: MODERATOR, $.extId: gl-6f1c2a8e-4b7d-4e3a-9c5f-1d2e3f4a5b6c, $.name: Ann Example, $.joined: "true"}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    sign: sha256
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

@@ -48,7 +48,7 @@ Rules the manifest lint enforces:
 - `file` exists, unless the tier is `runtime` or `private`.
 - Base64 uploads (`create`, `insertDocument`) must stay under 650 000 bytes per file. nginx caps the request body of `/bigbluebutton/api/*` at its 1 MB default, so bigger files use `create-url` or `insertDocument-url`.
 - `rejected:<ERROR_KEY>` uses the key akka-apps stores in `pres_presentation.uploadErrorMsgKey`: `FILE_TOO_LARGE`, `PAGE_COUNT_EXCEEDED`, `PAGE_COUNT_FAILED`, `CONVERSION_TIMEOUT`, `OFFICE_DOC_CONVERSION_FAILED`, `OFFICE_DOC_CONVERSION_INVALID`, `INVALID_MIME_TYPE`, `FILE_VIRUS`, `SCAN_FAILED`.
-- `dropped` means the upload left no presentation behind: no directory and no database row. That is how `create` reports most rejections today.
+- `dropped` means the upload left no presentation behind: no directory and no database row. That is how `create` reports a document it can't fetch, or one over the size limit.
 - `measure` records whatever happens and never fails. Use it for a new fixture until its first run shows the behaviour, then freeze the observed outcome.
 
 ## Checks
@@ -64,7 +64,7 @@ Rules the manifest lint enforces:
 | marker | the rendered slide shows the marker picture upright and unmirrored |
 | pixels | the rendered slide matches its golden PNG within the tolerance |
 | thumb | the thumbnail matches its golden PNG within the tolerance |
-| served | slide 1 is served to a joined session (cookie, sessionToken, pageToken) with the same bytes as on disk, and refused with a wrong pageToken; runs for every converted fixture that enables it |
+| served | slide 1 is served to a joined session (cookie, sessionToken) at the URL bbb-web issued for it, with the same bytes as on disk, and refused with a wrong pageToken; runs for every converted fixture that enables it. The URL is read from the status database: when the database cannot be read, the check fails and says so. Its host is the one in bbb-web's `serverURL`, even when `BBB_URL` names another |
 
 Known failures are listed in `../known-failures.yaml`, per fixture, profile, page and check.
 

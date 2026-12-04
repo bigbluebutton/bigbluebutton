@@ -6,6 +6,7 @@ import { test } from '../core/setup/fixtures';
 import { ChangeStyles } from './changeStyles';
 import { DrawShape } from './drawShape';
 import { EditedShapeRemoved } from './editedShapeRemoved';
+import { MenuArrowKeys } from './menuArrowKeys';
 import { MultiUserWhiteboard } from './multiUserWhiteboard';
 import { ShapeOptions } from './shapeOptions';
 import { ShapeTools } from './shapeTools';
@@ -197,6 +198,17 @@ test.describe.parallel('Whiteboard tools', { tag: '@ci' }, () => {
     await blank.noBlankOnSlideChange();
   });
 
+  test('Arrow keys move through the whiteboard menus without nudging shapes or changing slides', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    linkIssue(26773);
+    const menuArrowKeys = new MenuArrowKeys(browser, context);
+    await menuArrowKeys.initModPage(page, { testInfo });
+    await menuArrowKeys.arrowKeysInsideMenus();
+  });
+
   test('Slide change with a broken background asset degrades without hanging', async ({
     browser,
     context,
@@ -261,16 +273,16 @@ test.describe.parallel('Whiteboard tools', { tag: '@ci' }, () => {
     );
   });
 
-  test(
-    'Scrolling right after Fit to width keeps the zoom and the viewer in sync',
-    { tag: '@known-issue' },
-    async ({ browser, context, page }, testInfo) => {
-      linkIssue(26578);
-      const slidePosition = new SlidePosition(browser, context);
-      await slidePosition.initPages(page, testInfo);
-      await slidePosition.keepsFitToWidthAndViewerInSyncWhenScrollingRightAway();
-    },
-  );
+  test('Scrolling right after Fit to width keeps the zoom and the viewer in sync', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    linkIssue(26578);
+    const slidePosition = new SlidePosition(browser, context);
+    await slidePosition.initPages(page, testInfo);
+    await slidePosition.keepsFitToWidthAndViewerInSyncWhenScrollingRightAway();
+  });
 
   test(
     'Different per-slide zooms restore exact camera positions',
