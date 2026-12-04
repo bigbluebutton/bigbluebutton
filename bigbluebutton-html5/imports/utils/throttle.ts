@@ -1,5 +1,15 @@
-export function throttle(func, delay, options = {}) {
-  let timeoutId;
+interface ThrottleOptions {
+  leading?: boolean;
+  trailing?: boolean;
+}
+
+// eslint-disable-next-line import/prefer-default-export
+export function throttle<A extends unknown[]>(
+  func: (...args: A) => unknown,
+  delay: number,
+  options: ThrottleOptions = {},
+) {
+  let timeoutId: ReturnType<typeof setTimeout> | null | undefined;
   let lastExecTime = 0;
   let leadingExec = true;
 
@@ -7,9 +17,9 @@ export function throttle(func, delay, options = {}) {
 
   let cancelPendingExecution = false; // Flag to track cancellation
 
-  const throttledFunction = function () {
+  const throttledFunction = function throttledFunction(this: unknown, ...args: A) {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
     const context = this;
-    const args = arguments;
     const elapsed = Date.now() - lastExecTime;
 
     function execute() {
@@ -23,11 +33,11 @@ export function throttle(func, delay, options = {}) {
       execute();
       leadingExec = false;
       const nextExecDelay = elapsed < delay ? delay - elapsed : delay;
-      setTimeout(function () {
+      setTimeout(() => {
         leadingExec = true;
       }, nextExecDelay);
     } else if (!timeoutId && trailing) {
-      timeoutId = setTimeout(function () {
+      timeoutId = setTimeout(() => {
         execute();
         timeoutId = null;
       }, delay - elapsed);
@@ -35,9 +45,9 @@ export function throttle(func, delay, options = {}) {
   };
 
   // Add a cancel method to the throttled function
-  throttledFunction.cancel = function () {
+  throttledFunction.cancel = function cancel() {
     cancelPendingExecution = true;
-    clearTimeout(timeoutId);
+    clearTimeout(timeoutId ?? undefined);
     timeoutId = null;
   };
 
