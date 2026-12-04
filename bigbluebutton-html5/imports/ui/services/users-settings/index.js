@@ -15,13 +15,17 @@ const toBoolean = (value, defaultValue) => {
   return defaultValue;
 };
 
+const isTextList = (value) => (
+  Array.isArray(value) && value.every((item) => typeof item === 'string')
+);
+
 const toList = (value, defaultValue) => {
-  if (Array.isArray(value)) return value;
+  if (isTextList(value)) return value;
   if (typeof value === 'string') {
     // lists used to be documented with single quotes: ['draw', 'text']
     try {
       const parsed = JSON.parse(value.replace(/'/g, '"'));
-      if (Array.isArray(parsed)) return parsed;
+      if (isTextList(parsed)) return parsed;
     } catch {
       // not a list
     }
@@ -46,7 +50,7 @@ export const getBooleanFromUserSettings = (setting) => (
 );
 
 /**
- * A list user setting, or null when it was not sent or is not a list.
+ * A list user setting, or null when it was not sent or is not a list of text.
  * @param {string} setting
  * @returns {string[] | null}
  */
