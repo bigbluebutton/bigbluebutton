@@ -773,6 +773,10 @@ export class Polling extends MultiUsers {
       'should announce the selected option',
     ).toContainText('B selected');
     await expect(
+      this.userPage.page.locator(e.quizResponseNotice),
+      'should explain that the presenter can see the quiz answer',
+    ).toContainText('the presenter can see your answer');
+    await expect(
       util.liveResultRow(this.modPage, this.userPage.username).locator(e.userVoteLiveResult),
       'should not send an answer before Submit',
     ).toBeEmpty();

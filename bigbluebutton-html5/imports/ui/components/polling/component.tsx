@@ -21,6 +21,7 @@ import { useIsPollingEnabled } from '../../services/features';
 import logger from '/imports/startup/client/logger';
 import connectionStatus from '../../core/graphql/singletons/connectionStatus';
 import useMeeting from '../../core/hooks/useMeeting';
+import VisuallyHidden from '/imports/ui/components/common/visually-hidden/styles';
 
 const intlMessages = defineMessages({
   pollingTitleLabel: {
@@ -146,6 +147,13 @@ const PollingGraphql: React.FC<PollingGraphqlProps> = (props) => {
 
   const handleRadioChange = (answerId: number) => {
     setCheckedAnswers([answerId]);
+  };
+
+  const getSelectableOptionLabel = (option: PollingGraphqlProps['poll']['options'][number]) => {
+    const formattedMessageIndex = option.optionDesc.toLowerCase();
+    return pollAnswerIds[formattedMessageIndex]
+      ? intl.formatMessage(pollAnswerIds[formattedMessageIndex])
+      : option.optionDesc;
   };
 
   const handleMessageKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -289,7 +297,11 @@ const PollingGraphql: React.FC<PollingGraphqlProps> = (props) => {
             }
           </Styled.PollingTitle>
         )}
-        <Styled.MultipleChoiceHint id={hintId} data-test={singleResponse ? 'quizResponseHint' : 'multipleResponseHint'}>
+        <Styled.MultipleChoiceHint
+          id={hintId}
+          data-test={singleResponse ? 'quizResponseHint' : 'multipleResponseHint'}
+          $singleResponse={singleResponse}
+        >
           {intl.formatMessage(hintMessage)}
         </Styled.MultipleChoiceHint>
         <Styled.MultipleChoiceGrid
@@ -297,11 +309,7 @@ const PollingGraphql: React.FC<PollingGraphqlProps> = (props) => {
           aria-describedby={hintId}
         >
           {poll.options.map((option) => {
-            const formattedMessageIndex = option.optionDesc.toLowerCase();
-            let label = option.optionDesc;
-            if (pollAnswerIds[formattedMessageIndex]) {
-              label = intl.formatMessage(pollAnswerIds[formattedMessageIndex]);
-            }
+            const label = getSelectableOptionLabel(option);
             const checked = checkedAnswers.includes(option.optionId);
 
             return (
@@ -334,11 +342,11 @@ const PollingGraphql: React.FC<PollingGraphqlProps> = (props) => {
           })}
         </Styled.MultipleChoiceGrid>
         {singleResponse && (
-          <Styled.ScreenReaderOnly aria-live="polite" data-test="quizSelectionAnnouncement">
+          <VisuallyHidden.VisuallyHidden aria-live="polite" data-test="quizSelectionAnnouncement">
             {selectedOption && intl.formatMessage(intlMessages.singleResponseSelectedAnnouncement, {
-              option: selectedOption.optionDesc,
+              option: getSelectableOptionLabel(selectedOption),
             })}
-          </Styled.ScreenReaderOnly>
+          </VisuallyHidden.VisuallyHidden>
         )}
         <div>
           <Styled.SubmitVoteButton
@@ -351,12 +359,21 @@ const PollingGraphql: React.FC<PollingGraphqlProps> = (props) => {
             data-test={singleResponse ? 'submitQuizAnswer' : 'submitAnswersMultiple'}
           />
         </div>
+        {singleResponse && (
+          <Styled.PollingSecret data-test="quizResponseNotice">
+            {intl.formatMessage(
+              poll.secret
+                ? intlMessages.responseIsSecret
+                : (poll.quiz && intlMessages.quizResponseNotSecret) || intlMessages.responseNotSecret,
+            )}
+          </Styled.PollingSecret>
+        )}
       </div>
     );
   };
 
   const answerConfirmationStep = window.meetingClientSettings.public.poll.quiz?.answerConfirmationStep ?? true;
-  const showQuizConfirmation = poll.quiz && answerConfirmationStep;
+  const showQuizConfirmation = poll.quiz && !poll.multipleResponses && answerConfirmationStep;
 
   return ReactDOM.createPortal(
     <Styled.Overlay>

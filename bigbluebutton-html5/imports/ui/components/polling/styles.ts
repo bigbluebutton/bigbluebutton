@@ -171,12 +171,16 @@ const MultipleChoiceIndicator = styled.span<{ $single?: boolean }>`
 // A one-line reminder that more than one answer may be picked. The container centres its
 // text and sets font-weight 600 for the question; this is help text, so it opts out of
 // both to read as a caption rather than a second heading.
-const MultipleChoiceHint = styled.div`
+const MultipleChoiceHint = styled.div<{ $singleResponse: boolean }>`
   margin-bottom: ${lgPadding};
   text-align: start;
   font-size: ${fontSizeSmall};
   font-weight: ${textFontWeight};
   color: ${colorText};
+  ${({ $singleResponse }) => $singleResponse && css`
+    width: ${pollWidth};
+    min-height: 2.4em;
+  `}
 `;
 
 // Multiple-response options are laid out two per row - a b / c d - and styled as toggle
@@ -192,7 +196,7 @@ const MultipleChoiceGrid = styled.div`
 
 const MultipleChoiceLabel = styled.label<{ $checked: boolean }>`
   ${pollOptionBox}
-  justify-content: start;
+  justify-content: flex-start;
   gap: ${lgPadding};
   text-align: start;
 
@@ -210,18 +214,6 @@ const MultipleChoiceLabel = styled.label<{ $checked: boolean }>`
       }
     }
   `}
-`;
-
-const ScreenReaderOnly = styled.span`
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
 `;
 
 const MultipleChoiceOption = styled.div`
@@ -360,7 +352,6 @@ export default {
   MultipleChoiceOption,
   MultipleChoiceInput,
   MultipleChoiceLabel,
-  ScreenReaderOnly,
   Overlay,
   QHeader,
   QTitle,

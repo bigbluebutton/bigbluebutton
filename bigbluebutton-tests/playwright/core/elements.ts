@@ -499,6 +499,7 @@ export const elements = {
   quizAnswerOption: 'input[data-test="quizAnswerOption"]',
   quizResponseHint: '[data-test="quizResponseHint"]',
   quizSelectionAnnouncement: '[data-test="quizSelectionAnnouncement"]',
+  quizResponseNotice: '[data-test="quizResponseNotice"]',
   submitQuizAnswer: 'button[data-test="submitQuizAnswer"]',
   receivedAnswer: 'td[data-test="receivedAnswer"]',
   quickPoll: 'button[data-test="quickPollBtn"]',
