@@ -27,6 +27,17 @@ export async function openPublicChat(testPage: Page) {
   await testPage.hasElement(e.chatOptions, 'should display the chat options menu button');
 }
 
+// clears the public chat through Chat options, confirming the dialog when
+// public.chat.clearPublicChatConfirmationStep does not turn it off
+export async function clearPublicChat(testPage: Page) {
+  const { clearPublicChatConfirmationStep } = testPage.settings || {};
+  await testPage.waitAndClick(e.chatOptions);
+  await testPage.waitAndClick(e.chatClear);
+  if (clearPublicChatConfirmationStep !== false) {
+    await testPage.waitAndClick(e.confirmClearPublicChat);
+  }
+}
+
 export async function openPrivateChat(testPage: Page) {
   const { chatEnabled } = testPage.settings || {};
   await testPage.waitAndClick(e.usersListSidebarButton);

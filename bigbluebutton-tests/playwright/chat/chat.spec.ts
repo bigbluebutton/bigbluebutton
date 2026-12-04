@@ -30,6 +30,20 @@ test.describe.parallel('Chat', { tag: '@ci' }, () => {
     await chat.clearChat();
   });
 
+  test('Cancel clearing the public chat keeps the messages', async ({ browser, context, page }, testInfo) => {
+    linkIssue(26949);
+    const chat = new Chat(browser, context);
+    await chat.initPages(page, testInfo);
+    await chat.clearChatCancel();
+  });
+
+  test('Clear chat confirmation returns focus to chat options', async ({ browser, context, page }, testInfo) => {
+    linkIssue(26949);
+    const chat = new Chat(browser, context);
+    await chat.initModPage(page, { testInfo });
+    await chat.clearChatKeyboardFocus();
+  });
+
   test('Copy chat', async ({ browser, context, page, browserName }, testInfo) => {
     test.skip(browserName === 'firefox', 'Firefox does not support clipboard-write and clipboard-read');
     const chat = new Chat(browser, context);
