@@ -287,6 +287,7 @@ const GuestWait: React.FC<GuestWaitProps> = (props) => {
                   label={intl.formatMessage(intlMessages.stayOnPage)}
                   ariaDescribedBy={COUNTDOWN_ID}
                   variant="secondary"
+                  className="bbb-action-button bbb-action-button--secondary"
                   labelOverflow="wrap"
                   onClick={countdown.stop}
                 />
@@ -297,6 +298,7 @@ const GuestWait: React.FC<GuestWaitProps> = (props) => {
               dataTest="guestDeniedLeave"
               label={intl.formatMessage(intlMessages.leave)}
               variant="primary"
+              className="bbb-action-button bbb-action-button--primary"
               labelOverflow="wrap"
               onClick={leave}
             />

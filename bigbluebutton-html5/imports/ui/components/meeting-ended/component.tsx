@@ -418,6 +418,7 @@ const MeetingEnded: React.FC<MeetingEndedProps> = ({
                 label={intl.formatMessage(intlMessage.stayOnPage)}
                 ariaDescribedBy={COUNTDOWN_ID}
                 variant="secondary"
+                className="bbb-action-button bbb-action-button--secondary"
                 labelOverflow="wrap"
                 onClick={countdown.stop}
               />
