@@ -60,11 +60,7 @@ docker compose up -d --force-recreate
 
 Every service restarts, as in a package upgrade. When a schema changed, its database is recreated, so meetings that are running end.
 
-A newer `docker-compose.yml` can need a new value in `.env`; compose then stops and names the variable. `BBB_PAGE_TOKEN_SECRET` (bbb-web's `pageTokenSecret`, separate from `BBB_SHARED_SECRET`) is such a value for installs from before it was added. Add it with
-
-```bash
-echo "BBB_PAGE_TOKEN_SECRET=$(openssl rand -hex 32)" >> .env
-```
+A newer `docker-compose.yml` can need a new value in `.env`; compose then stops and names the variable. A value it no longer uses can stay in `.env`: `BBB_PAGE_TOKEN_SECRET`, bbb-web's `pageTokenSecret`, is no longer passed on, since bbb-web makes a new page-token key each time it starts. It can be removed.
 
 ## Run another version of one component
 
