@@ -646,7 +646,7 @@ export const elements = {
   // User
   moderatorAvatar: 'div[data-test="moderatorAvatar"]',
   viewerAvatar: 'div[data-test="viewerAvatar"]',
-  userListItem: 'div[data-test="userListItem"]',
+  userListItem: '[data-test="userListItem"]',
   usersListSidebarButton: 'div[data-test="usersListSidebarButton"]',
   audioCaptionsSidebarButton: 'div[data-test="audioCaptionsSidebarButton"]',
   audioCaptionsPanel: '[data-test="audioCaptionsTitle"]',
@@ -656,7 +656,7 @@ export const elements = {
   stopClosedCaptions: 'button[data-test="stopClosedCaptions"]',
   liveCaptions: 'section[data-test="liveCaptions"]',
   toggleSidebarNavigation: 'button[data-test="toggleSidebarNavigation"], button[data-test="hasUnreadMessages"]',
-  currentUser: 'div[data-test="userListItemCurrent"]',
+  currentUser: '[data-test="userListItemCurrent"]',
   raisedHandsListItem: 'div[data-test="raisedHandsListItem"]',
   raisedHandRank: 'div[data-test="raisedHandRank"]',
   // the avatar shows a clock while the user is away (an icon when reactions are disabled)
