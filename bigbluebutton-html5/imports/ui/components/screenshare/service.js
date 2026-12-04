@@ -212,6 +212,7 @@ export const useScreenshareStreamId = () => {
   return data?.[0]?.stream;
 };
 
+// Ignore end and error callbacks from captures the presenter has already replaced.
 let presenterCaptureStream = null;
 
 export const screenshareHasEnded = ({ isReplacingStream = false } = {}) => {
@@ -223,6 +224,7 @@ export const screenshareHasEnded = ({ isReplacingStream = false } = {}) => {
     setCameraAsContentDeviceId('');
   }
 
+  // The replacement waits for LiveKit to finish unpublishing the previous tracks.
   const bridgeStopResult = screenShareBridge.stop({ isReplacingStream });
 
   if (window.bbbMobileApp && window.bbbMobileApp.onScreenshareStopRequest) {
@@ -334,6 +336,7 @@ export const shareScreen = async (
   onFail,
   options = {},
 ) => {
+  // Remember the existing share so cancelling the capture picker keeps it running.
   const isReplacingStream = isCameraAsContentBroadcasting || isSharing();
   let stream;
 

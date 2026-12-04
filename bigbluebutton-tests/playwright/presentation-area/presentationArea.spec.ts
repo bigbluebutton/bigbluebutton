@@ -306,6 +306,7 @@ test.describe.parallel('Presentation area content', { tag: ['@ci', '@media'] }, 
     await presentationArea.cameraPickerCancelKeepsScreenshare();
   });
 
+  // With screen audio enabled, the viewer should hear it only while the screen is shared.
   for (const withScreenAudio of [true, false]) {
     test(`A viewer sees the screenshare switch to camera as content and back ${withScreenAudio ? 'with' : 'without'} screen audio`, async ({
       browser,

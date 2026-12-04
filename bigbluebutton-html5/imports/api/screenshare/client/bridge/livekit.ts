@@ -174,8 +174,10 @@ export default class LiveKitScreenshareBridge {
 
   private outputDeviceId?: string;
 
+  // LiveKit publication ID of the video the viewer requested.
   private streamId?: string;
 
+  // share() and view() advance this counter so an old stop() can detect a newer stream.
   private screenshareGeneration: number = 0;
 
   private isResyncing: boolean = false;
@@ -517,6 +519,7 @@ export default class LiveKitScreenshareBridge {
       if (withSelectiveSub) {
         const audioPublications = Array.from(this.audioPublications.values()) as RemoteTrackPublication[];
 
+        // The replacement's audio publication may already be in this list when the old video stops.
         if (!isReplacingStream) {
           audioPublications.forEach((publication) => {
             if (LiveKitScreenshareBridge.isScreenSharePublication(publication)) {
@@ -805,6 +808,7 @@ export default class LiveKitScreenshareBridge {
 
   async stop({ isReplacingStream = false } = {}): Promise<void> {
     const mediaElement = document.getElementById(SCREENSHARE_VIDEO_TAG) as HTMLMediaElement;
+    // A new share can start while LiveKit is still unpublishing these tracks.
     const generationAtStop = this.screenshareGeneration;
     const localStreamToStop = this.gdmStream;
     const roleAtStop = this.role;
@@ -840,6 +844,7 @@ export default class LiveKitScreenshareBridge {
       if (publication) this.unsubscribe(publication, isReplacingStream);
     }
 
+    // A later share or view may already be using this video element.
     const isCurrentGeneration = this.screenshareGeneration === generationAtStop;
 
     if (isCurrentGeneration && mediaElement && typeof mediaElement.pause === 'function') {

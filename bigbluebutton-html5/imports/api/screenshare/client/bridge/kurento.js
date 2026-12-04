@@ -483,10 +483,7 @@ export default class KurentoScreenshareBridge {
   _stop({ isReplacingStream = false } = {}) {
     if (this.broker) {
       this.broker.stop();
-      // Checks if this session is a sharer and if it's not reconnecting
-      // If that's the case, clear the local sharing state in screen sharing UI
-      // component tracker to be extra sure we won't have any client-side state
-      // inconsistency - prlanzarin
+      // Keep the presenter marked as sharing while the broker reconnects or switches streams.
       if (this.broker && this.broker.role === SEND_ROLE
         && !this.reconnecting && !isReplacingStream) {
         setIsSharing(false);

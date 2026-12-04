@@ -45,8 +45,9 @@ trait ScreenshareRtmpBroadcastStartedVoiceConfEvtMsgHdlr {
       val meetingId = liveMeeting.props.meetingProp.intId
       log.error("Screen sharing is disabled for this meeting, meetingID = {}", meetingId)
     } else {
-      // The presenter can publish the replacement before the old video's stop arrives.
       val screenshareModel = liveMeeting.screenshareModel
+      // The same presenter can switch sources before the old stop arrives.
+      // Checking start times keeps an older event from replacing the active broadcast.
       val canReplaceActiveBroadcast = ScreenshareModel.isBroadcastingRTMP(screenshareModel) &&
         ScreenshareModel.getUserId(screenshareModel) == msg.body.userId && isPresenter(msg.body.userId, liveMeeting.users2x) &&
         ScreenshareModel.getContentType(screenshareModel) != msg.body.contentType &&

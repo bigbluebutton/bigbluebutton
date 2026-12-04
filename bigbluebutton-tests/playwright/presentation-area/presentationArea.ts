@@ -446,6 +446,7 @@ export class PresentationArea extends MultiUsers {
     await this.assertShown('screenshare');
   }
 
+  // Check the presenter's local preview against the media decoded in the viewer's browser.
   async viewerFollowsScreenshareToCameraAndBack(withScreenAudio: boolean) {
     const presenterPreview = this.modPage.page.locator(e.screenShareVideo);
     const viewerVideo = this.userPage.page.locator(e.screenShareVideo);
@@ -453,6 +454,7 @@ export class PresentationArea extends MultiUsers {
     for (const contentType of ['screenshare', 'cameraAsContent', 'screenshare'] as const) {
       await this.start(contentType);
       const isCameraAsContent = contentType === 'cameraAsContent';
+      // Check audio at its source and use the local camera dimensions as the viewer's reference.
       const presenterCapture = await presenterPreview.evaluate((video: HTMLVideoElement) => {
         const captureStream = video.srcObject as MediaStream;
         const { width, height } = captureStream.getVideoTracks()[0].getSettings();
@@ -461,6 +463,7 @@ export class PresentationArea extends MultiUsers {
       if (!isCameraAsContent)
         expect(presenterCapture.hasAudioTrack, 'presenter captured the requested screen audio').toBe(withScreenAudio);
       await this.assertOnTop(contentType, this.userPage, 'the viewer');
+      // Chromium's fake camera is 4:3. Its display can reach the viewer at 16:9 or 16:10.
       const viewerVideoAspectRatio = expect.poll(
         () => viewerVideo.evaluate((video: HTMLVideoElement) => video.videoWidth / video.videoHeight),
         {
@@ -468,7 +471,6 @@ export class PresentationArea extends MultiUsers {
           timeout: ELEMENT_WAIT_EXTRA_LONG_TIME,
         },
       );
-      // Chromium has a 4:3 camera. Its fake display may be encoded at 16:9 or 16:10.
       if (isCameraAsContent) await viewerVideoAspectRatio.toBeCloseTo(presenterCapture.aspectRatio, 1);
       else await viewerVideoAspectRatio.toBeGreaterThan(1.5);
       await expectVideoReceived(this.userPage.page, e.screenShareVideo, `viewer plays the ${contentType}`);

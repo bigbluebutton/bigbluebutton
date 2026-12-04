@@ -120,6 +120,7 @@ class ScreenshareComponent extends React.Component {
       icon,
     } = this.props;
 
+    // Remember the last handled ID across updates where the server briefly clears the stream ID.
     this.lastHandledStreamId = streamId;
     screenshareHasStarted(streamId, hasAudio, isPresenter, { outputDeviceId });
     // Autoplay failure handling
@@ -152,12 +153,7 @@ class ScreenshareComponent extends React.Component {
       this.setState({ switched: startPreviewSizeBig });
     }
 
-    // A replacement share (e.g. screen -> camera as content) can stop the old
-    // stream and start the new one without unmounting this component, so
-    // viewers must switch to the new stream themselves and the presenter's
-    // local preview must be attached again.
-    // The stream id can go through undefined between the two shares, so compare
-    // with the last stream this component handled, not with the previous props.
+    // The player can stay mounted during a switch. Update its local preview or remote subscription.
     if (streamId && streamId !== this.lastHandledStreamId) {
       if (isPresenter) {
         attachLocalPreviewStream(getMediaElement());

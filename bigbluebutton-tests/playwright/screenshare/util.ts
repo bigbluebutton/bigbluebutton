@@ -11,6 +11,7 @@ export async function installScreenshareAudioTone(page: PlaywrightPage) {
     const { mediaDevices } = navigator;
     if (!mediaDevices?.getDisplayMedia) return;
     const getDisplayMedia = mediaDevices.getDisplayMedia.bind(mediaDevices);
+    // Each screen share gets a clone so stopping it keeps the tone available for the next capture.
     let toneTrack: MediaStreamTrack;
     mediaDevices.getDisplayMedia = async (displayMediaOptions) => {
       const displayStream = await getDisplayMedia(displayMediaOptions);
