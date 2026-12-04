@@ -61,6 +61,12 @@ securitySalt=UsanRxRk938d02cTWfAqSM9Cvin7bnzsREfqFfzpf2U
 
 This override will ensure that `bbb-web` uses the above values regardless of changes the packaging scripts make to the upgrade.
 
+The packages generate `securitySalt` once, in this file, and never change a usable value that is already set here (one that is not empty and not the `CHANGE_ME` placeholder; a `${...}` reference to an environment variable, such as `${BBB_API_SECRET}` set in `/etc/bigbluebutton/bbb-web.env`, is kept). On an upgrade from a version that kept it only in `bigbluebutton.properties`, the value in use is copied here.
+
+`securitySalt` must be set in this file: the packaged `bigbluebutton.properties` only holds the `CHANGE_ME_API_SECRET` placeholder, and `bbb-web` refuses to start with it. A configuration-management template that writes this file must include `securitySalt`.
+
+The key that signs presentation page tokens needs no setting: `bbb-web` makes a new one each time it starts. `pageTokenSecret`, which BigBlueButton 4.0.3 to 4.0.5 required, is no longer read, and neither is `beans.presentationService.pageTokenSecret`: the `bbb-web` package removes both from this file when it is installed or upgraded, and `bbb-web` logs a warning if either is set again.
+
 For `bbb-apps-akka` and `bbb-fsesl-akka`, the settings file are formatted as shown below. For example, the file `bbb-apps-akka.conf` overrides the settings for `/usr/share/bbb-apps-akka/conf/application.conf`.
 
 ```

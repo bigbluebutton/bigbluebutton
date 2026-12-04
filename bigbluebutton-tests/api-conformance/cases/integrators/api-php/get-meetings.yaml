@@ -1,0 +1,55 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# bigbluebutton-api-php's getMeetings has no params, so its URL is
+# getMeetings?&checksum=, with the checksum over the call name and the
+# secret (bigbluebutton/bigbluebutton-api-php@7152515e23,
+# src/BigBlueButton.php:415-420, src/Util/UrlBuilder.php:166-179, 227-230).
+# For each meeting it reads (src/Core/Meeting.php) meetingID,
+# internalMeetingID, meetingName, createTime, createDate, voiceBridge,
+# dialNumber, attendeePW, moderatorPW, running, duration, hasUserJoined,
+# recording, hasBeenForciblyEnded, startTime, endTime, the counts, maxUsers,
+# isBreakout, attendees and metadata.
+id: getMeetings.api-php.default
+title: bigbluebutton-api-php's getMeetings lists the meeting with the fields it reads
+endpoint: getMeetings
+class: contract
+tags: [ci]
+requires: [akka]
+steps:
+  - call: create
+    sign: sha256
+    params: {meetingID: "${uid}", name: Molecular Chemistry, attendeePW: aPass, moderatorPW: mPass}
+    golden: off
+    expect: {returncode: SUCCESS}
+  # Other cases' meetings may be listed too, so this step isn't recorded.
+  - call: getMeetings
+    sign: none
+    raw_query: '&checksum=${checksum("sha256","getMeetings","")}'
+    golden: off
+    expect:
+      returncode: SUCCESS
+      xpath:
+        "/response/meetings/meeting[meetingID='${uid}']/meetingName": Molecular Chemistry
+        "/response/meetings/meeting[meetingID='${uid}']/internalMeetingID": {exists: true}
+        "/response/meetings/meeting[meetingID='${uid}']/createTime": {type: int}
+        "/response/meetings/meeting[meetingID='${uid}']/createDate": {exists: true}
+        "/response/meetings/meeting[meetingID='${uid}']/voiceBridge": {type: int}
+        "/response/meetings/meeting[meetingID='${uid}']/dialNumber": {exists: true}
+        "/response/meetings/meeting[meetingID='${uid}']/attendeePW": aPass
+        "/response/meetings/meeting[meetingID='${uid}']/moderatorPW": mPass
+        "/response/meetings/meeting[meetingID='${uid}']/running": "false"
+        "/response/meetings/meeting[meetingID='${uid}']/duration": {exists: true}
+        "/response/meetings/meeting[meetingID='${uid}']/hasUserJoined": "false"
+        "/response/meetings/meeting[meetingID='${uid}']/recording": "false"
+        "/response/meetings/meeting[meetingID='${uid}']/hasBeenForciblyEnded": "false"
+        "/response/meetings/meeting[meetingID='${uid}']/participantCount": "0"
+        "/response/meetings/meeting[meetingID='${uid}']/moderatorCount": "0"
+        "/response/meetings/meeting[meetingID='${uid}']/maxUsers": {type: int}
+        "/response/meetings/meeting[meetingID='${uid}']/isBreakout": "false"
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    sign: sha256
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

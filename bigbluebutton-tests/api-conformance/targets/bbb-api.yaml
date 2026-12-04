@@ -8,5 +8,7 @@ apiPrefix: /meeting-api/
 # presence users join through bbb-api's join and the same GraphQL server as
 # bbb-web's; bbb-api doesn't serve join yet (expectations/bbb-api.yaml).
 capabilities: [akka, presence]
-# No routes yet: bbb-api serves only API calls, so route cases are skipped
-# as not-routed.
+# bbb-api serves only API calls, so the other route cases are skipped as
+# not-routed. api-root is the API prefix itself, with its trailing slash.
+routes:
+  api-root: {path: "/meeting-api/"}

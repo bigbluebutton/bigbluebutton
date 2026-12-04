@@ -48,6 +48,9 @@ class PresentationService {
 	def presentationBaseUrl
 	def preUploadedPresentationOverrideDefault
 	def scanUploadedPresentationFiles
+	// Not read: PresentationController checks page tokens with the pageTokenKey bean. It stays
+	// as the target of a leftover beans.presentationService.pageTokenSecret line, which Grails
+	// applies to this bean.
 	def pageTokenSecret
 	def numDownloadThreads
 

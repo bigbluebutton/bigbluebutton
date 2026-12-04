@@ -51,7 +51,8 @@ go run ./cmd/bbb-conform run --target my-server.yaml --cases ../cases \
 Each case ends as one of:
 - **PASS**;
 - **FAIL**: the server's behaviour didn't match, which includes a response
-  that doesn't parse and a capture that finds nothing;
+  that doesn't parse, one whose body the connection cut short, and a
+  capture that finds nothing;
 - **ERROR**: the runner couldn't do what the case asked, e.g. the server is
   unreachable or a template didn't expand;
 - **SKIP**, with the reason: a capability the target lacks, a URL the case
@@ -109,9 +110,13 @@ without the var's value is an error.
 
 `sinkLocalUrl` is for the cases that check the server won't fetch from a
 local address its settings don't list (`fetchUrlAllowedLocalHosts`). Set
-it only where the server does reach the sink at that address, as on
-Tier 1, where the services share one network: elsewhere a fetch that
-can't connect would pass those cases too, so without it they are skipped.
+it only where the server reaches the sink at that address and the
+certificate the sink serves names the address, as an IP subject
+alternative name, from a CA the server's JVM trusts. Tier 1 is such a
+place: its services share one network, and its certificate names
+127.0.0.1. Otherwise a fetch that can't connect, or that fails the TLS
+handshake, would pass those cases too, so a target without
+`sinkLocalUrl` skips them.
 
 A target with a tap has the `bus`, `fs` and `redis` capabilities, and one
 with a sink the `callbacks` capability. Listing them without one is an
@@ -245,7 +250,7 @@ go run ./cmd/bbb-conform run --target ../targets/bbb-web.yaml --cases ../cases -
 |---|---|
 | `debs` | Builds the five packages the stack runs (bbb-web, bbb-apps-akka, bbb-graphql-server, bbb-graphql-middleware, bbb-graphql-actions) with their own build scripts, in the image CI builds them in. `PKGS=bbb-web` builds one. About 20 minutes cold. |
 | `up` | Renders the configuration, builds what changed and starts the stack, then waits until every service is healthy (about a minute). `CLAMAV=1` adds a ClamAV daemon. `COVERAGE=1` starts bbb-web with JaCoCo's agent (see [Coverage](#coverage-coverage)). |
-| `env` | Prints the variables the runner reads: `BBB_URL`, `BBB_SECRET`, `BBB_PAGE_TOKEN_SECRET`, `BBB_TAP_URL`, `BBB_TAP_TOKEN`, `BBB_SINK_URL`, `BBB_SINK_READ_URL`, `BBB_SINK_HTTP_URL`, `BBB_SINK_LOCAL_URL`, `BBB_SINK_TOKEN`, `BBB_FIXTURE_URL`, `BBB_WEB_DIRECT_URL`, `TURN_SECRET` (read from `env/bbb-web/turn-stun-servers.xml`), `BBB_PROFILE_CMD` and `SSL_CERT_FILE`. The tokens are made once, in `env/.state/tokens.env`. |
+| `env` | Prints the variables the runner reads: `BBB_URL`, `BBB_SECRET`, `BBB_TAP_URL`, `BBB_TAP_TOKEN`, `BBB_SINK_URL`, `BBB_SINK_READ_URL`, `BBB_SINK_HTTP_URL`, `BBB_SINK_LOCAL_URL`, `BBB_SINK_TOKEN`, `BBB_FIXTURE_URL`, `BBB_WEB_DIRECT_URL`, `TURN_SECRET` (read from `env/bbb-web/turn-stun-servers.xml`), `BBB_PROFILE_CMD` and `SSL_CERT_FILE`. The tokens are made once, in `env/.state/tokens.env`. |
 | `profile` | `NAME=reveal-version` switches bbb-web to a profile in `env/bbb-web/profiles/`, `NAME=default` back; without `NAME`, prints the one in force. Cases use it through `BBB_PROFILE_CMD`. |
 | `reset` | Starts again from nothing: no meetings, an empty data directory, the default profile. A profile switch waits until it is done. |
 | `check-copies` | Warns about the package files Tier 1 mirrors by hand that changed since it last followed them (see below). |
@@ -280,7 +285,8 @@ access for the first build.
     `http://sink.test:8445` (`BBB_SINK_HTTP_URL`), which only the stack
     reaches. The stack's services share one network, so bbb-web also
     reaches it at `https://127.0.0.1:8444` (`BBB_SINK_LOCAL_URL`), a local
-    address it isn't allowed to fetch from.
+    address it isn't allowed to fetch from, which that certificate names
+    too.
 - **Its configuration** is a packaged server's, with what bbb-install sets:
   the host and a test salt (`env/tier1/tier1.env`, published on purpose),
   and a TURN server (`env/bbb-web/turn-stun-servers.xml`). Timeouts are the
@@ -302,7 +308,9 @@ access for the first build.
   than run: bbb-web's Depends and the edits its install script makes,
   the units' command lines and environment, the GraphQL server's
   database setup, akka-apps' preinst, the data directory bbb-config
-  creates, the LibreOffice converter. `env/tier1/check-copies.sh`
+  creates, the LibreOffice converter; and the `tight-limits` and
+  `office-precheck` profiles are the presentation conversion suite's.
+  `env/tier1/check-copies.sh`
   (`make check-copies`) warns about each of those sources that changed
   since Tier 1 last followed it, from the hashes in
   `env/tier1/copies.sha256`; CI shows the warnings as annotations. Once
@@ -316,7 +324,12 @@ access for the first build.
   stack's `bbb-apps-akka.conf`) or `clientSettingsOverrideStrictValidation`,
   the one bbb-web setting akka-apps reads.
 - **ClamAV.** `make up CLAMAV=1` runs the daemon where bbb-web looks for
-  it; the `clamav-scan` profile turns scanning on.
+  it; the `clamav-scan` profile turns scanning on. While the daemon runs,
+  `make env` also sets `BBB_CLAMAV`, which gives the target the `clamav`
+  capability the scanning cases need (they are `full-stack`, so CI skips
+  them), and unsets it once the daemon stops. `clamav-scan-unreachable`
+  turns scanning on with no daemon, so every scan fails; it won't switch
+  while the daemon runs.
 - **In CI.** The `api-conformance` job of `.github/workflows/automated-tests.yml`
   starts the stack, without ClamAV, from the debs that workflow's
   `build-package` job made for the same change, so nothing is built twice.
@@ -468,9 +481,10 @@ It also serves the fixtures cases have the server fetch.
 |---|---|
 | `--listen ADDR` | `127.0.0.1:8444`. An address other hosts reach needs `BBB_SINK_TOKEN` set, as does `--listen-http` on one. |
 | `--hosts a,b` | None: host names the runner reads it by. `/_received` always answers requests sent to an IP address, `localhost` or a name `--cert` covers, the name the server reaches it by. |
-| `--cert FILE`, `--key FILE` | None, for plain HTTP. bbb-web fetches and calls back over https only (`fetchUrlSupportedProtocols`), so give the sink a certificate for a name the server resolves to it, from a CA the server's JVM trusts. A name that resolves to a private address must also be in the server's `fetchUrlAllowedLocalHosts`. |
+| `--cert FILE`, `--key FILE` | None, for plain HTTP. bbb-web fetches and calls back over https only (`fetchUrlSupportedProtocols`), so give the sink a certificate for a name the server resolves to it, from a CA the server's JVM trusts. A name that resolves to a private address must also be in the server's `fetchUrlAllowedLocalHosts`. With `sinkLocalUrl`, the certificate must also name that address, as an IP subject alternative name. |
 | `--listen-http ADDR` | None. With `--cert`, also serve plain HTTP there, for cases that check the server won't call an `http://` URL (`${sinkHttpUrl}`). Both listeners record into one log. |
 | `--fixtures DIR` | None: the directory served under `fixtures/`. |
+| `--repo DIR` | None: the repository, for the presentation conversion suite's fixtures, served by ID under `conversion/`. Only its manifests' directory and the two they take files from (`bigbluebutton-tests/playwright/core/media`, `bigbluebutton-web/test/resources`) need be there, at their places in it; on Tier 1 those three are mounted, from the checkout that ran `make up`: a fixture added in another worktree is a 404 there. |
 | `--max-mb N`, `--max-age D` | 64 MiB and 2h: how much of what it recorded it keeps. Both must be positive. |
 
 **Paths.** The first segment of a request's path is its key:
@@ -480,7 +494,8 @@ It also serves the fixtures cases have the server fetch.
 | `/<key>`, `/<key>/...` | Recorded under the key; 200 with no body. |
 | `/<key>/fixtures/<path>` | Recorded; the regular file at `<path>` in the fixtures directory, or 404. |
 | `/<key>/fixtures/generated/<name>?_size=N` | Recorded; a file of exactly N bytes (up to 64 MiB) computed as it is sent: a valid one-page PDF for a `.pdf` name, a JSON document for `.json`, lines of text otherwise. A file over an upload limit needs no commit. |
-| `/fixtures/...` | The same files, not recorded. |
+| `/<key>/conversion/<id>` | Recorded; the presentation conversion suite's fixture `<id>`: the file its manifest (`bigbluebutton-tests/presentation-conversion/fixtures/*/<id>.yaml`) names, or, for a `padded-pdf` runtime fixture, a PDF of its size, generated. The sink makes no other kind. An ID no manifest has is a 404. `validate` checks the IDs cases use. |
+| `/fixtures/...`, `/conversion/<id>` | The same files, not recorded. |
 | `/_received?key=K` | The requests recorded under K, as JSON: what `sink` steps read. |
 | `/_info` | The sink's instance, the number of its last request, and where it serves plain HTTP, if it does. |
 
@@ -823,7 +838,7 @@ after 2s with a warning.
 | `endpoint` | The endpoint the case is about. |
 | `class` | `contract` (documented or relied-on behaviour), `compat` (a bbb-web quirk clients may depend on) or `defect` (asserts the *correct* behaviour that bbb-web gets wrong). |
 | `tags` | Any of `ci`, `slow`, `disruptive`, `full-stack`, `presence`, `conversion`, `serial`, `triage`. `triage` marks behaviour still to be classified as contract, compat or defect: until then each of its steps (outside teardown) must say `golden: document` or `off`, which `validate` checks. |
-| `requires` | Capabilities the target must declare, or the case is skipped: `akka`, `presence`, `recordings-fs`, `callbacks`, `presentation-conversion`, `bus`, `fs`, `redis`, `clamav`, `full-stack`, `turn`. A target var can grant one while it has a value, as `turnSecret` grants `turn`. Step types add their own: `presence` and `graphql` add `presence`; `bus`, `fs` and `redis` add themselves; `sink` adds `callbacks`; `restore` adds `recordings-fs`, which a target also has when its tap has [fixture recordings](#fixture-recordings). |
+| `requires` | Capabilities the target must declare, or the case is skipped: `akka`, `presence`, `recordings-fs`, `callbacks`, `presentation-conversion`, `bus`, `fs`, `redis`, `clamav`, `full-stack`, `turn`. A target var can grant one while it has a value, as `turnSecret` grants `turn` and `clamav` (`BBB_CLAMAV`) grants `clamav`. Step types add their own: `presence` and `graphql` add `presence`; `bus`, `fs` and `redis` add themselves; `sink` adds `callbacks`; `restore` adds `recordings-fs`, which a target also has when its tap has [fixture recordings](#fixture-recordings). |
 | `profile` | A named config overlay the target must run with, e.g. one with short timeouts. |
 | `variants` | See below. |
 | `defs` | Ignored. A place to define YAML anchors. |
@@ -999,6 +1014,44 @@ The actions other cases need, with their signatures (from
 | `presentationRequestUploadToken` | `podId: String!` (DEFAULT_PRESENTATION_POD), `filename: String!, uploadTemporaryId: String!` |
 | `chatSendMessage` | `chatId: String!` (MAIN-PUBLIC-GROUP-CHAT), `chatMessageInMarkdownFormat: String!`; optional `replyToMessageId: String`, `metadata: json` |
 
+**Uploading a presentation** (`cases/presentation/upload/`) takes four
+steps:
+1. `graphql` as the presenter: `presentationRequestUploadToken`, as the
+   HTML5 client sends it.
+2. `bus` `PresentationUploadTokenSysPubMsg`, filtered on the filename:
+   capture `$.core.body.authzToken`. The client reads the same token from
+   its `pres_presentation_uploadToken` row.
+3. A CORS preflight: `route: presentation-upload` with `method: OPTIONS`
+   and the `Origin` and `Access-Control-Request-Method` headers,
+   `eventually` until 200. bbb-web learns the token from its own message
+   queue a moment after akka-apps sends it (#26788), and until then nginx's
+   check refuses it. The preflight is refused the same way, and doesn't use
+   the token up.
+4. `route: presentation-upload` with `method: POST`, `pathParams:
+   {authzToken}` and a `multipart` body: the file as `fileUpload`, the
+   internal meeting ID as `conference`, and `temporaryPresentationId`.
+
+The token isn't recorded. Bus steps `select` everything they record but
+the token, and steps whose answer holds it are `golden: off`.
+
+**Following a conversion** (`cases/presentation/conversion/`): the meeting
+starts from a one-page image, and `insertDocument` gives the document by
+URL, as one of the presentation conversion suite's fixtures the sink
+serves by ID (`${sinkUrl}/${uid}/conversion/<id>`). Then:
+- `bus` steps on what bbb-web sends (`…SysPubMsg`, `…SysMsg`) and what
+  akka-apps passes on (`…EvtMsg`), filtered on the document's name (the
+  `filename` it was given) or on the presentation ID captured from a first
+  one. akka-apps lists a presentation's pages in
+  the order they were converted, so a case counts them (`{count: N}` on
+  `pages[*]`) rather than recording the list;
+- a `graphql` read of `pres_presentation` as the presenter, `eventually`
+  until it shows the outcome: akka-apps writes the row a moment after it
+  passes the message on;
+- `fs` steps on the files under `<meetingId>/<meetingId>/<presentationId>/`,
+  `golden: off` for SVGs, thumbnails and page text, whose content is the
+  conversion suite's to compare (a blank page's SVG, which is the point of
+  `blank-page`, is recorded).
+
 #### Side effects: `bus`, `fs` and `redis`
 
 These steps check what a call did outside its answer, through the target's
@@ -1087,8 +1140,8 @@ A `sink` step checks what the server sent to the target's
 [sink](#the-sink-sink): a callback, or a fetch of a fixture. The case gives
 the server a URL under `${sinkUrl}` (or `${sinkHttpUrl}`, `${sinkLocalUrl}`) whose first path segment is a key,
 normally made from `${uid}`, and the step looks at the requests under that
-key. A key is one path segment: no `/`, and neither `fixtures` nor a name
-starting with `_`, which the sink keeps for itself.
+key. A key is one path segment: no `/`, and neither `fixtures`,
+`conversion` nor a name starting with `_`, which the sink keeps for itself.
 
 ```yaml
 - call: create
@@ -1136,7 +1189,7 @@ starting with `_`, which the sink keeps for itself.
 
 ```yaml
 - call: join                         # or route: + pathParams:, or url:
-  method: GET                        # GET (default), POST, PUT, DELETE, HEAD
+  method: GET                        # GET (default), POST, PUT, DELETE, HEAD, OPTIONS
   sign: sha256                       # see Signing
   params: {meetingID: "${uid}", fullName: Ann, role: moderator}
   headers: {Accept: null, X-Forwarded-For: 203.0.113.7}
@@ -1148,7 +1201,7 @@ starting with `_`, which the sink keeps for itself.
 | Key | Meaning |
 |---|---|
 | `call` | An API call name, sent to the target's API prefix. `""` is the version endpoint. |
-| `route`, `pathParams` | A non-API route (presentation, connection, textTrack), mapped per target. A `subrequest` route sends the client's `baseUrl` cookies and keeps none; any other route keeps and sends cookies as an API call does ([routes](#target-files)). |
+| `route`, `pathParams` | A non-API route (presentation, connection, textTrack) or the API prefix itself (`api-root`, with its trailing slash), mapped per target. A `subrequest` route sends the client's `baseUrl` cookies and keeps none; any other route keeps and sends cookies as an API call does ([routes](#target-files)). |
 | `url` | An absolute URL sent as it is, e.g. a link getJoinUrl returned. |
 | `method` | A HEAD response has no body, so a HEAD step can only check `status`, `headers` and `redirect`, and capture headers. |
 | `params` | Query parameters, in the order written. |
@@ -1159,7 +1212,7 @@ starting with `_`, which the sink keeps for itself.
 | `followRedirects` | Default `false`: a redirect is the response. |
 | `timeout` | Per-request timeout; default 30s. |
 | `ignoreResult` | Don't fail on this step, typically in teardown. |
-| `eventually` | `{within, every, until}`: repeat the request every `every` (default 1s) until `until` passes, or fail after `within`. `every` must be shorter than `within`. Each attempt gets the step's `timeout`, cut to what is left of `within` (at least 250ms), so a server too slow for that ERRORs. `expect` then checks the final response. |
+| `eventually` | `{within, every, until}`: repeat the request every `every` (default 1s) until `until` passes, or fail after `within`. `every` must be shorter than `within`. An answer whose body is cut short doesn't meet `until`. Each attempt gets the step's `timeout`, cut to what is left of `within` (at least 250ms), so a server too slow for that ERRORs. `expect` then checks the final response. |
 
 #### Signing
 
@@ -1204,7 +1257,7 @@ Exactly one of:
 | `form` | `application/x-www-form-urlencoded`. |
 | `json` | Any YAML value as JSON, with its strings templated. |
 | `raw` | The string, with no Content-Type unless `contentType` sets one. |
-| `multipart` | `{fields, files: [{field, path \| content, filename, contentType}]}`; `path` is under `fixtures/`. |
+| `multipart` | `{fields, files: [{field, path \| content \| size, filename, contentType}]}`; `path` is under `fixtures/`; `size: N` sends N filler bytes, for a size no fixture should have (up to 64 MiB). |
 
 Plus `contentType` (overrides the default) and `chunked: true` (no
 Content-Length). Set Content-Type either here or in `headers`, not both.
@@ -1223,8 +1276,13 @@ Content-Length). Set Content-Type either here or in `headers`, not both.
 | `redirect` | `{host, path, query: {name: matcher}}`, from the parsed Location header. |
 | `schema` | A response schema under `fixtures/` (skipped until response schemas exist). |
 
-**Matchers.** A plain value means "equals", compared as text, and the path
-must select exactly one node. Anything else is a map with one key:
+A response whose body ends before it should (short of its
+Content-Length, or of its last chunk) fails its step with a `body` check,
+whatever the step expects: the server's answer is broken. Its recording
+ends with `body cut short`.
+
+**Matchers.** A plain value means "equals", compared as text (a JSON
+`null` is the text `null`), and the path must select exactly one node. Anything else is a map with one key:
 
 ```yaml
 /response/returncode: SUCCESS
@@ -1235,6 +1293,7 @@ must select exactly one node. Anything else is a map with one key:
 /response/attendees/attendee: {count: 2}
 /response/message: {contains: unknown}
 /response/messageKey: {oneOf: [idNotUnique, duplicateWarning]}
+$.data.pres_presentation[0].uploadErrorMsgKey: {noneOf: [INVALID_MIME_TYPE, "null", ""]}  # there, and none of these
 $.turnServers[0].ttl: {between: [1, 604800]} # an integer, bounds included; bounds may be templates
 ```
 

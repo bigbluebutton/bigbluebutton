@@ -301,7 +301,7 @@ The BigBlueButton server processes recordings as meetings finish: `bbb-rap-start
 0 21 * * * root systemctl start bbb-rap-resque-worker
 ```
 
-`bbb-conf --restart` also starts the worker, so a restart during the day resumes processing until the next stop.
+`bbb-conf --restart` and an upgrade of the `bbb-record-core` package also start the worker, so a restart or an upgrade during the day resumes processing until the next stop.
 
 Meetings are still archived as they end while `bbb-rap-resque-worker` is stopped, because archiving runs in `bbb-rap-archive-worker`. Data that is only kept for a short time after a meeting ends, such as the Learning Dashboard data, is therefore not lost.
 
@@ -2084,8 +2084,6 @@ These configs can be set in `/etc/bigbluebutton/bbb-web.properties`. The table i
 | `pluginManifestCacheRefreshIntervalMinutes` | How often (in minutes) the plugin manifest cache refresh task runs | Integer | 60 |
 | `allowRequestsWithoutSession` | Allow requests without `JSESSIONID` to be handled (reduces security; only enable for trusted integrations like iframes) | true/false | false _`overwritable`_ |
 | `supportedChecksumAlgorithms` | Hash algorithms accepted when validating API checksums (comma-separated) | sha1, sha256, sha384, sha512 | sha1,sha256,sha384,sha512 |
-| `pageTokenSecret` | Secret used to generate per-page presentation access tokens (HMAC-SHA256). Override for additional security separation between presentation tokens and the rest of bbb-web | String | _(defaults to `${securitySalt}`)_ |
-| `beans.presentationService.pageTokenSecret` | Grails bean wiring that injects `pageTokenSecret` into the presentation service. Override only if the presentation service should use a different secret than `pageTokenSecret` | String | _(defaults to `${pageTokenSecret}`)_ |
 | `allowRevealOfBBBVersion` | Allow the `getMeetings` endpoint to reveal the current BigBlueButton version | true/false | false |
 
 - _`overwritable`_: The default is replaced when the matching parameter is present on an API `/create` request. Where the create-side name differs from the property name, it is shown in parentheses (e.g., `defaultMeetingLayout` → `meetingLayout`).
@@ -2137,7 +2135,7 @@ The class names the client generates for its components change from build to bui
 - `bbb-<block>__<element>` names a part of it, for example `bbb-navigation__item` or `bbb-chat-message__time`;
 - `bbb-<block>--<state>` marks a state, for example `bbb-avatar--presenter`, `bbb-navigation__item--active` or `bbb-mute-toggle--muted`.
 
-The classes cover the avatars, the navigation sidebar and its items, the sidebar panels and their headers, the chat and its messages, the user list, buttons, the actions bar, the microphone and camera buttons, the nav bar and its items, the talking indicator, the presentation and its toolbar, webcams, the timer indicator and the notifications bar. For example, to highlight the open item of the navigation sidebar and to turn the microphone button red while the user is muted:
+The classes cover the avatars, the navigation sidebar and its items, the sidebar panels and their headers, the auxiliary sidebar panel of Multi-Functional Mode, the chat and its messages (including their reactions, the pinned message and the reply preview), the user list and its raised hands list, buttons, action buttons, menus and their items, the modal close button, the actions bar, the microphone and camera buttons, the media sharing panel and the presentation uploader, the poll panel, the nav bar and its items, the talking indicator, the presentation and its toolbar, webcams and their page controls, the timer indicator and the notifications bar. For example, to highlight the open item of the navigation sidebar and to turn the microphone button red while the user is muted:
 
 ```css
 .bbb-navigation__item--active {
