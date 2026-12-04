@@ -1422,6 +1422,15 @@ go run ./cmd/bbb-conform coverage --report ../out/coverage/jacoco.xml \
   `n/a`. A triage file that doesn't fit the report fails (exit 1), or with
   `--warn-on-problems` is a warning; either way `--md` lists its problems
   and `--write-baseline` writes nothing.
+- **When CI fails on a drop.** After a passing suite, the PR job compares
+  the run with `coverage/baseline.json` and fails when it reaches fewer of
+  the baseline's methods than the allowance lets go. A triage file that
+  doesn't fit the report, and a report that can't be made, are only
+  warnings. It names the methods. For each, add a case that reaches it,
+  or, if the change made it unreachable, give it a triage entry and write
+  a new baseline (`--write-baseline`, from a run of CI's selection with
+  the change). A change that reaches more needs nothing: the baseline is a
+  floor, and moving it up is for whoever wants to.
 - **Methods, branches and lines.** The triage file and the baseline
   comparison work on methods. Methods and branches leave out the methods an
   ignore rule names (a branch belongs to one method). Lines are JaCoCo's
