@@ -1039,10 +1039,20 @@ export class Presentation extends MultiUsers {
   }
 
   async compactToolbarZoom() {
-    await this.modPage.waitForSelector(e.whiteboardOptionsButton, ELEMENT_WAIT_LONGER_TIME);
-    await expect(this.modPage.page.locator(e.zoomInButton)).toBeHidden();
+    const optionsButton = this.modPage.page.locator(e.whiteboardOptionsButton);
+    const renderedSlideScale = () =>
+      this.modPage.page.evaluate(() => {
+        const wrapper = document.getElementById('presentationInnerWrapper');
+        const slide = document.querySelector('#whiteboard-element .tl-image');
+        return wrapper?.offsetWidth && slide ? slide.getBoundingClientRect().width / wrapper.offsetWidth : 0;
+      });
 
-    await this.modPage.waitAndClick(e.whiteboardOptionsButton);
+    await expect(optionsButton).toBeVisible({ timeout: ELEMENT_WAIT_LONGER_TIME });
+    await expect(this.modPage.page.locator(e.zoomInButton)).toBeHidden();
+    const initialScale = await renderedSlideScale();
+    expect(initialScale).toBeGreaterThan(0);
+
+    await optionsButton.tap();
     const zoomIn = this.modPage.page.locator(e.presentationZoomIn);
     const zoomOut = this.modPage.page.locator(e.presentationZoomOut);
     const resetZoom = this.modPage.page.locator(e.presentationZoomReset);
@@ -1050,20 +1060,32 @@ export class Presentation extends MultiUsers {
     await expect(zoomOut).toBeDisabled();
     await expect(resetZoom).toBeDisabled();
 
-    await zoomIn.click();
-    await this.modPage.waitAndClick(e.whiteboardOptionsButton);
+    await zoomIn.tap();
+    await expect
+      .poll(renderedSlideScale, { message: 'should render the slide at 125% after zooming in' })
+      .toBeCloseTo(initialScale * 1.25, 2);
+    await optionsButton.tap();
     await expect(zoomOut).toBeEnabled();
     await expect(resetZoom).toBeEnabled();
 
-    await zoomOut.click();
-    await this.modPage.waitAndClick(e.whiteboardOptionsButton);
+    await zoomOut.tap();
+    await expect
+      .poll(renderedSlideScale, { message: 'should render the slide at 100% after zooming out' })
+      .toBeCloseTo(initialScale, 2);
+    await optionsButton.tap();
     await expect(zoomOut).toBeDisabled();
     await expect(resetZoom).toBeDisabled();
 
-    await zoomIn.click();
-    await this.modPage.waitAndClick(e.whiteboardOptionsButton);
-    await resetZoom.click();
-    await this.modPage.waitAndClick(e.whiteboardOptionsButton);
+    await zoomIn.tap();
+    await expect
+      .poll(renderedSlideScale, { message: 'should render the slide at 125% before resetting' })
+      .toBeCloseTo(initialScale * 1.25, 2);
+    await optionsButton.tap();
+    await resetZoom.tap();
+    await expect
+      .poll(renderedSlideScale, { message: 'should render the slide at 100% after resetting' })
+      .toBeCloseTo(initialScale, 2);
+    await optionsButton.tap();
     await expect(resetZoom).toBeDisabled();
   }
 
