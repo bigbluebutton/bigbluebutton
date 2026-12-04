@@ -45,10 +45,10 @@ export function formatLocaleCode(locale?: string | null) {
   };
 }
 
-export const safeMatch = <T>(regex: RegExp, content: string, defaultValue: T) => {
+export const safeMatch = <T>(regex: RegExp, content: string | null | undefined, defaultValue: T) => {
   const regexLimit = 50000;
 
-  if (content.length > regexLimit) return defaultValue;
+  if (content == null || content.length > regexLimit) return defaultValue;
   return content.match(regex) || defaultValue;
 };
 
@@ -63,9 +63,8 @@ export const upperFirst = (string?: string | null) => {
 export const uniqueId = (() => {
   let num = 0;
   return (prefix?: string) => {
-    const idPrefix = String(prefix) || '';
     num += 1;
-    return idPrefix + num;
+    return `${prefix ?? ''}${num}`;
   };
 })();
 
