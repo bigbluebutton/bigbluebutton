@@ -285,11 +285,12 @@ const PollingGraphql: React.FC<PollingGraphqlProps> = (props) => {
     if (singleResponse) {
       hintMessage = selectedOption ? intlMessages.singleResponsePending : intlMessages.singleResponseHint;
     }
+    const optionsTitleId = singleResponse ? 'quizOptionsTitle' : undefined;
 
     return (
       <div>
         {poll.questionText.length === 0 && (
-          <Styled.PollingTitle>
+          <Styled.PollingTitle id={optionsTitleId}>
             {
               poll.quiz
                 ? intl.formatMessage(intlMessages.quizTitleLabel)
@@ -305,7 +306,11 @@ const PollingGraphql: React.FC<PollingGraphqlProps> = (props) => {
           {intl.formatMessage(hintMessage)}
         </Styled.MultipleChoiceHint>
         <Styled.MultipleChoiceGrid
+          $single={singleResponse}
+          $stacked={singleResponse ? poll.stackOptions : undefined}
+          $removeColumns={singleResponse ? poll.options.length === 1 : undefined}
           role={singleResponse ? 'radiogroup' : 'group'}
+          aria-labelledby={singleResponse ? optionsTitleId : undefined}
           aria-describedby={hintId}
         >
           {poll.options.map((option) => {
@@ -317,22 +322,22 @@ const PollingGraphql: React.FC<PollingGraphqlProps> = (props) => {
                 <Styled.MultipleChoiceInput
                   type={singleResponse ? 'radio' : 'checkbox'}
                   name={singleResponse ? `quiz-${poll.pollId}` : undefined}
-                  id={`answerInput${option.optionDesc}`}
+                  id={`answerInput${option.optionId}`}
                   checked={checked}
                   onChange={() => (singleResponse
                     ? handleRadioChange(option.optionId)
                     : handleCheckboxChange(option.optionId))}
-                  aria-describedby={`pollAnswerDesc${option.optionDesc}`}
+                  aria-describedby={singleResponse ? undefined : `pollAnswerDesc${option.optionId}`}
                   data-test={singleResponse ? 'quizAnswerOption' : undefined}
                 />
                 <Styled.MultipleChoiceLabel
-                  htmlFor={`answerInput${option.optionDesc}`}
+                  htmlFor={`answerInput${option.optionId}`}
                   $checked={checked}
                 >
                   <Styled.MultipleChoiceIndicator $single={singleResponse} aria-hidden="true" />
                   {label}
                 </Styled.MultipleChoiceLabel>
-                <Styled.Hidden id={`pollAnswerDesc${option.optionDesc}`}>
+                <Styled.Hidden id={`pollAnswerDesc${option.optionId}`}>
                   {intl.formatMessage(intlMessages.pollAnswerDesc, {
                     option: label,
                   })}
@@ -386,7 +391,7 @@ const PollingGraphql: React.FC<PollingGraphqlProps> = (props) => {
       >
         {poll.questionText.length > 0 && (
           <Styled.QHeader>
-            <Styled.QTitle>
+            <Styled.QTitle id={poll.quiz ? 'quizOptionsTitle' : undefined}>
               {
                 poll.quiz
                   ? intl.formatMessage(intlMessages.quizTitleLabel)
@@ -477,6 +482,7 @@ const PollingGraphqlContainer: React.FC = () => {
 
   return (
     <PollingGraphql
+      key={pollData.pollId}
       handleTypedVote={handleTypedVote}
       handleVote={handleVote}
       poll={{

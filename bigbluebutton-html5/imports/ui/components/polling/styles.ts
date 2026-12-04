@@ -178,20 +178,38 @@ const MultipleChoiceHint = styled.div<{ $singleResponse: boolean }>`
   font-weight: ${textFontWeight};
   color: ${colorText};
   ${({ $singleResponse }) => $singleResponse && css`
-    width: ${pollWidth};
-    height: 3em;
+    width: 100%;
+    min-height: 3em;
   `}
 `;
 
 // Multiple-response options are laid out two per row - a b / c d - and styled as toggle
 // boxes matching the creation panel: grey at rest, brand fill once picked. An odd option
 // count simply leaves the last one alone on its row.
-const MultipleChoiceGrid = styled.div`
+const MultipleChoiceGrid = styled.div<{
+  $single?: boolean;
+  $stacked?: boolean;
+  $removeColumns?: boolean;
+}>`
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: ${lgPadding};
   width: 100%;
   margin-bottom: ${jumboPaddingY};
+
+  ${({ $single }) => $single && css`
+    @media ${hasPhoneDimentions} {
+      grid-template-columns: repeat(1, 1fr);
+    }
+  `}
+
+  ${({ $single, $removeColumns }) => $single && $removeColumns && css`
+    grid-template-columns: auto;
+  `}
+
+  ${({ $single, $stacked }) => $single && $stacked && css`
+    grid-template-columns: repeat(1, 1fr);
+  `}
 `;
 
 const MultipleChoiceLabel = styled.label<{ $checked: boolean }>`
