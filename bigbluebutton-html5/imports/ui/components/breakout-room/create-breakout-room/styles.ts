@@ -357,8 +357,6 @@ const FreeJoinCheckbox = styled.input`
   height: 1rem;
 `;
 
-// The knob fills the track height minus the 2px inset on every side, so it is
-// centred on the track both off and on.
 const MaterialSwitch = materialStyled(Switch)(({ theme }) => ({
   width: 24,
   height: 14,

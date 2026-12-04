@@ -312,9 +312,6 @@ export const ExpandIcon = styled.div<{ $expanded: boolean }>`
 
 // Hidden once collapsed, so the options leave the Tab order and the accessibility tree.
 // The visibility change waits for the collapse animation and is immediate on expand.
-// The single grid row animates between 0fr and 1fr, so the expanded list always gets
-// its full height (long labels, larger font sizes) instead of a fixed cap. It sits at the
-// top of ScrollContent, which already has the side padding and scrolls when needed.
 export const MoreOptionsContent = styled.div<{ $expanded: boolean }>`
   display: grid;
   grid-template-rows: ${({ $expanded }) => ($expanded ? '1fr' : '0fr')};
@@ -328,7 +325,6 @@ export const MoreOptionsList = styled.div`
   min-height: 0;
 `;
 
-// The switch lines up with the first line of the label, which can wrap to several lines.
 export const OptionRow = styled.label`
   display: flex;
   align-items: flex-start;
@@ -340,7 +336,6 @@ export const OptionRow = styled.label`
 
   & > .MuiSwitch-root {
     flex-shrink: 0;
-    // Centres the 14px switch on the first line of text.
     margin-top: calc((1lh - 14px) / 2);
   }
 `;
@@ -603,8 +598,6 @@ export const StartButtonWrapper = styled.div`
   margin-top: auto;
 `;
 
-// The knob fills the track height minus the 2px inset on every side, so it is
-// centred on the track both off and on.
 export const MaterialSwitch = materialStyled(Switch)(({ theme }) => ({
   width: 24,
   height: 14,

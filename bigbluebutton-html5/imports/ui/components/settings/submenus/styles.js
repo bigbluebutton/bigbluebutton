@@ -97,8 +97,6 @@ const Select = styled.select`
   }
 `;
 
-// The knob fills the track height minus the 0.2rem inset on every side, so it is
-// centred on the track both off and on.
 const MaterialSwitch = materialStyled(Switch)(({ theme }) => ({
   width: '2.3rem',
   height: '1.2rem',
