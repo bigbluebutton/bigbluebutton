@@ -172,7 +172,8 @@ profiles:
 **Profiles on a full install.** `targets/bbb-web.yaml` lists the suite's
 profiles with `env/full-install/profile.sh` as their command. Each profile
 is an overlay, `env/bbb-web/profiles/<name>.properties`, and some also have
-akka-apps settings, `<name>.akka.conf` (HOCON; `chapter-breaks` does):
+akka-apps settings, `<name>.akka.conf` (HOCON; `chapter-breaks` and
+`pod-limit` do):
 
 ```sh
 export BBB_EXEC="docker exec -i bbb40"     # or local, or "ssh root@host"

@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Accept: application/xml gets the same XML answer as any other Accept.
+id: isMeetingRunning.format.accept-xml
+title: isMeetingRunning answers XML to Accept application/xml
+endpoint: isMeetingRunning
+class: contract
+tags: [ci]
+steps:
+  - call: isMeetingRunning
+    params: {meetingID: "${uid}"}
+    headers: {Accept: application/xml}
+    expect: {format: xml, returncode: SUCCESS, xpath: {/response/running: "false"}}
