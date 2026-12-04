@@ -92,7 +92,6 @@ const TalkingAvatar: React.FC<TalkingAvatarProps> = ({ user, children }) => {
 };
 
 const UserListItem: React.FC<UserListItemProps> = ({
-  style,
   currentUserIsModerator,
   currentUserIsPresenter,
   currentUserLocked,
@@ -172,7 +171,6 @@ const UserListItem: React.FC<UserListItemProps> = ({
   return (
     <Styled.UserItemContents
       as="li"
-      style={style}
       id={`user-index-${index}`}
       className="bbb-user-list-item"
       tabIndex={-1}

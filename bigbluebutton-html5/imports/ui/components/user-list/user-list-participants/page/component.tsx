@@ -17,8 +17,6 @@ import { getUsersPerUserListPage } from '/imports/ui/components/user-list/servic
 import Styled from '../styles';
 import LocalStyled from './styles';
 import ListItem from '../list-item/component';
-import { layoutSelect } from '/imports/ui/components/layout/context';
-import { Layout } from '/imports/ui/components/layout/layoutTypes';
 import SkeletonUserListItem from '../list-item/skeleton/component';
 import { PluginsContext } from '/imports/ui/components/components-data/plugin-context/context';
 import useMeeting from '/imports/ui/core/hooks/useMeeting';
@@ -64,7 +62,6 @@ const UsersListParticipantsPage: React.FC<UsersListParticipantsPage> = ({
   isBreakout,
 }) => {
   const [openUserAction, setOpenUserAction] = React.useState<string | null>(null);
-  const isRTL = layoutSelect((i: Layout) => i.isRTL);
   const { pluginsExtensibleAreasAggregatedState } = useContext(PluginsContext);
   const userListDropdownItems = useMemo<PluginSdk.UserListDropdownInterface[]>(() => (
     pluginsExtensibleAreasAggregatedState.userListDropdownItems
@@ -81,7 +78,6 @@ const UsersListParticipantsPage: React.FC<UsersListParticipantsPage> = ({
           return (
             <ListItem
               key={user.userId}
-              style={{ direction: isRTL }}
               index={offset + idx}
               currentUserIsPresenter={currentUser?.presenter ?? false}
               currentUserIsModerator={currentUser?.isModerator ?? false}
