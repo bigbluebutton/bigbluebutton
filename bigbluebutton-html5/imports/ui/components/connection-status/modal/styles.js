@@ -135,9 +135,11 @@ const TimeActive = styled.time`
   justify-content: flex-end;
 `;
 
+// The data keeps its natural height while it fits in the dialog (90vh minus the dialog's
+// header, tabs and footer) and scrolls past that, instead of being cut off by the dialog.
 const NetworkDataContainer = styled(ScrollboxVertical)`
   width: 100%;
-  height: 100%;
+  max-height: calc(90vh - 15rem);
   display: flex;
   flex-wrap: nowrap;
   overflow: auto;
@@ -221,7 +223,6 @@ const Copy = styled.span`
 
 const HelperWrapper = styled.div`
   min-width: 12.5rem;
-  height: 100%;
 
   @media ${mediumDown} {
     flex: none;
@@ -232,9 +233,10 @@ const HelperWrapper = styled.div`
   }
 `;
 
+// At least as tall as the row, and never shorter than its own content.
 const Helper = styled.div`
   width: 12.5rem;
-  height: 100%;
+  min-height: 100%;
   border-radius: .5rem;
   background-color: ${colorOffWhite};
   display: flex;
@@ -321,6 +323,13 @@ const ConnectionTabPanel = styled(TabPanel)`
   }
 `;
 
+// The connection status tab is as tall as its content (NetworkDataContainer bounds it);
+// the log tabs keep the fixed height their scroll areas need.
+const NetworkTabPanel = styled(ConnectionTabPanel)`
+  height: auto;
+  min-height: 10rem;
+`;
+
 const ConnectionTabSelector = styled(Tab)`
   display: flex;
   flex-flow: row;
@@ -401,4 +410,5 @@ export default {
   ConnectionTabList,
   ConnectionTabSelector,
   ConnectionTabPanel,
+  NetworkTabPanel,
 };
