@@ -39,6 +39,7 @@ const Label = styled.span`
 // drawing's center sits .3em inside its right edge, so the square stops at 5.4em - 48px to
 // leave the big button a 24px strip of its own (1px of margin below). That only bites at the
 // smallest font size (12px, where the square is 15.8px); it never goes below the drawing.
+// On phones and tablets the big buttons are smaller ('md'), so this 24px strip is a desktop figure.
 const TARGET_SIZE = 'max(1em, min(24px, 5.4em - 49px))';
 const targetOffset = `calc(-.2em - (${TARGET_SIZE} - 1em) / 2)`;
 
