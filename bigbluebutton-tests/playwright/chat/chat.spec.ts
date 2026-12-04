@@ -7,7 +7,7 @@ import { MessageRendering } from './messageRendering';
 import { ChatPluginDomElements } from './pluginDomElements';
 import { PrivateChatListPreview } from './privateChatListPreview';
 import { ReadConfirmation } from './readConfirmation';
-import { EMOJI_PICKER_SETTINGS_OVERRIDE } from './util';
+import { EMOJI_PICKER_SETTINGS_OVERRIDE, holdChatHistoryExport } from './util';
 
 test.describe.parallel('Chat', { tag: '@ci' }, () => {
   // https://docs.bigbluebutton.org/3.0/testing/release-testing/#public-message-automated
@@ -35,6 +35,14 @@ test.describe.parallel('Chat', { tag: '@ci' }, () => {
     const chat = new Chat(browser, context);
     await chat.initPages(page, testInfo);
     await chat.clearChatCancel();
+  });
+
+  test('Failed chat export releases the clear confirmation', async ({ browser, context, page }, testInfo) => {
+    linkIssue(26949);
+    const chat = new Chat(browser, context);
+    const exportRequest = await holdChatHistoryExport(page);
+    await chat.initModPage(page, { testInfo });
+    await chat.clearConfirmationReleasedOnExportError(exportRequest);
   });
 
   test('Clear chat confirmation returns focus to chat options', async ({ browser, context, page }, testInfo) => {

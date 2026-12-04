@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, Page as PlaywrightPage } from '@playwright/test';
 
 import { elements as e } from '../core/elements';
 import { ClientSettingsOverrides, Page } from '../core/page';
@@ -36,6 +36,33 @@ export async function clearPublicChat(testPage: Page) {
   if (clearPublicChatConfirmationStep !== false) {
     await testPage.waitAndClick(e.confirmClearPublicChat);
   }
+}
+
+// holds the public chat history query that Save and Copy send over the graphql
+// websocket, so a test can make it fail at a chosen moment
+export async function holdChatHistoryExport(rawPage: PlaywrightPage) {
+  let heldId: string | null = null;
+  let sendToClient: ((message: string) => void) | null = null;
+  await rawPage.routeWebSocket(/\/graphql/, (ws) => {
+    const server = ws.connectToServer();
+    sendToClient = (message) => ws.send(message);
+    ws.onMessage((message) => {
+      const asText = typeof message === 'string' ? message : '';
+      if (asText.includes('"subscribe"') && asText.includes('getChatMessageHistory')) {
+        heldId = JSON.parse(asText).id;
+        return;
+      }
+      server.send(message);
+    });
+    server.onMessage((message) => ws.send(message));
+  });
+  return {
+    isHeld: () => heldId !== null,
+    fail: () => {
+      if (!heldId || !sendToClient) throw new Error('no chat history export is being held');
+      sendToClient(JSON.stringify({ id: heldId, type: 'error', payload: [{ message: 'forced export failure' }] }));
+    },
+  };
 }
 
 export async function openPrivateChat(testPage: Page) {

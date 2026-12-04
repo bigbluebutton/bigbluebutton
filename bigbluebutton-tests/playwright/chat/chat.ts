@@ -206,6 +206,34 @@ export class Chat extends MultiUsers {
     await this.modPage.hasElement(clearedNotice, 'should clear the public chat after confirm');
   }
 
+  async clearConfirmationReleasedOnExportError(exportRequest: { isHeld: () => boolean; fail: () => void }) {
+    const { clearPublicChatConfirmationStep, publicChatOptionsEnabled } = this.modPage.settings || {};
+    await openPublicChat(this.modPage);
+    if (clearPublicChatConfirmationStep === false || !publicChatOptionsEnabled) {
+      await this.modPage.hasElement(e.chatOptions, 'should display the chat options menu button');
+      return;
+    }
+
+    // a Save is still waiting for the chat history when the clear confirmation opens
+    await this.modPage.waitAndClick(e.chatOptions);
+    await this.modPage.waitAndClick(e.chatSave);
+    await expect.poll(exportRequest.isHeld, { message: 'should send the chat history request' }).toBe(true);
+    await this.modPage.waitAndClick(e.chatOptions);
+    await this.modPage.waitAndClick(e.chatClear);
+    await this.modPage.hasElement(e.confirmClearPublicChat, 'should open the clear confirmation');
+
+    exportRequest.fail();
+    await this.modPage.wasRemoved(
+      e.confirmClearPublicChat,
+      'should remove the clear confirmation when the export fails',
+    );
+
+    // the closed confirmation must not keep the modal slot, so a lower priority dialog still opens
+    await this.modPage.waitAndClick(e.leaveMeetingDropdown);
+    await this.modPage.waitAndClick(e.endMeetingButton);
+    await this.modPage.hasElement(e.confirmEndMeetingButton, 'should open the end meeting confirmation');
+  }
+
   async copyChat() {
     const { publicChatOptionsEnabled } = this.modPage.settings || {};
     await openPublicChat(this.modPage);

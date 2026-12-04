@@ -129,6 +129,12 @@ const ChatActions: React.FC = () => {
     }
   }, [dataHistory]);
 
+  // A failed export renders only the error below, which drops the clear
+  // confirmation; close its registration so it does not keep the modal slot.
+  useEffect(() => {
+    if (errorHistory) closeClearModal();
+  }, [errorHistory, closeClearModal]);
+
   useEffect(() => {
     if (currentUserData) {
       setUserIsModerator(!!currentUserData.isModerator);
