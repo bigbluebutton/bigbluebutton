@@ -327,13 +327,13 @@ or the mailing lists.
 
 Under the hood, BigBlueButton 3.0 installs on Ubuntu 22.04 64-bit, and the following key components have been upgraded
 - Grails 8.0.0
-- Gradle 9.8.0
+- Gradle 9.8.1
 - Groovy 5.1.3
 - Java 21
-- Spring 7.0.9
+- Spring 7.0.11
 - Spring Boot 4.1.1
-- Tomcat 11.0.27 (embedded in bbb-web)
-- FreeSWITCH 1.11.3 (since BigBlueButton 3.0.36; earlier 3.0 releases shipped a patched 1.10.12)
+- Tomcat 11.0.29 (embedded in bbb-web)
+- FreeSWITCH 1.11.4 (the 1.11 line since BigBlueButton 3.0.36; earlier 3.0 releases shipped a patched 1.10.12)
 
 The bbb-web stack (Grails, Gradle, Groovy, Spring, Spring Boot and Tomcat) was upgraded in BigBlueButton 3.0.40; earlier 3.0 releases shipped Grails 7.0.12, Gradle 8.14.3, Groovy 4.0.21, Spring 6.2.19, Spring Boot 3.5.16 and Tomcat 10.1.
 
@@ -351,6 +351,9 @@ For full details on what is new in BigBlueButton 3.0, see the release notes.
 
 
 Recent releases:
+- [3.0.43](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v3.0.43)
+- [3.0.42](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v3.0.42)
+- [3.0.41](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v3.0.41)
 - [3.0.40](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v3.0.40)
 - [3.0.39](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v3.0.39)
 - [3.0.38](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v3.0.38)
@@ -511,6 +514,32 @@ A local override at `/etc/bigbluebutton/nginx/sip.nginx` is left in place and re
 
 When a user sets themselves away or back to active, a note is added to the public chat. To stop these notes in every session, set the value to `false` in `/etc/bigbluebutton/bbb-html5.yml` and restart BigBlueButton (`sudo bbb-conf --restart`); to stop them in a single session, set it in a [client settings override](/development/api#clientsettingsoverride) on the create call. The away icon on the user's avatar is not affected. `public.chat.announcePresenterChangeInChat` does the same for the note announcing a new presenter.
 
+#### Configurable whiteboard annotation types
+
+Added in BigBlueButton 3.0.43. The bbb-apps-akka package has a new configuration property under `whiteboard` called `allowedAnnotationTypes`. It lists the whiteboard shape types the server accepts, stores and broadcasts; annotations of any other type are discarded. The default covers the shape types the bundled client can produce, so no action is needed unless you run a customized client or a plugin that contributes its own shape type — in which case add that type to the list in `/etc/bigbluebutton/bbb-apps-akka.conf` and restart BigBlueButton. A configured list replaces the default rather than extending it. See [Change which whiteboard shape types the server accepts](/administration/customize#change-which-whiteboard-shape-types-the-server-accepts).
+
+Two related behaviour changes ship with it. The server now rejects the `video` shape type, which the HTML5 client still permits, so a video inserted on the whiteboard is drawn for its author but not shared or recorded. And annotations carrying a link that is not an `http://` or `https://` URL are rejected; the whiteboard's own link editor only ever produces `https://` URLs, so this does not affect normal use.
+
+#### Recordings archived by their own worker
+
+Added in BigBlueButton 3.0.43. Archiving a meeting's recording moved from `bbb-rap-resque-worker` to a new `bbb-rap-archive-worker` service, so a meeting is archived as soon as it ends instead of waiting for the recordings already being processed. `bbb-rap-resque-worker` still processes and publishes the recordings and keeps meeting events. The upgrade enables the new service and starts it if `bbb-rap-resque-worker` is running; `bbb-conf --status` and `bbb-record --list` show both.
+
+Two things follow for servers with customized recording workers:
+
+- A cron job that stops `bbb-rap-resque-worker` to restrict the processing hours no longer holds back archiving.
+- Raise `COUNT` on `bbb-rap-resque-worker` only, as described in [Increase the number of recording workers](/administration/customize#increase-the-number-of-recording-workers). `bbb-rap-archive-worker` must keep a single worker, because two archives of the same meeting must not run at the same time.
+
+#### Prometheus metrics from bbb-graphql-server
+
+Added in BigBlueButton 3.0.43. bbb-graphql-server (Hasura) now serves Prometheus metrics at `GET /v1/metrics`. The endpoint requires the header `Authorization: Bearer <secret>`, with the secret the package generates on install in `/etc/default/bbb-graphql-server-metrics-secret` (readable by root only, as `HASURA_GRAPHQL_METRICS_SECRET`). Without that file every request is refused. Each `bbb-graphql-server@` instance serves its own metrics on its port, `8085` by default, so query it from the server itself, for example:
+
+```bash
+$ SECRET=$(sudo sed -n 's/^HASURA_GRAPHQL_METRICS_SECRET=//p' /etc/default/bbb-graphql-server-metrics-secret)
+$ curl -s -H "Authorization: Bearer $SECRET" http://127.0.0.1:8085/v1/metrics
+```
+
+The secret can be changed at any time in that file; restart BigBlueButton afterwards.
+
 ### Changes to events.xml
 
 Retired events
@@ -534,6 +563,8 @@ Modified/added events
 - `pdfToSvgTimeout` removed in BBB 3.0.13
 - `pngCreationWait` removed in BBB 3.0.13
 - `maxConversionTime` removed in BBB 3.0.15
+- `pageTokenSecret` and `beans.presentationService.pageTokenSecret` removed in BBB 3.0.43 — bbb-web makes a new key for the presentation page tokens each time it starts, so there is nothing to configure. A page token is only checked for a session of the bbb-web that issued it, and sessions end when bbb-web restarts, so a fixed key kept nothing working. The upgrade removes both from `/etc/bigbluebutton/bbb-web.properties`. If either is written there again, for example by a configuration-management template, bbb-web ignores it and logs a warning at start, and `bbb-conf --check` lists it for removal.
+  - If you customized `/usr/share/bbb-web/WEB-INF/classes/spring/resources.xml` in place, take the packaged file's `pageTokenKey` bean and its two `ref="pageTokenKey"` references in place of the `${pageTokenSecret}` values.
 
 #### Value changed
 - `defaultHTML5ClientUrl` changed — dropped the `/join` ending
@@ -602,7 +633,7 @@ In BigBlueButton 2.6.18/2.7.8 POST requests are no longer allowed for the `join`
 
 ### Changes in document formats we support
 
-We improved the documentation for which types of files we support when uploading presentations. Support for `.odi` and `.odc` was dropped. Support for `.svg`, `.odg` and `.webp` was officially added even though animated webp's are no longer animated after the image processing.
+We improved the documentation for which types of files we support when uploading presentations. Support for `.odi` and `.odc` was dropped. Support for `.odg` and `.webp` was officially added even though animated webp's are no longer animated after the image processing. Support for `.svg`, added at first, was removed again in BBB 3.0.19.
 
 ### We mirror the webcam preview by default now
 

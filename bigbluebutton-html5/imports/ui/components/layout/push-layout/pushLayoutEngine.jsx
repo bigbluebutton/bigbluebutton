@@ -236,13 +236,19 @@ const PushLayoutEngine = (props) => {
       }
     };
 
+    // A change that arrived while still presenter was skipped: catch up on losing the role.
+    const lostPresenter = !isPresenter && prevProps.isPresenter === true;
     const replicatePresentationState = () => {
-      if (meetingPresentationIsOpen !== prevProps.meetingPresentationIsOpen
-        || meetingLayoutUpdatedAt !== prevProps.meetingLayoutUpdatedAt) {
+      const meetingStateChanged = meetingPresentationIsOpen !== prevProps.meetingPresentationIsOpen
+        || (lostPresenter && presentationIsOpen !== meetingPresentationIsOpen);
+      if (meetingStateChanged || meetingLayoutUpdatedAt !== prevProps.meetingLayoutUpdatedAt) {
         layoutContextDispatch({
           type: ACTIONS.SET_PRESENTATION_IS_OPEN,
           value: meetingPresentationIsOpen,
         });
+        if (meetingStateChanged) {
+          Session.setItem('presentationLastState', meetingPresentationIsOpen);
+        }
       }
     };
 
@@ -296,9 +302,10 @@ const PushLayoutEngine = (props) => {
         });
       }
     };
+    const becamePresenter = isPresenter && prevProps.isPresenter === false;
     // Sync local state of push layout
     if ((isModerator || isPresenter)
-      && pushLayoutMeetingDidChange
+      && (pushLayoutMeetingDidChange || becamePresenter)
       && pushLayoutMeeting !== pushLayout) {
       updateSettings({
         application: {
@@ -340,6 +347,13 @@ const PushLayoutEngine = (props) => {
       || focusedCamera !== prevProps.focusedCamera
       || enforceLayoutResult !== prevProps.enforceLayoutResult
       || !equalDouble(presentationVideoRate, prevProps.presentationVideoRate);
+    // A follower's presentation state is local (never propagated) and its restore
+    // memory may be stale: on becoming presenter, adopt what is being shown.
+    if (becamePresenter) {
+      Session.setItem('presentationLastState', presentationIsOpen);
+    }
+    const presenterStateDiverged = becamePresenter
+      && presentationIsOpen !== meetingPresentationIsOpen;
 
     if (pushLayout !== prevProps.pushLayout) {
       if (isModerator) {
@@ -353,7 +367,8 @@ const PushLayoutEngine = (props) => {
       // single call just check whether there is any element to be propagate
       && layoutPropagateElements.length > 0
     ) {
-      if (pushLayout && (layoutChanged || pushLayout !== prevProps.pushLayout)) {
+      if (pushLayout
+        && (layoutChanged || presenterStateDiverged || pushLayout !== prevProps.pushLayout)) {
         setMeetingLayout(pushLayout);
       }
     }

@@ -1,5 +1,5 @@
 import { elements as e } from '../core/elements';
-import { initializePages } from '../core/helpers';
+import { initializePages, linkIssue } from '../core/helpers';
 import { test } from '../core/setup/fixtures';
 import { Layouts } from './layouts';
 
@@ -75,5 +75,43 @@ test.describe.parallel('Layout', { tag: '@ci' }, () => {
 
   test('Video Pagination', async () => {
     await layouts.videoPagination();
+  });
+});
+
+test.describe.parallel('Layout - new presenter propagation', { tag: '@ci' }, () => {
+  test('A moderator that restored the presentation locally pushes it once made presenter', async ({
+    browser,
+    context,
+  }, testInfo) => {
+    const layouts = new Layouts(browser, context);
+    await initializePages(layouts, browser, { testInfo, recordVideo: true });
+    await layouts.initModPage2();
+    await layouts.newPresenterPropagatesLocalPresentation(layouts.modPage2);
+  });
+
+  test('A viewer that restored the presentation locally pushes it once made presenter', async ({
+    browser,
+    context,
+  }, testInfo) => {
+    const layouts = new Layouts(browser, context);
+    await initializePages(layouts, browser, { isMultiUser: true, testInfo, recordVideo: true });
+    await layouts.newPresenterPropagatesLocalPresentation(layouts.userPage);
+  });
+});
+
+test.describe.parallel('Layout - automatic reopen and shared content', { tag: '@ci' }, () => {
+  test('A presentation reopened by an upload stays open after a screen share', async ({
+    browser,
+    context,
+  }, testInfo) => {
+    linkIssue(26514);
+    const layouts = new Layouts(browser, context);
+    await initializePages(layouts, browser, {
+      isMultiUser: true,
+      joinParameter: 'userdata-bbb_hide_presentation_on_join=true',
+      testInfo,
+      recordVideo: true,
+    });
+    await layouts.autoReopenedPresentationSurvivesScreenshare();
   });
 });

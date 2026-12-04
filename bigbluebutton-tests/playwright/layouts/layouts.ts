@@ -1,7 +1,10 @@
 import { expect } from '@playwright/test';
 
+import { UPLOAD_PDF_WAIT_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
 import { Page } from '../core/page';
+import { uploadSinglePresentation } from '../presentation/util';
+import { startScreenshare } from '../screenshare/util';
 import { MultiUsers } from '../user/multiusers';
 import { checkDefaultLocationReset, checkScreenshots } from './util';
 
@@ -370,6 +373,85 @@ export class Layouts extends MultiUsers {
       e.webcamVideoItem,
       2,
       'an audio-only speaking tile should remain next to the shared webcam over the open presentation',
+    );
+
+    await this.attachPageVideos();
+  }
+
+  private async pushLayoutToEveryone() {
+    await this.modPage.waitAndClick(e.optionsButton);
+    await this.modPage.waitAndClick(e.manageLayoutBtn);
+    await this.modPage.waitAndClick(e.customLayout);
+    await this.modPage.waitAndClickElement(e.updateEveryoneLayoutToggle);
+    await this.modPage.waitAndClick(e.updateLayoutBtn);
+    await this.modPage.closeAllToastNotifications();
+  }
+
+  async newPresenterPropagatesLocalPresentation(follower: Page) {
+    await this.modPage.waitForSelector(e.whiteboard);
+    await follower.waitForSelector(e.whiteboard);
+    await this.pushLayoutToEveryone();
+
+    // The presenter minimizes: a genuine change in the meeting layout, so the follower follows.
+    await this.modPage.waitAndClick(e.minimizePresentation);
+    await follower.wasRemoved(e.presentationContainer, 'the follower should follow the presenter minimize');
+
+    // The follower restores locally. Followers never propagate, so the meeting stays minimized.
+    await follower.waitAndClick(e.restorePresentation);
+    await follower.hasElement(e.presentationContainer, 'presentation should be restored for the follower');
+
+    // Once presenter, what the follower is showing becomes the meeting layout.
+    await this.modPage.waitAndClick(e.userListItem);
+    await this.modPage.waitAndClick(e.makePresenter);
+    await this.modPage.hasElement(
+      e.presentationContainer,
+      'the former presenter should follow the presentation shown by the new presenter',
+    );
+
+    // Closing shared content restores the new presenter's presentation state, which
+    // must be what it showed on becoming presenter, not a stale follower value.
+    await startScreenshare(follower);
+    await follower.waitAndClick(e.stopScreenSharing);
+    await follower.wasRemoved(e.screenShareVideo, 'screen share should stop for the new presenter');
+    await follower.hasElement(
+      e.presentationContainer,
+      'presentation should be restored for the new presenter after the screen share',
+    );
+    await this.modPage.hasElement(
+      e.presentationContainer,
+      'presentation should be restored for the former presenter after the screen share',
+    );
+
+    await this.attachPageVideos();
+  }
+
+  async autoReopenedPresentationSurvivesScreenshare() {
+    // Everyone joined with bbb_hide_presentation_on_join=true: the presentation starts minimized.
+    await this.modPage.hasElement(e.restorePresentation, 'presentation should start minimized for the presenter');
+    await this.userPage.hasElement(e.restorePresentation, 'presentation should start minimized for the viewer');
+    // The viewer follows the presenter's presentation state only while the layout is pushed.
+    await this.pushLayoutToEveryone();
+
+    // An upload reopens the presentation by itself, without Restore presentation.
+    await uploadSinglePresentation(this.modPage, e.uploadPresentationFileName, UPLOAD_PDF_WAIT_TIME);
+    await this.modPage.hasElement(
+      e.presentationContainer,
+      'the upload should reopen the presentation for the presenter',
+    );
+    await this.userPage.hasElement(e.presentationContainer, 'the upload should reopen the presentation for the viewer');
+
+    // Closing shared content returns to the presentation being shown before it,
+    // not to the minimized state of the join.
+    await startScreenshare(this.modPage);
+    await this.modPage.waitAndClick(e.stopScreenSharing);
+    await this.modPage.wasRemoved(e.screenShareVideo, 'screen share should stop for the presenter');
+    await this.modPage.hasElement(
+      e.presentationContainer,
+      'presentation should be shown again for the presenter after the screen share',
+    );
+    await this.userPage.hasElement(
+      e.presentationContainer,
+      'presentation should be shown again for the viewer after the screen share',
     );
 
     await this.attachPageVideos();

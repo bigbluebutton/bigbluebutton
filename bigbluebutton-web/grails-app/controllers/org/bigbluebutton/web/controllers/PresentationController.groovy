@@ -40,6 +40,11 @@ import java.util.regex.Pattern
 class PresentationController {
   MeetingService meetingService
   PresentationService presentationService
+  // The page-token key bbbWebApiGWApp signs with (resources.xml), injected by name. The checks
+  // use it rather than presentationService.pageTokenSecret, which a beans.* line in
+  // /etc/bigbluebutton/bbb-web.properties can replace. def, not String: Spring does not
+  // autowire String properties by name.
+  def pageTokenKey
   ParamsProcessorUtil paramsProcessorUtil
   DefaultMimeUtility grailsMimeUtility
 
@@ -95,17 +100,15 @@ class PresentationController {
         }
 
         def pageToken = extractQueryParam(uri, "pageToken")
-        if (presentationService.pageTokenSecret) {
-          def conference = slideMatcher.group(1)
-          def room = slideMatcher.group(2)
-          def presId = slideMatcher.group(3)
-          def pageNum = slideMatcher.group(5)
-          def expectedToken = generatePageToken(conference, room, presId, Integer.parseInt(pageNum), presentationService.pageTokenSecret)
-          if (pageToken == null || pageToken != expectedToken) {
-            response.setStatus(403)
-            response.outputStream << 'invalid-token'
-            return
-          }
+        def conference = slideMatcher.group(1)
+        def room = slideMatcher.group(2)
+        def presId = slideMatcher.group(3)
+        def pageNum = slideMatcher.group(5)
+        def expectedToken = generatePageToken(conference, room, presId, Integer.parseInt(pageNum), pageTokenKey)
+        if (pageToken == null || pageToken != expectedToken) {
+          response.setStatus(403)
+          response.outputStream << 'invalid-token'
+          return
         }
 
         response.setStatus(200)
@@ -397,12 +400,10 @@ class PresentationController {
 
     if (conf != userSession.meetingID || rm != userSession.meetingID) { response.setStatus(403); return }
     if (rejectInvalidPresentationPath(conf, rm, presentationName)) return
-    if (presentationService.pageTokenSecret) {
-      def pageToken = params.pageToken
-      if (!slide?.isInteger()) { response.setStatus(403); return }
-      def expected = generatePageToken(conf, rm, presentationName, Integer.parseInt(slide), presentationService.pageTokenSecret)
-      if (pageToken == null || pageToken != expected) { response.setStatus(403); return }
-    }
+    def pageToken = params.pageToken
+    if (!slide?.isInteger()) { response.setStatus(403); return }
+    def expected = generatePageToken(conf, rm, presentationName, Integer.parseInt(slide), pageTokenKey)
+    if (pageToken == null || pageToken != expected) { response.setStatus(403); return }
 
     log.error("Nginx should be serving this SVG file! meetingId=" + conf + ",presId=" + presentationName + ",page=" + slide);
 
@@ -432,12 +433,10 @@ class PresentationController {
 
     if (conf != userSession.meetingID || rm != userSession.meetingID) { response.setStatus(403); return }
     if (rejectInvalidPresentationPath(conf, rm, presentationName)) return
-    if (presentationService.pageTokenSecret) {
-      def pageToken = params.pageToken
-      if (!thumb?.isInteger()) { response.setStatus(403); return }
-      def expected = generatePageToken(conf, rm, presentationName, Integer.parseInt(thumb), presentationService.pageTokenSecret)
-      if (pageToken == null || pageToken != expected) { response.setStatus(403); return }
-    }
+    def pageToken = params.pageToken
+    if (!thumb?.isInteger()) { response.setStatus(403); return }
+    def expected = generatePageToken(conf, rm, presentationName, Integer.parseInt(thumb), pageTokenKey)
+    if (pageToken == null || pageToken != expected) { response.setStatus(403); return }
 
     log.error("Nginx should be serving this thumb file! meetingId=" + conf + ",presId=" + presentationName + ",page=" + thumb);
 
@@ -468,12 +467,10 @@ class PresentationController {
 
     if (conf != userSession.meetingID || rm != userSession.meetingID) { response.setStatus(403); return }
     if (rejectInvalidPresentationPath(conf, rm, presentationName)) return
-    if (presentationService.pageTokenSecret) {
-      def pageToken = params.pageToken
-      if (!png?.isInteger()) { response.setStatus(403); return }
-      def expected = generatePageToken(conf, rm, presentationName, Integer.parseInt(png), presentationService.pageTokenSecret)
-      if (pageToken == null || pageToken != expected) { response.setStatus(403); return }
-    }
+    def pageToken = params.pageToken
+    if (!png?.isInteger()) { response.setStatus(403); return }
+    def expected = generatePageToken(conf, rm, presentationName, Integer.parseInt(png), pageTokenKey)
+    if (pageToken == null || pageToken != expected) { response.setStatus(403); return }
 
     InputStream is = null;
     try {
@@ -501,12 +498,10 @@ class PresentationController {
 
     if (conf != userSession.meetingID || rm != userSession.meetingID) { response.setStatus(403); return }
     if (rejectInvalidPresentationPath(conf, rm, presentationName)) return
-    if (presentationService.pageTokenSecret) {
-      def pageToken = params.pageToken
-      if (!textfile?.isInteger()) { response.setStatus(403); return }
-      def expected = generatePageToken(conf, rm, presentationName, Integer.parseInt(textfile), presentationService.pageTokenSecret)
-      if (pageToken == null || pageToken != expected) { response.setStatus(403); return }
-    }
+    def pageToken = params.pageToken
+    if (!textfile?.isInteger()) { response.setStatus(403); return }
+    def expected = generatePageToken(conf, rm, presentationName, Integer.parseInt(textfile), pageTokenKey)
+    if (pageToken == null || pageToken != expected) { response.setStatus(403); return }
 
     log.debug "Controller: Show textfile request for $presentationName $textfile"
     log.error("Nginx should be serving this text file! meetingId=" + conf + ",presId=" + presentationName + ",page=" + textfile);

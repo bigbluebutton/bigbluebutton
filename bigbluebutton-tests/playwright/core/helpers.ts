@@ -1,7 +1,14 @@
 import { env } from 'node:process';
 import { format } from 'node:util';
 
-import { type Browser, type ConsoleMessage, expect, test, type TestInfo } from '@playwright/test';
+import {
+  type APIRequestContext,
+  type Browser,
+  type ConsoleMessage,
+  expect,
+  test,
+  type TestInfo,
+} from '@playwright/test';
 import axios, { AxiosResponse } from 'axios';
 // This is version 4 of chalk, not version 5, which uses ESM
 import * as chalk from 'chalk';
@@ -144,6 +151,10 @@ export async function createMeeting(
   return xmlResponse.response.meetingID[0];
 }
 
+export async function endMeetings(request: APIRequestContext, meetingIDs: string[]): Promise<void> {
+  await Promise.all(meetingIDs.map((meetingID) => request.get(getApiCallUrl('end', { meetingID }))));
+}
+
 // Create a meeting sending an xml `<modules>` payload in the POST body (e.g.
 // sharedNotesInitialContentJson / sharedNotesInitialContentMarkdown). The checksum
 // only covers the query string, so createMeetingUrl still yields a valid URL.
@@ -193,7 +204,7 @@ async function sanitizeLog(
   msg: ConsoleMessage,
   { colorize, drop_references }: { colorize?: boolean; drop_references?: boolean } = {},
 ): Promise<string> {
-  const args = await Promise.all(msg.args().map((itm) => itm.jsonValue()));
+  const args = await Promise.all(msg.args().map((itm) => itm.jsonValue().catch(() => String(itm))));
 
   // Handle cases where args[0] might be undefined or not a string
   if (!args[0] || typeof args[0] !== 'string') {
