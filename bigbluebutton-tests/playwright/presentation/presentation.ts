@@ -1038,6 +1038,35 @@ export class Presentation extends MultiUsers {
     await expect(wbBox).toHaveScreenshot('moderator1-no-zoom.png');
   }
 
+  async compactToolbarZoom() {
+    await this.modPage.waitForSelector(e.whiteboardOptionsButton, ELEMENT_WAIT_LONGER_TIME);
+    await expect(this.modPage.page.locator(e.zoomInButton)).toBeHidden();
+
+    await this.modPage.waitAndClick(e.whiteboardOptionsButton);
+    const zoomIn = this.modPage.page.locator(e.presentationZoomIn);
+    const zoomOut = this.modPage.page.locator(e.presentationZoomOut);
+    const resetZoom = this.modPage.page.locator(e.presentationZoomReset);
+    await expect(zoomIn).toBeVisible();
+    await expect(zoomOut).toBeDisabled();
+    await expect(resetZoom).toBeDisabled();
+
+    await zoomIn.click();
+    await this.modPage.waitAndClick(e.whiteboardOptionsButton);
+    await expect(zoomOut).toBeEnabled();
+    await expect(resetZoom).toBeEnabled();
+
+    await zoomOut.click();
+    await this.modPage.waitAndClick(e.whiteboardOptionsButton);
+    await expect(zoomOut).toBeDisabled();
+    await expect(resetZoom).toBeDisabled();
+
+    await zoomIn.click();
+    await this.modPage.waitAndClick(e.whiteboardOptionsButton);
+    await resetZoom.click();
+    await this.modPage.waitAndClick(e.whiteboardOptionsButton);
+    await expect(resetZoom).toBeDisabled();
+  }
+
   async selectSlide() {
     await this.modPage.waitForSelector(e.skipSlide);
 

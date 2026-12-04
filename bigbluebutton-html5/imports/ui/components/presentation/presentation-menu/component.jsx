@@ -19,6 +19,12 @@ import browserInfo from '/imports/utils/browserInfo';
 import { getSettingsSingletonInstance } from '/imports/ui/services/settings';
 import SvgIcon from '/imports/ui/components/common/icon-svg/component';
 import { useModalRegistration } from '/imports/ui/core/singletons/modalController';
+import {
+  HUNDRED_PERCENT,
+  MAX_PERCENT,
+  MIN_PERCENT,
+  STEP,
+} from '/imports/utils/slideCalcUtils';
 
 const intlMessages = defineMessages({
   downloading: {
@@ -94,6 +100,18 @@ const intlMessages = defineMessages({
     id: 'app.presentation.modal.clearAnnotationsConfirmLabel',
     description: 'Label for the confirm button',
   },
+  zoomInLabel: {
+    id: 'app.presentation.presentationToolbar.zoomInLabel',
+    description: 'Zoom in label',
+  },
+  zoomOutLabel: {
+    id: 'app.presentation.presentationToolbar.zoomOutLabel',
+    description: 'Zoom out label',
+  },
+  zoomReset: {
+    id: 'app.presentation.presentationToolbar.zoomReset',
+    description: 'Reset zoom label',
+  },
 });
 
 const propTypes = {
@@ -121,6 +139,11 @@ const propTypes = {
     id: PropTypes.string,
     type: PropTypes.string,
   })).isRequired,
+  amIPresenter: PropTypes.bool.isRequired,
+  isToolbarCompact: PropTypes.bool.isRequired,
+  isInfiniteWhiteboard: PropTypes.bool,
+  zoom: PropTypes.number.isRequired,
+  zoomChanger: PropTypes.func.isRequired,
 };
 
 const PresentationMenu = (props) => {
@@ -149,6 +172,11 @@ const PresentationMenu = (props) => {
     whiteboardId,
     persistShape,
     hasWBAccess,
+    amIPresenter,
+    isToolbarCompact,
+    isInfiniteWhiteboard = false,
+    zoom,
+    zoomChanger,
   } = props;
 
   const [state, setState] = useState({
@@ -403,6 +431,36 @@ const PresentationMenu = (props) => {
     // if any item is changed, please verify the function handleMouseLeave in whiteboard/hooks.js
     // to make sure the menu is closed when clicking on the options
     const menuItems = [];
+
+    if (amIPresenter && isToolbarCompact) {
+      const minZoom = isInfiniteWhiteboard ? MIN_PERCENT : HUNDRED_PERCENT;
+      menuItems.push(
+        {
+          key: 'list-item-zoom-in',
+          dataTest: 'presentationZoomIn',
+          label: intl.formatMessage(intlMessages.zoomInLabel),
+          icon: 'add',
+          onClick: () => zoomChanger(zoom + STEP),
+          disabled: zoom >= MAX_PERCENT,
+        },
+        {
+          key: 'list-item-zoom-out',
+          dataTest: 'presentationZoomOut',
+          label: intl.formatMessage(intlMessages.zoomOutLabel),
+          icon: 'substract',
+          onClick: () => zoomChanger(zoom - STEP),
+          disabled: zoom <= minZoom,
+        },
+        {
+          key: 'list-item-zoom-reset',
+          dataTest: 'presentationZoomReset',
+          label: intl.formatMessage(intlMessages.zoomReset),
+          icon: 'undo',
+          onClick: () => zoomChanger(HUNDRED_PERCENT),
+          disabled: zoom === HUNDRED_PERCENT,
+        },
+      );
+    }
 
     if (!isIphone) {
       menuItems.push(
