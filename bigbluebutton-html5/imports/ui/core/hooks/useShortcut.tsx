@@ -1,4 +1,4 @@
-import getFromUserSettings from '/imports/ui/services/users-settings';
+import { getListFromUserSettings } from '/imports/ui/services/users-settings';
 import { useEffect, useState } from 'react';
 
 export function useShortcut(param: string): string {
@@ -8,7 +8,7 @@ export function useShortcut(param: string): string {
   const BASE_SHORTCUTS = window.meetingClientSettings.public.app.shortcuts;
 
   useEffect(() => {
-    const ENABLED_SHORTCUTS = getFromUserSettings('bbb_shortcuts', null) as string[] | null;
+    const ENABLED_SHORTCUTS = getListFromUserSettings('bbb_shortcuts');
     const enabled = ENABLED_SHORTCUTS?.map((name) => name.toLowerCase());
 
     const shortcutsString: string = Object.entries(BASE_SHORTCUTS)

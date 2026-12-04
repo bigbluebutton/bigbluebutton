@@ -1,7 +1,7 @@
-import getFromUserSettings from '/imports/ui/services/users-settings';
+import getFromUserSettings, { getBooleanFromUserSettings } from '/imports/ui/services/users-settings';
 
 const mayIRecord = (amIModerator: boolean, allowStartStopRecording: boolean) => {
-  const customRecord = getFromUserSettings('bbb_record_permission', undefined);
+  const customRecord = getBooleanFromUserSettings('bbb_record_permission');
   if (!allowStartStopRecording) return false;
   if (customRecord !== undefined) {
     return customRecord;
