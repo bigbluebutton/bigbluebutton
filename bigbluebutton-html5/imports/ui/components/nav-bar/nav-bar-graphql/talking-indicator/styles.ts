@@ -35,6 +35,7 @@ import Icon from '/imports/ui/components/common/icon/component';
 const TalkingIndicatorButton = styled(Button)`
   display: flex;
   flex-direction: row;
+  align-items: center;
 
   outline: transparent;
   outline-style: dotted;
@@ -62,7 +63,11 @@ const TalkingIndicatorButton = styled(Button)`
     text-overflow: ellipsis;
     white-space: nowrap;
     margin: 0 0 0 0 !important;
-    padding-bottom: 1em;
+    // A line as tall as the font would clip descenders under overflow: hidden, so the
+    // line keeps the font's own height. Its capitals still sit a little above the middle
+    // of that line, so the name is lowered to line up with the icon.
+    line-height: normal;
+    top: 0.07em;
     max-width: ${talkerMaxWidth};
 
     @media ${phoneLandscape} {

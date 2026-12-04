@@ -64,7 +64,11 @@ const MediaArea = (props: MediaAreaProps) => {
     previousRequestedPresenter.current = isRequestingPresenter;
   }, [isRequestingPresenter, amIPresenter, intl]);
 
-  const handleToggleMenu = useCallback(() => {
+  const handleToggleMenu = useCallback((event?: React.MouseEvent<HTMLButtonElement>) => {
+    // The Media Sharing popup does not take focus, so a mouse click would leave the
+    // button focused and its focus ring on while the popup is open. A click fired by
+    // Enter or Space has `detail` 0 and keeps the focus where the keyboard user left it.
+    if (event && event.detail > 0) event.currentTarget.blur();
     setMenuOpen(!menuOpen);
   }, [menuOpen]);
 

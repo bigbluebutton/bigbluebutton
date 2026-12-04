@@ -13,7 +13,7 @@
     "app.chat.loadMoreButtonLabel": "Load More",
     "app.chat.inputPlaceholder": "Message {chatName}",
     "app.chat.titlePublic": "Public Chat",
-    "app.chat.titlePrivate": "Private Chat",
+    "app.chat.titlePrivate": "Private Chats",
     "app.chat.titlePrivateToUser": "Private Chat with {participantName}",
     "app.chat.partnerDisconnected": "{participantName} has left the session",
     "app.chat.moreMessages": "More messages below",
