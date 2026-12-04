@@ -17,6 +17,10 @@ import {
 import logger from '/imports/startup/client/logger';
 
 import { simd } from 'wasm-feature-detect';
+/* eslint-disable import/extensions -- Vite ?url imports name the file */
+import tfliteWasm from '/client/wasm/tflite.wasm?url';
+import tfliteSimdWasm from '/client/wasm/tflite-simd.wasm?url';
+/* eslint-enable import/extensions */
 
 const blurValue = '25px';
 
@@ -374,16 +378,17 @@ export async function createVirtualBackgroundService(parameters = null) {
     const simdSupported = await simd();
 
     const BASE_PATH = getBasePath();
-    // the wasm binaries and the models are requested by name: add the client
-    // build, so that a new build does not get a browser's cached copies
+    // the models are requested by name (the wasm binaries carry a content hash):
+    // add the client build, so that a new build does not get a browser's cached copies
     const VERSION = '?v=' + window.meetingClientSettings.public.app.html5ClientBuild;
-    const locateFile = (file, directory) => directory + file + VERSION;
 
     if (simdSupported) {
-        tflite = await window.createTFLiteSIMDModule({ locateFile });
+        const { default: createTFLiteSIMDModule } = await import('/client/wasm/tflite-simd.js');
+        tflite = await createTFLiteSIMDModule({ locateFile: () => tfliteSimdWasm });
         modelResponse = await fetch(BASE_PATH+MODELS.model144.path+VERSION);
     } else {
-        tflite = await window.createTFLiteModule({ locateFile });
+        const { default: createTFLiteModule } = await import('/client/wasm/tflite.js');
+        tflite = await createTFLiteModule({ locateFile: () => tfliteWasm });
         modelResponse = await fetch(BASE_PATH+MODELS.model96.path+VERSION);
     }
 

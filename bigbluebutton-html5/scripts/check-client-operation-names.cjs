@@ -9,7 +9,7 @@
 // other directories, and an operation put together at run time by concatenating or interpolating
 // strings is not seen. A .graphql or .gql file, an operation under a tag that is not gql, and an
 // operation written as a plain string fail the check, as their names are not read here.
-// Usage: node scripts/check-client-operation-names.js [--write]
+// Usage: node scripts/check-client-operation-names.cjs [--write]
 // With --write, the names in the file are replaced by the client's.
 const fs = require('fs');
 const path = require('path');
@@ -154,7 +154,7 @@ if (missing.length > 0 || extra.length > 0) {
   if (extra.length > 0) console.error(`Names in ${LIST_NAME} that the client no longer sends:\n  ${extra.join('\n  ')}`);
   console.error(`\n${LIST_NAME} lists the operation names of this client, which bbb-graphql-middleware`
     + ' labels by name in its metrics, outside the cap on distinct names. Update that file with the names'
-    + ' above, or run `node scripts/check-client-operation-names.js --write` in bigbluebutton-html5.');
+    + ' above, or run `node scripts/check-client-operation-names.cjs --write` in bigbluebutton-html5.');
   process.exit(1);
 }
 console.log(`${LIST_NAME}: the ${names.size} operation names of the client are listed`);
