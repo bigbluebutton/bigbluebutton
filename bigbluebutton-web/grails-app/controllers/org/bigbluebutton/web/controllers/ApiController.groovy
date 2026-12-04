@@ -1919,10 +1919,14 @@ class ApiController {
       uploadFailReasons.add("file_too_large")
       uploadFailed = true
       // Reported for create's documents as for insertDocument's: either way the caller already got
-      // SUCCESS, and only this tells the presenter why the document is missing.
-      meetingService.sendPresentationUploadMaxFilesizeMessage(
-              presId, "DEFAULT_PRESENTATION_POD", meetingId, presFilename,
-              "preupload-raw-authz-token", bytes.length, (int) Math.min(maxFileSize, Integer.MAX_VALUE))
+      // SUCCESS, and only this tells the presenter why the document is missing. Once the meeting has
+      // started, as a conversion is: akka-apps drops it for a meeting it hasn't made yet.
+      def refusedId = presId, refusedName = presFilename, refusedSize = bytes.length
+      presentationService.whenMeetingStarted(meetingId) {
+        meetingService.sendPresentationUploadMaxFilesizeMessage(
+                refusedId, "DEFAULT_PRESENTATION_POD", meetingId, refusedName,
+                "preupload-raw-authz-token", refusedSize, (int) Math.min(maxFileSize, Integer.MAX_VALUE))
+      }
     } else {
       String presentationDir = presentationService.getPresentationDir()
       presId = Util.generatePresentationId(presFilename)
@@ -2036,10 +2040,14 @@ class ApiController {
             uploadFailReasons.add("file_too_large")
             uploadFailed = true
             // Reported for create's documents as for insertDocument's: either way the caller already
-            // got SUCCESS, and only this tells the presenter why the document is missing.
-            meetingService.sendPresentationUploadMaxFilesizeMessage(
-                    presId, "DEFAULT_PRESENTATION_POD", meetingId, presFilename,
-                    "preupload-download-authz-token", (int) Math.min(maxFileSize, Integer.MAX_VALUE), (int) Math.min(maxFileSize, Integer.MAX_VALUE))
+            // got SUCCESS, and only this tells the presenter why the document is missing. Once the
+            // meeting has started, as a conversion is: akka-apps drops it for a meeting it hasn't made yet.
+            def refusedId = presId, refusedName = presFilename
+            presentationService.whenMeetingStarted(meetingId) {
+              meetingService.sendPresentationUploadMaxFilesizeMessage(
+                      refusedId, "DEFAULT_PRESENTATION_POD", meetingId, refusedName,
+                      "preupload-download-authz-token", (int) Math.min(maxFileSize, Integer.MAX_VALUE), (int) Math.min(maxFileSize, Integer.MAX_VALUE))
+            }
             break
           default:
             log.error("Failed to download presentation=[${address}], meeting=[${meetingId}], fileName=[${presOrigFilename}]")
