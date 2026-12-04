@@ -56,6 +56,7 @@ Behavior:
 - Locale files fetched from `/html5client/locales/`
 - Presentation assets fetched from the BBB presentation API
 - Data polling active (re-fetches every ~10 seconds)
+- With `?dataFetchUrl=<url>` (URL-encoded), the data is read once from that http(s) URL instead, for example a copy of `learning_dashboard_data.json` stored after the meeting (another host must allow it through CORS)
 
 ## Standalone mode
 
