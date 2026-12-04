@@ -66,6 +66,12 @@ async function expectArrowOpensMenu(page: PlaywrightPage, arrow: string, big: st
   await page.keyboard.press('Escape');
   await expect(page.locator(arrow)).toHaveAttribute('aria-expanded', 'false');
   await expect(page.locator(big)).toBeVisible();
+  // Closing the menu gives focus back to the arrow, and the pointer may still rest on it: both
+  // show its tooltip over the buttons around it. Move them away so the next hit tests and
+  // clicks reach the controls.
+  await page.mouse.move(0, 0);
+  await page.locator(arrow).blur();
+  await expect(page.locator('.tippy-box[data-state="visible"]')).toHaveCount(0);
 }
 
 // The other side of the bound: the big buttons still work from their center.
