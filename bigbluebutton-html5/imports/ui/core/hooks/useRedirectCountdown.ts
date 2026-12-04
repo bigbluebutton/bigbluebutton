@@ -10,7 +10,7 @@ const ONE_SECOND = 1000;
 interface RedirectCountdown {
   // whole seconds until onExpire runs, rounded up
   secondsLeft: number;
-  // true while the countdown runs (and after it expired, while the page leaves)
+  // true while the countdown runs; false once it is stopped or has expired
   active: boolean;
   // true once the user stopped the countdown; it does not start again
   stopped: boolean;
@@ -22,7 +22,10 @@ interface RedirectCountdown {
 // timeoutMs becomes a number, so a screen can turn it on after it is mounted.
 const useRedirectCountdown = (timeoutMs: number | null, onExpire: () => void): RedirectCountdown => {
   const duration = typeof timeoutMs === 'number' && timeoutMs >= 0 ? timeoutMs : null;
-  const [secondsLeft, setSecondsLeft] = useState(duration === null ? 0 : Math.ceil(duration / ONE_SECOND));
+  // Ticks and expiry are kept with the duration they belong to, so a countdown that
+  // starts or restarts shows its full duration from its first render
+  const [tick, setTick] = useState<{ duration: number; seconds: number } | null>(null);
+  const [expiredDuration, setExpiredDuration] = useState<number | null>(null);
   const [stopped, setStopped] = useState(false);
   const onExpireRef = useRef(onExpire);
   onExpireRef.current = onExpire;
@@ -31,13 +34,12 @@ const useRedirectCountdown = (timeoutMs: number | null, onExpire: () => void): R
     if (duration === null || stopped) return undefined;
 
     const endsAt = Date.now() + duration;
-    setSecondsLeft(Math.ceil(duration / ONE_SECOND));
     const interval = setInterval(() => {
-      setSecondsLeft(Math.max(0, Math.ceil((endsAt - Date.now()) / ONE_SECOND)));
+      setTick({ duration, seconds: Math.max(0, Math.ceil((endsAt - Date.now()) / ONE_SECOND)) });
     }, ONE_SECOND);
     const timeout = setTimeout(() => {
       clearInterval(interval);
-      setSecondsLeft(0);
+      setExpiredDuration(duration);
       onExpireRef.current();
     }, duration);
 
@@ -49,9 +51,15 @@ const useRedirectCountdown = (timeoutMs: number | null, onExpire: () => void): R
 
   const stop = useCallback(() => setStopped(true), []);
 
+  let secondsLeft = 0;
+  if (duration !== null) {
+    secondsLeft = tick?.duration === duration ? tick.seconds : Math.ceil(duration / ONE_SECOND);
+  }
+
   return {
     secondsLeft,
-    active: duration !== null && !stopped,
+    // once expired the page is leaving: the countdown and its stop button have nothing left to stop
+    active: duration !== null && !stopped && expiredDuration !== duration,
     stopped,
     stop,
   };

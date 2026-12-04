@@ -3,12 +3,17 @@ import { expect } from '@playwright/test';
 import { ELEMENT_WAIT_LONGER_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
 import { Page } from '../core/page';
-import { LOGOUT_URL } from '../meetingEnded/meetingEnded';
+import { LOGOUT_URL, REDIRECT_COUNTDOWN_MESSAGE } from '../meetingEnded/meetingEnded';
 import { MultiUsers } from './multiusers';
 import { openLockViewers, setGuestPolicyOption } from './util';
 
 const GUEST_REDIRECT_DELAY = 15000;
-const GUEST_REDIRECT_COUNTDOWN_MESSAGE = /You will be taken to the home screen in \d+ seconds?\./;
+const GUEST_REDIRECT_FIRST_MESSAGE = 'You will be taken to the home screen in 15 seconds.';
+
+interface CountdownRecord {
+  texts: string[];
+  textAtFocus: string | null;
+}
 
 export class GuestPolicy extends MultiUsers {
   async initTwoWaitingQueues() {
@@ -263,15 +268,60 @@ export class GuestPolicy extends MultiUsers {
     await this.initUserPage(this.context, { shouldCloseAudioModal: false, shouldCheckAllInitialSteps: false });
     await this.userPage.hasText(e.guestMessage, /wait/, 'should keep the attendee waiting for a moderator');
     await this.userPage.page.clock.install();
+    await this.recordGuestCountdown();
     await this.modPage.waitAndClick(e.usersListSidebarButton);
     await this.modPage.waitAndClick(e.authenticatedWaitingUsers);
     await this.modPage.waitAndClick(e.denyGuest);
     await this.userPage.hasText(e.guestMessage, /denied/, 'should deny the attendee', ELEMENT_WAIT_LONGER_TIME);
     await this.userPage.hasText(
       e.guestDeniedCountdown,
-      GUEST_REDIRECT_COUNTDOWN_MESSAGE,
+      REDIRECT_COUNTDOWN_MESSAGE,
       'should show the denied attendee the countdown to the redirect',
     );
+    // the countdown starts after the page is mounted: its first text, the one read with the focused
+    // stay button, must already be the full delay
+    const record = await this.readGuestCountdownRecord();
+    expect(record.texts[0], 'should start the countdown at the full delay').toBe(GUEST_REDIRECT_FIRST_MESSAGE);
+    expect(record.textAtFocus, 'should describe the focused stay button with the full delay').toBe(
+      GUEST_REDIRECT_FIRST_MESSAGE,
+    );
+  }
+
+  // records every text of the guest denied countdown, and its text when the stay button gets the focus
+  async recordGuestCountdown() {
+    await this.userPage.page.evaluate(
+      ([countdownSelector, staySelector]) => {
+        const record: CountdownRecord = { texts: [], textAtFocus: null };
+        (window as unknown as { guestCountdownRecord: CountdownRecord }).guestCountdownRecord = record;
+        const read = () => document.querySelector(countdownSelector)?.textContent ?? null;
+        new MutationObserver(() => {
+          const text = read();
+          if (text !== null && text !== record.texts[record.texts.length - 1]) record.texts.push(text);
+        }).observe(document.body, { childList: true, subtree: true, characterData: true });
+        document.addEventListener(
+          'focusin',
+          (event) => {
+            if ((event.target as Element).matches(staySelector)) record.textAtFocus = read();
+          },
+          true,
+        );
+      },
+      [e.guestDeniedCountdown, e.guestDeniedStay],
+    );
+  }
+
+  async readGuestCountdownRecord(): Promise<CountdownRecord> {
+    return this.userPage.page.evaluate(
+      () => (window as unknown as { guestCountdownRecord: CountdownRecord }).guestCountdownRecord,
+    );
+  }
+
+  async expectNoZeroSecondsCountdown() {
+    const { texts } = await this.readGuestCountdownRecord();
+    expect(
+      texts.filter((text) => text.includes(' 0 seconds')),
+      'should never show 0 seconds',
+    ).toEqual([]);
   }
 
   async deniedGuestCanStay() {
@@ -280,12 +330,13 @@ export class GuestPolicy extends MultiUsers {
     const stayButton = page.locator(e.guestDeniedStay);
     await expect(stayButton, 'should move the focus to the stay button').toBeFocused();
     await expect(stayButton, 'should describe the stay button with the countdown').toHaveAccessibleDescription(
-      GUEST_REDIRECT_COUNTDOWN_MESSAGE,
+      REDIRECT_COUNTDOWN_MESSAGE,
     );
 
     await page.keyboard.press('Enter');
     await this.userPage.wasRemoved(e.guestDeniedCountdown, 'should remove the countdown once stopped');
     await this.userPage.wasRemoved(e.guestDeniedStay, 'should remove the stay button once stopped');
+    await this.expectNoZeroSecondsCountdown();
     await expect(page.locator(e.guestDeniedLeave), 'should move the focus to the leave button').toBeFocused();
     await this.userPage.hasText(
       e.guestDeniedAnnouncement,
@@ -308,6 +359,7 @@ export class GuestPolicy extends MultiUsers {
     const { page } = this.userPage;
     await page.clock.fastForward(GUEST_REDIRECT_DELAY - 2000);
     await this.userPage.hasText(e.guestMessage, /denied/, 'should keep the denied attendee on the page meanwhile');
+    await this.expectNoZeroSecondsCountdown();
     await page.clock.fastForward(3000);
     await page.waitForURL(`${LOGOUT_URL}**`);
     expect(new URL(page.url()).searchParams.get('reasonCode'), 'should pass the code of the reason').toBe(

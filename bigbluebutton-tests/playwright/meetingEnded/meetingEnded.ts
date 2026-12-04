@@ -15,7 +15,8 @@ const SHORT_REDIRECT_DELAY = 5000;
 export const SHORT_REDIRECT_SETTINGS_OVERRIDE: ClientSettingsOverrides = {
   public: { app: { timeoutBeforeRedirectOnMeetingEnd: SHORT_REDIRECT_DELAY } },
 };
-export const REDIRECT_COUNTDOWN_MESSAGE = /You will be taken to the home screen in \d+ seconds?\./;
+// the singular and plural forms of en.json; a countdown never shows 0 seconds
+export const REDIRECT_COUNTDOWN_MESSAGE = /You will be taken to the home screen in (one second|[1-9]\d* seconds)\./;
 
 export async function routeLogoutUrl(context: BrowserContext) {
   await context.route(`${LOGOUT_URL}**`, (route) =>

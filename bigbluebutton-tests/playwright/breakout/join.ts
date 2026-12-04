@@ -59,7 +59,7 @@ const SHORT_TAB_CLOSE_DELAY = 5000;
 export const ENDED_ROOM_WITHOUT_LOGOUT_URL_OVERRIDE = {
   public: { app: { timeoutBeforeRedirectOnMeetingEnd: SHORT_TAB_CLOSE_DELAY, allowDefaultLogoutUrl: false } },
 };
-const CLOSE_TAB_COUNTDOWN_MESSAGE = /This tab will close in \d+ seconds?\./;
+const CLOSE_TAB_COUNTDOWN_MESSAGE = /This tab will close in (one second|[1-9]\d* seconds)\./;
 
 interface RoomPrivateChat {
   disabledFeatures: string[];
