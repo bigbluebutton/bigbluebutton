@@ -281,7 +281,8 @@ func TestCheckRefs(t *testing.T) {
 	md := "# bbb-web code\n\n## User2 model\n\n```\n## Not a heading\n```\n\n## The `Prop2` classes!\n\n## User2 model\n\n#No space\n" +
 		"\n### Closed ##\n\n   ## Indented\n\n~~~\n## Tilde fenced\n~~~\n\n    ## Code, four spaces in\n" +
 		"\n````md\n```\n## Inside a longer fence\n```go\n~~~\n## Still inside\n````\n\n## After the fences\n" +
-		"\n``` not `a` fence\n## After a run that opens no fence\n"
+		"\n``` not `a` fence\n## After a run that opens no fence\n" +
+		"\n## Again\n\n## Again\n\n## Again-1\n"
 	for name, data := range map[string]string{"coverage/leftovers.md": md, "cases/end/x.yaml": "id: x\n"} {
 		if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(name)), []byte(data), 0o644); err != nil {
 			t.Fatal(err)
@@ -306,6 +307,7 @@ func TestCheckRefs(t *testing.T) {
 		"coverage/leftovers.md#still-inside",          // nor does another mark, or a run with text after it
 		"coverage/leftovers.md#after-the-fences",
 		"coverage/leftovers.md#after-a-run-that-opens-no-fence",
+		"coverage/leftovers.md#again-1-1", // the third: again-1 is the second's
 	}
 	cfg := &Config{}
 	for _, r := range refs {

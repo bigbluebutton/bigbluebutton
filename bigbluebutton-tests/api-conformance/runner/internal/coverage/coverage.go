@@ -569,18 +569,18 @@ func CheckRefs(cfg *Config, root string) []string {
 // markdownAnchors returns the anchors GitHub gives a Markdown file's ATX
 // headings (# to ######, up to three spaces in, a closing run of # left
 // out), outside ``` and ~~~ fences: lower case, without punctuation,
-// spaces as hyphens, and -1, -2 and so on after a repeat. It takes a
-// heading's text as written, so a link, inline HTML or _emphasis_ in it
-// gives another anchor than GitHub's, and it doesn't see a heading
-// underlined with === or ---.
+// spaces as hyphens, and -1, -2 and so on after a repeat (one no other
+// heading has). It takes a heading's text as written, so a link, inline
+// HTML or _emphasis_ in it gives another anchor than GitHub's, and it
+// doesn't see a heading underlined with === or ---.
 func markdownAnchors(path string) (map[string]bool, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
 	}
 	anchors := map[string]bool{}
-	seen := map[string]int{}
-	fence := "" // the open fence's run of ` or ~
+	seen := map[string]int{} // how many repeats of an anchor so far
+	fence := ""              // the open fence's run of ` or ~
 	for _, line := range strings.Split(string(data), "\n") {
 		line = strings.TrimSuffix(line, "\r")
 		if indent := len(line) - len(strings.TrimLeft(line, " ")); indent > 3 {
@@ -619,13 +619,14 @@ func markdownAnchors(path string) (map[string]bool, error) {
 				b.WriteRune(r)
 			}
 		}
+		// A repeat gets the next -n no earlier heading has, as on GitHub:
+		// # A, # A and # A-1 are a, a-1 and a-1-1.
 		a := b.String()
-		if n := seen[a]; n > 0 {
-			anchors[fmt.Sprintf("%s-%d", a, n)] = true
-		} else {
-			anchors[a] = true
+		for base := a; anchors[a]; {
+			seen[base]++
+			a = fmt.Sprintf("%s-%d", base, seen[base])
 		}
-		seen[a]++
+		anchors[a] = true
 	}
 	return anchors, nil
 }
