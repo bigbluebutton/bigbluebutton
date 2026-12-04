@@ -144,7 +144,7 @@ const PollingSecret = styled.div`
 // box to tick, both render as a row of rounded option boxes and nothing says more than one
 // answer is allowed. Sits left of the label and is decorative - the real checkbox below
 // carries the semantics - so it is aria-hidden at the call site.
-const MultipleChoiceIndicator = styled.span`
+const MultipleChoiceIndicator = styled.span<{ $single?: boolean }>`
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
@@ -152,7 +152,7 @@ const MultipleChoiceIndicator = styled.span`
   width: 1.25rem;
   height: 1.25rem;
   border: ${borderSize} solid currentColor;
-  border-radius: ${borderRadius};
+  border-radius: ${({ $single }) => ($single ? '50%' : borderRadius)};
   box-sizing: border-box;
 
   /* The tick: two borders of an empty box, rotated into a check. Hidden rather than
@@ -173,7 +173,7 @@ const MultipleChoiceIndicator = styled.span`
 // both to read as a caption rather than a second heading.
 const MultipleChoiceHint = styled.div`
   margin-bottom: ${lgPadding};
-  text-align: left;
+  text-align: start;
   font-size: ${fontSizeSmall};
   font-weight: ${textFontWeight};
   color: ${colorText};
@@ -192,9 +192,9 @@ const MultipleChoiceGrid = styled.div`
 
 const MultipleChoiceLabel = styled.label<{ $checked: boolean }>`
   ${pollOptionBox}
-  justify-content: flex-start;
+  justify-content: start;
   gap: ${lgPadding};
-  text-align: left;
+  text-align: start;
 
   ${({ $checked }) => $checked && css`
     ${pollOptionBoxActive}
@@ -210,6 +210,18 @@ const MultipleChoiceLabel = styled.label<{ $checked: boolean }>`
       }
     }
   `}
+`;
+
+const ScreenReaderOnly = styled.span`
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 `;
 
 const MultipleChoiceOption = styled.div`
@@ -348,6 +360,7 @@ export default {
   MultipleChoiceOption,
   MultipleChoiceInput,
   MultipleChoiceLabel,
+  ScreenReaderOnly,
   Overlay,
   QHeader,
   QTitle,

@@ -665,6 +665,8 @@ public:
     quiz:
       enabled: true
       quickPollCorrectAnswerSuffix: "__"
+      # Require participants to confirm a single-choice quiz answer before sending it.
+      answerConfirmationStep: true
   captions:
     background: '#000000'
     # maximum number of characters accepted in a single caption submission.

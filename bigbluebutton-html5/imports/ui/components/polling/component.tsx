@@ -59,6 +59,15 @@ const intlMessages = defineMessages({
   multipleResponseHint: {
     id: 'app.polling.multipleResponseHint',
   },
+  singleResponseHint: {
+    id: 'app.polling.singleResponseHint',
+  },
+  singleResponsePending: {
+    id: 'app.polling.singleResponsePending',
+  },
+  singleResponseSelectedAnnouncement: {
+    id: 'app.polling.singleResponseSelectedAnnouncement',
+  },
 });
 
 const validateInput = (i: string) => {
@@ -133,6 +142,10 @@ const PollingGraphql: React.FC<PollingGraphqlProps> = (props) => {
     }
     checkedAnswers.sort();
     setCheckedAnswers([...checkedAnswers]);
+  };
+
+  const handleRadioChange = (answerId: number) => {
+    setCheckedAnswers([answerId]);
   };
 
   const handleMessageKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -257,7 +270,14 @@ const PollingGraphql: React.FC<PollingGraphqlProps> = (props) => {
     );
   };
 
-  const renderCheckboxAnswers = () => {
+  const renderSelectableAnswers = (singleResponse = false) => {
+    const selectedOption = poll.options.find(({ optionId }) => checkedAnswers.includes(optionId));
+    const hintId = singleResponse ? 'pollSingleChoiceHint' : 'pollMultipleChoiceHint';
+    let hintMessage = intlMessages.multipleResponseHint;
+    if (singleResponse) {
+      hintMessage = selectedOption ? intlMessages.singleResponsePending : intlMessages.singleResponseHint;
+    }
+
     return (
       <div>
         {poll.questionText.length === 0 && (
@@ -269,10 +289,13 @@ const PollingGraphql: React.FC<PollingGraphqlProps> = (props) => {
             }
           </Styled.PollingTitle>
         )}
-        <Styled.MultipleChoiceHint id="pollMultipleChoiceHint" data-test="multipleResponseHint">
-          {intl.formatMessage(intlMessages.multipleResponseHint)}
+        <Styled.MultipleChoiceHint id={hintId} data-test={singleResponse ? 'quizResponseHint' : 'multipleResponseHint'}>
+          {intl.formatMessage(hintMessage)}
         </Styled.MultipleChoiceHint>
-        <Styled.MultipleChoiceGrid role="group" aria-describedby="pollMultipleChoiceHint">
+        <Styled.MultipleChoiceGrid
+          role={singleResponse ? 'radiogroup' : 'group'}
+          aria-describedby={hintId}
+        >
           {poll.options.map((option) => {
             const formattedMessageIndex = option.optionDesc.toLowerCase();
             let label = option.optionDesc;
@@ -284,17 +307,21 @@ const PollingGraphql: React.FC<PollingGraphqlProps> = (props) => {
             return (
               <Styled.MultipleChoiceOption key={option.optionId} data-test="optionsAnswers">
                 <Styled.MultipleChoiceInput
-                  type="checkbox"
+                  type={singleResponse ? 'radio' : 'checkbox'}
+                  name={singleResponse ? `quiz-${poll.pollId}` : undefined}
                   id={`answerInput${option.optionDesc}`}
                   checked={checked}
-                  onChange={() => handleCheckboxChange(option.optionId)}
+                  onChange={() => (singleResponse
+                    ? handleRadioChange(option.optionId)
+                    : handleCheckboxChange(option.optionId))}
                   aria-describedby={`pollAnswerDesc${option.optionDesc}`}
+                  data-test={singleResponse ? 'quizAnswerOption' : undefined}
                 />
                 <Styled.MultipleChoiceLabel
                   htmlFor={`answerInput${option.optionDesc}`}
                   $checked={checked}
                 >
-                  <Styled.MultipleChoiceIndicator aria-hidden="true" />
+                  <Styled.MultipleChoiceIndicator $single={singleResponse} aria-hidden="true" />
                   {label}
                 </Styled.MultipleChoiceLabel>
                 <Styled.Hidden id={`pollAnswerDesc${option.optionDesc}`}>
@@ -306,6 +333,13 @@ const PollingGraphql: React.FC<PollingGraphqlProps> = (props) => {
             );
           })}
         </Styled.MultipleChoiceGrid>
+        {singleResponse && (
+          <Styled.ScreenReaderOnly aria-live="polite" data-test="quizSelectionAnnouncement">
+            {selectedOption && intl.formatMessage(intlMessages.singleResponseSelectedAnnouncement, {
+              option: selectedOption.optionDesc,
+            })}
+          </Styled.ScreenReaderOnly>
+        )}
         <div>
           <Styled.SubmitVoteButton
             disabled={checkedAnswers.length === 0}
@@ -314,12 +348,15 @@ const PollingGraphql: React.FC<PollingGraphqlProps> = (props) => {
             label={intl.formatMessage(intlMessages.submitLabel)}
             aria-label={intl.formatMessage(intlMessages.submitAriaLabel)}
             onClick={() => handleSubmit(poll.pollId)}
-            data-test="submitAnswersMultiple"
+            data-test={singleResponse ? 'submitQuizAnswer' : 'submitAnswersMultiple'}
           />
         </div>
       </div>
     );
   };
+
+  const answerConfirmationStep = window.meetingClientSettings.public.poll.quiz?.answerConfirmationStep ?? true;
+  const showQuizConfirmation = poll.quiz && answerConfirmationStep;
 
   return ReactDOM.createPortal(
     <Styled.Overlay>
@@ -344,8 +381,8 @@ const PollingGraphql: React.FC<PollingGraphqlProps> = (props) => {
             </Styled.QText>
           </Styled.QHeader>
         )}
-        {poll.multipleResponses
-          ? renderCheckboxAnswers()
+        {poll.multipleResponses || showQuizConfirmation
+          ? renderSelectableAnswers(showQuizConfirmation)
           : renderButtonAnswers()}
       </Styled.PollingContainer>
     </Styled.Overlay>,
