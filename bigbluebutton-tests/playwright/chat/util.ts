@@ -14,6 +14,12 @@ export const EMOJI_PICKER_SETTINGS_OVERRIDE: ClientSettingsOverrides = {
   },
 };
 
+// the clear confirmation is read from the server settings (useMeetingSettings), so it is
+// turned off per meeting through the create module, not the client-side override
+export const CLEAR_CONFIRMATION_DISABLED_SETTINGS_OVERRIDE: ClientSettingsOverrides = {
+  public: { chat: { clearPublicChatConfirmationStep: false } },
+};
+
 export async function openPublicChat(testPage: Page) {
   const { chatEnabled } = testPage.settings || {};
 
