@@ -675,7 +675,14 @@ const SidebarCreateBreakout: React.FC<SidebarCreateBreakoutProps> = ({
 
       <Styled.MoreOptionsToggle
         data-test="moreOptionsToggle"
-        onClick={() => setMoreOptionsOpen(!moreOptionsOpen)}
+        onClick={() => {
+          // The options sit at the top of the scroll area: when they open, scroll back to
+          // the top so they appear right under the toggle even if the rooms were scrolled.
+          if (!moreOptionsOpen && scrollContainerRef.current) {
+            scrollContainerRef.current.scrollTop = 0;
+          }
+          setMoreOptionsOpen(!moreOptionsOpen);
+        }}
         aria-label={intl.formatMessage(intlMessages.moreOptions)}
         aria-expanded={moreOptionsOpen}
         aria-controls="breakout-more-options"
@@ -685,25 +692,28 @@ const SidebarCreateBreakout: React.FC<SidebarCreateBreakoutProps> = ({
         </Styled.ExpandIcon>
         {intl.formatMessage(intlMessages.moreOptions)}
       </Styled.MoreOptionsToggle>
-      <Styled.MoreOptionsContent id="breakout-more-options" $expanded={moreOptionsOpen}>
-        {optionsConfig.filter((o) => o.allowed).map((opt) => {
-          const switchId = (opt as { inputId?: string }).inputId ?? `opt-${opt.key}`;
-          return (
-            <Styled.OptionRow key={opt.key} htmlFor={switchId}>
-              <Styled.MaterialSwitch
-                id={switchId}
-                checked={opt.checked}
-                onChange={opt.onChange}
-                disabled={(opt as { disabled?: boolean }).disabled}
-                size="small"
-              />
-              {opt.label}
-            </Styled.OptionRow>
-          );
-        })}
-      </Styled.MoreOptionsContent>
-
       <Styled.ScrollContent ref={scrollContainerRef} onDragOver={handleScrollDragOver}>
+        {/* Inside the scroll area, so a long list (wrapped labels, larger fonts) scrolls
+            with the rooms instead of pushing the Start button out of the panel. */}
+        <Styled.MoreOptionsContent id="breakout-more-options" $expanded={moreOptionsOpen}>
+          <Styled.MoreOptionsList>
+            {optionsConfig.filter((o) => o.allowed).map((opt) => {
+              const switchId = (opt as { inputId?: string }).inputId ?? `opt-${opt.key}`;
+              return (
+                <Styled.OptionRow key={opt.key} htmlFor={switchId}>
+                  <Styled.MaterialSwitch
+                    id={switchId}
+                    checked={opt.checked}
+                    onChange={opt.onChange}
+                    disabled={(opt as { disabled?: boolean }).disabled}
+                    size="small"
+                  />
+                  {opt.label}
+                </Styled.OptionRow>
+              );
+            })}
+          </Styled.MoreOptionsList>
+        </Styled.MoreOptionsContent>
         {infoBannerVisible && (
           <Styled.InfoBanner>
             <Styled.InfoIcon>ℹ</Styled.InfoIcon>

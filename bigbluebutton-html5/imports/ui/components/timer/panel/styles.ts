@@ -369,6 +369,8 @@ const MusicSwitchLabel = styled(FormControlLabel)`
   }
 `;
 
+// The knob fills the track height minus the 2px inset on every side, so it is
+// centred on the track both off and on.
 const MaterialSwitch = materialStyled(Switch)(({ theme }) => ({
   width: 24,
   height: 14,
@@ -379,13 +381,13 @@ const MaterialSwitch = materialStyled(Switch)(({ theme }) => ({
     '& .MuiSwitch-thumb': {
     },
     '& .MuiSwitch-switchBase.Mui-checked': {
-      transform: 'translateX(9px)',
+      transform: 'translateX(8px)',
     },
   },
   '& .MuiSwitch-switchBase': {
     padding: 2,
     '&.Mui-checked': {
-      transform: 'translateX(12px)',
+      transform: 'translateX(10px)',
       color: '#fff',
       '& + .MuiSwitch-track': {
         opacity: 1,
@@ -395,13 +397,12 @@ const MaterialSwitch = materialStyled(Switch)(({ theme }) => ({
   },
   '& .MuiSwitch-thumb': {
     boxShadow: '0 2px 4px 0 rgb(0 35 11 / 20%)',
-    width: 7,
-    height: 7,
+    width: 10,
+    height: 10,
     borderRadius: 6,
     transition: theme.transitions.create(['width'], {
       duration: 200,
     }),
-    transform: 'translateY(1px)',
   },
   '& .MuiSwitch-track': {
     borderRadius: 16 / 2,

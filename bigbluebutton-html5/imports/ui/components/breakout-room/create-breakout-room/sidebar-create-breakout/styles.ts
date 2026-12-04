@@ -312,23 +312,37 @@ export const ExpandIcon = styled.div<{ $expanded: boolean }>`
 
 // Hidden once collapsed, so the options leave the Tab order and the accessibility tree.
 // The visibility change waits for the collapse animation and is immediate on expand.
+// The single grid row animates between 0fr and 1fr, so the expanded list always gets
+// its full height (long labels, larger font sizes) instead of a fixed cap. It sits at the
+// top of ScrollContent, which already has the side padding and scrolls when needed.
 export const MoreOptionsContent = styled.div<{ $expanded: boolean }>`
-  overflow: hidden;
-  max-height: ${({ $expanded }) => ($expanded ? '300px' : '0')};
+  display: grid;
+  grid-template-rows: ${({ $expanded }) => ($expanded ? '1fr' : '0fr')};
   visibility: ${({ $expanded }) => ($expanded ? 'visible' : 'hidden')};
-  transition: max-height 0.3s ease, visibility 0s linear ${({ $expanded }) => ($expanded ? '0s' : '0.3s')};
-  padding: ${({ $expanded }) => ($expanded ? '0.25rem 1rem 0.5rem' : '0 1rem')};
-  flex-shrink: 0;
+  transition: grid-template-rows 0.3s ease, visibility 0s linear ${({ $expanded }) => ($expanded ? '0s' : '0.3s')};
+  padding: ${({ $expanded }) => ($expanded ? '0.25rem 0 0.5rem' : '0')};
 `;
 
+export const MoreOptionsList = styled.div`
+  overflow: hidden;
+  min-height: 0;
+`;
+
+// The switch lines up with the first line of the label, which can wrap to several lines.
 export const OptionRow = styled.label`
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.5rem;
   padding: 0.35rem 0;
   font-size: ${fontSizeBase};
   color: ${colorText};
   cursor: pointer;
+
+  & > .MuiSwitch-root {
+    flex-shrink: 0;
+    // Centres the 14px switch on the first line of text.
+    margin-top: calc((1lh - 14px) / 2);
+  }
 `;
 
 export const InfoBanner = styled.div`
@@ -589,6 +603,8 @@ export const StartButtonWrapper = styled.div`
   margin-top: auto;
 `;
 
+// The knob fills the track height minus the 2px inset on every side, so it is
+// centred on the track both off and on.
 export const MaterialSwitch = materialStyled(Switch)(({ theme }) => ({
   width: 24,
   height: 14,
@@ -596,13 +612,13 @@ export const MaterialSwitch = materialStyled(Switch)(({ theme }) => ({
   display: 'flex',
   '&:active': {
     '& .MuiSwitch-switchBase.Mui-checked': {
-      transform: 'translateX(9px)',
+      transform: 'translateX(8px)',
     },
   },
   '& .MuiSwitch-switchBase': {
     padding: 2,
     '&.Mui-checked': {
-      transform: 'translateX(12px)',
+      transform: 'translateX(10px)',
       color: '#fff',
       '& + .MuiSwitch-track': {
         opacity: 1,
@@ -615,11 +631,10 @@ export const MaterialSwitch = materialStyled(Switch)(({ theme }) => ({
   },
   '& .MuiSwitch-thumb': {
     boxShadow: '0 2px 4px 0 rgb(0 35 11 / 20%)',
-    width: 7,
-    height: 7,
+    width: 10,
+    height: 10,
     borderRadius: 6,
     transition: theme.transitions.create(['width'], { duration: 200 }),
-    transform: 'translateY(1px)',
   },
   '& .MuiSwitch-track': {
     borderRadius: 16 / 2,
@@ -654,6 +669,7 @@ export default {
   MoreOptionsToggle,
   ExpandIcon,
   MoreOptionsContent,
+  MoreOptionsList,
   OptionRow,
   InfoBanner,
   InfoIcon,
