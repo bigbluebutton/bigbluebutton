@@ -465,7 +465,7 @@ class AudioSettings extends React.Component {
     // Both disabled while the on-device language pack of the transcription language is checked or
     // downloaded
     setFooterContent(
-      <>
+      <ModalStyles.FooterActions>
         <ModalStyles.FooterButton
           variant="subtle"
           label={(isConnected || skipAudioOptions())
@@ -483,7 +483,7 @@ class AudioSettings extends React.Component {
           onClick={() => this.handleConfirmationClick()}
           disabled={isConnecting || producingStreams || transcriptionNotReady}
         />
-      </>,
+      </ModalStyles.FooterActions>,
     );
   }
 

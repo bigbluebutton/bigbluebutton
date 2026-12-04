@@ -632,7 +632,7 @@ class LockViewersComponent extends Component {
         showDividers
         shouldCloseOnOverlayClick
         footerContent={(
-          <>
+          <ModalStyles.FooterActions>
             <ModalStyles.FooterButton
               variant="subtle"
               dataTest="cancelLockSettings"
@@ -645,7 +645,7 @@ class LockViewersComponent extends Component {
               label={intl.formatMessage(intlMessages.buttonApply)}
               onClick={() => this.handleSave()}
             />
-          </>
+          </ModalStyles.FooterActions>
         )}
         {...{
           isOpen,
