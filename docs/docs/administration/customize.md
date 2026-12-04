@@ -757,6 +757,29 @@ voiceConf {
 
 Restart your server with `sudo bbb-conf --restart` to apply the changes.
 
+#### Change the push-to-talk key
+
+With push-to-talk on (Settings > Application > "Audio push to talk", on by default through `public.app.defaultSettings.application.pushToTalkEnabled`), a muted user who holds `M` is unmuted until the key is released. The key does nothing while a text field has the focus, or while `Alt` or `Ctrl` is held with it.
+
+To use another key, set `public.app.pushToTalkKey` in `/etc/bigbluebutton/bbb-html5.yml`, for example the right `Ctrl` key:
+
+```bash
+test -s /etc/bigbluebutton/bbb-html5.yml || echo '{}' > /etc/bigbluebutton/bbb-html5.yml
+yq-go e -i '.public.app.pushToTalkKey = "ControlRight"' /etc/bigbluebutton/bbb-html5.yml
+```
+
+and run `bbb-conf --restart`. To change it for one meeting only, pass the same setting in a [client settings override](/development/api#clientsettingsoverride) on the `create` call.
+
+The value is compared with both the `key` and the `code` of the browser's keyboard event:
+
+- A character, such as the default `m`, is the key that types it in the user's keyboard layout. It is case-sensitive: with Caps Lock on, the key types `M` and push-to-talk does not start.
+- A key name, such as `KeyM`, `F9` or `ControlRight`, is the physical key, whatever the layout, Shift or Caps Lock state.
+- A modifier key, such as `ControlRight` or `AltRight`, works on its own. `ControlRight` and `ControlLeft` are different keys.
+
+The mute button's tooltip and the shortcuts list in Settings show the configured key.
+
+Screen readers such as NVDA and JAWS use single letters, `M` among them, to move around a page in browse mode, so the page does not receive them. A modifier key such as `ControlRight` is not one of these navigation keys. Note that both screen readers stop speaking when `Ctrl` is pressed.
+
 #### Turn off "you are now muted"
 
 When using audio through FreeSWITCH and/or mediasoup, you can remove this sound for all users by editing `/opt/freeswitch/etc/freeswitch/autoload_configs/conference.conf.xml` and moving the lines containing `muted-sound` and `unmuted-sound` into the commented section.

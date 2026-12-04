@@ -637,6 +637,7 @@ export const elements = {
   selfViewDisableToggleBtn: 'input[data-test="selfViewDisableToggleBtn"]',
   selfViewDisabledLabel: 'Self-view disabled',
   shortcutsTab: 'span[id="shortcutsTab"]',
+  buttonTooltip: 'div[data-tippy-root]',
   audioTab: 'span[id="audioTab"]',
   advancedFilteringRadio: 'input[data-test="advancedFilteringRadio"]',
   standardFilteringRadio: 'input[data-test="standardFilteringRadio"]',
