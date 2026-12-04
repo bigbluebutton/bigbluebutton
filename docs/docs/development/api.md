@@ -149,6 +149,7 @@ Updated in 4.0:
   - **Changed:** The `meetingEndedURL` callback carries the query parameters `recordingmarks` and `meetingID`, appended to the query of the URL (added in 4.0.1; 4.0.0 called the URL unchanged). See [Meeting Ended Callback URL](#meeting-ended-callback-url).
 - **join**
   - **Added parameter:** `userdata-bbb_show_shortcuts_in_tooltips` (added in 4.0.5; `false` keeps the keyboard shortcut out of the button tooltips for that user, overriding `public.app.showShortcutsInTooltips`).
+  - **Changed:** A `userdata-bbb_*` value of the wrong type is ignored and the default applies (changed in 4.0.6). Boolean parameters accept only `true` or `false`, in any letter case: `1`, `0`, `yes` and an empty value used to be read as true or false and no longer are. List parameters accept only a list: a value without brackets (`draw,text`) is no longer read. See [User metadata parameters](#user-metadata-parameters).
   - **Changed:** Parameter `enforceLayout` accepted values are now `UNIFIED_LAYOUT`, `CAMERAS_ONLY`, `PARTICIPANTS_AND_CHAT_ONLY`, `PRESENTATION_ONLY`, `MEDIA_ONLY` (the deprecated `CUSTOM_LAYOUT`, `SMART_LAYOUT`, `PRESENTATION_FOCUS`, `VIDEO_FOCUS` are no longer accepted).
   - **Changed:** Parameter `fullName` is now limited to 255 characters; a longer value is rejected with the `fullNameTooLong` message key (previously unbounded).
   - **Removed parameters:** `userdata-bbb_change_layout` (redundant with `userdata-bbb_default_layout`; its legacy `smart`/`videoFocus`/`presentationFocus`/`custom` values no longer exist), `userdata-enable-user-reaction` (redundant with the `userReactions` `disabledFeatures` option and `public.userReaction.enabled` in `settings.yml`) and `userdata-bbb_parent_room_moderator` (removed in 4.0.1; akka-apps no longer appends it to the breakout join URLs it generates; nothing has read it since 3.0.25, when breakout rooms started keeping the parent-room role, so the role itself tells who may remove users).
@@ -806,6 +807,8 @@ Any `join` parameter whose name starts with `userdata-` is accepted and stored a
 The `bbb_` prefix, that is every `userdata-bbb_*` parameter, is reserved for BigBlueButton. Integrations that attach their own per-user data must use their own prefix (for example `userdata-myapp_cohort=2026A`); such parameters are stored and passed along unchanged, and the client ignores them.
 
 Values are URL encoded. The client parses each value as JSON where possible and otherwise keeps it as a string, so booleans are written `true` or `false`, and lists are JSON arrays with double quotes: `["draw","text"]` is passed as `userdata-bbb_presenter_tools=%5B%22draw%22%2C%22text%22%5D`.
+
+A value of the wrong type is ignored and the default applies: a boolean parameter only accepts `true` or `false` (in any letter case), so `1`, `0`, `yes` or an empty value fall back to the default, and a list parameter only accepts a list. Lists written with single quotes (`['draw','text']`), as older versions of this documentation showed, are still read.
 
 Each parameter overrides one default of the client's `settings.yml`, named in the **Default** column; the same key can be changed for the whole server in `/etc/bigbluebutton/bbb-html5.yml` (see [Configuration Files](/administration/configuration-files)).
 
