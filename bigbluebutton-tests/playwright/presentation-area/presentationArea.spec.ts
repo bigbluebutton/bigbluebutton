@@ -1,6 +1,9 @@
 import type { APIRequestContext, Browser, BrowserContext, Page as PlaywrightPage, TestInfo } from '@playwright/test';
 
+import { isLiveKit } from '../core/livekit';
+import { trackPeerConnections } from '../core/rtcStatsProbe';
 import { test } from '../core/setup/fixtures';
+import { useScreenAudioTone } from '../screenshare/util';
 import {
   CONTENT_LABELS,
   CORE_CONTENTS,
@@ -11,16 +14,10 @@ import {
 
 const needsPlugin = (...contents: MediaAreaContent[]) => contents.includes('pluginContent');
 
-// With the LiveKit bridge, camera as content keeps running when a screenshare or an external
-// video starts over it. Stopping the new content then stops the camera instead. These fail before
-// #26150 too. With the bbb-webrtc-sfu bridge, the external video case passes and the screenshare
-// one is flaky.
-const KNOWN_ISSUES: [MediaAreaContent, MediaAreaContent][] = [
-  ['screenshare', 'cameraAsContent'],
-  ['externalVideo', 'cameraAsContent'],
-  // #26643: on both bridges the presenter's preview can stay empty after the switch
-  ['cameraAsContent', 'screenshare'],
-];
+// With the LiveKit bridge, camera as content keeps running when an external video starts over it.
+// Stopping the external video then stops the camera instead. This fails before #26150 too. With
+// the bbb-webrtc-sfu bridge, it passes.
+const KNOWN_ISSUES: [MediaAreaContent, MediaAreaContent][] = [['externalVideo', 'cameraAsContent']];
 const isKnownIssue = (next: MediaAreaContent, previous: MediaAreaContent) =>
   KNOWN_ISSUES.some(([n, p]) => n === next && p === previous);
 
@@ -288,25 +285,49 @@ test.describe.parallel('Presentation area content', { tag: ['@ci', '@media'] }, 
     await presentationArea.pluginRerenderOnTopShowsNewContent();
   });
 
-  // Fails before #26150 too: opening the camera as content view stops the screenshare, even when
-  // the presenter backs out without sharing
-  test(
-    'Opening the camera as content view without sharing keeps the screenshare',
-    { tag: '@known-issue' },
-    async ({ browser, page, context, request }, testInfo) => {
-      const presentationArea = await init(
-        {
-          browser,
-          page,
-          context,
-          request,
-        },
+  // Opening the camera as content view must not stop the screenshare when the presenter backs
+  // out without sharing
+  test('Opening the camera as content view without sharing keeps the screenshare', async ({
+    browser,
+    page,
+    context,
+    request,
+  }, testInfo) => {
+    const presentationArea = await init(
+      {
+        browser,
+        page,
+        context,
+        request,
+      },
+      testInfo,
+      false,
+    );
+    await presentationArea.cameraPickerCancelKeepsScreenshare();
+  });
+
+  for (const audio of [true, false]) {
+    test(`A viewer receives the screen and camera replacements ${audio ? 'with' : 'without'} screen audio`, async ({
+      browser,
+      page,
+      context,
+    }, testInfo) => {
+      const area = new PresentationArea(browser, context);
+      const viewerContext = await browser.newContext();
+      await trackPeerConnections(viewerContext);
+      if (audio) await useScreenAudioTone(page);
+      const capture = { screenshare: { constraints: { audio } } };
+      await area.initModPage(page, {
         testInfo,
-        false,
-      );
-      await presentationArea.cameraPickerCancelKeepsScreenshare();
-    },
-  );
+        clientSettingsOverrides: { public: { media: { livekit: capture }, kurento: capture } },
+      });
+      // LiveKit uses the room's audio playback. The legacy player plays its own audio.
+      const joinRoomAudio = audio && isLiveKit;
+      await area.initUserPage(viewerContext, { testInfo, shouldCloseAudioModal: !joinRoomAudio });
+      if (joinRoomAudio) await area.userPage.joinMicrophone({ shouldUnmute: false });
+      await area.viewerFollowsCameraReplacement(audio);
+    });
+  }
 
   test('Viewers follow every replacement of the presentation area content', async ({
     browser,

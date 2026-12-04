@@ -4,6 +4,7 @@ import { ELEMENT_WAIT_EXTRA_LONG_TIME, ELEMENT_WAIT_LONGER_TIME } from '../core/
 import { elements as e } from '../core/elements';
 import { Page } from '../core/page';
 import { parameters } from '../core/parameters';
+import { expectAudioReceived, expectAudioSilent, expectVideoReceived } from '../core/rtcStatsProbe';
 import { EXTERNAL_VIDEO_URL, routeExternalVideo } from '../presentation/util';
 import { startScreenshare } from '../screenshare/util';
 import { MultiUsers } from '../user/multiusers';
@@ -443,6 +444,44 @@ export class PresentationArea extends MultiUsers {
     await this.closeMediaArea();
     await this.modPage.page.waitForTimeout(ELEMENT_WAIT_LONGER_TIME / 2);
     await this.assertShown('screenshare');
+  }
+
+  async viewerFollowsCameraReplacement(withAudio: boolean) {
+    const presenter = this.modPage.page.locator(e.screenShareVideo);
+    const viewer = this.userPage.page.locator(e.screenShareVideo);
+    await this.waitForWhiteboard();
+    for (const content of ['screenshare', 'cameraAsContent', 'screenshare'] as const) {
+      await this.start(content);
+      const isCamera = content === 'cameraAsContent';
+      const source = await presenter.evaluate((video: HTMLVideoElement) => {
+        const stream = video.srcObject as MediaStream;
+        const { width, height } = stream.getVideoTracks()[0].getSettings();
+        return { aspectRatio: width! / height!, audio: stream.getAudioTracks().length > 0 };
+      });
+      if (!isCamera) expect(source.audio, 'presenter captured the requested screen audio').toBe(withAudio);
+      await this.assertOnTop(content, this.userPage, 'the viewer');
+      const picture = expect.poll(
+        () => viewer.evaluate((video: HTMLVideoElement) => video.videoWidth / video.videoHeight),
+        {
+          message: `viewer should display the ${content} picture`,
+          timeout: ELEMENT_WAIT_EXTRA_LONG_TIME,
+        },
+      );
+      // Chromium has a 4:3 camera. Its fake display may be encoded at 16:9 or 16:10.
+      if (isCamera) await picture.toBeCloseTo(source.aspectRatio, 1);
+      else await picture.toBeGreaterThan(1.5);
+      await expectVideoReceived(this.userPage.page, e.screenShareVideo, `viewer plays the ${content}`);
+      if (withAudio) {
+        if (isCamera) await expectAudioSilent(this.userPage.page, 'previous screen audio stopped');
+        else await expectAudioReceived(this.userPage.page, 'viewer receives screen audio');
+      }
+      await expect(presenter).toHaveAccessibleName(
+        isCamera ? 'You are now presenting your camera' : 'You are now sharing your screen',
+      );
+    }
+    await this.stop('screenshare');
+    await expect(viewer).toBeHidden();
+    await this.userPage.hasElement(e.whiteboard, 'viewer returns to the whiteboard after stopping');
   }
 
   // Viewers see every replacement too: the presenter's ejections are meeting-wide
