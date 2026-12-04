@@ -11,7 +11,7 @@ import { BBBCheckbox } from '@bigbluebutton/bbb-ui-components-react';
 import PreviewService from './service';
 import VideoService from '/imports/ui/components/video-provider/service';
 import ModalSimple from '/imports/ui/components/common/modal/simple/component';
-import ModalFooterButton from '/imports/ui/components/common/modal/footer-button/component';
+import ModalStyles from '/imports/ui/components/common/modal/styles';
 import { ModalPriority } from '/imports/ui/components/common/modal/generic/component';
 import Styled from './styles';
 import deviceInfo from '/imports/utils/deviceInfo';
@@ -581,7 +581,7 @@ const VideoPreview: React.FC<VideoPreviewProps> = ({
           <Styled.FooterContainer>
             {showStopAllButton && (
               <Styled.ExtraActions>
-                <ModalFooterButton
+                <ModalStyles.FooterButton
                   variant="primary"
                   color="danger"
                   dataTest="stopSharingAllWebcams"
@@ -595,13 +595,13 @@ const VideoPreview: React.FC<VideoPreviewProps> = ({
               <span>{intl.formatMessage(intlMessages.camCapReached)}</span>
             ) : (
               <Styled.Actions>
-                <ModalFooterButton
+                <ModalStyles.FooterButton
                   variant="secondary"
                   dataTest="cancelSharingWebcam"
                   label={intl.formatMessage(intlMessages.cancelLabel)}
                   onClick={closeModal}
                 />
-                <ModalFooterButton
+                <ModalStyles.FooterButton
                   variant="primary"
                   color={shared ? 'danger' : 'default'}
                   dataTest="startSharingWebcam"

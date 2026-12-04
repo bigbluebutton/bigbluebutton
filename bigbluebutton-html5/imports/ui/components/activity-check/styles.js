@@ -1,5 +1,5 @@
 import styled from 'styled-components';
-import ModalFooterButton from '/imports/ui/components/common/modal/footer-button/component';
+import ModalStyles from '/imports/ui/components/common/modal/styles';
 import { fontSizeLarge } from '/imports/ui/stylesheets/styled-components/typography';
 
 const ActivityModalContent = styled.div`
@@ -19,7 +19,7 @@ const ActivityModalContent = styled.div`
   }
 `;
 
-const FooterButton = ModalFooterButton;
+const { FooterButton } = ModalStyles;
 
 export default {
   ActivityModalContent,

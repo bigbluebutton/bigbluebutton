@@ -1,5 +1,5 @@
 import styled from 'styled-components';
-import ModalFooterButton from '/imports/ui/components/common/modal/footer-button/component';
+import ModalStyles from '/imports/ui/components/common/modal/styles';
 import { $2xlPadding } from '/imports/ui/stylesheets/styled-components/general';
 import {
   titlesFontWeight,
@@ -27,7 +27,7 @@ const Footer = styled.div`
 `;
 
 // A label wider than the whole line wraps instead of overflowing.
-const FooterButton = styled(ModalFooterButton)`
+const FooterButton = styled(ModalStyles.FooterButton)`
   white-space: normal;
 `;
 
