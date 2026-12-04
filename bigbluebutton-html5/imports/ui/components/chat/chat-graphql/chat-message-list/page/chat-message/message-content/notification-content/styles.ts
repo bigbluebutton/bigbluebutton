@@ -13,8 +13,12 @@ export const Root = styled.div`
   text-align: center;
 `;
 
+// The icon flows inline with the text, so it wraps with it. Sitting on the text
+// baseline (instead of centred on the line) keeps its bottom edge from hanging below
+// the letters.
 export const Icon = styled(BaseIcon)`
   flex-shrink: 0;
+  vertical-align: 0.07em;
 
   [dir='ltr'] & {
     margin-right: ${smPadding};
