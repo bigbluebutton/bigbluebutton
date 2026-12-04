@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# A front end's create POSTed with an XML body goes on to the server as a
+# POST with the same body and Content-Type application/xml, and the params
+# re-encoded in the query with moderatorPW and voiceBridge added and a
+# SHA-256 checksum (blindsidenetworks/scalelite@86bc1df883,
+# app/controllers/bigbluebutton_api_controller.rb:243-260,
+# app/controllers/concerns/api_helper.rb:226-251). The front end here is a
+# Greenlight v3 room with a presentation. The server fetches the document.
+# The voiceBridge is fixed, and must be unique on the server, so the case
+# runs alone.
+id: create.scalelite.proxied-body
+title: Scalelite's create with an XML body, passed on for a front end, fetches the document
+endpoint: create
+class: contract
+tags: [ci, serial]
+requires: [akka, callbacks]
+steps:
+  - call: create
+    sign: sha256
+    method: POST
+    params: {guestPolicy: ALWAYS_ACCEPT, meetingID: "${uid}", name: Ann's Room, record: "true", moderatorPW: Q7mZ2kXp, voiceBridge: "712345679"}
+    body: {xml: '<?xml version="1.0" encoding="UTF-8"?><modules><module name="presentation"><document url="${sinkUrl}/${uid}/slides.pdf?_status=404" /></module></modules>'}
+    expect:
+      returncode: SUCCESS
+      xpath: {/response/voiceBridge: "712345679"}
+  - sink: {key: "${uid}", within: 10s}
+    golden: off
+    expect: {method: GET, path: "/${uid}/slides.pdf"}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    sign: sha256
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}
