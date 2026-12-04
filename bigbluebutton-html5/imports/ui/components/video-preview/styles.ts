@@ -1,6 +1,5 @@
 import styled, { css, keyframes } from 'styled-components';
 import {
-  borderSizeSmall,
   borderSize,
   borderSizeLarge,
   mdPaddingX,
@@ -13,7 +12,6 @@ import {
   colorWhite,
   colorBlack,
   colorGrayLighter,
-  colorGrayLightest,
   colorPrimary,
   colorText,
 } from '/imports/ui/stylesheets/styled-components/palette';
@@ -168,14 +166,11 @@ const BrowserWarning = styled.p`
   text-align: center;
 `;
 
-const Footer = styled.div`
-  display: flex;
-  flex-direction: column;
+// The same row as the other modal footers, filling the BBBModal footer so Stop
+// sharing all webcams can sit at the start of it.
+const FooterContainer = styled(ModalStyles.FooterActions)`
+  width: 100%;
 `;
-
-// The same row as the other modal footers. Stop sharing all webcams sits at
-// the start of the row.
-const FooterContainer = ModalStyles.FooterActions;
 
 const Actions = ModalStyles.FooterActions;
 
@@ -300,15 +295,6 @@ const HeaderSeparator = styled.div`
   opacity: 0.75;
 `;
 
-const BottomSeparator = styled.div`
-  position: relative;
-  width: 100%;
-  height: ${borderSizeSmall};
-  background-color: ${colorGrayLightest};
-  margin-top: calc(${lineHeightComputed} * 1.25);
-  margin-bottom: calc(${lineHeightComputed} * 1.25);
-`;
-
 const IconSvg = styled.img<{darkThemeState: boolean}>`
   height: ${fontSizeLarger};
   border-radius: 5px;
@@ -337,7 +323,6 @@ export default {
   WebcamTabList,
   WebcamTabSelector,
   HeaderSeparator,
-  BottomSeparator,
   VideoCol,
   BackgroundCol,
   IconSvg,
@@ -345,7 +330,6 @@ export default {
   Select,
   Content,
   BrowserWarning,
-  Footer,
   FooterContainer,
   Actions,
   ExtraActions,
