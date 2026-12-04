@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# bigbluebutton-api-php's sendChatMessage sends meetingID and message, and
+# userName only when it is set (bigbluebutton/bigbluebutton-api-php@7152515e23,
+# src/Parameters/SendChatMessageParameters.php, src/BigBlueButton.php:
+# 335-340). It reads only returncode. The meeting must be running, so a
+# user joins it first.
+id: sendChatMessage.api-php.message
+title: bigbluebutton-api-php's sendChatMessage is accepted in a running meeting
+endpoint: sendChatMessage
+class: contract
+tags: [ci, presence]
+requires: [akka, presence]
+steps:
+  - call: create
+    sign: sha256
+    params: {meetingID: "${uid}", name: Molecular Chemistry}
+    golden: off
+    expect: {returncode: SUCCESS}
+  - presence: {action: join, as: ann, args: {meetingID: "${uid}", fullName: Ann Example, role: MODERATOR}}
+    golden: off
+  # bbb-web learns of the join from akka-apps a moment later.
+  - call: sendChatMessage
+    sign: sha256
+    params: {meetingID: "${uid}", message: Welcome to Molecular Chemistry}
+    eventually: {within: 10s, every: 200ms, until: {returncode: SUCCESS}}
+    expect: {returncode: SUCCESS}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    sign: sha256
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

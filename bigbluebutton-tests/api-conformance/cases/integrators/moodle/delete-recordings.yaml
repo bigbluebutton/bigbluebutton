@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Moodle's BigBlueButton activity deletes a recording with deleteRecordings,
+# recordID only (moodle/moodle@7e0fe78324, public/mod/bigbluebuttonbn/
+# classes/local/proxy/recording_proxy.php:52-58). It reads only returncode.
+# Its getRecordings, with state=any, still lists the recording, as deleted.
+# The recording is conform-rec-mut-unpub; serial, with it put back before
+# and after.
+id: deleteRecordings.moodle.delete
+title: Moodle's deleteRecordings deletes the recording
+endpoint: deleteRecordings
+class: contract
+tags: [ci, serial]
+requires: [recordings-fs]
+defs:
+  rec: &rec db0c52cbb08b78549a52cb6f29e4d8dc236977bd-1700021600000
+steps:
+  - restore: {recordings: [*rec]}
+  - call: deleteRecordings
+    sign: sha256
+    params: {recordID: *rec}
+    expect:
+      returncode: SUCCESS
+      xpath: {/response/deleted: "true"}
+  - call: getRecordings
+    sign: sha256
+    params: {recordID: *rec, state: any}
+    expect:
+      returncode: SUCCESS
+      xpath:
+        /response/recordings/recording/state: deleted
+        /response/recordings/recording/published: "false"
+teardown:
+  - restore: {recordings: [*rec]}
