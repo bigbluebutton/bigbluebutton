@@ -34,15 +34,7 @@ const Checkbox = styled.input`
   }
 `;
 
-// The buttons keep their own width and stay at the end of the row; when the
-// pair does not fit (a long label on a phone), the row wraps instead of
-// stretching them across the dialog.
-const Footer = styled.div`
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.75rem;
-`;
+const Footer = ModalStyles.FooterActions;
 
 // A label wider than the whole line wraps instead of overflowing.
 const FooterButton = styled(ModalStyles.FooterButton)`
