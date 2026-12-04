@@ -219,6 +219,7 @@ export const elements = {
   breakoutTransferReturnButton: 'button[data-test="breakoutTransferReturnButton"]',
   breakoutListenToast: 'div[data-test="breakoutListenToast"]',
   breakoutEndedByModeratorLabel: 'The breakout has ended - terminated by Moderator',
+  breakoutEndedCloseTabMessage: 'Press the button to close this tab.',
   breakoutEndedAfterDurationLabel: 'The breakout has ended due to exceeding the maximum duration',
 
   // Chat

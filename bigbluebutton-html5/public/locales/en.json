@@ -354,6 +354,7 @@
     "app.meeting.endedByNoModeratorMessageSingular": "The session has ended because no moderator has been present for one minute",
     "app.meeting.endedByNoModeratorMessagePlural": "The session has ended because no moderator has been present for {timeInMinutes} minutes",
     "app.meeting.endedMessage": "Press the button to continue to the home screen.",
+    "app.meeting.endedBreakoutMessage": "Press the button to close this tab.",
     "app.meeting.redirectCountdownSingular": "You will be taken to the home screen in one second.",
     "app.meeting.redirectCountdownPlural": "You will be taken to the home screen in {secondsLeft} seconds.",
     "app.meeting.closeTabCountdownSingular": "This tab will close in one second.",

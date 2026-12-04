@@ -463,6 +463,15 @@ export class Join extends Create {
       e.breakoutEndedByModeratorLabel,
       'should keep telling the attendee that the room ended',
     );
+    await breakoutUserPage.hasText(
+      e.meetingEndedModal,
+      e.breakoutEndedCloseTabMessage,
+      'should tell the attendee that the button closes the tab',
+    );
+    await expect(
+      breakoutUserPage.page.locator(e.meetingEndedModal),
+      'should not send the attendee of an ended room to a home screen',
+    ).not.toContainText('continue to the home screen');
     await confirmRedirectClosesBreakout(breakoutUserPage);
   }
 

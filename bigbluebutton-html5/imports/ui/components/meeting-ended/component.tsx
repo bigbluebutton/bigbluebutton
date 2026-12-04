@@ -50,6 +50,10 @@ const intlMessage = defineMessages({
     id: 'app.meeting.endedMessage',
     description: 'message saying to go back to home screen',
   },
+  messageEndedBreakout: {
+    id: 'app.meeting.endedBreakoutMessage',
+    description: 'message saying that the button closes the ended breakout room tab',
+  },
   messageEndedByUser: {
     id: 'app.meeting.endedByUserMessage',
     description: 'message informing who ended the meeting',
@@ -280,7 +284,7 @@ const MeetingEnded: React.FC<MeetingEndedProps> = ({
               ) : null
           }
           <Styled.Text>
-            {intl.formatMessage(intlMessage.messageEnded)}
+            {intl.formatMessage(isBreakout ? intlMessage.messageEndedBreakout : intlMessage.messageEnded)}
           </Styled.Text>
           {
             // in a breakout the button closes the tab, so it is offered even without a logout URL
