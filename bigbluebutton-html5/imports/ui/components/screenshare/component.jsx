@@ -120,7 +120,7 @@ class ScreenshareComponent extends React.Component {
       icon,
     } = this.props;
 
-    this.handledStreamId = streamId;
+    this.lastHandledStreamId = streamId;
     screenshareHasStarted(streamId, hasAudio, isPresenter, { outputDeviceId });
     // Autoplay failure handling
     window.addEventListener('screensharePlayFailed', this.handlePlayElementFailed);
@@ -158,15 +158,15 @@ class ScreenshareComponent extends React.Component {
     // local preview must be attached again.
     // The stream id can go through undefined between the two shares, so compare
     // with the last stream this component handled, not with the previous props.
-    if (streamId && streamId !== this.handledStreamId) {
+    if (streamId && streamId !== this.lastHandledStreamId) {
       if (isPresenter) {
         attachLocalPreviewStream(getMediaElement());
       } else {
         screenshareHasStarted(streamId, hasAudio, isPresenter, {
-          outputDeviceId, replacing: !!this.handledStreamId,
+          outputDeviceId, isReplacingStream: !!this.lastHandledStreamId,
         });
       }
-      this.handledStreamId = streamId;
+      this.lastHandledStreamId = streamId;
     }
 
     if (prevProps.outputDeviceId !== outputDeviceId && !isPresenter) {

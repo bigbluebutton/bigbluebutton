@@ -3,7 +3,7 @@ import type { APIRequestContext, Browser, BrowserContext, Page as PlaywrightPage
 import { isLiveKit } from '../core/livekit';
 import { trackPeerConnections } from '../core/rtcStatsProbe';
 import { test } from '../core/setup/fixtures';
-import { useScreenAudioTone } from '../screenshare/util';
+import { installScreenshareAudioTone } from '../screenshare/util';
 import {
   CONTENT_LABELS,
   CORE_CONTENTS,
@@ -306,26 +306,26 @@ test.describe.parallel('Presentation area content', { tag: ['@ci', '@media'] }, 
     await presentationArea.cameraPickerCancelKeepsScreenshare();
   });
 
-  for (const audio of [true, false]) {
-    test(`A viewer receives the screen and camera replacements ${audio ? 'with' : 'without'} screen audio`, async ({
+  for (const withScreenAudio of [true, false]) {
+    test(`A viewer sees the screenshare switch to camera as content and back ${withScreenAudio ? 'with' : 'without'} screen audio`, async ({
       browser,
       page,
       context,
     }, testInfo) => {
-      const area = new PresentationArea(browser, context);
+      const presentationArea = new PresentationArea(browser, context);
       const viewerContext = await browser.newContext();
       await trackPeerConnections(viewerContext);
-      if (audio) await useScreenAudioTone(page);
-      const capture = { screenshare: { constraints: { audio } } };
-      await area.initModPage(page, {
+      if (withScreenAudio) await installScreenshareAudioTone(page);
+      const screenshareSettings = { screenshare: { constraints: { audio: withScreenAudio } } };
+      await presentationArea.initModPage(page, {
         testInfo,
-        clientSettingsOverrides: { public: { media: { livekit: capture }, kurento: capture } },
+        clientSettingsOverrides: { public: { media: { livekit: screenshareSettings }, kurento: screenshareSettings } },
       });
       // LiveKit uses the room's audio playback. The legacy player plays its own audio.
-      const joinRoomAudio = audio && isLiveKit;
-      await area.initUserPage(viewerContext, { testInfo, shouldCloseAudioModal: !joinRoomAudio });
-      if (joinRoomAudio) await area.userPage.joinMicrophone({ shouldUnmute: false });
-      await area.viewerFollowsCameraReplacement(audio);
+      const shouldJoinRoomAudio = withScreenAudio && isLiveKit;
+      await presentationArea.initUserPage(viewerContext, { testInfo, shouldCloseAudioModal: !shouldJoinRoomAudio });
+      if (shouldJoinRoomAudio) await presentationArea.userPage.joinMicrophone({ shouldUnmute: false });
+      await presentationArea.viewerFollowsScreenshareToCameraAndBack(withScreenAudio);
     });
   }
 

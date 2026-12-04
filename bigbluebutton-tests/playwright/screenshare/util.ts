@@ -6,30 +6,30 @@ import { Page } from '../core/page';
 
 // Chromium's fake display can be silent. Keep its video capture and feed a
 // continuous tone into the audio track when the picker supplies one.
-export async function useScreenAudioTone(page: PlaywrightPage) {
+export async function installScreenshareAudioTone(page: PlaywrightPage) {
   await page.addInitScript(() => {
-    const devices = navigator.mediaDevices;
-    if (!devices?.getDisplayMedia) return;
-    const capture = devices.getDisplayMedia.bind(devices);
-    let tone: MediaStreamTrack;
-    devices.getDisplayMedia = async (options) => {
-      const stream = await capture(options);
-      const [audio] = stream.getAudioTracks();
-      if (audio) {
-        if (!tone) {
-          const context = new AudioContext();
-          const oscillator = context.createOscillator();
-          const output = context.createMediaStreamDestination();
-          oscillator.connect(output);
+    const { mediaDevices } = navigator;
+    if (!mediaDevices?.getDisplayMedia) return;
+    const getDisplayMedia = mediaDevices.getDisplayMedia.bind(mediaDevices);
+    let toneTrack: MediaStreamTrack;
+    mediaDevices.getDisplayMedia = async (displayMediaOptions) => {
+      const displayStream = await getDisplayMedia(displayMediaOptions);
+      const [capturedAudioTrack] = displayStream.getAudioTracks();
+      if (capturedAudioTrack) {
+        if (!toneTrack) {
+          const audioContext = new AudioContext();
+          const oscillator = audioContext.createOscillator();
+          const toneDestination = audioContext.createMediaStreamDestination();
+          oscillator.connect(toneDestination);
           oscillator.start();
-          await context.resume();
-          [tone] = output.stream.getAudioTracks();
+          await audioContext.resume();
+          [toneTrack] = toneDestination.stream.getAudioTracks();
         }
-        stream.removeTrack(audio);
-        audio.stop();
-        stream.addTrack(tone.clone());
+        displayStream.removeTrack(capturedAudioTrack);
+        capturedAudioTrack.stop();
+        displayStream.addTrack(toneTrack.clone());
       }
-      return stream;
+      return displayStream;
     };
   });
 }

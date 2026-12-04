@@ -480,14 +480,15 @@ export default class KurentoScreenshareBridge {
   // to clear the internal components (ie broker, connection timeouts) without
   // affecting externally controlled components (ie gDM stream,
   // media tag, connectionAttempts, ...)
-  _stop({ replacing = false } = {}) {
+  _stop({ isReplacingStream = false } = {}) {
     if (this.broker) {
       this.broker.stop();
       // Checks if this session is a sharer and if it's not reconnecting
       // If that's the case, clear the local sharing state in screen sharing UI
       // component tracker to be extra sure we won't have any client-side state
       // inconsistency - prlanzarin
-      if (this.broker && this.broker.role === SEND_ROLE && !this.reconnecting && !replacing) {
+      if (this.broker && this.broker.role === SEND_ROLE
+        && !this.reconnecting && !isReplacingStream) {
         setIsSharing(false);
       }
       this.broker = null;
@@ -496,10 +497,10 @@ export default class KurentoScreenshareBridge {
     this.clearReconnectionTimeout();
   }
 
-  stop({ replacing = false } = {}) {
+  stop({ isReplacingStream = false } = {}) {
     const mediaElement = document.getElementById(SCREENSHARE_VIDEO_TAG);
 
-    this._stop({ replacing });
+    this._stop({ isReplacingStream });
     this.connectionAttempts = 0;
 
     if (mediaElement && typeof mediaElement.pause === 'function') {

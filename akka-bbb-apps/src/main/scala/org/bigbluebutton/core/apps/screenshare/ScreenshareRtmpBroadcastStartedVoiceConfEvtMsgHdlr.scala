@@ -46,13 +46,15 @@ trait ScreenshareRtmpBroadcastStartedVoiceConfEvtMsgHdlr {
       log.error("Screen sharing is disabled for this meeting, meetingID = {}", meetingId)
     } else {
       // The presenter can publish the replacement before the old video's stop arrives.
-      val model = liveMeeting.screenshareModel
-      val replacesCurrent = ScreenshareModel.isBroadcastingRTMP(model) &&
-        ScreenshareModel.getUserId(model) == msg.body.userId && isPresenter(msg.body.userId, liveMeeting.users2x) &&
-        ScreenshareModel.getContentType(model) != msg.body.contentType &&
-        msg.body.stream.nonEmpty && msg.body.stream != ScreenshareModel.getRTMPBroadcastingUrl(model) &&
-        msg.body.timestamp.toLongOption.exists(start => ScreenshareModel.getTimestamp(model).toLongOption.exists(_ <= start))
-      if (replacesCurrent) ScreenshareApp2x.broadcastStopped(bus.outGW, liveMeeting)
+      val screenshareModel = liveMeeting.screenshareModel
+      val canReplaceActiveBroadcast = ScreenshareModel.isBroadcastingRTMP(screenshareModel) &&
+        ScreenshareModel.getUserId(screenshareModel) == msg.body.userId && isPresenter(msg.body.userId, liveMeeting.users2x) &&
+        ScreenshareModel.getContentType(screenshareModel) != msg.body.contentType &&
+        msg.body.stream.nonEmpty && msg.body.stream != ScreenshareModel.getRTMPBroadcastingUrl(screenshareModel) &&
+        msg.body.timestamp.toLongOption.exists { incomingTimestamp =>
+          ScreenshareModel.getTimestamp(screenshareModel).toLongOption.exists(activeTimestamp => activeTimestamp <= incomingTimestamp)
+        }
+      if (canReplaceActiveBroadcast) ScreenshareApp2x.broadcastStopped(bus.outGW, liveMeeting)
 
       if (!ScreenshareModel.isBroadcastingRTMP(liveMeeting.screenshareModel)) {
         // Stop external video if it's running
