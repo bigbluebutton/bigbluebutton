@@ -5,6 +5,7 @@ import BackupIcon from '@mui/icons-material/BackupOutlined';
 import {
   lgPaddingX,
   borderRadius,
+  minTargetSize,
 } from '/imports/ui/stylesheets/styled-components/general';
 import {
   fontSizeSmaller,
@@ -28,6 +29,9 @@ const UploadIcon = styled(BackupIcon)`
 `;
 
 const RemoveButton = styled(Button)`
+  min-width: ${minTargetSize};
+  min-height: ${minTargetSize};
+
   div > i {
     margin-top: .25rem;
   }

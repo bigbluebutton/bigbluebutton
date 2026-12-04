@@ -13,6 +13,7 @@ const borderRadiusRounded = '.5rem';
 const avatarBorderRadius = '50%';
 const moderatorAvatarBorderRadius = '5px';
 const smPaddingX = '.75rem';
+const minTargetSize = '24px';
 const smPaddingY = '.3rem';
 const mdPaddingY = '.45rem';
 const mdPaddingX = '1rem';
@@ -154,6 +155,7 @@ export {
   lgBorderRadius,
   borderRadius,
   smPaddingX,
+  minTargetSize,
   smPaddingY,
   mdPaddingX,
   mdPaddingY,
