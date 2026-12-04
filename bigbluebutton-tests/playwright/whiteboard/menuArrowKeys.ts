@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 
 import { ELEMENT_WAIT_LONGER_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
-import { checkSvgIndex } from '../presentation/util';
+import { getCurrentSlideSvgPath, SVG_PAGE_PATH } from '../presentation/util';
 import { MultiUsers } from '../user/multiusers';
 
 const moreMenuItems = 'button[data-testid^="tools.more."]';
@@ -17,7 +17,8 @@ const colorButtons = '.tlui-popover__content .tlui-buttons__grid button[data-tes
 export class MenuArrowKeys extends MultiUsers {
   async arrowKeysInsideMenus() {
     await this.modPage.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
-    await checkSvgIndex(this.modPage, '/svg/1');
+    const firstSlide = await getCurrentSlideSvgPath(this.modPage);
+    expect(firstSlide, 'should display the first slide, at /svg/<pageId>').toMatch(SVG_PAGE_PATH);
 
     // draw a rectangle; it stays selected once drawn
     await this.modPage.waitAndClick(e.wbRectangleShape);
@@ -65,6 +66,6 @@ export class MenuArrowKeys extends MultiUsers {
       .toBe(secondColorId);
     // a slide change is asynchronous: give it the time it would take before checking
     await this.modPage.page.waitForTimeout(1000);
-    await checkSvgIndex(this.modPage, '/svg/1');
+    expect(await getCurrentSlideSvgPath(this.modPage), 'should stay on the first slide').toBe(firstSlide);
   }
 }
