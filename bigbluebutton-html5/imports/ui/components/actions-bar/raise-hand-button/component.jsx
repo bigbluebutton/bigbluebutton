@@ -38,7 +38,6 @@ const RaiseHandButton = (props) => {
         raiseHand: !raiseHand,
       },
     });
-    document.activeElement.blur();
   };
 
   const label = raiseHand ? intlMessages.notRaiseHandLabel : intlMessages.raiseHandLabel;

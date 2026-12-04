@@ -161,7 +161,6 @@ class PresentationToolbar extends PureComponent {
 
     if (currentSlide?.infiniteWhiteboard) this.disableInfiniteWhiteboard();
 
-    if (event) event.currentTarget.blur();
     skipToSlide(requestedSlideNum);
   }
 
@@ -245,21 +244,19 @@ class PresentationToolbar extends PureComponent {
     });
   }
 
-  nextSlideHandler(event) {
+  nextSlideHandler() {
     const { nextSlide, currentSlide } = this.props;
 
     if (currentSlide?.infiniteWhiteboard) this.disableInfiniteWhiteboard();
 
-    if (event) event.currentTarget.blur();
     nextSlide();
   }
 
-  previousSlideHandler(event) {
+  previousSlideHandler() {
     const { previousSlide, currentSlide } = this.props;
 
     if (currentSlide?.infiniteWhiteboard) this.disableInfiniteWhiteboard();
 
-    if (event) event.currentTarget.blur();
     previousSlide();
   }
 
