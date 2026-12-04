@@ -179,7 +179,7 @@ const MultipleChoiceHint = styled.div<{ $singleResponse: boolean }>`
   color: ${colorText};
   ${({ $singleResponse }) => $singleResponse && css`
     width: ${pollWidth};
-    min-height: 2.4em;
+    height: 3em;
   `}
 `;
 
