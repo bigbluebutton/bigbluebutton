@@ -1,5 +1,5 @@
 import styled from 'styled-components';
-import ModalFooterButton from '/imports/ui/components/common/modal/footer-button/component';
+import ModalStyles from '/imports/ui/components/common/modal/styles';
 
 const NotificationContent = styled.div`
   display: flex;
@@ -18,7 +18,7 @@ const NotificationActions = styled.div`
   width: 100%;
 `;
 
-const ActionButton = ModalFooterButton;
+const ActionButton = ModalStyles.FooterButton;
 
 const TitleText = styled.h3`
   font-size: 1.125rem;

@@ -5,7 +5,7 @@ import { clone } from 'radash';
 import { MenuItem } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
-import ModalFooterButton from '/imports/ui/components/common/modal/footer-button/component';
+import ModalStyles from '/imports/ui/components/common/modal/styles';
 import TooltipContainer from '/imports/ui/components/common/tooltip/container';
 import UnsavedChangesModal from '/imports/ui/components/common/modal/unsaved-changes/component';
 import deviceInfo from '/imports/utils/deviceInfo';
@@ -633,13 +633,13 @@ class LockViewersComponent extends Component {
         shouldCloseOnOverlayClick
         footerContent={(
           <>
-            <ModalFooterButton
+            <ModalStyles.FooterButton
               variant="subtle"
               dataTest="cancelLockSettings"
               label={intl.formatMessage(intlMessages.buttonCancel)}
               onClick={closeModal}
             />
-            <ModalFooterButton
+            <ModalStyles.FooterButton
               variant="primary"
               dataTest="applyLockSettings"
               label={intl.formatMessage(intlMessages.buttonApply)}
