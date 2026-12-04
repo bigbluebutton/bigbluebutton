@@ -110,9 +110,11 @@ export const elements = {
   connectingToEchoTest: 'span[data-test="connectingToEchoTest"]',
   hasVolumeEchoTest: 'meter[data-test="hasVolume"]',
   hasNoVolumeEchoTest: 'meter[data-test="hasNoVolume"]',
-  // the end-to-end echo test (when the local echo test is off); its "No" button has no data-test
+  // the end-to-end echo test (when the local echo test is off)
   echoYesButton: 'button[data-test="echoYesBtn"]',
-  echoNoButton: 'button[aria-label="Echo is inaudible"]',
+  echoNoButton: 'button[data-test="echoNoBtn"]',
+  echoYesButtonLabel: 'Yes, echo is audible',
+  echoNoButtonLabel: 'No, echo is inaudible',
   isTalking: 'button[data-test="isTalking"]',
   wasTalking: 'button[data-test="wasTalking"]',
   talkingIndicator: 'div[data-test="talkingIndicator"]',
@@ -496,6 +498,7 @@ export const elements = {
   pollAnswerOptionBtn: 'button[data-test="pollAnswerOption"]',
   receivedAnswer: 'td[data-test="receivedAnswer"]',
   quickPoll: 'button[data-test="quickPollBtn"]',
+  quickPollLabel: 'Quick Poll',
   pollQuestionArea: 'textarea[data-test="pollQuestionArea"]',
   userResponseBtn: 'button[data-test="userResponseBtn"]',
   pollAnswerOptionInput: 'input[data-test="pollAnswerOption"]',
@@ -509,6 +512,7 @@ export const elements = {
   autoOptioningPollBtn: 'input[data-test="autoOptioningPollBtn"]',
   currentPollQuestion: 'span[data-test="currentPollQuestion"]',
   pollStatus: 'div[data-test="pollStatus"]',
+  pollLiveResultTextItem: 'ul[data-test="pollLiveResultText"] li',
   allowMultiple: 'div[data-test="allowMultiple"] input[type="checkbox"]',
   firstPollAnswerDescOption: `${pollAnswerOptionDesc} input:nth-child(1)`,
   secondPollAnswerDescOption: `${pollAnswerOptionDesc}>>nth=1`,
@@ -648,6 +652,9 @@ export const elements = {
   audioCaptionsPanel: '[data-test="audioCaptionsTitle"]',
   transcriptionToggle: 'input[data-test="transcriptionToggle"]',
   transcriptionPanelLanguageSelect: 'div[id="speechSelect"]',
+  startClosedCaptions: 'button[data-test="startClosedCaptions"]',
+  stopClosedCaptions: 'button[data-test="stopClosedCaptions"]',
+  liveCaptions: 'section[data-test="liveCaptions"]',
   toggleSidebarNavigation: 'button[data-test="toggleSidebarNavigation"], button[data-test="hasUnreadMessages"]',
   currentUser: 'div[data-test="userListItemCurrent"]',
   raisedHandsListItem: 'div[data-test="raisedHandsListItem"]',
@@ -667,6 +674,7 @@ export const elements = {
   connectionStatusItemEmpty: 'li[data-test="connectionStatusItemEmpty"]',
   connectionStatusTab2: 'span[id="my-logs-tab"]',
   connectionStatusItemUser: 'li[data-test="connectionStatusItemUser"]',
+  connectionStatusLevel: '[data-test="connectionStatusLevel"]',
   connectionStatusLinkToSettings: `${networkDataContainer} span[role="button"]`,
   dataSavingWebcams: 'input[data-test="dataSavingWebcams"]',
   connectionStatusOfflineUser: 'div[data-test="offlineUser"]',
@@ -706,10 +714,14 @@ export const elements = {
   // direct crowd-action button in the participants panel (replaced the
   // 3.0 gear dropdown's "mute all except presenter" item)
   muteAllUsers: 'button[data-test="muteAllUsers"]',
+  muteAllUsersLabel: 'Mute all users except presenter',
+  muteAllUsersDescription: 'Mutes all users in the session except the presenter',
   clearAllReactions: 'button[data-test="clearAllReactions"]',
 
   // Lock Viewers
   lockViewersButton: 'button[data-test="lockViewersButton"]',
+  lockViewersButtonLabel: 'Permissions and Policies',
+  lockViewersButtonDescription: 'Restrict participants from using specific features.',
   unlockUserButton: 'li[data-test="unlockUserButton"]',
   togglePublicChat: 'li[data-test="togglePublicChat"]',
   applyLockSettings: 'button[data-test="applyLockSettings"]',
