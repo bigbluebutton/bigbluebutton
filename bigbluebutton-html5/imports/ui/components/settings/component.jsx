@@ -9,7 +9,7 @@ import Notification from '/imports/ui/components/settings/submenus/notification/
 import Shortcuts from '/imports/ui/components/settings/submenus/shortcuts/component';
 import { clone } from 'radash';
 import PropTypes from 'prop-types';
-import { BBButton } from '@bigbluebutton/bbb-ui-components-react';
+import ModalStyles from '/imports/ui/components/common/modal/styles';
 import ModalSimple from '/imports/ui/components/common/modal/simple/component';
 import Styled from './styles';
 import { formatLocaleCode } from '/imports/utils/string-utils';
@@ -439,14 +439,14 @@ class Settings extends Component {
         contentStyle={{ width: `min(${modalWidth}, 90vw)`, height: modalHeight }}
         showDividers
         footerContent={(
-          <>
-            <BBButton
-              variant="secondary"
-              className="bbb-action-button bbb-action-button--secondary"
+          <ModalStyles.FooterActions>
+            <ModalStyles.FooterButton
+              variant="subtle"
+              className="bbb-action-button bbb-action-button--subtle"
               label={intl.formatMessage(intlMessages.CancelLabel)}
               onClick={this.performClose}
             />
-            <BBButton
+            <ModalStyles.FooterButton
               variant="primary"
               className="bbb-action-button bbb-action-button--primary"
               dataTest="saveSettingsButton"
@@ -463,7 +463,7 @@ class Settings extends Component {
                 setIsOpen(false);
               }}
             />
-          </>
+          </ModalStyles.FooterActions>
         )}
       >
         {this.renderModalContent()}

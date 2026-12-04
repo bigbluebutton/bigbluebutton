@@ -7,10 +7,11 @@ import {
 import VirtualBgSelector from '/imports/ui/components/video-preview/virtual-background/component';
 import browserInfo from '/imports/utils/browserInfo';
 import { MutationFunction } from '@apollo/client';
-import { BBButton, BBBCheckbox } from '@bigbluebutton/bbb-ui-components-react';
+import { BBBCheckbox } from '@bigbluebutton/bbb-ui-components-react';
 import PreviewService from './service';
 import VideoService from '/imports/ui/components/video-provider/service';
 import ModalSimple from '/imports/ui/components/common/modal/simple/component';
+import ModalStyles from '/imports/ui/components/common/modal/styles';
 import { ModalPriority } from '/imports/ui/components/common/modal/generic/component';
 import Styled from './styles';
 import deviceInfo from '/imports/utils/deviceInfo';
@@ -550,9 +551,6 @@ const VideoPreview: React.FC<VideoPreviewProps> = ({
     : intl.formatMessage(intlMessages.webcamSettingsTitle));
 
   const renderModalContent = () => {
-    const shouldDisableButtons = shouldSkipVideoPreview() || !!(deviceError || previewError);
-    const shared = isAlreadyShared(webcamDeviceId);
-    const showStopAllButton = hasVideoStream && VideoService.isMultipleCamerasEnabled();
     const { isIe } = browserInfo;
 
     return (
@@ -570,63 +568,63 @@ const VideoPreview: React.FC<VideoPreviewProps> = ({
           </Styled.BrowserWarning>
         )}
         {renderContent()}
-        <Styled.Footer>
-          <Styled.BottomSeparator />
-          <Styled.FooterContainer showStopAllButton={showStopAllButton}>
-            {showStopAllButton && (
-              <Styled.ExtraActions>
-                <Styled.ButtonWrapper>
-                  <BBButton
-                    variant="primary"
-                    color="danger"
-                    dataTest="stopSharingAllWebcams"
-                    label={intl.formatMessage(intlMessages.stopSharingAllLabel)}
-                    onClick={handleStopSharingAll}
-                    disabled={shouldDisableButtons}
-                  />
-                </Styled.ButtonWrapper>
-              </Styled.ExtraActions>
-            )}
-            {!shared && camCapReached ? (
-              <span>{intl.formatMessage(intlMessages.camCapReached)}</span>
-            ) : (
-              <div style={{ display: 'flex' }}>
-                <Styled.ButtonWrapper>
-                  <BBButton
-                    variant="secondary"
-                    dataTest="cancelSharingWebcam"
-                    label={intl.formatMessage(intlMessages.cancelLabel)}
-                    onClick={closeModal}
-                  />
-                </Styled.ButtonWrapper>
-                <Styled.ButtonWrapper>
-                  <BBButton
-                    variant="primary"
-                    color={shared ? 'danger' : 'default'}
-                    dataTest="startSharingWebcam"
-                    label={intl.formatMessage(shared ? intlMessages.stopSharingLabel : intlMessages.startSharingLabel)}
-                    onClick={() => {
-                      if (shared) {
-                        handleStopSharing();
-                      } else {
-                        handleStartSharing(webcamDeviceId as string);
-                        if (isAway) {
-                          setAway({
-                            variables: {
-                              away: false,
-                            },
-                          });
-                        }
-                      }
-                    }}
-                    disabled={isCameraLoading || shouldDisableButtons}
-                  />
-                </Styled.ButtonWrapper>
-              </div>
-            )}
-          </Styled.FooterContainer>
-        </Styled.Footer>
       </>
+    );
+  };
+
+  const renderFooter = () => {
+    const shouldDisableButtons = shouldSkipVideoPreview() || !!(deviceError || previewError);
+    const shared = isAlreadyShared(webcamDeviceId);
+    const showStopAllButton = hasVideoStream && VideoService.isMultipleCamerasEnabled();
+
+    return (
+      <Styled.FooterContainer>
+        {showStopAllButton && (
+          <Styled.ExtraActions>
+            <ModalStyles.FooterButton
+              variant="primary"
+              color="danger"
+              dataTest="stopSharingAllWebcams"
+              label={intl.formatMessage(intlMessages.stopSharingAllLabel)}
+              onClick={handleStopSharingAll}
+              disabled={shouldDisableButtons}
+            />
+          </Styled.ExtraActions>
+        )}
+        {!shared && camCapReached ? (
+          <span>{intl.formatMessage(intlMessages.camCapReached)}</span>
+        ) : (
+          <Styled.Actions>
+            <ModalStyles.FooterButton
+              variant="subtle"
+              dataTest="cancelSharingWebcam"
+              label={intl.formatMessage(intlMessages.cancelLabel)}
+              onClick={closeModal}
+            />
+            <ModalStyles.FooterButton
+              variant="primary"
+              color={shared ? 'danger' : 'default'}
+              dataTest="startSharingWebcam"
+              label={intl.formatMessage(shared ? intlMessages.stopSharingLabel : intlMessages.startSharingLabel)}
+              onClick={() => {
+                if (shared) {
+                  handleStopSharing();
+                } else {
+                  handleStartSharing(webcamDeviceId as string);
+                  if (isAway) {
+                    setAway({
+                      variables: {
+                        away: false,
+                      },
+                    });
+                  }
+                }
+              }}
+              disabled={isCameraLoading || shouldDisableButtons}
+            />
+          </Styled.Actions>
+        )}
+      </Styled.FooterContainer>
     );
   };
 
@@ -666,6 +664,8 @@ const VideoPreview: React.FC<VideoPreviewProps> = ({
         ? { minWidth: '100%', minHeight: '100%', borderRadius: 0 }
         : undefined}
       shouldCloseOnOverlayClick={allowCloseModal}
+      showDividers
+      footerContent={deviceInfo.hasMediaDevices ? renderFooter() : null}
       dataTest="webcamSettingsModal"
       isOpen={isOpen}
       priority={priority}

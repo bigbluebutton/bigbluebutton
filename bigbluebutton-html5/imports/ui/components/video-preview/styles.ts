@@ -1,6 +1,5 @@
 import styled, { css, keyframes } from 'styled-components';
 import {
-  borderSizeSmall,
   borderSize,
   borderSizeLarge,
   mdPaddingX,
@@ -13,7 +12,6 @@ import {
   colorWhite,
   colorBlack,
   colorGrayLighter,
-  colorGrayLightest,
   colorPrimary,
   colorText,
 } from '/imports/ui/stylesheets/styled-components/palette';
@@ -28,6 +26,7 @@ import { ScrollboxVertical } from '/imports/ui/stylesheets/styled-components/scr
 import {
   Tab, Tabs, TabList,
 } from 'react-tabs';
+import ModalStyles from '/imports/ui/components/common/modal/styles';
 
 const Warning = styled.div`
   text-align: center;
@@ -167,61 +166,16 @@ const BrowserWarning = styled.p`
   text-align: center;
 `;
 
-const Footer = styled.div`
-  display: flex;
-  flex-direction: column;
+// The same row as the other modal footers, filling the BBBModal footer so Stop
+// sharing all webcams can sit at the start of it.
+const FooterContainer = styled(ModalStyles.FooterActions)`
+  width: 100%;
 `;
 
-const FooterContainer = styled.div<{showStopAllButton: boolean}>`
-  display: flex;
-  align-items: center;
-  justify-content: ${({ showStopAllButton }) => (showStopAllButton ? 'flex-start' : 'flex-end')};
-
-  @media ${smallOnly} {
-    display: flex;
-    flex-direction: column;
-  }
-`;
-
-const Actions = styled.div`
-  display: flex;
-  justify-content: flex-end;
-
-  [dir="rtl"] & {
-    margin-right: auto;
-    background:red;
-    margin-left: ${borderSizeLarge};
-  }
-
-  & > :first-child {
-    margin-right: ${borderSizeLarge};
-    margin-left: inherit;
-
-    [dir="rtl"] & {
-      margin-right: inherit;
-      margin-left: ${borderSizeLarge};
-    }
-  }
-`;
+const Actions = ModalStyles.FooterActions;
 
 const ExtraActions = styled.div`
-  margin-right: auto;
-  margin-left: ${borderSizeLarge};
-
-  [dir="rtl"] & {
-    margin-left: auto;
-    margin-right: ${borderSizeLarge};
-  }
-
-  & > :first-child {
-    margin-left: ${borderSizeLarge};
-    margin-right: inherit;
-
-    [dir="rtl"] & {
-      margin-left: inherit;
-      margin-right: ${borderSizeLarge};
-    }
-  }
+  margin-inline-end: auto;
 `;
 
 const ellipsis = keyframes`
@@ -341,15 +295,6 @@ const HeaderSeparator = styled.div`
   opacity: 0.75;
 `;
 
-const BottomSeparator = styled.div`
-  position: relative;
-  width: 100%;
-  height: ${borderSizeSmall};
-  background-color: ${colorGrayLightest};
-  margin-top: calc(${lineHeightComputed} * 1.25);
-  margin-bottom: calc(${lineHeightComputed} * 1.25);
-`;
-
 const IconSvg = styled.img<{darkThemeState: boolean}>`
   height: ${fontSizeLarger};
   border-radius: 5px;
@@ -359,10 +304,6 @@ const IconSvg = styled.img<{darkThemeState: boolean}>`
       filter: invert(1);
     `}
 
-`;
-
-const ButtonWrapper = styled.div`
-  margin: 0 0.5rem;
 `;
 
 const Fragment = styled(ScrollboxVertical)`
@@ -382,16 +323,13 @@ export default {
   WebcamTabList,
   WebcamTabSelector,
   HeaderSeparator,
-  BottomSeparator,
   VideoCol,
   BackgroundCol,
   IconSvg,
-  ButtonWrapper,
   Label,
   Select,
   Content,
   BrowserWarning,
-  Footer,
   FooterContainer,
   Actions,
   ExtraActions,
