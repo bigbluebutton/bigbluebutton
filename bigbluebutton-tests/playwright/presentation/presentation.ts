@@ -1049,6 +1049,16 @@ export class Presentation extends MultiUsers {
 
     await expect(optionsButton).toBeVisible({ timeout: ELEMENT_WAIT_LONGER_TIME });
     await expect(this.modPage.page.locator(e.zoomInButton)).toBeHidden();
+    await this.modPage.page.locator('#whiteboard-element .tl-image').first().waitFor({
+      state: 'visible',
+      timeout: ELEMENT_WAIT_LONGER_TIME,
+    });
+    await expect
+      .poll(renderedSlideScale, {
+        message: 'should settle the camera on the fitted slide before zooming',
+        timeout: ELEMENT_WAIT_LONGER_TIME,
+      })
+      .toBeCloseTo(1, 2);
     const initialScale = await renderedSlideScale();
     expect(initialScale).toBeGreaterThan(0);
 
