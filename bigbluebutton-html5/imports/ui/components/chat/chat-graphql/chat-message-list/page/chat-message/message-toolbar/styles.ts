@@ -5,7 +5,7 @@ import {
   colorWhite,
 } from '/imports/ui/stylesheets/styled-components/palette';
 import {
-  borderRadius, lgPadding, smPadding,
+  borderRadius, minTargetSize, smPadding, xsPadding,
 } from '/imports/ui/stylesheets/styled-components/general';
 import EmojiPickerComponent from '/imports/ui/components/emoji-picker/component';
 import BaseEmojiButton from './emoji-button/component';
@@ -52,8 +52,9 @@ const Container = styled.div`
   border-radius: 1rem;
   background-color: ${colorWhite};
   box-shadow: 0 0.125rem 0.125rem 0 ${colorBorder};
-  padding: ${smPadding} ${lgPadding};
-  gap: ${smPadding};
+  padding: 0 ${xsPadding};
+  gap: 0;
+  overflow: hidden;
 `;
 
 const EmojiPickerWrapper = styled.div`
@@ -91,7 +92,13 @@ const EmojiPickerWrapper = styled.div`
   }
 `;
 
-const EmojiButton = styled(BaseEmojiButton)``;
+const EmojiButton = styled(BaseEmojiButton)`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: ${minTargetSize};
+  min-height: ${minTargetSize};
+`;
 
 const EmojiPicker = styled(EmojiPickerComponent)`
   position: relative;

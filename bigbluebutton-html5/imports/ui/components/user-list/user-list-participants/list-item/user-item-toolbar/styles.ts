@@ -4,13 +4,18 @@ import {
   colorGrayUserListToolbar,
   colorPrimary,
 } from '/imports/ui/stylesheets/styled-components/palette';
+import {
+  minTargetSize,
+  smPaddingX,
+  xsPadding,
+} from '/imports/ui/stylesheets/styled-components/general';
 
 const ToolbarContainer = styled.div`
   border-radius: 1.5rem;
   background-color: ${colorGrayUserListToolbar};
   display: flex;
-  gap: 0.5rem;
-  padding: 0.25rem 1rem;
+  gap: ${xsPadding};
+  padding: 0.25rem ${smPaddingX};
   align-items: center;
 `;
 
@@ -19,6 +24,11 @@ const ToolbarItem = styled.div<{ disabled?: boolean, hasText?: boolean }>`
   color: ${({ hasText }) => (hasText ? colorPrimary : colorGrayIcons)};
 
   line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: ${minTargetSize};
+  min-height: ${minTargetSize};
 
   ${({ disabled }) => disabled && `
     cursor: not-allowed;
@@ -28,6 +38,11 @@ const ToolbarItem = styled.div<{ disabled?: boolean, hasText?: boolean }>`
 const MoreItems = styled.div`
   cursor: pointer;
   color: ${colorGrayIcons};
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: ${minTargetSize};
+  min-height: ${minTargetSize};
 `;
 
 const Pipe = styled.span`

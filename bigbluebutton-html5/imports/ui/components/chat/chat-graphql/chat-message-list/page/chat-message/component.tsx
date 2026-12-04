@@ -780,6 +780,7 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
   const pollHeaderActions = message.messageType === ChatMessageType.POLL ? (
     <>
       <PollHeaderAction
+        data-test="copyPollResultsButton"
         type="button"
         title={intl.formatMessage(intlMessages.copyPollResults)}
         aria-label={intl.formatMessage(intlMessages.copyPollResults)}
@@ -798,6 +799,7 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
         </span>
       </PollHeaderAction>
       <PollHeaderAction
+        data-test="downloadPollResultsButton"
         type="button"
         title={intl.formatMessage(intlMessages.downloadPollResults)}
         aria-label={intl.formatMessage(intlMessages.downloadPollResults)}
