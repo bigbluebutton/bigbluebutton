@@ -24,6 +24,10 @@ import {
 } from '/imports/ui/components/layout/defaultValues';
 import AudioCaptionsPanel from '/imports/ui/components/audio-captions/panel/component';
 import NotesRenderMode from '/imports/ui/components/notes/constants';
+import {
+  getPanelTitleId,
+  PanelScopeContext,
+} from '/imports/ui/components/common/panel-header/component';
 
 const SidebarContentAuxiliary = (props: SidebarContentProps) => {
   const {
@@ -168,9 +172,15 @@ const SidebarContentAuxiliary = (props: SidebarContentProps) => {
           },
         }}
       >
-        <Styled.SidebarContentPanel isRTL={isRTL} isChrome={isChrome}>
-          {sidebarContentPanel === PANELS.NONE && <EmptyPanel />}
-          {sidebarContentPanel === PANELS.CHAT
+        <Styled.SidebarContentPanel
+          isRTL={isRTL}
+          isChrome={isChrome}
+          role="region"
+          aria-labelledby={getPanelTitleId(sidebarContentPanel, 'aux')}
+        >
+          <PanelScopeContext.Provider value="aux">
+            {sidebarContentPanel === PANELS.NONE && <EmptyPanel />}
+            {sidebarContentPanel === PANELS.CHAT
             && (
               <ErrorBoundary
                 Fallback={FallbackView}
@@ -178,25 +188,26 @@ const SidebarContentAuxiliary = (props: SidebarContentProps) => {
                 <ChatContainer />
               </ErrorBoundary>
             )}
-          {!isSharedNotesPinned && (
-            <NotesContainer
-              renderMode={NotesRenderMode.SIDEBAR}
-              isVisible={sidebarContentPanel === PANELS.SHARED_NOTES}
-              isAuxiliaryPanel
-            />
-          )}
-          {sidebarContentPanel === PANELS.PROFILE && <ProfileSettings />}
-          {sidebarContentPanel === PANELS.USERLIST && <UserListComponent />}
-          {sidebarContentPanel === PANELS.BREAKOUT && <BreakoutRoomContainer />}
-          {sidebarContentPanel === PANELS.TIMER && <TimerContainer />}
-          {sidebarContentPanel === PANELS.POLL && <PollContainer />}
-          {sidebarContentPanel === PANELS.APPS_GALLERY && <AppsGallery />}
-          {sidebarContentPanel === PANELS.AUDIO_CAPTIONS && <AudioCaptionsPanel />}
-          {sidebarContentPanel.includes(PANELS.GENERIC_CONTENT_SIDEKICK) && (
-            <GenericContentSidekickContainer
-              genericSidekickContentId={sidebarContentPanel}
-            />
-          )}
+            {!isSharedNotesPinned && (
+              <NotesContainer
+                renderMode={NotesRenderMode.SIDEBAR}
+                isVisible={sidebarContentPanel === PANELS.SHARED_NOTES}
+                isAuxiliaryPanel
+              />
+            )}
+            {sidebarContentPanel === PANELS.PROFILE && <ProfileSettings />}
+            {sidebarContentPanel === PANELS.USERLIST && <UserListComponent />}
+            {sidebarContentPanel === PANELS.BREAKOUT && <BreakoutRoomContainer />}
+            {sidebarContentPanel === PANELS.TIMER && <TimerContainer />}
+            {sidebarContentPanel === PANELS.POLL && <PollContainer />}
+            {sidebarContentPanel === PANELS.APPS_GALLERY && <AppsGallery />}
+            {sidebarContentPanel === PANELS.AUDIO_CAPTIONS && <AudioCaptionsPanel />}
+            {sidebarContentPanel.includes(PANELS.GENERIC_CONTENT_SIDEKICK) && (
+              <GenericContentSidekickContainer
+                genericSidekickContentId={sidebarContentPanel}
+              />
+            )}
+          </PanelScopeContext.Provider>
         </Styled.SidebarContentPanel>
       </Resizable>
     </Styled.SidebarContentBackdrop>
