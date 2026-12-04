@@ -35,6 +35,7 @@ steps:
       thumb1: "$.core.body.presentation.pages[?@.num==1].thumbUri"
       txt1: "$.core.body.presentation.pages[?@.num==1].txtUri"
       page2: "$.core.body.presentation.pages[?@.num==2].svgUri"
+      page1Id: "$.core.body.presentation.pages[?@.num==1].id"
   - url: '${svg1}&sessionToken=${annToken}'
     client: ann
     golden: off
@@ -53,18 +54,18 @@ steps:
     expect:
       status: 200
       headers: {Content-Type: text/plain}
-  - url: '${baseUrl}/bigbluebutton/presentation/${intId}/${intId}/${presId}/png/1?pageToken=${match(svg1, "pageToken=([0-9a-f]+)")}&sessionToken=${annToken}'
+  - url: '${baseUrl}/bigbluebutton/presentation/${intId}/${intId}/${presId}/png/${page1Id}?pageToken=${match(svg1, "pageToken=([0-9a-f]+)")}&sessionToken=${annToken}'
     client: ann
     golden: off
     expect:
       status: 200
       headers: {Content-Type: {regex: '^image'}}
   # Page 2's pageToken on page 1.
-  - url: '${baseUrl}/bigbluebutton/presentation/${intId}/${intId}/${presId}/svg/1?pageToken=${match(page2, "pageToken=([0-9a-f]+)")}&sessionToken=${annToken}'
+  - url: '${baseUrl}/bigbluebutton/presentation/${intId}/${intId}/${presId}/svg/${page1Id}?pageToken=${match(page2, "pageToken=([0-9a-f]+)")}&sessionToken=${annToken}'
     client: ann
     golden: off
     expect: {status: 403}
-  - url: '${baseUrl}/bigbluebutton/presentation/${intId}/${intId}/${presId}/png/1?pageToken=${match(page2, "pageToken=([0-9a-f]+)")}&sessionToken=${annToken}'
+  - url: '${baseUrl}/bigbluebutton/presentation/${intId}/${intId}/${presId}/png/${page1Id}?pageToken=${match(page2, "pageToken=([0-9a-f]+)")}&sessionToken=${annToken}'
     client: ann
     golden: off
     expect: {status: 403}
