@@ -234,7 +234,8 @@ const MeetingEnded: React.FC<MeetingEndedProps> = ({
                       authToken,
                       learningDashboardBase,
                       locale)}
-                    aria-details={intl.formatMessage(intlMessage.open_activity_report_btn)}
+                    aria-label={intl.formatMessage(intlMessage.open_activity_report_btn)}
+                    data-test="openLearningDashboardButton"
                   >
                     <Icon
                       iconName="multi_whiteboard"
