@@ -71,7 +71,7 @@ class ScreenshareComponent extends React.Component {
     );
   }
 
-  constructor(props) {
+  constructor() {
     super();
     this.state = {
       loaded: false,
@@ -103,10 +103,6 @@ class ScreenshareComponent extends React.Component {
       { leading: false, trailing: true },
     );
 
-    const { locales, icon } = props;
-    this.locales = locales;
-    this.icon = icon;
-
     this.volume = getVolume();
     this.mobileHoverSetTimeout = null;
   }
@@ -120,8 +116,11 @@ class ScreenshareComponent extends React.Component {
       outputDeviceId,
       hasAudio,
       streamId,
+      locales,
+      icon,
     } = this.props;
 
+    this.handledStreamId = streamId;
     screenshareHasStarted(streamId, hasAudio, isPresenter, { outputDeviceId });
     // Autoplay failure handling
     window.addEventListener('screensharePlayFailed', this.handlePlayElementFailed);
@@ -130,7 +129,7 @@ class ScreenshareComponent extends React.Component {
 
     this.setState({ switched: startPreviewSizeBig });
 
-    notify(intl.formatMessage(this.locales.started), 'info', this.icon);
+    notify(intl.formatMessage(locales.started), 'info', icon);
 
     layoutContextDispatch({
       type: ACTIONS.SET_PILE_CONTENT_FOR_PRESENTATION_AREA,
@@ -142,10 +141,32 @@ class ScreenshareComponent extends React.Component {
   }
 
   componentDidUpdate(prevProps, prevState) {
-    const { isPresenter, outputDeviceId, shouldShowScreenshare } = this.props;
+    const {
+      isPresenter, outputDeviceId, shouldShowScreenshare, streamId, hasAudio, startPreviewSizeBig,
+    } = this.props;
     const { videoTagRef } = this.state;
     if (prevProps.isPresenter && !isPresenter) {
       screenshareHasEnded();
+    }
+    if (prevProps.startPreviewSizeBig !== startPreviewSizeBig) {
+      this.setState({ switched: startPreviewSizeBig });
+    }
+
+    // A replacement share (e.g. screen -> camera as content) can stop the old
+    // stream and start the new one without unmounting this component, so
+    // viewers must switch to the new stream themselves and the presenter's
+    // local preview must be attached again.
+    // The stream id can go through undefined between the two shares, so compare
+    // with the last stream this component handled, not with the previous props.
+    if (streamId && streamId !== this.handledStreamId) {
+      if (isPresenter) {
+        attachLocalPreviewStream(getMediaElement());
+      } else {
+        screenshareHasStarted(streamId, hasAudio, isPresenter, {
+          outputDeviceId, replacing: !!this.handledStreamId,
+        });
+      }
+      this.handledStreamId = streamId;
     }
 
     if (prevProps.outputDeviceId !== outputDeviceId && !isPresenter) {
@@ -172,6 +193,8 @@ class ScreenshareComponent extends React.Component {
       intl,
       fullscreenContext,
       layoutContextDispatch,
+      locales,
+      icon,
     } = this.props;
     const {
       videoTagRef,
@@ -181,9 +204,9 @@ class ScreenshareComponent extends React.Component {
 
     const Settings = getSettingsSingletonInstance();
     if (Settings.dataSaving.viewScreenshare) {
-      notify(intl.formatMessage(this.locales.ended), 'info', this.icon);
+      notify(intl.formatMessage(locales.ended), 'info', icon);
     } else {
-      notify(intl.formatMessage(this.locales.endedDueToDataSaving), 'info', this.icon);
+      notify(intl.formatMessage(locales.endedDueToDataSaving), 'info', icon);
     }
 
     layoutContextDispatch({
@@ -350,6 +373,7 @@ class ScreenshareComponent extends React.Component {
   renderFullscreenButton() {
     const {
       intl,
+      locales,
       fullscreenElementId,
       fullscreenContext,
       isBot,
@@ -363,7 +387,7 @@ class ScreenshareComponent extends React.Component {
       <Styled.FullscreenButtonWrapperForScreenshare>
         <FullscreenButtonContainer
           key={uniqueId('fullscreenButton-')}
-          elementName={intl.formatMessage(this.locales.label)}
+          elementName={intl.formatMessage(locales.label)}
           fullscreenRef={this.screenshareContainer}
           elementId={fullscreenElementId}
           isFullscreen={fullscreenContext}
@@ -374,13 +398,13 @@ class ScreenshareComponent extends React.Component {
   }
 
   renderAutoplayOverlay() {
-    const { intl } = this.props;
+    const { intl, locales } = this.props;
 
     return (
       <AutoplayOverlay
         key={uniqueId('screenshareAutoplayOverlay')}
-        autoplayBlockedDesc={intl.formatMessage(this.locales.autoplayBlockedDesc)}
-        autoplayAllowLabel={intl.formatMessage(this.locales.autoplayAllowLabel)}
+        autoplayBlockedDesc={intl.formatMessage(locales.autoplayBlockedDesc)}
+        autoplayAllowLabel={intl.formatMessage(locales.autoplayAllowLabel)}
         handleAllowAutoplay={this.handleAllowAutoplay}
       />
     );
@@ -452,12 +476,15 @@ class ScreenshareComponent extends React.Component {
   }
 
   renderVideo(switched) {
-    const { isGloballyBroadcasting } = this.props;
+    const {
+      intl, isGloballyBroadcasting, isPresenter, locales,
+    } = this.props;
     const { videoTagRef } = this.state;
 
     return (
       <Styled.ScreenshareVideo
         id={SCREENSHARE_MEDIA_ELEMENT_NAME}
+        aria-label={intl.formatMessage(isPresenter ? locales.presenterSharingLabel : locales.label)}
         key={SCREENSHARE_MEDIA_ELEMENT_NAME}
         unhealthyStream={!isGloballyBroadcasting}
         style={switched
@@ -481,7 +508,7 @@ class ScreenshareComponent extends React.Component {
 
   renderScreensharePresenter() {
     const { switched } = this.state;
-    const { isGloballyBroadcasting, intl } = this.props;
+    const { isGloballyBroadcasting, intl, locales } = this.props;
 
     return (
       <>
@@ -493,12 +520,12 @@ class ScreenshareComponent extends React.Component {
               <div data-test="isSharingScreen">
                 {!switched
                   && ScreenshareComponent.renderScreenshareContainerInside(
-                    intl.formatMessage(this.locales.presenterSharingLabel),
+                    intl.formatMessage(locales.presenterSharingLabel),
                   )}
               </div>
             )
             : ScreenshareComponent.renderScreenshareContainerInside(
-              intl.formatMessage(this.locales.presenterLoadingLabel),
+              intl.formatMessage(locales.presenterLoadingLabel),
             )
         }
       </>
@@ -506,7 +533,7 @@ class ScreenshareComponent extends React.Component {
   }
 
   renderScreenshareDefault() {
-    const { intl, enableVolumeControl } = this.props;
+    const { intl, enableVolumeControl, locales } = this.props;
     const { loaded } = this.state;
 
     return (
@@ -518,7 +545,7 @@ class ScreenshareComponent extends React.Component {
           {
             !loaded
               ? ScreenshareComponent.renderScreenshareContainerInside(
-                intl.formatMessage(this.locales.viewerLoadingLabel),
+                intl.formatMessage(locales.viewerLoadingLabel),
               )
               : null
           }
@@ -668,6 +695,9 @@ ScreenshareComponent.propTypes = {
   layoutContextDispatch: PropTypes.func.isRequired,
   enableVolumeControl: PropTypes.bool.isRequired,
   outputDeviceId: PropTypes.string,
-  streamId: PropTypes.string.isRequired,
+  streamId: PropTypes.string,
   isBot: PropTypes.bool.isRequired,
+  locales: PropTypes.objectOf(PropTypes.shape({ id: PropTypes.string.isRequired })).isRequired,
+  icon: PropTypes.string.isRequired,
+  startPreviewSizeBig: PropTypes.bool.isRequired,
 };
