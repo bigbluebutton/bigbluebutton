@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, Page as PlaywrightPage } from '@playwright/test';
 
 import { elements as e } from '../core/elements';
 import { ClientSettingsOverrides, Page } from '../core/page';
@@ -14,6 +14,12 @@ export const EMOJI_PICKER_SETTINGS_OVERRIDE: ClientSettingsOverrides = {
   },
 };
 
+// the clear confirmation is read from the server settings (useMeetingSettings), so it is
+// turned off per meeting through the create module, not the client-side override
+export const CLEAR_CONFIRMATION_DISABLED_SETTINGS_OVERRIDE: ClientSettingsOverrides = {
+  public: { chat: { clearPublicChatConfirmationStep: false } },
+};
+
 export async function openPublicChat(testPage: Page) {
   const { chatEnabled } = testPage.settings || {};
 
@@ -25,6 +31,44 @@ export async function openPublicChat(testPage: Page) {
   await testPage.hasElement(e.chatBox, 'should display the chat box for messaging');
   await testPage.hasElement(e.chatMessages, 'should display the chat messages');
   await testPage.hasElement(e.chatOptions, 'should display the chat options menu button');
+}
+
+// clears the public chat through Chat options, confirming the dialog when
+// public.chat.clearPublicChatConfirmationStep does not turn it off
+export async function clearPublicChat(testPage: Page) {
+  const { clearPublicChatConfirmationStep } = testPage.settings || {};
+  await testPage.waitAndClick(e.chatOptions);
+  await testPage.waitAndClick(e.chatClear);
+  if (clearPublicChatConfirmationStep !== false) {
+    await testPage.waitAndClick(e.confirmClearPublicChat);
+  }
+}
+
+// holds the public chat history query that Save and Copy send over the graphql
+// websocket, so a test can make it fail at a chosen moment
+export async function holdChatHistoryExport(rawPage: PlaywrightPage) {
+  let heldId: string | null = null;
+  let sendToClient: ((message: string) => void) | null = null;
+  await rawPage.routeWebSocket(/\/graphql/, (ws) => {
+    const server = ws.connectToServer();
+    sendToClient = (message) => ws.send(message);
+    ws.onMessage((message) => {
+      const asText = typeof message === 'string' ? message : '';
+      if (asText.includes('"subscribe"') && asText.includes('getChatMessageHistory')) {
+        heldId = JSON.parse(asText).id;
+        return;
+      }
+      server.send(message);
+    });
+    server.onMessage((message) => ws.send(message));
+  });
+  return {
+    isHeld: () => heldId !== null,
+    fail: () => {
+      if (!heldId || !sendToClient) throw new Error('no chat history export is being held');
+      sendToClient(JSON.stringify({ id: heldId, type: 'error', payload: [{ message: 'forced export failure' }] }));
+    },
+  };
 }
 
 export async function openPrivateChat(testPage: Page) {

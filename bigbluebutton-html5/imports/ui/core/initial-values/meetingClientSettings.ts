@@ -541,6 +541,7 @@ export const meetingClientSettingsInitialValues: MeetingClientSettings = {
       enabled: true,
       itemsPerPage: 100,
       enableSaveAndCopyPublicChat: true,
+      clearPublicChatConfirmationStep: true,
       startClosed: false,
       min_message_length: 1,
       max_message_length: 5000,

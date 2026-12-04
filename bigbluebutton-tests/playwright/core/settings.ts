@@ -15,6 +15,7 @@ export interface Settings {
   // Chat
   chatEnabled?: boolean;
   publicChatOptionsEnabled?: boolean;
+  clearPublicChatConfirmationStep?: boolean;
   maxMessageLength?: number;
   emojiPickerEnabled?: boolean;
   autoConvertEmojiEnabled?: boolean;
@@ -73,6 +74,7 @@ export async function generateSettingsData(page: Page): Promise<Settings | undef
       // Chat
       chatEnabled: settingsData.chat?.enabled,
       publicChatOptionsEnabled: settingsData.chat?.enableSaveAndCopyPublicChat,
+      clearPublicChatConfirmationStep: settingsData.chat?.clearPublicChatConfirmationStep,
       maxMessageLength: settingsData.chat?.max_message_length,
       emojiPickerEnabled: settingsData.chat?.emojiPicker?.enable,
       autoConvertEmojiEnabled: settingsData.chat?.autoConvertEmoji,
