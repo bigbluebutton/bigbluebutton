@@ -105,8 +105,11 @@ const EmojiButton = styled.button`
   }
 `;
 
+// Drawing only: clicks go through it, so where it sticks out of the arrow's target (12px font
+// size) they still reach the big button underneath.
 const EmojiButtonSpace = styled.div`
   position: absolute;
+  pointer-events: none;
   height: 1.4em;
   width: 1.4em;
   background-color: ${colorBackground};
