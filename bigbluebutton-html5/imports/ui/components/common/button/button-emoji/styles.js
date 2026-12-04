@@ -31,11 +31,15 @@ const Label = styled.span`
   }
 `;
 
-// WCAG 2.2 SC 2.5.8 (Target Size, Minimum): the button is a 24px square hit area centered on
-// the 1em drawing, so a near miss opens the menu instead of hitting the big button next to it.
+// WCAG 2.2 SC 2.5.8 (Target Size, Minimum): the button is a square hit area centered on the 1em
+// drawing, so a near miss opens the menu instead of hitting the big button next to it.
 // The drawing keeps its old 1em size: the circle is the ::before, the chevron and the focus
 // ring are on the Label.
-const TARGET_SIZE = '24px';
+// The square is 24px, but the big button keeps priority: on desktop it is 3em wide and the
+// drawing's center sits .3em inside its right edge, so the square stops at 5.4em - 48px to
+// leave the big button a 24px strip of its own (1px of margin below). That only bites at the
+// smallest font size (12px, where the square is 15.8px); it never goes below the drawing.
+const TARGET_SIZE = 'max(1em, min(24px, 5.4em - 49px))';
 const targetOffset = `calc(-.2em - (${TARGET_SIZE} - 1em) / 2)`;
 
 const EmojiButton = styled.button`
