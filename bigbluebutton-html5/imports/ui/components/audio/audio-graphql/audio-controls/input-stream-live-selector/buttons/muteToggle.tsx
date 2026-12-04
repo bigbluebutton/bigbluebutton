@@ -94,6 +94,14 @@ export const MuteToggle: React.FC<MuteToggleProps> = ({
   const isKeyDown = useRef<boolean>(false);
   const cooldownActive = useRef<boolean>(false);
   const cooldownTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  // The muted alert gives the focus back to this button when it is closed
+  // from the keyboard or its close button, instead of dropping it
+  const focusMuteToggle = useCallback(() => {
+    const button = containerRef.current?.querySelector<HTMLButtonElement>('.bbb-mute-toggle');
+    if (button && !button.disabled) button.focus();
+  }, []);
 
   const COOLDOWN_TIME = 800;
 
@@ -172,7 +180,7 @@ export const MuteToggle: React.FC<MuteToggleProps> = ({
   };
 
   return (
-    <Styled.RelativePositioningContainer>
+    <Styled.RelativePositioningContainer ref={containerRef}>
       {showMutedAlert && MUTED_ALERT_ENABLED ? (
         <div data-debug="live-watcher" aria-live="polite">
           <MutedAlert
@@ -180,6 +188,7 @@ export const MuteToggle: React.FC<MuteToggleProps> = ({
               muted, inputStream, isPresenter,
             }}
             isViewer={!isModerator}
+            onCloseFocus={focusMuteToggle}
           />
         </div>
       ) : null}
