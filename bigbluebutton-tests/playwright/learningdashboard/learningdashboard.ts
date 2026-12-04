@@ -290,9 +290,16 @@ export class LearningDashboard extends MultiUsers {
         .check();
     }
     await this.modPage.waitAndClick(e.startPoll);
-    await this.userPage.page
-      .locator(e.pollAnswerOptionBtn, { hasText: new RegExp(`^${answer}$`) })
-      .click({ timeout: ELEMENT_WAIT_LONGER_TIME });
+    if (correctAnswerIndex !== undefined) {
+      await this.userPage.page
+        .getByRole('radio', { name: answer, exact: true })
+        .check({ timeout: ELEMENT_WAIT_LONGER_TIME });
+      await this.userPage.waitAndClick(e.submitQuizAnswer);
+    } else {
+      await this.userPage.page
+        .locator(e.pollAnswerOptionBtn, { hasText: new RegExp(`^${answer}$`) })
+        .click({ timeout: ELEMENT_WAIT_LONGER_TIME });
+    }
     await this.modPage.hasText(e.userVoteLiveResult, answer, 'should display the user vote live result');
     await this.modPage.waitAndClick(e.cancelPollBtn);
   }
