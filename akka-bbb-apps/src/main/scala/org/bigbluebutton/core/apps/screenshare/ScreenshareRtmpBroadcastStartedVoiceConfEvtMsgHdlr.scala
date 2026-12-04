@@ -6,7 +6,7 @@ import org.bigbluebutton.core.apps.{ ExternalVideoModel, ScreenshareModel }
 import org.bigbluebutton.core.bus.MessageBus
 import org.bigbluebutton.core.db.{ LayoutDAO, ScreenshareDAO }
 import org.bigbluebutton.core.models.Layouts
-import org.bigbluebutton.core.models.Users2x.findPresenter
+import org.bigbluebutton.core.models.Users2x.{ findPresenter, isPresenter }
 import org.bigbluebutton.core.running.LiveMeeting
 
 trait ScreenshareRtmpBroadcastStartedVoiceConfEvtMsgHdlr {
@@ -45,7 +45,15 @@ trait ScreenshareRtmpBroadcastStartedVoiceConfEvtMsgHdlr {
       val meetingId = liveMeeting.props.meetingProp.intId
       log.error("Screen sharing is disabled for this meeting, meetingID = {}", meetingId)
     } else {
-      // only valid if not broadcasting yet
+      // The presenter can publish the replacement before the old video's stop arrives.
+      val model = liveMeeting.screenshareModel
+      val replacesCurrent = ScreenshareModel.isBroadcastingRTMP(model) &&
+        ScreenshareModel.getUserId(model) == msg.body.userId && isPresenter(msg.body.userId, liveMeeting.users2x) &&
+        ScreenshareModel.getContentType(model) != msg.body.contentType &&
+        msg.body.stream.nonEmpty && msg.body.stream != ScreenshareModel.getRTMPBroadcastingUrl(model) &&
+        msg.body.timestamp.toLongOption.exists(start => ScreenshareModel.getTimestamp(model).toLongOption.exists(_ <= start))
+      if (replacesCurrent) ScreenshareApp2x.broadcastStopped(bus.outGW, liveMeeting)
+
       if (!ScreenshareModel.isBroadcastingRTMP(liveMeeting.screenshareModel)) {
         // Stop external video if it's running
         ExternalVideoModel.stop(bus.outGW, liveMeeting)
