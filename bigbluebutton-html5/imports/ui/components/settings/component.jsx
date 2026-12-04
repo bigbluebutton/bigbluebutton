@@ -438,7 +438,7 @@ class Settings extends Component {
         contentStyle={{ width: `min(${modalWidth}, 90vw)`, height: modalHeight }}
         showDividers
         footerContent={(
-          <>
+          <ModalStyles.FooterActions>
             <ModalStyles.FooterButton
               variant="secondary"
               className="bbb-action-button bbb-action-button--secondary"
@@ -462,7 +462,7 @@ class Settings extends Component {
                 setIsOpen(false);
               }}
             />
-          </>
+          </ModalStyles.FooterActions>
         )}
       >
         {this.renderModalContent()}
