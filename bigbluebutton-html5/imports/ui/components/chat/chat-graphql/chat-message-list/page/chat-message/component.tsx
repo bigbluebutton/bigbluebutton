@@ -976,6 +976,24 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
 
   const showPluginMetadataFooter = !deleteTime && isCustomMessageFromPlugin && currentUserIsModerator;
 
+  const focusable = !deleteTime
+    && (!messageContent.isSystemSender || message.messageType === ChatMessageType.POLL)
+    && !isCustomPluginMessage;
+  const messageLabelId = `chat-message-${message.messageId}`;
+  const senderLabelId = `${messageLabelId}-sender`;
+  const headerTimeLabelId = `${messageLabelId}-time`;
+  const repliedLabelId = `${messageLabelId}-replied`;
+  const contentLabelId = `${messageLabelId}-content`;
+  const footerTimeLabelId = `${messageLabelId}-footer-time`;
+  const messageLabelledBy = [
+    shouldRenderHeader && senderLabelId,
+    shouldRenderHeader && headerTimeLabelId,
+    message.replyToMessage && !deleteTime && repliedLabelId,
+    !deleteTime && contentLabelId,
+    ((sameSender || (isSystemSender && !messagesWithHeaders)) && !isCustomMessageFromPlugin)
+      && footerTimeLabelId,
+  ].filter(Boolean).join(' ');
+
   const contentElement = (
     <ChatMessageContentWrapper
       className="chat-message-content bbb-chat-message__bubble"
@@ -989,31 +1007,10 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
       $keyboardFocused={keyboardFocused}
       $reactionPopoverIsOpen={isToolbarReactionPopoverOpen}
       $emphasizedMessage={message.chatEmphasizedText}
-      role="listitem"
     >
-      <ChatMessageToolbar
-        isCustomPluginMessage={isCustomPluginMessage}
-        hasToolbar={hasToolbar && messageContent.showToolbar}
-        locked={locked}
-        deleted={!!deleteTime}
-        isPinned={isPinned}
-        own={message.user?.userId === currentUserId}
-        amIModerator={currentUserIsModerator}
-        messageSequence={message.messageSequence}
-        onReactionPopoverOpenChange={setIsToolbarReactionPopoverOpen}
-        reactionPopoverIsOpen={isToolbarReactionPopoverOpen}
-        chatDeleteEnabled={chatDeleteEnabled}
-        chatEditEnabled={chatEditEnabled}
-        chatReactionsEnabled={chatReactionsEnabled}
-        chatReplyEnabled={chatReplyEnabled}
-        onDelete={onDelete}
-        onEdit={onEdit}
-        onReply={onReply}
-        togglePin={togglePin}
-        isPublicChat={isPublicChat}
-      />
       {message.replyToMessage && !deleteTime && (
         <ChatMessageReplied
+          id={repliedLabelId}
           message={message.replyToMessage.messageAsHtml || ''}
           sequence={message.replyToMessage.messageSequence}
           deletedByUser={message.replyToMessage.deletedBy?.name ?? null}
@@ -1021,6 +1018,7 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
       )}
       {!deleteTime && (
         <MessageItemWrapper
+          id={contentLabelId}
           data-test="chatMessageContent"
           data-chat-message-id={message?.messageId}
           ref={registerMessageContent}
@@ -1056,7 +1054,11 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
               </EditLabel>
             </Tooltip>
           )}
-          <ChatTime className="bbb-chat-message__time" data-test="chatMessageFooterTime">
+          <ChatTime
+            id={footerTimeLabelId}
+            className="bbb-chat-message__time"
+            data-test="chatMessageFooterTime"
+          >
             <FormattedTime value={dateTime} />
           </ChatTime>
         </ChatContentFooter>
@@ -1066,6 +1068,27 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
           {intl.formatMessage(intlMessages.deleteMessage, { userName: message.deletedBy?.name })}
         </DeleteMessage>
       )}
+      <ChatMessageToolbar
+        isCustomPluginMessage={isCustomPluginMessage}
+        hasToolbar={hasToolbar && messageContent.showToolbar}
+        locked={locked}
+        deleted={!!deleteTime}
+        isPinned={isPinned}
+        own={message.user?.userId === currentUserId}
+        amIModerator={currentUserIsModerator}
+        messageSequence={message.messageSequence}
+        onReactionPopoverOpenChange={setIsToolbarReactionPopoverOpen}
+        reactionPopoverIsOpen={isToolbarReactionPopoverOpen}
+        chatDeleteEnabled={chatDeleteEnabled}
+        chatEditEnabled={chatEditEnabled}
+        chatReactionsEnabled={chatReactionsEnabled}
+        chatReplyEnabled={chatReplyEnabled}
+        onDelete={onDelete}
+        onEdit={onEdit}
+        onReply={onReply}
+        togglePin={togglePin}
+        isPublicChat={isPublicChat}
+      />
     </ChatMessageContentWrapper>
   );
 
@@ -1109,12 +1132,10 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
     </Popover>
   );
 
-  const focusable = !deleteTime
-    && (!messageContent.isSystemSender || message.messageType === ChatMessageType.POLL)
-    && !isCustomPluginMessage;
-
   return (
     <Container
+      role="listitem"
+      aria-labelledby={focusable ? messageLabelledBy : undefined}
       data-test="chatMessageItem"
       className={classNames('chat-message-container', 'bbb-chat-message', {
         'chat-message-container-keyboard-focused': keyboardFocused,
@@ -1156,13 +1177,14 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
             )}
             {shouldRenderHeader && (
               <ChatMessageHeader
+                nameId={senderLabelId}
+                timeId={headerTimeLabelId}
                 sameSender={message?.user ? sameSender : false}
                 name={messageContent.name}
                 currentlyInMeeting={message.user?.currentlyInMeeting ?? true}
                 dateTime={dateTime}
                 deleteTime={deleteTime}
                 editTime={editTime}
-                role="listitem"
                 actions={pollHeaderActions}
               />
             )}

@@ -6,6 +6,53 @@ import { Chat } from './chat';
 import { checkLastMessageSent, openPublicChat } from './util';
 
 export class MessageActions extends Chat {
+  async messageContentPrecedesToolbar() {
+    await openPublicChat(this.modPage);
+    await this.modPage.fill(e.chatBox, e.message);
+    await this.modPage.waitAndClick(e.sendButton);
+    await checkLastMessageSent(this.modPage, e.message);
+
+    const lastMessageItem = this.modPage.page.locator(e.chatMessageItem).last();
+    await lastMessageItem.hover();
+    await expect(
+      lastMessageItem.locator(e.messageToolbar),
+      'should display the message toolbar when hovering a message',
+    ).toBeVisible();
+    await expect(
+      lastMessageItem.getByRole('toolbar', { name: 'Message actions' }),
+      'should group message actions in a named toolbar',
+    ).toBeVisible();
+    await expect(
+      lastMessageItem,
+      'should name the focused message from its content without including its actions',
+    ).toHaveAccessibleName(new RegExp(e.message));
+    await expect(lastMessageItem).not.toHaveAccessibleName(/Message actions/);
+
+    await lastMessageItem.focus();
+    await this.modPage.press('Tab');
+    await expect(
+      lastMessageItem.getByRole('toolbar', { name: 'Message actions' }).locator(':focus'),
+      'should keep message actions reachable by Tab from the focused message',
+    ).toBeVisible();
+
+    const contentPrecedesToolbar = await lastMessageItem.evaluate(
+      (messageItem, selectors) => {
+        const contentNode = messageItem.querySelector(selectors.content);
+        const toolbarNode = messageItem.querySelector(selectors.toolbar);
+
+        return (
+          contentNode !== null &&
+          toolbarNode !== null &&
+          // eslint-disable-next-line no-bitwise
+          Boolean(contentNode.compareDocumentPosition(toolbarNode) & Node.DOCUMENT_POSITION_FOLLOWING)
+        );
+      },
+      { content: e.chatMessageContent, toolbar: e.messageToolbar },
+    );
+
+    expect(contentPrecedesToolbar, 'should render the message content before its action toolbar').toBeTruthy();
+  }
+
   async editMessageFromToolbarButton() {
     await openPublicChat(this.modPage);
     // send a message
@@ -419,6 +466,11 @@ export class MessageActions extends Chat {
     await this.modPage.hasElement(e.chatMessageReplied, 'should display the message replied intention container');
     const messageReplied = lastMessageItem.locator(e.chatMessageReplied);
     await expect(messageReplied, 'should display the replied message content in the message sent').toBeVisible();
+    await expect(
+      lastMessageItem,
+      'should include the quoted and reply content in the accessible message name',
+    ).toHaveAccessibleName(new RegExp(`${e.message}.*${e.message2}`));
+    await expect(lastMessageItem).not.toHaveAccessibleName(/Message actions/);
   }
 
   async replyMessageWithTextBeforeLink() {

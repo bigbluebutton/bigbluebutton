@@ -271,6 +271,12 @@ test.describe.parallel('Chat', { tag: '@ci' }, () => {
     });
 
     test.describe('Reply', () => {
+      test('Message content precedes its action toolbar', async ({ browser, context, page }, testInfo) => {
+        const message = new MessageActions(browser, context);
+        await message.initModPage(page, { testInfo });
+        await message.messageContentPrecedesToolbar();
+      });
+
       test('Reply to a message', async ({ browser, context, page }, testInfo) => {
         const message = new MessageActions(browser, context);
         await message.initModPage(page, { testInfo });
