@@ -97,6 +97,12 @@ Added in BigBlueButton 4.0.5. The tooltip of a button that has a keyboard shortc
 
 The shortcut is not shown on mobile devices, for a shortcut disabled through `userdata-bbb_shortcuts`, or in a browser whose modifier keys are not known. Set `public.app.showShortcutsInTooltips` to `false` to turn the hints off for every user, or pass `userdata-bbb_show_shortcuts_in_tooltips=false` on the join URL to turn them off for one user.
 
+#### Visible countdown before leaving an ended session
+
+Added in BigBlueButton 4.0.6. The screen shown when a session ends for a user, and the message shown to a guest a moderator denied, used to send the user to the home page (or close an ended breakout room's tab) after 20 and 15 seconds without saying so. Both screens now show the countdown and a "Stay on this page" button that stops it for good, so users who read slowly, use a screen reader or move the pointer slowly do not lose the message. After stopping it, the meeting ended screen keeps the reason the session ended, the Learning Analytics Dashboard button for moderators and the OK button, and the guest denied screen keeps a "Go to the home screen" button. In a breakout room, the OK button that closes the tab is now offered even when the logout URL is not. The stay button gets the keyboard focus when the screen opens, and screen readers read the countdown with it.
+
+The delays did not change: `public.app.timeoutBeforeRedirectOnMeetingEnd` still defaults to `20000` milliseconds, and setting it to `null` still turns the automatic redirect off. The 15 seconds of the guest denied screen are fixed.
+
 ### Engagement
 
 #### Request to Present

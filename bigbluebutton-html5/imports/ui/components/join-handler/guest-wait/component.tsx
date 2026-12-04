@@ -6,12 +6,20 @@ import React, {
   useState,
 } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
+import { BBButton } from '@bigbluebutton/bbb-ui-components-react';
 import { LoadingContext } from '../../common/loading-screen/loading-screen-HOC/component';
 import { JoinErrorCodeTable } from '/imports/ui/components/meeting-ended/service';
+import VisuallyHiddenStyles from '/imports/ui/components/common/visually-hidden/styles';
+import useRedirectCountdown from '/imports/ui/core/hooks/useRedirectCountdown';
 import Styled from './styles';
 import Auth from '/imports/ui/services/auth';
 
 const REDIRECT_TIMEOUT = 15000;
+const COUNTDOWN_ID = 'guestDeniedCountdown';
+const STAY_BUTTON_ID = 'guestDeniedStayButton';
+const LEAVE_BUTTON_ID = 'guestDeniedLeaveButton';
+// seconds left when the countdown is announced again to screen readers
+const COUNTDOWN_REMINDER_SECONDS = 10;
 
 export const GUEST_STATUSES = {
   ALLOW: 'ALLOW',
@@ -66,6 +74,26 @@ const intlMessages = defineMessages({
     description: 'Waiting status text',
     defaultMessage: 'Waiting for approval',
   },
+  redirectCountdownSingular: {
+    id: 'app.guest.redirectCountdownSingular',
+    description: 'countdown before a denied guest is taken to the home screen, one second left',
+  },
+  redirectCountdownPlural: {
+    id: 'app.guest.redirectCountdownPlural',
+    description: 'countdown before a denied guest is taken to the home screen',
+  },
+  stayOnPage: {
+    id: 'app.guest.stayOnPage',
+    description: 'label of the button that stops the automatic redirect of a denied guest',
+  },
+  leave: {
+    id: 'app.guest.leave',
+    description: 'label of the button that takes a denied guest to the home screen',
+  },
+  countdownStopped: {
+    id: 'app.guest.countdownStopped',
+    description: 'announced to screen readers after a denied guest stops the automatic redirect',
+  },
 });
 
 interface GuestWaitProps {
@@ -96,6 +124,39 @@ const GuestWait: React.FC<GuestWaitProps> = (props) => {
   const loadingContextInfo = useContext(LoadingContext);
   const showPositionInWaitingQueue = window.meetingClientSettings
     .public.app.showGuestLobbyWaitingQueuePosition !== false;
+  const isDenied = guestStatus === GUEST_STATUSES.DENY;
+  const [announcement, setAnnouncement] = useState('');
+
+  const leave = useCallback(() => {
+    const reasonCode = JoinErrorCodeTable.GUEST_DENY;
+    const reason = intl.formatMessage(intlMessages[reasonCode]);
+    const url = `${logoutUrl}${logoutUrl.includes('?') ? '&' : '?'}reason=${encodeURIComponent(reason)}&reasonCode=${encodeURIComponent(reasonCode)}`;
+    window.location.assign(url);
+  }, [intl, logoutUrl]);
+
+  const countdown = useRedirectCountdown(isDenied ? REDIRECT_TIMEOUT : null, leave);
+
+  const countdownMessage = (secondsLeft: number) => (secondsLeft === 1
+    ? intl.formatMessage(intlMessages.redirectCountdownSingular)
+    : intl.formatMessage(intlMessages.redirectCountdownPlural, { secondsLeft }));
+
+  useEffect(() => {
+    // the stay button is described by the countdown, so focusing it reads both
+    if (isDenied) document.getElementById(STAY_BUTTON_ID)?.focus();
+  }, [isDenied]);
+
+  useEffect(() => {
+    if (countdown.active && countdown.secondsLeft === COUNTDOWN_REMINDER_SECONDS) {
+      setAnnouncement(countdownMessage(COUNTDOWN_REMINDER_SECONDS));
+    }
+  }, [countdown.active, countdown.secondsLeft]);
+
+  useEffect(() => {
+    if (!countdown.stopped) return;
+    setAnnouncement(intl.formatMessage(intlMessages.countdownStopped));
+    // the stay button is gone: move focus to the button that is left, never to the page body
+    document.getElementById(LEAVE_BUTTON_ID)?.focus();
+  }, [countdown.stopped]);
 
   const updateLobbyMessage = useCallback((message: string | null) => {
     if (!message) {
@@ -162,13 +223,7 @@ const GuestWait: React.FC<GuestWaitProps> = (props) => {
     if (guestStatus === GUEST_STATUSES.DENY) {
       setAnimate(false);
       setPositionMessage('');
-      const reasonCode = JoinErrorCodeTable.GUEST_DENY;
-      const reason = intl.formatMessage(intlMessages[reasonCode]);
-      setMessage(reason);
-      setTimeout(() => {
-        const url = `${logoutUrl}${logoutUrl.includes('?') ? '&' : '?'}reason=${encodeURIComponent(reason)}&reasonCode=${encodeURIComponent(reasonCode)}`;
-        window.location.assign(url);
-      }, REDIRECT_TIMEOUT);
+      setMessage(intl.formatMessage(intlMessages[JoinErrorCodeTable.GUEST_DENY]));
       return;
     }
 
@@ -180,7 +235,6 @@ const GuestWait: React.FC<GuestWaitProps> = (props) => {
   }, [
     guestLobbyMessage,
     guestStatus,
-    logoutUrl,
     positionInWaitingQueue,
     intl,
     showPositionInWaitingQueue,
@@ -220,6 +274,37 @@ const GuestWait: React.FC<GuestWaitProps> = (props) => {
             dangerouslySetInnerHTML={{ __html: message }}
           />
         )}
+        {isDenied && (
+          <Styled.DeniedActions>
+            {countdown.active && (
+              <>
+                <Styled.Countdown id={COUNTDOWN_ID} data-test="guestDeniedCountdown">
+                  {countdownMessage(countdown.secondsLeft)}
+                </Styled.Countdown>
+                <BBButton
+                  id={STAY_BUTTON_ID}
+                  dataTest="guestDeniedStay"
+                  label={intl.formatMessage(intlMessages.stayOnPage)}
+                  ariaDescribedBy={COUNTDOWN_ID}
+                  variant="secondary"
+                  labelOverflow="wrap"
+                  onClick={countdown.stop}
+                />
+              </>
+            )}
+            <BBButton
+              id={LEAVE_BUTTON_ID}
+              dataTest="guestDeniedLeave"
+              label={intl.formatMessage(intlMessages.leave)}
+              variant="primary"
+              labelOverflow="wrap"
+              onClick={leave}
+            />
+          </Styled.DeniedActions>
+        )}
+        <VisuallyHiddenStyles.VisuallyHidden role="status" data-test="guestDeniedAnnouncement">
+          {announcement}
+        </VisuallyHiddenStyles.VisuallyHidden>
         {animate && (
           <Styled.WaitingIndicator>
             <Styled.WaitingDot />

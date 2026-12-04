@@ -1,6 +1,7 @@
 import { devices } from '@playwright/test';
 
 import { test } from '../core/setup/fixtures';
+import { LOGOUT_URL_CREATE_PARAMETER, routeLogoutUrl } from '../meetingEnded/meetingEnded';
 import { GuestPolicy } from './guestPolicy';
 import { LockViewers } from './lockViewers';
 import { MobileDevices } from './mobileDevices';
@@ -359,6 +360,26 @@ test.describe.parallel('User', { tag: '@ci' }, () => {
             const guestPolicy = new GuestPolicy(browser, context);
             await guestPolicy.initModPage(page, { testInfo });
             await guestPolicy.denySpecificUser();
+          });
+
+          test('Denied guest can stop the redirect and leave later', async ({ browser, context, page }, testInfo) => {
+            await routeLogoutUrl(context);
+            const guestPolicy = new GuestPolicy(browser, context);
+            await guestPolicy.initModPage(page, {
+              createParameter: `guestPolicy=ASK_MODERATOR&${LOGOUT_URL_CREATE_PARAMETER}`,
+              testInfo,
+            });
+            await guestPolicy.deniedGuestCanStay();
+          });
+
+          test('Denied guest is redirected after the countdown', async ({ browser, context, page }, testInfo) => {
+            await routeLogoutUrl(context);
+            const guestPolicy = new GuestPolicy(browser, context);
+            await guestPolicy.initModPage(page, {
+              createParameter: `guestPolicy=ASK_MODERATOR&${LOGOUT_URL_CREATE_PARAMETER}`,
+              testInfo,
+            });
+            await guestPolicy.deniedGuestIsRedirectedAfterTheCountdown();
           });
         });
       });

@@ -11,9 +11,11 @@ import { MultiUsers } from '../user/multiusers';
 // (routeLogoutUrl), so no outside host is contacted.
 export const LOGOUT_URL = 'https://logout.bbb-test.invalid/landing';
 export const LOGOUT_URL_CREATE_PARAMETER = `logoutURL=${encodeURIComponent(LOGOUT_URL)}`;
+const SHORT_REDIRECT_DELAY = 5000;
 export const SHORT_REDIRECT_SETTINGS_OVERRIDE: ClientSettingsOverrides = {
-  public: { app: { timeoutBeforeRedirectOnMeetingEnd: 5000 } },
+  public: { app: { timeoutBeforeRedirectOnMeetingEnd: SHORT_REDIRECT_DELAY } },
 };
+export const REDIRECT_COUNTDOWN_MESSAGE = /You will be taken to the home screen in \d+ seconds?\./;
 
 export async function routeLogoutUrl(context: BrowserContext) {
   await context.route(`${LOGOUT_URL}**`, (route) =>
@@ -44,13 +46,18 @@ export class MeetingEnded extends MultiUsers {
     );
   }
 
-  // the attendee page has timeoutBeforeRedirectOnMeetingEnd lowered, the moderator page keeps the default
+  // the attendee page has timeoutBeforeRedirectOnMeetingEnd lowered, the moderator page keeps the default (20 s)
   async redirectsAutomatically(request: APIRequestContext) {
     await endMeetings(request, [this.modPage.meetingId]);
     await this.userPage.hasText(
       e.meetingEndedModal,
       e.meetingEndedBySystemMessage,
       'should show the attendee that the meeting was ended through the API',
+    );
+    await this.userPage.hasText(
+      e.meetingEndedCountdown,
+      REDIRECT_COUNTDOWN_MESSAGE,
+      'should show the attendee the countdown to the redirect',
     );
     await this.userPage.page.waitForURL(`${LOGOUT_URL}**`, { timeout: ELEMENT_WAIT_EXTRA_LONG_TIME });
     const redirect = new URL(this.userPage.page.url());
@@ -62,6 +69,42 @@ export class MeetingEnded extends MultiUsers {
       e.meetingEndedModal,
       'should keep the moderator, still on the default delay, on the meeting ended screen',
     );
+  }
+
+  // the moderator page has timeoutBeforeRedirectOnMeetingEnd lowered
+  async stayStopsTheRedirect() {
+    await this.endMeetingAsModerator();
+    const { page } = this.modPage;
+    const stayButton = page.locator(e.stayOnMeetingEndedPage);
+    await this.modPage.hasText(
+      e.meetingEndedCountdown,
+      REDIRECT_COUNTDOWN_MESSAGE,
+      'should show the moderator the countdown to the redirect',
+    );
+    await expect(stayButton, 'should move the focus to the stay button').toBeFocused();
+    await expect(stayButton, 'should describe the stay button with the countdown').toHaveAccessibleDescription(
+      REDIRECT_COUNTDOWN_MESSAGE,
+    );
+
+    await page.keyboard.press('Enter');
+    await this.modPage.wasRemoved(e.meetingEndedCountdown, 'should remove the countdown once stopped');
+    await this.modPage.wasRemoved(e.stayOnMeetingEndedPage, 'should remove the stay button once stopped');
+    await expect(page.locator(e.redirectButton), 'should move the focus to the OK button').toBeFocused();
+    await this.modPage.hasText(
+      e.meetingEndedAnnouncement,
+      e.countdownStoppedMessage,
+      'should announce that the countdown stopped',
+    );
+
+    // longer than the countdown it stopped
+    await page.waitForTimeout(SHORT_REDIRECT_DELAY + 2000);
+    await this.modPage.hasElement(e.meetingEndedModal, 'should keep the moderator on the meeting ended screen');
+    await this.modPage.hasElement(
+      e.openLearningDashboardButton,
+      'should keep offering the moderator the learning dashboard',
+    );
+    await this.modPage.waitAndClick(e.redirectButton);
+    await page.waitForURL(`${LOGOUT_URL}**`);
   }
 
   async reopenedLinkAfterLogout() {

@@ -57,6 +57,12 @@ const Text = styled.div`
   }
 `;
 
+const Countdown = styled.div`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+`;
+
 const Wrapper = styled.div`
   display: flex;
   flex-direction: column;
@@ -108,6 +114,7 @@ export default {
   Title,
   Text,
   MeetingEndedButton,
+  Countdown,
   TextArea,
   Wrapper,
 };
