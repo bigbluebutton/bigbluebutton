@@ -65,6 +65,27 @@ class PresentationControllerAuthorizationSpec extends Specification implements C
     response.status == 403
   }
 
+  def "a token bound to another #boundTo is refused for this meeting's page"() {
+    given:
+    params.sessionToken = SESSION
+    params.conference = MEETING
+    params.room = MEETING
+    params.presentation_name = PRESENTATION
+    params.id = '1'
+    params.pageToken = token(tokenConference, tokenRoom, PRESENTATION, 1)
+
+    when:
+    controller.showSvgImage()
+
+    then:
+    response.status == 403
+
+    where:
+    boundTo      | tokenConference    | tokenRoom
+    'room'       | MEETING            | 'other-room'
+    'conference' | 'other-conference' | MEETING
+  }
+
   def "a controller action rejects a presentation traversal before reading a file"() {
     given:
     params.sessionToken = SESSION
@@ -72,7 +93,7 @@ class PresentationControllerAuthorizationSpec extends Specification implements C
     params.room = MEETING
     params.presentation_name = '../other-room/slides'
     params.id = '1'
-    params.pageToken = legacyToken('../other-room/slides', 1)
+    params.pageToken = token(MEETING, MEETING, '../other-room/slides', 1)
 
     when:
     controller.showSvgImage()
@@ -99,17 +120,17 @@ class PresentationControllerAuthorizationSpec extends Specification implements C
     action << ['numberOfSlides', 'numberOfThumbnails', 'numberOfSvgs', 'numberOfTextfiles']
   }
 
-  def "#action rejects a room that climbs into another meeting with a #tokenKind token"() {
+  def "#action rejects a presentation name that climbs into another meeting with a #tokenKind token"() {
     given:
     String otherMeeting = 'meeting-2'
-    String climbingRoom = "../${otherMeeting}/${otherMeeting}"
+    String climbingName = "../../${otherMeeting}/${otherMeeting}/${PRESENTATION}"
     createPresentationFiles(otherMeeting, otherMeeting, PRESENTATION)
     params.sessionToken = SESSION
     params.conference = MEETING
-    params.room = climbingRoom
-    params.presentation_name = PRESENTATION
+    params.room = MEETING
+    params.presentation_name = climbingName
     params.id = '1'
-    params.pageToken = tokenKind == 'unbound' ? legacyToken(PRESENTATION, 1) : token(MEETING, climbingRoom, PRESENTATION, 1)
+    params.pageToken = tokenKind == 'unbound' ? legacyToken(PRESENTATION, 1) : token(MEETING, MEETING, climbingName, 1)
     request.format = 'xml'
 
     when:

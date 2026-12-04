@@ -17,12 +17,14 @@ func selectedOperationIsMutation(query string, operationName string) bool {
 }
 
 // Deciding the operation parses the query to tell whether it is a mutation. Like the depth check,
-// that parse must not be reached with an unbounded nesting. The child process lowers
-// the stack limit to 16 MiB so the test stays small.
+// that parse must not be reached with an unbounded nesting. The child process turns the
+// length limits off, so that the query reaches the parse, and lowers the stack limit to
+// 16 MiB so the test stays small.
 const mutationChildEnv = "MUTATION_NESTING_CHILD"
 
 func TestMutationCheckDoesNotExhaustTheStack(t *testing.T) {
 	if os.Getenv(mutationChildEnv) == "1" {
+		setLimits(t, 0, 0)
 		debug.SetMaxStack(16 << 20)
 		query := "subscription S " + strings.Repeat("{a", 200_000) + strings.Repeat("}", 200_000)
 		if selectedOperationIsMutation(query, "") {
@@ -54,6 +56,7 @@ const mutationTokensChildEnv = "MUTATION_NESTING_TOKENS_CHILD"
 func TestMutationCheckNestingTokensDoNotExhaustTheStack(t *testing.T) {
 	queries := nestingTokenQueries()
 	if name := os.Getenv(mutationTokensChildEnv); name != "" {
+		setLimits(t, 0, 0)
 		debug.SetMaxStack(16 << 20)
 		if selectedOperationIsMutation(queries[name], "") {
 			os.Exit(3)
