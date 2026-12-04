@@ -31,27 +31,62 @@ const Label = styled.span`
   }
 `;
 
+// WCAG 2.2 SC 2.5.8 (Target Size, Minimum): the button is a 24px square hit area centered on
+// the 1em drawing, so a near miss opens the menu instead of hitting the big button next to it.
+// The drawing keeps its old 1em size: the circle is the ::before, the chevron and the focus
+// ring are on the Label.
+const TARGET_SIZE = '24px';
+const targetOffset = `calc(-.2em - (${TARGET_SIZE} - 1em) / 2)`;
+
 const EmojiButton = styled.button`
   position: absolute;
-  border-radius: 50%;
-  width: 1em;
-  height: 1em;
-  right: -.2em;
-  bottom: 0;
-  background-color: ${btnDefaultBg};
-  overflow: hidden;
+  width: ${TARGET_SIZE};
+  height: ${TARGET_SIZE};
+  right: ${targetOffset};
+  bottom: calc((1em - ${TARGET_SIZE}) / 2);
+  background: none;
   z-index: 2;
   border: none;
   padding: 0;
 
   [dir="rtl"] & {
     right: initial;
-    left: -.2em;
+    left: ${targetOffset};
   }
 
-  &:hover {
+  &::before,
+  & > ${Label} {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 1em;
+    height: 1em;
+    margin: -.5em 0 0 -.5em;
+    border-radius: 50%;
+  }
+
+  &::before {
+    content: '';
+    background-color: ${btnDefaultBg};
+  }
+
+  & > ${Label} {
+    overflow: hidden;
+  }
+
+  &:hover::before,
+  &:hover > ${Label} {
     transform: scale(1.5);
     transition-duration: 150ms;
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+
+  &:focus-visible > ${Label} {
+    outline: auto 1px;
+    outline: -webkit-focus-ring-color auto 1px;
   }
 
   & > i {
