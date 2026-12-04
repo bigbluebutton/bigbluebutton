@@ -9,6 +9,7 @@ import {
   colorGrayDark,
   colorBlueLightest,
   toolbarButtonColorDisabled,
+  focusRingColor,
 } from '/imports/ui/stylesheets/styled-components/palette';
 import {
   whiteboardToolbarMargin,
@@ -37,6 +38,14 @@ const PresentationToolbarWrapper = styled.div`
   grid-template-columns: 1fr 1fr 1fr;
   padding: 2px;
   box-sizing: border-box;
+
+  button:focus-visible {
+    outline-offset: calc(-1 * ${borderSize});
+
+    > span {
+      outline-offset: calc(-1 * ${borderSize});
+    }
+  }
 
   width: var(--slide-width, 100%);
   max-width: 100%;
@@ -176,8 +185,9 @@ const SkipSlideSelect = styled.select`
   }
 
   &:focus {
-    outline-style: solid;
-    box-shadow: 0 0 0 1px #cdd6e0 !important;
+    outline: ${borderSize} solid ${focusRingColor};
+    outline-offset: calc(-1 * ${borderSize});
+    box-shadow: none;
   }
 `;
 

@@ -5,6 +5,7 @@ import Switch from '@mui/material/Switch';
 import { styled as materialStyled } from '@mui/material/styles';
 import {
   borderSize,
+  borderSizeSmall,
   borderSizeLarge,
   toastContentWidth,
   lgBorderRadius,
@@ -20,6 +21,7 @@ import {
   colorBlueLighter,
   colorText,
   colorGray,
+  focusRingColor,
 } from '../../../stylesheets/styled-components/palette';
 import { TextElipsis } from '../../../stylesheets/styled-components/placeholders';
 import Button from '/imports/ui/components/common/button/component';
@@ -446,6 +448,11 @@ const TimerPresetButton = styled.button<{disabled?: boolean; isActive?: boolean}
     color: ${colorGrayDark};
   }
 
+  &:focus-visible {
+    outline: ${borderSize} solid ${focusRingColor};
+    outline-offset: ${borderSizeSmall};
+  }
+
   &:active:not(:disabled) {
     background-color: color-mix(in srgb, ${colorPrimary} 15%, transparent);
     border-color: ${colorPrimary};
@@ -506,6 +513,10 @@ const TimerAddButton = styled.button<{disabled?: boolean}>`
   transition: filter 120ms ease, transform 60ms ease;
 
   &:hover, &:focus { filter: brightness(0.98); }
+  &:focus-visible {
+    outline: ${borderSize} solid ${focusRingColor};
+    outline-offset: ${borderSize};
+  }
   &:active { transform: translateY(1px); }
 `;
 
