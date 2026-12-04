@@ -1,9 +1,9 @@
-/* eslint-disable no-underscore-dangle */
 import { useReactiveVar } from '@apollo/client';
 import React, { useCallback, useEffect } from 'react';
 import deviceInfo from '/imports/utils/deviceInfo';
 import { hasMediaDevicesEventTarget } from '/imports/ui/services/webrtc-base/utils';
 import AudioManager from '/imports/ui/services/audio-manager';
+import audioManagerVar from '/imports/ui/services/audio-manager/reactive';
 import useCurrentUser from '/imports/ui/core/hooks/useCurrentUser';
 import { User } from '/imports/ui/Types/user';
 import { defineMessages, useIntl } from 'react-intl';
@@ -72,12 +72,12 @@ interface InputStreamLiveSelectorProps extends InputStreamLiveSelectorContainerP
   showMute: boolean;
   disabled: boolean;
   mediaInterrupted: boolean;
-  inputDeviceId: string;
-  outputDeviceId: string;
-  inputStream: string;
+  inputDeviceId: string | null;
+  outputDeviceId: string | null;
+  inputStream: MediaStream | null;
   meetingIsBreakout: boolean;
   away: boolean;
-  permissionStatus: string;
+  permissionStatus: PermissionState | null;
   supportsTransparentListenOnly: boolean;
   updateInputDevices: (devices: InputDeviceInfo[]) => void;
   updateOutputDevices: (devices: MediaDeviceInfo[]) => void;
@@ -280,23 +280,15 @@ const InputStreamLiveSelectorContainer: React.FC<InputStreamLiveSelectorContaine
       isBreakout: m?.isBreakout,
     };
   });
-  // @ts-expect-error - AudioManager is JS, its reactive fields are not typed
-  const isConnecting = useReactiveVar(AudioManager._isConnecting.value) as boolean;
-  // @ts-expect-error - AudioManager is JS, its reactive fields are not typed
-  const isHangingUp = useReactiveVar(AudioManager._isHangingUp.value) as boolean;
-  // @ts-expect-error - inferred as ReactiveVar<null> from makeVar(null) in AudioManager, so the cast is rejected
-  const inputDeviceId = useReactiveVar(AudioManager._inputDeviceId.value) as string;
-  // @ts-expect-error - inferred as ReactiveVar<null> from makeVar(null) in AudioManager, so the cast is rejected
-  const outputDeviceId = useReactiveVar(AudioManager._outputDeviceId.value) as string;
-  // @ts-expect-error - inferred as ReactiveVar<null> from makeVar(null) in AudioManager, so the cast is rejected
-  const inputStream = useReactiveVar(AudioManager._inputStream) as string;
-  // @ts-expect-error - AudioManager is JS, its reactive fields are not typed
-  const permissionStatus = useReactiveVar(AudioManager._permissionStatus.value) as string;
-  // @ts-expect-error - AudioManager is JS, its reactive fields are not typed
-  const supportsTransparentListenOnly = useReactiveVar(AudioManager._transparentListenOnlySupported.value) as boolean;
+  const isConnecting = useReactiveVar(audioManagerVar('isConnecting'));
+  const isHangingUp = useReactiveVar(audioManagerVar('isHangingUp'));
+  const inputDeviceId = useReactiveVar(audioManagerVar('inputDeviceId'));
+  const outputDeviceId = useReactiveVar(audioManagerVar('outputDeviceId'));
+  const inputStream = useReactiveVar(audioManagerVar('inputStream'));
+  const permissionStatus = useReactiveVar(audioManagerVar('permissionStatus'));
+  const supportsTransparentListenOnly = useReactiveVar(audioManagerVar('transparentListenOnlySupported'));
   const isConnected = useIsAudioConnected();
-  // @ts-expect-error - AudioManager is JS, its reactive fields are not typed
-  const mediaInterrupted = useReactiveVar(AudioManager._isReconnecting.value) as boolean;
+  const mediaInterrupted = useReactiveVar(audioManagerVar('isReconnecting'));
 
   const updateInputDevices = (devices: InputDeviceInfo[] = []) => {
     AudioManager.inputDevices = devices;

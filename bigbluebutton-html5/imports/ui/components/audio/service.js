@@ -119,7 +119,7 @@ const useIsAudioConnectionUnderway = () => {
  * Check if the user has granted permission to use the microphone.
  *
  * @param {Object} options - Options object.
- * @param {string} options.permissionStatus - The current permission status.
+ * @param {PermissionState|null} [options.permissionStatus] - The current permission status.
  * @param {boolean} options.gumOnPrompt - Whether to check microphone permission by attempting to
  *  get a media stream.
  * @returns {Promise<boolean|null>} - A promise that resolves to a boolean indicating whether the

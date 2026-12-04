@@ -1,4 +1,3 @@
-/* eslint no-underscore-dangle: 0 */
 import React, {
   useCallback, useEffect, useRef, useState, useMemo,
 } from 'react';
@@ -23,6 +22,7 @@ import {
 import logger from '/imports/startup/client/logger';
 import Auth from '/imports/ui/services/auth';
 import AudioManager from '/imports/ui/services/audio-manager';
+import audioManagerVar from '/imports/ui/services/audio-manager/reactive';
 import useMeeting from '/imports/ui/core/hooks/useMeeting';
 import useMeetingSettings from '/imports/ui/core/local-states/useMeetingSettings';
 import {
@@ -81,10 +81,8 @@ const PrimaryObserver: React.FC<PrimaryObserverProps> = ({ room, url, usingAudio
   const connectionState = useConnectionState(room);
   const hasActiveSecondary = useHasActiveNonPrimaryMembership();
   const { quality } = useConnectionQualityIndicator({ participant: localParticipant });
-  // @ts-expect-error - AudioManager is JS, its reactive fields are not typed
-  const isMuted = useReactiveVar(AudioManager._isMuted.value) as boolean;
-  // @ts-expect-error - AudioManager is JS, its reactive fields are not typed
-  const isDeafened = useReactiveVar(AudioManager._isDeafened.value) as boolean;
+  const isMuted = useReactiveVar(audioManagerVar('isMuted'));
+  const isDeafened = useReactiveVar(audioManagerVar('isDeafened'));
 
   useEffect(() => {
     logger.info({

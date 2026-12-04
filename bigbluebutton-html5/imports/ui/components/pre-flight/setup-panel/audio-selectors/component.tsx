@@ -1,8 +1,8 @@
-/* eslint-disable no-underscore-dangle */
 import { useReactiveVar } from '@apollo/client';
 import React, { useCallback, useEffect, useState } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 import AudioManager from '/imports/ui/services/audio-manager';
+import audioManagerVar from '/imports/ui/services/audio-manager/reactive';
 import logger from '/imports/startup/client/logger';
 import {
   getStoredAudioInputDeviceId,
@@ -59,11 +59,9 @@ const PreFlightAudioSelectors: React.FC<PreFlightAudioSelectorsProps> = ({ liste
     (getStoredAudioInputDeviceId() as string) || '',
   );
   const { enableDynamicAudioDeviceSelection } = window.meetingClientSettings.public.app;
-  const managerInputDeviceId = useReactiveVar(AudioManager._inputDeviceId.value) as string | null;
-  // @ts-expect-error - inferred as ReactiveVar<null> from makeVar(null) in AudioManager, so the cast is rejected
-  const outputDeviceId = useReactiveVar(AudioManager._outputDeviceId.value) as string;
-  // @ts-expect-error - AudioManager is JS, its reactive fields are not typed
-  const permissionStatus = useReactiveVar(AudioManager._permissionStatus.value) as string;
+  const managerInputDeviceId = useReactiveVar(audioManagerVar('inputDeviceId'));
+  const outputDeviceId = useReactiveVar(audioManagerVar('outputDeviceId'));
+  const permissionStatus = useReactiveVar(audioManagerVar('permissionStatus'));
 
   const updateDevices = useCallback(() => {
     navigator.mediaDevices.enumerateDevices()
@@ -209,7 +207,7 @@ const PreFlightAudioSelectors: React.FC<PreFlightAudioSelectorsProps> = ({ liste
     });
   }, [intl]);
 
-  const selectedOutputDeviceId = outputDevices.some((d) => d.deviceId === outputDeviceId)
+  const selectedOutputDeviceId = outputDeviceId !== null && outputDevices.some((d) => d.deviceId === outputDeviceId)
     ? outputDeviceId
     : outputDevices[0]?.deviceId ?? '';
   const selectedInputDeviceId = inputDevices.some((d) => d.deviceId === inputDeviceId)

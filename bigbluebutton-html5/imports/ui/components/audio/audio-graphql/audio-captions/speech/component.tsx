@@ -26,7 +26,7 @@ import {
   useFixedLocale,
 } from './service';
 import logger from '/imports/startup/client/logger';
-import AudioManager from '/imports/ui/services/audio-manager';
+import audioManagerVar from '/imports/ui/services/audio-manager/reactive';
 import MediaStreamUtils from '/imports/utils/media-stream-utils';
 import browserInfo from '/imports/utils/browserInfo';
 import useCurrentUser from '/imports/ui/core/hooks/useCurrentUser';
@@ -613,10 +613,8 @@ const AudioCaptionsSpeech: React.FC<AudioCaptionsSpeechProps> = ({
 };
 
 const AudioCaptionsSpeechContainer: React.FC = () => {
-  /* eslint no-underscore-dangle: 0 */
-  // @ts-expect-error - AudioManager is JS, its reactive fields are not typed
-  const isMuted = useReactiveVar(AudioManager._isMuted.value) as boolean;
-  const inputStream = useReactiveVar(AudioManager._inputStream) as MediaStream | null;
+  const isMuted = useReactiveVar(audioManagerVar('isMuted'));
+  const inputStream = useReactiveVar(audioManagerVar('inputStream'));
   const isConnected = useIsAudioConnected();
 
   const {

@@ -4,6 +4,7 @@ import useWhoIsUnmuted from '/imports/ui/core/hooks/useWhoIsUnmuted';
 import useWhoIsTalking from '/imports/ui/core/hooks/useWhoIsTalking';
 import useShouldUseLiveKitAudioState from '/imports/ui/core/hooks/livekit/useShouldUseLiveKitAudioState';
 import AudioManager from '/imports/ui/services/audio-manager';
+import audioManagerVar from '/imports/ui/services/audio-manager/reactive';
 import Auth from '/imports/ui/services/auth';
 
 /**
@@ -17,11 +18,8 @@ const useAudioManagerStateSync = () => {
   const { data: currentUserUnmuted, loading: unmutedLoading } = useWhoIsUnmuted(currentUserId);
   const { data: currentUserTalking, loading: talkingLoading } = useWhoIsTalking(currentUserId);
   const shouldUseLiveKitAudioState = useShouldUseLiveKitAudioState();
-  /* eslint no-underscore-dangle: 0 */
-  // @ts-expect-error - AudioManager is untyped
-  const currentMuteState = useReactiveVar(AudioManager._isMuted.value) as boolean;
-  // @ts-expect-error - AudioManager is untyped
-  const currentTalkingState = useReactiveVar(AudioManager._isTalking.value) as boolean;
+  const currentMuteState = useReactiveVar(audioManagerVar('isMuted'));
+  const currentTalkingState = useReactiveVar(audioManagerVar('isTalking'));
 
   // Synchronize mute state
   useEffect(() => {

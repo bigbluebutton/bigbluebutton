@@ -1,4 +1,3 @@
-/* eslint-disable no-underscore-dangle */
 import React, { useCallback, useEffect, useMemo } from 'react';
 import { User } from '/imports/ui/Types/user';
 import deviceInfo from '/imports/utils/deviceInfo';
@@ -9,7 +8,7 @@ import { useMutation, useReactiveVar } from '@apollo/client';
 import { defineMessages, useIntl } from 'react-intl';
 import Button from '/imports/ui/components/common/button/component';
 import AudioModalContainer from '../../audio-modal/container';
-import AudioManager from '/imports/ui/services/audio-manager';
+import audioManagerVar from '/imports/ui/services/audio-manager/reactive';
 import { rejoinAudioWhileConnected } from './service';
 import Styled from './styles';
 import InputStreamLiveSelectorContainer from './input-stream-live-selector/component';
@@ -199,15 +198,11 @@ export const AudioControlsContainer: React.FC = () => {
   // and I can use it to make my component reactive
 
   const isConnected = useIsAudioConnected();
-  // @ts-expect-error - AudioManager is JS, its reactive fields are not typed
-  const isDeafened = useReactiveVar(AudioManager._isDeafened.value) as boolean;
-  // @ts-expect-error - AudioManager is JS, its reactive fields are not typed
-  const isConnecting = useReactiveVar(AudioManager._isConnecting.value) as boolean;
-  // @ts-expect-error - AudioManager is JS, its reactive fields are not typed
-  const isHangingUp = useReactiveVar(AudioManager._isHangingUp.value) as boolean;
-  // @ts-expect-error - AudioManager is JS, its reactive fields are not typed
-  const isEchoTest = useReactiveVar(AudioManager._isEchoTest.value) as boolean;
-  const audioInputDevice = useReactiveVar(AudioManager._inputDeviceId.value);
+  const isDeafened = useReactiveVar(audioManagerVar('isDeafened'));
+  const isConnecting = useReactiveVar(audioManagerVar('isConnecting'));
+  const isHangingUp = useReactiveVar(audioManagerVar('isHangingUp'));
+  const isEchoTest = useReactiveVar(audioManagerVar('isEchoTest'));
+  const audioInputDevice = useReactiveVar(audioManagerVar('inputDeviceId'));
 
   const isClientConnected = useReactiveVar(connectionStatus.getConnectedStatusVar());
 

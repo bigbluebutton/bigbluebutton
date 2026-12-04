@@ -83,14 +83,14 @@ interface LiveSelectionProps extends Pick<MuteToggleProps,
   listenOnly: boolean;
   inputDevices: MediaDeviceInfo[];
   outputDevices: MediaDeviceInfo[];
-  inputDeviceId: string;
-  outputDeviceId: string;
+  inputDeviceId: string | null;
+  outputDeviceId: string | null;
   meetingIsBreakout: boolean;
   away: boolean;
   openAudioSettings: (props?: { unmuteOnExit?: boolean }) => void;
   supportsTransparentListenOnly: boolean;
   showMutedAlert: boolean;
-  inputStream: string;
+  inputStream: MediaStream | null;
   isModerator: boolean;
   isPresenter: boolean;
 }
@@ -150,7 +150,7 @@ export const LiveSelection: React.FC<LiveSelectionProps> = ({
     list: MediaDeviceInfo[],
     callback: Function,
     title: string,
-    currentDeviceId: string,
+    currentDeviceId: string | null,
   ) => {
     const listLength = list ? list.length : -1;
     const listTitle = [
