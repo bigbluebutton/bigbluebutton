@@ -45,5 +45,10 @@ if ! "${python}" \
     /data/file.pdf \
     --connect-timeout 30; then
   cat "${logFile}" >&2 || true
-  exit 1
+  echo "PPTX fixes failed, converting without them" >&2
+  kill "${sofficePid}" 2>/dev/null || true
+  wait "${sofficePid}" 2>/dev/null || true
+  sofficePid=""
+  rm -f /data/file.pdf
+  /usr/bin/soffice -env:UserInstallation=file:///tmp/ --convert-to pdf --outdir /data /data/file.pptx
 fi
