@@ -86,6 +86,8 @@ A_PPR = f"{{{A_NS}}}pPr"
 A_LST_STYLE = f"{{{A_NS}}}lstStyle"
 A_T = f"{{{A_NS}}}t"
 A_BR = f"{{{A_NS}}}br"
+A_RPR = f"{{{A_NS}}}rPr"
+A_HIGHLIGHT = f"{{{A_NS}}}highlight"
 A_BU_NONE = f"{{{A_NS}}}buNone"
 A_BULLET_ON = {
     f"{{{A_NS}}}buChar",
@@ -105,6 +107,16 @@ AUTO_GROW_PROPERTIES = (
 # PowerPoint ignores these paragraph-final spaces when determining wrapping,
 # while LibreOffice may include them in the line width.
 TRAILING_SPACES = " \u3000"
+
+def run_draws_spaces(r_pr: ET.Element | None) -> bool:
+    """True when spaces in this run are visible: underline, strikethrough or highlight."""
+    if r_pr is None:
+        return False
+    return (
+        r_pr.get("u", "none") != "none"
+        or r_pr.get("strike", "noStrike") != "noStrike"
+        or r_pr.find(A_HIGHLIGHT) is not None
+    )
 
 class ConversionError(RuntimeError):
     """Raised when the presentation cannot be converted safely."""
@@ -184,13 +196,20 @@ def trim_trailing_spaces_from_paragraph(
     # Only consider text after the final explicit line break. Spaces before
     # an a:br belong to the preceding line and are not paragraph-final.
     text_nodes: list[ET.Element] = []
+    # Spaces in an underlined, struck or highlighted run are visible (for
+    # example a fill-in-the-blank line), so that they will not be trimmed.
+    visible_space_nodes: set[int] = set()
 
     for child in paragraph:
         if child.tag == A_BR:
             text_nodes.clear()
             continue
 
-        text_nodes.extend(child.iter(A_T))
+        draws_spaces = run_draws_spaces(child.find(A_RPR))
+        for node in child.iter(A_T):
+            text_nodes.append(node)
+            if draws_spaces:
+                visible_space_nodes.add(id(node))
 
     if not text_nodes:
         return False
@@ -207,6 +226,9 @@ def trim_trailing_spaces_from_paragraph(
 
     # The trailing spaces may be split across several formatted runs.
     for text_node in reversed(text_nodes):
+        if id(text_node) in visible_space_nodes:
+            break
+
         current_text = text_node.text or ""
         if not current_text:
             continue
