@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# nginx passes the browser's websocket at /graphql to bbb-graphql-middleware,
+# and no other path: the middleware's other routes, such as
+# /graphql-reconnection, are for callers on the server itself, and a path
+# that only starts with /graphql is nginx's to answer. The first step shows
+# that /graphql reaches the middleware, which asks a request that isn't a
+# websocket upgrade to upgrade, so the 404 isn't a middleware that is down.
+# Neither body is recorded: they are nginx's and the websocket library's.
+id: connection.graphql-location.exact
+title: Only /graphql itself reaches bbb-graphql-middleware
+endpoint: connection
+class: contract
+tags: [ci]
+steps:
+  - url: "${baseUrl}/graphql"
+    golden: off
+    expect:
+      status: 426
+      headers: {Upgrade: websocket}
+  - url: "${baseUrl}/graphql-reconnection"
+    golden: off
+    expect: {status: 404}
