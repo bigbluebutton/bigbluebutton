@@ -48,7 +48,7 @@ The conversion has three independent fixes.
 
 Run this script with LibreOffice's bundled Python, for example:
 
-    /opt/libreoffice25.8/program/python \
+    /opt/libreoffice[ver]/program/python \
         convert_pptx_with_bullet_and_autofit_fixes.py \
         PIPE_NAME input.pptx output.pdf --verbose
 
@@ -552,8 +552,8 @@ def require_uno() -> None:
     if uno is None:
         raise ConversionError(
             "The UNO module is unavailable. Run this script with "
-            "LibreOffice's bundled Python, for example "
-            "/opt/libreoffice25.8/program/python."
+            "LibreOffice's bundled Python from the program directory "
+            "containing the resolved /usr/bin/soffice."
         )
 
 
