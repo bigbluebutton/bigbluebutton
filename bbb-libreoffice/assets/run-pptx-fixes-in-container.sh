@@ -37,7 +37,8 @@ sofficePid=$!
 # --skip-bullet-normalization
 # --skip-asian-western-spacing-fix
 # --skip-autofit-relayout
-if ! /opt/libreoffice25.8/program/python \
+python="$(dirname "$(readlink -f /usr/bin/soffice)")/python"
+if ! "${python}" \
     /data/convert_pptx_with_bullet_and_autofit_fixes.py \
     "${pipeName}" \
     /data/file.pptx \
