@@ -42,6 +42,9 @@ else
 	echo "Install folder already exists"
 fi;
 
+install -Dm755 assets/run-pptx-fixes-in-container.sh /usr/share/bbb-libreoffice-conversion/run-pptx-fixes-in-container.sh
+install -Dm644 assets/convert_pptx_with_bullet_and_autofit_fixes.py /usr/share/bbb-libreoffice-conversion/convert_pptx_with_bullet_and_autofit_fixes.py
+
 FILE_SUDOERS_CHECK=`[ -f /etc/sudoers.d/zzz-bbb-docker-libreoffice ] && echo 1 || echo 0`
 if [ "$FILE_SUDOERS_CHECK" = "0" ]; then
 	echo "Sudoers file doesn't exists, installing"
@@ -50,7 +53,12 @@ if [ "$FILE_SUDOERS_CHECK" = "0" ]; then
 	chown root:root /etc/sudoers.d/zzz-bbb-docker-libreoffice
 else
 	echo "Sudoers file already exists"
-fi;
+fi
+
+PPTX_SUDOERS_RULE=$(grep -F ' /data/run-pptx-fixes-in-container.sh' assets/zzz-bbb-docker-libreoffice) || exit 1
+if ! grep -Fxq -- "$PPTX_SUDOERS_RULE" /etc/sudoers.d/zzz-bbb-docker-libreoffice; then
+	printf '\n%s\n' "$PPTX_SUDOERS_RULE" >> /etc/sudoers.d/zzz-bbb-docker-libreoffice || exit 1
+fi
 
 aptInstalledList=$(apt list --installed 2>&1)
 fontInstalled=0
