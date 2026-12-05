@@ -174,7 +174,11 @@ export default class LiveKitScreenshareBridge {
 
   private outputDeviceId?: string;
 
+  // LiveKit publication ID of the video the viewer requested.
   private streamId?: string;
+
+  // share() and view() advance this counter so an old stop() can detect a newer stream.
+  private screenshareGeneration: number = 0;
 
   private isResyncing: boolean = false;
 
@@ -502,7 +506,7 @@ export default class LiveKitScreenshareBridge {
     this.clearSubscriptions();
   }
 
-  private unsubscribe(mainPublication: RemoteTrackPublication): void {
+  private unsubscribe(mainPublication: RemoteTrackPublication, isReplacingStream: boolean): void {
     if (this.role === RECV_ROLE) {
       // @ts-ignore
       const withSelectiveSub = window.meetingClientSettings?.public?.media?.livekit?.selectiveSubscription?.enabled
@@ -515,7 +519,8 @@ export default class LiveKitScreenshareBridge {
       if (withSelectiveSub) {
         const audioPublications = Array.from(this.audioPublications.values()) as RemoteTrackPublication[];
 
-        if (audioPublications.length > 0) {
+        // The replacement's audio publication may already be in this list when the old video stops.
+        if (!isReplacingStream) {
           audioPublications.forEach((publication) => {
             if (LiveKitScreenshareBridge.isScreenSharePublication(publication)) {
               publication.setSubscribed(false);
@@ -636,6 +641,7 @@ export default class LiveKitScreenshareBridge {
     streamId: string,
     options: Options = { hasAudio: false, outputDeviceId: '' },
   ): Promise<void> {
+    this.screenshareGeneration += 1;
     this.streamId = streamId;
     this.role = RECV_ROLE;
     this.hasAudio = options.hasAudio || false;
@@ -734,6 +740,7 @@ export default class LiveKitScreenshareBridge {
       ...configScreenPubOpts,
     };
 
+    this.screenshareGeneration += 1;
     this.role = SEND_ROLE;
     this.hasAudio = BridgeService.streamHasAudioTrack(stream);
     this.gdmStream = stream;
@@ -776,22 +783,47 @@ export default class LiveKitScreenshareBridge {
           return () => room.localParticipant.publishTrack(track, publishOptions);
         });
 
+      // stop() or a replacement share() swaps this.gdmStream; once that happens
+      // this share must neither publish nor report a failure.
+      const isStaleCapture = () => this.gdmStream !== stream;
+
       waitForRoomConnection(this.liveKitRoom)
-        .then(() => Promise.all(publishers.map((publish) => publish())))
-        .catch(handleInitError);
+        .then(async () => {
+          if (isStaleCapture()) return;
+          await Promise.all(publishers.map((publish) => publish()));
+          // stop() ran while publishing and could not find these publications yet
+          if (isStaleCapture()) {
+            await Promise.all(
+              stream.getTracks().map((track) => room.localParticipant.unpublishTrack(track)),
+            );
+          }
+        })
+        .catch((error: Error) => {
+          if (!isStaleCapture()) handleInitError(error);
+        });
     } catch (publishError) {
       handleInitError(publishError as Error);
     }
   }
 
-  async stop(): Promise<void> {
+  async stop({ isReplacingStream = false } = {}): Promise<void> {
     const mediaElement = document.getElementById(SCREENSHARE_VIDEO_TAG) as HTMLMediaElement;
+    // A new share can start while LiveKit is still unpublishing these tracks.
+    const generationAtStop = this.screenshareGeneration;
+    const localStreamToStop = this.gdmStream;
+    const roleAtStop = this.role;
+    const streamIdAtStop = this.streamId;
+    this.gdmStream = undefined;
 
-    if (this.role === SEND_ROLE) {
+    if (roleAtStop === SEND_ROLE && localStreamToStop) {
       try {
         const room = this.liveKitRoom;
 
-        if (room) await room.localParticipant.setScreenShareEnabled(false);
+        if (room) {
+          await Promise.all(
+            localStreamToStop.getTracks().map((track) => room.localParticipant.unpublishTrack(track)),
+          );
+        }
       } catch (error) {
         logger.error({
           logCode: 'livekit_screenshare_exit_error',
@@ -801,28 +833,33 @@ export default class LiveKitScreenshareBridge {
             errorMessage: (error as Error).message,
             errorStack: (error as Error).stack,
             bridgeName: this.bridgeName,
-            role: this.role,
-            streamId: this.streamId,
+            role: roleAtStop,
+            streamId: streamIdAtStop,
           },
         }, 'Failed to exit screenshare');
       }
-    } else if (this.role === RECV_ROLE && this.streamId) {
-      const publication = this.getPublication(this.streamId) as RemoteTrackPublication;
+    } else if (roleAtStop === RECV_ROLE && streamIdAtStop) {
+      const publication = this.getPublication(streamIdAtStop) as RemoteTrackPublication;
 
-      if (publication) this.unsubscribe(publication);
+      if (publication) this.unsubscribe(publication, isReplacingStream);
     }
 
-    if (mediaElement && typeof mediaElement.pause === 'function') {
+    // A later share or view may already be using this video element.
+    const isCurrentGeneration = this.screenshareGeneration === generationAtStop;
+
+    if (isCurrentGeneration && mediaElement && typeof mediaElement.pause === 'function') {
       mediaElement.pause();
       mediaElement.srcObject = null;
     }
 
-    if (this.gdmStream) {
-      MediaStreamUtils.stopMediaStreamTracks(this.gdmStream);
-      this.gdmStream = undefined;
+    if (localStreamToStop) {
+      MediaStreamUtils.stopMediaStreamTracks(localStreamToStop);
     }
 
-    this.outputDeviceId = undefined;
-    setLiveKitScreenshareHasAudio(false);
+    if (isCurrentGeneration) {
+      this.role = undefined;
+      this.outputDeviceId = undefined;
+      if (!isReplacingStream) setLiveKitScreenshareHasAudio(false);
+    }
   }
 }
