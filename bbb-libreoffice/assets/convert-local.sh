@@ -46,7 +46,7 @@ fi
 pptxFixer="/usr/share/bbb-libreoffice-conversion/convert_pptx_with_bullet_and_autofit_fixes.py"
 pptxRunner="/usr/share/bbb-libreoffice-conversion/run-pptx-fixes-in-container.sh"
 
-if [[ "${source,,}" == *.pptx && "${convertTo,,}" == "pdf" ]]; then
+if [[ "${BBB_PPTX_TEXT_CORRECTIONS:-false}" == "true" && "${source,,}" == *.pptx && "${convertTo,,}" == "pdf" ]]; then
   if [[ ! -r "${pptxFixer}" || ! -r "${pptxRunner}" ]]; then
     echo "PPTX conversion helper is not readable" >&2
     exit 1
