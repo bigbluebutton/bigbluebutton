@@ -37,8 +37,6 @@ if [ "$FOLDER_CHECK" = "0" ]; then
 	install -Dm755 assets/convert-local.sh /usr/share/bbb-libreoffice-conversion/convert.sh
 	install -Dm755 assets/convert-cool.sh /usr/share/bbb-libreoffice-conversion/convert-cool.sh
 	install -Dm755 assets/etherpad-export.sh /usr/share/bbb-libreoffice-conversion/etherpad-export.sh
-	install -Dm755 assets/run-pptx-fixes-in-container.sh /usr/share/bbb-libreoffice-conversion/run-pptx-fixes-in-container.sh
-	install -Dm644 assets/convert_pptx_with_bullet_and_autofit_fixes.py /usr/share/bbb-libreoffice-conversion/convert_pptx_with_bullet_and_autofit_fixes.py
 	chown -R root /usr/share/bbb-libreoffice-conversion/
 else
 	echo "Install folder already exists"
@@ -47,23 +45,20 @@ fi;
 install -Dm755 assets/run-pptx-fixes-in-container.sh /usr/share/bbb-libreoffice-conversion/run-pptx-fixes-in-container.sh
 install -Dm644 assets/convert_pptx_with_bullet_and_autofit_fixes.py /usr/share/bbb-libreoffice-conversion/convert_pptx_with_bullet_and_autofit_fixes.py
 
-
-fi;
-
-FILE_SUDOERS_PPTX_CHECK=`[ -f /etc/sudoers.d/zzz-bbb-docker-libreoffice-pptx ] && echo 1 || echo 0`
-if [ "$FILE_SUDOERS_PPTX_CHECK" = "0" ]; then
-	echo "PPTX sudoers file doesn't exist, installing"
-	cp assets/zzz-bbb-docker-libreoffice-pptx \
-		/etc/sudoers.d/zzz-bbb-docker-libreoffice-pptx
-	chmod 0440 /etc/sudoers.d/zzz-bbb-docker-libreoffice-pptx
-	chown root:root /etc/sudoers.d/zzz-bbb-docker-libreoffice-pptx
+FILE_SUDOERS_CHECK=`[ -f /etc/sudoers.d/zzz-bbb-docker-libreoffice ] && echo 1 || echo 0`
+if [ "$FILE_SUDOERS_CHECK" = "0" ]; then
+	echo "Sudoers file doesn't exists, installing"
+	cp assets/zzz-bbb-docker-libreoffice /etc/sudoers.d/zzz-bbb-docker-libreoffice
+	chmod 0440 /etc/sudoers.d/zzz-bbb-docker-libreoffice
+	chown root:root /etc/sudoers.d/zzz-bbb-docker-libreoffice
 else
-	echo "PPTX sudoers file already exists"
+	echo "Sudoers file already exists"
 fi
 
 PPTX_SUDOERS_RULE=$(grep -F ' /data/run-pptx-fixes-in-container.sh' assets/zzz-bbb-docker-libreoffice) || exit 1
 if ! grep -Fxq -- "$PPTX_SUDOERS_RULE" /etc/sudoers.d/zzz-bbb-docker-libreoffice; then
 	printf '\n%s\n' "$PPTX_SUDOERS_RULE" >> /etc/sudoers.d/zzz-bbb-docker-libreoffice || exit 1
+fi
 
 aptInstalledList=$(apt list --installed 2>&1)
 fontInstalled=0
