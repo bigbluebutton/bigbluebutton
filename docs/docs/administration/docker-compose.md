@@ -27,13 +27,18 @@ Not covered yet: FreeSWITCH and dial-in, more than one server, Kubernetes, and r
 ## Install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/bigbluebutton/bigbluebutton/v4.1.x-develop/docker/compose/install.sh | sh -s -- <domain> [email]
-cd bigbluebutton && docker compose up -d
+release=v4.1.0-alpha.1
+curl -fsSL "https://raw.githubusercontent.com/bigbluebutton/bigbluebutton/$release/docker/compose/install.sh" | BBB_BRANCH=$release sh -s -- <domain> [email]
+cd bigbluebutton
+sed -i "s/^BBB_IMAGE_TAG=.*/BBB_IMAGE_TAG=$release/" .env
+docker compose up -d
 ```
+
+This installs the files and the images of one release: set `release` to the tag of the release you install. `.env.sample` names the development branch's images, so the `sed` line points `.env` at the release's images. To follow the development branch instead, run `install.sh` from `v4.1.x-develop` without `BBB_BRANCH` and leave out the `sed` line.
 
 `docker/compose/install.sh` checks the Docker versions, downloads `docker-compose.yml`, `.env.sample` and `docker/compose/` into `./bigbluebutton` and writes `.env` with the domain, its IPv4 address, the email and new secrets; an existing `.env` is kept. `BBB_REPO` and `BBB_BRANCH` choose the GitHub repository and the branch, tag or commit to download from (default `bigbluebutton/bigbluebutton` and `v4.1.x-develop`), `BBB_DIR` the target directory (default `bigbluebutton`), e.g. `curl ... | BBB_DIR=bbb sh -s -- <domain>`. Without the script: copy these files from the repository, `cp .env.sample .env` and set every value.
 
-The images come from the registry (`docker compose pull`, or the first `up`); no local build is needed. `BBB_IMAGE_TAG` is a branch tag such as `v4.1.x-develop`, or `v4.1.x-develop-<commit>` to pin a set of images built together. `BBB_IMAGE_REGISTRY` (default `ghcr.io/bigbluebutton/bigbluebutton`) points to another registry with the same image names, e.g. a mirror.
+The images come from the registry (`docker compose pull`, or the first `up`); no local build is needed. `BBB_IMAGE_TAG` is a release tag such as `v4.1.0-alpha.1`, a branch tag such as `v4.1.x-develop`, or `v4.1.x-develop-<commit>` to pin a set of images built together. `BBB_IMAGE_REGISTRY` (default `ghcr.io/bigbluebutton/bigbluebutton`) points to another registry with the same image names, e.g. a mirror.
 
 `COMPOSE_PROFILES` in `.env` selects the optional parts: `recording` (on by default, as in a bare-metal install: the recorder, the processing and the player) and `webhooks`. Without `recording`, meetings are not recorded, even when they are created with `record=true`. To turn a profile off, remove it from `COMPOSE_PROFILES` and remove its containers, which `up -d` leaves running, e.g. for webhooks `docker compose rm -sf webhooks`, for recording `docker compose rm -sf webrtc-recorder recording-workers recording-archive-worker recording-starter recording-caption-inbox recording-cleanup playback`.
 
