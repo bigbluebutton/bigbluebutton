@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Greenlight v3 fetches one recording by recordID when the server says it
+# is ready, and again for its playback URL
+# (bigbluebutton/greenlight@8650a22aee, app/services/big_blue_button_api.rb:74-76,
+# app/controllers/external_controller.rb:112, recordings_controller.rb:96-110),
+# through bigbluebutton-api-ruby 2.0.0: SHA-1, recordID only, no state. It
+# reads (app/services/recording_creator.rb:26-107) metadata/meetingId,
+# recordID, metadata/name or else name, participants, protected (absent
+# here, so the recording isn't protectable), startTime, published,
+# metadata/gl-listed (absent until Greenlight sets it), and each playback
+# format's type, url and length. A1 is published as presentation and
+# video.
+id: getRecordings.greenlight.record-id
+title: Greenlight's getRecordings by recordID gives the fields it stores
+endpoint: getRecordings
+class: contract
+tags: [ci]
+requires: [recordings-fs]
+steps:
+  - call: getRecordings
+    sign: sha1
+    params: {recordID: e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000}
+    expect:
+      returncode: SUCCESS
+      xpath:
+        /response/recordings/recording: {count: 1}
+        /response/recordings/recording/recordID: e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000
+        /response/recordings/recording/metadata/meetingId: conform-rec-a
+        /response/recordings/recording/name: Conform Recordings A
+        /response/recordings/recording/metadata/name: {absent: true}
+        /response/recordings/recording/participants: "3"
+        /response/recordings/recording/protected: {absent: true}
+        /response/recordings/recording/startTime: "1700000000000"
+        /response/recordings/recording/published: "true"
+        /response/recordings/recording/metadata/gl-listed: {absent: true}
+        /response/recordings/recording/playback/format: {count: 2}
+        /response/recordings/recording/playback/format[type='presentation']/url: {exists: true}
+        /response/recordings/recording/playback/format[type='presentation']/length: "29"
+        /response/recordings/recording/playback/format[type='video']/url: {exists: true}

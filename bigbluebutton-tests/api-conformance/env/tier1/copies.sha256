@@ -1,5 +1,5 @@
 b1312e0f4b6c89afdab45750255889ac4854f01a073bd62ba76a15508f6f0906  build/packages-template/bbb-web/opts-noble.sh
-90cf55f6f162576ff3e4b5072137a4afe434b3b674479b4f27e5b2d77cab6e37  build/packages-template/bbb-web/after-install.sh
+5b1af431f7c0792c3313c9e2b99b4bbaae361f9c084571cad03093693d0359ca  build/packages-template/bbb-web/after-install.sh
 f798c28d196dfbad2f3019659cfb027431df7f0719a7a339dd7a0469ef1fffb3  build/packages-template/bbb-web/bbb-web.service
 d240b1aebe287a32e7151456cc0f04173a5c2f20d1b3cc403cca87c0782537fb  build/packages-template/bbb-config/after-install.sh
 8d78ad3f918418647c399e7f2ff0cf9c1113e4ef058075e0a14bb3f040bd2ff5  build/packages-template/bbb-graphql-server/after-install.sh

@@ -4,7 +4,6 @@ import { smPaddingX, smPaddingY, barsPadding } from '/imports/ui/stylesheets/sty
 import {
   btnDefaultBg,
   btnDefaultColor,
-  colorBackground,
   colorWhite,
   defaultBorder,
 } from '/imports/ui/stylesheets/styled-components/palette';
@@ -20,7 +19,6 @@ const ActionsBar = styled.div`
 const ActionsBarWrapper = styled.section`
   flex: 1;
   padding: ${barsPadding};
-  background-color: ${colorBackground};
   position: relative;
   order: 3;
 `;

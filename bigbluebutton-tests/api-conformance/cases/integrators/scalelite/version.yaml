@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Scalelite's poller checks each server's version with the API prefix
+# itself: the call name is empty and there are no params, so the URL is
+# api/?checksum= with the checksum over the secret alone
+# (blindsidenetworks/scalelite@86bc1df883, lib/tasks/poll.rake:186,
+# app/controllers/concerns/api_helper.rb:149-160; SHA-256 by default). Any
+# answer but SUCCESS is an error; it stores bbbVersion, empty unless the
+# server reveals it.
+id: version.scalelite.poll
+title: Scalelite's version check is answered, with the bbbVersion it stores
+endpoint: version
+class: contract
+tags: [ci]
+steps:
+  - route: api-root
+    raw_query: 'checksum=${checksum("sha256","","")}'
+    expect:
+      returncode: SUCCESS
+      xpath: {/response/bbbVersion: {exists: true}}

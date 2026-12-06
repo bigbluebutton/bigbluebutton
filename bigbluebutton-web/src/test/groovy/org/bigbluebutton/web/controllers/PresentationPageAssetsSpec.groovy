@@ -7,6 +7,9 @@ import org.bigbluebutton.web.services.PresentationService
 import spock.lang.Specification
 import spock.lang.Unroll
 
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
+import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 
 /**
@@ -19,6 +22,7 @@ class PresentationPageAssetsSpec extends Specification implements ControllerUnit
   static final String MEETING = 'meeting-1'
   static final String PRES = 'pres-1'
   static final String PAGE_ID = '3f2b8c1e-5d4a-4f6b-9c7d-0e1a2b3c4d5e'
+  static final String PAGE_TOKEN_KEY = 'page-token-key'
   static final List<String> ACTIONS = ['showSvgImage', 'showThumbnail', 'showPng', 'showTextfile']
 
   File presentationDir
@@ -40,6 +44,13 @@ class PresentationPageAssetsSpec extends Specification implements ControllerUnit
     presentationDir = Files.createTempDirectory('presentation-assets').toFile()
     controller.meetingService = new StubMeetingService()
     controller.presentationService = new PresentationService(presentationDir: presentationDir.absolutePath)
+    controller.pageTokenKey = PAGE_TOKEN_KEY
+  }
+
+  private static String pageToken(String pageId) {
+    Mac mac = Mac.getInstance('HmacSHA256')
+    mac.init(new SecretKeySpec(PAGE_TOKEN_KEY.getBytes(StandardCharsets.UTF_8), 'HmacSHA256'))
+    return mac.doFinal("${MEETING}|${MEETING}|${PRES}|${pageId}".getBytes(StandardCharsets.UTF_8)).encodeHex().toString()
   }
 
   def cleanup() {
@@ -55,9 +66,8 @@ class PresentationPageAssetsSpec extends Specification implements ControllerUnit
   }
 
   @Unroll
-  def "#action answers 404 to page id '#id' with pageTokenSecret '#secret'"() {
+  def "#action answers 404 to page id '#id'"() {
     given:
-    controller.presentationService.pageTokenSecret = secret
     requestPage(id)
 
     when:
@@ -67,13 +77,12 @@ class PresentationPageAssetsSpec extends Specification implements ControllerUnit
     response.status == 404
 
     where:
-    [action, secret, id] << [ACTIONS, [null, 'secret'], ['2', "${PRES}/2", PAGE_ID.toUpperCase()]].combinations()
+    [action, id] << [ACTIONS, ['2', "${PRES}/2", PAGE_ID.toUpperCase()]].combinations()
   }
 
   @Unroll
   def "#action checks the page token of a well formed page id"() {
     given:
-    controller.presentationService.pageTokenSecret = 'secret'
     requestPage(PAGE_ID)
 
     when:
@@ -92,6 +101,7 @@ class PresentationPageAssetsSpec extends Specification implements ControllerUnit
     svg.parentFile.mkdirs()
     svg.text = '<svg/>'
     requestPage(PAGE_ID)
+    params.pageToken = pageToken(PAGE_ID)
 
     when:
     controller.showSvgImage()
@@ -102,10 +112,10 @@ class PresentationPageAssetsSpec extends Specification implements ControllerUnit
   }
 
   @Unroll
-  def "Slide authorization of #path is #expected"() {
+  def "Slide authorization of #path with token of #tokenFor is #expected"() {
     given:
-    controller.presentationService.pageTokenSecret = null
-    request.addHeader('x-original-uri', "/bigbluebutton/presentation/${MEETING}/${MEETING}/${PRES}/${path}?sessionToken=${SESSION}")
+    def query = "sessionToken=${SESSION}" + (tokenFor ? "&pageToken=${pageToken(tokenFor)}" : '')
+    request.addHeader('x-original-uri', "/bigbluebutton/presentation/${MEETING}/${MEETING}/${PRES}/${path}?${query}")
 
     when:
     controller.checkPresentationAuthorization()
@@ -114,10 +124,12 @@ class PresentationPageAssetsSpec extends Specification implements ControllerUnit
     response.status == expected
 
     where:
-    path                     || expected
-    "svg/${PAGE_ID}"         || 200
-    "thumbnail/${PAGE_ID}"   || 200
-    'svg/2'                  || 403
-    'svg/0000000000000000000000000000000000ab' || 403
+    path                     | tokenFor || expected
+    "svg/${PAGE_ID}"         | PAGE_ID  || 200
+    "thumbnail/${PAGE_ID}"   | PAGE_ID  || 200
+    "svg/${PAGE_ID}"         | null     || 403
+    "svg/${PAGE_ID}"         | '2'      || 403
+    'svg/2'                  | '2'      || 403
+    'svg/0000000000000000000000000000000000ab' | '0000000000000000000000000000000000ab' || 403
   }
 }
