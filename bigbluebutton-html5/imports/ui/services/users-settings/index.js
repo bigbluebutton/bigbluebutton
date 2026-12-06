@@ -56,6 +56,14 @@ export const getBooleanFromUserSettings = (setting) => (
  */
 export const getListFromUserSettings = (setting) => toList(localUserSettings()[setting], null);
 
+/**
+ * A text user setting (a number or a boolean comes back as text), or null when
+ * it was not sent or is of another type.
+ * @param {string} setting
+ * @returns {string | null}
+ */
+export const getTextFromUserSettings = (setting) => toText(localUserSettings()[setting], null);
+
 export default function getFromUserSettings(setting, defaultValue) {
   const userSetting = localUserSettings()[setting];
   if (userSetting === undefined) return defaultValue;
