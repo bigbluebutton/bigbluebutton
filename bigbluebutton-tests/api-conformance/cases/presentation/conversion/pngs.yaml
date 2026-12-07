@@ -27,8 +27,10 @@ steps:
     golden: off
     expect:
       jsonpath: {$.core.body.presentation.name: start.png}
-    capture: {startId: $.core.body.presentation.id}
-  - fs: {path: "${intId}/${intId}/${startId}/pngs/slide-1.png"}
+    capture:
+      startId: $.core.body.presentation.id
+      startPageId: "$.core.body.presentation.pages[?@.num==1].id"
+  - fs: {path: "${intId}/${intId}/${startId}/pngs/slide-${startPageId}.png"}
     golden: off
     expect: {exists: true}
   - call: join

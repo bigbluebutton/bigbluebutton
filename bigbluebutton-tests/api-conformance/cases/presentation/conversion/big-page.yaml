@@ -27,8 +27,10 @@ steps:
       jsonpath:
         $.core.body.presentation.name: big.pdf
         "$.core.body.presentation.pages[*]": {count: 1}
-    capture: {presId: $.core.body.presentation.id}
-  - fs: {path: "${intId}/${intId}/${presId}/textfiles/slide-1.txt"}
+    capture:
+      presId: $.core.body.presentation.id
+      page1Id: "$.core.body.presentation.pages[?@.num==1].id"
+  - fs: {path: "${intId}/${intId}/${presId}/textfiles/slide-${page1Id}.txt"}
     golden: off
     expect:
       contents: {regex: 'Building a market, a brand, and a network'}
