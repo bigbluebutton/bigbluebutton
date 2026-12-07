@@ -318,6 +318,8 @@ class ReceivedJsonMsgHandlerActor(
         routeGenericMsg[SetPresentationDownloadablePubMsg](envelope, jsonNode)
       case PresentationUploadTokenReqMsg.NAME =>
         routeGenericMsg[PresentationUploadTokenReqMsg](envelope, jsonNode)
+      case FileUploadTokenReqMsg.NAME =>
+        routeGenericMsg[FileUploadTokenReqMsg](envelope, jsonNode)
       case InsertBlankPagePubMsg.NAME =>
         routeGenericMsg[InsertBlankPagePubMsg](envelope, jsonNode)
       case PresentationInsertPagesProgressSysMsg.NAME =>

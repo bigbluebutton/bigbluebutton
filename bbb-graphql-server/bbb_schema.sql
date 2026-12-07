@@ -2632,6 +2632,18 @@ CREATE UNLOGGED TABLE "user_livekit_room" (
 -- (meetingId, userId) prefix lookups (Hasura per-user filter, sweeps).
 CREATE VIEW  "v_user_livekit_room" AS SELECT * FROM "user_livekit_room";
 
+CREATE UNLOGGED TABLE "user_fileUploadToken" (
+    "meetingId" varchar(100) NOT NULL,
+    "userId" varchar(50) NOT NULL,
+    "requestId" uuid NOT NULL,
+    "token" text NOT NULL DEFAULT '',
+    "errorCode" varchar(64) NOT NULL DEFAULT '',
+    "createdAt" timestamp with time zone NOT NULL DEFAULT current_timestamp,
+    CONSTRAINT "user_fileUploadToken_pkey" PRIMARY KEY ("meetingId", "userId", "requestId"),
+    FOREIGN KEY ("meetingId", "userId") REFERENCES "user"("meetingId", "userId") ON DELETE CASCADE
+);
+CREATE VIEW "v_user_fileUploadToken" AS SELECT * FROM "user_fileUploadToken";
+
 CREATE UNLOGGED TABLE "mediaGroup" (
 	"meetingId" 			varchar(100),
 	"groupId"					varchar(100),
