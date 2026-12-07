@@ -42,7 +42,7 @@ test.describe('File upload service', { tag: '@ci' }, () => {
     const row = await requestFileUploadToken(mod, 'chat', 'MAIN-PUBLIC-GROUP-CHAT');
     expect(row.errorCode).toBe('');
     const result = await upload(mod, row.token);
-    expect(result.status).toBe(201);
+    expect(result.status, JSON.stringify(result.body)).toBe(201);
     const readUrl = await signedFileUrl(mod, result.body.url);
     const whole = await mod.page.evaluate(
       (url) =>
