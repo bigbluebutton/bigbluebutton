@@ -58,6 +58,7 @@ test.describe('File upload service', { tag: '@ci' }, () => {
       };
     }, readUrl);
     expect(range).toEqual({ status: 206, length: '8', size: 8 });
+    await mod.page.goto(new URL(readUrl, mod.page.url()).toString());
   });
   test('rejects content outside the enabled group', async ({ browser, page }, testInfo) => {
     const mod = await moderator(browser, page, testInfo);
