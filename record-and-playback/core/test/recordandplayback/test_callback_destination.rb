@@ -268,7 +268,9 @@ class TestCallbackDestination < Minitest::Test
         fetchUrlAllowedLocalHosts=receiver.internal
       PROPS
 
-      policy = CD.policy_from_bbb_web([defaults, override, File.join(dir, 'missing.properties')])
+      policy = CD.policy_from_properties(
+        BigBlueButton.read_bbb_web_props([defaults, override, File.join(dir, 'missing.properties')])
+      )
 
       assert_equal(%w[http https], policy.protocols)
       assert_equal(%w[a.example], policy.blocked_hosts)
@@ -278,7 +280,7 @@ class TestCallbackDestination < Minitest::Test
 
   def test_missing_bbb_web_properties_fall_back_to_the_default_policy
     Dir.mktmpdir do |dir|
-      policy = CD.policy_from_bbb_web([File.join(dir, 'none.properties')])
+      policy = CD.policy_from_properties(BigBlueButton.read_bbb_web_props([File.join(dir, 'none.properties')]))
 
       assert_equal(%w[https], policy.protocols)
     end
