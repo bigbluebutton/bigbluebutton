@@ -141,6 +141,23 @@ class TestFileUploads < Minitest::Test
     end
   end
 
+  def test_tldraw_image_names_reads_shapes_grouped_by_page
+    image = {
+      shape_data: {
+        'type' => 'image',
+        'meta' => {'bbbImageSrc' => "/presentation/id/file-uploads/#{NAME}"}
+      }
+    }
+    text = {shape_data: {'type' => 'text', 'meta' => {}}}
+    tldraw = {
+      bbb_version: '4.1.0',
+      5 => {shapes: [text, image]},
+      6 => {shapes: [image]}
+    }
+
+    assert_equal [NAME], BigBlueButton::FileUploads.tldraw_image_names(tldraw)
+  end
+
   private
 
   def full_url_match?(value)

@@ -24,6 +24,7 @@
 
 # For PRODUCTION
 require File.expand_path('../../lib/recordandplayback', __dir__)
+require 'recordandplayback/file_uploads'
 
 require 'rubygems'
 require 'optimist'
@@ -390,7 +391,9 @@ def build_tldraw_shape(image_shapes, slide, shape)
     id: shape[:shape_id],
     timestamp: shape_in,
     undo: (shape[:undo].nil? ? -1 : shape[:undo]),
-    shape_data: shape[:shape_data]
+    shape_data: BigBlueButton::FileUploads.publish_image_shape(
+      shape[:shape_data], "/presentation/#{@meeting_id}/file-uploads/"
+    )
   } 
 
   image_shapes.push(tldraw_shape)
@@ -1153,7 +1156,14 @@ def process_presentation(package_dir)
   File.write("#{package_dir}/#{@shapes_svg_filename}", shapes_doc.to_xml)
   File.write("#{package_dir}/#{@panzooms_xml_filename}", panzooms_doc.target!)
   File.write("#{package_dir}/#{@cursor_xml_filename}", cursors_doc.target!)
-  generate_json_file(package_dir, @tldraw_shapes_filename, tldraw_shapes) if tldraw
+  if tldraw
+    generate_json_file(package_dir, @tldraw_shapes_filename, tldraw_shapes)
+    BigBlueButton::FileUploads.copy_referenced(
+      "#{@process_dir}/file-uploads",
+      "#{package_dir}/file-uploads",
+      BigBlueButton::FileUploads.tldraw_image_names(tldraw_shapes)
+    )
+  end
 end
 
 def process_chat_messages(events, bbb_props)
