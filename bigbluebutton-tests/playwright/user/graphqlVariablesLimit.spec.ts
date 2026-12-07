@@ -35,7 +35,7 @@ function errorMessages(errors: unknown): string {
 type Shape = Record<string, unknown>;
 
 // Draw strokes shaped like the ones the whiteboard sends again when it reconnects, about 107 KB in all.
-function annotationBatch(pageId: string, pageNum: number, userId: string, run: string) {
+function annotationBatch(pageId: string, userId: string, run: string) {
   const points = Array.from({ length: 200 }, (_, i) => ({ x: 10 + i, y: 20 + (i % 40), z: 0.5 }));
   return Array.from({ length: 20 }, (_, i) => {
     const id = `shape:variables-${run}-${i}`;
@@ -47,7 +47,7 @@ function annotationBatch(pageId: string, pageNum: number, userId: string, run: s
       y: 40,
       rotation: 0,
       index: `a${i + 1}`,
-      parentId: `page:${pageNum}`,
+      parentId: `page:${pageId}`,
       isLocked: false,
       opacity: 1,
       props: {
@@ -118,13 +118,13 @@ test.describe('GraphQL variables limit', { tag: '@ci' }, () => {
       'subscription { user_current { userId } }',
       'user_current',
     );
-    const [{ pageId, num }] = await readRows<{ pageId: string; num: number }>(
+    const [{ pageId }] = await readRows<{ pageId: string }>(
       modPage,
-      'subscription { pres_page(where: {isCurrentPage: {_eq: true}}) { pageId num } }',
+      'subscription { pres_page(where: {isCurrentPage: {_eq: true}}) { pageId } }',
       'pres_page',
     );
     const run = Math.random().toString(36).slice(2, 8);
-    const variables = { pageId, annotations: annotationBatch(pageId, num, userId, run) };
+    const variables = { pageId, annotations: annotationBatch(pageId, userId, run) };
     const size = JSON.stringify(variables).length;
     expect(size, 'the batch should be about 107 KB').toBeGreaterThan(100_000);
     expect(size, 'the batch should be about 107 KB').toBeLessThan(115_000);
