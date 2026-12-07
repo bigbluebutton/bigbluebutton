@@ -94,7 +94,7 @@ export async function getOwnUserId(page: Page): Promise<string> {
 }
 
 const FILE_UPLOAD_TOKEN =
-  'subscription FileUploadToken($requestId: String!) { user_fileUploadToken(where: { requestId: { _eq: $requestId } }) { token errorCode } }';
+  'subscription FileUploadToken($requestId: uuid!) { user_fileUploadToken(where: { requestId: { _eq: $requestId } }) { token errorCode } }';
 const REQUEST_FILE_UPLOAD_TOKEN =
   'mutation FileUploadRequestToken($surface: String!, $requestId: String!, $chatId: String) { fileUploadRequestToken(surface: $surface, requestId: $requestId, chatId: $chatId) }';
 
