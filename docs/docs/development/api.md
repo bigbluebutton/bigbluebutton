@@ -903,7 +903,7 @@ Tools for experimenting:
 
 This endpoint insert one or more documents into a running meeting via API call.
 
-The documents are downloaded and converted in the background: a `SUCCESS` response means the request was accepted, not that the documents are already available in the meeting. Download or conversion failures — and, when the server is overloaded, tasks rejected because the background download pool is saturated — are reported to the meeting clients (and the server log), not in the API response. The same applies to presentations pre-uploaded through the `create` call (`preUploadedPresentation` or a request body with a `presentation` module).
+The documents are downloaded and converted in the background: a `SUCCESS` response means the request was accepted, not that the documents are already available in the meeting. A document that is refused (for its type, for its size or by the virus scan) or that fails to convert is reported in the meeting, where the presenter sees why it is missing, and in the server log, not in the API response. A document that can't be downloaded, and, when the server is overloaded, one dropped because the background download pool is saturated, are only written to the server log. The same applies to presentations pre-uploaded through the `create` call (`preUploadedPresentation` or a request body with a `presentation` module).
 
 **Resource URL:**
 
