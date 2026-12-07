@@ -34,6 +34,22 @@ test('HTML embeds same-meeting images once and removes every other resource', as
   assert.match(result.html, /alt="a &gt; b &quot;c&quot;"/);
 });
 
+test('HTML keeps the playback body on one line with an image, equation, and diagram', async () => {
+  const input = `<p>equation: <span data-inline-content-type="math-inline">x + y</span></p>`
+    + `<div data-content-type="diagram"><svg><path d="M0 0h1"></path></svg></div>`
+    + `<img src="${imageUrl}">`;
+  const result = await embedImagesInHtml(input, documentName, 'html', {
+    endpoint: 'http://files/files',
+    fetchImpl: async () => response(),
+  });
+  const body = `<body>\n${result.html}\n</body>`;
+
+  assert.match(body, /<body>\n.*\n<\/body>/);
+  assert.match(result.html, /math-inline/);
+  assert.match(result.html, /data-content-type="diagram"/);
+  assert.match(result.html, /data:image\/png;base64,/);
+});
+
 test('PDF removes alt and failed or invalid image responses remove the image', async () => {
   for (const result of [
     await embedImagesInHtml(`<img src="${imageUrl}" alt="emoji 😀">`, documentName, 'pdf', {
