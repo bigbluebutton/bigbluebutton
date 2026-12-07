@@ -229,6 +229,9 @@ public class MeetingService implements MessageListener {
     fileUploadTokens.values().removeIf(existing -> existing.createdAt < cutoff);
     fileUploadTokens.put(token.token, token);
   }
+  void removeFileUploadTokensForMeeting(String meetingId) {
+    fileUploadTokens.values().removeIf(token -> meetingId.equals(token.meetingId));
+  }
 
   public UserSession getUserSessionWithSessionToken(String token) {
     return sessions.get(token);
@@ -1072,7 +1075,7 @@ public class MeetingService implements MessageListener {
       }
       destroyMeeting(m.getInternalId());
       meetings.remove(m.getInternalId());
-      fileUploadTokens.values().removeIf(token -> m.getInternalId().equals(token.meetingId));
+      removeFileUploadTokensForMeeting(m.getInternalId());
       removeUserSessionsFromMeeting(m.getInternalId());
 
       Map<String, Object> logData = new HashMap<>();

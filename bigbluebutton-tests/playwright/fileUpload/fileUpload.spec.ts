@@ -44,13 +44,20 @@ test.describe('File upload service', { tag: '@ci' }, () => {
     const result = await upload(mod, row.token, row.userId);
     expect(result.status, JSON.stringify(result.body)).toBe(201);
     const readUrl = await signedFileUrl(mod, result.body.url, undefined, row.userId);
-    const absoluteReadUrl = new URL(readUrl, mod.page.url()).toString();
-    const wholeResponse = await mod.page.request.get(absoluteReadUrl);
-    const whole = { status: wholeResponse.status(), size: (await wholeResponse.body()).length };
+    const whole = await mod.page.evaluate(async (url) => {
+      const response = await fetch(url, { credentials: 'include' });
+      return { status: response.status, size: (await response.arrayBuffer()).byteLength };
+    }, readUrl);
     expect(whole).toEqual({ status: 200, size: png.length });
-    const rangeResponse = await mod.page.request.get(absoluteReadUrl, { headers: { Range: 'bytes=0-7' } });
-    const range = { status: rangeResponse.status(), length: rangeResponse.headers()['content-length'] };
-    expect(range).toEqual({ status: 206, length: '8' });
+    const range = await mod.page.evaluate(async (url) => {
+      const response = await fetch(url, { credentials: 'include', headers: { Range: 'bytes=0-7' } });
+      return {
+        status: response.status,
+        length: response.headers.get('content-length'),
+        size: (await response.arrayBuffer()).byteLength,
+      };
+    }, readUrl);
+    expect(range).toEqual({ status: 206, length: '8', size: 8 });
   });
   test('rejects content outside the enabled group', async ({ browser, page }, testInfo) => {
     const mod = await moderator(browser, page, testInfo);

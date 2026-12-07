@@ -19,4 +19,12 @@ class MeetingServiceFileUploadTokenTest extends AnyFlatSpec with Matchers {
     service.getFileUploadToken("old") shouldBe null
     service.getFileUploadToken("new") should not be null
   }
+  it should "remove only tokens for the ended meeting" in {
+    val service=new MeetingService()
+    service.processFileUploadToken(new FileUploadToken("first","meeting-1","user","chat",List.of("image")))
+    service.processFileUploadToken(new FileUploadToken("second","meeting-2","user","chat",List.of("image")))
+    service.removeFileUploadTokensForMeeting("meeting-1")
+    service.getFileUploadToken("first") shouldBe null
+    service.getFileUploadToken("second") should not be null
+  }
 }

@@ -19,6 +19,17 @@ object GroupChatApp {
   case object Refused extends ChatSendCheck
   case object NotParticipant extends ChatSendCheck
 
+  private[groupchats] def decideChatSend(isPrivate: Boolean, isMember: Boolean,
+                                         chatDisabled: Boolean, privateChatDisabled: Boolean,
+                                         bypassPrivateChatDisable: Boolean, chatLocked: Boolean,
+                                         userPublicChatLocked: Boolean): ChatSendCheck = {
+    if ((!isPrivate && chatDisabled) ||
+      (isPrivate && privateChatDisabled && !bypassPrivateChatDisable) ||
+      chatLocked || userPublicChatLocked) Refused
+    else if (isPrivate && !isMember) NotParticipant
+    else Allowed
+  }
+
   def canSendToChat(user: UserState, chat: GroupChat, liveMeeting: LiveMeeting,
                     checkPermissions: Boolean): ChatSendCheck = {
     val isPrivate = chat.access == GroupChatAccess.PRIVATE
@@ -32,11 +43,15 @@ object GroupChatApp {
     }
     val userPublicChatLocked = !isPrivate && user.userLockSettings.disablePublicChat && user.role != Roles.MODERATOR_ROLE
 
-    if ((!isPrivate && liveMeeting.props.meetingProp.disabledFeatures.contains("chat")) ||
-      (isPrivate && liveMeeting.props.meetingProp.disabledFeatures.contains("privateChat") && !bypassPrivateChatDisable) ||
-      chatLocked || userPublicChatLocked) Refused
-    else if (isPrivate && !chat.users.exists(_.id == user.intId)) NotParticipant
-    else Allowed
+    decideChatSend(
+      isPrivate,
+      chat.users.exists(_.id == user.intId),
+      liveMeeting.props.meetingProp.disabledFeatures.contains("chat"),
+      liveMeeting.props.meetingProp.disabledFeatures.contains("privateChat"),
+      bypassPrivateChatDisable,
+      chatLocked,
+      userPublicChatLocked
+    )
   }
 
   def getGroupChatOfUsers(userId: String, participantIds: Vector[String], state: MeetingState2x): Option[GroupChat] = {

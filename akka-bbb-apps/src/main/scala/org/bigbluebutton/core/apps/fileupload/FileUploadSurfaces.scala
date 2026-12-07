@@ -16,6 +16,9 @@ object FileUploadFeature {
 }
 
 object FileUploadSurfaces {
+  private[fileupload] def notesEnabled(configEnabled: Boolean, disabledFeatures: Vector[String]): Boolean =
+    configEnabled && !disabledFeatures.contains("sharedNotes")
+
   def decide(surface: String, chatId: String, userId: String, state: MeetingState2x,
              liveMeeting: LiveMeeting, checkPermissions: Boolean): FileUploadDecision = {
     val user = Users2x.findWithIntId(liveMeeting.users2x, userId)
@@ -34,9 +37,11 @@ object FileUploadSurfaces {
         case "chat" => (for { u <- user; chat <- state.groupChats.find(chatId) } yield GroupChatApp.canSendToChat(u, chat, liveMeeting, checkPermissions) == GroupChatApp.Allowed).contains(true)
         case "whiteboard" => user.exists(u => u.presenter || u.whiteboardWriteAccess)
         case "sharedNotes" =>
-          val notesEnabled = getConfigPropertyValueByPathAsBooleanOrElse(liveMeeting.clientSettings, "public.notes.enabled", alternativeValue = true) &&
-            !liveMeeting.props.meetingProp.disabledFeatures.contains("sharedNotes")
-          notesEnabled && user.exists(u => u.role == Roles.MODERATOR_ROLE || !u.locked || !MeetingStatus2x.getPermissions(liveMeeting.status).disableNotes)
+          val enabled = notesEnabled(
+            getConfigPropertyValueByPathAsBooleanOrElse(liveMeeting.clientSettings, "public.notes.enabled", alternativeValue = true),
+            liveMeeting.props.meetingProp.disabledFeatures
+          )
+          enabled && user.exists(u => u.role == Roles.MODERATOR_ROLE || !u.locked || !MeetingStatus2x.getPermissions(liveMeeting.status).disableNotes)
         case _ => false
       }
       if (allowed) FileUploadDecision(groups, "") else FileUploadDecision(Vector.empty, "not_allowed")

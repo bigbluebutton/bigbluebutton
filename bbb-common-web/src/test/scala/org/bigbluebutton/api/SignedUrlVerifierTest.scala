@@ -22,6 +22,7 @@ class SignedUrlVerifierTest extends AnyFlatSpec with Matchers {
   }
   "SignedUrlVerifier" should "verify either session in the requested meeting" in {
     val service=serviceWithSessions(); val verifier=new SignedUrlVerifier(service); val message="/bigbluebutton/fileUpload/path"
+    service.getUserSessionsWithUserId(meetingId,"w_user").keySet should contain only ("first-token", "second-token")
     verifier.verify(meetingId,"w_user",sign("first-token",message),message) should not be null
     verifier.verify(meetingId,"w_user",sign("second-token",message),message) should not be null
     verifier.verify(meetingId,"w_user",sign("other-token",message),message) shouldBe null
