@@ -75,4 +75,26 @@ class ConnectionControllerSpec extends Specification implements ControllerUnitTe
     where:
     action << ['checkAuthorization', 'legacyCheckAuthorization']
   }
+
+  def "file upload read authorization rejects an invalid path"() {
+    given:
+    request.addHeader('x-original-uri', '/bigbluebutton/fileUpload/not-a-file')
+
+    when:
+    controller.checkFileUploadAuthorization()
+
+    then:
+    response.status == 403
+  }
+
+  def "file upload post authorization rejects a missing upload token"() {
+    given:
+    request.addHeader('x-original-uri', '/bigbluebutton/fileUpload/upload?u=w_1&sig=' + ('a' * 64))
+
+    when:
+    controller.checkFileUploadPostAuthorization()
+
+    then:
+    response.status == 403
+  }
 }

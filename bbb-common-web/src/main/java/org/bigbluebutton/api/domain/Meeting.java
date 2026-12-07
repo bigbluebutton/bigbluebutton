@@ -79,6 +79,8 @@ public class Meeting {
 	private boolean multiUserWhiteboardEnabled = false;
 	private Integer meetingCameraCap = 0;
 	private Integer userCameraCap = 0;
+	private Integer fileUploadMeetingQuotaMb = 100;
+	private Integer fileUploadUserQuotaMb = 25;
 	private Integer maxPinnedCameras = 0;
 	private String dialNumber;
 	private String defaultAvatarURL;
@@ -182,6 +184,8 @@ public class Meeting {
         multiUserWhiteboardEnabled = builder.multiUserWhiteboardEnabled;
         meetingCameraCap = builder.meetingCameraCap;
         userCameraCap = builder.userCameraCap;
+        fileUploadMeetingQuotaMb = builder.fileUploadMeetingQuotaMb;
+        fileUploadUserQuotaMb = builder.fileUploadUserQuotaMb;
         maxPinnedCameras = builder.maxPinnedCameras;
         duration = builder.duration;
         telVoice = builder.telVoice;
@@ -659,6 +663,9 @@ public class Meeting {
         return userCameraCap;
     }
 
+    public Integer getFileUploadMeetingQuotaMb() { return fileUploadMeetingQuotaMb; }
+    public Integer getFileUploadUserQuotaMb() { return fileUploadUserQuotaMb; }
+
     public Integer getMaxPinnedCameras() {
         return maxPinnedCameras;
     }
@@ -977,6 +984,8 @@ public class Meeting {
         private boolean multiUserWhiteboardEnabled;
         private Integer meetingCameraCap;
         private Integer userCameraCap;
+        private Integer fileUploadMeetingQuotaMb;
+        private Integer fileUploadUserQuotaMb;
         private Integer maxPinnedCameras;
     	private String moderatorPass;
     	private String viewerPass;
@@ -1102,6 +1111,9 @@ public class Meeting {
             this.userCameraCap = cap;
             return this;
         }
+
+        public Builder withFileUploadMeetingQuotaMb(Integer quota) { this.fileUploadMeetingQuotaMb = quota; return this; }
+        public Builder withFileUploadUserQuotaMb(Integer quota) { this.fileUploadUserQuotaMb = quota; return this; }
 
         public Builder withMaxPinnedCameras(Integer pins) {
             this.maxPinnedCameras = pins;
