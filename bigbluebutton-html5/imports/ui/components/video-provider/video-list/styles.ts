@@ -6,6 +6,7 @@ import Button from '/imports/ui/components/common/button/component';
 import { CAMERADOCK_POSITION } from '../../layout/enums';
 
 export const MOBILE_PAGINATION_BAR_HEIGHT = 22;
+export const PAGE_CAPTION_HEIGHT = 20;
 
 // @ts-expect-error -> Untyped component.
 const NextPageButton = styled(Button)`
@@ -78,6 +79,7 @@ const VideoListItem = styled.div<{
 const VideoCanvas = styled.div<{
   $position: string;
   $stacked?: boolean;
+  $captioned?: boolean;
 }>`
   ${({ $position }) => ($position !== CAMERADOCK_POSITION.SIDEBAR_CONTENT_BOTTOM && 'position: absolute')};
   width: 100%;
@@ -92,6 +94,12 @@ const VideoCanvas = styled.div<{
   justify-content: center;
 
   ${({ $stacked }) => $stacked && 'flex-direction: column;'}
+
+  ${({ $captioned, $position }) => $captioned && `
+    box-sizing: border-box;
+    padding-bottom: ${PAGE_CAPTION_HEIGHT}px;
+    ${$position === CAMERADOCK_POSITION.SIDEBAR_CONTENT_BOTTOM ? 'position: relative;' : ''}
+  `}
 
   ${({ $position }) => ($position === 'contentRight' || $position === 'contentLeft') && `
     flex-wrap: wrap;
@@ -152,6 +160,22 @@ const PaginationDot = styled.button<{ $active: boolean }>`
   transition: opacity 0.1s, background-color 0.1s;
 `;
 
+const PageCaption = styled.div`
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: ${PAGE_CAPTION_HEIGHT}px;
+  line-height: ${PAGE_CAPTION_HEIGHT}px;
+  overflow: hidden;
+  color: ${colorWhite};
+  font-size: 0.75rem;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+`;
+
 const PaginationCounter = styled.div`
   color: ${colorWhite};
   font-size: 0.75rem;
@@ -202,4 +226,5 @@ export default {
   PaginationDot,
   PaginationCounter,
   PaginationArrow,
+  PageCaption,
 };

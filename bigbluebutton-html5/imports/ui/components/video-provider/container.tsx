@@ -94,6 +94,12 @@ const VideoProviderContainer: React.FC<VideoProviderContainerProps> = (props) =>
     overflowUsers,
     totalNumberOfStreams,
     totalNumberOfOtherStreams,
+    gridPageCount,
+    gridPagesInput,
+    pendingAvatarCount,
+    pagedPrivilegedCount,
+    pageTotalKind,
+    pageTotal,
   } = useVideoStreams();
 
   let usersVideo: VideoItem[] = streams;
@@ -131,7 +137,7 @@ const VideoProviderContainer: React.FC<VideoProviderContainerProps> = (props) =>
   useEffect(() => {
     if (isPaginationEnabled) {
       const total = totalNumberOfOtherStreams ?? 0;
-      const nOfPages = Math.ceil(total / myPageSize);
+      const nOfPages = gridPageCount ?? Math.ceil(total / myPageSize);
 
       if (nOfPages !== numberOfPages) {
         setVideoState({ numberOfPages: nOfPages });
@@ -139,7 +145,8 @@ const VideoProviderContainer: React.FC<VideoProviderContainerProps> = (props) =>
         if (nOfPages === 0) {
           setVideoState({ currentVideoPageIndex: 0 });
         } else if (currentVideoPageIndex + 1 > nOfPages) {
-          VideoService.getPreviousVideoPage();
+          // Pages can drop by more than one at a time, e.g. when many users leave.
+          setVideoState({ currentVideoPageIndex: nOfPages - 1 });
         }
       }
     } else {
@@ -148,7 +155,19 @@ const VideoProviderContainer: React.FC<VideoProviderContainerProps> = (props) =>
         currentVideoPageIndex: 0,
       });
     }
-  }, [myPageSize, numberOfPages, totalNumberOfOtherStreams, isPaginationEnabled]);
+  }, [myPageSize, numberOfPages, totalNumberOfOtherStreams, gridPageCount, isPaginationEnabled]);
+
+  // A new object each render, so the effect below compares it by value.
+  const gridPagesInputKey = JSON.stringify(gridPagesInput);
+  useEffect(() => {
+    setVideoState({
+      pageTotalKind,
+      pageTotal,
+      gridPagesInput: JSON.parse(gridPagesInputKey),
+      pagedStreamCount: totalNumberOfOtherStreams ?? 0,
+      pagedPrivilegedCount,
+    });
+  }, [pageTotalKind, pageTotal, gridPagesInputKey, totalNumberOfOtherStreams, pagedPrivilegedCount]);
 
   // Clean up local connecting stream state if the stream is connected
   useEffect(() => {
@@ -174,6 +193,7 @@ const VideoProviderContainer: React.FC<VideoProviderContainerProps> = (props) =>
     totalNumberOfStreams,
     overflowCount,
     overflowUsers,
+    pendingAvatarCount,
     isUserLocked,
     currentVideoPageIndex,
     streams: usersVideo,

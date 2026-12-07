@@ -28,11 +28,13 @@ import {
 import {
   GRID_USERS_SUBSCRIPTION,
   GRID_USERS_COUNT_SUBSCRIPTION,
+  GRID_AVATARS_COUNT_SUBSCRIPTION,
   VIDEO_STREAMS_SUBSCRIPTION,
   AUDIO_ONLY_USERS_SUBSCRIPTION,
   AudioOnlyUsersResponse,
 } from '/imports/ui/components/video-provider/queries';
 import videoService from '/imports/ui/components/video-provider/service';
+import planGridPages, { GridPagesInput } from '/imports/ui/components/video-provider/grid-pages';
 import { useIsWebcamGridEnabled } from '/imports/ui/services/features';
 import { CAMERA_BROADCAST_STOP } from '/imports/ui/components/video-provider/mutations';
 import {
@@ -262,62 +264,51 @@ const getCountData = () => {
   return countData?.user_aggregate?.aggregate?.count || 0;
 };
 
-export const usePageSizeDictionary = () => {
+type PageSizes = DesktopPageSizes | MobilePageSizes;
+type PaginationThreshold = {
+  users: number,
+  desktopPageSizes?: DesktopPageSizes,
+  mobilePageSizes?: MobilePageSizes,
+};
+
+// The thresholds sorted by user count and the entry matching the meeting's user count, if any.
+// Null when pagination thresholds are disabled.
+const usePaginationThresholds = () => {
+  const userCount = getCountData();
+  const {
+    enabled,
+    thresholds,
+  } = window.meetingClientSettings.public.kurento.paginationThresholds;
+
+  if (!enabled || thresholds.length <= 0) return null;
+
+  const sorted: PaginationThreshold[] = [...thresholds].sort((t1, t2) => t1.users - t2.users);
+  const active = sorted.filter((threshold) => threshold.users <= userCount).pop();
+
+  return { thresholds: sorted, active };
+};
+
+export const usePageSizeDictionary = (): PageSizes => {
   const {
     desktopPageSizes: DESKTOP_PAGE_SIZES,
     mobilePageSizes: MOBILE_PAGE_SIZES,
   } = window.meetingClientSettings.public.kurento.pagination;
-  const userCount = getCountData();
+  const active = usePaginationThresholds()?.active;
 
-  const PAGINATION_THRESHOLDS_CONF = window.meetingClientSettings.public.kurento.paginationThresholds;
-  const PAGINATION_THRESHOLDS_ENABLED = PAGINATION_THRESHOLDS_CONF.enabled;
-  const PAGINATION_THRESHOLDS = PAGINATION_THRESHOLDS_CONF.thresholds.sort(
-    (t1, t2) => t1.users - t2.users,
-  );
-
-  // Dynamic page sizes are disabled. Fetch the stock page sizes.
-  if (!PAGINATION_THRESHOLDS_ENABLED || PAGINATION_THRESHOLDS.length <= 0) {
-    return !videoService.isMobile ? DESKTOP_PAGE_SIZES : MOBILE_PAGE_SIZES;
+  // A threshold entry doesn't have to set every page size (e.g. mobile), so a
+  // missing one falls back to the stock value.
+  if (!videoService.isMobile) {
+    return active?.desktopPageSizes || DESKTOP_PAGE_SIZES;
   }
+  return active?.mobilePageSizes || MOBILE_PAGE_SIZES;
+};
 
-  // Dynamic page sizes are enabled. Get the user count, isolate the
-  // matching threshold entry, return the val.
-  let targetThreshold;
-  const processThreshold = (
-    threshold: {
-      desktopPageSizes?: DesktopPageSizes,
-      mobilePageSizes?: MobilePageSizes,
-    } = {
-      desktopPageSizes: DESKTOP_PAGE_SIZES,
-      mobilePageSizes: MOBILE_PAGE_SIZES,
-    },
-  ) => {
-    // We don't demand that all page sizes should be set in pagination profiles.
-    // That saves us some space because don't necessarily need to scale mobile
-    // endpoints.
-    // If eg mobile isn't set, then return the default value.
-    if (!videoService.isMobile) {
-      return threshold.desktopPageSizes || DESKTOP_PAGE_SIZES;
-    }
-    return threshold.mobilePageSizes || MOBILE_PAGE_SIZES;
-  };
+export const useMeetingTilesPerPage = () => {
+  const { data } = useMeeting((m) => ({
+    layout: m.layout,
+  }));
 
-  // Short-circuit: no threshold yet, return stock values (processThreshold has a default arg)
-  if (userCount < PAGINATION_THRESHOLDS[0].users) return processThreshold();
-
-  // Reverse search for the threshold where our participant count is directly equal or great
-  // The PAGINATION_THRESHOLDS config is sorted when imported.
-  for (
-    let mapIndex = PAGINATION_THRESHOLDS.length - 1;
-    mapIndex >= 0;
-    mapIndex -= 1
-  ) {
-    targetThreshold = PAGINATION_THRESHOLDS[mapIndex];
-    if (targetThreshold.users <= userCount) {
-      return processThreshold(targetThreshold);
-    }
-  }
-  return undefined;
+  return data?.layout?.tilesPerPage ?? null;
 };
 
 export const useMyRole = () => {
@@ -325,9 +316,11 @@ export const useMyRole = () => {
   return data?.role;
 };
 
-export const useMyPageSize = () => {
+// This user's camera page size for a meeting value (null while unset).
+export const useCameraPageSizeFor = () => {
   const myRole = useMyRole();
   const pageSizes = usePageSizeDictionary();
+  const paginationThresholds = usePaginationThresholds();
   const ROLE_MODERATOR = videoService.getRoleModerator();
   const ROLE_VIEWER = videoService.getRoleViewer();
   let size;
@@ -340,7 +333,21 @@ export const useMyPageSize = () => {
       size = pageSizes?.viewer;
   }
 
-  const actualSize = size ?? 0;
+  const configuredSize = size ?? 0;
+  return (meetingPageSize: number | null) => {
+    if (!meetingPageSize) return configuredSize;
+    // The meeting's size replaces the configured one, except on mobile and when a pagination
+    // threshold applies: those sizes still cap it.
+    const isCapped = videoService.isMobile || !!paginationThresholds?.active;
+    return isCapped && configuredSize > 0
+      ? Math.min(meetingPageSize, configuredSize)
+      : meetingPageSize;
+  };
+};
+
+export const useMyPageSize = () => {
+  const meetingPageSize = useMeetingTilesPerPage();
+  const actualSize = useCameraPageSizeFor()(meetingPageSize);
 
   useEffect(() => {
     setVideoState({ pageSize: actualSize });
@@ -371,7 +378,9 @@ export const useIsPaginationEnabled = () => {
     paginationEnabled: defaultPaginationEnabled,
   } = window.meetingClientSettings.public.app.defaultSettings.application;
   const enabled = isToggleAllowed ? paginationEnabled : defaultPaginationEnabled;
-  const isEnabled = myPageSize > 0 && !!enabled;
+  const isGridEnabled = useIsGridEnabled();
+  // The grid pages through every user, whatever the camera page size.
+  const isEnabled = !!enabled && (isGridEnabled || myPageSize > 0);
 
   useEffect(() => {
     setVideoState({ paginationEnabled: isEnabled });
@@ -382,16 +391,29 @@ export const useIsPaginationEnabled = () => {
 
 const OVERFLOW_TILE_PREVIEW_LIMIT = 3;
 
-export const useGridUsers = (visibleStreamCount: number, visibleUserCount: number) => {
+// The avatars of one page, when the grid pages through every user.
+export interface GridUsersPage {
+  offset: number;
+  limit: number;
+}
+
+export const useGridUsers = (
+  visibleStreamCount: number,
+  visibleUserCount: number,
+  page: GridUsersPage | null = null,
+) => {
   const gridSize = useGridSize();
   const isGridEnabled = useIsGridEnabled();
+  // Only the overflow tile reads it, and a page has none.
   const { data: countData } = useDeduplicatedSubscription<UsersCountSubscriptionResponse>(
     GRID_USERS_COUNT_SUBSCRIPTION,
-    { skip: !isGridEnabled },
+    { skip: !isGridEnabled || !!page },
   );
   const userCount = countData?.user_aggregate?.aggregate?.count ?? 0;
   const canOnlySeeModeratorCameras = useCanOnlySeeModeratorCameras();
   const gridItems = useRef<GridItem[]>([]);
+  // The page offset gridItems was cut for, so a reload keeps it only for that page.
+  const gridItemsOffset = useRef<number | null>(null);
   const overflowCount = useRef<number>(0);
   const overflowUsers = useRef<GridItem[]>([]);
 
@@ -422,6 +444,11 @@ export const useGridUsers = (visibleStreamCount: number, visibleUserCount: numbe
 
   const baseGridUserLimit = Math.max(gridSize - visibleStreamCount, 0);
   const hasOverflow = userCount > gridSize;
+  // A page fetches its own window. The current user re-added below shifts the
+  // moderator-only list by one, so that list is fetched from its start and cut here.
+  const windowStart = page && !canOnlySeeModeratorCameras ? page.offset : 0;
+  let limit = hasOverflow ? baseGridUserLimit + OVERFLOW_TILE_PREVIEW_LIMIT : baseGridUserLimit;
+  if (page) limit = page.offset + page.limit - windowStart;
 
   const {
     data: gridData,
@@ -434,7 +461,8 @@ export const useGridUsers = (visibleStreamCount: number, visibleUserCount: numbe
       // otherwise keep everyone ([true, false]). The current user is re-added client-side
       // below (the query can't reference it without breaking Hasura multiplexing).
       variables: {
-        limit: hasOverflow ? baseGridUserLimit + OVERFLOW_TILE_PREVIEW_LIMIT : baseGridUserLimit,
+        limit,
+        offset: windowStart,
         moderatorValues: canOnlySeeModeratorCameras ? [true] : [true, false],
       },
       skip: !isGridEnabled,
@@ -442,22 +470,49 @@ export const useGridUsers = (visibleStreamCount: number, visibleUserCount: numbe
     true,
   );
 
-  if (!isGridEnabled) {
+  // Right after a page changes, the subscription still returns the previous window, whose
+  // users belong to another page. Data for the same start is still a valid prefix.
+  const windowKey = `${windowStart}:${canOnlySeeModeratorCameras}`;
+  const previousWindow = useRef<{ key: string, data: GridUsersResponse | null }>({
+    key: windowKey,
+    data: null,
+  });
+  if (previousWindow.current.key !== windowKey) {
+    previousWindow.current = { key: windowKey, data: gridData };
+  }
+  const isPreviousWindow = !!page && !!gridData && gridData === previousWindow.current.data;
+  // The limit the current rows were fetched with: right after a change, they are still
+  // the previous window's.
+  const rowsLimit = useRef<{ data: GridUsersResponse | null, limit: number }>({ data: null, limit });
+  if (gridData && gridData !== rowsLimit.current.data) rowsLimit.current = { data: gridData, limit };
+  // Rows of a shorter window at the same start (a page that starts at the same avatar,
+  // or the moderator-only list, always fetched from 0) lack some of this page's avatars.
+  const rowsShort = !!page && !!gridData && rowsLimit.current.limit < limit;
+
+  if (!isGridEnabled || isPreviousWindow) {
     gridItems.current = [];
+    gridItemsOffset.current = null;
     overflowCount.current = 0;
     overflowUsers.current = [];
     return {
       gridUsers: gridItems.current,
       overflowCount: overflowCount.current,
       overflowUsers: overflowUsers.current,
+      pageLoading: isPreviousWindow,
     };
   }
 
   if (gridLoading) {
+    if (page) {
+      gridItems.current = gridItemsOffset.current === page.offset
+        ? gridItems.current.slice(0, page.limit)
+        : [];
+    }
     return {
       gridUsers: gridItems.current,
       overflowCount: overflowCount.current,
       overflowUsers: overflowUsers.current,
+      pageLoading: !!page,
     };
   }
 
@@ -525,28 +580,39 @@ export const useGridUsers = (visibleStreamCount: number, visibleUserCount: numbe
           && u.userId.localeCompare(selfGridUser.userId) > 0)
       ));
       if (insertAt === -1) {
-        newGridUsers.push(selfGridUser);
+        // Past the end of a full window, the user belongs to a later one.
+        if (!page || newGridUsers.length < rowsLimit.current.limit) newGridUsers.push(selfGridUser);
       } else {
         newGridUsers.splice(insertAt, 0, selfGridUser);
       }
     }
 
-    // The grid page shows at most baseGridUserLimit avatar users. When there is
-    // overflow we over-fetch a few extra users (OVERFLOW_TILE_PREVIEW_LIMIT) purely
-    // to preview their avatars inside the overflow tile — those extras must not
-    // land in the grid itself, so keep the grid slice and the preview slice apart.
-    gridItems.current = newGridUsers.slice(0, baseGridUserLimit);
-    // The tile replaces the last grid avatar, so preview that user too
-    overflowUsers.current = newGridUsers.slice(Math.max(gridItems.current.length - 1, 0));
+    if (page) {
+      // Every user has a page, so there is no overflow tile.
+      const start = page.offset - windowStart;
+      gridItems.current = newGridUsers.slice(start, start + page.limit);
+      gridItemsOffset.current = page.offset;
+      overflowUsers.current = [];
+      overflowCount.current = 0;
+    } else {
+      // The grid page shows at most baseGridUserLimit avatar users. When there is
+      // overflow we over-fetch a few extra users (OVERFLOW_TILE_PREVIEW_LIMIT) purely
+      // to preview their avatars inside the overflow tile — those extras must not
+      // land in the grid itself, so keep the grid slice and the preview slice apart.
+      gridItemsOffset.current = null;
+      gridItems.current = newGridUsers.slice(0, baseGridUserLimit);
+      // The tile replaces the last grid avatar, so preview that user too
+      overflowUsers.current = newGridUsers.slice(Math.max(gridItems.current.length - 1, 0));
 
-    // Hidden users = grid participants not visible on this page. Count in USERS, not
-    // stream tiles as a user with several cameras holds several tiles. The
-    // overflow tile replaces the last avatar when avatars exist (+1: the
-    // replaced user joins the count); on a full-camera page it takes a new
-    // slot instead and replaces no one.
-    const hidden = Math.max(userCount - visibleUserCount - gridItems.current.length, 0);
-    const replacedAvatar = gridItems.current.length > 0 ? 1 : 0;
-    overflowCount.current = hidden > 0 ? hidden + replacedAvatar : 0;
+      // Hidden users = grid participants not visible on this page. Count in USERS, not
+      // stream tiles as a user with several cameras holds several tiles. The
+      // overflow tile replaces the last avatar when avatars exist (+1: the
+      // replaced user joins the count); on a full-camera page it takes a new
+      // slot instead and replaces no one.
+      const hidden = Math.max(userCount - visibleUserCount - gridItems.current.length, 0);
+      const replacedAvatar = gridItems.current.length > 0 ? 1 : 0;
+      overflowCount.current = hidden > 0 ? hidden + replacedAvatar : 0;
+    }
   } else {
     gridItems.current = [];
     overflowUsers.current = [];
@@ -557,6 +623,7 @@ export const useGridUsers = (visibleStreamCount: number, visibleUserCount: numbe
     gridUsers: gridItems.current,
     overflowCount: overflowCount.current,
     overflowUsers: overflowUsers.current,
+    pageLoading: rowsShort,
   };
 };
 
@@ -603,6 +670,39 @@ export const useGridSize = () => {
   }
 
   return size;
+};
+
+// Tiles a grid page holds: the meeting's value, or the grid size while it has none.
+export const useTilesPerPage = () => {
+  const gridSize = useGridSize();
+  const meetingValue = useMeetingTilesPerPage();
+  return meetingValue ? Math.min(meetingValue, gridSize) : gridSize;
+};
+
+// The users without a camera that the grid can show this user, the user included.
+export const useGridAvatarCount = (isSkipped = false) => {
+  const isGridEnabled = useIsGridEnabled();
+  const canOnlySeeModeratorCameras = useCanOnlySeeModeratorCameras();
+  const { data: currentUser } = useCurrentUser((u) => ({
+    isModerator: u.isModerator,
+    bot: u.bot,
+    cameras: u.cameras,
+  }));
+  const { data } = useDeduplicatedSubscription<UsersCountSubscriptionResponse>(
+    GRID_AVATARS_COUNT_SUBSCRIPTION,
+    {
+      variables: { moderatorValues: canOnlySeeModeratorCameras ? [true] : [true, false] },
+      skip: !isGridEnabled || isSkipped,
+    },
+  );
+  const count = data?.user_aggregate?.aggregate?.count ?? 0;
+  // useGridUsers re-adds such a user to the moderator-only list.
+  const isReAdded = canOnlySeeModeratorCameras
+    && !!currentUser
+    && !currentUser.bot
+    && !currentUser.isModerator
+    && (currentUser.cameras?.length ?? 0) === 0;
+  return count + (isReAdded ? 1 : 0);
 };
 
 export const useHideUsersWithoutCamera = () => {
@@ -827,9 +927,18 @@ export const useVideoStreams = () => {
   const audioOnlyUsers = useAudioOnlyUsers();
   const myPageSize = useMyPageSize();
   const isPaginationEnabled = useIsPaginationEnabled();
+  const isGridEnabled = useIsGridEnabled();
+  const tilesPerPage = useTilesPerPage();
+  const isGridPaging = isPaginationEnabled && isGridEnabled;
+  const gridAvatarCount = useGridAvatarCount(!isGridPaging);
   const { senderIds, senderIdsInGroups, inAnyGroup } = useVideoSenders();
   let streams: StreamItem[] = [...videoStreams];
   let totalNumberOfOtherStreams: number | undefined;
+  let gridPage: GridUsersPage | null = null;
+  let gridPageCount: number | undefined;
+  let gridPagesInput: Omit<GridPagesInput, 'tilesPerPage' | 'cameraCap'> | null = null;
+  // Own and pinned cameras on every page of camera paging.
+  let pagedPrivilegedCount = 0;
 
   const layoutType = layoutSelect((i: Layout) => i.layoutType);
   const isUnifiedLayout = layoutType === LAYOUT_TYPE.UNIFIED_LAYOUT;
@@ -860,7 +969,49 @@ export const useVideoStreams = () => {
   // page — used to recover off-page webcam users for the overflow preview below.
   const allowedStreams = [...streams];
 
-  if (isPaginationEnabled) {
+  if (isGridPaging) {
+    const [privileged, others] = partitionPrivilegedStreams
+      ? partition(
+        streams,
+        (vs: StreamItem) => videoService.isLocalStream(vs.stream)
+          || (vs.type === VIDEO_TYPES.STREAM && vs.user?.pinned),
+      )
+      : [[] as StreamItem[], streams];
+    const [pin, mine] = partition(
+      privileged,
+      (vs: StreamItem) => vs.type === VIDEO_TYPES.STREAM && vs.user?.pinned,
+    );
+    pin.sort((a, b) => sortPin(a, b, moderatorFirst));
+    const uniqueAudioOnly = showAudioOnlyOnFirstPage
+      ? audioOnlyUsers.filter((audioUser) => !streams.find((s) => s.userId === audioUser.userId))
+      : [];
+
+    gridPagesInput = {
+      privilegedCount: privileged.length,
+      cameraCount: others.length,
+      audioOnlyCount: uniqueAudioOnly.length,
+      maxAudioOnly: maxAudioOnlyUsers,
+      avatarCount: gridAvatarCount,
+    };
+    const plan = planGridPages({ ...gridPagesInput, tilesPerPage, cameraCap: myPageSize });
+    // As in camera paging, the cameras follow who speaks only once they span pages.
+    const sortingMethod = plan.cameraPageCount > 1 ? PAGINATION_SORTING : DEFAULT_SORTING;
+    const sortingConfig = getSortingMethod(sortingMethod);
+    const sortedOthers = sortVideoStreams(others, sortingMethod, moderatorFirst);
+    const page = plan.pageAt(currentVideoPageIndex);
+    const pageStreams = sortedOthers.slice(page.cameraStart, page.cameraStart + page.cameraCount);
+    const audioOnlyStreams = uniqueAudioOnly.slice(0, page.audioOnlyCount);
+    const localStreamsWithRenderFlag = others
+      .filter((vs) => videoService.isLocalStream(vs.stream)
+        && !pageStreams.find((ps) => ps.stream === vs.stream))
+      .map((stream) => ({ ...stream, render: false }));
+
+    streams = sortingConfig.localFirst
+      ? [...pin, ...mine, ...pageStreams, ...audioOnlyStreams, ...localStreamsWithRenderFlag]
+      : [...pin, ...pageStreams, ...mine, ...audioOnlyStreams, ...localStreamsWithRenderFlag];
+    gridPage = { offset: page.avatarOffset, limit: page.avatarCount };
+    gridPageCount = plan.pageCount;
+  } else if (isPaginationEnabled) {
     const chunkIndex = currentVideoPageIndex * myPageSize;
     const sortingMethod = (numberOfPages > 1) ? PAGINATION_SORTING : DEFAULT_SORTING;
     const sortingConfig = getSortingMethod(sortingMethod);
@@ -918,6 +1069,7 @@ export const useVideoStreams = () => {
         reservedCount: pin.length + mine.length,
       });
       totalNumberOfOtherStreams = total;
+      pagedPrivilegedCount = pin.length + mine.length;
 
       if (sortingConfig.localFirst) {
         streams = [...pin, ...mine, ...paginatedStreams, ...audioOnlyStreams];
@@ -946,9 +1098,12 @@ export const useVideoStreams = () => {
   // hidden math is per-user (distinct userIds).
   const renderedStreams = streams.filter((s) => !('render' in s) || s.render !== false);
   const renderedUserIds = new Set(renderedStreams.map((s) => s.userId));
-  const { gridUsers, overflowCount, overflowUsers } = useGridUsers(
+  const {
+    gridUsers, overflowCount, overflowUsers, pageLoading,
+  } = useGridUsers(
     renderedStreams.length,
     renderedUserIds.size,
+    gridPage,
   );
 
   // GRID_USERS_SUBSCRIPTION excludes camera-sharers, so hidden webcam users never reach
@@ -982,13 +1137,35 @@ export const useVideoStreams = () => {
     ))
     .slice(0, Math.min(overflowCount, OVERFLOW_TILE_PREVIEW_LIMIT));
 
+  const cameraStreams = allowedStreams.filter((s) => s.type === VIDEO_TYPES.STREAM);
+  let pageTotalKind: 'participants' | 'cameras' | null = null;
+  let pageTotal = 0;
+  if (isGridPaging) {
+    pageTotalKind = 'participants';
+    pageTotal = new Set(cameraStreams.map((s) => s.userId)).size + gridAvatarCount;
+  } else if (isPaginationEnabled) {
+    pageTotalKind = 'cameras';
+    pageTotal = cameraStreams.length;
+  }
+
+  const pageGridUsers = gridUsers.filter((u) => !streams.find((s) => s.userId === u.userId));
+
   return {
     streams,
-    gridUsers: gridUsers.filter((u) => !streams.find((s) => s.userId === u.userId)),
+    gridUsers: pageGridUsers,
     overflowCount,
     overflowUsers: overflowPreviewUsers,
     totalNumberOfStreams: streams.length,
     totalNumberOfOtherStreams,
+    gridPageCount,
+    gridPagesInput,
+    // Cells kept for this page's avatars while they load.
+    pendingAvatarCount: pageLoading && gridPage
+      ? Math.max(gridPage.limit - pageGridUsers.length, 0)
+      : 0,
+    pagedPrivilegedCount,
+    pageTotalKind,
+    pageTotal,
   };
 };
 
