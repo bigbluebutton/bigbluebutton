@@ -22,7 +22,7 @@ class PresentationServicePathSpec extends Specification {
     thrown(IllegalArgumentException)
 
     where:
-    method << servingAndCountMethods()
+    method << servingMethods()
   }
 
   def "#method rejects a presentation path escape"() {
@@ -33,7 +33,7 @@ class PresentationServicePathSpec extends Specification {
     thrown(IllegalArgumentException)
 
     where:
-    method << servingAndCountMethods()
+    method << servingMethods()
   }
 
   def "the room resolver rejects invalid conference and room segments"() {
@@ -76,15 +76,11 @@ class PresentationServicePathSpec extends Specification {
       case 'showThumbnail': return service.showThumbnail(conference, room, presentation, '1')
       case 'showPng': return service.showPng(conference, room, presentation, '1')
       case 'showTextfile': return service.showTextfile(conference, room, presentation, '1')
-      case 'numberOfThumbnails': return service.numberOfThumbnails(conference, room, presentation)
-      case 'numberOfSvgs': return service.numberOfSvgs(conference, room, presentation)
-      case 'numberOfTextfiles': return service.numberOfTextfiles(conference, room, presentation)
       default: throw new AssertionError("Unknown method: ${method}")
     }
   }
 
-  private static List<String> servingAndCountMethods() {
-    ['showSvgImage', 'showThumbnail', 'showPng', 'showTextfile',
-     'numberOfThumbnails', 'numberOfSvgs', 'numberOfTextfiles']
+  private static List<String> servingMethods() {
+    ['showSvgImage', 'showThumbnail', 'showPng', 'showTextfile']
   }
 }

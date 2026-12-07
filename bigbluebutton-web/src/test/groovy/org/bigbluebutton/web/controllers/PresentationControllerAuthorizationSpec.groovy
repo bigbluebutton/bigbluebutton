@@ -17,6 +17,7 @@ class PresentationControllerAuthorizationSpec extends Specification implements C
   static final String MEETING = 'meeting-1'
   static final String PRESENTATION = 'slides'
   static final String SECRET = 'independent-page-secret'
+  static final String PAGE_ID = '3f2b8c1e-5d4a-4f6b-9c7d-0e1a2b3c4d5e'
 
   @TempDir
   File presentationDir
@@ -40,8 +41,8 @@ class PresentationControllerAuthorizationSpec extends Specification implements C
     params.conference = MEETING
     params.room = MEETING
     params.presentation_name = PRESENTATION
-    params.id = '1'
-    params.pageToken = token(MEETING, MEETING, PRESENTATION, 1)
+    params.id = PAGE_ID
+    params.pageToken = token(MEETING, MEETING, PRESENTATION, PAGE_ID)
 
     when:
     controller.showSvgImage()
@@ -56,8 +57,8 @@ class PresentationControllerAuthorizationSpec extends Specification implements C
     params.conference = MEETING
     params.room = 'other-room'
     params.presentation_name = PRESENTATION
-    params.id = '1'
-    params.pageToken = token(MEETING, 'other-room', PRESENTATION, 1)
+    params.id = PAGE_ID
+    params.pageToken = token(MEETING, 'other-room', PRESENTATION, PAGE_ID)
 
     when:
     controller.showSvgImage()
@@ -72,8 +73,8 @@ class PresentationControllerAuthorizationSpec extends Specification implements C
     params.conference = MEETING
     params.room = MEETING
     params.presentation_name = PRESENTATION
-    params.id = '1'
-    params.pageToken = token(tokenConference, tokenRoom, PRESENTATION, 1)
+    params.id = PAGE_ID
+    params.pageToken = token(tokenConference, tokenRoom, PRESENTATION, PAGE_ID)
 
     when:
     controller.showSvgImage()
@@ -93,32 +94,14 @@ class PresentationControllerAuthorizationSpec extends Specification implements C
     params.conference = MEETING
     params.room = MEETING
     params.presentation_name = '../other-room/slides'
-    params.id = '1'
-    params.pageToken = token(MEETING, MEETING, '../other-room/slides', 1)
+    params.id = PAGE_ID
+    params.pageToken = token(MEETING, MEETING, '../other-room/slides', PAGE_ID)
 
     when:
     controller.showSvgImage()
 
     then:
     response.status == 403
-  }
-
-  def "count action rejects a presentation traversal"() {
-    given:
-    params.sessionToken = SESSION
-    params.conference = MEETING
-    params.room = MEETING
-    params.presentation_name = '../other-room/slides'
-    request.format = 'xml'
-
-    when:
-    controller."${action}"()
-
-    then:
-    response.status == 403
-
-    where:
-    action << ['numberOfSlides', 'numberOfThumbnails', 'numberOfSvgs', 'numberOfTextfiles']
   }
 
   def "#action rejects a presentation name that climbs into another meeting with a #tokenKind token"() {
@@ -130,8 +113,8 @@ class PresentationControllerAuthorizationSpec extends Specification implements C
     params.conference = MEETING
     params.room = MEETING
     params.presentation_name = climbingName
-    params.id = '1'
-    params.pageToken = tokenKind == 'unbound' ? legacyToken(PRESENTATION, 1) : token(MEETING, MEETING, climbingName, 1)
+    params.id = PAGE_ID
+    params.pageToken = tokenKind == 'unbound' ? legacyToken(PRESENTATION, PAGE_ID) : token(MEETING, MEETING, climbingName, PAGE_ID)
     request.format = 'xml'
 
     when:
@@ -142,8 +125,7 @@ class PresentationControllerAuthorizationSpec extends Specification implements C
 
     where:
     [action, tokenKind] << [
-      ['showSvgImage', 'showThumbnail', 'showPng', 'showTextfile',
-       'numberOfSlides', 'numberOfThumbnails', 'numberOfSvgs', 'numberOfTextfiles'],
+      ['showSvgImage', 'showThumbnail', 'showPng', 'showTextfile'],
       ['unbound', 'path-bound']
     ].combinations()
   }
@@ -151,9 +133,9 @@ class PresentationControllerAuthorizationSpec extends Specification implements C
   def "nginx authorization rejects another conference even with a token valid for that path"() {
     given:
     String otherConference = 'other-conference'
-    String validToken = token(otherConference, MEETING, PRESENTATION, 1)
+    String validToken = token(otherConference, MEETING, PRESENTATION, PAGE_ID)
     request.addHeader('x-original-uri',
-      "/bigbluebutton/presentation/${otherConference}/${MEETING}/${PRESENTATION}/svg/1?sessionToken=${SESSION}&pageToken=${validToken}")
+      "/bigbluebutton/presentation/${otherConference}/${MEETING}/${PRESENTATION}/svg/${PAGE_ID}?sessionToken=${SESSION}&pageToken=${validToken}")
 
     when:
     controller.checkPresentationAuthorization()
@@ -166,10 +148,10 @@ class PresentationControllerAuthorizationSpec extends Specification implements C
   private void createPresentationFiles(String conference, String room, String presentation) {
     File base = new File(presentationDir, "${conference}/${room}/${presentation}")
     [
-      'svgs/slide1.svg'     : '<svg xmlns="http://www.w3.org/2000/svg"/>',
-      'thumbnails/thumb-1.png': 'png',
-      'pngs/slide-1.png'    : 'png',
-      'textfiles/slide-1.txt': 'text'
+      "svgs/slide${PAGE_ID}.svg"       : '<svg xmlns="http://www.w3.org/2000/svg"/>',
+      "thumbnails/thumb-${PAGE_ID}.png": 'png',
+      "pngs/slide-${PAGE_ID}.png"      : 'png',
+      "textfiles/slide-${PAGE_ID}.txt" : 'text'
     ].each { String path, String content ->
       File file = new File(base, path)
       file.parentFile.mkdirs()
@@ -177,11 +159,11 @@ class PresentationControllerAuthorizationSpec extends Specification implements C
     }
   }
 
-  private static String token(String conference, String room, String presentation, int page) {
+  private static String token(String conference, String room, String presentation, String page) {
     hmac("${conference}|${room}|${presentation}|${page}")
   }
 
-  private static String legacyToken(String presentation, int page) {
+  private static String legacyToken(String presentation, String page) {
     hmac("${presentation}|${page}")
   }
 
