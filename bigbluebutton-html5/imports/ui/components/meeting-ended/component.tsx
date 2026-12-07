@@ -422,9 +422,9 @@ const MeetingEnded: React.FC<MeetingEndedProps> = ({
             {generateEndMessage(endMessageCode, endedBy)}
           </Styled.Title>
           {countdown.active ? (
-            <Styled.Text id={COUNTDOWN_ID} data-test="meetingEndedCountdown">
+            <Styled.CountdownText id={COUNTDOWN_ID} data-test="meetingEndedCountdown">
               {countdownMessage(countdown.secondsLeft)}
-            </Styled.Text>
+            </Styled.CountdownText>
           ) : null}
           <VisuallyHiddenStyles.VisuallyHidden role="status" data-test="meetingEndedAnnouncement">
             {announcement}
