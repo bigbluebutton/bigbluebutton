@@ -155,6 +155,19 @@ there compares like with like.
   case. They were recorded from a stack running packages built from
   v4.0.x-develop of that day (70e387b19d).
 
+  On 2026-12-04 the cases written with the coverage triage were added:
+  the content negotiation cases (`*.format.accept-*`),
+  `getRecordings.response.meeting-defaults` and
+  `updateRecordings.meta.keeps-metadata` with their three new fixture
+  recordings, `create.plugins.load-failure-malformed-placeholder`,
+  `getJoinUrl.join-url.no-redirect`, `presentation.conversion.resize`,
+  `big-page`, `cache-unconfigured`, `breakout-image` and `pod-full`, and
+  the defect cases `create.duplicates.voice-bridge-json`,
+  `putRecordingTextTrack.errors.no-file` and `not-multipart`.
+  `getRecordings.all.fetch-all` was recorded again, for the new fixture
+  recordings. They were recorded from packages built from v4.0.x-develop
+  of that day (e48092f051).
+
 ## Reviewing
 
 A recording becomes an expectation only after a person reviews it against the

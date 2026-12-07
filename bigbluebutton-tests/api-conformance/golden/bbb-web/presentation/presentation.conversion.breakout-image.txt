@@ -1,0 +1,8 @@
+# Recorded by bbb-conform record. Review it with bbb-conform review before committing.
+case presentation.conversion.breakout-image
+target bbb-web
+
+== step 6: bus PresentationConversionCompletedEvtMsg select $.core.body.presentation.name, $.core.body.presentation.current, $.core.body.presentation.defaultPresentation
+$.core.body.presentation.current true
+$.core.body.presentation.defaultPresentation false
+$.core.body.presentation.name "default-1.png"

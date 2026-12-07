@@ -1,6 +1,7 @@
 # yaml-language-server: $schema=../../../runner/schema/case.schema.json
 # With generatePngs set, bbb-web also makes a PNG of each page
-# (pngs/slide-N.png), and the page's png route serves it.
+# (pngs/slide-N.png), of an image as of a PDF, and the page's png route
+# serves it.
 id: presentation.conversion.pngs
 title: With generatePngs, each page also has a PNG, which its route serves
 endpoint: presentation
@@ -20,6 +21,16 @@ steps:
     capture: {intId: /response/internalMeetingID}
   - bus: {name: MeetingCreatedEvtMsg, meetingId: "${intId}", within: 5s}
     golden: off
+  # The image gets its PNG too. Waiting for it also keeps its conversion
+  # from running on past the case.
+  - bus: {name: PresentationConversionCompletedSysPubMsg, meetingId: "${intId}", within: 180s}
+    golden: off
+    expect:
+      jsonpath: {$.core.body.presentation.name: start.png}
+    capture: {startId: $.core.body.presentation.id}
+  - fs: {path: "${intId}/${intId}/${startId}/pngs/slide-1.png"}
+    golden: off
+    expect: {exists: true}
   - call: join
     client: ann
     params: {meetingID: "${uid}", fullName: Ann, role: moderator, redirect: "false"}

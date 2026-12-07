@@ -2,9 +2,10 @@
 // XML report JaCoCo's command line writes (make -C env coverage).
 //
 // A triage file (coverage/triage.yaml) says which packages are in scope,
-// which generated methods to ignore, and what each method the suite doesn't
-// reach is: behaviour a case should cover, code with no effect, or code left
-// out with a reason. A baseline (coverage/baseline.json) holds the numbers a
+// which methods to ignore (generated ones, and ones no run measures the
+// same way twice), and what each method the suite doesn't reach is:
+// behaviour a case should cover, code with no effect, or code left out
+// with a reason. A baseline (coverage/baseline.json) holds the numbers a
 // later run is compared with.
 package coverage
 
@@ -15,10 +16,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -354,19 +357,56 @@ type Config struct {
 	Methods []Entry `yaml:"methods"`
 
 	ignore []compiledRule
+	groups []compiledGroup
 }
 
 // IgnoreRule leaves out the methods whose name matches Methods in the
 // classes that match Classes, a glob over dotted class names: * stays within
-// one name segment, ** doesn't.
+// one name segment, ** doesn't, and {a,b} matches a or b.
+//
+// With Forwarders, it leaves out only the Scala static forwarders among
+// them: a method of class C that has no line and whose name and descriptor
+// C$, the companion object, has too. The object's method does the work, and
+// counts. With Companions, it leaves out only the apply that the Scala
+// compiler writes in a case class's companion object: an apply in C$ that
+// takes what a constructor of C takes and returns a C (a hand-written apply
+// with that signature too). Methods may then be left out, for any name.
 type IgnoreRule struct {
-	Classes string `yaml:"classes"`
-	Methods string `yaml:"methods"`
-	Reason  string `yaml:"reason"`
+	Classes    string `yaml:"classes"`
+	Methods    string `yaml:"methods,omitempty"`
+	Forwarders bool   `yaml:"forwarders,omitempty"`
+	Companions bool   `yaml:"companions,omitempty"`
+	Reason     string `yaml:"reason"`
 }
 
 type compiledRule struct {
-	classes, methods *regexp.Regexp
+	classes, methods       *regexp.Regexp
+	forwarders, companions bool
+}
+
+// matches says whether m's class and name match the rule.
+func (r compiledRule) matches(m Method) bool {
+	return r.classes.MatchString(m.Class) && r.methods.MatchString(m.Name)
+}
+
+// compileRule compiles a class glob and a method regular expression; with
+// anyName, an empty one matches every name. Its errors name the field.
+func compileRule(classes, methods string, anyName bool) (compiledRule, error) {
+	cls, err := globRegexp(classes)
+	if err != nil {
+		return compiledRule{}, fmt.Errorf("classes: %w", err)
+	}
+	if methods == "" {
+		if !anyName {
+			return compiledRule{}, errors.New("methods: give a regular expression")
+		}
+		methods = ".*"
+	}
+	meth, err := regexp.Compile("^(?:" + methods + ")$")
+	if err != nil {
+		return compiledRule{}, fmt.Errorf("methods: %w", err)
+	}
+	return compiledRule{classes: cls, methods: meth}, nil
 }
 
 // Outcomes a triage entry can have.
@@ -376,11 +416,17 @@ const (
 	OutcomeExcluded = "excluded" // left out of the suite: Reason says why
 )
 
-// Entry is one unreached method's triage.
+// Entry is one unreached method's triage, or a group's: Classes, a class
+// glob as ignore rules take, and Methods, a regular expression over the
+// method names (every name when empty), give one outcome to every unreached
+// method they match that no single entry claims. The first group that
+// matches a method claims it.
 type Entry struct {
-	Class   string `yaml:"class"`
-	Method  string `yaml:"method"`
+	Class   string `yaml:"class,omitempty"`
+	Method  string `yaml:"method,omitempty"`
 	Desc    string `yaml:"desc,omitempty"` // only when the name is overloaded
+	Classes string `yaml:"classes,omitempty"`
+	Methods string `yaml:"methods,omitempty"`
 	Outcome string `yaml:"outcome"`
 	Ref     string `yaml:"ref,omitempty"`
 	Reason  string `yaml:"reason,omitempty"`
@@ -388,10 +434,37 @@ type Entry struct {
 }
 
 func (e Entry) id() string {
-	if e.Desc != "" {
+	switch {
+	case e.Classes != "" && e.Methods != "":
+		return e.Classes + " " + e.Methods
+	case e.Classes != "":
+		return e.Classes
+	case e.Desc != "":
 		return e.Class + "#" + e.Method + e.Desc
 	}
 	return e.Class + "#" + e.Method
+}
+
+// outcomeProblem says what an entry's outcome lacks, or "".
+func outcomeProblem(e Entry) string {
+	switch e.Outcome {
+	case OutcomeCase, OutcomeLeftover:
+		if strings.TrimSpace(e.Ref) == "" {
+			return "a " + e.Outcome + " needs ref"
+		}
+	case OutcomeExcluded:
+		if strings.TrimSpace(e.Reason) == "" {
+			return "excluded needs reason"
+		}
+	default:
+		return fmt.Sprintf("outcome %q isn't one of case, leftover, excluded", e.Outcome)
+	}
+	return ""
+}
+
+type compiledGroup struct {
+	entry int // its index in Methods
+	compiledRule
 }
 
 // LoadConfig reads a triage file, refusing unknown keys, and checks it on
@@ -413,46 +486,162 @@ func LoadConfig(name string) (*Config, error) {
 	}
 	for i, r := range c.Ignore {
 		where := fmt.Sprintf("ignore[%d]", i)
-		cls, err := globRegexp(r.Classes)
+		rule, err := compileRule(r.Classes, r.Methods, r.Forwarders || r.Companions)
 		if err != nil {
-			probs = append(probs, fmt.Sprintf("%s.classes: %v", where, err))
-			continue
-		}
-		if r.Methods == "" {
-			probs = append(probs, where+".methods: give a regular expression")
-			continue
-		}
-		meth, err := regexp.Compile("^(?:" + r.Methods + ")$")
-		if err != nil {
-			probs = append(probs, fmt.Sprintf("%s.methods: %v", where, err))
+			probs = append(probs, fmt.Sprintf("%s.%v", where, err))
 			continue
 		}
 		if strings.TrimSpace(r.Reason) == "" {
 			probs = append(probs, where+".reason: say why these methods don't count")
 		}
-		c.ignore = append(c.ignore, compiledRule{cls, meth})
+		rule.forwarders, rule.companions = r.Forwarders, r.Companions
+		c.ignore = append(c.ignore, rule)
 	}
 	for i, e := range c.Methods {
 		where := fmt.Sprintf("methods[%d] (%s)", i, e.id())
 		switch {
+		case e.Classes != "" && (e.Class != "" || e.Method != "" || e.Desc != ""):
+			probs = append(probs, where+": give class and method, or classes for a group, not both")
+			continue
+		case e.Classes != "":
+			rule, err := compileRule(e.Classes, e.Methods, true)
+			if err != nil {
+				probs = append(probs, fmt.Sprintf("%s: %v", where, err))
+				continue
+			}
+			c.groups = append(c.groups, compiledGroup{i, rule})
+		case e.Methods != "":
+			probs = append(probs, where+": methods is a group's: give classes, or method for one method")
+			continue
 		case e.Class == "" || e.Method == "":
-			probs = append(probs, fmt.Sprintf("methods[%d]: give class and method", i))
-		case e.Outcome == OutcomeCase || e.Outcome == OutcomeLeftover:
-			if strings.TrimSpace(e.Ref) == "" {
-				probs = append(probs, where+": a "+e.Outcome+" needs ref")
-			}
-		case e.Outcome == OutcomeExcluded:
-			if strings.TrimSpace(e.Reason) == "" {
-				probs = append(probs, where+": excluded needs reason")
-			}
-		default:
-			probs = append(probs, fmt.Sprintf("%s: outcome %q isn't one of case, leftover, excluded", where, e.Outcome))
+			probs = append(probs, fmt.Sprintf("methods[%d]: give class and method, or classes for a group", i))
+			continue
+		}
+		if p := outcomeProblem(e); p != "" {
+			probs = append(probs, where+": "+p)
 		}
 	}
 	if len(probs) > 0 {
 		return nil, fmt.Errorf("%s:\n  %s", name, strings.Join(probs, "\n  "))
 	}
 	return &c, nil
+}
+
+// CheckRefs checks the refs that name a file in the suite, a path with a
+// slash such as cases/end/markers/chapter-break.yaml or
+// coverage/leftovers.md#user2-model, against the suite directory root: the
+// file must exist, and a #fragment in a Markdown file must be one of its
+// headings' anchors, made as GitHub makes them. Other refs, such as URLs,
+// are left alone.
+func CheckRefs(cfg *Config, root string) []string {
+	var probs []string
+	anchors := map[string]map[string]bool{}
+	for i, e := range cfg.Methods {
+		ref := strings.TrimSpace(e.Ref)
+		if strings.Contains(ref, "://") || !strings.Contains(ref, "/") {
+			continue
+		}
+		where := fmt.Sprintf("methods[%d] (%s): ref %s", i, e.id(), ref)
+		file, frag, _ := strings.Cut(ref, "#")
+		path := filepath.Join(root, filepath.FromSlash(file))
+		if _, err := os.Stat(path); err != nil {
+			probs = append(probs, where+": no such file in the suite")
+			continue
+		}
+		if frag == "" || !strings.HasSuffix(file, ".md") {
+			continue
+		}
+		if anchors[file] == nil {
+			a, err := markdownAnchors(path)
+			if err != nil {
+				probs = append(probs, fmt.Sprintf("%s: %v", where, err))
+				continue
+			}
+			anchors[file] = a
+		}
+		if !anchors[file][frag] {
+			probs = append(probs, where+": no such heading")
+		}
+	}
+	return probs
+}
+
+// markdownAnchors returns the anchors GitHub gives a Markdown file's ATX
+// headings (# to ######, up to three spaces in, a closing run of # left
+// out), outside ``` and ~~~ fences: lower case, without punctuation,
+// spaces as hyphens, and -1, -2 and so on after a repeat (one no other
+// heading has). It takes a heading's text as written, so a link, inline
+// HTML or _emphasis_ in it gives another anchor than GitHub's, and it
+// doesn't see a heading underlined with === or ---.
+func markdownAnchors(path string) (map[string]bool, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	anchors := map[string]bool{}
+	seen := map[string]int{} // how many repeats of an anchor so far
+	fence := ""              // the open fence's run of ` or ~
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSuffix(line, "\r")
+		if indent := len(line) - len(strings.TrimLeft(line, " ")); indent > 3 {
+			continue
+		}
+		line = strings.TrimLeft(line, " ")
+		run := fenceRun(line)
+		if fence != "" {
+			// Only a run of the same mark, at least as long, with nothing
+			// after it, closes a fence.
+			if len(run) >= len(fence) && run[0] == fence[0] && strings.TrimSpace(line[len(run):]) == "" {
+				fence = ""
+			}
+			continue
+		}
+		// A ``` run with a ` after it starts no fence.
+		if run != "" && (run[0] == '~' || !strings.Contains(line[len(run):], "`")) {
+			fence = run
+			continue
+		}
+		text := strings.TrimLeft(line, "#")
+		level := len(line) - len(text)
+		if level == 0 || level > 6 || (text != "" && text[0] != ' ' && text[0] != '\t') {
+			continue
+		}
+		text = strings.TrimSpace(text)
+		if t := strings.TrimRight(text, "#"); t != text && (t == "" || strings.HasSuffix(t, " ")) {
+			text = strings.TrimSpace(t) // a closing run of #
+		}
+		var b strings.Builder
+		for _, r := range strings.ToLower(text) {
+			switch {
+			case r == ' ':
+				b.WriteRune('-')
+			case r == '-' || r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r):
+				b.WriteRune(r)
+			}
+		}
+		// A repeat gets the next -n no earlier heading has, as on GitHub:
+		// # A, # A and # A-1 are a, a-1 and a-1-1.
+		a := b.String()
+		for base := a; anchors[a]; {
+			seen[base]++
+			a = fmt.Sprintf("%s-%d", base, seen[base])
+		}
+		anchors[a] = true
+	}
+	return anchors, nil
+}
+
+// fenceRun returns the run of three or more ` or ~ a line starts with, or
+// "".
+func fenceRun(line string) string {
+	if line == "" || (line[0] != '`' && line[0] != '~') {
+		return ""
+	}
+	n := len(line) - len(strings.TrimLeft(line, line[:1]))
+	if n < 3 {
+		return ""
+	}
+	return line[:n]
 }
 
 // globRegexp turns a class glob into an anchored regular expression.
@@ -462,6 +651,7 @@ func globRegexp(glob string) (*regexp.Regexp, error) {
 	}
 	var b strings.Builder
 	b.WriteString("^")
+	inBraces := false
 	for i := 0; i < len(glob); i++ {
 		switch {
 		case strings.HasPrefix(glob[i:], "**"):
@@ -469,9 +659,22 @@ func globRegexp(glob string) (*regexp.Regexp, error) {
 			i++
 		case glob[i] == '*':
 			b.WriteString(`[^.]*`)
+		case glob[i] == '{' && !inBraces:
+			b.WriteString("(?:")
+			inBraces = true
+		case glob[i] == ',' && inBraces:
+			b.WriteString("|")
+		case glob[i] == '}' && inBraces:
+			b.WriteString(")")
+			inBraces = false
+		case glob[i] == '{' || glob[i] == '}':
+			return nil, fmt.Errorf("%q: braces don't nest or pair", glob)
 		default:
 			b.WriteString(regexp.QuoteMeta(glob[i : i+1]))
 		}
+	}
+	if inBraces {
+		return nil, fmt.Errorf("%q: a { isn't closed", glob)
 	}
 	b.WriteString("$")
 	return regexp.Compile(b.String())
@@ -486,13 +689,56 @@ func (c *Config) inScope(pkg string) bool {
 	return false
 }
 
-func (c *Config) ignored(m Method) bool {
+// ignored says whether an ignore rule leaves m out.
+func (c *Config) ignored(m Method, x scalaIndex) bool {
 	for _, r := range c.ignore {
-		if r.classes.MatchString(m.Class) && r.methods.MatchString(m.Name) {
-			return true
+		if !r.matches(m) {
+			continue
 		}
+		if (r.forwarders || r.companions) &&
+			!(r.forwarders && x.forwarder(m) || r.companions && x.companionApply(m)) {
+			continue
+		}
+		return true
 	}
 	return false
+}
+
+// scalaIndex holds what the forwarder and companion rules compare a method
+// with: the companion objects' methods (Class$#name+desc) and the
+// constructors (Class#desc).
+type scalaIndex struct {
+	modules, constructors map[string]bool
+}
+
+func newScalaIndex(methods []Method) scalaIndex {
+	x := scalaIndex{map[string]bool{}, map[string]bool{}}
+	for _, m := range methods {
+		switch {
+		case strings.HasSuffix(m.Class, "$"):
+			x.modules[m.Class+"#"+m.Name+m.Desc] = true
+		case m.Name == "<init>":
+			x.constructors[m.Class+"#"+m.Desc] = true
+		}
+	}
+	return x
+}
+
+// forwarder says whether m is a Scala static forwarder: a method of class C
+// with no line whose name and descriptor C$ has too.
+func (x scalaIndex) forwarder(m Method) bool {
+	return m.Line == 0 && x.modules[m.Class+"$#"+m.Name+m.Desc]
+}
+
+// companionApply says whether m is an apply in C$ that takes what a
+// constructor of C takes and returns a C.
+func (x scalaIndex) companionApply(m Method) bool {
+	class, ok := strings.CutSuffix(m.Class, "$")
+	if !ok || m.Name != "apply" {
+		return false
+	}
+	params, ok := strings.CutSuffix(m.Desc, ")L"+strings.ReplaceAll(class, ".", "/")+";")
+	return ok && x.constructors[class+"#"+params+")V"]
 }
 
 // Row is one package's numbers, or the total.
@@ -512,27 +758,53 @@ type Summary struct {
 	Ignored   int
 	Untriaged []Method // unreached methods with no entry
 	Stale     []string // entries for methods the suite now reaches
+	Idle      []string // groups that claim no unreached method
+	// Reached holds, per package, the reached methods by ID relative to the
+	// package (Class#name, with the desc only for an overloaded name), for
+	// the baseline.
+	Reached map[string][]string
+
+	// reached holds every kept method by full ID with its desc, and each
+	// kept name by full ID without: whether this run reached it, or any of
+	// the name's overloads.
+	reached map[string]bool
+	// members holds, for the methods the compiler numbers (see
+	// numberedKey), by the ID they're counted under, how many of them this
+	// run has and how many it reached.
+	members map[string]counted
+	// present holds the packages the report has a method in, in scope or
+	// not, ignored or not.
+	present map[string]bool
+	// inScope says whether the triage file has a package in scope.
+	inScope func(pkg string) bool
 }
+
+// counted is how many of the methods counted under one ID (see
+// numberedKey) a run has, and reached.
+type counted struct{ has, reached int }
 
 // Summarize keeps the methods in scope and not ignored, counts them and
 // their branches per package, and matches the triage entries with the
 // unreached ones. A package's lines are JaCoCo's count for it: all its
 // code, generated methods too, with a line two methods share counted once.
-// It returns the problems with the entries: one that names no method in
-// scope, an overloaded name without desc, an entry for an ignored method,
-// and an entry given twice.
+// It returns the problems with the triage file: a scope entry the report
+// has no package in, an entry that names no method in scope, an overloaded
+// name without desc, an entry for an ignored method, an entry given twice,
+// and a group that matches no method in scope.
 func Summarize(rep *Report, cfg *Config) (*Summary, []string) {
 	type key struct{ class, name string }
 	byName := map[key][]Method{}
 	var kept []Method
-	s := &Summary{}
+	s := &Summary{Reached: map[string][]string{}, reached: map[string]bool{}, members: map[string]counted{}, present: map[string]bool{}, inScope: cfg.inScope}
 	ignoredIDs := map[key]bool{}
 	ignoredFull := map[string]bool{} // method ID with desc
+	x := newScalaIndex(rep.Methods)
 	for _, m := range rep.Methods {
+		s.present[m.Package] = true
 		if !cfg.inScope(m.Package) {
 			continue
 		}
-		if cfg.ignored(m) {
+		if cfg.ignored(m, x) {
 			s.Ignored++
 			ignoredIDs[key{m.Class, m.Name}] = true
 			ignoredFull[m.ID(true)] = true
@@ -541,12 +813,28 @@ func Summarize(rep *Report, cfg *Config) (*Summary, []string) {
 		kept = append(kept, m)
 		byName[key{m.Class, m.Name}] = append(byName[key{m.Class, m.Name}], m)
 	}
+	var probs []string
+	for _, sc := range cfg.Scope {
+		found := false
+		for pkg := range rep.Lines {
+			found = found || pkg == sc || strings.HasPrefix(pkg, sc+".")
+		}
+		for i := 0; i < len(rep.Methods) && !found; i++ {
+			pkg := rep.Methods[i].Package
+			found = pkg == sc || strings.HasPrefix(pkg, sc+".")
+		}
+		if !found {
+			probs = append(probs, "scope: the report has no package in "+sc)
+		}
+	}
 	// Each entry claims one method, or all of a name's overloads when the
 	// name isn't overloaded, and no method is claimed twice.
-	var probs []string
 	triage := map[string]string{}  // method ID with desc -> outcome
 	claimed := map[string]string{} // method ID with desc -> the entry that claims it
 	for _, e := range cfg.Methods {
+		if e.Classes != "" {
+			continue // a group, below
+		}
 		ms := byName[key{e.Class, e.Method}]
 		switch {
 		case e.Desc != "" && ignoredFull[e.Class+"#"+e.Method+e.Desc]:
@@ -583,6 +871,38 @@ func Summarize(rep *Report, cfg *Config) (*Summary, []string) {
 			probs = append(probs, e.id()+": no overload has this desc")
 		}
 	}
+	// Then the groups, in order: the first that matches an unreached method
+	// no entry claims, claims it. A group that matches no kept method at all
+	// is a problem (a misspelt glob, say); one that matches some but claims
+	// none is idle.
+	matchedAny := make([]bool, len(cfg.groups))
+	claims := make([]int, len(cfg.groups))
+	for _, m := range kept {
+		_, taken := claimed[m.ID(true)]
+		for gi, g := range cfg.groups {
+			if !g.matches(m) {
+				continue
+			}
+			matchedAny[gi] = true
+			if m.Reached || taken {
+				continue
+			}
+			e := cfg.Methods[g.entry]
+			claimed[m.ID(true)] = e.id()
+			triage[m.ID(true)] = e.Outcome
+			claims[gi]++
+			taken = true
+		}
+	}
+	for gi, g := range cfg.groups {
+		id := cfg.Methods[g.entry].id()
+		switch {
+		case !matchedAny[gi]:
+			probs = append(probs, id+": the group matches no method in scope that an ignore rule leaves in")
+		case claims[gi] == 0:
+			s.Idle = append(s.Idle, id)
+		}
+	}
 	rows := map[string]*Row{}
 	for _, m := range kept {
 		r := rows[m.Package]
@@ -590,8 +910,20 @@ func Summarize(rep *Report, cfg *Config) (*Summary, []string) {
 			r = &Row{Package: m.Package, Lines: rep.Lines[m.Package], Triaged: map[string]int{}}
 			rows[m.Package] = r
 		}
+		overloaded := len(byName[key{m.Class, m.Name}]) > 1
+		s.reached[m.ID(true)] = m.Reached
+		s.reached[m.ID(false)] = s.reached[m.ID(false)] || m.Reached
+		if key, ok := numberedKey(m.ID(false)); ok {
+			c := s.members[key]
+			c.has++
+			if m.Reached {
+				c.reached++
+			}
+			s.members[key] = c
+		}
 		if m.Reached {
 			r.Methods.Covered++
+			s.Reached[m.Package] = append(s.Reached[m.Package], strings.TrimPrefix(m.ID(overloaded), m.Package+"."))
 		} else {
 			r.Methods.Missed++
 			if o, ok := triage[m.ID(true)]; ok {
@@ -635,6 +967,9 @@ func Summarize(rep *Report, cfg *Config) (*Summary, []string) {
 		return a.Desc < b.Desc
 	})
 	sort.Strings(s.Stale)
+	for _, ids := range s.Reached {
+		sort.Strings(ids)
+	}
 	return s, probs
 }
 
@@ -646,22 +981,29 @@ type Baseline struct {
 	Total    Totals            `json:"total"`
 }
 
-// Totals are one package's counters, or the whole scope's.
+// Totals are one package's counters, or the whole scope's, and a package's
+// reached methods (Summary.Reached), which a later run is checked against.
 type Totals struct {
-	Methods  Counter `json:"methods"`
-	Lines    Counter `json:"lines"`
-	Branches Counter `json:"branches"`
+	Methods  Counter  `json:"methods"`
+	Lines    Counter  `json:"lines"`
+	Branches Counter  `json:"branches"`
+	Reached  []string `json:"reached,omitempty"`
 }
 
 // Tool names what measured, for the baseline.
 const Tool = "jacoco 0.8.13"
 
-// Baseline returns s's numbers as a baseline.
+// Baseline returns s's numbers and reached methods as a baseline. A package
+// with no method left in it (all ignored) has nothing to compare, and is
+// left out.
 func (s *Summary) Baseline(scope []string) Baseline {
 	b := Baseline{Tool: Tool, Scope: scope, Packages: map[string]Totals{},
-		Total: Totals{s.Total.Methods, s.Total.Lines, s.Total.Branches}}
+		Total: Totals{Methods: s.Total.Methods, Lines: s.Total.Lines, Branches: s.Total.Branches}}
 	for _, r := range s.Packages {
-		b.Packages[r.Package] = Totals{r.Methods, r.Lines, r.Branches}
+		if r.Methods.Total() == 0 {
+			continue
+		}
+		b.Packages[r.Package] = Totals{Methods: r.Methods, Lines: r.Lines, Branches: r.Branches, Reached: s.Reached[r.Package]}
 	}
 	return b
 }
@@ -681,57 +1023,121 @@ func LoadBaseline(name string) (*Baseline, error) {
 	return &b, nil
 }
 
-// WriteBaseline writes b as indented JSON.
+// WriteBaseline writes b as indented JSON, with <init> and the like as
+// they are.
 func WriteBaseline(w io.Writer, b Baseline) error {
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
+	enc.SetEscapeHTML(false)
 	return enc.Encode(b)
 }
 
-// Drop is a package, or the total, whose share of reached methods fell.
-type Drop struct {
-	Package  string
-	Was, Now Counter
-}
-
-// Compare returns the packages, and the total, whose share of reached
-// methods is more than tolerance percentage points below the baseline's. A
-// package new since the baseline can't drop; one gone from the report
-// counts as a drop to nothing, unless cfg no longer has it in scope.
-func Compare(b *Baseline, s *Summary, cfg *Config, tolerance float64) []Drop {
-	now := map[string]Counter{}
-	for _, r := range s.Packages {
-		now[r.Package] = r.Methods
+// Compare returns the methods the baseline reached that this run has, in
+// scope and not ignored, but doesn't reach, by full ID, sorted. A method
+// gone from the code, renamed, now ignored or out of scope isn't one; nor
+// is a method added since, reached or not. A name overloaded since counts
+// when none of its overloads is reached.
+//
+// A package in scope that the report has no method in at all is lost
+// whole: that's more often a run that measured less (classes left out of
+// the report, say) than a package deleted from the code, and when it was
+// deleted, a new baseline says so.
+//
+// The compiler numbers a member's closures and lambdas, and anonymous
+// classes, in the order they come in the source, so adding or removing one
+// renumbers those after it: they are compared by how many of them the run
+// reaches (see numberedKey). When it reaches fewer than the baseline did
+// (or than it has, if it has fewer now), that many of the baseline's are
+// lost, named from those it doesn't reach now (or no longer has under that
+// number). The price is that one no longer reached while another starts
+// being reached, in the same member or among the same class's anonymous
+// classes, goes unseen.
+func Compare(b *Baseline, s *Summary) []string {
+	var lost []string
+	numberedIDs := map[string][]string{}
+	for pkg, t := range b.Packages {
+		for _, id := range t.Reached {
+			full := pkg + "." + id
+			if !s.present[pkg] {
+				if s.inScope == nil || s.inScope(pkg) { // nil: a Summary not from Summarize
+					lost = append(lost, full)
+				}
+				continue
+			}
+			if key, ok := numberedKey(full); ok {
+				numberedIDs[key] = append(numberedIDs[key], full)
+				continue
+			}
+			if reached, ok := s.reached[full]; ok && !reached {
+				lost = append(lost, full)
+			}
+		}
 	}
-	var drops []Drop
-	names := make([]string, 0, len(b.Packages))
-	for n := range b.Packages {
-		names = append(names, n)
-	}
-	sort.Strings(names)
-	for _, n := range names {
-		if !cfg.inScope(n) {
+	for key, ids := range numberedIDs {
+		c := s.members[key] // none if they are all gone
+		drop := min(len(ids), c.has) - c.reached
+		if drop <= 0 {
 			continue
 		}
-		was := b.Packages[n].Methods
-		cur, ok := now[n]
-		if !ok {
-			cur = Counter{Missed: was.Total()}
+		var gone []string
+		for _, full := range ids {
+			if !s.reached[full] {
+				gone = append(gone, full)
+			}
 		}
-		if cur.Percent() < was.Percent()-tolerance {
-			drops = append(drops, Drop{n, was, cur})
-		}
+		sort.Strings(gone)
+		// Fewer are reached than the baseline's, so at least that many of
+		// the baseline's aren't reached under their numbers.
+		lost = append(lost, gone[:min(drop, len(gone))]...)
 	}
-	if s.Total.Methods.Percent() < b.Total.Methods.Percent()-tolerance {
-		drops = append(drops, Drop{"total", b.Total.Methods, s.Total.Methods})
+	sort.Strings(lost)
+	return lost
+}
+
+// numbered says whether name is one ResolveClosures gives a member's
+// Groovy closures (name{}), Java lambdas (name->) or Scala anonymous
+// functions (name=>), which it numbers in line order as their desc, {n}.
+func numbered(name string) bool {
+	return strings.HasSuffix(name, "{}") || strings.HasSuffix(name, "->") || strings.HasSuffix(name, "=>")
+}
+
+// anonNumber is the compiler's number in an anonymous class's name: the 1
+// of Outer$1 (Java), Outer$$anon$1 and Outer$$anonfun$name$1 (Scala).
+var anonNumber = regexp.MustCompile(`\$\d+\b`)
+
+// numberedKey returns the ID a method is counted under when the compiler
+// numbers it, from its full ID with or without desc, and whether it does:
+// a numbered closure or lambda is counted under its member's ID
+// (Class#name{}, without the {n}), and a method of an anonymous class
+// under its name with each class number as N (Outer$N#run).
+func numberedKey(full string) (string, bool) {
+	class, name, ok := strings.Cut(full, "#")
+	if !ok {
+		return "", false
 	}
-	return drops
+	if i := strings.IndexByte(name, '('); i >= 0 {
+		name = name[:i] // a JVM desc
+	} else if i := strings.LastIndexByte(name, '{'); i > 0 && numbered(name[:i]) {
+		name = name[:i] // a closure's {n}
+	}
+	anon := anonNumber.ReplaceAllLiteralString(class, "$N")
+	if anon == class && !numbered(name) {
+		return "", false
+	}
+	return anon + "#" + name, true
 }
 
 // Mismatch says how a baseline was measured differently from this run:
 // by another tool, or over another scope, so its numbers compare loosely.
 // It is "" when they match.
 func (b *Baseline) Mismatch(cfg *Config) string {
+	listed := false
+	for _, t := range b.Packages {
+		listed = listed || len(t.Reached) > 0
+	}
+	if !listed {
+		return "the baseline lists no reached methods, so no method can fall below it"
+	}
 	if b.Tool != Tool {
 		return fmt.Sprintf("the baseline was measured with %s, this run with %s", b.Tool, Tool)
 	}
@@ -758,13 +1164,15 @@ func (e *errWriter) printf(format string, args ...any) {
 }
 
 // WriteMarkdown writes the summary for a job summary: one row per package,
-// then the drops and stale entries, if any.
-func WriteMarkdown(out io.Writer, s *Summary, drops []Drop, baseline bool) error {
+// then the triage file's problems, the methods the baseline reached that
+// the run doesn't (lost, of which allowance may be), and the stale entries
+// and idle groups, if any.
+func WriteMarkdown(out io.Writer, s *Summary, problems, lost []string, allowance int, baseline bool) error {
 	w := &errWriter{w: out}
 	w.printf("# bbb-web coverage\n\n")
 	w.printf("The suite reached %s of the methods in scope and %s of their branches, and %s of the lines in their packages (JaCoCo's count, generated code included).\n\n",
 		pct(s.Total.Methods), pct(s.Total.Branches), pct(s.Total.Lines))
-	w.printf("- Methods not reached: %d (triaged: %d; untriaged: %d)\n- Generated methods ignored: %d\n\n",
+	w.printf("- Methods not reached: %d (triaged: %d; untriaged: %d)\n- Methods ignored (generated, or not measured the same way twice): %d\n\n",
 		s.Total.Methods.Missed, s.Total.Methods.Missed-s.Total.Untriaged, s.Total.Untriaged, s.Ignored)
 	w.printf("| Package | Methods | Lines | Branches | Untriaged |\n|---|---|---|---|---|\n")
 	for _, r := range append(append([]Row{}, s.Packages...), s.Total) {
@@ -774,18 +1182,30 @@ func WriteMarkdown(out io.Writer, s *Summary, drops []Drop, baseline bool) error
 		}
 		w.printf("| %s | %s | %s | %s | %d |\n", name, frac(r.Methods), frac(r.Lines), frac(r.Branches), r.Untriaged)
 	}
+	if len(problems) > 0 {
+		w.printf("\n## The triage file doesn't fit the report\n\n")
+		for _, p := range problems {
+			w.printf("- %s\n", p)
+		}
+	}
 	switch {
-	case len(drops) > 0:
-		w.printf("\n## Below the baseline\n\n| Package | Baseline | Now |\n|---|---|---|\n")
-		for _, d := range drops {
-			w.printf("| `%s` | %s | %s |\n", d.Package, frac(d.Was), frac(d.Now))
+	case len(lost) > 0:
+		w.printf("\n## Reached in the baseline, not now\n\n%d method(s); the allowance is %d.\n\n", len(lost), allowance)
+		for _, id := range lost {
+			w.printf("- `%s`\n", id)
 		}
 	case baseline:
-		w.printf("\nNo package is below the baseline.\n")
+		w.printf("\nThe run reaches every method the baseline reached.\n")
 	}
 	if len(s.Stale) > 0 {
 		w.printf("\n## Triage entries for methods the suite now reaches\n\n")
 		for _, id := range s.Stale {
+			w.printf("- `%s`\n", id)
+		}
+	}
+	if len(s.Idle) > 0 {
+		w.printf("\n## Triage groups that claim no unreached method\n\n")
+		for _, id := range s.Idle {
 			w.printf("- `%s`\n", id)
 		}
 	}
@@ -802,8 +1222,15 @@ func WriteUntriaged(out io.Writer, s *Summary) error {
 	return w.err
 }
 
-func pct(c Counter) string { return fmt.Sprintf("%.1f%%", c.Percent()) }
+// pct and frac print an empty counter's share as n/a: there is nothing to
+// reach, so 100% would claim too much.
+func pct(c Counter) string {
+	if c.Total() == 0 {
+		return "n/a"
+	}
+	return fmt.Sprintf("%.1f%%", c.Percent())
+}
 
 func frac(c Counter) string {
-	return fmt.Sprintf("%d/%d (%.1f%%)", c.Covered, c.Total(), c.Percent())
+	return fmt.Sprintf("%d/%d (%s)", c.Covered, c.Total(), pct(c))
 }
