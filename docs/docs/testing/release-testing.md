@@ -440,13 +440,45 @@ Webcams will be moved when mouse is released. (Note: When only one webcam is sha
 
 4. Create a meeting with `disabledFeatures=webcamGrid` and join as moderator.
 
-    - The "Layout view" button shouldn't be shown.
+    - The "Layout view" button should show only the "Participants per page" slider, without the toggle.
 
 5. Create a meeting with `disabledFeatures=layoutView` and join as moderator with a viewer. Minimize the presentation.
 
     - The "Layout view" button shouldn't be shown, and the viewer's avatar tile should still be in the grid.
     - With `hideUsersWithoutCamera=true` added to the create call, the avatar tiles should stay hidden for the whole meeting.
     - Setting `public.layout.layoutViewEnabled: false` in `/etc/bigbluebutton/bbb-html5.yml` instead should have the same effect in every meeting.
+
+### Participants per page [(Partially automated)](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/bigbluebutton-tests/playwright/webcam/tilesPerPage.spec.ts)
+
+1. In `bbb-html5.yml`, set `public.kurento.pagination.desktopGridSizes` to 4 and `desktopPageSizes.viewer` to 2. Join with a moderator, a viewer, 3 users sharing a webcam and 1 without. Minimize the presentation.
+
+    - The viewer should see 2 webcams and 2 avatars, "Page 1 of 2 · 4 of 6 participants" under them, and no "+N" tile.
+    - The next page should hold the other webcam and avatar, so every user appears once over the pages.
+    - The moderator, with no camera page size, should see 3 webcams and 1 avatar on the first page.
+
+2. Moderator: open "Layout view". The "Participants per page" slider should go from 01 to 04, start at 04 and read "Showing 4 of 6 participants · 2 pages".
+
+3. Moderator: set it to 3. The text under the slider should follow it while dragging.
+
+    - Everyone should see 3 tiles per page: the 3 webcams first, then the users without a webcam.
+    - A user who joins now, or reloads, should get the same pages.
+    - A viewer shouldn't see the "Layout view" button.
+
+4. Viewer: turn "Video pagination" off in Settings.
+
+    - The viewer should see every webcam and the "+N" tile, with no page arrows. The moderator keeps paging.
+
+5. Moderator: turn on "Hide participants without camera" and set the slider to 2.
+
+    - Everyone should see only webcams, 2 per page, with "Page 1 of 2 · 2 of 3 active cameras" under them.
+
+6. On a mobile device, join the meeting as a viewer.
+
+    - A page should hold at most `mobileGridSizes` tiles and 2 webcams (`mobilePageSizes`), with the counts next to the page dots.
+
+7. Enable `public.kurento.paginationThresholds` with a first entry of 4 users and viewer page size 2, and join with 4 users.
+
+    - The slider should still end at the grid size. Its text should say each page plays at most 2 cameras, and pages should hold at most 2 webcams.
 
 ### Share camera as content [(Partially automated)](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/bigbluebutton-tests/playwright/presentation/presentation.spec.ts)
 
