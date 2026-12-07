@@ -26,13 +26,13 @@ The screen also covers what can go wrong before the join:
 
 The screen is off by default. Turn it on for every user with `public.app.preFlight.enabled: true` in `/etc/bigbluebutton/bbb-html5.yml`, or for one user with the join parameter `userdata-bbb_pre_flight=true`. While it is on, `skipCheck`, `skipCheckOnJoin` and `autoJoin` no longer apply, and neither do their join parameters `userdata-bbb_skip_check_audio`, `userdata-bbb_skip_check_audio_on_first_join` and `userdata-bbb_auto_join_audio`. `autoShareWebcam` still sets the camera toggle's initial state. Bots join directly, as before.
 
-<!-- TODO add screenshot of the pre-flight screen -->
+![The pre-flight screen: device setup on the left, the Join session button on the right](/img/41/41-pre-flight-screen.png)
 
 #### Device test in the Audio settings tab
 
 The **Audio** tab of the Settings modal gets a device test next to the audio processing modes, with a switch between the two: a microphone and a speaker selector, a "hear myself" button and an input level meter. The picks wait for *Save*, like the rest of the modal. In a call, the new device takes over right away, as in the in-call device selector; outside of a call it is kept for the next audio join. With `public.app.enableDynamicAudioDeviceSelection: false`, a call keeps its devices and the pick waits for the next join. With `public.app.showAudioFilters: false`, the tab keeps only the device test.
 
-<!-- TODO add screenshot of the device test in the Audio settings tab -->
+![The device test in the Audio settings tab, with the input level meter](/img/41/41-audio-device-test.png)
 
 #### Hide participants without camera
 
@@ -42,7 +42,7 @@ In a large meeting where only a few people share a camera, the webcam grid fills
 - The button is not shown when the webcam grid is disabled (`public.kurento.pagination.gridEnabled: false` or `disabledFeatures=webcamGrid`), since there is nothing to hide then.
 - To remove the button, use `disabledFeatures=layoutView` for a meeting or `public.layout.layoutViewEnabled: false` for the whole server. The option then keeps the value the meeting was created with.
 
-<!-- TODO add screenshot of the Layout view popover -->
+![The Layout view popover with the Hide participants without camera toggle](/img/41/41-layout-view.png)
 
 #### Native dark theme
 
@@ -60,7 +60,7 @@ Typing `@` in the public chat opens a list of participants to mention, with the 
 
 The `public.chat.mentions` settings tune the list: `pickerLimit` (default `5`) is the number of participants it shows, `pickerDebounceMs` (default `500`) the delay before a refined name is looked up on the server, and `maxWords` (default `3`) how many words after the `@` still count as a name.
 
-<!-- TODO add screenshot of the mention list in the chat -->
+![The mention list in the public chat](/img/41/41-chat-mention-list.png)
 
 #### Insert pages into a presentation
 
