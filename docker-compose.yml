@@ -101,6 +101,7 @@ services:
       - livekit
       - webrtc-sfu
       - shared-notes-server
+      - file-upload
       - html5-client
       - learning-dashboard
 
@@ -264,6 +265,15 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_BLOCKNOTE_PASSWORD}
     volumes:
       - shared-notes-conversion:/run
+    depends_on:
+      init:
+        condition: service_completed_successfully
+
+  file-upload:
+    <<: *bbb
+    image: ${BBB_FILE_UPLOAD_IMAGE:-${BBB_IMAGE_REGISTRY:-ghcr.io/bigbluebutton/bigbluebutton}/bbb-file-upload:${BBB_IMAGE_TAG}}
+    volumes:
+      - ./data/bigbluebutton:/var/bigbluebutton:z
     depends_on:
       init:
         condition: service_completed_successfully
