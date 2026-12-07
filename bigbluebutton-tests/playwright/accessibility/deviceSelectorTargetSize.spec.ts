@@ -1,6 +1,9 @@
-import { expect, Page as PlaywrightPage, TestInfo } from '@playwright/test';
+import { devices, expect, Page as PlaywrightPage, TestInfo } from '@playwright/test';
+import { randomUUID } from 'crypto';
 
+import { audioCaptionsOverrides } from '../audio/audioCaptions';
 import { elements as e } from '../core/elements';
+import { graphql } from '../core/graphql';
 import { test } from '../core/setup/fixtures';
 import { MultiUsers } from '../user/multiusers';
 
@@ -9,6 +12,8 @@ import { MultiUsers } from '../user/multiusers';
 // muting or stopping the camera, while the big button keeps working from its center.
 // The big button has priority: at the smallest font size (12px) the arrow's target shrinks so
 // the big button keeps a 24px strip of its own.
+// On phones the camera has no arrow, and the big buttons are smaller and side by side: there the
+// target hangs from the drawing's top and outer corner, so the big button keeps its top strip.
 const MIN_TARGET = 24;
 const RTL_LOCALE = 'userdata-bbb_override_default_locale=ar';
 // Points 11px away from the arrow's center: inside a 24px square, outside the 14px drawing.
@@ -18,6 +23,13 @@ const NEAR_POINTS = [
   [0, -11],
   [-11, -11],
   [11, 11],
+];
+const SUBMIT_TEXT =
+  'mutation SubmitText($transcriptId: String!, $start: Int!, $end: Int!, $text: String!, $transcript: String!, $locale: String!, $isFinal: Boolean!) { captionSubmitText(transcriptId: $transcriptId, start: $start, end: $end, text: $text, transcript: $transcript, locale: $locale, isFinal: $isFinal) }';
+const CAPTIONS_ARROW = `${e.startClosedCaptions} + span > button`;
+const PHONE_PAIRS = [
+  { arrow: e.audioDropdownMenu, big: e.leaveListenOnly },
+  { arrow: CAPTIONS_ARROW, big: e.startClosedCaptions },
 ];
 const PAIRS = [
   { arrow: e.audioDropdownMenu, arrowId: 'audioDropdownMenu', big: e.unmuteMicButton },
@@ -116,6 +128,30 @@ async function expectBigButtonsKeepTheirOwnArea(page: PlaywrightPage, rtl: boole
   }
 }
 
+// On a phone: the arrow's whole 24px box opens its menu, its corner away from the big button
+// included, and the big button keeps its 24px top strip and still works from its center.
+async function expectPhoneTargets(page: PlaywrightPage) {
+  for (const { arrow, big } of PHONE_PAIRS) {
+    const arrowBox = (await centerOf(page, arrow)).box;
+    const bigBox = (await centerOf(page, big)).box;
+    expect(arrowBox.width, `${arrow} should be at least ${MIN_TARGET}px wide`).toBeGreaterThanOrEqual(MIN_TARGET);
+    expect(arrowBox.height, `${arrow} should be at least ${MIN_TARGET}px tall`).toBeGreaterThanOrEqual(MIN_TARGET);
+    expect(arrowBox.y - bigBox.y, `${big} should keep a ${MIN_TARGET}px strip of its own`).toBeGreaterThanOrEqual(
+      MIN_TARGET,
+    );
+    const bigId = big.match(/data-test="([^"]+)"/)?.[1];
+    const arrowX = arrowBox.x + arrowBox.width / 2;
+    expect(await buttonAt(page, arrowX, arrowBox.y - 1), `the point above ${arrow} should hit the big button`).toBe(
+      bigId,
+    );
+    // the corner of the box farthest from the drawing: inside the big button, below the drawing
+    await expectArrowOpensMenu(page, arrow, big, arrowBox.x + 2, arrowBox.y + arrowBox.height - 2);
+  }
+  const captions = await centerOf(page, e.startClosedCaptions);
+  await page.mouse.click(captions.x, captions.y);
+  await expect(page.locator(e.stopClosedCaptions)).toBeVisible();
+}
+
 test.describe('Device selector arrows target size', { tag: '@ci' }, () => {
   test('gives the microphone and camera arrows a 24px target and keeps the big buttons usable', async ({
     browser,
@@ -145,4 +181,31 @@ test.describe('Device selector arrows target size', { tag: '@ci' }, () => {
       await expectBigButtonsToggleFromCenter(page);
     });
   }
+
+  test('gives the arrows a 24px target on a phone and keeps the big buttons usable', async ({ browser }, testInfo) => {
+    const context = await browser.newContext({ ...devices['Pixel 7'] });
+    const page = await context.newPage();
+    const session = new MultiUsers(browser, context);
+    await session.initModPage(page, {
+      testInfo,
+      shouldCloseAudioModal: false,
+      clientSettingsOverrides: audioCaptionsOverrides('disabled'),
+    });
+    await session.modPage.joinMicrophone({ shouldUnmute: false });
+    // a caption in a language makes the closed captions button show its arrow
+    const result = await graphql(session.modPage, SUBMIT_TEXT, {
+      transcriptId: randomUUID(),
+      start: 0,
+      end: 0,
+      text: 'a caption',
+      transcript: 'a caption',
+      locale: 'en-US',
+      isFinal: true,
+    });
+    expect(result.errors, 'should accept the caption').toBeUndefined();
+    await expect(page.locator(CAPTIONS_ARROW)).toBeVisible();
+    await page.mouse.move(0, 0);
+
+    await expectPhoneTargets(page);
+  });
 });
