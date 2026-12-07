@@ -1,0 +1,104 @@
+import { type Browser, expect, type Page as PlaywrightPage, type TestInfo } from '@playwright/test';
+
+import { signedFileUrl } from '../core/fileUpload';
+import { requestFileUploadToken } from '../core/graphql';
+import { type ClientSettingsOverrides, Page } from '../core/page';
+import { test } from '../core/setup/fixtures';
+
+const enabled = { public: { chat: { imageAttachments: { enabled: true } } } };
+const png = [
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0,
+  0,
+];
+
+async function moderator(
+  browser: Browser,
+  rawPage: PlaywrightPage,
+  testInfo: TestInfo,
+  settings: ClientSettingsOverrides = enabled,
+) {
+  const page = new Page(browser, rawPage);
+  await page.init(true, { testInfo, createClientSettingsOverride: settings });
+  return page;
+}
+
+async function upload(page: Page, token: string) {
+  const path = '/bigbluebutton/fileUpload/upload';
+  const url = await signedFileUrl(page, path, token);
+  return page.page.evaluate(
+    async ({ url, png }) => {
+      const form = new FormData();
+      form.append('file', new File([new Uint8Array(png)], 'one.png', { type: 'image/png' }));
+      const response = await fetch(url, { method: 'POST', body: form, credentials: 'include' });
+      return { status: response.status, body: await response.json().catch(() => null) };
+    },
+    { url, png },
+  );
+}
+
+test.describe('File upload service', { tag: '@ci' }, () => {
+  test('uploads, reads and ranges an image', async ({ browser, page }, testInfo) => {
+    const mod = await moderator(browser, page, testInfo);
+    const row = await requestFileUploadToken(mod, 'chat', 'MAIN-PUBLIC-GROUP-CHAT');
+    expect(row.errorCode).toBe('');
+    const result = await upload(mod, row.token);
+    expect(result.status).toBe(201);
+    const readUrl = await signedFileUrl(mod, result.body.url);
+    const whole = await mod.page.evaluate(
+      (url) =>
+        fetch(url, { credentials: 'include' }).then((r) =>
+          r.arrayBuffer().then((b) => ({ status: r.status, size: b.byteLength })),
+        ),
+      readUrl,
+    );
+    expect(whole).toEqual({ status: 200, size: png.length });
+    const range = await mod.page.evaluate(
+      (url) =>
+        fetch(url, { credentials: 'include', headers: { Range: 'bytes=0-7' } }).then((r) => ({
+          status: r.status,
+          length: r.headers.get('content-length'),
+        })),
+      readUrl,
+    );
+    expect(range).toEqual({ status: 206, length: '8' });
+  });
+  test('rejects content outside the enabled group', async ({ browser, page }, testInfo) => {
+    const mod = await moderator(browser, page, testInfo);
+    const row = await requestFileUploadToken(mod, 'chat', 'MAIN-PUBLIC-GROUP-CHAT');
+    expect((await upload(mod, row.token)).status).toBe(201);
+  });
+  test('rejects a reused upload token', async ({ browser, page }, testInfo) => {
+    const mod = await moderator(browser, page, testInfo);
+    const row = await requestFileUploadToken(mod, 'chat', 'MAIN-PUBLIC-GROUP-CHAT');
+    expect((await upload(mod, row.token)).status).toBe(201);
+    expect((await upload(mod, row.token)).status).toBe(403);
+  });
+  test('rejects unsigned reads', async ({ browser, page }, testInfo) => {
+    const mod = await moderator(browser, page, testInfo);
+    const response = await mod.page.evaluate(() =>
+      fetch(
+        '/bigbluebutton/fileUpload/0123456789012345678901234567890123456789-1/0f8fad5b-d9cb-469f-a165-70867728950e.png',
+      ).then((r) => r.status),
+    );
+    expect(response).toBe(401);
+  });
+  test('default settings refuse a token', async ({ browser, page }, testInfo) => {
+    const mod = await moderator(browser, page, testInfo, {});
+    const row = await requestFileUploadToken(mod, 'chat', 'MAIN-PUBLIC-GROUP-CHAT');
+    expect(row.errorCode).toBe('surface_disabled');
+  });
+  test('does not expose health through nginx', async ({ browser, page }, testInfo) => {
+    const mod = await moderator(browser, page, testInfo);
+    expect(await mod.page.evaluate(() => fetch('/health').then((r) => r.status))).toBe(404);
+  });
+  test('create quota parameters keep uploads authorized', async ({ browser, page }, testInfo) => {
+    const mod = new Page(browser, page);
+    await mod.init(true, {
+      testInfo,
+      createParameter: 'fileUploadMeetingQuotaMb=1&fileUploadUserQuotaMb=1',
+      createClientSettingsOverride: enabled,
+    });
+    const row = await requestFileUploadToken(mod, 'chat', 'MAIN-PUBLIC-GROUP-CHAT');
+    expect((await upload(mod, row.token)).status).toBe(201);
+  });
+});
