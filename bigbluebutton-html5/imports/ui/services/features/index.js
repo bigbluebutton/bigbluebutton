@@ -44,6 +44,11 @@ export function useIsSharedNotesEnabled() {
   return useDisabledFeatures().indexOf('sharedNotes') === -1 && window.meetingClientSettings.public.notes.enabled;
 }
 
+export function useIsSharedNotesInsertImagesEnabled() {
+  return useDisabledFeatures().indexOf('sharedNotesInsertImages') === -1
+    && window.meetingClientSettings.public.sharedNotes.insertImagesEnabled;
+}
+
 export function useIsLiveTranscriptionEnabled() {
   return useDisabledFeatures().indexOf('liveTranscription') === -1 && window.meetingClientSettings.public.app.audioCaptions.enabled;
 }

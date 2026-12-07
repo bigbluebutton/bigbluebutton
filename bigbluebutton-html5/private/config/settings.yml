@@ -948,6 +948,9 @@ public:
     # When enabled, the "Export notes as Markdown" option is shown in the
     # shared notes options menu.
     exportMarkdownEnabled: true
+    # Allows editors to paste, drop, and upload images into shared notes. It can also be
+    # disabled per meeting with disabledFeatures=sharedNotesInsertImages.
+    insertImagesEnabled: false
   media:
     audio:
       # defaultFullAudioBridge: bridge to be used by full audio mechanism.

@@ -8,7 +8,7 @@ import {
   defaultBlockSpecs,
   defaultInlineContentSpecs,
 } from '@blocknote/core';
-import { filterSuggestionItems } from '@blocknote/core/extensions';
+import { FilePanelExtension, filterSuggestionItems } from '@blocknote/core/extensions';
 import {
   createReactInlineMathSpec,
   createReactMathBlockSpec,
@@ -35,16 +35,19 @@ import {
   blockTypeSelectItems,
   ColorStyleButton,
   ComponentsContext,
+  FilePanelController,
   FormattingToolbar,
   getDefaultReactSlashMenuItems,
   NestBlockButton,
   SuggestionMenuController,
   UnnestBlockButton,
+  UploadTab,
   useComponentsContext,
   useCreateBlockNote,
 } from '@blocknote/react';
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { Menu as MantineMenu } from '@mantine/core';
+import { RiImageAddLine } from 'react-icons/ri';
 
 import { Plugin, PluginKey, Transaction } from '@tiptap/pm/state';
 import { Extension } from '@tiptap/core';
@@ -64,6 +67,14 @@ import { notify } from '../../services/notification';
 import TextAlignSelect from './text-align-select/component';
 import MarkdownImportModal from './markdown-import-modal/component';
 import { useSharedNotesImport } from './import-context';
+import { useIsSharedNotesInsertImagesEnabled } from '/imports/ui/services/features';
+import {
+  FileUploadError,
+  IMAGE_EXTENSIONS,
+  signedFileUrl,
+  uploadErrorMessage,
+  uploadImage,
+} from '/imports/ui/services/file-upload';
 
 // Force-retain `Awareness` against a webpack tree-shaking interaction that
 // otherwise drops this class while keeping its `extends Observable` expression,
@@ -163,7 +174,90 @@ const intlMessages = defineMessages({
     id: 'app.notes.blocknote.maxCharCountError',
     description: 'Error message for when number of typed characters exceeds the maximum',
   },
+  insertImage: {
+    id: 'app.notes.blocknote.insertImage',
+    description: 'Label for inserting an image in shared notes',
+  },
 });
+
+const imageExtensions = new Set<string>(IMAGE_EXTENSIONS);
+
+const isSupportedImageFile = (file: File) => {
+  const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
+  if (!imageExtensions.has(extension)) return false;
+  return file.type === '' || file.type === `image/${extension}`
+    || (extension === 'jpg' && file.type === 'image/jpeg');
+};
+
+const isSingleImageHtml = (html: string) => {
+  if (!html) return false;
+  const document = new DOMParser().parseFromString(html, 'text/html');
+  return document.body.children.length === 1
+    && document.body.firstElementChild?.tagName === 'IMG'
+    && document.body.textContent?.trim() === '';
+};
+
+// The editor has a schema created at runtime from the meeting feature flags.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const removeEmptyImageBlock = (editor: any, blockId?: string) => {
+  if (!editor || !blockId) return;
+  const block = editor.getBlock(blockId);
+  if (block?.type === 'image' && !block.props?.url) editor.removeBlocks([blockId]);
+};
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const insertAndUploadImage = async (editor: any, file: File) => {
+  const reference = editor.getTextCursorPosition().block;
+  const [block] = editor.insertBlocks([{ type: 'image', props: { url: '' } }], reference, 'after');
+  const uploaded = await editor.uploadFile(file, block.id);
+  if (!editor.getBlock(block.id)) return;
+  editor.updateBlock(block.id, typeof uploaded === 'string'
+    ? { props: { url: uploaded, name: file.name } }
+    : uploaded);
+};
+
+function UploadOnlyFilePanel({ blockId }: { blockId: string }) {
+  const intl = useIntl();
+  const Components = useComponentsContext()!;
+  const [loading, setLoading] = React.useState(false);
+  const tabName = intl.formatMessage(intlMessages.insertImage);
+  const tabs = [{
+    name: tabName,
+    tabPanel: <UploadTab blockId={blockId} setLoading={setLoading} />,
+  }];
+  return (
+    <Components.FilePanel.Root
+      className="bn-panel"
+      defaultOpenTab={tabName}
+      openTab={tabName}
+      setOpenTab={() => {}}
+      tabs={tabs}
+      loading={loading}
+    />
+  );
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function InsertImageButton({ editor }: { editor: any }) {
+  const intl = useIntl();
+  const Components = useComponentsContext()!;
+  const label = intl.formatMessage(intlMessages.insertImage);
+  const insertImage = () => {
+    const reference = editor.getTextCursorPosition().block;
+    const [block] = editor.insertBlocks([{ type: 'image', props: { url: '' } }], reference, 'after');
+    editor.getExtension(FilePanelExtension)?.showMenu(block.id);
+  };
+  return (
+    <Components.FormattingToolbar.Button
+      className="bn-button"
+      data-test="sharedNotesInsertImage"
+      onClick={insertImage}
+      label={label}
+      mainTooltip={label}
+      icon={<RiImageAddLine />}
+    />
+  );
+}
 
 // Mantine's Menu defaults to trapFocus:true, trapping Tab inside open dropdowns.
 // Replace Generic.Menu.Root with this to let Tab exit the menu (WAI-ARIA pattern).
@@ -222,18 +316,21 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
 
   const blockNoteLocale = useBlockNoteLocaleLanguage();
   const [notificationErrorMessage, setNotificationErrorMessage] = React.useState<string | null>(null);
+  const [uploadNotificationErrorMessage, setUploadNotificationErrorMessage] = React.useState<string | null>(null);
+  const insertImagesEnabled = useIsSharedNotesInsertImagesEnabled();
 
-  // Remove Media block types for now
+  // Media blocks remain disabled except for images when the meeting enables them.
   const {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    audio, image, file, video, ...remainingBlockSpecs
+    audio, file, video, image, ...nonMediaBlockSpecs
   } = defaultBlockSpecs;
 
   // Keep in sync with bbb-shared-notes-server/src/blocknote/editor.ts: a block
   // type missing there is dropped from every export and recording.
-  const schema = BlockNoteSchema.create({
+  const schema = React.useMemo(() => BlockNoteSchema.create({
     blockSpecs: {
-      ...remainingBlockSpecs,
+      ...nonMediaBlockSpecs,
+      ...(insertImagesEnabled ? { image } : {}),
       mathBlock: createReactMathBlockSpec(),
       diagram: createReactDiagramBlockSpec(),
     },
@@ -241,7 +338,7 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
       ...defaultInlineContentSpecs,
       math: createReactInlineMathSpec(),
     },
-  });
+  }), [insertImagesEnabled]);
 
   const {
     color: userColor,
@@ -254,6 +351,8 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
     isModerator: false,
     locked: true,
   };
+
+  const editable = !disableNotes || !currentUserIsLocked || currentUserIsModerator;
 
   const fragment = hocuspocusProvider.document.getXmlFragment('doc');
 
@@ -269,6 +368,29 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
 
   const intlRef = React.useRef(intl);
   intlRef.current = intl;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const editorRef = React.useRef<any>(null);
+
+  const uploadFile = React.useCallback(async (file: File, blockId?: string) => {
+    try {
+      const uploaded = await uploadImage(file, 'sharedNotes');
+      return {
+        props: {
+          name: uploaded.name,
+          url: uploaded.url,
+        },
+      };
+    } catch (error) {
+      const uploadError = error instanceof FileUploadError
+        ? error
+        : new FileUploadError('upload-failed');
+      setUploadNotificationErrorMessage(
+        uploadErrorMessage(intlRef.current, uploadError, file.name),
+      );
+      removeEmptyImageBlock(editorRef.current, blockId);
+      throw error;
+    }
+  }, []);
 
   const maxDocumentCharsExtension = React.useMemo(
     () => createMaxDocumentCharsExtension(MAX_DOCUMENT_CHARS, (charCount) => {
@@ -298,6 +420,10 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
       renderCursor: renderCollaborationCursor,
     },
     schema,
+    ...(insertImagesEnabled ? {
+      uploadFile,
+      resolveFileUrl: (url: string) => signedFileUrl(url, IMAGE_EXTENSIONS),
+    } : {}),
     links: {
       onClick: (event) => {
         if (event.ctrlKey || event.metaKey) {
@@ -324,12 +450,29 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
     _tiptapOptions: {
       extensions: [maxDocumentCharsExtension, escapeBlurExtension],
     },
-    pasteHandler: ({ event, defaultPasteHandler }) => {
+    pasteHandler: ({ event, editor: currentEditor, defaultPasteHandler }) => {
       try {
         // Get the clipboard data
         const { clipboardData } = event;
         if (!clipboardData) {
           return defaultPasteHandler();
+        }
+
+        if (insertImagesEnabled && currentEditor.isEditable && clipboardData.files.length > 0) {
+          const files = Array.from(clipboardData.files);
+          const unsupported = files.find((fileItem) => !isSupportedImageFile(fileItem));
+          if (unsupported) {
+            setUploadNotificationErrorMessage(uploadErrorMessage(
+              intlRef.current,
+              new FileUploadError('unsupported-type'),
+              unsupported.name,
+            ));
+            return false;
+          }
+          if (files.length === 1 && isSingleImageHtml(clipboardData.getData('text/html'))) {
+            insertAndUploadImage(currentEditor, files[0]).catch(() => {});
+            return true;
+          }
         }
 
         // Get text content from clipboard
@@ -377,8 +520,7 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
       }
     },
   }), [blockNoteLocale, notificationErrorMessage]);
-
-  const editable = !disableNotes || !currentUserIsLocked || currentUserIsModerator;
+  editorRef.current = editor;
 
   // When read-only, clear local awareness so the provider's reconnect logic and
   // the 30 s refresh timer do not re-broadcast this user's cursor/presence.
@@ -444,6 +586,44 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
       floatingUiElement.removeEventListener('dragend', dragendHandler);
     };
   }, [editor, floatingUiElement]);
+
+  React.useEffect(() => {
+    if (!insertImagesEnabled || !editable || !floatingUiElement) return undefined;
+    const editorElement = floatingUiElement.parentElement?.querySelector('.bn-editor');
+    if (!editorElement) return undefined;
+    const handleDrop = (event: Event) => {
+      const dropEvent = event as DragEvent;
+      const transfer = dropEvent.dataTransfer;
+      if (!transfer?.files.length) return;
+      const files = Array.from(transfer.files);
+      const unsupported = files.find((fileItem) => !isSupportedImageFile(fileItem));
+      if (unsupported) {
+        dropEvent.preventDefault();
+        dropEvent.stopPropagation();
+        setUploadNotificationErrorMessage(uploadErrorMessage(
+          intlRef.current,
+          new FileUploadError('unsupported-type'),
+          unsupported.name,
+        ));
+        return;
+      }
+      if (files.length === 1 && isSingleImageHtml(transfer.getData('text/html'))) {
+        dropEvent.preventDefault();
+        dropEvent.stopPropagation();
+        // The public BlockNote API does not expose drop coordinates.
+        // eslint-disable-next-line no-underscore-dangle
+        const position = editor._tiptapEditor.view.posAtCoords({
+          left: dropEvent.clientX,
+          top: dropEvent.clientY,
+        });
+        // eslint-disable-next-line no-underscore-dangle
+        if (position) editor._tiptapEditor.commands.setTextSelection(position.pos);
+        insertAndUploadImage(editor, files[0]).catch(() => {});
+      }
+    };
+    editorElement.addEventListener('drop', handleDrop, true);
+    return () => editorElement.removeEventListener('drop', handleDrop, true);
+  }, [editable, editor, floatingUiElement, insertImagesEnabled]);
 
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
@@ -555,6 +735,18 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
           />
         </Styled.WarningNotificationContainer>
       )}
+      {uploadNotificationErrorMessage && (
+        <Styled.UploadWarning data-test="sharedNotesUploadError" role="alert">
+          <span>{uploadNotificationErrorMessage}</span>
+          <Button
+            label="Dismiss"
+            onClick={() => setUploadNotificationErrorMessage(null)}
+            color="primary"
+            size="sm"
+            dataTest="dismissSharedNotesUploadError"
+          />
+        </Styled.UploadWarning>
+      )}
       {portalElements && (
         <BlockNoteView
           editable={editable}
@@ -562,6 +754,7 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
           theme={darkTheme ? 'dark' : 'light'}
           formattingToolbar={!STATIC_FORMATTING_TOOLBAR_ENABLED}
           slashMenu={false}
+          filePanel={!insertImagesEnabled}
           renderEditor={false}
           portalElements={portalElements}
         >
@@ -593,6 +786,9 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
                   <TextAlignSelect key="textAlignSelect" />
                   <NestBlockButton key="nestBlockButton" />
                   <UnnestBlockButton key="unnestBlockButton" />
+                  {insertImagesEnabled && (
+                    <InsertImageButton editor={editor} />
+                  )}
                 </FormattingToolbar>
               </div>
             </ToolbarWithAccessibleMenus>
@@ -611,6 +807,9 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
               )}
             />
           </BlockNoteViewEditor>
+          {insertImagesEnabled && (
+            <FilePanelController filePanel={UploadOnlyFilePanel} />
+          )}
         </BlockNoteView>
       )}
       <div ref={setFloatingUiElement} />
@@ -646,6 +845,7 @@ function BlockNoteContainer({ isVisible, isOnMediaArea }: BlockNoteContainerProp
 
   const { data: currentMeeting } = useMeeting((m) => ({
     lockSettings: m.lockSettings,
+    disabledFeatures: m.disabledFeatures,
   }));
 
   const { disableNotes } = currentMeeting?.lockSettings || { disableNotes: false };
@@ -653,7 +853,7 @@ function BlockNoteContainer({ isVisible, isOnMediaArea }: BlockNoteContainerProp
   const hasError = !!error;
 
   const renderBlockNote = !error && !isAuthenticating
-    && hocuspocusProvider && !connectionClosed && isSynced && !!currentUser;
+    && hocuspocusProvider && !connectionClosed && isSynced && !!currentUser && !!currentMeeting;
 
   // The notes are read when the synced editor is on screen: mark as read on
   // show and on hide - the panel stays mounted for NOTES_UNMOUNT_DELAY after

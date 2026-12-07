@@ -43,9 +43,19 @@ const WaringMessage = styled.p`
   margin-bottom: 1rem;
 `;
 
+const UploadWarning = styled.div`
+  align-items: center;
+  color: ${colorDanger};
+  display: flex;
+  gap: .5rem;
+  justify-content: space-between;
+  padding: .5rem 1rem;
+`;
+
 export default {
   Notes,
   WarningNotificationContainer,
   ErrorMessage,
   WaringMessage,
+  UploadWarning,
 };
