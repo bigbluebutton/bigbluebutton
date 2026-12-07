@@ -9,6 +9,7 @@ import org.bigbluebutton.core.domain.MeetingState2x
 import org.bigbluebutton.core.models.PluginModel.{ ServerCommands, getPluginManifestContentByName }
 import org.bigbluebutton.core.running.{ HandlerHelpers, LiveMeeting }
 import org.bigbluebutton.core.models.{ GroupChatMessage, PluginModel, Roles, UserState, Users2x }
+import org.bigbluebutton.core.apps.fileupload.FileUploadSurfaces
 
 trait SendGroupChatMessageMsgHdlr extends HandlerHelpers {
   this: GroupChatHdlrs =>
@@ -28,14 +29,32 @@ trait SendGroupChatMessageMsgHdlr extends HandlerHelpers {
 
     val minMsgLen = getConfigPropertyValueByPathAsIntOrElse(liveMeeting.clientSettings, "public.chat.min_message_length", 1)
     val maxMsgLen = getConfigPropertyValueByPathAsIntOrElse(liveMeeting.clientSettings, "public.chat.max_message_length", 5000)
-    val msgLen = msg.body.msg.message.length
+    val maxAttachments = ChatAttachment.maxAttachmentsOrDefault(
+      getConfigPropertyValueByPathAsIntOrElse(liveMeeting.clientSettings, "public.chat.maxAttachmentsPerMessage", 10)
+    )
+    val maxFileSizeKb = getConfigPropertyValueByPathAsIntOrElse(liveMeeting.clientSettings, "public.fileUpload.maxFileSizeKb", 5120)
+    val enabledGroups = if (FileUploadSurfaces.isGroupEnabled("chat", "image", liveMeeting)) Set("image") else Set.empty[String]
+    val attachmentValidation = ChatAttachment.validate(
+      msg.body.msg.metadata,
+      liveMeeting.props.meetingProp.intId,
+      enabledGroups,
+      maxFileSizeKb.toLong * 1024L,
+      maxAttachments
+    )
+    val incomingMessage = msg.body.msg.copy(metadata = attachmentValidation.metadata)
+    val msgLen = incomingMessage.message.length
 
-    if (msgLen < minMsgLen || msgLen > maxMsgLen) {
+    if ((ChatAttachment.minLengthApplies(attachmentValidation.attachments) && msgLen < minMsgLen) || msgLen > maxMsgLen) {
       log.warning(
         s"Ignoring chat message from user ${msg.header.userId} in meeting ${liveMeeting.props.meetingProp.intId}: message length $msgLen out of bounds [$minMsgLen, $maxMsgLen]"
       )
       state
     } else {
+      if (attachmentValidation.hadAttachments && attachmentValidation.attachments.isEmpty) {
+        log.warning(
+          s"Removing invalid chat attachments from user ${msg.header.userId} in meeting ${liveMeeting.props.meetingProp.intId}"
+        )
+      }
       val replyChatMessageDisabled: Boolean = liveMeeting.props.meetingProp.disabledFeatures.contains("replyChatMessage")
       val sendCheck = for {
         user <- Users2x.findWithIntId(liveMeeting.users2x, msg.header.userId)
@@ -60,14 +79,14 @@ trait SendGroupChatMessageMsgHdlr extends HandlerHelpers {
               !chatIsPrivate &&
               sender.role == Roles.MODERATOR_ROLE
 
-            val messageType = determineMessageType(msg.body.msg.metadata)
+            val messageType = determineMessageType(incomingMessage.metadata)
             val isPluginMessage = messageType == GroupChatMessageType.PLUGIN
 
             val groupChatMsgReceived = {
-              if (replyChatMessageDisabled && msg.body.msg.replyToMessageId != "") {
-                msg.body.msg.copy(replyToMessageId = "")
+              if (replyChatMessageDisabled && incomingMessage.replyToMessageId != "") {
+                incomingMessage.copy(replyToMessageId = "")
               } else {
-                msg.body.msg
+                incomingMessage
               }
             }
 

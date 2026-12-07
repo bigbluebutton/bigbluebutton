@@ -511,6 +511,10 @@ export interface Chat {
   startClosed: boolean
   min_message_length: number
   max_message_length: number
+  maxAttachmentsPerMessage: number
+  imageAttachments: {
+    enabled: boolean
+  }
   type_system: string
   type_public: string
   type_private: string

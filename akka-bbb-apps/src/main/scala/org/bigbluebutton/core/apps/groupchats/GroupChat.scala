@@ -222,7 +222,7 @@ object GroupChatApp {
   def deleteGroupChatMessage(meetingId: String, chat: GroupChat, chats: GroupChats, msg: GroupChatMessage, deletedBy: String): GroupChats = {
     ChatDAO.clearPinnedMessage(meetingId, chat.id, msg.id)
 
-    ChatMessageDAO.softDelete(meetingId, chat.id, msg.id, deletedBy)
+    ChatMessageDAO.softDelete(meetingId, chat.id, msg.id, deletedBy, ChatAttachment.withoutAttachments(msg.metadata))
 
     val c = chat.delete(msg.id)
     chats.update(c)
