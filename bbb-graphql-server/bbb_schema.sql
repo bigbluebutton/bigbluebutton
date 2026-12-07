@@ -782,6 +782,14 @@ SELECT "user_voice".*
 FROM "user_voice"
 WHERE "user_voice"."joined" is true;
 
+-- v_user_voice without the own-row rule, so it doesn't depend on X-Hasura-UserId and the
+-- clients of a meeting can share a subscription. Join it only from v_user, whose filter
+-- already hides the own row whenever that rule would matter.
+CREATE OR REPLACE VIEW "v_user_voiceStatus" AS
+SELECT "meetingId", "userId", "joined", "listenOnly"
+FROM "user_voice"
+WHERE "user_voice"."joined" is true;
+
 --Populate voiceActivityAt to provide users that are active in audio via stream subscription using the view v_user_voice_activity
 CREATE OR REPLACE FUNCTION "update_user_voice_voiceActivityAt_trigger_func"() RETURNS TRIGGER AS $$
 BEGIN

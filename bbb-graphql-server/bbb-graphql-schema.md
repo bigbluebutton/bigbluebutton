@@ -246,6 +246,7 @@ Permission: Restricted by Lock Settings
 - `userLockSettings: Object` **Type user_lockSettings**
   - `disablePublicChat`
 - `voice: Object` [Type user_voice](#type-user_voice)
+- `voiceStatus: Object` [Type user_voiceStatus](#type-user_voicestatus)
 
 ## Type: pres_annotation_curr
 ### Fields:
@@ -396,6 +397,15 @@ Permission: Restricted by Lock Settings
 - `userId`
 - `voiceConf`
 - `voiceUserId`
+### Relationships:
+- `user: Object` [Type User](#type-user)
+
+## Type: user_voiceStatus
+Permission: Restricted by Lock Settings, without the own-row rule of `user_voice`
+### Fields:
+- `joined`
+- `listenOnly`
+- `userId`
 ### Relationships:
 - `user: Object` [Type User](#type-user)
 

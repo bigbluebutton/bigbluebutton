@@ -76,6 +76,7 @@
 - "!include public_v_user_typing_private.yaml"
 - "!include public_v_user_typing_public.yaml"
 - "!include public_v_user_voice.yaml"
+- "!include public_v_user_voiceStatus.yaml"
 - "!include public_v_user_voice_activity.yaml"
 - "!include public_v_user_welcomeMsgs.yaml"
 - "!include public_v_user_whiteboardCursorAccess.yaml"

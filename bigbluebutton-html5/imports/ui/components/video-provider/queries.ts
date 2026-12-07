@@ -77,15 +77,12 @@ export const GRID_USERS_COUNT_SUBSCRIPTION = gql`
 // moderators (their cameras reach everyone); non-moderator visibility is handled by role.
 // The current user is intentionally NOT special-cased here (no per-user variable, so
 // Hasura can still multiplex this subscription); self is re-added client-side instead.
+// For the same reason the voice state comes from voiceStatus, not voice, and there is no
+// cameras_aggregate filter: their permissions read X-Hasura-UserId and X-Hasura-LockedUserId.
 export const GRID_USERS_SUBSCRIPTION = gql`
   subscription GridUsers($limit: Int!, $moderatorValues: [Boolean!]) {
     user(
       where: {
-        cameras_aggregate: {
-          count: {
-            predicate: { _eq: 0 },
-          },
-        },
         bot:{ _eq: false },
         isSharingCamera: { _eq: false },
         isModerator: { _in: $moderatorValues },
@@ -109,7 +106,7 @@ export const GRID_USERS_SUBSCRIPTION = gql`
       raiseHand
       isModerator
       reactionEmoji
-      voice {
+      voice: voiceStatus {
         joined
         listenOnly
         userId
