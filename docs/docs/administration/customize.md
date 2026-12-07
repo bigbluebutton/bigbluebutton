@@ -50,6 +50,21 @@ The contents of `apply-config.sh` are not owned by any package, so it will never
 
 ## Common Customizations
 
+### File uploads
+
+The client reads the shared upload limits from `public.fileUpload` in
+`/etc/bigbluebutton/bbb-html5.yml`. Override only the values you need, for example:
+
+```yaml
+public:
+  fileUpload:
+    maxFileSizeKb: 10240
+    maxConcurrentUploads: 2
+```
+
+`maxFileSizeKb` is the maximum size of one file in KiB. `maxConcurrentUploads` limits simultaneous
+uploads in one browser; additional uploads wait in the client queue.
+
 ### Recording
 
 #### Delete raw data from published recordings

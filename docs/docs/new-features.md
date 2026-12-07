@@ -74,7 +74,15 @@ The installation now includes the `bbb-file-upload` package and the Docker Compo
 
 #### Environment variables
 
-bbb-graphql-middleware, bbb-shared-notes-server, bbb-export-annotations and the recording processing read their addresses, ports and passwords also from environment variables, which win over their configuration files. On a package install they are unset and nothing changes; the variables are listed in [docker/README.md](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/docker/README.md#environment-variables).
+bbb-graphql-middleware, bbb-shared-notes-server, bbb-export-annotations and the recording processing read their addresses, ports and passwords also from environment variables, which win over their configuration files. Recording processing uses `FILE_UPLOAD_ENDPOINT` to retrieve meeting uploads referenced by events. On a package install they are unset and nothing changes; the variables are listed in [docker/README.md](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/docker/README.md#environment-variables).
+
+### Uploaded files in recordings
+
+The archive step copies meeting uploads referenced anywhere in `events.xml` into the raw recording's
+`file-uploads/` directory. Presentation processing carries that directory forward so each surface can
+publish only the files its output references. The shared client settings
+`public.fileUpload.maxFileSizeKb` and `public.fileUpload.maxConcurrentUploads` control the per-file size
+shown by the client and the number of simultaneous browser uploads.
 
 ### Removal of old raw recordings
 

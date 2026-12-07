@@ -75,6 +75,13 @@ Independent of recording, a running meeting is stored in several places, each wi
 
 The raw data of a recorded meeting (audio, webcam and screen sharing files, events, presentations, shared notes, Learning Dashboard data) stays in `/var/bigbluebutton/recording/raw/<meetingId>/` after the recording was processed. The events cover the parts of the session before the presenter clicked the recording button; the media does too if `recordFullDurationMedia` is set. The daily cleanup job deletes the raw directory `published_days` (default 14) after the meeting was archived (it looks at the modification time of the raw `events.xml`), provided every enabled recording format was published successfully. Unpublishing a recording through the API does not change that, since it only moves the processed files. If any format failed, the raw directory is kept until it is deleted by hand (`bbb-record --delete`).
 
+The raw recording also keeps an uploaded file when its URL appears anywhere in the meeting events,
+including outside recording marks and in a public chat message that was later deleted. A file referenced
+only by private chat is not included. Published playback packages contain only files referenced by the
+content that each format publishes. Uploaded files in raw recordings follow the raw cleanup described
+above, including the cleanup of meetings without recording marks; files copied into a published package
+remain until that recording is deleted.
+
 ##### Resolution
 
 Lower `published_days` in `/etc/default/bigbluebutton-cron-config`.

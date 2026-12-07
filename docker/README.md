@@ -48,7 +48,7 @@ commit and the dated version, `org.opencontainers.image.title` its name.
 | bbb-export-annotations | `bbb-export-annotations/` | none | environment (`REDIS_*`, `BBB_WEB_URL`, `BBB_EXPORT_ANNOTATIONS_*`), `/etc/bigbluebutton/bbb-export-annotations/production.json` |
 | bbb-shared-notes-server | `bbb-shared-notes-server/` | 8787 | environment (`SERVER_HOST`, `BBB_WEB_URL`, `REDIS_*`, `POSTGRES_*`), `/etc/bigbluebutton/bbb-shared-notes-server.yml` |
 | bbb-file-upload | `bbb-file-upload/` | 8094 | environment (`SERVER_HOST`), `/etc/bigbluebutton/bbb-file-upload.yml` |
-| bbb-record-and-playback | `record-and-playback/` | none | environment (`REDIS_*`, `PLAYBACK_HOST`, `BN_NOTES_ENDPOINT`, `SHARED_SECRET`), `/etc/bigbluebutton/recording/recording.yml`, `presentation.yml`, `/etc/bigbluebutton/bbb-web.properties` |
+| bbb-record-and-playback | `record-and-playback/` | none | environment (`REDIS_*`, `PLAYBACK_HOST`, `BN_NOTES_ENDPOINT`, `FILE_UPLOAD_ENDPOINT`, `SHARED_SECRET`), `/etc/bigbluebutton/recording/recording.yml`, `presentation.yml`, `/etc/bigbluebutton/bbb-web.properties` |
 | bbb-nginx | `docker/nginx/` | 8080, 8185 | `/etc/nginx/sites-available/`, `/usr/share/bigbluebutton/nginx/` |
 | bbb-webrtc-sfu | `docker/bbb-webrtc-sfu/` | 3008 | `/etc/bigbluebutton/bbb-webrtc-sfu/production.yml` |
 | bbb-webrtc-recorder | `docker/bbb-webrtc-recorder/` | none | `/etc/bigbluebutton/bbb-webrtc-recorder.yml` (replaces the default) |
@@ -161,7 +161,8 @@ counts as not set.
   `/etc/bigbluebutton/bbb-export-annotations/production.json`.
 - **bbb-record-and-playback**: `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, `PLAYBACK_HOST` (the
   public domain in the playback URLs), `BN_NOTES_ENDPOINT` (the notes export of
-  bbb-shared-notes-server) and `SHARED_SECRET`, which signs the callbacks and wins over
+  bbb-shared-notes-server), `FILE_UPLOAD_ENDPOINT` (the internal endpoint from which the archive
+  worker downloads referenced uploads) and `SHARED_SECRET`, which signs the callbacks and wins over
   `securitySalt` in `bbb-web.properties`. The resque queue uses `redis_workers_*` from the files
   when they are set. Also resque's `QUEUE` and `COUNT` (preset to every queue of the two systemd
   units; docker-compose.yml runs `rap:archive` in a worker of its own, as they do).
