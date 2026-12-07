@@ -619,7 +619,7 @@ public:
       # gridEnabled: whether the camera-less avatar grid is shown when presentation
       # is minimized. Can also be disabled per meeting with disabledFeatures=webcamGrid.
       gridEnabled: true
-      # tiles per grid page for DESKTOP endpoints
+      # tiles per grid page for DESKTOP endpoints, and the Layout view's maximum
       desktopGridSizes:
         moderator: 48
         viewer: 48
@@ -902,8 +902,8 @@ public:
     usersPerUserListPage: 50
     syncCameraDockSizeAndPosition: true
     # layoutViewEnabled: whether moderators and the presenter get the "Layout view"
-    # button to hide participants without camera. Can also be disabled per meeting
-    # with disabledFeatures=layoutView.
+    # button to set how many participants a page shows and to hide participants
+    # without camera. Can also be disabled per meeting with disabledFeatures=layoutView.
     layoutViewEnabled: true
   sidebarNavigation:
     # Controls which built-in sidebar navigation buttons are rendered, in

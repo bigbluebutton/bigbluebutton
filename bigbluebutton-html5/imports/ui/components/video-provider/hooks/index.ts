@@ -311,6 +311,23 @@ export const useMeetingTilesPerPage = () => {
   return data?.layout?.tilesPerPage ?? null;
 };
 
+// The Layout view slider goes up to the desktop grid size of this user's role. videoCap is how
+// many cameras a viewer's page plays while a pagination threshold applies, 0 when none does.
+export const useTilesPerPageRange = () => {
+  const myRole = useMyRole();
+  const {
+    desktopPageSizes,
+    desktopGridSizes,
+  } = window.meetingClientSettings.public.kurento.pagination;
+  const active = usePaginationThresholds()?.active;
+  const gridSize = myRole === videoService.getRoleModerator()
+    ? desktopGridSizes.moderator
+    : desktopGridSizes.viewer;
+  const videoCap = active ? ((active.desktopPageSizes || desktopPageSizes)?.viewer ?? 0) : 0;
+
+  return { max: Math.max(gridSize, 1), videoCap };
+};
+
 export const useMyRole = () => {
   const { data } = useCurrentUser((u) => ({ role: u.role }));
   return data?.role;
