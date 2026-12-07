@@ -1295,6 +1295,8 @@ public:
     searchBar:
       enabled: true
   whiteboard:
+    # Allow presenters and whiteboard writers to paste and drop uploaded images
+    insertImagesEnabled: false
     annotationsQueueProcessInterval: 60
     cursorInterval: 100
     allowInfiniteWhiteboard: false

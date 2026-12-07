@@ -16,6 +16,7 @@ import {
   setDefaultUiAssetUrls,
   setDefaultEditorAssetUrls,
   toolbarItem,
+  copyAs,
 } from '@bigbluebutton/tldraw';
 import {
   GeoShapeGeoStyle,
@@ -44,6 +45,22 @@ import NoopTool from './custom-tools/noop-tool/component';
 import DeleteSelectedItemsTool from './custom-tools/delete-selected-items/component';
 import selectInitialTool from './initial-tool';
 import SessionStorage from '/imports/ui/services/storage/session';
+import { notify } from '/imports/ui/services/notification';
+import {
+  FILE_TYPES,
+  FileUploadError,
+  uploadErrorMessage,
+  uploadImage,
+} from '/imports/ui/services/file-upload';
+import {
+  createImageShape,
+  ensureImageAsset,
+  ensureImageAssets,
+  IMAGE_MIME_TYPES,
+  isImageFile,
+  isValidImageShape,
+  withEmbeddedImageAssets,
+} from './image-utils';
 
 setupColorThemePaletteOverrides();
 
@@ -228,6 +245,7 @@ const Whiteboard = React.memo((props) => {
     darkTheme,
     layoutChanged,
     pointerDiameter = 5,
+    insertImagesEnabled = false,
   } = props;
 
   const allowInfiniteWhiteboardPanForViewers = window.meetingClientSettings?.public?.whiteboard?.allowInfiniteWhiteboardPanForViewers;
@@ -298,8 +316,10 @@ const Whiteboard = React.memo((props) => {
   const hasZoomSyncedRef = useRef(false);
   const lastForcedViewRef = useRef(null);
   const currentUserRef = useRef(currentUser);
+  const insertImagesEnabledRef = useRef(insertImagesEnabled);
 
   currentUserRef.current = currentUser;
+  insertImagesEnabledRef.current = insertImagesEnabled;
 
   const [pageZoomMap, setPageZoomMap] = useState(() => {
     try {
@@ -311,6 +331,46 @@ const Whiteboard = React.memo((props) => {
   });
 
   const customUiOverrides = React.useMemo(() => ({
+    actions: (editor, actions) => ({
+      ...actions,
+      'copy-as-svg': {
+        ...actions['copy-as-svg'],
+        onSelect: async (source) => {
+          const selectedShapes = editor.getSelectedShapes();
+          if (!selectedShapes.some(isValidImageShape)) {
+            return actions['copy-as-svg'].onSelect(source);
+          }
+          try {
+            await withEmbeddedImageAssets(
+              editor,
+              selectedShapes,
+              () => copyAs(editor, selectedShapes.map(({ id }) => id), 'svg'),
+            );
+          } catch (error) {
+            logger.warn({ logCode: 'whiteboard_copy_image_as_svg_error' }, error?.message || error);
+          }
+          return undefined;
+        },
+      },
+      'flip-horizontal': {
+        ...actions['flip-horizontal'],
+        onSelect: () => {
+          const ids = editor.getSelectedShapes()
+            .filter((shape) => shape.type !== 'image')
+            .map(({ id }) => id);
+          if (ids.length > 0) editor.flipShapes(ids, 'horizontal');
+        },
+      },
+      'flip-vertical': {
+        ...actions['flip-vertical'],
+        onSelect: () => {
+          const ids = editor.getSelectedShapes()
+            .filter((shape) => shape.type !== 'image')
+            .map(({ id }) => id);
+          if (ids.length > 0) editor.flipShapes(ids, 'vertical');
+        },
+      },
+    }),
     tools: (editor, tools) => {
       const updatedTools = {
         ...tools,
@@ -404,9 +464,9 @@ const Whiteboard = React.memo((props) => {
   const prevCurPageId = usePrevious(curPageId);
   const pageChanged = prevCurPageId !== curPageId;
 
-  let clipboardContent = null;
-  let isPasting = false;
-  let pasteTimeout = null;
+  const clipboardContentRef = useRef(null);
+  const isPastingRef = useRef(false);
+  const pasteTimeoutRef = useRef(null);
 
   const setIsMouseDown = (val) => {
     isMouseDownRef.current = val;
@@ -576,9 +636,14 @@ const Whiteboard = React.memo((props) => {
     }
     debouncedUpdateShapes(
       shapes, tlEditorRef, presentationIdRef, pageChanged, assets, bgShape,
-      currentUser?.userId,
+      currentUser?.userId, insertImagesEnabled,
     );
-  }, [shapes, currentUser?.userId]);
+    if (tlEditorRef.current) {
+      Object.values(shapes).forEach((shape) => {
+        if (shape?.type === 'image') ensureImageAsset(tlEditorRef.current, shape);
+      });
+    }
+  }, [shapes, currentUser?.userId, insertImagesEnabled]);
 
   React.useEffect(() => {
     if (removedShapes && removedShapes.length > 0) {
@@ -605,7 +670,7 @@ const Whiteboard = React.memo((props) => {
       selectedShapes.map((shape) => shape.id),
     );
     if (content) {
-      clipboardContent = content;
+      clipboardContentRef.current = content;
       const stringifiedClipboard = compressToBase64(
         JSON.stringify({
           type: 'application/tldraw',
@@ -697,19 +762,75 @@ const Whiteboard = React.memo((props) => {
       point: p,
       select: true,
     });
+    ensureImageAssets(editor, editor.getCurrentPageShapes());
+  };
+
+  const showImageUploadError = useCallback((error, fileName) => {
+    const uploadError = error instanceof FileUploadError
+      ? error : new FileUploadError('unsupported-type');
+    notify(uploadErrorMessage(intl, uploadError, fileName), 'warning', 'whiteboard');
+  }, [intl]);
+
+  const insertImageFiles = useCallback(async (editor, files, point) => {
+    await Promise.all(files.map(async (file) => {
+      try {
+        if (!isImageFile(file)) throw new FileUploadError('unsupported-type');
+        await createImageShape(
+          editor,
+          file,
+          (image) => uploadImage(image, 'whiteboard'),
+          point,
+        );
+      } catch (error) {
+        showImageUploadError(error, file.name);
+      }
+    }));
+  }, [showImageUploadError]);
+
+  const readClipboardImageFiles = async () => {
+    if (!navigator.clipboard?.read) return [];
+    const items = await navigator.clipboard.read();
+    const containsTldraw = await Promise.all(items.map(async (item) => {
+      if (!item.types.includes('text/html')) return false;
+      return (await (await item.getType('text/html')).text()).includes('<tldraw>');
+    }));
+    if (containsTldraw.some(Boolean)) return [];
+
+    const imageFiles = await Promise.all(items.map(async (item) => {
+      const imageType = item.types.find((type) => IMAGE_MIME_TYPES.has(type));
+      if (!imageType) return null;
+      const extension = FILE_TYPES.find(({ mime }) => mime === imageType)?.extensions[0];
+      if (!extension) return null;
+      const blob = await item.getType(imageType);
+      return new File([blob], `clipboard.${extension}`, { type: imageType });
+    }));
+    return imageFiles.filter(Boolean);
   };
 
   const handlePaste = useCallback(() => {
-    if (isPasting) {
+    if (isPastingRef.current) {
       return;
     }
-    isPasting = true;
+    isPastingRef.current = true;
 
-    clearTimeout(pasteTimeout);
-    pasteTimeout = setTimeout(() => {
-      if (clipboardContent) {
-        pasteTldrawContent(tlEditorRef.current, clipboardContent);
-        isPasting = false;
+    clearTimeout(pasteTimeoutRef.current);
+    pasteTimeoutRef.current = setTimeout(async () => {
+      if (insertImagesEnabledRef.current) {
+        try {
+          const imageFiles = await readClipboardImageFiles();
+          if (imageFiles.length > 0) {
+            await insertImageFiles(tlEditorRef.current, imageFiles);
+            isPastingRef.current = false;
+            return;
+          }
+        } catch {
+          // Preserve the 4.1 paste path when clipboard.read is unavailable or denied.
+        }
+      }
+
+      if (clipboardContentRef.current) {
+        pasteTldrawContent(tlEditorRef.current, clipboardContentRef.current);
+        isPastingRef.current = false;
       } else {
         navigator.clipboard.readText().then((text) => {
           const match = text.match(/<tldraw>(.*)<\/tldraw>/);
@@ -717,13 +838,13 @@ const Whiteboard = React.memo((props) => {
             const content = JSON.parse(decompressFromBase64(match[1]));
             pasteTldrawContent(tlEditorRef.current, content);
           }
-          isPasting = false;
+          isPastingRef.current = false;
         }).catch(() => {
-          isPasting = false;
+          isPastingRef.current = false;
         });
       }
     }, 100);
-  }, [tlEditorRef]);
+  }, [insertImageFiles, tlEditorRef]);
 
   const handleKeyDown = useCallback((event) => {
     if (focusStyleGridButton(event)) return;
@@ -835,10 +956,16 @@ const Whiteboard = React.memo((props) => {
           tlEditorRef.current?.setCurrentTool('highlight');
         },
         h: () => {
-          tlEditorRef.current?.flipShapes(tlEditorRef.current?.getSelectedShapes(), 'horizontal');
+          tlEditorRef.current?.flipShapes(
+            tlEditorRef.current?.getSelectedShapes().filter((shape) => shape.type !== 'image'),
+            'horizontal',
+          );
         },
         v: () => {
-          tlEditorRef.current?.flipShapes(tlEditorRef.current?.getSelectedShapes(), 'vertical');
+          tlEditorRef.current?.flipShapes(
+            tlEditorRef.current?.getSelectedShapes().filter((shape) => shape.type !== 'image'),
+            'vertical',
+          );
         },
         '}': () => {
           tlEditorRef.current?.bringToFront(tlEditorRef.current?.getSelectedShapes());
@@ -924,7 +1051,7 @@ const Whiteboard = React.memo((props) => {
           handleCopy();
         },
         v: () => {
-          if (!isPasting) {
+          if (!isPastingRef.current) {
             handlePaste();
           }
         },
@@ -1385,6 +1512,18 @@ const Whiteboard = React.memo((props) => {
     setTldrawAPI(editor);
     setEditor(editor);
 
+    const imageShapeUtil = editor.getShapeUtil('image');
+    imageShapeUtil.canCrop = () => false;
+
+    editor.registerExternalContentHandler('files', async ({ point, files }) => {
+      if (
+        insertImagesEnabledRef.current
+        && (isPresenterRef.current || hasWBAccessRef.current)
+      ) {
+        await insertImageFiles(editor, files, point);
+      }
+    });
+
     let initialColorStyle = colorStyle;
     let initialDashStyle = dashStyle;
     let initialFillStyle = fillStyle;
@@ -1469,14 +1608,26 @@ const Whiteboard = React.memo((props) => {
     editor.store.listen(
       (entry) => {
         const { changes } = entry;
-        const { added, updated, removed } = changes;
+        const added = Object.fromEntries(
+          Object.entries(changes.added).filter(([, record]) => record.typeName === 'shape'),
+        );
+        const updated = Object.fromEntries(
+          Object.entries(changes.updated).filter(([, pair]) => pair[1].typeName === 'shape'),
+        );
+        const removed = Object.fromEntries(
+          Object.entries(changes.removed).filter(([, record]) => record.typeName === 'shape'),
+        );
 
         const addedCount = Object.keys(added).length;
         const localShapes = editor.getCurrentPageShapes();
         const filteredShapes = localShapes?.filter((item) => item?.index !== 'a0') || [];
         const shapeNumberExceeded = filteredShapes
           .length + addedCount - 1 > maxNumberOfAnnotations;
-        const invalidShapeType = Object.keys(added).find((id) => !isValidShapeType(added[id]));
+        const invalidShapeType = Object.keys(added).find((id) => {
+          const shape = added[id];
+          return !isValidShapeType(shape, insertImagesEnabledRef.current)
+            || (shape.type === 'image' && !isValidImageShape(shape));
+        });
 
         if (addedCount > 0 && (shapeNumberExceeded || invalidShapeType)) {
           // notify and undo last command without persisting
@@ -1702,7 +1853,8 @@ const Whiteboard = React.memo((props) => {
           .filter((shape) => {
             const shapePresId = shape.meta?.presentationId;
             return (!shapePresId || shapePresId === currentPresId)
-              && isValidShapeType(shape);
+              && isValidShapeType(shape, insertImagesEnabledRef.current)
+              && (shape.type !== 'image' || isValidImageShape(shape));
           })
           .map((shape) => sanitizeShape(shape))
         : [];
@@ -1719,6 +1871,7 @@ const Whiteboard = React.memo((props) => {
           editor.history.clear();
         });
       });
+      ensureImageAssets(editor, remoteShapesArray);
 
       // eslint-disable-next-line no-param-reassign
       editor.store.onBeforeChange = (prev, next, source) => {
@@ -2812,4 +2965,5 @@ Whiteboard.propTypes = {
   locale: PropTypes.string.isRequired,
   isInfiniteWhiteboard: PropTypes.bool,
   whiteboardWriters: PropTypes.arrayOf(PropTypes.shape).isRequired,
+  insertImagesEnabled: PropTypes.bool,
 };
