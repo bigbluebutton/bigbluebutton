@@ -241,6 +241,13 @@ unless FileTest.directory?(target_dir)
     # Copy shared notes from raw files
     FileUtils.cp_r("#{raw_archive_dir}/notes", target_dir) unless Dir["#{raw_archive_dir}/notes/*"].empty?
 
+    file_uploads_dir = BigBlueButton::FILE_UPLOADS_DIR_NAME
+    unless Dir["#{raw_archive_dir}/#{file_uploads_dir}/*"].empty?
+      FileUtils.cp_r("#{raw_archive_dir}/#{file_uploads_dir}", target_dir)
+      count = Dir.children("#{target_dir}/#{file_uploads_dir}").length
+      BigBlueButton.logger.info("Copied #{count} file uploads into the presentation recording")
+    end
+
     File.write("#{recording_dir}/status/processed/#{meeting_id}-presentation.done", "Processed #{meeting_id}")
 
     # Update state in metadata.xml

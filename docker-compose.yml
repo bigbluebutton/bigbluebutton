@@ -19,6 +19,7 @@ x-recording: &recording
   environment: &recording-env
     REDIS_HOST: redis
     BN_NOTES_ENDPOINT: http://shared-notes-server:8787/loopback/api/documents
+    FILE_UPLOAD_ENDPOINT: http://file-upload:8094/files
     PLAYBACK_HOST: ${BBB_DOMAIN}
     # signs the recording-ready and analytics callbacks
     SHARED_SECRET: ${BBB_SHARED_SECRET}
