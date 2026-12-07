@@ -70,6 +70,16 @@ export function loadConfig(paths: ConfigPaths = installedPaths(), env: NodeJS.Pr
   }
   if (env.POSTGRES_HOST) config.postgres.host = env.POSTGRES_HOST;
   if (env.POSTGRES_PASSWORD) config.postgres.password = env.POSTGRES_PASSWORD;
+  if (env.FILE_UPLOAD_ENDPOINT) config.fileUpload.endpoint = env.FILE_UPLOAD_ENDPOINT;
+  if (env.BBB_SHARED_NOTES_CONVERSION_TIMEOUT) {
+    if (/^[1-9]\d*$/.test(env.BBB_SHARED_NOTES_CONVERSION_TIMEOUT)) {
+      config.commandExecution.timeout = Number(env.BBB_SHARED_NOTES_CONVERSION_TIMEOUT);
+    } else {
+      console.warn(
+        `BBB_SHARED_NOTES_CONVERSION_TIMEOUT=${env.BBB_SHARED_NOTES_CONVERSION_TIMEOUT} is not a positive integer, using ${config.commandExecution.timeout}`
+      );
+    }
+  }
 
   return config;
 }

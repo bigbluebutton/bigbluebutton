@@ -1,5 +1,10 @@
 import hocuspocus from "../../hocuspocus";
 import { createServerEditor } from "../../blocknote/editor";
+import config from '../../config';
+import { Logger } from '../../common/logger';
+import { embedImagesInBlocks } from './embedSharedNotesImages';
+
+const logger = new Logger('exportDocumentToMarkdown');
 
 export async function exportDocumentToMarkdown(documentName: string): Promise<string> {
   const connection = await hocuspocus.openDirectConnection(documentName);
@@ -24,9 +29,18 @@ export async function exportDocumentToMarkdown(documentName: string): Promise<st
 
     // Convert Yjs XML Fragment to BlockNote blocks
     const blocks = editor.yXmlFragmentToBlocks(fragment);
+    const embedded = await embedImagesInBlocks(blocks as any, documentName, {
+      endpoint: config.fileUpload.endpoint,
+      logger,
+    });
+    logger.info('Prepared shared notes images for Markdown export', {
+      documentName,
+      embeddedOccurrences: embedded.stats.embeddedOccurrences,
+      embeddedBytes: embedded.stats.embeddedBytes,
+    });
 
     // Convert blocks to Markdown (using type assertion to handle schema differences)
-    return await editor.blocksToMarkdownLossy(blocks as any);
+    return await editor.blocksToMarkdownLossy(embedded.blocks as any);
   } finally {
     await connection.disconnect();
   }

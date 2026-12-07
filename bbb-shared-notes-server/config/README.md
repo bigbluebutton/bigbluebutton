@@ -20,6 +20,8 @@ winning over the one before:
    | `REDIS_PASSWORD` | `redis.password` |
    | `POSTGRES_HOST` | `postgres.host` |
    | `POSTGRES_PASSWORD` | `postgres.password` |
+   | `FILE_UPLOAD_ENDPOINT` | `fileUpload.endpoint` |
+   | `BBB_SHARED_NOTES_CONVERSION_TIMEOUT` | `commandExecution.timeout` (positive integer, in seconds) |
 
 The systemd unit also reads `/etc/bigbluebutton/bbb-shared-notes-server.env` for these variables.
 

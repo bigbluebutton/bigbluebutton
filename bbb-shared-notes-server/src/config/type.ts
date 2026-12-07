@@ -48,6 +48,10 @@ export interface CommandExecution {
   timeout: number;
 }
 
+export interface FileUploadConfig {
+  endpoint: string;
+}
+
 export interface RateLimit {
   windowInSeconds: number;
   maxRequestsPerWindow: number;
@@ -59,6 +63,7 @@ export interface AppSettings {
   rateLimit: RateLimit;
   bbbWeb: BbbWebConfig;
   commandExecution: CommandExecution;
+  fileUpload: FileUploadConfig;
   log: LogConfig;
   redis: RedisConfig;
   postgres: PostgresConfig;

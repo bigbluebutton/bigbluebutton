@@ -46,7 +46,7 @@ commit and the dated version, `org.opencontainers.image.title` its name.
 | bbb-graphql-middleware | `bbb-graphql-middleware/` | 8378 | environment (`SERVER_HOST`, `REDIS_*`, `*_URL`), `/etc/bigbluebutton/bbb-graphql-middleware.yml` |
 | bbb-graphql-server | `bbb-graphql-server/` | 8085 | environment (`HASURA_GRAPHQL_*`) |
 | bbb-export-annotations | `bbb-export-annotations/` | none | environment (`REDIS_*`, `BBB_WEB_URL`, `BBB_EXPORT_ANNOTATIONS_*`), `/etc/bigbluebutton/bbb-export-annotations/production.json` |
-| bbb-shared-notes-server | `bbb-shared-notes-server/` | 8787 | environment (`SERVER_HOST`, `BBB_WEB_URL`, `REDIS_*`, `POSTGRES_*`), `/etc/bigbluebutton/bbb-shared-notes-server.yml` |
+| bbb-shared-notes-server | `bbb-shared-notes-server/` | 8787 | environment (`SERVER_HOST`, `BBB_WEB_URL`, `REDIS_*`, `POSTGRES_*`, `FILE_UPLOAD_ENDPOINT`, `BBB_SHARED_NOTES_CONVERSION_TIMEOUT`), `/etc/bigbluebutton/bbb-shared-notes-server.yml` |
 | bbb-file-upload | `bbb-file-upload/` | 8094 | environment (`SERVER_HOST`), `/etc/bigbluebutton/bbb-file-upload.yml` |
 | bbb-record-and-playback | `record-and-playback/` | none | environment (`REDIS_*`, `PLAYBACK_HOST`, `BN_NOTES_ENDPOINT`, `FILE_UPLOAD_ENDPOINT`, `SHARED_SECRET`), `/etc/bigbluebutton/recording/recording.yml`, `presentation.yml`, `/etc/bigbluebutton/bbb-web.properties` |
 | bbb-nginx | `docker/nginx/` | 8080, 8185 | `/etc/nginx/sites-available/`, `/usr/share/bigbluebutton/nginx/` |
@@ -88,7 +88,11 @@ Port 8094 of `bbb-file-upload` is an internal service port. Requests sent direct
 - Shared-notes' PDF export sends the HTML to `/run/bbb-shared-notes-conversion.sock`
   (`commandExecution.conversionSocket`), which systemd units serve in a package install. The image
   has a listener for it, `node bbb-shared-notes-conversion.js`; a deployment runs it as a second
-  container of the image, with the socket's directory shared between both.
+  container of the image, with the socket's directory shared between both. The notes server reads
+  uploaded images through `FILE_UPLOAD_ENDPOINT`, which defaults to
+  `http://file-upload:8094/files` in this Compose setup. `BBB_SHARED_NOTES_CONVERSION_TIMEOUT` sets
+  the conversion limit in seconds for both containers; raise it together with `mem_limit` and
+  `memswap_limit` on `shared-notes-conversion`.
 - bbb-graphql-middleware opens 8378 only once its Redis subscription is confirmed and exits when
   it loses it, so a deployment restarts it (restart policy).
 - record-and-playback runs the resque workers by default. The same image runs

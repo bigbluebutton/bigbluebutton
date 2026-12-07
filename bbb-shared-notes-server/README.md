@@ -4,7 +4,7 @@ Copy nginx file:
 `sudo cp hocuspocus.nginx /usr/share/bigbluebutton/nginx/`
 
 Run the server:
-```
+```bash
 npm install
 ./run-dev.sh
 ```
@@ -15,3 +15,9 @@ Restart nginx:
 ### General features
 
 To upload an initial content use the `/create` parameter `sharedNotesInitialContentJsonUrl` and send an URL that points to the initial content
+
+Shared-notes HTML, PDF, text, and Markdown exports embed images that belong to the meeting.
+The server reads them through `fileUpload.endpoint`; `FILE_UPLOAD_ENDPOINT` overrides that setting.
+PDF conversion uses `commandExecution.timeout`, which
+`BBB_SHARED_NOTES_CONVERSION_TIMEOUT` overrides with a positive number of seconds. Raise this
+timeout together with the isolated converter's memory and runtime limits.
