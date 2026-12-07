@@ -1,6 +1,7 @@
 import { elements as e } from '../core/elements';
 import { test } from '../core/setup/fixtures';
 import { InsertPages } from './insertPages';
+import { buildEmptyPdf, buildTruncatedPdf } from './util';
 
 test.describe.parallel('Insert pages', { tag: '@ci' }, () => {
   // Ac-B 1
@@ -45,14 +46,14 @@ test.describe.parallel('Insert pages', { tag: '@ci' }, () => {
   test('Empty file, then a blank page', async ({ browser, context, page }, testInfo) => {
     const insertPages = new InsertPages(browser, context);
     await insertPages.initModPage(page, { testInfo });
-    await insertPages.refusedFileThenBlankPage(e.insertEmptyFileName, e.insertPagesFailedLabel);
+    await insertPages.refusedFileThenBlankPage(buildEmptyPdf(), e.insertPagesFailedLabel);
   });
 
   // Ac-B 5
   test('Truncated PDF, then a blank page', async ({ browser, context, page }, testInfo) => {
     const insertPages = new InsertPages(browser, context);
     await insertPages.initModPage(page, { testInfo });
-    await insertPages.refusedFileThenBlankPage(e.insertTruncatedFileName, e.insertPagesFailedLabel);
+    await insertPages.refusedFileThenBlankPage(buildTruncatedPdf(), e.insertPagesFailedLabel);
   });
 
   // Ac-B 6
@@ -102,6 +103,12 @@ test.describe.parallel('Insert pages', { tag: '@ci' }, () => {
     await insertPages.blankPageSizeFollowsReference(e.insertSquareFileName);
   });
 
+  test('No insert pages button on an image presentation', async ({ browser, context, page }, testInfo) => {
+    const insertPages = new InsertPages(browser, context);
+    await insertPages.initModPage(page, { testInfo });
+    await insertPages.buttonAbsentOnImagePresentation();
+  });
+
   // Ac-B 21
   test.describe('Client service', () => {
     test('Token request without answer', async ({ browser, context, page }, testInfo) => {
@@ -110,13 +117,6 @@ test.describe.parallel('Insert pages', { tag: '@ci' }, () => {
       insertPages.watchPageErrors(page);
       await insertPages.initModPage(page, { testInfo });
       await insertPages.tokenRequestWithoutAnswer();
-    });
-
-    test('Token request refused for an image presentation', async ({ browser, context, page }, testInfo) => {
-      const insertPages = new InsertPages(browser, context);
-      insertPages.watchPageErrors(page);
-      await insertPages.initModPage(page, { testInfo });
-      await insertPages.tokenRefusedForImageTarget();
     });
 
     test('Blank page mutation with an error', async ({ browser, context, page }, testInfo) => {
@@ -135,6 +135,18 @@ test.describe.parallel('Insert pages', { tag: '@ci' }, () => {
       await insertPages.blankPageMutationFails('drop');
     });
 
+    test('Blank page refused by the server, named in the language of the user', async ({
+      browser,
+      context,
+      page,
+    }, testInfo) => {
+      const insertPages = new InsertPages(browser, context);
+      await insertPages.routeGraphqlSocket(page);
+      insertPages.watchPageErrors(page);
+      await insertPages.initModPage(page, { testInfo });
+      await insertPages.blankPageRefusedByServer();
+    });
+
     test('Blank page mutation answered late', async ({ browser, context, page }, testInfo) => {
       const insertPages = new InsertPages(browser, context);
       await insertPages.routeGraphqlSocket(page);
@@ -151,12 +163,11 @@ test.describe.parallel('Insert pages', { tag: '@ci' }, () => {
       await insertPages.fileTooLarge();
     });
 
-    // waits for the 30 s request deadline of the server
     test('Upload POST that fails', async ({ browser, context, page }, testInfo) => {
       const insertPages = new InsertPages(browser, context);
       insertPages.watchPageErrors(page);
       await insertPages.initModPage(page, { testInfo });
-      await insertPages.uploadPostFails();
+      await insertPages.uploadPostFails(false);
     });
 
     test('Upload POST answered 504 while the server takes the file', async ({ browser, context, page }, testInfo) => {
@@ -203,6 +214,17 @@ test.describe.parallel('Insert pages', { tag: '@ci' }, () => {
       await insertPages.initUserPage(context, { testInfo });
       await insertPages.insertButtonInBreakoutRoom(false, overrides);
     });
+  });
+});
+
+// At the top level so the @ci 'Insert pages' describe does not tag these: the first waits for the 30 s request
+// deadline of the server, the second for the screen reader alerts queued before it, 15 s each
+test.describe.parallel('Insert pages, server and alert timeouts', { tag: '@nightly' }, () => {
+  test('Upload POST that fails, then the timeout of the server', async ({ browser, context, page }, testInfo) => {
+    const insertPages = new InsertPages(browser, context);
+    insertPages.watchPageErrors(page);
+    await insertPages.initModPage(page, { testInfo });
+    await insertPages.uploadPostFails(true);
   });
 
   // Ac-B 44
