@@ -117,7 +117,9 @@ const PushLayoutEngine = (props) => {
     const { selectedLayout: currentLayout } = Settings.layout;
     const hasLayoutEngineLoadedOnce = Session.getItem('hasLayoutEngineLoadedOnce');
 
-    const defaultLayout = LAYOUT_TYPE[getTextFromUserSettings('bbb_default_layout')];
+    const defaultLayoutName = getTextFromUserSettings('bbb_default_layout');
+    const defaultLayout = Object.hasOwn(LAYOUT_TYPE, defaultLayoutName)
+      ? LAYOUT_TYPE[defaultLayoutName] : null;
     const enforcedLayout = LAYOUT_TYPE[enforceLayoutResult] || null;
     const contextLayout = enforcedLayout || defaultLayout
       || meetingLayout || currentLayout;

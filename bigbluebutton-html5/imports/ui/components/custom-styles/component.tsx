@@ -10,7 +10,9 @@ const CustomStyles: React.FC<CustomStylesProps> = (props) => {
 
   const [userSettings] = useUserSettings();
 
-  const customStyleUrl = userSettings.bbb_custom_style_url
+  const userStyleUrl = userSettings.bbb_custom_style_url;
+  // a value that is not text must not hide the server one
+  const customStyleUrl = (typeof userStyleUrl === 'string' && userStyleUrl)
     || window.meetingClientSettings.public.app.customStyleUrl;
   const customStyle = userSettings.bbb_custom_style;
 
