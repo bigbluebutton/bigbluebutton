@@ -28,6 +28,10 @@ The screen is off by default. Turn it on for every user with `public.app.preFlig
 
 ![The pre-flight screen: device setup on the left, the Join session button on the right](/img/41/41-pre-flight-screen.png)
 
+A guest who has to wait for a moderator's approval sees the *Guest waiting room* in the right column instead of the *Join session* button. It shows their place in the queue, the waiting message, and the moderator's message when one is set. The device setup on the left stays open while they wait. When a moderator accepts them, the right column changes to the session name and the *Join session* button. Approval does not move the guest into the session: they join when they press the button, with the devices they set up.
+
+![A guest in the pre-flight screen: the Guest waiting room in place of the Join session button](/img/41/41-pre-flight-guest-waiting.png)
+
 #### Device test in the Audio settings tab
 
 The **Audio** tab of the Settings modal gets a device test next to the audio processing modes, with a switch between the two: a microphone and a speaker selector, a "hear myself" button and an input level meter. The picks wait for *Save*, like the rest of the modal. In a call, the new device takes over right away, as in the in-call device selector; outside of a call it is kept for the next audio join. With `public.app.enableDynamicAudioDeviceSelection: false`, a call keeps its devices and the pick waits for the next join. With `public.app.showAudioFilters: false`, the tab keeps only the device test.
