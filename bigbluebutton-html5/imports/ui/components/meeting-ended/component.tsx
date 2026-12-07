@@ -5,7 +5,6 @@ import React, {
   useMemo,
   useState,
 } from 'react';
-import { BBButton } from '@bigbluebutton/bbb-ui-components-react';
 import { defineMessages, useIntl } from 'react-intl';
 import { isEmpty } from 'radash';
 import { ApolloLink, useQuery } from '@apollo/client';
@@ -250,6 +249,13 @@ const MeetingEnded: React.FC<MeetingEndedProps> = ({
     }
   };
 
+  // The automatic redirect only runs when it leads somewhere: to the logout URL, or closing a breakout tab
+  const { timeoutBeforeRedirectOnMeetingEnd } = window.meetingClientSettings.public.app;
+  const countdown = useRedirectCountdown(
+    !skipMeetingEnded && (allowRedirect || isBreakout) ? timeoutBeforeRedirectOnMeetingEnd : null,
+    () => confirmRedirect(isBreakout, allowRedirect),
+  );
+
   const logoutButton = useMemo(() => {
     const { locale } = intl;
 
@@ -286,27 +292,39 @@ const MeetingEnded: React.FC<MeetingEndedProps> = ({
           <Styled.Text>
             {intl.formatMessage(isBreakout ? intlMessage.messageEndedBreakout : intlMessage.messageEnded)}
           </Styled.Text>
-          {
-            // in a breakout the button closes the tab, so it is offered even without a logout URL
-            isBreakout || isURL(logoutUrl, {
-              // This option is merged with isFQDN
-              // so it's not a valid ts error /validator/lib/isURL.js line 153
-              // @ts-ignore
-              allow_numeric_tld: true,
-            }) ? (
+          <Styled.Actions>
+            {countdown.active ? (
               <Styled.MeetingEndedButton
-                id={REDIRECT_BUTTON_ID}
-                color="primary"
-                onClick={() => confirmRedirect(isBreakout, allowRedirect)}
-                /* @eslint-disable-next-line */
-                aria-details={intl.formatMessage(intlMessage.confirmDesc)}
-                data-test="redirectButton"
+                id={STAY_BUTTON_ID}
+                color="default"
+                onClick={countdown.stop}
+                aria-describedby={COUNTDOWN_ID}
+                data-test="stayOnMeetingEndedPage"
               >
-                {intl.formatMessage(intlMessage.buttonOkay)}
+                {intl.formatMessage(intlMessage.stayOnPage)}
               </Styled.MeetingEndedButton>
-              ) : null
-          }
-
+            ) : null}
+            {
+              // in a breakout the button closes the tab, so it is offered even without a logout URL
+              isBreakout || isURL(logoutUrl, {
+                // This option is merged with isFQDN
+                // so it's not a valid ts error /validator/lib/isURL.js line 153
+                // @ts-ignore
+                allow_numeric_tld: true,
+              }) ? (
+                <Styled.MeetingEndedButton
+                  id={REDIRECT_BUTTON_ID}
+                  color="primary"
+                  onClick={() => confirmRedirect(isBreakout, allowRedirect)}
+                  /* @eslint-disable-next-line */
+                  aria-details={intl.formatMessage(intlMessage.confirmDesc)}
+                  data-test="redirectButton"
+                >
+                  {intl.formatMessage(intlMessage.buttonOkay)}
+                </Styled.MeetingEndedButton>
+                ) : null
+            }
+          </Styled.Actions>
         </Styled.Wrapper>
       )
     );
@@ -319,6 +337,8 @@ const MeetingEnded: React.FC<MeetingEndedProps> = ({
     logoutUrl,
     isBreakout,
     allowRedirect,
+    countdown.active,
+    countdown.stop,
   ]);
 
   useEffect(() => {
@@ -357,12 +377,6 @@ const MeetingEnded: React.FC<MeetingEndedProps> = ({
     }
   }, []);
 
-  // The automatic redirect only runs when it leads somewhere: to the logout URL, or closing a breakout tab
-  const { timeoutBeforeRedirectOnMeetingEnd } = window.meetingClientSettings.public.app;
-  const countdown = useRedirectCountdown(
-    !skipMeetingEnded && (allowRedirect || isBreakout) ? timeoutBeforeRedirectOnMeetingEnd : null,
-    () => confirmRedirect(isBreakout, allowRedirect),
-  );
   const [announcement, setAnnouncement] = useState('');
 
   const countdownMessage = (secondsLeft: number) => {
@@ -408,21 +422,9 @@ const MeetingEnded: React.FC<MeetingEndedProps> = ({
             {generateEndMessage(endMessageCode, endedBy)}
           </Styled.Title>
           {countdown.active ? (
-            <Styled.Countdown>
-              <Styled.Text id={COUNTDOWN_ID} data-test="meetingEndedCountdown">
-                {countdownMessage(countdown.secondsLeft)}
-              </Styled.Text>
-              <BBButton
-                id={STAY_BUTTON_ID}
-                dataTest="stayOnMeetingEndedPage"
-                label={intl.formatMessage(intlMessage.stayOnPage)}
-                ariaDescribedBy={COUNTDOWN_ID}
-                variant="secondary"
-                className="bbb-action-button bbb-action-button--secondary"
-                labelOverflow="wrap"
-                onClick={countdown.stop}
-              />
-            </Styled.Countdown>
+            <Styled.Text id={COUNTDOWN_ID} data-test="meetingEndedCountdown">
+              {countdownMessage(countdown.secondsLeft)}
+            </Styled.Text>
           ) : null}
           <VisuallyHiddenStyles.VisuallyHidden role="status" data-test="meetingEndedAnnouncement">
             {announcement}

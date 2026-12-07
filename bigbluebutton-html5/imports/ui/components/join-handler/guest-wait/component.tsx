@@ -6,12 +6,12 @@ import React, {
   useState,
 } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
-import { BBButton } from '@bigbluebutton/bbb-ui-components-react';
 import { LoadingContext } from '../../common/loading-screen/loading-screen-HOC/component';
 import { JoinErrorCodeTable } from '/imports/ui/components/meeting-ended/service';
 import VisuallyHiddenStyles from '/imports/ui/components/common/visually-hidden/styles';
 import useRedirectCountdown from '/imports/ui/core/hooks/useRedirectCountdown';
 import Styled from './styles';
+import MeetingEndedStyled from '/imports/ui/components/meeting-ended/styles';
 import Auth from '/imports/ui/services/auth';
 
 const REDIRECT_TIMEOUT = 15000;
@@ -277,31 +277,29 @@ const GuestWait: React.FC<GuestWaitProps> = (props) => {
         {isDenied && (
           <Styled.DeniedActions>
             {countdown.active && (
-              <>
-                <Styled.Countdown id={COUNTDOWN_ID} data-test="guestDeniedCountdown">
-                  {countdownMessage(countdown.secondsLeft)}
-                </Styled.Countdown>
-                <BBButton
-                  id={STAY_BUTTON_ID}
-                  dataTest="guestDeniedStay"
-                  label={intl.formatMessage(intlMessages.stayOnPage)}
-                  ariaDescribedBy={COUNTDOWN_ID}
-                  variant="secondary"
-                  className="bbb-action-button bbb-action-button--secondary"
-                  labelOverflow="wrap"
-                  onClick={countdown.stop}
-                />
-              </>
+              <Styled.Countdown id={COUNTDOWN_ID} data-test="guestDeniedCountdown">
+                {countdownMessage(countdown.secondsLeft)}
+              </Styled.Countdown>
             )}
-            <BBButton
-              id={LEAVE_BUTTON_ID}
-              dataTest="guestDeniedLeave"
-              label={intl.formatMessage(intlMessages.leave)}
-              variant="primary"
-              className="bbb-action-button bbb-action-button--primary"
-              labelOverflow="wrap"
-              onClick={leave}
-            />
+            <MeetingEndedStyled.Actions>
+              {countdown.active && (
+                <MeetingEndedStyled.MeetingEndedButton
+                  id={STAY_BUTTON_ID}
+                  data-test="guestDeniedStay"
+                  aria-describedby={COUNTDOWN_ID}
+                  onClick={countdown.stop}
+                >
+                  {intl.formatMessage(intlMessages.stayOnPage)}
+                </MeetingEndedStyled.MeetingEndedButton>
+              )}
+              <MeetingEndedStyled.MeetingEndedButton
+                id={LEAVE_BUTTON_ID}
+                data-test="guestDeniedLeave"
+                onClick={leave}
+              >
+                {intl.formatMessage(intlMessages.leave)}
+              </MeetingEndedStyled.MeetingEndedButton>
+            </MeetingEndedStyled.Actions>
           </Styled.DeniedActions>
         )}
         <VisuallyHiddenStyles.VisuallyHidden role="status" data-test="guestDeniedAnnouncement">
