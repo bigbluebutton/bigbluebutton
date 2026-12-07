@@ -310,10 +310,13 @@ export const ExpandIcon = styled.div<{ $expanded: boolean }>`
   }
 `;
 
+// Hidden once collapsed, so the options leave the Tab order and the accessibility tree.
+// The visibility change waits for the collapse animation and is immediate on expand.
 export const MoreOptionsContent = styled.div<{ $expanded: boolean }>`
   overflow: hidden;
   max-height: ${({ $expanded }) => ($expanded ? '300px' : '0')};
-  transition: max-height 0.3s ease;
+  visibility: ${({ $expanded }) => ($expanded ? 'visible' : 'hidden')};
+  transition: max-height 0.3s ease, visibility 0s linear ${({ $expanded }) => ($expanded ? '0s' : '0.3s')};
   padding: ${({ $expanded }) => ($expanded ? '0.25rem 1rem 0.5rem' : '0 1rem')};
   flex-shrink: 0;
 `;

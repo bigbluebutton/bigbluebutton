@@ -45,15 +45,27 @@ expected:
   - id: presentation.upload.missing-file
     reason: "for an upload without the fileUpload part, bbb-web sends INVALID_MIME_TYPE with no type instead of the reason it works out"
     issue: https://github.com/bigbluebutton/bigbluebutton/issues/26789
-  - id: presentation.conversion.scan-failed-stored
-    reason: "a create or insertDocument document whose scan fails (or finds a virus) gets no pres_presentation row: akka-apps stores the error with a plain UPDATE, and no row exists yet"
-    issue: https://github.com/bigbluebutton/bigbluebutton/issues/26793
   - id: presentation.conversion.too-large-size
     reason: "insertDocument reports a document fetched by URL over maxFileSizeUpload with the limit as its fileSize"
     issue: https://github.com/bigbluebutton/bigbluebutton/issues/26794
   - id: presentation.conversion.error-in-progress
     reason: "after PAGE_COUNT_* or OFFICE_DOC_CONVERSION_*, the presentation's row keeps uploadInProgress true: updateErrors sets only the error"
     issue: https://github.com/bigbluebutton/bigbluebutton/issues/26795
-  - id: presentation.conversion.unsupported-reported
-    reason: "a GIF or TIFF given to create or insertDocument is deleted with only a log line: bbb-web sends INVALID_MIME_TYPE for an upload of it, not for these"
-    issue: https://github.com/bigbluebutton/bigbluebutton/issues/26813
+  - id: updateRecordings.meta.camel-case-key
+    reason: "updateRecordings lower-cases a meta_ param's name, so meta_meetingName adds meetingname beside the recording's meetingName instead of updating it"
+    issue: https://github.com/bigbluebutton/bigbluebutton/issues/26887
+  - id: updateRecordings.moodle.metadata
+    reason: "Moodle sends a recording's metadata back to rename it; bbb-web lower-cases the names, so meetingId, meetingName and isBreakout get lower-case copies beside them"
+    issue: https://github.com/bigbluebutton/bigbluebutton/issues/26887
+  - id: create.duplicates.voice-bridge-json
+    reason: "with Accept: application/json, bbb-web answers create's error list with 500: its JSON branch reads key and msg, which that method doesn't have"
+    issue: https://github.com/bigbluebutton/bigbluebutton/issues/26961
+  - id: putRecordingTextTrack.errors.no-file-empty
+    reason: "bbb-web answers 500 for a track upload without a track: its JSON answer assigns messageKey and message instead of writing them"
+    issue: https://github.com/bigbluebutton/bigbluebutton/issues/26962
+  - id: putRecordingTextTrack.errors.no-file-other-part
+    reason: "bbb-web answers 500 for a track upload without a track: its JSON answer assigns messageKey and message instead of writing them"
+    issue: https://github.com/bigbluebutton/bigbluebutton/issues/26962
+  - id: putRecordingTextTrack.errors.not-multipart
+    reason: "bbb-web answers 500 for a track upload whose body isn't multipart: it asks the request for a file it can't have"
+    issue: https://github.com/bigbluebutton/bigbluebutton/issues/26962

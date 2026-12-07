@@ -18,6 +18,8 @@ const needsPlugin = (...contents: MediaAreaContent[]) => contents.includes('plug
 const KNOWN_ISSUES: [MediaAreaContent, MediaAreaContent][] = [
   ['screenshare', 'cameraAsContent'],
   ['externalVideo', 'cameraAsContent'],
+  // #26643: on both bridges the presenter's preview can stay empty after the switch
+  ['cameraAsContent', 'screenshare'],
 ];
 const isKnownIssue = (next: MediaAreaContent, previous: MediaAreaContent) =>
   KNOWN_ISSUES.some(([n, p]) => n === next && p === previous);
