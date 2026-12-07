@@ -41,9 +41,9 @@ class ConnectionController {
     String uri = request.getHeader('x-original-uri')
     String path = uri?.split('\\?', 2)?.first()
     def match = path =~ FILE_UPLOAD_PATH
-    if (!match.matches()) { response.setStatus(403); return }
+    if (!match.matches()) { finishFileUploadAuthorization(403); return }
     UserSession verified = verifySignedFileUrl(uri, match[0][1], path)
-    response.setStatus(verified ? 200 : 401)
+    finishFileUploadAuthorization(verified ? 200 : 401)
   }
 
   def checkFileUploadPostAuthorization = {
@@ -51,17 +51,24 @@ class ConnectionController {
     String path = uri?.split('\\?', 2)?.first()
     String uploadToken = ParamsUtil.extractQueryParam(uri, 'uploadToken')
     FileUploadToken token = meetingService.getFileUploadToken(uploadToken)
-    if (!token) { response.setStatus(403); return }
+    if (!token) { finishFileUploadAuthorization(403); return }
     UserSession verified = verifySignedFileUrl(uri, token.meetingId, path + '\n' + uploadToken)
-    if (!verified) { response.setStatus(401); return }
+    if (!verified) { finishFileUploadAuthorization(401); return }
     Meeting meeting = meetingService.getMeeting(token.meetingId)
     User user = meeting?.getUserById(verified.internalUserId)
-    if (!meeting || meeting.isForciblyEnded() || !user || user.hasLeft() || token.userId != verified.internalUserId || System.currentTimeMillis() - token.createdAt > 60000 || !meetingService.consumeFileUploadToken(uploadToken, token)) { response.setStatus(403); return }
+    if (!meeting || meeting.isForciblyEnded() || !user || user.hasLeft() || token.userId != verified.internalUserId || System.currentTimeMillis() - token.createdAt > 60000 || !meetingService.consumeFileUploadToken(uploadToken, token)) { finishFileUploadAuthorization(403); return }
     response.addHeader('Meeting-Id', token.meetingId)
     response.addHeader('User-Id', token.userId)
     response.addHeader('Upload-Groups', token.groups.join(','))
     meetingService.fileUploadQuotaHeaders(meeting, verified).each { name, value -> response.addHeader(name, value) }
-    response.setStatus(200)
+    finishFileUploadAuthorization(200)
+  }
+
+  private void finishFileUploadAuthorization(int status) {
+    response.setStatus(status)
+    response.addHeader('Cache-Control', 'no-cache')
+    response.contentType = 'plain/text'
+    response.outputStream << (status == 200 ? 'authorized' : 'unauthorized')
   }
 
   private UserSession verifySignedFileUrl(String uri, String meetingId, String message) {
