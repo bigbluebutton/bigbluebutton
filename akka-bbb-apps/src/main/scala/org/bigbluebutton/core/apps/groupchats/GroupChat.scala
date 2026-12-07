@@ -7,12 +7,38 @@ import org.bigbluebutton.core.domain.MeetingState2x
 import org.bigbluebutton.core.models._
 import org.bigbluebutton.core.running.LiveMeeting
 import org.bigbluebutton.core.util.MarkdownUtil
+import org.bigbluebutton.core2.MeetingStatus2x
 
 import java.util.Locale
 
 import scala.jdk.CollectionConverters._
 
 object GroupChatApp {
+  sealed trait ChatSendCheck
+  case object Allowed extends ChatSendCheck
+  case object Refused extends ChatSendCheck
+  case object NotParticipant extends ChatSendCheck
+
+  def canSendToChat(user: UserState, chat: GroupChat, liveMeeting: LiveMeeting,
+                    checkPermissions: Boolean): ChatSendCheck = {
+    val isPrivate = chat.access == GroupChatAccess.PRIVATE
+    val hasModeratorMembers = if (isPrivate) {
+      chat.users.exists(member => Users2x.findWithIntId(liveMeeting.users2x, member.id).exists(_.role == Roles.MODERATOR_ROLE))
+    } else false
+    val bypassPrivateChatDisable = user.role == Roles.MODERATOR_ROLE || !user.locked || hasModeratorMembers
+    val permissions = MeetingStatus2x.getPermissions(liveMeeting.status)
+    val chatLocked = checkPermissions && user.role != Roles.MODERATOR_ROLE && user.locked && {
+      if (isPrivate) !hasModeratorMembers && permissions.disablePrivChat else permissions.disablePubChat
+    }
+    val userPublicChatLocked = !isPrivate && user.userLockSettings.disablePublicChat && user.role != Roles.MODERATOR_ROLE
+
+    if ((!isPrivate && liveMeeting.props.meetingProp.disabledFeatures.contains("chat")) ||
+      (isPrivate && liveMeeting.props.meetingProp.disabledFeatures.contains("privateChat") && !bypassPrivateChatDisable) ||
+      chatLocked || userPublicChatLocked) Refused
+    else if (isPrivate && !chat.users.exists(_.id == user.intId)) NotParticipant
+    else Allowed
+  }
+
   def getGroupChatOfUsers(userId: String, participantIds: Vector[String], state: MeetingState2x): Option[GroupChat] = {
     state.groupChats.findAllPrivateChatsForUser(userId)
       .find(groupChat => participantIds.forall(groupChat.users.map(u => u.id).contains))
