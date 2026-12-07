@@ -15,6 +15,13 @@ const SHORT_REDIRECT_DELAY = 5000;
 export const SHORT_REDIRECT_SETTINGS_OVERRIDE: ClientSettingsOverrides = {
   public: { app: { timeoutBeforeRedirectOnMeetingEnd: SHORT_REDIRECT_DELAY } },
 };
+// a countdown that starts right at the reminder time, so its first tick is already the reminder
+const REMINDER_REDIRECT_DELAY = 10000;
+export const REMINDER_REDIRECT_SETTINGS_OVERRIDE: ClientSettingsOverrides = {
+  public: { app: { timeoutBeforeRedirectOnMeetingEnd: REMINDER_REDIRECT_DELAY } },
+};
+const REMINDER_START_MESSAGE = 'You will be taken to the home screen in 10 seconds.';
+const REMINDER_NEXT_MESSAGE = 'You will be taken to the home screen in 9 seconds.';
 // the singular and plural forms of en.json; a countdown never shows 0 seconds
 export const REDIRECT_COUNTDOWN_MESSAGE = /You will be taken to the home screen in (one second|[1-9]\d* seconds)\./;
 
@@ -109,6 +116,35 @@ export class MeetingEnded extends MultiUsers {
     );
     await this.modPage.waitAndClick(e.redirectButton);
     await page.waitForURL(`${LOGOUT_URL}**`);
+  }
+
+  // the moderator page has timeoutBeforeRedirectOnMeetingEnd at the reminder time; its clock is paused before
+  // the meeting ends, so the countdown only moves when the test moves it
+  async remindsOnceWhenTheCountdownStartsAtTheReminder() {
+    const { page } = this.modPage;
+    await page.clock.install();
+    await page.clock.pauseAt(Date.now() + 1000);
+    await this.endMeetingAsModerator();
+    await expect(page.locator(e.meetingEndedCountdown), 'should start the countdown at 10 seconds').toHaveText(
+      REMINDER_START_MESSAGE,
+    );
+    await expect(
+      page.locator(e.meetingEndedAnnouncement),
+      'should announce the reminder on the first tick, already at the reminder time',
+    ).toHaveText(REMINDER_START_MESSAGE);
+
+    await page.clock.fastForward(1000);
+    await expect(page.locator(e.meetingEndedCountdown), 'should keep counting down').toHaveText(REMINDER_NEXT_MESSAGE);
+    await expect(page.locator(e.meetingEndedAnnouncement), 'should not announce the reminder again').toHaveText(
+      REMINDER_START_MESSAGE,
+    );
+
+    await page.locator(e.stayOnMeetingEndedPage).click();
+    await this.modPage.hasText(
+      e.meetingEndedAnnouncement,
+      e.countdownStoppedMessage,
+      'should announce that the countdown stopped',
+    );
   }
 
   async reopenedLinkAfterLogout() {

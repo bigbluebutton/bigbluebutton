@@ -396,20 +396,16 @@ const MeetingEnded: React.FC<MeetingEndedProps> = ({
     if (countdown.active) document.getElementById(STAY_BUTTON_ID)?.focus();
   }, []);
 
-  // armed while more than COUNTDOWN_REMINDER_SECONDS are left: a late timer can skip the exact second,
-  // so the reminder goes out once, on the first tick at or below it, with the time actually left
-  const reminderArmedRef = useRef(false);
+  // the reminder goes out once per countdown, on its first tick at or below COUNTDOWN_REMINDER_SECONDS, with
+  // the time actually left: also when the countdown starts there or a late timer skips the exact second
+  const reminderAnnouncedRef = useRef(false);
   useEffect(() => {
     if (!countdown.active) {
-      reminderArmedRef.current = false;
+      reminderAnnouncedRef.current = false;
       return;
     }
-    if (countdown.secondsLeft > COUNTDOWN_REMINDER_SECONDS) {
-      reminderArmedRef.current = true;
-      return;
-    }
-    if (reminderArmedRef.current) {
-      reminderArmedRef.current = false;
+    if (countdown.secondsLeft <= COUNTDOWN_REMINDER_SECONDS && !reminderAnnouncedRef.current) {
+      reminderAnnouncedRef.current = true;
       setAnnouncement(countdownMessage(countdown.secondsLeft));
     }
   }, [countdown.active, countdown.secondsLeft]);
