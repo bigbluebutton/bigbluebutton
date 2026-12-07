@@ -2255,3 +2255,20 @@ You may want to double check that both instances are running fine via `systemctl
 
 We recommend keeping the default (single instance) unless you expect that your BigBlueButton server will be handling hundreds of simultaneous users. A second instance would prove beneficial for those aiming to support a larger number (several hundreds users), especially on hardware which is multiple times more performant than what we outline in the [minimum server requirements](/administration/install#minimum-server-requirements).
 We have not yet noticed visible difference with more than two instances of Hasura, because at this level of usage, there are other aspects of BigBlueButton which will also begin showing signs of slowing down.
+
+## Configure the file upload service
+
+`bbb-file-upload` stores meeting-scoped files under `/var/bigbluebutton/<meeting-id>/file-uploads`. It accepts an upload only after bbb-apps-akka has issued a single-use token for an enabled surface. With the default client settings, no surface is enabled and the service accepts no uploads through nginx.
+
+Override its packaged configuration in `/etc/bigbluebutton/bbb-file-upload.yml`. The defaults limit each file to 5120 KB and 4096 pixels on either side, each meeting to 1000 files, each participant to two concurrent uploads, and the whole service to 16 concurrent uploads. The service also limits each meeting participant to 60 uploads per 60 seconds. When increasing `limits.maxFileSizeKb`, also increase `client_max_body_size` in both file-upload nginx locations.
+
+The meeting quota defaults to 100 MB and the participant quota defaults to 25 MB. Set the server defaults with `fileUploadMeetingQuotaMb` and `fileUploadUserQuotaMb` in `/etc/bigbluebutton/bbb-web.properties`, or pass the parameters with the same names to `create`. Both values must be positive integers. Invalid values use the server default. Participant usage is held in the service memory, so restarting the service resets that part of the quota.
+
+The token request limit is configured separately in `/etc/bigbluebutton/bbb-apps-akka.conf`. Keep it aligned with the service rate limit. The accepted image types are:
+
+- PNG
+- JPEG
+- GIF
+- WebP
+
+The daily BigBlueButton cleanup removes the meeting directory according to the `history` setting.
