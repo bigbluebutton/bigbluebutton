@@ -6,7 +6,7 @@ import { test } from '../core/setup/fixtures';
 import { MultiUsers } from '../user/multiusers';
 import { WHITEBOARD_SOCKET_PATH } from './sync';
 
-// Security regression, Excalidraw counterpart of whiteboard/annotationAuthorForgery.spec.ts
+// Security regression, Excalidraw counterpart of the tldraw annotation authorship test that this change removes
 // (docs/whiteboard-excalidraw/DESIGN.md 10.3): the author of a whiteboard element is bound to the
 // authenticated user by bbb-whiteboard-server. A participant sends, over its own whiteboard socket,
 // an element that claims another participant as author; the stored author must be the sender.
