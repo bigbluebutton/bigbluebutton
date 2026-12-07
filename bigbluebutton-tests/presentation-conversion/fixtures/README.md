@@ -48,7 +48,7 @@ Rules the manifest lint enforces:
 - `file` exists, unless the tier is `runtime` or `private`.
 - Base64 uploads (`create`, `insertDocument`) must stay under 650 000 bytes per file. nginx caps the request body of `/bigbluebutton/api/*` at its 1 MB default, so bigger files use `create-url` or `insertDocument-url`.
 - `rejected:<ERROR_KEY>` uses the key akka-apps stores in `pres_presentation.uploadErrorMsgKey`: `FILE_TOO_LARGE`, `PAGE_COUNT_EXCEEDED`, `PAGE_COUNT_FAILED`, `CONVERSION_TIMEOUT`, `OFFICE_DOC_CONVERSION_FAILED`, `OFFICE_DOC_CONVERSION_INVALID`, `INVALID_MIME_TYPE`, `FILE_VIRUS`, `SCAN_FAILED`.
-- `dropped` means the upload left no presentation behind: no directory and no database row. That is how `create` reports most rejections today.
+- `dropped` means the upload left no presentation behind: no directory and no database row. That is how `create` reports a document it can't fetch, or one over the size limit.
 - `measure` records whatever happens and never fails. Use it for a new fixture until its first run shows the behaviour, then freeze the observed outcome.
 
 ## Checks
@@ -60,7 +60,7 @@ Rules the manifest lint enforces:
 | kind | each slide SVG is `vector` (pdftocairo output), `raster` (one embedded PNG, no `<path`), or `blank` (the 317-byte blank slide) |
 | aspect | slide aspect ratio within 1 % of the PDF page box, or of the manifest value |
 | exif | no JPEG embedded in a slide SVG carries an EXIF Orientation other than 1 (#26001) |
-| text | `textfiles/slide-N.txt` equals its golden |
+| text | `textfiles/slide-<pageId>.txt` equals its golden |
 | marker | the rendered slide shows the marker picture upright and unmirrored |
 | pixels | the rendered slide matches its golden PNG within the tolerance |
 | thumb | the thumbnail matches its golden PNG within the tolerance |

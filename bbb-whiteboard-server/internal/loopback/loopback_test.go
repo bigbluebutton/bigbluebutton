@@ -209,7 +209,7 @@ func TestHealth(t *testing.T) {
 }
 
 // TestPageRoute: /loopback/meetings/<id>/pages/<page>/elements: the page is the rest of the path,
-// decodeURIComponent'd, checked against PAGE_ID_PATTERN; the elements as JSON.stringify(JSON.parse())
+// decodeURIComponent'd, checked with protocol.ValidPageID; the elements as JSON.stringify(JSON.parse())
 // of the jsonb text, after the meeting's writes are committed.
 func TestPageRoute(t *testing.T) {
 	e := newEnv(t, time.Second)
@@ -247,7 +247,7 @@ func TestPageRouteRefusals(t *testing.T) {
 		status int
 		body   string
 	}{
-		{"/loopback/meetings/m-1/pages/no-slash/elements", 400, `{"error":"invalid pageId"}`},
+		{"/loopback/meetings/m-1/pages/no%20slash/elements", 400, `{"error":"invalid pageId"}`},
 		{"/loopback/meetings/m-1/pages/a/123456/elements", 400, `{"error":"invalid pageId"}`},
 		{"/loopback/meetings/m-1/pages/a%20b/1/elements", 400, `{"error":"invalid pageId"}`},
 		{"/loopback/meetings/m_1/pages/a/1/elements", 404, notFound},

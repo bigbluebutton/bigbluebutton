@@ -88,29 +88,32 @@ trait MakePresentationDownloadReqMsgHdlr extends RightsManagementTrait {
     val routing = collection.immutable.HashMap("sender" -> "bbb-apps-akka")
     val envelope = BbbCoreEnvelope(PresentationUploadTokenSysPubMsg.NAME, routing)
     val header = BbbClientMsgHeader(PresentationUploadTokenSysPubMsg.NAME, parentMeetingId, userId)
-    val body = PresentationUploadTokenSysPubMsgBody("DEFAULT_PRESENTATION_POD", presentationUploadToken, filename, parentMeetingId, presId)
+    // Not an insert: the intent is empty.
+    val body = PresentationUploadTokenSysPubMsgBody("DEFAULT_PRESENTATION_POD", presentationUploadToken, filename, parentMeetingId, presId,
+      "", 0, 0, false, "")
     val event = PresentationUploadTokenSysPubMsg(header, body)
     BbbCommonEnvCoreMsg(envelope, event)
   }
 
   // The drawings stay in bbb-whiteboard-server, which the export reads them from; the pages stored
-  // with the job only carry their sizes.
+  // with the job only carry their positions, sizes and page ids.
   def getPresentationPagesForExport(pagesRange: List[Int], pageCount: Int, presId: String, currentPres: Option[PresentationInPod], storeAnnotationPages: List[PresentationPageForExport] = List()): List[PresentationPageForExport] = {
 
     pagesRange match {
       case (pageNumber :: pages) => {
 
-        if (pageNumber >= 1 && pageNumber <= pageCount) {
-
-          val whiteboardId = s"${presId}/${pageNumber.toString}"
-          val presentationPage: PresentationPage = currentPres.get.pages(whiteboardId)
-          val width: Double = presentationPage.width
-          val height: Double = presentationPage.height
-
-          val page = new PresentationPageForExport(pageNumber, width, height)
-          getPresentationPagesForExport(pages, pageCount, presId, currentPres, storeAnnotationPages :+ page)
+        val presentationPage = if (pageNumber >= 1 && pageNumber <= pageCount) {
+          currentPres.flatMap(pres => PresentationInPod.pageByNum(pres, pageNumber))
         } else {
-          getPresentationPagesForExport(pages, pageCount, presId, currentPres, storeAnnotationPages)
+          None
+        }
+
+        presentationPage match {
+          case Some(presPage) =>
+            val page = PresentationPageForExport(pageNumber, presPage.width, presPage.height, presPage.id)
+            getPresentationPagesForExport(pages, pageCount, presId, currentPres, storeAnnotationPages :+ page)
+          case None =>
+            getPresentationPagesForExport(pages, pageCount, presId, currentPres, storeAnnotationPages)
         }
       }
 
@@ -234,7 +237,7 @@ trait MakePresentationDownloadReqMsgHdlr extends RightsManagementTrait {
       val exportJob: ExportJob = ExportJob(jobId, JobTypes.CAPTURE_PRESENTATION, filename, filename, presId, presLocation, allPages, pagesRange, parentMeetingId, presentationUploadToken, boardMeetingId = meetingId)
       val storeAnnotationPages: List[PresentationPageForExport] = getPresentationPagesForExport(pagesRange, pageCount, presId, currentPres);
 
-      val annotationCount: Int = pagesRange.map(n => liveMeeting.excalidrawBoard.elementCount(s"${presId}/${n}")).sum
+      val annotationCount: Int = storeAnnotationPages.map(p => liveMeeting.excalidrawBoard.elementCount(p.pageId)).sum
 
       if (annotationCount > 0) {
         // Send Export Job to Redis

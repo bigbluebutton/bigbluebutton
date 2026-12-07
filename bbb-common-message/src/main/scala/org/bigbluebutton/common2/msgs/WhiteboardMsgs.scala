@@ -1,11 +1,15 @@
 package org.bigbluebutton.common2.msgs
 
-// A page of an annotated presentation export: only its size. The drawings stay in
-// bbb-whiteboard-server, which bbb-export-annotations reads them from.
+/** Position of a page at the time a message is built; keyed by whiteboardId (= pageId) in pageRefs. */
+case class PageRef(presentationId: String, pageNum: Int)
+
+// A page of an annotated presentation export: its position, size and page id. The drawings stay
+// in bbb-whiteboard-server, which bbb-export-annotations reads them from.
 case class PresentationPageForExport(
   page: Int,
   width: Double,
   height: Double,
+  pageId: String,
 )
 
 case class StoredAnnotations(
@@ -53,7 +57,8 @@ case class DoLatencyTracerMsgBody(timestampUTC: Long)
 
 object SendCursorPositionEvtMsg { val NAME = "SendCursorPositionEvtMsg" }
 case class SendCursorPositionEvtMsg(header: BbbClientMsgHeader, body: SendCursorPositionEvtMsgBody) extends BbbCoreMsg
-case class SendCursorPositionEvtMsgBody(whiteboardId: String, userIsViewer: Boolean, hiddenForLockedViewers: Boolean, xPercent: Double, yPercent: Double)
+case class SendCursorPositionEvtMsgBody(whiteboardId: String, userIsViewer: Boolean, hiddenForLockedViewers: Boolean, xPercent: Double, yPercent: Double,
+                                        pageRefs: Map[String, PageRef])
 
 // ------------ akka-apps to client ------------
 object StoreAnnotationsInRedisSysMsg { val NAME = "StoreAnnotationsInRedisSysMsg" }

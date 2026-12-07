@@ -99,6 +99,7 @@ export interface App {
   enableCopyNetworkStatsButton: boolean
   userSettingsStorage: 'local' | 'session'
   defaultSettings: DefaultSettings
+  showShortcutsInTooltips: boolean
   shortcuts: Shortcuts
   branding: Branding
   connectionTimeout: number
@@ -775,6 +776,7 @@ export interface Presentation {
   restoreOnUpdate: boolean
   uploadEndpoint: string
   fileUploadConstraintsHint: boolean
+  insertPagesEnabled: boolean
   mirroredFromBBBCore: MirroredFromBbbcore
   uploadValidMimeTypes: UploadValidMimeType[]
 }

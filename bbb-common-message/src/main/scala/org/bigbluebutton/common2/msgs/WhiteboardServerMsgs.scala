@@ -30,6 +30,13 @@ object WhiteboardElementsCommittedEvtMsg { val NAME = "WhiteboardElementsCommitt
 case class WhiteboardElementsCommittedEvtMsg(header: BbbCoreHeaderWithMeetingId, body: WhiteboardElementsCommittedEvtMsgBody) extends WhiteboardServerStandardMsg
 case class WhiteboardElementsCommittedEvtMsgBody(pageId: String, userId: String, seq: Long, elements: Vector[Map[String, Any]])
 
+// apps -> recorder: the same commit with the presentation and position of its page when akka-apps
+// applied it. Page ids are opaque, so the recording takes the position from pageRefs (empty when
+// the page is not a page of the meeting any more).
+object WhiteboardElementsCommittedRecordMsg { val NAME = "WhiteboardElementsCommittedRecordMsg" }
+case class WhiteboardElementsCommittedRecordMsg(header: BbbCoreHeaderWithMeetingId, body: WhiteboardElementsCommittedRecordMsgBody) extends BbbCoreMsg
+case class WhiteboardElementsCommittedRecordMsgBody(pageId: String, userId: String, elements: Vector[Map[String, Any]], pageRefs: Map[String, PageRef])
+
 // apps -> bbb-whiteboard-server: a published poll result to draw on a page. x, y, width and height
 // are in page units (the bottom right corner of the page).
 object PollResultForWhiteboardEvtMsg { val NAME = "PollResultForWhiteboardEvtMsg" }

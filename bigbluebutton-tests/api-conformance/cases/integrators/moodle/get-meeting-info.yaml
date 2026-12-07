@@ -1,0 +1,57 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Moodle's BigBlueButton activity looks the meeting up with getMeetingInfo,
+# meetingID only, for its page and before each join
+# (moodle/moodle@7e0fe78324, public/mod/bigbluebuttonbn/classes/local/proxy/
+# bigbluebutton_proxy.php:516-520, classes/meeting.php:254-296, 342-366,
+# classes/output/index.php:180-184). It reads running, createTime,
+# participantCount, startTime and moderatorCount, and each attendee's role
+# and fullName; any FAILED answer, notFound once the meeting has ended,
+# means the meeting isn't there.
+id: getMeetingInfo.moodle.running
+title: Moodle's getMeetingInfo gives the running meeting's counts and attendees, then notFound once it ends
+endpoint: getMeetingInfo
+class: contract
+tags: [ci, presence]
+requires: [akka, presence]
+steps:
+  - call: create
+    sign: sha256
+    params: {meetingID: "${uid}-2-5[0]", name: Weekly seminar, attendeePW: Vp3kQ8sW2mRt, moderatorPW: Mx7nB4cZ9hLd, record: "true"}
+    golden: off
+    expect: {returncode: SUCCESS}
+  - presence: {action: join, as: mia, args: {meetingID: "${uid}-2-5[0]", fullName: Mia Example, role: MODERATOR, userID: "3"}}
+    golden: off
+  # bbb-web learns of the join from akka-apps a moment later.
+  - call: getMeetingInfo
+    sign: sha256
+    params: {meetingID: "${uid}-2-5[0]"}
+    eventually: {within: 10s, every: 200ms, until: {xpath: {/response/participantCount: "1"}}}
+    expect:
+      returncode: SUCCESS
+      xpath:
+        /response/running: "true"
+        /response/createTime: {type: int}
+        /response/participantCount: "1"
+        /response/startTime: {type: int}
+        /response/moderatorCount: "1"
+        /response/attendees/attendee: {count: 1}
+        /response/attendees/attendee/role: MODERATOR
+        /response/attendees/attendee/fullName: Mia Example
+  - call: end
+    sign: sha256
+    params: {meetingID: "${uid}-2-5[0]"}
+    golden: off
+    expect: {returncode: SUCCESS}
+  - call: getMeetingInfo
+    sign: sha256
+    params: {meetingID: "${uid}-2-5[0]"}
+    eventually: {within: 10s, every: 200ms, until: {messageKey: notFound}}
+    expect: {returncode: FAILED, messageKey: notFound}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    sign: sha256
+    params: {meetingID: "${uid}-2-5[0]"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

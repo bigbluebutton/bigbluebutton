@@ -463,12 +463,23 @@ class MeetingActor(
     msg.core match {
       case m: ClientToServerLatencyTracerMsg => handleClientToServerLatencyTracerMsg(m)
       case m: WhiteboardAccessSnapshotReqMsg => handleWhiteboardAccessSnapshotReqMsg(m)
-      case m: WhiteboardElementsCommittedEvtMsg =>
-        liveMeeting.excalidrawBoard.applyCommit(m.body.pageId, m.body.elements)
-        outGW.recordOnly(msg)
+      case m: WhiteboardElementsCommittedEvtMsg => handleWhiteboardElementsCommittedEvtMsg(m)
       case m: CheckRunningAndRecordingVoiceConfEvtMsg => handleCheckRunningAndRecordingVoiceConfEvtMsg(m)
       case _ => handleMessageThatAffectsInactivity(msg)
     }
+  }
+
+  // A commit of bbb-whiteboard-server: kept in the board's element count, and recorded with the
+  // presentation and position its page has now (page ids are opaque).
+  private def handleWhiteboardElementsCommittedEvtMsg(m: WhiteboardElementsCommittedEvtMsg): Unit = {
+    liveMeeting.excalidrawBoard.applyCommit(m.body.pageId, m.body.elements)
+
+    val routing = collection.immutable.HashMap("sender" -> "bbb-apps-akka")
+    val envelope = BbbCoreEnvelope(WhiteboardElementsCommittedRecordMsg.NAME, routing)
+    val header = BbbCoreHeaderWithMeetingId(WhiteboardElementsCommittedRecordMsg.NAME, m.header.meetingId)
+    val body = WhiteboardElementsCommittedRecordMsgBody(m.body.pageId, m.body.userId, m.body.elements,
+      PresentationPodsApp.pageRefsFor(state, Seq(m.body.pageId)))
+    outGW.recordOnly(BbbCommonEnvCoreMsg(envelope, WhiteboardElementsCommittedRecordMsg(header, body)))
   }
 
   private def handleMessageThatAffectsInactivity(msg: BbbCommonEnvCoreMsg): Unit = {
@@ -539,7 +550,7 @@ class MeetingActor(
 
       // Whiteboard
       case m: SendCursorPositionPubMsg =>
-        wbApp.handle(m, liveMeeting, msgBus)
+        wbApp.handle(m, state, liveMeeting, msgBus)
         updateUserLastActivity(m.header.userId)
 
       // Poll
@@ -696,6 +707,9 @@ class MeetingActor(
       case m: SetCurrentPagePubMsg =>
         state = presentationPodsApp.handle(m, state, liveMeeting, msgBus)
         updateUserLastActivity(m.header.userId)
+      case m: SetCurrentPageByNumPubMsg =>
+        state = presentationPodsApp.handle(m, state, liveMeeting, msgBus)
+        updateUserLastActivity(m.header.userId)
       case m: SetPageInfiniteWhiteboardPubMsg                  => state = presentationPodsApp.handle(m, state, liveMeeting, msgBus)
       case m: SetPresentationFitToWidthCmdMsg                  => state = presentationPodsApp.handle(m, state, liveMeeting, msgBus)
       case m: RemovePresentationPubMsg                         => state = presentationPodsApp.handle(m, state, liveMeeting, msgBus)
@@ -712,6 +726,13 @@ class MeetingActor(
       case m: SetPresentationUploadCompletionNotifiedPubMsg    => state = presentationPodsApp.handle(m, state, liveMeeting, msgBus)
       case m: PresentationPageCountErrorSysPubMsg              => state = presentationPodsApp.handle(m, state, liveMeeting, msgBus)
       case m: PresentationUploadTokenReqMsg                    => state = presentationPodsApp.handle(m, state, liveMeeting, msgBus)
+      case m: InsertBlankPagePubMsg =>
+        state = presentationPodsApp.handle(m, state, liveMeeting, msgBus)
+        updateUserLastActivity(m.header.userId)
+      case m: PresentationInsertPagesProgressSysMsg => state = presentationPodsApp.handle(m, state, liveMeeting, msgBus)
+      case m: PresentationInsertPagesPageSysMsg     => state = presentationPodsApp.handle(m, state, liveMeeting, msgBus)
+      case m: PresentationInsertPagesReadySysMsg    => state = presentationPodsApp.handle(m, state, liveMeeting, msgBus)
+      case m: PresentationInsertPagesFailedSysMsg   => state = presentationPodsApp.handle(m, state, liveMeeting, msgBus)
       case m: ResizeAndMovePagePubMsg =>
         state = presentationPodsApp.handle(m, state, liveMeeting, msgBus)
         updateUserLastActivity(m.header.userId)
@@ -1020,6 +1041,9 @@ class MeetingActor(
 
     sendRttTraceTest()
     setRecordingChapterBreak()
+
+    // Deadlines of the inserts of pages in progress.
+    state = presentationPodsApp.handleInsertPagesDeadlines(state, liveMeeting, msgBus)
 
     processUserInactivityAudit()
     checkIfNeedToEndMeetingWhenNoAuthedUsers(liveMeeting)

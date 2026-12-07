@@ -1,6 +1,5 @@
 package org.bigbluebutton.endpoint.redis
 
-import scala.collection.immutable.StringOps
 import scala.collection.JavaConverters._
 import org.bigbluebutton.common2.msgs._
 import org.bigbluebutton.common2.redis.{ RedisConfig, RedisStorageProvider }
@@ -69,6 +68,7 @@ class RedisRecorderActor(
 
       // Presentation
       case m: PresentationConversionCompletedEvtMsg => handlePresentationConversionCompletedEvtMsg(m)
+      case m: PresentationPagesInsertedEvtMsg       => handlePresentationPagesInsertedEvtMsg(m)
       case m: SetCurrentPageEvtMsg                  => handleSetCurrentPageEvtMsg(m)
       case m: ResizeAndMovePageEvtMsg               => handleResizeAndMovePageEvtMsg(m)
       case m: RemovePresentationEvtMsg              => handleRemovePresentationEvtMsg(m)
@@ -80,7 +80,7 @@ class RedisRecorderActor(
 
       // Whiteboard
       case m: SendCursorPositionEvtMsg              => handleSendCursorPositionEvtMsg(m)
-      case m: WhiteboardElementsCommittedEvtMsg     => handleWhiteboardElementsCommittedEvtMsg(m)
+      case m: WhiteboardElementsCommittedRecordMsg  => handleWhiteboardElementsCommittedRecordMsg(m)
 
       // User
       case m: UserJoinedMeetingEvtMsg               => handleUserJoinedMeetingEvtMsg(m)
@@ -236,6 +236,8 @@ class RedisRecorderActor(
     ev.setPodId(msg.body.podId)
     ev.setPresentationName(msg.body.presentation.id)
     ev.setOriginalFilename(msg.body.presentation.name)
+    // The VO pages come from an unordered map: order them by page number.
+    ev.setPageIds(msg.body.presentation.pages.sortBy(_.num).map(_.id))
 
     record(msg.header.meetingId, ev.toMap.asJava)
 
@@ -244,12 +246,22 @@ class RedisRecorderActor(
     }
   }
 
+  private def handlePresentationPagesInsertedEvtMsg(msg: PresentationPagesInsertedEvtMsg) {
+    val ev = new PresentationPagesInsertedRecordEvent()
+    ev.setMeetingId(msg.header.meetingId)
+    ev.setPodId(msg.body.podId)
+    ev.setPresentationName(msg.body.presentationId)
+    ev.setPageIds(msg.body.pageIds)
+
+    record(msg.header.meetingId, ev.toMap.asJava)
+  }
+
   private def handleSetCurrentPageEvtMsg(msg: SetCurrentPageEvtMsg) {
     val ev = new GotoSlideRecordEvent()
     ev.setMeetingId(msg.header.meetingId)
     ev.setPodId(msg.body.podId)
     ev.setPresentationName(msg.body.presentationId)
-    ev.setSlide(getPageNum(msg.body.pageId))
+    ev.setSlide(msg.body.pageNum)
     ev.setId(msg.body.pageId)
 
     record(msg.header.meetingId, ev.toMap.asJava)
@@ -328,34 +340,18 @@ class RedisRecorderActor(
     record(meetingId, ev.toMap.asJava)
   }
 
-  private def getPageNum(id: String): Integer = {
-    val strId = new StringOps(id)
-    val ids = strId.split('/')
-    var pageNum = 0
-    if (ids.length == 2) {
-      pageNum = ids(1).toInt
-    }
-    pageNum
-  }
-
-  private def getPresentationId(whiteboardId: String): String = {
-    // Need to split the whiteboard id into presentation id and page num as the old
-    // recording expects them
-    val strId = new StringOps(whiteboardId)
-    val ids = strId.split('/')
-    var presId: String = ""
-    if (ids.length == 2) {
-      presId = ids(0)
-    }
-
-    presId
-  }
+  // The recording keeps the presentation and the position of the page of each whiteboard event.
+  // A whiteboard id that is not a page of the meeting ("deskshare") is recorded with no presentation
+  // and page 0 (written as -1).
+  private def pageRefOf(pageRefs: Map[String, PageRef], whiteboardId: String): PageRef =
+    pageRefs.getOrElse(whiteboardId, PageRef("", 0))
 
   private def handleSendCursorPositionEvtMsg(msg: SendCursorPositionEvtMsg) {
     val ev = new WhiteboardCursorMoveRecordEvent()
     ev.setMeetingId(msg.header.meetingId)
-    ev.setPresentation(getPresentationId(msg.body.whiteboardId))
-    ev.setPageNumber(getPageNum(msg.body.whiteboardId))
+    val pageRef = pageRefOf(msg.body.pageRefs, msg.body.whiteboardId)
+    ev.setPresentation(pageRef.presentationId)
+    ev.setPageNumber(pageRef.pageNum)
     ev.setWhiteboardId(msg.body.whiteboardId)
     ev.setUserId(msg.header.userId)
     ev.setXPercent(msg.body.xPercent)
@@ -364,12 +360,13 @@ class RedisRecorderActor(
     record(msg.header.meetingId, ev.toMap.asJava)
   }
 
-  private def handleWhiteboardElementsCommittedEvtMsg(msg: WhiteboardElementsCommittedEvtMsg) {
+  private def handleWhiteboardElementsCommittedRecordMsg(msg: WhiteboardElementsCommittedRecordMsg) {
+    val pageRef = pageRefOf(msg.body.pageRefs, msg.body.pageId)
     msg.body.elements.foreach(element => {
       val ev = new ExcalidrawElementRecordEvent()
       ev.setMeetingId(msg.header.meetingId)
-      ev.setPresentation(getPresentationId(msg.body.pageId))
-      ev.setPageNumber(getPageNum(msg.body.pageId))
+      ev.setPresentation(pageRef.presentationId)
+      ev.setPageNumber(pageRef.pageNum)
       ev.setWhiteboardId(msg.body.pageId)
       ev.setUserId(msg.body.userId)
       ev.setElement(element)

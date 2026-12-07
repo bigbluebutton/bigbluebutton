@@ -9,7 +9,7 @@ import useLockContext from '/imports/ui/components/lock-viewers/hooks/useLockCon
 import ErrorBoundaryWithReload from '/imports/ui/components/common/error-boundary/error-boundary-with-reload/component';
 import {
   PRESENTATION_PUBLISH_CURSOR,
-  PRESENTATION_SET_PAGE,
+  PRESENTATION_SET_PAGE_BY_NUM,
   PRESENTATION_SET_ZOOM,
 } from '/imports/ui/components/presentation/mutations';
 import { debounce } from '/imports/utils/debounce';
@@ -105,7 +105,7 @@ const ExcalidrawWhiteboardContainer: React.FC<ExcalidrawWhiteboardContainerProps
   const { userLocks } = useLockContext();
 
   const [presentationSetZoom] = useMutation(PRESENTATION_SET_ZOOM);
-  const [presentationSetPage] = useMutation(PRESENTATION_SET_PAGE);
+  const [presentationSetPageByNum] = useMutation(PRESENTATION_SET_PAGE_BY_NUM);
   const [presentationPublishCursor] = useMutation(PRESENTATION_PUBLISH_CURSOR);
 
   // Debounced: the presenter's camera settles before viewers move.
@@ -133,10 +133,12 @@ const ExcalidrawWhiteboardContainer: React.FC<ExcalidrawWhiteboardContainerProps
 
   const presentationIdRef = useRef(page?.presentationId);
   presentationIdRef.current = page?.presentationId;
-  const skipToSlide = (num: number) => {
+  // Page ids are opaque: the page is asked for by position, with the total number of pages read
+  // from the same page row, so the server follows it if pages were inserted in between.
+  const skipToSlide = (num: number, seenTotalPages: number) => {
     const presentationId = presentationIdRef.current;
     if (!presentationId) return;
-    presentationSetPage({ variables: { presentationId, pageId: `${presentationId}/${num}` } });
+    presentationSetPageByNum({ variables: { presentationId, pageNum: num, seenTotalPages } });
   };
 
   const policy = useMemo(() => toolPolicy({

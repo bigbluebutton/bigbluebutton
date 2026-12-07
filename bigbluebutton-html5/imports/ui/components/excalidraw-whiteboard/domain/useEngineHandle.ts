@@ -71,7 +71,7 @@ export default function useEngineHandle(o: {
     element.bbbWhiteboardEditor = {
       getCamera: () => ({ ...(cameraControl.applied() ?? { x: 0, y: 0, z: 1 }) }),
       setCamera: (camera: Camera) => cameraControl.userCamera(camera),
-      getCurrentPageId: () => `page:${pages.shown()?.num ?? 0}`,
+      getCurrentPageId: () => `page:${pages.shown()?.pageId ?? ''}`,
       // The capabilities the whiteboard server granted on the current socket (preview-delta, batch).
       getSyncFeatures: () => [...(client()?.grantedFeatures ?? [])],
       // The laser of this board (sync/laser.ts): collaborators shown, queues, ids, generation, timers.

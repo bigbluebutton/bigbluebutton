@@ -144,8 +144,8 @@ const PresentationMenu = (props) => {
     setIsToolbarVisible,
     allowSnapshotOfCurrentSlide = false,
     presentationDropdownItems,
-    slideNum,
     currentUser,
+    whiteboardId,
     hasWBAccess,
   } = props;
 
@@ -192,7 +192,7 @@ const PresentationMenu = (props) => {
         updateUiDataHookPCurrentWhiteboardSVGWithAnnotationsForPlugin,
       );
     };
-  }, [engineHandle, slideNum]);
+  }, [engineHandle, whiteboardId]);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const toastId = useRef('presentation-menu-toast');
   const dropdownRef = useRef(null);

@@ -333,7 +333,7 @@ func TestPollResultInvalid(t *testing.T) {
 	h := newHarness(t)
 	p := h.connect("presenter")
 	p.subscribed(page1)
-	bad := pollBody("no-slash")
+	bad := pollBody("no slash")
 	h.route(akka.PollResult, bad)
 	noAnswers := pollBody(page1)
 	noAnswers["answers"] = "Yes,No"

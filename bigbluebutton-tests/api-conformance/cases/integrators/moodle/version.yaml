@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Moodle's BigBlueButton activity asks for the server's version with the
+# API prefix itself: the call name is empty and so are the params, so the
+# URL is api/?&checksum= with the checksum over the secret alone
+# (moodle/moodle@7e0fe78324, public/mod/bigbluebuttonbn/classes/local/proxy/
+# bigbluebutton_proxy.php:150-169 and proxy_base.php:58-76, 203-205). It
+# reads returncode and version, which it takes as a number to pick the
+# features it offers.
+id: version.moodle.server-version
+title: Moodle's version call is answered with the API version
+endpoint: version
+class: contract
+tags: [ci]
+steps:
+  - route: api-root
+    raw_query: '&checksum=${checksum("sha256","","")}'
+    expect:
+      returncode: SUCCESS
+      xpath: {/response/version: "2.0"}

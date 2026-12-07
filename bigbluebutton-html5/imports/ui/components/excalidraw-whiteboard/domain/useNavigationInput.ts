@@ -14,10 +14,40 @@ export interface PointerUpdate {
 }
 
 export interface NavigationInput {
-  /** Capture handler of keydown on the board: the presenter's arrow keys change slides. */
+  /** Capture handler of keydown on the board: arrows on its controls, the presenter's slide change. */
   onKeyDownCapture(event: React.KeyboardEvent): void;
   /** Excalidraw's pointer update: publishes this user's cursor, and feeds the laser while it is the tool. */
   onPointerUpdate(payload: PointerUpdate): void;
+}
+
+// The buttons of the board's own controls: the toolbar, its menus and the style panel (Excalidraw's
+// properties panel). Excalidraw handles the keys of its container, the style panel included, and
+// would nudge the selected elements with an arrow typed on one of its buttons.
+const CONTROL_GROUP = '[role="toolbar"], [role="menu"], .App-menu__left fieldset, .App-menu__left .buttonList';
+const STYLE_PANEL = '.App-menu__left';
+const ARROW_STEP: Record<string, number> = {
+  ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1,
+};
+
+/**
+ * An arrow typed on a button of the board's controls belongs to them (issue 26773): it moves the
+ * focus to the next or previous button of the same group, stopping at the ends, and reaches neither
+ * Excalidraw nor the presenter's slide change. True when the key was taken.
+ */
+export function takeControlArrow(event: React.KeyboardEvent, container: HTMLElement | null): boolean {
+  const step = ARROW_STEP[event.key];
+  const { target } = event;
+  if (!step || !(target instanceof HTMLButtonElement) || !container?.contains(target)) return false;
+  const group = target.closest(CONTROL_GROUP);
+  if (!group && !target.closest(STYLE_PANEL)) return false;
+  event.preventDefault();
+  event.stopPropagation();
+  if (!group) return true;
+  const buttons = Array.from(group.querySelectorAll<HTMLButtonElement>('button:not([disabled])'))
+    .filter((button) => button.closest(CONTROL_GROUP) === group);
+  const next = buttons[Math.min(Math.max(buttons.indexOf(target) + step, 0), buttons.length - 1)];
+  next?.focus();
+  return true;
 }
 
 /** Navigation input of the Excalidraw whiteboard: wheel, pointer and Space of the camera, arrow keys, cursor. */
@@ -36,7 +66,7 @@ export default function useNavigationInput(o: {
   hasWBAccess: boolean;
   wheelZoomRequiresCtrl: boolean;
   canWrite: boolean;
-  skipToSlide: (num: number) => void;
+  skipToSlide: (num: number, seenTotalPages: number) => void;
   publishCursor: (whiteboardId: string, x: number, y: number) => void;
   laser: { onPointer(x: number, y: number, button: 'up' | 'down'): void };
 }): NavigationInput {
@@ -61,9 +91,11 @@ export default function useNavigationInput(o: {
   };
 
   // ---------------------------------------------------------------------------------------------
-  // Presenter arrow keys change slides when nothing is selected or edited;
+  // Arrows typed on the board's controls move between their buttons. Presenter arrow keys change
+  // slides when nothing is selected or edited;
   // a wheel without Ctrl zooms when the server prefers wheel zoom.
   const onKeyDownCapture = (event: React.KeyboardEvent) => {
+    if (takeControlArrow(event, containerRef.current)) return;
     if (!latest.current.isPresenter || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
     const appState = apiRef.current?.getAppState();
     if (!appState || appState.editingTextElement || Object.keys(appState.selectedElementIds).length) return;
@@ -72,7 +104,7 @@ export default function useNavigationInput(o: {
     const next = p.num + (event.key === 'ArrowRight' ? 1 : -1);
     if (next < 1 || next > p.totalPages) return;
     event.stopPropagation();
-    latest.current.skipToSlide(next);
+    latest.current.skipToSlide(next, p.totalPages);
   };
 
   // Navigation input. The presenter's wheel (a touchpad's two-finger move and pinch arrive as wheel

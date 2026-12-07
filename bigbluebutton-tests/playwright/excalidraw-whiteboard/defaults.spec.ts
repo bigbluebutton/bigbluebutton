@@ -64,9 +64,9 @@ function storedElements({ pageId, socketPath }: { pageId: string; socketPath: st
 async function currentPageId(page: PlaywrightPage): Promise<string> {
   const pageId = await page.evaluate(() => {
     const url = document.querySelector('[data-test="wbSlideImage"]')?.getAttribute('style') || '';
-    // .../<presentationId>/svg/<num>... -> "<presentationId>/<num>"
-    const match = url.match(/\/([^/]+)\/svg\/(\d+)/);
-    return match ? `${match[1]}/${match[2]}` : '';
+    // .../svg/<pageId>?... -> "<pageId>" (the whiteboard id of the page)
+    const match = url.match(/\/svg\/([^/?"')]+)/);
+    return match ? match[1] : '';
   });
   expect(pageId, 'should know the current page id').not.toBe('');
   return pageId;

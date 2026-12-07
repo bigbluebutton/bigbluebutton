@@ -19,6 +19,10 @@ sudo cp -r ./* /usr/local/bigbluebutton/bbb-export-annotations
 sudo mkdir -p /usr/local/share/fonts/excalidraw
 sudo cp lib/excalidraw-svg/fonts/*/*.woff2 /usr/local/share/fonts/excalidraw/
 sudo fc-cache -f
+# The unit of this checkout: it sets NODE_CONFIG_DIR, without which the override in
+# /etc/bigbluebutton/bbb-export-annotations/ is not read
+sudo cp ../build/packages-template/bbb-export-annotations/bbb-export-annotations.service /usr/lib/systemd/system/
+sudo systemctl daemon-reload
 sudo systemctl restart bbb-export-annotations
 echo ''
 echo ''

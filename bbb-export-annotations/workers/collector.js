@@ -21,14 +21,14 @@ const jobType = exportJob.jobType;
 /**
  * Fetches the elements of an Excalidraw whiteboard page from
  * bbb-whiteboard-server's loopback API.
- * @param {number} pageNumber - The page.
+ * @param {string} pageId - The page id (the whiteboard id of the page).
  * @return {Promise<Array<Object>>} The page's elements.
  */
-async function fetchExcalidrawElements(pageNumber) {
-  const pageId = encodeURIComponent(`${exportJob.presId}/${pageNumber}`);
+async function fetchExcalidrawElements(pageId) {
+  const encodedPageId = encodeURIComponent(pageId);
   const meetingId = encodeURIComponent(exportJob.boardMeetingId);
   const url = `${config.whiteboardServer}/loopback/meetings/${meetingId}` +
-    `/pages/${pageId}/elements`;
+    `/pages/${encodedPageId}/elements`;
   const response = await fetch(url, {signal: AbortSignal.timeout(30000)});
   if (!response.ok) throw new Error(`${url} answered ${response.status}`);
   const {elements} = await response.json();
@@ -72,10 +72,10 @@ async function collectAnnotationsFromRedis() {
   const statusUpdate = new PresAnnStatusMsg(exportJob);
 
   // The drawings are in bbb-whiteboard-server; the pages akka stored carry
-  // only their sizes.
+  // only their positions, sizes and page ids.
   for (const p of pages) {
     try {
-      p.annotations = await fetchExcalidrawElements(p.page);
+      p.annotations = await fetchExcalidrawElements(p.pageId);
     } catch (error) {
       logger.error(`Failed collecting the drawings of page ${p.page} ` +
         `in job ${jobId}: ${error.message}`);
@@ -96,17 +96,19 @@ async function collectAnnotationsFromRedis() {
   // Collect the presentation page files (PDF / PNG / JPEG)
   // from the presentation directory
   const presFile = path.join(exportJob.presLocation, exportJob.presId);
-  const pdfFile = `${presFile}.pdf`;
+  // Presentations converted from a PDF (or an office document) keep the PDF
+  // of each page in pages/; image presentations do not have it.
+  const pagesDir = path.join(exportJob.presLocation, 'pages');
 
-  if (fs.existsSync(pdfFile)) {
-    // If there's a PDF file, we leverage the existing converted SVG slides
+  if (fs.existsSync(pagesDir)) {
+    // If there are page PDFs, we leverage the existing converted SVG slides
     for (const p of pages) {
       const pageNumber = p.page;
-      const imageName = `slide${pageNumber}`;
+      // Converted slides are named by page id; the dropbox copy keeps the position.
       const convertedSVG = path.join(
           exportJob.presLocation,
           'svgs',
-          `${imageName}.svg`);
+          `slide${p.pageId}.svg`);
 
       const outputFile = path.join(dropbox, `slide${pageNumber}.svg`);
 

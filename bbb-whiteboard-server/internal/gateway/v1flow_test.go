@@ -125,13 +125,13 @@ func TestDecodeErrors(t *testing.T) {
 	c := e.dial("writer", "")
 	c.hello()
 	cases := []struct{ msg, want string }{
-		{`{"t":"subscribe","pageId":"no-slash"}`, `{"t":"error","code":"invalid-page","message":"invalid pageId"}`},
+		{`{"t":"subscribe","pageId":"no slash"}`, `{"t":"error","code":"invalid-page","message":"invalid pageId"}`},
 		{`{"t":"subscribe"}`, `{"t":"error","code":"invalid-page","message":"invalid pageId"}`},
 		{`{"t":"commit","pageId":"slide-1/1","changes":[{}]}`, `{"t":"error","code":"protocol","message":"txId required"}`},
-		{`{"t":"commit","txId":"t","pageId":"bad","changes":[{}]}`, `{"t":"error","code":"invalid-page","message":"invalid pageId"}`},
+		{`{"t":"commit","txId":"t","pageId":"bad/page","changes":[{}]}`, `{"t":"error","code":"invalid-page","message":"invalid pageId"}`},
 		{`{"t":"commit","txId":"t","pageId":"slide-1/1","changes":[]}`, `{"t":"error","code":"protocol","message":"changes required"}`},
 		{`{"t":"clearPage","pageId":"slide-1/1"}`, `{"t":"error","code":"protocol","message":"txId required"}`},
-		{`{"t":"clearPage","txId":"t","pageId":"x"}`, `{"t":"error","code":"invalid-page","message":"invalid pageId"}`},
+		{`{"t":"clearPage","txId":"t","pageId":"x/"}`, `{"t":"error","code":"invalid-page","message":"invalid pageId"}`},
 	}
 	for _, tc := range cases {
 		c.send(tc.msg)

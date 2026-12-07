@@ -3,7 +3,7 @@ import { expect, type Page as PlaywrightPage, type Route } from '@playwright/tes
 import { ELEMENT_WAIT_LONGER_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
 import { Page } from '../core/page';
-import { dragAcrossWhiteboard } from '../whiteboard/util';
+import { dragAcrossWhiteboard, getPageIdByNum } from '../whiteboard/util';
 import { ExcalidrawSync } from './sync';
 
 // Characterization of the Excalidraw whiteboard component (bigbluebutton-html5 excalidraw-whiteboard/
@@ -81,7 +81,12 @@ async function camera(page: PlaywrightPage): Promise<Camera> {
   });
 }
 
-/** 'page:<num>' of the page the board shows (the scene swapped in, not the page subscribed). */
+/** 'page:<pageId>' of the page the board shows (the scene swapped in, not the page subscribed). */
+/** 'page:<pageId>' of the page at position `num` of the current presentation. */
+async function pageRef(page: PlaywrightPage, num: number): Promise<string> {
+  return `page:${await getPageIdByNum(page, num)}`;
+}
+
 async function currentPageId(page: PlaywrightPage): Promise<string> {
   return page.evaluate(() => {
     const whiteboard = document.getElementById('whiteboard-element') as unknown as {
@@ -189,11 +194,12 @@ async function canvasPixels(page: PlaywrightPage, band: Band): Promise<CanvasPix
   );
 }
 
-/** Holds every request of slide `num` of the presentation until `release()`; later ones pass. */
+/** Holds every request of the slide at position `num` of the presentation until `release()`; later ones pass. */
 async function holdSlide(page: PlaywrightPage, num: number) {
   const held: Route[] = [];
   let released = false;
-  const matches = (url: URL) => new RegExp(`/svg/${num}$`).test(url.pathname);
+  const pageId = await getPageIdByNum(page, num);
+  const matches = (url: URL) => url.pathname.endsWith(`/svg/${pageId}`);
   await page.route(matches, async (route) => {
     if (released) {
       await route.continue().catch(() => {});
@@ -404,7 +410,7 @@ export class ExcalidrawCharacterization extends ExcalidrawSync {
   // (component.tsx onKeyDownCapture).
   async presenterArrowKeysChangeSlidesOnlyWithNothingSelected() {
     await this.modPage.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
-    expect(await currentPageId(this.modPage.page)).toBe('page:1');
+    expect(await currentPageId(this.modPage.page)).toBe(await pageRef(this.modPage.page, 1));
     // A rectangle just drawn is selected (Excalidraw selects the new shape).
     await this.modPage.waitAndClick(e.wbRectangleShape);
     await dragAcrossWhiteboard(this.modPage, 0.3, 0.5);
@@ -415,7 +421,9 @@ export class ExcalidrawCharacterization extends ExcalidrawSync {
     await excalidraw.focus();
     await this.modPage.page.keyboard.press('ArrowRight');
     await this.modPage.page.waitForTimeout(1500);
-    expect(await currentPageId(this.modPage.page), 'the page stays with a shape selected').toBe('page:1');
+    expect(await currentPageId(this.modPage.page), 'the page stays with a shape selected').toBe(
+      await pageRef(this.modPage.page, 1),
+    );
 
     // A click on an empty spot of the board with the selection tool clears the selection (Escape
     // finalizes an edit but keeps the selection on this Excalidraw).
@@ -429,7 +437,7 @@ export class ExcalidrawCharacterization extends ExcalidrawSync {
         message: 'the next page shows with nothing selected',
         timeout: ELEMENT_WAIT_LONGER_TIME,
       })
-      .toBe('page:2');
+      .toBe(await pageRef(this.modPage.page, 2));
   }
 
   // -------------------------------------------------------------------------------------------
@@ -467,7 +475,7 @@ export class ExcalidrawCharacterization extends ExcalidrawSync {
       })
       .toBe(initialTransform);
     expect(await camera(this.userPage.page), 'the camera is the one the viewer had').toEqual(initialCamera);
-    expect(await currentPageId(this.userPage.page)).toBe('page:1');
+    expect(await currentPageId(this.userPage.page)).toBe(await pageRef(this.modPage.page, 1));
   }
 
   // The next slide's SVG is held past slideSwapDecodeTimeoutMs: the page is shown without it and can
@@ -475,7 +483,7 @@ export class ExcalidrawCharacterization extends ExcalidrawSync {
   // a null slide, then addLateSlide).
   async lateSlideIsPlacedUnderTheDrawings() {
     await this.modPage.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
-    expect(await currentPageId(this.modPage.page)).toBe('page:1');
+    expect(await currentPageId(this.modPage.page)).toBe(await pageRef(this.modPage.page, 1));
     const timeoutMs = await this.modPage.page.evaluate(
       () =>
         (
@@ -494,7 +502,7 @@ export class ExcalidrawCharacterization extends ExcalidrawSync {
           message: 'the page is shown once the slide wait times out',
           timeout: ELEMENT_WAIT_LONGER_TIME,
         })
-        .toBe('page:2');
+        .toBe(await pageRef(this.modPage.page, 2));
       await expect.poll(() => slide.held.length, { message: 'the slide request is held' }).toBeGreaterThan(0);
       await expect(this.modPage.page.locator(e.whiteboard)).toHaveAttribute('data-ready', 'true');
 
@@ -538,7 +546,7 @@ export class ExcalidrawCharacterization extends ExcalidrawSync {
       );
       await this.modPage.hasElementCount(e.wbDraw, 3, 'the mirror still lists the three strokes');
       expect(await freedrawElements(this.modPage.page)).toHaveLength(3);
-      expect(await currentPageId(this.modPage.page)).toBe('page:2');
+      expect(await currentPageId(this.modPage.page)).toBe(await pageRef(this.modPage.page, 2));
     } finally {
       await slide.release();
     }

@@ -132,35 +132,29 @@ public class PresentationConversionCompletionService {
         notifier.sendConversionCompletedMessage(p.pres);
 
         String meetingId = p.pres.getMeetingId();
-        //Store presentation outputs in cache (if enabled)
-        if(!p.pres.getUploadedFileHash().isEmpty()) {
+        //Store presentation outputs in cache (if enabled). The upload of an insert only reads the cache: its
+        //files are moved into the target before this point could archive them.
+        if(!p.pres.getUploadedFileHash().isEmpty() && !p.pres.isInsert()) {
             try {
-                String remoteFileName = p.pres.getUploadedFileHash() + ".tar.gz";
+                String remoteFileName = p.pres.getUploadedFileHash() + PresentationFileProcessor.CACHE_KEY_SUFFIX;
                 Meeting meeting = ServiceUtils.findMeetingFromMeetingID(meetingId);
                 if(meeting != null && meeting.isPresentationConversionCacheEnabled() && !s3FileManager.exists(remoteFileName)) {
                     File parentDir = new File(p.pres.getUploadedFile().getParent());
+                    Map<Integer, String> pageIds = new HashMap<>();
+                    for (int num = 1; num <= p.pres.getNumberOfPages(); num++) {
+                        pageIds.put(num, p.pres.pageId(num));
+                    }
                     File compressedFile = TarGzManager.compress(
                             parentDir.getAbsolutePath(),
                             p.pres.getUploadedFileHash(),
-                            p.pres.getNumberOfPages()
+                            p.pres.getNumberOfPages(),
+                            pageIds
                     );
                     s3FileManager.upload(remoteFileName, compressedFile);
                     log.info("Presentation outputs stored into cache successfully for {}.", p.pres.getId());
                 }
             } catch (Exception e) {
                 log.error("Error while storing presentations outputs into cache: {}", e.getMessage());
-            }
-        }
-
-        // Remove PDF of each page (it was necessary just during conversions)
-        String presDir = p.pres.getUploadedFile().getParent();
-        for (int page = 1; page <= p.pres.getNumberOfPages(); page++) {
-            File pageFile = new File(presDir + "/page" + "-" + page + ".pdf");
-            if(pageFile.exists()) {
-                boolean deleted = pageFile.delete();
-                if (!deleted) {
-                    log.warn("Failed to delete {}", pageFile.getAbsolutePath());
-                }
             }
         }
     }

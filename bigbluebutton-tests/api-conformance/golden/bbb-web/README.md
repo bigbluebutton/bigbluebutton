@@ -80,7 +80,76 @@ there compares like with like.
   `join.session.ignored-params` and `create.breakouts.sequence`) were
   recorded from a stack running packages built from v4.0.x-develop of that
   day (3fc5b07e3d), and `getJoinUrl.signed-url.parameters` was recorded
-  again for its new check step; its answers didn't change.
+  again for its new check step; its answers didn't change. On 2026-11-23
+  the side-effect cases (`create/` redis, breakout-rooms, dashboard,
+  plugins, client-settings, shared-notes and fetch; `end/` markers and
+  dashboard) were recorded from a fresh stack (`make reset`) running
+  packages built from v4.0.x-develop of that day (aca03d0651). On
+  2026-11-24 `end.markers.none` was recorded again, from the same
+  packages, for its new step; its answer didn't change. The same day
+  `create.breakout-rooms.capture`, `create.fetch.two-requests` and the
+  `download-error` variants of `create.client-settings.failed` and
+  `create.shared-notes.failed` were added, and
+  `create.breakout-rooms.redis` recorded again because its
+  `meeting:breakout` step is now documented rather than compared; its
+  answer didn't change.
+
+  On 2026-11-23 the breakout room cases (`getMeetingInfo/`, `getMeetings/`
+  and `end/` breakout-rooms) were recorded from a stack running packages
+  built from v4.0.x-develop of that day (aca03d0651; the three commits
+  since, to the HTML5 client and bbb-libreoffice, change none of them).
+  On 2026-11-24 `getMeetingInfo.breakout-rooms.room` was recorded again,
+  from the same packages, for its rooms' new 601-second duration; only
+  the duration changed.
+
+  On 2026-11-25 the presentation cases were added: insertDocument's
+  (`insertDocument/insertDocument.{errors,success,compat}.*`), create's
+  documents (`create/create.presentation.*`,
+  `create/create.default-presentation.*`), the body modules of
+  `create.client-settings.body*` (`body` and `body-and-url` under the
+  client-settings-body profile, `body-strict` under
+  client-settings-body-strict) and `create.shared-notes.body*`,
+  and the slide routes (`presentation/presentation.slides.*`,
+  `presentation/presentation.authz.*`). They were recorded from a stack
+  running packages built from v4.0.x-develop of that day (c9a1df59ca).
+  `presentation.slides.leftover-page-token-keys`, under the
+  leftover-page-token-keys profile, was added on 2026-12-03, from packages
+  built from the change that stops reading pageTokenSecret (#26889), on
+  v4.0.x-develop 8fd253ad7b.
+
+  On 2026-11-27 the presentation upload cases were added: the token
+  requests (`presentation/presentation.upload-token.*`), checkPresentation
+  (`presentation/presentation.check.*`) and the uploads
+  (`presentation/presentation.upload.*`, `expiry` under the
+  short-upload-start-timeout profile). They were recorded from a stack
+  running packages built from v4.0.x-develop of that day (b40adcc3c8).
+
+  On 2026-11-27 the presentation conversion cases were added
+  (`presentation/presentation.conversion.*`; `blank-page` under the
+  tight-limits profile, `office-precheck` under office-precheck, `pngs`
+  under generate-pngs, `scan-failed-stored` under clamav-scan-unreachable,
+  and the `virus-*` cases under clamav-scan, with ClamAV running), from
+  the same packages. The `kinds` variants `odg` and `jpeg` and
+  `unsupported-reported` were added on 2026-11-30, from packages built
+  from v4.0.x-develop of that day (d23b070b75).
+
+  On 2026-11-30 bbb-web started reporting a document it won't convert,
+  given to create or insertDocument, as INVALID_MIME_TYPE, and akka-apps
+  started making the presenter's row for that error, FILE_VIRUS and
+  SCAN_FAILED (#26813, #26793). `unsupported-reported`, the new
+  `unsupported-inline`, `scan-failed-stored` and `virus-insert` (with
+  ClamAV running) were recorded again from packages built from that
+  change, on v4.0.x-develop of that day (14be447fd5).
+
+  On 2026-12-02 `join.breakout-rooms.moved-user` was added, from packages
+  built from v4.0.x-develop of that day (70e387b19d).
+
+  On 2026-12-02 the integrator cases were added (`*.greenlight.*`,
+  `*.moodle.*`, `*.scalelite.*` and `*.api-php.*`), with
+  `updateRecordings.meta.camel-case-key`, which took over the
+  `camel-case-key` variant of `updateRecordings.meta.update` as a defect
+  case. They were recorded from a stack running packages built from
+  v4.0.x-develop of that day (70e387b19d).
 
 ## Reviewing
 

@@ -144,6 +144,8 @@ func TestDecodePoll(t *testing.T) {
 		{"trailing newline", `{"pageId":"p/1\n","answers":[]}`, invalid("p/1\n")},
 		{"presentation id of 100", `{"pageId":"` + long + `/1","answers":[]}`, defaults(long + "/1")},
 		{"every fallback", `{"pageId":"p/1","answers":[]}`, defaults("p/1")},
+		{"opaque page id", `{"pageId":"3f2b8c1e-5d4a-4f6b-9c7d-0e1a2b3c4d5e","answers":[]}`, defaults("3f2b8c1e-5d4a-4f6b-9c7d-0e1a2b3c4d5e")},
+		{"empty page id", `{"pageId":"","answers":[]}`, invalid("")},
 		{"well typed", `{"pageId":"pres-1.a_b/12","requesterId":"u1","pollId":"poll-1","questionText":"Q?","questionType":"YN",` +
 			`"answers":[{"id":0,"key":"Yes","numVotes":2,"isCorrectAnswer":true},{"id":1,"key":"No","numVotes":1}],` +
 			`"numRespondents":3,"numResponders":3,"x":10.5,"y":-4,"width":400,"height":250}`,

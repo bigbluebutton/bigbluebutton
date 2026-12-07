@@ -6,7 +6,6 @@ object Dependencies {
 
   object Versions {
     // Scala
-    val scala = "2.13.9"
     val junit = "4.12"
     val junitInterface = "0.11"
     val scalactic = "3.0.8"
@@ -36,7 +35,7 @@ object Dependencies {
 
     // Database
     val slick = "3.4.1"
-    val postgresql = "42.7.14"
+    val postgresql = "42.7.15"
     val slickPg = "0.21.1"
 
     // Test
@@ -47,9 +46,6 @@ object Dependencies {
   }
 
   object Compile {
-    val scalaLibrary = "org.scala-lang" % "scala-library" % Versions.scala
-    val scalaCompiler = "org.scala-lang" % "scala-compiler" % Versions.scala
-
     val pekkoActor = "org.apache.pekko" %% "pekko-actor" % Versions.pekkoVersion
     val pekkoSlf4j = "org.apache.pekko" %% "pekko-slf4j" % Versions.pekkoVersion
 
@@ -97,8 +93,6 @@ object Dependencies {
     Test.akkaTestKit)
 
   val runtime = Seq(
-    Compile.scalaLibrary,
-    Compile.scalaCompiler,
     Compile.pekkoActor,
     Compile.pekkoSlf4j,
     Compile.pekkoStream,

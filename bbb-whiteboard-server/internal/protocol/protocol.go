@@ -190,7 +190,7 @@ func validID(v any) (string, bool) {
 	return s, utf16Len(s) <= maxIDLength
 }
 
-// pageIDOf is the pageId of a message that must match PAGE_ID_PATTERN.
+// pageIDOf is the pageId of a message that must pass ValidPageID.
 func pageIDOf(msg map[string]any) (string, bool) {
 	s, ok := msg["pageId"].(string)
 	if !ok || !ValidPageID(s) {
@@ -446,7 +446,9 @@ func histogram(v any) (HistogramCounts, bool) {
 	return HistogramCounts{Counts: counts, Sum: sum}, true
 }
 
-// ValidPageID is PAGE_ID_PATTERN of src/model/board.ts: /^[A-Za-z0-9._-]{1,100}\/\d{1,5}$/.
+// ValidPageID is the check of a page id: 1 to 100 of [A-Za-z0-9._-], the opaque page id of
+// BigBlueButton (a UUID), optionally followed by /<1 to 5 digits>, the <presentationId>/<num> form
+// that page ids had before they became opaque: /^[A-Za-z0-9._-]{1,100}(\/\d{1,5})?$/.
 func ValidPageID(pageID string) bool {
 	slash := -1
 	for i := 0; i < len(pageID); i++ {
@@ -458,6 +460,9 @@ func ValidPageID(pageID string) bool {
 		if !(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '.' || c == '_' || c == '-') {
 			return false
 		}
+	}
+	if slash < 0 {
+		return len(pageID) >= 1 && len(pageID) <= 100
 	}
 	if slash < 1 || slash > 100 {
 		return false

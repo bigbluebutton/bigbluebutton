@@ -87,7 +87,7 @@ type (
 	// EndedEvent is MeetingEndingEvtMsg or MeetingDestroyedEvtMsg.
 	EndedEvent struct{ Name string }
 	// PollEvent is PollResultForWhiteboardEvtMsg as drawPollResult reads it: Valid false when pageId
-	// does not match PAGE_ID_PATTERN or answers is not an array (ignored with a warning). Numbers are
+	// does not match pageIDPattern or answers is not an array (ignored with a warning). Numbers are
 	// finite numbers or their fallback (width 300, height 200, the others 0).
 	PollEvent struct {
 		PageID      string
@@ -136,8 +136,9 @@ func Decode(m Message) Event {
 	return nil
 }
 
-// pageIDPattern is PAGE_ID_PATTERN of src/model/board.ts, the check of drawPollResult.
-var pageIDPattern = regexp.MustCompile(`^[A-Za-z0-9._-]{1,100}/[0-9]{1,5}$`)
+// pageIDPattern is the page id check of protocol.ValidPageID, the check of drawPollResult: the
+// opaque page id, or the <presentationId>/<num> form page ids had before.
+var pageIDPattern = regexp.MustCompile(`^[A-Za-z0-9._-]{1,100}(/[0-9]{1,5})?$`)
 
 // decodePoll is the coercion of drawPollResult before anything is drawn.
 func decodePoll(b map[string]any) PollEvent {

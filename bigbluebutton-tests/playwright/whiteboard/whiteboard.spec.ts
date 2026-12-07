@@ -6,8 +6,10 @@ import { test } from '../core/setup/fixtures';
 import { ChangeStyles } from './changeStyles';
 import { DrawShape } from './drawShape';
 import { EditedShapeRemoved } from './editedShapeRemoved';
+import { MenuArrowKeys } from './menuArrowKeys';
 import { MultiUserWhiteboard } from './multiUserWhiteboard';
 import { NavigationLimits } from './navigationLimits';
+import { PageIdentity } from './pageIdentity';
 import { ShapeOptions } from './shapeOptions';
 import { ShapeTools } from './shapeTools';
 import { SlideChangeBlank } from './slideChangeBlank';
@@ -196,6 +198,17 @@ test.describe.parallel('Whiteboard tools', { tag: '@ci' }, () => {
     const blank = new SlideChangeBlank(browser, context);
     await blank.initModPage(page, { testInfo });
     await blank.noBlankOnSlideChange();
+  });
+
+  test('Arrow keys move through the whiteboard menus without nudging shapes or changing slides', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    linkIssue(26773);
+    const menuArrowKeys = new MenuArrowKeys(browser, context);
+    await menuArrowKeys.initModPage(page, { testInfo });
+    await menuArrowKeys.arrowKeysInsideMenus();
   });
 
   test('Slide change with a broken background asset degrades without hanging', async ({
@@ -514,5 +527,40 @@ test.describe.parallel('Whiteboard navigation limits', { tag: '@ci' }, () => {
     await navigation.initModPage(page, { testInfo });
     await navigation.initUserPage(context, { testInfo });
     await navigation.writerMovesOwnShapesInSmallWindow();
+  });
+});
+
+// Pages are identified by a page id that does not change; these check what used the page number before.
+test.describe.parallel('Page identity', { tag: '@ci' }, () => {
+  test('Annotations stay on their slide across a presentation switch', async ({ browser, context, page }, testInfo) => {
+    const pageIdentity = new PageIdentity(browser, context);
+    await pageIdentity.initPages(page, testInfo);
+    await pageIdentity.annotationsStayOnTheirSlideAcrossPresentations();
+  });
+
+  test('Taking presenter, then navigating and toggling the infinite whiteboard', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    const pageIdentity = new PageIdentity(browser, context);
+    await pageIdentity.initModPage(page, { testInfo });
+    await pageIdentity.initModPage2(context, {
+      testInfo,
+      clientSettingsOverrides: { public: { whiteboard: { allowInfiniteWhiteboard: true } } },
+    });
+    await pageIdentity.takePresenterThenNavigateAndToggleInfiniteWhiteboard();
+  });
+
+  test('Removing a presentation while another user draws', async ({ browser, context, page }, testInfo) => {
+    const pageIdentity = new PageIdentity(browser, context);
+    await pageIdentity.initPages(page, testInfo);
+    await pageIdentity.removePresentationWhileAnotherUserDraws();
+  });
+
+  test('Each slide keeps its own zoom', async ({ browser, context, page }, testInfo) => {
+    const pageIdentity = new PageIdentity(browser, context);
+    await pageIdentity.initModPage(page, { testInfo });
+    await pageIdentity.zoomIsKeptPerSlide();
   });
 });

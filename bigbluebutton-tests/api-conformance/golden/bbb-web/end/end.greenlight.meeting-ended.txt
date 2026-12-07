@@ -1,0 +1,10 @@
+# Recorded by bbb-conform record. Review it with bbb-conform review before committing.
+case end.greenlight.meeting-ended
+target bbb-web
+
+== step 4: sink ${uid}
+$.method "GET"
+$.path "/${uid}/meeting_ended"
+$.query.meetingID "${uid}"
+$.query.recordingmarks "false"
+$.query.token "eyJhbGciOiJIUzI1NiJ9.eyJtZWV0aW5nX2lkIjoieCJ9.c2lnbmF0dXJl"

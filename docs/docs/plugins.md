@@ -921,7 +921,7 @@ export const { logger: pluginLogger } = BbbPluginSdk.getPluginApi(uuid);
 
 ### Realtime data consumption
 
-- `useCurrentPresentation` hook: provides information regarding the current presentation;
+- `useCurrentPresentation` hook: provides information regarding the current presentation. `currentPage.id` is the page id, an opaque id that does not change when pages move; `currentPage.num` is the position of the page in the presentation, which can change. Do not read the page number out of the id;
 - `useLoadedUserList` hook: provides information regarding the loaded user list (displayed in the screen);
 - `useCurrentUser` hook: provides information regarding the current user;
 - `useUsersBasicInfo` hook: provides information regarding all users (only crucial information: userId, name and role);
@@ -1255,7 +1255,8 @@ For a complete working example, see the [sample-generic-content-sidekick-plugin]
     - addLocale: this function sends a locale to be added to the available options
   
   - presentation:
-    - upload: uploads a new presentation to BigBlueButton;
+    - upload: uploads a new presentation to BigBlueButton. The command is ignored when the user is not the presenter, or in a breakout room when `public.app.breakouts.allowPresentationManagementInBreakouts` is `false`;
+    - insertPages: inserts pages into the current presentation, at a 1-based position: `insertPages(position, content?, mimeType?, filename?)`. With `content` `null` or absent it inserts one blank page; otherwise it inserts the pages of the file (`mimeType` defaults to `application/pdf`; an image cannot be inserted). The server adjusts the position: 0 or less inserts at the beginning, more than the number of pages inserts at the end; a position that is not an integer, or does not fit in a 32-bit integer, is ignored. The command is ignored when the user is not the presenter, when there is no current presentation, or in a breakout room when `public.app.breakouts.allowPresentationManagementInBreakouts` is `false`; it does not change the current slide. A plugin can send several commands in a row without waiting for anything between them: they are applied in the order they were sent. The position refers to the presentation as the client shows it when the command is sent: inserts still in progress do not count, and the server accounts for them. The command returns nothing to the plugin; the user is notified of the outcome. Each command counts against the user's limit of presentation upload requests, so a plugin that sends commands in a loop can use it up;
 
 As these commands can change state in the back-end, "permission control" is available based on role for some of the Commands (in the manifest), those are:
   - chat:

@@ -34,7 +34,7 @@
 //	func DecodeClientMessage(data []byte, limits Limits) (ClientMessage, *ProtocolError)
 //	func EncodeClientMessage(m ClientMessage) []byte   // JSON that decodes to the same message
 //	func EncodePong(m ClientMessage) []byte            // JSON.stringify({t:'pong',id,ts}) of onClientPing
-//	func ValidPageID(pageID string) bool                // PAGE_ID_PATTERN of src/model/board.ts
+//	func ValidPageID(pageID string) bool                // the page id check (opaque id, or <presId>/<num>)
 //	func ChangeIDText(c model.Change) string            // String(c?.id) of connection.ts, the id of a refusal ack
 //
 // From internal/model: type Change struct{ Raw map[string]any } (values decoded with UseNumber).
@@ -136,7 +136,7 @@ var errorCases = []errCase{
 	{"subscribe pageId missing", "{\"t\":\"subscribe\"}", "invalid-page", "invalid pageId"},
 	{"subscribe pageId number", "{\"t\":\"subscribe\",\"pageId\":5}", "invalid-page", "invalid pageId"},
 	{"subscribe pageId null", "{\"t\":\"subscribe\",\"pageId\":null}", "invalid-page", "invalid pageId"},
-	{"subscribe pageId bad pattern", "{\"t\":\"subscribe\",\"pageId\":\"pres-1\"}", "invalid-page", "invalid pageId"},
+	{"subscribe pageId bad pattern", "{\"t\":\"subscribe\",\"pageId\":\"pres-1/\"}", "invalid-page", "invalid pageId"},
 	{"subscribe pageId 6 digits", "{\"t\":\"subscribe\",\"pageId\":\"p/123456\"}", "invalid-page", "invalid pageId"},
 	{"subscribe pageId trailing newline", "{\"t\":\"subscribe\",\"pageId\":\"p/1\\n\"}", "invalid-page", "invalid pageId"},
 	// commit: txId, then pageId, then changes.
@@ -145,10 +145,10 @@ var errorCases = []errCase{
 	{"commit txId 65", "{\"t\":\"commit\",\"txId\":\"" + strings.Repeat("t", 65) + "\",\"pageId\":\"pres-1/1\",\"changes\":[{\"id\":\"e1\"}]}", "protocol", "txId required"},
 	{"commit txId 33 emoji (66 units)", "{\"t\":\"commit\",\"txId\":\"" + emoji(66) + "\",\"pageId\":\"pres-1/1\",\"changes\":[{\"id\":\"e1\"}]}", "protocol", "txId required"},
 	{"commit txId number", "{\"t\":\"commit\",\"txId\":7,\"pageId\":\"pres-1/1\",\"changes\":[{\"id\":\"e1\"}]}", "protocol", "txId required"},
-	{"commit txId bad and pageId bad", "{\"t\":\"commit\",\"txId\":\"\",\"pageId\":\"x\",\"changes\":[]}", "protocol", "txId required"},
-	{"commit pageId bad", "{\"t\":\"commit\",\"txId\":\"tx1\",\"pageId\":\"pres-1\",\"changes\":[{\"id\":\"e1\"}]}", "invalid-page", "invalid pageId"},
+	{"commit txId bad and pageId bad", "{\"t\":\"commit\",\"txId\":\"\",\"pageId\":\"x/\",\"changes\":[]}", "protocol", "txId required"},
+	{"commit pageId bad", "{\"t\":\"commit\",\"txId\":\"tx1\",\"pageId\":\"pres-1/\",\"changes\":[{\"id\":\"e1\"}]}", "invalid-page", "invalid pageId"},
 	{"commit pageId missing", "{\"t\":\"commit\",\"txId\":\"tx1\",\"changes\":[{\"id\":\"e1\"}]}", "invalid-page", "invalid pageId"},
-	{"commit pageId bad and changes bad", "{\"t\":\"commit\",\"txId\":\"tx1\",\"pageId\":\"x\",\"changes\":5}", "invalid-page", "invalid pageId"},
+	{"commit pageId bad and changes bad", "{\"t\":\"commit\",\"txId\":\"tx1\",\"pageId\":\"x/\",\"changes\":5}", "invalid-page", "invalid pageId"},
 	{"commit changes missing", "{\"t\":\"commit\",\"txId\":\"tx1\",\"pageId\":\"pres-1/1\"}", "protocol", "changes required"},
 	{"commit changes empty", "{\"t\":\"commit\",\"txId\":\"tx1\",\"pageId\":\"pres-1/1\",\"changes\":[]}", "protocol", "changes required"},
 	{"commit changes null", "{\"t\":\"commit\",\"txId\":\"tx1\",\"pageId\":\"pres-1/1\",\"changes\":null}", "protocol", "changes required"},
@@ -158,7 +158,7 @@ var errorCases = []errCase{
 	{"clearPage txId missing", "{\"t\":\"clearPage\",\"pageId\":\"pres-1/1\"}", "protocol", "txId required"},
 	{"clearPage txId empty", "{\"t\":\"clearPage\",\"txId\":\"\",\"pageId\":\"pres-1/1\"}", "protocol", "txId required"},
 	{"clearPage txId 65", "{\"t\":\"clearPage\",\"txId\":\"" + strings.Repeat("t", 65) + "\",\"pageId\":\"pres-1/1\"}", "protocol", "txId required"},
-	{"clearPage pageId bad", "{\"t\":\"clearPage\",\"txId\":\"tx1\",\"pageId\":\"pres-1\"}", "invalid-page", "invalid pageId"},
+	{"clearPage pageId bad", "{\"t\":\"clearPage\",\"txId\":\"tx1\",\"pageId\":\"pres-1/\"}", "invalid-page", "invalid pageId"},
 	{"clearPage pageId missing", "{\"t\":\"clearPage\",\"txId\":\"tx1\"}", "invalid-page", "invalid pageId"},
 	{"clearPage both bad", "{\"t\":\"clearPage\",\"txId\":5,\"pageId\":5}", "protocol", "txId required"},
 }
@@ -550,7 +550,7 @@ func TestChangeIDText(t *testing.T) {
 	}
 }
 
-// PAGE_ID_PATTERN = /^[A-Za-z0-9._-]{1,100}\/\d{1,5}$/ (ASCII digits only, no newline before the end).
+// /^[A-Za-z0-9._-]{1,100}(\/\d{1,5})?$/ (ASCII digits only, no newline before the end).
 func TestValidPageID(t *testing.T) {
 	cases := []struct {
 		id string
@@ -577,8 +577,13 @@ func TestValidPageID(t *testing.T) {
 		{"a/+1", false},
 		{"a/1.0", false},
 		{"", false},
-		{"a", false},
-		{"1", false},
+		{"a", true},
+		{"1", true},
+		{"3f2b8c1e-5d4a-4f6b-9c7d-0e1a2b3c4d5e", true},
+		{strings.Repeat("a", 100), true},
+		{strings.Repeat("a", 101), false},
+		{"a b", false},
+		{"a\n", false},
 		{"a/1\x00", false},
 	}
 	for _, c := range cases {
@@ -623,9 +628,9 @@ func TestErrorKeepsType(t *testing.T) {
 	cases := []struct{ text, wantT string }{
 		{`{"t":"hello","protocol":2,"clientId":"c1"}`, "hello"},
 		{`{"t":"hello","protocol":1}`, "hello"},
-		{`{"t":"subscribe","pageId":"x"}`, "subscribe"},
+		{`{"t":"subscribe","pageId":"x/"}`, "subscribe"},
 		{`{"t":"commit","txId":"","pageId":"pres-1/1","changes":[{}]}`, "commit"},
-		{`{"t":"commit","txId":"tx1","pageId":"x","changes":[{}]}`, "commit"},
+		{`{"t":"commit","txId":"tx1","pageId":"x/","changes":[{}]}`, "commit"},
 		{`{"t":"commit","txId":"tx1","pageId":"pres-1/1","changes":[]}`, "commit"},
 		{`{"t":"clearPage","txId":"tx1"}`, "clearPage"},
 		{`{"t":"clearPage","pageId":"pres-1/1"}`, "clearPage"},

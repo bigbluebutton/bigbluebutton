@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Greenlight v3 renames a recording with updateRecordings and meta_name
+# (bigbluebutton/greenlight@8650a22aee, app/controllers/api/v1/recordings_controller.rb:50),
+# through bigbluebutton-api-ruby 2.0.0: SHA-1, params sorted. It reads the
+# name back from metadata/name. The recording is conform-rec-mut-meta;
+# serial, with it put back before and after.
+id: updateRecordings.greenlight.rename
+title: Greenlight's rename sets the recording's name metadata
+endpoint: updateRecordings
+class: contract
+tags: [ci, serial]
+requires: [recordings-fs]
+defs:
+  rec: &rec 13ed80f250c8d538c9570d0240900f30c9867b0b-1700028800000
+steps:
+  - restore: {recordings: [*rec]}
+  - call: updateRecordings
+    sign: sha1
+    params: {meta_name: Renamed recording, recordID: *rec}
+    expect:
+      returncode: SUCCESS
+      xpath: {/response/updated: "true"}
+  - call: getRecordings
+    sign: sha1
+    params: {recordID: *rec}
+    expect:
+      returncode: SUCCESS
+      xpath: {/response/recordings/recording/metadata/name: Renamed recording}
+teardown:
+  - restore: {recordings: [*rec]}

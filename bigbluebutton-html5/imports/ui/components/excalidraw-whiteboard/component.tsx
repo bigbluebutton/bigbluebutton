@@ -115,7 +115,7 @@ export interface ExcalidrawWhiteboardProps {
   };
   publishViewport: (page: CurrentPage, viewport: ReturnType<typeof toViewport>) => void;
   publishCursor: (whiteboardId: string, x: number, y: number) => void;
-  skipToSlide: (num: number) => void;
+  skipToSlide: (num: number, seenTotalPages: number) => void;
   onMounted: () => void;
   setEngine: (engine: WhiteboardEngine | null) => void;
 }

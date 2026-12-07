@@ -74,7 +74,7 @@ const PresentationContainer = ({
   useBoardActivity(
     restoreOnUpdate && !presentationIsOpen,
     currentPageId,
-    () => MediaService.setPresentationIsOpen(layoutContextDispatch, true),
+    () => MediaService.reopenPresentation(layoutContextDispatch),
   );
 
   const [fitToWidth, setPresentationFitToWidth] = usePresentationFitToWidth();
@@ -243,7 +243,7 @@ const PresentationContainer = ({
           setMultiUserWhiteboardEnabled,
           setMultiUserWhiteboardDisabled,
           multiUserSize: multiUserData.size,
-          setPresentationIsOpen: MediaService.setPresentationIsOpen,
+          reopenPresentation: MediaService.reopenPresentation,
           isDefaultPresentation: currentPresentationPage?.isDefaultPresentation,
           presentationAreaSize,
           currentUser,

@@ -37,7 +37,7 @@ Many of the configuration files have local overrides so the administrator can sp
 | /usr/share/livekit-server/livekit-sip.yaml                              | /etc/bigbluebutton/livekit-sip.yaml              | Merged when `livekit-sip` starts                                                 |
 | /usr/share/bbb-shared-notes-server/config/default.yml                   | /etc/bigbluebutton/bbb-shared-notes-server.yml   |                                                  |
 | /usr/share/bbb-whiteboard-server/default.yml                            | /etc/bigbluebutton/bbb-whiteboard-server.yml     | Whiteboard sync server (Excalidraw whiteboard)   |
-| /usr/local/bigbluebutton/bbb-export-annotations/config/default.json    | /etc/bigbluebutton/bbb-export-annotations/production.json (was /etc/bigbluebutton/bbb-export-annotations.json before 4.1) | JSON; arrays are merged by replacement           |
+| /usr/local/bigbluebutton/bbb-export-annotations/config/default.json    | /etc/bigbluebutton/bbb-export-annotations/production.json (4.0 had none: edits to `config/settings.json` are lost on the upgrade) | JSON; arrays are merged by replacement           |
 | /usr/local/bigbluebutton/core/scripts/bigbluebutton.yml                 | /etc/bigbluebutton/recording/recording.yml       | Top-level keys in the override replace the shipped values as a whole (for example the complete `steps` map) |
 | /usr/local/bigbluebutton/core/scripts/presentation.yml                  | /etc/bigbluebutton/recording/presentation.yml    | Top-level keys in the override replace the shipped values as a whole                |
 | /usr/local/bigbluebutton/core/scripts/video.yml                         | /etc/bigbluebutton/recording/video.yml           | Presets are merged by name: a preset in the override replaces the shipped preset of the same name as a whole |
@@ -63,6 +63,12 @@ securitySalt=UsanRxRk938d02cTWfAqSM9Cvin7bnzsREfqFfzpf2U
 ```
 
 This override will ensure that `bbb-web` uses the above values regardless of changes the packaging scripts make to the upgrade.
+
+The packages generate `securitySalt` once, in this file, and never change a usable value that is already set here (one that is not empty and not the `CHANGE_ME` placeholder; a `${...}` reference to an environment variable, such as `${BBB_API_SECRET}` set in `/etc/bigbluebutton/bbb-web.env`, is kept). On an upgrade from a version that kept it only in `bigbluebutton.properties`, the value in use is copied here.
+
+`securitySalt` must be set in this file: the packaged `bigbluebutton.properties` only holds the `CHANGE_ME_API_SECRET` placeholder, and `bbb-web` refuses to start with it. A configuration-management template that writes this file must include `securitySalt`.
+
+The key that signs presentation page tokens needs no setting: `bbb-web` makes a new one each time it starts. `pageTokenSecret`, which BigBlueButton 4.0.3 to 4.0.5 required, is no longer read, and neither is `beans.presentationService.pageTokenSecret`: the `bbb-web` package removes both from this file when it is installed or upgraded, and `bbb-web` logs a warning if either is set again.
 
 Settings can also be given as `-D` system properties or environment variables. The order, highest first, is: `-D` > environment > `/etc/bigbluebutton/bbb-web.properties` > `/usr/share/bbb-web/WEB-INF/classes/bigbluebutton.properties`. An environment variable uses the key in upper case with `.` as `_` (for example `BIGBLUEBUTTON_WEB_SERVERURL` or `SECURITYSALT`), or the exact key name.
 
