@@ -171,6 +171,9 @@ const UserListItem: React.FC<UserListItemProps> = ({
   return (
     <Styled.UserItemContents
       as="li"
+      // Pages after the first are wrapped in the intersection watcher's div, and Firefox gives an
+      // li that is not a direct child of its list no list-item role unless it is explicit.
+      role="listitem"
       id={`user-index-${index}`}
       className="bbb-user-list-item"
       tabIndex={-1}
