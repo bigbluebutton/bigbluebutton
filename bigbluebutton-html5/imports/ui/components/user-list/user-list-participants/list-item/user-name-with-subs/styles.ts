@@ -7,6 +7,7 @@ import { PluginButtonIcon } from '/imports/ui/components/plugins/plugin-icon/sty
 import VisuallyHidden from '/imports/ui/components/common/visually-hidden/styles';
 
 const UserNameContainer = styled.div`
+  position: relative;
   display: flex;
   flex-flow: column;
   min-width: 0;
