@@ -3,6 +3,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
@@ -203,7 +204,7 @@ const TITLE_ID = 'meetingEndedTitle';
 const COUNTDOWN_ID = 'meetingEndedCountdown';
 const STAY_BUTTON_ID = 'meetingEndedStayButton';
 const REDIRECT_BUTTON_ID = 'meetingEndedRedirectButton';
-// seconds left when the countdown is announced again to screen readers
+// the countdown is announced again to screen readers once it gets to this many seconds left or fewer
 const COUNTDOWN_REMINDER_SECONDS = 10;
 
 const MeetingEnded: React.FC<MeetingEndedProps> = ({
@@ -395,9 +396,21 @@ const MeetingEnded: React.FC<MeetingEndedProps> = ({
     if (countdown.active) document.getElementById(STAY_BUTTON_ID)?.focus();
   }, []);
 
+  // armed while more than COUNTDOWN_REMINDER_SECONDS are left: a late timer can skip the exact second,
+  // so the reminder goes out once, on the first tick at or below it, with the time actually left
+  const reminderArmedRef = useRef(false);
   useEffect(() => {
-    if (countdown.active && countdown.secondsLeft === COUNTDOWN_REMINDER_SECONDS) {
-      setAnnouncement(countdownMessage(COUNTDOWN_REMINDER_SECONDS));
+    if (!countdown.active) {
+      reminderArmedRef.current = false;
+      return;
+    }
+    if (countdown.secondsLeft > COUNTDOWN_REMINDER_SECONDS) {
+      reminderArmedRef.current = true;
+      return;
+    }
+    if (reminderArmedRef.current) {
+      reminderArmedRef.current = false;
+      setAnnouncement(countdownMessage(countdown.secondsLeft));
     }
   }, [countdown.active, countdown.secondsLeft]);
 

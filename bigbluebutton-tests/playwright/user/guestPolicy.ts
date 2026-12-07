@@ -9,6 +9,9 @@ import { openLockViewers, setGuestPolicyOption } from './util';
 
 const GUEST_REDIRECT_DELAY = 15000;
 const GUEST_REDIRECT_FIRST_MESSAGE = 'You will be taken to the home screen in 15 seconds.';
+// a single jump of 13 s skips the 10 s reminder tick: the reminder must still be announced, with the real time
+const GUEST_REDIRECT_REMINDER_MESSAGE = 'You will be taken to the home screen in 2 seconds.';
+const GUEST_REDIRECT_LAST_MESSAGE = 'You will be taken to the home screen in one second.';
 
 interface CountdownRecord {
   texts: string[];
@@ -263,11 +266,13 @@ export class GuestPolicy extends MultiUsers {
   }
 
   // the meeting is created with guestPolicy=ASK_MODERATOR and a logout URL the test answers;
-  // the attendee's clock is faked from the moment it waits, so the 15 s countdown can be skipped
+  // the attendee's clock is faked and paused from the moment it waits, so the 15 s countdown only moves
+  // when the test moves it, however long the setup takes
   async denyWaitingAttendeeOnFakeClock() {
     await this.initUserPage(this.context, { shouldCloseAudioModal: false, shouldCheckAllInitialSteps: false });
     await this.userPage.hasText(e.guestMessage, /wait/, 'should keep the attendee waiting for a moderator');
     await this.userPage.page.clock.install();
+    await this.userPage.page.clock.pauseAt(Date.now() + 1000);
     await this.recordGuestCountdown();
     await this.modPage.waitAndClick(e.usersListSidebarButton);
     await this.modPage.waitAndClick(e.authenticatedWaitingUsers);
@@ -359,8 +364,19 @@ export class GuestPolicy extends MultiUsers {
     const { page } = this.userPage;
     await page.clock.fastForward(GUEST_REDIRECT_DELAY - 2000);
     await this.userPage.hasText(e.guestMessage, /denied/, 'should keep the denied attendee on the page meanwhile');
+    await expect(
+      page.locator(e.guestDeniedAnnouncement),
+      'should announce the reminder once at or below 10 seconds, with the time actually left',
+    ).toHaveText(GUEST_REDIRECT_REMINDER_MESSAGE);
+    await page.clock.fastForward(1000);
+    await expect(page.locator(e.guestDeniedCountdown), 'should keep counting down').toHaveText(
+      GUEST_REDIRECT_LAST_MESSAGE,
+    );
+    await expect(page.locator(e.guestDeniedAnnouncement), 'should not announce the reminder again').toHaveText(
+      GUEST_REDIRECT_REMINDER_MESSAGE,
+    );
     await this.expectNoZeroSecondsCountdown();
-    await page.clock.fastForward(3000);
+    await page.clock.fastForward(2000);
     await page.waitForURL(`${LOGOUT_URL}**`);
     expect(new URL(page.url()).searchParams.get('reasonCode'), 'should pass the code of the reason').toBe(
       'guest_deny_reason',

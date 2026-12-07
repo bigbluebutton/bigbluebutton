@@ -31,7 +31,13 @@ const useRedirectCountdown = (timeoutMs: number | null, onExpire: () => void): R
   onExpireRef.current = onExpire;
 
   useEffect(() => {
-    if (duration === null || stopped) return undefined;
+    if (duration === null) {
+      // a later countdown with the same duration is a new run: nothing of this one carries over
+      setTick(null);
+      setExpiredDuration(null);
+      return undefined;
+    }
+    if (stopped) return undefined;
 
     const endsAt = Date.now() + duration;
     const interval = setInterval(() => {

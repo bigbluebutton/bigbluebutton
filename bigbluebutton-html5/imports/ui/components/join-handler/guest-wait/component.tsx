@@ -18,7 +18,7 @@ const REDIRECT_TIMEOUT = 15000;
 const COUNTDOWN_ID = 'guestDeniedCountdown';
 const STAY_BUTTON_ID = 'guestDeniedStayButton';
 const LEAVE_BUTTON_ID = 'guestDeniedLeaveButton';
-// seconds left when the countdown is announced again to screen readers
+// the countdown is announced again to screen readers once it gets to this many seconds left or fewer
 const COUNTDOWN_REMINDER_SECONDS = 10;
 
 export const GUEST_STATUSES = {
@@ -145,9 +145,21 @@ const GuestWait: React.FC<GuestWaitProps> = (props) => {
     if (isDenied) document.getElementById(STAY_BUTTON_ID)?.focus();
   }, [isDenied]);
 
+  // armed while more than COUNTDOWN_REMINDER_SECONDS are left: a late timer can skip the exact second,
+  // so the reminder goes out once, on the first tick at or below it, with the time actually left
+  const reminderArmedRef = useRef(false);
   useEffect(() => {
-    if (countdown.active && countdown.secondsLeft === COUNTDOWN_REMINDER_SECONDS) {
-      setAnnouncement(countdownMessage(COUNTDOWN_REMINDER_SECONDS));
+    if (!countdown.active) {
+      reminderArmedRef.current = false;
+      return;
+    }
+    if (countdown.secondsLeft > COUNTDOWN_REMINDER_SECONDS) {
+      reminderArmedRef.current = true;
+      return;
+    }
+    if (reminderArmedRef.current) {
+      reminderArmedRef.current = false;
+      setAnnouncement(countdownMessage(countdown.secondsLeft));
     }
   }, [countdown.active, countdown.secondsLeft]);
 

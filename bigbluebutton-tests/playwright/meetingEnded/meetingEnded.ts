@@ -72,10 +72,13 @@ export class MeetingEnded extends MultiUsers {
     );
   }
 
-  // the moderator page has timeoutBeforeRedirectOnMeetingEnd lowered
+  // the moderator page has timeoutBeforeRedirectOnMeetingEnd lowered; its clock is paused before the meeting
+  // ends, so the countdown only moves when the test moves it, however long the attendee takes to see the end
   async stayStopsTheRedirect() {
-    await this.endMeetingAsModerator();
     const { page } = this.modPage;
+    await page.clock.install();
+    await page.clock.pauseAt(Date.now() + 1000);
+    await this.endMeetingAsModerator();
     const stayButton = page.locator(e.stayOnMeetingEndedPage);
     await this.modPage.hasText(
       e.meetingEndedCountdown,
@@ -97,8 +100,8 @@ export class MeetingEnded extends MultiUsers {
       'should announce that the countdown stopped',
     );
 
-    // longer than the countdown it stopped
-    await page.waitForTimeout(SHORT_REDIRECT_DELAY + 2000);
+    // past the deadline of the countdown it stopped
+    await page.clock.fastForward(SHORT_REDIRECT_DELAY + 2000);
     await this.modPage.hasElement(e.meetingEndedModal, 'should keep the moderator on the meeting ended screen');
     await this.modPage.hasElement(
       e.openLearningDashboardButton,
