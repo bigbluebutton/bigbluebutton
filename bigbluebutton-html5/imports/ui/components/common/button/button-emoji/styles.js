@@ -6,6 +6,7 @@ import {
   colorBackground,
 } from '/imports/ui/stylesheets/styled-components/palette';
 import { btnSpacing } from '/imports/ui/stylesheets/styled-components/general';
+import { smallOnly } from '/imports/ui/stylesheets/styled-components/breakpoints';
 
 const EmojiButtonIcon = styled(Icon)`
   position: absolute;
@@ -39,9 +40,19 @@ const Label = styled.span`
 // drawing's center sits .3em inside its right edge, so the square stops at 5.4em - 48px to
 // leave the big button a 24px strip of its own (1px of margin below). That only bites at the
 // smallest font size (12px, where the square is 15.8px); it never goes below the drawing.
-// On phones and tablets the big buttons are smaller ('md'), so this 24px strip is a desktop figure.
 const TARGET_SIZE = 'max(1em, min(24px, 5.4em - 49px))';
 const targetOffset = `calc(-.2em - (${TARGET_SIZE} - 1em) / 2)`;
+
+// Phones and tablets have smaller big buttons ('md'), sitting side by side with no gap, so the
+// square is not centered there: it hangs from the drawing's top and outer corner, never going
+// past the drawing towards the next button, and grows down (below the big button, where there
+// is nothing) and inwards. The big button keeps its whole top strip, the same as before.
+// On tablets that strip is under 24px (the button is 2.5em high and the drawing 1em), so the
+// target only grows down: the big button keeps all it had. On phones the button is a 2.5rem
+// circle, so the strip is 1.5em: from a 16px font (the default) it is 24px and the target can
+// also be 24px wide; below that it keeps the drawing's width, like the 12px font on desktop.
+const MOBILE_TARGET_HEIGHT = 'max(1em, 24px)';
+const PHONE_TARGET_WIDTH = 'clamp(1em, (1.5em - 23.9px) * 1000, 24px)';
 
 const EmojiButton = styled.button`
   position: absolute;
@@ -69,6 +80,36 @@ const EmojiButton = styled.button`
     margin: -.5em 0 0 -.5em;
     border-radius: 50%;
   }
+
+  ${({ isMobile }) => isMobile && `
+    width: 1em;
+    height: ${MOBILE_TARGET_HEIGHT};
+    right: -.2em;
+    bottom: calc(1em - ${MOBILE_TARGET_HEIGHT});
+
+    @media ${smallOnly} {
+      width: ${PHONE_TARGET_WIDTH};
+    }
+
+    [dir="rtl"] & {
+      right: initial;
+      left: -.2em;
+    }
+
+    &::before,
+    & > ${Label} {
+      top: 0;
+      left: initial;
+      right: 0;
+      margin: 0;
+    }
+
+    [dir="rtl"] &::before,
+    [dir="rtl"] & > ${Label} {
+      left: 0;
+      right: initial;
+    }
+  `}
 
   &::before {
     content: '';
