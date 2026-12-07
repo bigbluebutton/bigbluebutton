@@ -485,6 +485,9 @@ display_bigbluebutton_status () {
     if [ -f /usr/lib/systemd/system/bbb-shared-notes-server.service ]; then
         units="$units bbb-shared-notes-server"
     fi
+    if [ -f /usr/lib/systemd/system/bbb-file-upload.service ]; then
+        units="$units bbb-file-upload"
+    fi
 
     line='—————————————————————————————►'
     for unit in $units; do

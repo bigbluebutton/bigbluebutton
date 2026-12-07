@@ -1,0 +1,46 @@
+if ($bbb_cors_origin = '') { set $bbb_cors_origin '*'; }
+
+location = /bigbluebutton/fileUpload/upload {
+  auth_request /bigbluebutton/connection/checkFileUploadPostAuthorization;
+  auth_request_set $bbb_fu_meeting_id $upstream_http_meeting_id;
+  auth_request_set $bbb_fu_user_id $upstream_http_user_id;
+  auth_request_set $bbb_fu_groups $upstream_http_upload_groups;
+  auth_request_set $bbb_fu_mquota $upstream_http_meeting_quota_mb;
+  auth_request_set $bbb_fu_uquota $upstream_http_user_quota_mb;
+  auth_request_set $bbb_fu_quser $upstream_http_quota_user_id;
+  client_max_body_size 8m;
+  add_header Access-Control-Allow-Origin $bbb_cors_origin always;
+  add_header Access-Control-Allow-Credentials true always;
+  proxy_set_header Meeting-Id $bbb_fu_meeting_id;
+  proxy_set_header User-Id $bbb_fu_user_id;
+  proxy_set_header Upload-Groups $bbb_fu_groups;
+  proxy_set_header Meeting-Quota-Mb $bbb_fu_mquota;
+  proxy_set_header User-Quota-Mb $bbb_fu_uquota;
+  proxy_set_header Quota-User-Id $bbb_fu_quser;
+  rewrite ^ /upload? break;
+  proxy_pass http://bbb-file-upload;
+}
+
+location ~ "^/bigbluebutton/fileUpload/(?<fu_mid>[A-Za-z0-9-]+)/(?<fu_file>[a-f0-9-]{36}\.[a-z0-9]{2,5})$" {
+  auth_request /bigbluebutton/connection/checkFileUploadAuthorization;
+  add_header Access-Control-Allow-Origin $bbb_cors_origin always;
+  add_header Access-Control-Allow-Credentials true always;
+  proxy_pass http://bbb-file-upload/files/$fu_mid/$fu_file;
+}
+
+location = /bigbluebutton/connection/checkFileUploadPostAuthorization {
+  internal;
+  client_max_body_size 8m;
+  proxy_pass_request_body off;
+  proxy_set_header Content-Length "";
+  proxy_set_header X-Original-URI $request_uri;
+  proxy_pass http://bbb-web;
+}
+
+location = /bigbluebutton/connection/checkFileUploadAuthorization {
+  internal;
+  proxy_pass_request_body off;
+  proxy_set_header Content-Length "";
+  proxy_set_header X-Original-URI $request_uri;
+  proxy_pass http://bbb-web;
+}
