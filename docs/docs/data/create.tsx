@@ -555,6 +555,9 @@ const createEndpointTableData = [
                 <li>
                   <code className="language-plaintext highlighter-rouge">infiniteWhiteboard</code> - <b>Infinite Whiteboard (added in BigBlueButton 3.0)</b>
                 </li>
+                <li>
+                  <code className="language-plaintext highlighter-rouge">whiteboardInsertImages</code> - <b>Paste and drop images on the whiteboard (added in BigBlueButton 4.1)</b>
+                </li>
               </ul>
             </li>
             <li>

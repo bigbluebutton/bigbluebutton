@@ -84,6 +84,10 @@ publish only the files its output references. The shared client settings
 `public.fileUpload.maxFileSizeKb` and `public.fileUpload.maxConcurrentUploads` control the per-file size
 shown by the client and the number of simultaneous browser uploads.
 
+### Paste and drop images on the whiteboard
+
+BigBlueButton 4.1 can accept PNG, JPEG, GIF and WebP images pasted or dropped on the whiteboard. Administrators enable it with `public.whiteboard.insertImagesEnabled` in `bbb-html5.yml`; its default is `false`. A meeting can disable it with `disabledFeatures=whiteboardInsertImages`. Uploaded images are included in slide snapshots, annotated PDF exports and presentation recordings when the compatible playback components are installed.
+
 ### Removal of old raw recordings
 
 On a package install, the daily cleanup (`/etc/cron.daily/bigbluebutton`) removes the raw files of a recording after `published_days` once every format in the recording `steps` is published. Before, it waited for every installed format, so a playback format that was installed but not in the steps kept every raw recording. A server that has such a format now removes the raw files of recordings published only in the formats of the steps; to keep them, add the format to the steps or raise `published_days`.

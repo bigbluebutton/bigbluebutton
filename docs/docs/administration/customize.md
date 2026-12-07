@@ -1476,13 +1476,25 @@ If the value cannot be read as a list of strings, akka-apps logs an error naming
 INFO o.b.core.apps.WhiteboardModel$ - Whiteboard annotation types enabled: [arrow, draw, ...]
 ```
 
-The types `embed`, `bookmark`, `image` and `video` are fixed in code and are always rejected. Adding them here has no effect, and akka-apps logs a warning naming the entries it ignored.
+The types `embed`, `bookmark` and `video` are fixed in code and are always rejected. Adding them here has no effect, and akka-apps logs a warning naming the entries it ignored. The `image` type is accepted only for files uploaded by the whiteboard image feature described below; adding it to this list does not enable arbitrary image annotations.
 
 Annotations are also rejected if they carry a link that is not an `http://` or `https://` URL. This applies to the shapes that can hold one (rectangles and other geo shapes, and sticky notes) and is not configurable.
 
 This is a server-side check only; the HTML5 client maintains its own, shorter list. A shape type the client permits but the server rejects is drawn locally for the author, never reaches anyone else, and disappears when they change slide or reload.
 
 Apply the change with `sudo systemctl restart bbb-apps-akka`, or restart everything with `sudo bbb-conf --restart`.
+
+#### Allow images on the whiteboard
+
+BigBlueButton 4.1 can let presenters and participants with whiteboard access paste or drop PNG, JPEG, GIF and WebP images. The feature is disabled by default. Enable it in `/etc/bigbluebutton/bbb-html5.yml`:
+
+```yaml
+public:
+  whiteboard:
+    insertImagesEnabled: true
+```
+
+Restart `bbb-apps-akka` after changing the setting. You can disable the feature for one meeting with `disabledFeatures=whiteboardInsertImages`. The server validates the uploaded-file URL and image shape independently of the client setting, so changing the annotation allowlist is neither required nor sufficient.
 
 #### Configure S3-based cache for presentation assets
 

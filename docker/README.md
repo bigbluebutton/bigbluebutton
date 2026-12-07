@@ -156,7 +156,9 @@ counts as not set.
 - **bbb-export-annotations**: the variables in `config/custom-environment-variables.json`:
   `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, `BBB_WEB_URL` (bbb-web's base URL, e.g.
   `http://web:8090`, without a trailing slash; bbb-apps-akka's `BBB_WEB_API` is the API URL) and
-  `BBB_EXPORT_ANNOTATIONS_*` for the log level, the shared paths and the rasterize timeout.
+  `BBB_EXPORT_ANNOTATIONS_*` for the log level, the shared paths, the rasterize timeout and
+  `BBB_EXPORT_ANNOTATIONS_FILE_UPLOAD_ENDPOINT` (the internal uploaded-file endpoint, default
+  `http://127.0.0.1:8094/files`).
   Environment variables take precedence over a mounted
   `/etc/bigbluebutton/bbb-export-annotations/production.json`.
 - **bbb-record-and-playback**: `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD`, `PLAYBACK_HOST` (the
