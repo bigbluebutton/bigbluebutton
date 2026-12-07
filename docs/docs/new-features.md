@@ -15,6 +15,14 @@ Here's a breakdown of what's new in 4.1 so far.
 
 ### Engagement
 
+#### Paste and upload images in shared notes
+
+Shared notes can now accept PNG, JPEG, GIF, and WebP images by paste, drag and drop, the toolbar,
+or the editor's image menu. The feature is disabled by default with
+`public.sharedNotes.insertImagesEnabled`; it can also be disabled per meeting with
+`disabledFeatures=sharedNotesInsertImages`. Images are embedded in notes exports and recordings, so playback does
+not depend on the live meeting.
+
 #### Ask a participant to share their camera
 
 BigBlueButton 4.1 lets a moderator **ask a participant to turn on their webcam**. With the new `allowModsToRequestCameraShare` option set to `true`, moderators get an *Ask to share camera* entry in the user list; the participant is prompted and may accept or decline. Accepting takes them through the regular camera sharing flow, so the webcam is never started without their consent — a moderator cannot turn on someone's camera remotely. The default (`false`) hides the option entirely. This can be set server-wide in bbb-web's properties or per meeting on the `create` call.

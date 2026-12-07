@@ -620,6 +620,9 @@ const createEndpointTableData = [
                 <li>
                   <code className="language-plaintext highlighter-rouge">sharedNotes</code> - <b>Shared Notes</b>
                 </li>
+                <li>
+                  <code className="language-plaintext highlighter-rouge">sharedNotesInsertImages</code> - <b>Paste, drop, and upload images in Shared Notes (added in BigBlueButton 4.1)</b>
+                </li>
               </ul>
             </li>
             <li>

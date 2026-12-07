@@ -1748,6 +1748,29 @@ HERE
 
 ### HTML5 client
 
+#### Allow images in shared notes
+
+Image insertion in shared notes is disabled by default. Enable pasting, dropping, and uploading
+PNG, JPEG, GIF, and WebP images in `/etc/bigbluebutton/bbb-html5.yml`:
+
+```yaml
+public:
+  sharedNotes:
+    insertImagesEnabled: true
+```
+
+Restart `bbb-apps-akka` and create a new meeting. A front end can disable the feature for one
+meeting with `disabledFeatures=sharedNotesInsertImages`. Exported HTML, PDF, and Markdown embed
+same-meeting images, so an export does not depend on the live meeting or on adjacent files.
+
+The notes server fetches images from `fileUpload.endpoint` in
+`/etc/bigbluebutton/bbb-shared-notes-server.yml`. PDF conversion is all-or-nothing: when the
+isolated converter reaches its memory or time limit, the download reports that the document
+exceeds the converter limit instead of returning a PDF without images. To raise the package
+limits, use `systemctl edit bbb-shared-notes-conversion@.service` for `MemoryHigh`, `MemoryMax`,
+and `RuntimeMaxSec`, and raise `commandExecution.timeout` in the notes server configuration by
+the same amount.
+
 #### Configure when the remaining time banner appears
 
 By default, the HTML5 client shows the remaining time banner when a meeting has fewer than 6 minutes left. To change the threshold, set `public.app.remainingTimeThresholdInMinutes` in `/etc/bigbluebutton/bbb-html5.yml`. For example, the following restores the previous behaviour, where the banner appeared 30 minutes before the end of the meeting:

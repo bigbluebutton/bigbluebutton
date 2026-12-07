@@ -67,6 +67,10 @@ Independent of recording, a running meeting is stored in several places, each wi
     documentExpireMinutesAfterMeetingEnd: 60
   ```
 
+  When image insertion is enabled, shared-notes exports and recordings embed the image bytes in
+  their HTML, Markdown, and PDF output. Those copies follow the retention period of the export or
+  recording that contains them, not the shorter lifetime of the live notes document.
+
 - The Learning Dashboard data (names, join and leave times, talk time, chat and poll activity) is written to `/var/bigbluebutton/learning-dashboard/`. bbb-web deletes the files `learningDashboardCleanupDelayInMinutes` (default 2) minutes after the meeting ended; `0` keeps them permanently, and a front end can set the value per meeting on the `create` call. The deletion is a timer inside bbb-web: if bbb-web is restarted during that delay, the files stay, because the daily cleanup job does not touch this directory. For recorded meetings the archive step keeps a copy in the raw recording directory. The dashboard can be turned off with `disabledFeatures=learningDashboard` in `/etc/bigbluebutton/bbb-web.properties`.
 - Redis holds the events of a recorded meeting until the recording scripts have stored them in the raw recording directory: the sanity step deletes them for meetings with recording marks, the archive step for meetings without.
 - When a meeting is created with `meetingKeepEvents=true` (or `defaultKeepEvents=true` is set in `bbb-web.properties`, default `false`), the events of the meeting are written to `/var/bigbluebutton/events/<meetingId>/events.xml` even if the meeting is not recorded. Breakout rooms inherit the parent meeting's value. No cleanup job removes these files.
