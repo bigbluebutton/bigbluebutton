@@ -118,7 +118,7 @@ const ChatPollContent = forwardRef<ChatPollContentHandle, ChatPollContentProps>(
 
   const pollData = JSON.parse(metadata) as unknown;
   assertAsMetadata(pollData);
-  const answers = pollData.answers.reduce(caseInsensitiveReducer, []);
+  const answers = pollData.answers.reduce<Answers[]>(caseInsensitiveReducer, []);
   const translatedAnswers = answers.map((answer: Answers) => {
     const translationKey = intlMessages[answer.key.toLowerCase() as keyof typeof intlMessages];
     const pollAnswer = translationKey ? intl.formatMessage(translationKey) : answer.key;
