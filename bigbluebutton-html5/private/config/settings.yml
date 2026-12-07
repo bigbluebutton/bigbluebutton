@@ -1,4 +1,8 @@
 public:
+  fileUpload:
+    # Copies of bbb-file-upload limits.maxFileSizeKb and limits.maxConcurrentUploadsPerUser; change them together.
+    maxFileSizeKb: 5120
+    maxConcurrentUploads: 2
   app:
     mobileFontSize: 16px
     desktopFontSize: 14px

@@ -1926,5 +1926,14 @@
     "mobileApp.portals.drawerNavigation.button.label": "Portals",
     "mobileApp.portals.addPortalPopup.validation.emptyFields": "Required Fields",
     "mobileApp.portals.addPortalPopup.validation.portalNameAlreadyExists": "Name already in use",
-    "mobileApp.portals.addPortalPopup.validation.urlInvalid": "Error trying to load the page - check URL and network connection"
+    "mobileApp.portals.addPortalPopup.validation.urlInvalid": "Error trying to load the page - check URL and network connection",
+    "app.fileUpload.error.unsupported-type": "{name}: this file type is not supported.",
+    "app.fileUpload.error.too-large": "{name}: the file is larger than {max} MB.",
+    "app.fileUpload.error.image-too-large": "{name}: the image is larger than {maxWidth} x {maxHeight} pixels.",
+    "app.fileUpload.error.quota-exceeded": "{name}: the upload limit for this meeting has been reached.",
+    "app.fileUpload.error.user-quota-exceeded": "{name}: you have reached your upload limit for this meeting.",
+    "app.fileUpload.error.unauthorized": "{name}: you are not allowed to upload files here.",
+    "app.fileUpload.error.disabled": "{name}: uploads are not enabled for this meeting.",
+    "app.fileUpload.error.too-many-files": "{name}: only {max} files can be sent at once.",
+    "app.fileUpload.error.upload-failed": "{name}: the upload failed. Try again."
 }
