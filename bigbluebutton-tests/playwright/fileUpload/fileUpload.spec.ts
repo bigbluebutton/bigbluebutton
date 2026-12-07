@@ -22,9 +22,9 @@ async function moderator(
   return page;
 }
 
-async function upload(page: Page, token: string) {
+async function upload(page: Page, token: string, userId?: string) {
   const path = '/bigbluebutton/fileUpload/upload';
-  const url = await signedFileUrl(page, path, token);
+  const url = await signedFileUrl(page, path, token, userId);
   return page.page.evaluate(
     async ({ url, png }) => {
       const form = new FormData();
@@ -41,9 +41,9 @@ test.describe('File upload service', { tag: '@ci' }, () => {
     const mod = await moderator(browser, page, testInfo);
     const row = await requestFileUploadToken(mod, 'chat', 'MAIN-PUBLIC-GROUP-CHAT');
     expect(row.errorCode).toBe('');
-    const result = await upload(mod, row.token);
+    const result = await upload(mod, row.token, row.userId);
     expect(result.status, JSON.stringify(result.body)).toBe(201);
-    const readUrl = await signedFileUrl(mod, result.body.url);
+    const readUrl = await signedFileUrl(mod, result.body.url, undefined, row.userId);
     const whole = await mod.page.evaluate(
       (url) =>
         fetch(url, { credentials: 'include' }).then((r) =>
@@ -65,13 +65,13 @@ test.describe('File upload service', { tag: '@ci' }, () => {
   test('rejects content outside the enabled group', async ({ browser, page }, testInfo) => {
     const mod = await moderator(browser, page, testInfo);
     const row = await requestFileUploadToken(mod, 'chat', 'MAIN-PUBLIC-GROUP-CHAT');
-    expect((await upload(mod, row.token)).status).toBe(201);
+    expect((await upload(mod, row.token, row.userId)).status).toBe(201);
   });
   test('rejects a reused upload token', async ({ browser, page }, testInfo) => {
     const mod = await moderator(browser, page, testInfo);
     const row = await requestFileUploadToken(mod, 'chat', 'MAIN-PUBLIC-GROUP-CHAT');
-    expect((await upload(mod, row.token)).status).toBe(201);
-    expect((await upload(mod, row.token)).status).toBe(403);
+    expect((await upload(mod, row.token, row.userId)).status).toBe(201);
+    expect((await upload(mod, row.token, row.userId)).status).toBe(403);
   });
   test('rejects unsigned reads', async ({ browser, page }, testInfo) => {
     const mod = await moderator(browser, page, testInfo);
@@ -99,6 +99,6 @@ test.describe('File upload service', { tag: '@ci' }, () => {
       createClientSettingsOverride: enabled,
     });
     const row = await requestFileUploadToken(mod, 'chat', 'MAIN-PUBLIC-GROUP-CHAT');
-    expect((await upload(mod, row.token)).status).toBe(201);
+    expect((await upload(mod, row.token, row.userId)).status).toBe(201);
   });
 });

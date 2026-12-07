@@ -99,6 +99,7 @@ const REQUEST_FILE_UPLOAD_TOKEN =
   'mutation FileUploadRequestToken($surface: String!, $requestId: String!, $chatId: String) { fileUploadRequestToken(surface: $surface, requestId: $requestId, chatId: $chatId) }';
 
 export async function requestFileUploadToken(page: Page, surface: string, chatId?: string) {
+  const userId = await getOwnUserId(page);
   const requestId = crypto.randomUUID();
   await sendMutation(page, REQUEST_FILE_UPLOAD_TOKEN, 'fileUploadRequestToken', { surface, requestId, chatId });
   await expect
@@ -115,7 +116,7 @@ export async function requestFileUploadToken(page: Page, surface: string, chatId
   const [row] = await readRows<{ token: string; errorCode: string }>(page, FILE_UPLOAD_TOKEN, 'user_fileUploadToken', {
     requestId,
   });
-  return row;
+  return { ...row, userId };
 }
 
 // Sends a mutation the way the client does and checks that the GraphQL layer
