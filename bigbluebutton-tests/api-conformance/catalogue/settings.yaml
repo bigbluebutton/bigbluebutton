@@ -28,10 +28,9 @@ settings:
   - key: skipOfficePrecheck
     default: "true"
     reader: officeToPdfConversionService.skipOfficePrecheck
-    effect: whether an Office document skips the pre-check; with it off, a deck with no visible slide is refused (OFFICE_DOC_CONVERSION_INVALID)
-    noShipped: "no case sends a deck the pre-check refuses while it is skipped: the follow-up issue's"
+    effect: whether an Office document skips the pre-check; with it off, a deck with no visible slide is refused (OFFICE_DOC_CONVERSION_INVALID), not failed by LibreOffice (OFFICE_DOC_CONVERSION_FAILED)
+    shipped: [presentation.conversion.office-precheck-skipped]
     other: [presentation.conversion.office-precheck]
-    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26984
   - key: presOfficeConversionExec
     default: "/usr/share/bbb-libreoffice-conversion/convert.sh"
     reader: officeToPdfConversionService.presOfficeConversionExec
@@ -96,21 +95,21 @@ settings:
   - key: insertDocumentRateWindowSec
     default: "60"
     reader: insertDocumentRateLimiter.windowSec
-    effect: when a meeting's insertDocument requests stop counting toward the limit (the rate-limit case sends its requests well within the window)
-    outcome: gap
-    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26984
+    effect: how long a meeting's insertDocument request counts toward the limit, after it came
+    shipped: [insertDocument.errors.rate-window-shipped, insertDocument.errors.rate-limit]
+    other: [insertDocument.errors.rate-window-short]
   - key: presentationConversionMaxRequests
     default: "20"
     reader: presentationConversionRateLimiter.maxRequests
     effect: "how many documents a meeting may convert in the window: the next is refused (CONVERSION_RATE_LIMIT_EXCEEDED)"
     shipped: [presentation.conversion.rate-limit]
-    noOther: no profile sets another limit
+    other: [presentation.conversion.rate-window-short]
   - key: presentationConversionRateWindowSec
     default: "60"
     reader: presentationConversionRateLimiter.windowSec
-    effect: when a meeting's conversions stop counting toward the limit (the rate-limit case starts its conversions well within the window)
-    outcome: gap
-    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26984
+    effect: how long a meeting's conversion counts toward the limit, after it started
+    shipped: [presentation.conversion.rate-window-shipped, presentation.conversion.rate-limit]
+    other: [presentation.conversion.rate-window-short]
   - key: placementsThreshold
     default: "800"
     reader: svgImageCreator.pathsThreshold
@@ -162,24 +161,21 @@ settings:
     default: "15"
     reader: meetingService.pluginManifestFetchTimeout, pluginUtils.pluginManifestFetchTimeoutSeconds
     effect: "how long bbb-web waits for a plugin manifest: one that comes later is a load failure"
-    shipped: [create.plugins.load-failure-timeout-shipped]
+    shipped: [create.plugins.load-failure-timeout-shipped, create.plugins.in-time]
     other: [create.plugins.load-failure-timeout-short]
-    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26984
-    note: "both cases bound it from above: no case has a manifest that comes after a second and still loads (the follow-up issue's)"
   - key: pluginManifestsFetchUrlResponseTimeout
     default: "15"
     reader: paramsProcessorUtil.pluginManifestsFetchUrlResponseTimeout
-    effect: how long bbb-web waits for the manifest list at create's pluginManifestsFetchUrl
-    outcome: gap
-    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26984
+    effect: "how long bbb-web waits for the manifest list at create's pluginManifestsFetchUrl: after that, it loads none of its manifests"
+    shipped: [create.plugins.fetch-url-timeout-shipped, create.plugins.fetch-url-timeout-in-time]
+    other: [create.plugins.fetch-url-timeout-short]
   - key: maxPluginManifestsFetchUrlPayloadSize
     default: "1024"
     reader: pluginUtils.maxPluginManifestPayloadSizeKib, paramsProcessorUtil.maxPluginManifestsFetchUrlPayloadSize
-    effect: "the largest plugin manifest, or manifest list, bbb-web reads (KiB): a larger manifest is a load failure"
-    shipped: [create.plugins.load-failure-too-large]
+    effect: "the largest plugin manifest, or manifest list, bbb-web reads (KiB): a larger manifest is a load failure, and a larger list loads none of its manifests"
+    shipped: [create.plugins.load-failure-at-limit, create.plugins.load-failure-too-large, create.plugins.fetch-url-size]
     noOther: no profile sets another size
-    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26984
-    note: the case's failure has the reason any fetch error has, and no case loads a manifest of exactly the limit, or sends a list over it (the follow-up issue's)
+    note: the manifest as long as the limit is read, and fails only because it has no name
   - key: clientSettingsOverrideJsonUrlResponseTimeout
     default: "15"
     reader: paramsProcessorUtil.clientSettingsOverrideJsonUrlResponseTimeout
@@ -217,7 +213,7 @@ settings:
     reader: svgImageCreator.maxNumberOfAttempts, slidesGenerationProgressNotifier.maxNumberOfAttempts
     effect: how many times bbb-web runs pdffonts on a page before it gives up
     outcome: gap
-    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26984
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
   - key: svgPresentationResolutionPpi
     default: "300"
     reader: svgImageCreator.svgResolutionPpi
@@ -235,7 +231,7 @@ settings:
     reader: svgImageCreator.pngWidthRasterizedSlides
     effect: the width of the image in a rasterized page's SVG
     outcome: gap
-    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26984
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
   - key: officeToPdfConversionTimeout
     default: "60"
     reader: officeToPdfConversionService.presOfficeConversionTimeout
@@ -265,7 +261,7 @@ settings:
     reader: officeDocumentValidator.execTimeout
     effect: how long the Office pre-check script may run
     outcome: gap
-    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26984
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
   - key: presDownloadReadTimeoutInMs
     default: "60000"
     reader: presDownloadService.presDownloadReadTimeoutInMs
@@ -278,13 +274,13 @@ settings:
     reader: pngCreator.execTimeout
     effect: how long making a page's PNG may take, with generatePngs
     outcome: gap
-    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26984
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
   - key: pngCreationConversionTimeout
     default: "7"
     reader: pngCreator.convTimeout
     effect: how long converting a page to PNG may take, with generatePngs
     outcome: gap
-    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26984
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
   - key: imageResizeWait
     default: "7"
     reader: imageResizer.wait
@@ -297,7 +293,7 @@ settings:
     reader: officeDocumentValidator.presCheckTimeout
     effect: how long the Office pre-check may take
     outcome: gap
-    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26984
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
   - key: presOfficeConversionTimeout
     default: "60"
     reader: "none: the converter's timeout is officeToPdfConversionTimeout"
@@ -308,13 +304,13 @@ settings:
     reader: pageCounter.wait
     effect: how long counting a PDF's pages may take
     outcome: gap
-    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26984
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
   - key: detectImageDimensionsTimeout
     default: "20"
     reader: imageResolutionService.wait
     effect: how long reading an image's size may take
     outcome: gap
-    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26984
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
   - key: thumbnailCreationExecTimeout
     default: "10"
     reader: thumbCreator.execTimeout
@@ -340,7 +336,7 @@ settings:
     reader: pngCreator.slideWidth
     effect: the width of each page's PNG, with generatePngs
     outcome: gap
-    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26984
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
   - key: defaultNumDigitsForTelVoice
     default: "5"
     reader: paramsProcessorUtil.defaultNumDigitsForTelVoice
@@ -351,9 +347,8 @@ settings:
     default: "2048"
     reader: imageSlidesGenerationService.maxImageWidth
     effect: "the widest image bbb-web converts as it is: a wider one is shrunk to fit, keeping its aspect"
-    outcome: gap
-    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26984
-    note: presentation.conversion.resize's image is shrunk to fit maxImageHeight, which would hide another width limit
+    shipped: [presentation.conversion.resize-width-shipped]
+    other: [presentation.conversion.resize-width-tight]
   - key: maxImageHeight
     default: "1536"
     reader: imageSlidesGenerationService.maxImageHeight
@@ -370,7 +365,7 @@ settings:
     reader: presentationFileProcessor.maxBigPdfPageSize
     effect: the size over which a page cut out of a PDF is rewritten with Ghostscript before its slide is made
     outcome: gap
-    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26984
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
     note: presentation.conversion.big-page, under tight-limits (50000), shows such a page still converts, with its text, but not that it was rewritten
   - key: maxBigSvgSize
     default: "20000000"
@@ -504,8 +499,6 @@ settings:
     effect: when an ended meeting's learning-dashboard data is removed, when create doesn't say
     shipped: [end.dashboard.cleanup-shipped]
     noOther: create's learningDashboardCleanupDelayInMinutes sets other delays (end.dashboard.cleanup-param, end.dashboard.kept-delay-0); no profile changes the setting
-    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26984
-    note: the case checks the data is gone in time, not that it stays until then (the follow-up issue's)
   - key: webcamsOnlyForModerator
     default: "false"
     reader: paramsProcessorUtil.webcamsOnlyForModerator
@@ -625,8 +618,9 @@ settings:
     default: "60"
     reader: meetingService.sessionsCleanupDelayInMinutes
     effect: how long an ended meeting's user sessions are kept, so that their users can learn the meeting has ended
-    outcome: gap
-    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26984
+    shipped: [connection.graphql-authz.after-end]
+    other: [connection.graphql-authz.after-end-cleanup]
+    note: "the shipped case checks the sessions right after the end: no case waits the shipped hour"
   - key: useDefaultLogo
     default: "false"
     reader: paramsProcessorUtil.useDefaultLogo
@@ -776,9 +770,8 @@ settings:
     default: "false"
     reader: paramsProcessorUtil.clientSettingsOverrideStrictValidation
     effect: whether create refuses an override that names a setting the client doesn't have (clientSettingsOverrideValidationError)
-    noShipped: "no case sends such an override with the validation off: the follow-up issue's"
+    shipped: [create.client-settings.unknown]
     other: [create.client-settings.strict, create.client-settings.body-strict]
-    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26984
   - key: clientSettingsFilePath
     default: "/usr/share/bigbluebutton/html5-client/private/config/settings.yml"
     reader: paramsProcessorUtil.clientSettingsFilePath
@@ -828,8 +821,7 @@ settings:
     reader: presRedirectValidator.defaultUploadedPresentation, presentationService.defaultUploadedPresentation
     effect: the document a meeting created without documents starts with
     shipped: [create.default-presentation.none]
-    noOther: "no profile sets another document, or none: the follow-up issue's"
-    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26984
+    other: [create.default-presentation.configured]
   - key: beans.presentationService.preUploadedPresentationOverrideDefault
     default: "true"
     reader: presentationService.preUploadedPresentationOverrideDefault
@@ -865,9 +857,8 @@ settings:
     default: "false"
     reader: presentationService.scanUploadedPresentationFiles
     effect: "whether ClamAV scans each document before it is converted: one it flags is refused (FILE_VIRUS)"
-    noShipped: "no case sends the EICAR test file with scanning off: the follow-up issue's"
+    shipped: [presentation.conversion.virus-unscanned]
     other: [presentation.conversion.virus-insert, presentation.conversion.virus-upload, presentation.conversion.scan-failed-stored]
-    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26984
   - key: beans.presentationService.presentationBaseUrl
     default: "${presentationBaseURL}"
     reader: none in the Spring XML, which gives presentationService its presentationBaseUrl itself
@@ -882,8 +873,8 @@ settings:
     default: "10"
     reader: keepAliveService.runEvery
     effect: how often bbb-web pings akka-apps on the bus (CheckAlivePingSysMsg)
-    outcome: gap
-    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26984
+    shipped: [system.keepalive.interval-shipped]
+    other: [system.keepalive.interval-short]
   - key: breakoutRoomsRecord
     default: "false"
     reader: paramsProcessorUtil.breakoutRoomsRecord
@@ -1009,15 +1000,13 @@ settings:
     reader: paramsProcessorUtil.pluginManifests
     effect: the plugin manifests every meeting gets besides create's (the meeting props' pluginProp)
     shipped: [create.response.defaults-shipped]
-    noOther: "no profile lists manifests: the follow-up issue's"
-    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26984
+    other: [create.plugins.server-wide]
   - key: pluginManifestCacheEnabled
     default: "false"
     reader: pluginUtils.pluginManifestCacheEnabled
     effect: whether bbb-web keeps a manifest it fetched and serves the next create from it
-    noShipped: "no case fetches one manifest for two meetings with the cache off: the follow-up issue's"
-    other: [create.plugins.cache]
-    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26984
+    shipped: [create.plugins.cache-off]
+    other: [create.plugins.cache-on]
   - key: pluginManifestCacheDirectory
     default: "/var/bigbluebutton/plugin-manifests-cache/"
     reader: pluginUtils.pluginManifestCacheDirectory
@@ -1027,8 +1016,9 @@ settings:
     default: "60"
     reader: pluginUtils.pluginManifestCacheRefreshIntervalMinutes
     effect: how often bbb-web fetches the cached manifests again, and drops the ones idle for a week
-    outcome: gap
-    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26984
+    noShipped: the shipped hour is too long for a case to wait
+    other: [create.plugins.refresh]
+    note: no case waits the week after which an idle manifest is dropped
   - key: getJoinUrlUserdataBlocklist
     default: "bbb_record_permission,bbb_record_video,bbb_transparent_listen_only,bbb_multi_user_pen_only,bbb_presenter_tools,bbb_multi_user_tools"
     reader: paramsProcessorUtil.getJoinUrlUserdataBlocklist
