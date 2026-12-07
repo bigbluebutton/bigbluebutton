@@ -27,14 +27,18 @@ Not covered yet: FreeSWITCH and dial-in, more than one server, Kubernetes, and r
 ## Install
 
 ```bash
-release=v4.1.0-alpha.1
-curl -fsSL "https://raw.githubusercontent.com/bigbluebutton/bigbluebutton/$release/docker/compose/install.sh" | BBB_BRANCH=$release sh -s -- <domain> [email]
-cd bigbluebutton
-sed -i "s/^BBB_IMAGE_TAG=.*/BBB_IMAGE_TAG=$release/" .env
-docker compose up -d
+curl -fsSL https://raw.githubusercontent.com/bigbluebutton/bigbluebutton/v4.1.x-develop/docker/compose/install.sh | sh -s -- <domain> [email]
+cd bigbluebutton && docker compose up -d
 ```
 
-This installs the files and the images of one release: set `release` to the tag of the release you install. `.env.sample` names the development branch's images, so the `sed` line points `.env` at the release's images. To follow the development branch instead, run `install.sh` from `v4.1.x-develop` without `BBB_BRANCH` and leave out the `sed` line.
+This installs the latest build of the development branch, `v4.1.x-develop`. To install a particular release instead, replace `v4.1.x-develop` with the tag of that release, for example `v4.1.0-alpha.1` or `v4.1.3`. The tag goes in three places: in the URL of `install.sh`, in `BBB_BRANCH`, so that the script downloads the files of that release (it downloads from `v4.1.x-develop` otherwise, whatever URL it was fetched from), and in `BBB_IMAGE_TAG` in `.env`, so that compose pulls the images built for that release (`.env.sample` names the development branch's images). For example, for 4.1.0-alpha.1:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/bigbluebutton/bigbluebutton/v4.1.0-alpha.1/docker/compose/install.sh | BBB_BRANCH=v4.1.0-alpha.1 sh -s -- <domain> [email]
+cd bigbluebutton
+sed -i 's/^BBB_IMAGE_TAG=.*/BBB_IMAGE_TAG=v4.1.0-alpha.1/' .env
+docker compose up -d
+```
 
 `docker/compose/install.sh` checks the Docker versions, downloads `docker-compose.yml`, `.env.sample` and `docker/compose/` into `./bigbluebutton` and writes `.env` with the domain, its IPv4 address, the email and new secrets; an existing `.env` is kept. `BBB_REPO` and `BBB_BRANCH` choose the GitHub repository and the branch, tag or commit to download from (default `bigbluebutton/bigbluebutton` and `v4.1.x-develop`), `BBB_DIR` the target directory (default `bigbluebutton`), e.g. `curl ... | BBB_DIR=bbb sh -s -- <domain>`. Without the script: copy these files from the repository, `cp .env.sample .env` and set every value.
 
