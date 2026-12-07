@@ -134,7 +134,7 @@ object Polls {
       shape = pollResultToWhiteboardShape(result, page, pres.id, poll.questions(0).quiz, showAnswer)
       annot <- send(result, shape)
     } yield {
-      val storedAnnotations = lm.wbModel.addAnnotations(annot.wbId, lm.props.meetingProp.intId, requesterId, Array[AnnotationVO](annot), isPresenter = false, isModerator = false)
+      val storedAnnotations = lm.wbModel.addAnnotations(annot.wbId, lm.props.meetingProp.intId, requesterId, Array[AnnotationVO](annot), isPresenter = false, isModerator = false, insertImagesEnabled = false)
       showPollResult(pollId, lm.polls, showAnswer)
       // Send annotations with the result to recordings
       if (storedAnnotations.nonEmpty) {
