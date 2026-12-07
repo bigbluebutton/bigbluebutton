@@ -314,27 +314,38 @@ jobs:
           go run ./cmd/bbb-conform gap --results ../out/results.json --md ../out/gap.md --html ../out/gap.html
           cat ../out/gap.md >> "$GITHUB_STEP_SUMMARY"
       # What of bbb-web the suite reached: JaCoCo's reports go in out/coverage
-      # with the other results, and the per-package table in the summary. A
-      # package below the baseline is a warning; a triage file that doesn't
-      # fit the report fails the step. Until a baseline is enforced, a failed
-      # measurement doesn't fail the job: the suite's result stands apart.
+      # with the other results, and the per-package table in the summary.
+      # Only after a passing suite, since a failed case reaches less. The
+      # step fails when the run leaves unreached more of the methods the
+      # baseline reached than the allowance lets go (runs differ by a few,
+      # which wait on timing). A triage file that doesn't fit the report
+      # (an entry for a method a change removed, say) is a warning, listed
+      # in the summary, and so is a report that can't be made: the suite's
+      # result stands apart.
       - name: Measure bbb-web's coverage
-        if: ${{ !cancelled() && steps.suite.outcome != 'skipped' }}
-        continue-on-error: true
+        if: ${{ !cancelled() && steps.suite.outcome == 'success' }}
         run: |
-          make -C env coverage
+          if ! make -C env coverage; then
+            echo "::warning title=bbb-web coverage::JaCoCo's report couldn't be made; nothing was compared"
+            exit 0
+          fi
           cd runner
           set -- --report ../out/coverage/jacoco.xml --triage ../coverage/triage.yaml \
-            --md ../out/coverage/summary.md --untriaged ../out/coverage/untriaged.txt
+            --md ../out/coverage/summary.md --untriaged ../out/coverage/untriaged.txt --warn-on-problems
           # Where bbb-web's Groovy sources are, to name its closures.
           for d in grails-app/controllers grails-app/services grails-app/init src/main/groovy; do
             set -- "$@" --sources "../../../bigbluebutton-web/$d"
           done
           if [ -f ../coverage/baseline.json ]; then
-            set -- "$@" --baseline ../coverage/baseline.json
+            set -- "$@" --baseline ../coverage/baseline.json --fail-on-drop --drop-allowance 2
           fi
-          go run ./cmd/bbb-conform coverage "$@"
-          cat ../out/coverage/summary.md >> "$GITHUB_STEP_SUMMARY"
+          # The table goes in the summary whatever the comparison says.
+          rc=0
+          go run ./cmd/bbb-conform coverage "$@" || rc=$?
+          if [ -f ../out/coverage/summary.md ]; then
+            cat ../out/coverage/summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit $rc
       - name: Collect the services' logs
         if: failure()
         run: |

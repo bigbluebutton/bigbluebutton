@@ -6,5 +6,5 @@ upload: { method: create-url }
 issues: [25129, 25210]
 catalog: [Upload size limit]
 pages: 0
-expect: dropped
+expect: "rejected:FILE_TOO_LARGE"
 checks: [outcome]

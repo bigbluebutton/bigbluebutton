@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# A PDF page larger than maxBigPdfPageSize once split out (50000 bytes in
+# the tight-limits profile, the conversion suite's) is rewritten with
+# Ghostscript before its slide is made, and the conversion still completes
+# with the page's own slide. Had the rewrite failed, bbb-web would have
+# made a blank slide instead, with no text; the page's text in its text
+# file shows it didn't. The page is the old bbb-web test resources' big.pdf
+# (the conversion suite's repo-big): one page of about 200 KB, with text.
+id: presentation.conversion.big-page
+title: A PDF page over maxBigPdfPageSize is rewritten, and the conversion completes
+endpoint: presentation
+class: contract
+tags: [ci, conversion, disruptive]
+requires: [akka, bus, fs, callbacks, presentation-conversion]
+profile: tight-limits
+steps:
+  - call: create
+    method: POST
+    params: {meetingID: "${uid}", name: Conversion}
+    body: {xml: '<modules><module name="presentation"><document url="${sinkUrl}/${uid}/conversion/repo-big" filename="big.pdf"/></module></modules>'}
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  - bus: {name: PresentationConversionCompletedEvtMsg, meetingId: "${intId}", within: 180s}
+    select: [$.core.body.presentation.name]
+    expect:
+      jsonpath:
+        $.core.body.presentation.name: big.pdf
+        "$.core.body.presentation.pages[*]": {count: 1}
+    capture: {presId: $.core.body.presentation.id}
+  - fs: {path: "${intId}/${intId}/${presId}/textfiles/slide-1.txt"}
+    golden: off
+    expect:
+      contents: {regex: 'Building a market, a brand, and a network'}
+teardown:
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
