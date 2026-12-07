@@ -121,7 +121,7 @@ class VideoList extends Component<VideoListProps, VideoListState> {
 
   private canvas: HTMLDivElement | null;
 
-  private failedMediaElements: unknown[];
+  private failedMediaElements: HTMLVideoElement[];
 
   private autoplayWasHandled: boolean;
 

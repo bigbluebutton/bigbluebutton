@@ -1,11 +1,14 @@
 const DEFAULT_MAX_RETRIES = 10;
 const DEFAULT_RETRY_TIMEOUT = 500;
 
-const playAndRetry = async (mediaElement, maxRetries = DEFAULT_MAX_RETRIES) => {
+const playAndRetry = async (
+  mediaElement: HTMLMediaElement,
+  maxRetries = DEFAULT_MAX_RETRIES,
+): Promise<boolean> => {
   let attempt = 0;
   let played = false;
 
-  const playElement = () => new Promise((resolve, reject) => {
+  const playElement = () => new Promise<void>((resolve, reject) => {
     setTimeout(() => {
       mediaElement.play().then(resolve).catch(reject);
     }, DEFAULT_RETRY_TIMEOUT);
@@ -13,6 +16,7 @@ const playAndRetry = async (mediaElement, maxRetries = DEFAULT_MAX_RETRIES) => {
 
   while (!played && attempt < maxRetries && mediaElement.paused) {
     try {
+      // eslint-disable-next-line no-await-in-loop
       await playElement();
       played = true;
       return played;

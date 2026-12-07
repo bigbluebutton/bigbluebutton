@@ -201,7 +201,8 @@ const LayoutObserver: React.FC = () => {
       });
       throttledDeviceType();
       setBrowserSize();
-    });
+      // no delay was being passed here, which throttle treated as 0
+    }, 0);
 
     let orientationSettleTimeout: ReturnType<typeof setTimeout> | undefined;
 
