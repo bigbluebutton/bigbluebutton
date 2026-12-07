@@ -1,0 +1,497 @@
+import { expect, Request, Response } from '@playwright/test';
+import fs from 'fs';
+import path from 'path';
+
+import { Join } from '../../breakout/join';
+import { ELEMENT_WAIT_EXTRA_LONG_TIME, ELEMENT_WAIT_LONGER_TIME, ELEMENT_WAIT_TIME } from '../../core/constants';
+import { elements as e } from '../../core/elements';
+import { graphql, waitForServerToCatchUp } from '../../core/graphql';
+import { Page } from '../../core/page';
+import { getCurrentSlideSrc, waitForSlideChange, waitForSlideToSettle } from '../../presentation/util';
+import { getBlockNoteEditorLocator, startSharedNotesBlockNote } from './util';
+
+const IMAGE_FIXTURE = path.join(__dirname, '../../core/media/uploadTest.png');
+const FILE_UPLOAD_TOKEN_MUTATION =
+  'mutation FileUploadToken($surface: String!, $requestId: String!, $chatId: String!) ' +
+  '{ fileUploadRequestToken(surface: $surface, requestId: $requestId, chatId: $chatId) }';
+const FILE_UPLOAD_TOKEN_ROW =
+  'subscription FileUploadTokenRow($requestId: String!) ' +
+  '{ user_fileUploadToken(where: { requestId: { _eq: $requestId } }) { token errorCode } }';
+const PRESENTATION_FILES =
+  'subscription PresentationFiles { pres_presentation { name downloadFileUri uploadCompleted } }';
+
+export const SHARED_NOTES_IMAGES_SETTINGS = {
+  public: { sharedNotes: { insertImagesEnabled: true } },
+};
+
+interface SyntheticFile {
+  name: string;
+  mimeType: string;
+  buffer?: Buffer;
+  size?: number;
+}
+
+interface UploadTokenRow {
+  token: string;
+  errorCode: string;
+}
+
+interface PresentationFile {
+  name: string;
+  downloadFileUri: string;
+  uploadCompleted: boolean;
+}
+
+const fixture = (name = 'notes-image.png'): SyntheticFile => ({
+  name,
+  mimeType: 'image/png',
+  buffer: fs.readFileSync(IMAGE_FIXTURE),
+});
+
+const isFileRequest = (url: string) => url.includes('/bigbluebutton/fileUpload/');
+const isUploadRequest = (request: Request) => request.url().includes('/bigbluebutton/fileUpload/upload?');
+
+async function dispatchFiles(
+  testPage: Page,
+  eventType: 'paste' | 'drop',
+  files: SyntheticFile[],
+  html = '',
+): Promise<void> {
+  const serialized = files.map(({ name, mimeType, buffer, size }) => ({
+    name,
+    mimeType,
+    bytes: buffer?.toString('base64'),
+    size,
+  }));
+  await testPage.page.locator(e.blockNoteEditor).click();
+  await testPage.page.evaluate(
+    ({ selector, type, transferredFiles, htmlContent }) => {
+      const transfer = new DataTransfer();
+      transferredFiles.forEach(({ name, mimeType, bytes, size }) => {
+        const content = bytes
+          ? Uint8Array.from(atob(bytes), (character) => character.charCodeAt(0))
+          : new Uint8Array(size ?? 0);
+        transfer.items.add(new File([content], name, { type: mimeType }));
+      });
+      if (htmlContent) transfer.setData('text/html', htmlContent);
+      const target = document.querySelector(selector);
+      if (!target) throw new Error(`element not found: ${selector}`);
+      if (type === 'paste') {
+        target.dispatchEvent(
+          new ClipboardEvent('paste', {
+            bubbles: true,
+            cancelable: true,
+            clipboardData: transfer,
+          }),
+        );
+      } else {
+        const bounds = target.getBoundingClientRect();
+        target.dispatchEvent(
+          new DragEvent('drop', {
+            bubbles: true,
+            cancelable: true,
+            dataTransfer: transfer,
+            clientX: bounds.left + bounds.width / 2,
+            clientY: bounds.top + Math.min(bounds.height / 2, 20),
+          }),
+        );
+      }
+    },
+    {
+      selector: e.blockNoteEditor,
+      type: eventType,
+      transferredFiles: serialized,
+      htmlContent: html,
+    },
+  );
+}
+
+export async function pasteSharedNotesImage(testPage: Page, name = 'notes-image.png'): Promise<void> {
+  await dispatchFiles(testPage, 'paste', [fixture(name)]);
+}
+
+async function expectImageRendered(testPage: Page, count: number, description: string): Promise<void> {
+  const images = testPage.page.locator(e.blockNoteImage);
+  await expect(images, description).toHaveCount(count, { timeout: ELEMENT_WAIT_LONGER_TIME });
+  await expect
+    .poll(
+      () => images.evaluateAll((elements: HTMLImageElement[]) => elements.every((image) => image.naturalWidth > 0)),
+      { message: `${description}: every image should decode`, timeout: ELEMENT_WAIT_LONGER_TIME },
+    )
+    .toBe(true);
+}
+
+async function expectUploadOnlyPanel(testPage: Page): Promise<void> {
+  const panel = testPage.page.locator(e.blockNoteFilePanel);
+  await expect(panel, 'the image file panel should open').toBeVisible({ timeout: ELEMENT_WAIT_TIME });
+  await expect(panel.getByRole('tab', { name: /upload/i }), 'the panel should expose its upload tab').toBeVisible();
+  await expect(panel.getByRole('tab', { name: /url|embed/i }), 'the panel should not expose a URL tab').toHaveCount(0);
+}
+
+async function uploadFromOpenPanel(testPage: Page, name = 'notes-image.png'): Promise<void> {
+  await testPage.page.locator(e.blockNoteFileInput).setInputFiles({
+    name,
+    mimeType: 'image/png',
+    buffer: fs.readFileSync(IMAGE_FIXTURE),
+  });
+}
+
+async function exportPdf(testPage: Page): Promise<Response> {
+  await testPage.waitAndClick(e.notesOptions);
+  const [response] = await Promise.all([
+    testPage.page.context().waitForEvent('response', {
+      predicate: (candidate) => candidate.url().includes('/export/pdf'),
+      timeout: ELEMENT_WAIT_EXTRA_LONG_TIME,
+    }),
+    testPage.waitAndClick(e.exportNotesAsPDF),
+  ]);
+  return response;
+}
+
+async function requestUploadToken(testPage: Page): Promise<UploadTokenRow> {
+  const requestId = crypto.randomUUID();
+  const result = await graphql(testPage, FILE_UPLOAD_TOKEN_MUTATION, {
+    surface: 'sharedNotes',
+    requestId,
+    chatId: '',
+  });
+  expect(result.errors, 'the forged token request should reach the action').toBeUndefined();
+  await waitForServerToCatchUp(testPage);
+  const tokenResult = await graphql(testPage, FILE_UPLOAD_TOKEN_ROW, { requestId });
+  expect(tokenResult.errors, 'the token result should be readable by request id').toBeUndefined();
+  const rows = (tokenResult.data?.user_fileUploadToken ?? []) as UploadTokenRow[];
+  const row = rows.find((candidate) => candidate.errorCode || candidate.token);
+  expect(row, 'the token request should produce a result row').toBeTruthy();
+  return row!;
+}
+
+export class BlockNoteImages extends Join {
+  async insertThroughEveryControl(): Promise<void> {
+    await startSharedNotesBlockNote(this.modPage);
+    await startSharedNotesBlockNote(this.userPage);
+
+    await this.modPage.waitAndClick(e.blockNoteInsertImage);
+    await expectUploadOnlyPanel(this.modPage);
+    await uploadFromOpenPanel(this.modPage, 'toolbar.png');
+    await expectImageRendered(this.modPage, 1, 'the toolbar upload should render for the moderator');
+    await expectImageRendered(this.userPage, 1, 'the toolbar upload should sync to the attendee');
+
+    await pasteSharedNotesImage(this.modPage, 'pasted.png');
+    await expectImageRendered(this.modPage, 2, 'the pasted image should render');
+    await dispatchFiles(this.modPage, 'drop', [fixture('dropped.png')]);
+    await expectImageRendered(this.modPage, 3, 'the dropped image should render');
+
+    const editor = getBlockNoteEditorLocator(this.modPage);
+    await editor.click();
+    await editor.press('End');
+    await editor.press('Enter');
+    await editor.pressSequentially('/image');
+    await this.modPage.page
+      .locator(e.blockNoteSlashMenuItem)
+      .filter({ hasText: /^Image$/ })
+      .click();
+    await expectUploadOnlyPanel(this.modPage);
+    await this.modPage.page.keyboard.press('Escape');
+
+    const emptyImage = this.modPage.page.locator(e.blockNoteImageBlock).last();
+    await emptyImage.getByRole('button', { name: /add image/i }).click();
+    await expectUploadOnlyPanel(this.modPage);
+    await uploadFromOpenPanel(this.modPage, 'slash-menu.png');
+    await expectImageRendered(this.modPage, 4, 'the slash-menu upload should render');
+
+    await this.modPage.page.locator(e.blockNoteImageBlock).last().click();
+    await this.modPage.page.getByRole('button', { name: /replace/i }).click();
+    await expectUploadOnlyPanel(this.modPage);
+    await this.modPage.page.keyboard.press('Escape');
+
+    await expectImageRendered(this.userPage, 4, 'all insertion methods should sync to the attendee');
+
+    await this.initUserPage2(this.context);
+    await startSharedNotesBlockNote(this.userPage2);
+    await expectImageRendered(this.userPage2, 4, 'a participant joining later should receive every image');
+  }
+
+  async storedAndReadUrlsAreSigned(): Promise<void> {
+    const uploads: Response[] = [];
+    const reads: Request[] = [];
+    this.modPage.page.on('response', (response) => {
+      if (response.url().includes('/bigbluebutton/fileUpload/upload?')) uploads.push(response);
+    });
+    this.modPage.page.on('request', (request) => {
+      if (isFileRequest(request.url()) && !isUploadRequest(request)) reads.push(request);
+    });
+    await startSharedNotesBlockNote(this.modPage);
+    await pasteSharedNotesImage(this.modPage);
+    await expectImageRendered(this.modPage, 1, 'the uploaded image should render through a signed read');
+
+    await expect.poll(() => uploads.length, { message: 'the client should upload the image' }).toBe(1);
+    const storedUrl = (await uploads[0].json()) as { url: string };
+    expect(storedUrl.url, 'the document URL should be a query-free file URL').toMatch(
+      /^\/bigbluebutton\/fileUpload\/[A-Za-z0-9-]+\/[a-f0-9-]{36}\.png$/,
+    );
+    await expect.poll(() => reads.length, { message: 'the image should be read after upload' }).toBeGreaterThan(0);
+    const readUrl = new URL(reads[0].url());
+    expect(readUrl.searchParams.get('u'), 'the read should identify the participant').toBeTruthy();
+    expect(readUrl.searchParams.get('sig'), 'the read should carry a lowercase HMAC').toMatch(/^[a-f0-9]{64}$/);
+    expect(readUrl.searchParams.has('sessionToken'), 'the read must not expose the session token').toBe(false);
+  }
+
+  async externalAndCrossMeetingImagesAreBlocked(): Promise<void> {
+    const forbidden = ['outside.invalid', '/other-meeting/', '/fileUpload/evil.com/'];
+    const requests: string[] = [];
+    this.modPage.page.on('request', (request) => {
+      if (forbidden.some((part) => request.url().includes(part))) requests.push(request.url());
+    });
+    await startSharedNotesBlockNote(this.modPage);
+    const html = [
+      '<p>before marker</p>',
+      '<img src="https://outside.invalid/pixel.png">',
+      '<img src="/bigbluebutton/fileUpload/other-meeting/00000000-0000-0000-0000-000000000000.png">',
+      '<img src="/bigbluebutton/fileUpload/evil.com/x.png">',
+      '<p>after marker</p>',
+    ].join('');
+    await dispatchFiles(this.modPage, 'paste', [], html);
+    await expect(getBlockNoteEditorLocator(this.modPage), 'the surrounding HTML should still be pasted').toContainText(
+      'after marker',
+    );
+    await expect(this.modPage.page.locator(e.blockNoteImage), 'no forbidden image should render').toHaveCount(0);
+    expect(requests, 'forbidden image sources must not cause a browser request').toHaveLength(0);
+  }
+
+  async refusedFilesLeaveNoBlock(): Promise<void> {
+    const tokenRequests: Request[] = [];
+    this.modPage.page.on('request', (request) => {
+      if (request.postData()?.includes('fileUploadRequestToken')) tokenRequests.push(request);
+    });
+    await startSharedNotesBlockNote(this.modPage);
+
+    await dispatchFiles(this.modPage, 'paste', [
+      { name: 'vector.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg/>') },
+    ]);
+    await expect(
+      this.modPage.page.locator(e.sharedNotesUploadError),
+      'SVG should show an unsupported-type warning',
+    ).toBeVisible();
+    await expect(this.modPage.page.locator(e.blockNoteImageBlock), 'SVG should leave no image block').toHaveCount(0);
+
+    await dispatchFiles(this.modPage, 'paste', [{ name: 'large.png', mimeType: 'image/png', size: 6 * 1024 * 1024 }]);
+    await expect(
+      this.modPage.page.locator(e.sharedNotesUploadError),
+      'an oversized image should show a warning',
+    ).toBeVisible();
+    await expect(
+      this.modPage.page.locator(e.blockNoteImageBlock),
+      'an oversized image should leave no block',
+    ).toHaveCount(0);
+
+    await dispatchFiles(this.modPage, 'drop', [
+      { name: 'document.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-') },
+    ]);
+    await expect(
+      this.modPage.page.locator(e.sharedNotesUploadError),
+      'a dropped PDF should show a type warning',
+    ).toBeVisible();
+    expect(tokenRequests, 'client-side refusals should not request an upload token').toHaveLength(0);
+
+    let uploadUrl = '';
+    await this.modPage.page.route(
+      '**/bigbluebutton/fileUpload/upload?**',
+      async (route) => {
+        uploadUrl = route.request().url();
+        await route.abort();
+      },
+      { times: 1 },
+    );
+    await pasteSharedNotesImage(this.modPage, 'capture-token.png');
+    await expect.poll(() => uploadUrl, { message: 'a valid image should reach the upload request' }).not.toBe('');
+    const response = await this.modPage.page.request.post(uploadUrl, {
+      multipart: {
+        file: { name: 'forged.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-forged') },
+      },
+    });
+    expect(response.status(), 'the file service should reject a PDF with a valid shared-notes token').toBe(415);
+  }
+
+  async concurrentUploadsRemoveOnlyTheFailedNestedBlock(): Promise<void> {
+    await startSharedNotesBlockNote(this.modPage);
+    const editor = getBlockNoteEditorLocator(this.modPage);
+    await editor.click();
+    await editor.pressSequentially('- nested upload');
+    await editor.press('Enter');
+    await editor.press('Tab');
+
+    await this.modPage.page.route('**/bigbluebutton/fileUpload/upload?**', async (route) => {
+      if (route.request().postData()?.includes('failed.png')) {
+        await route.fulfill({ status: 500, contentType: 'application/json', body: '{"code":"upload_failed"}' });
+      } else {
+        await route.continue();
+      }
+    });
+    await Promise.all([
+      dispatchFiles(this.modPage, 'paste', [fixture('success.png')]),
+      dispatchFiles(this.modPage, 'paste', [fixture('failed.png')]),
+    ]);
+    await expectImageRendered(this.modPage, 1, 'only the successful concurrent upload should remain');
+    await expect(
+      this.modPage.page.locator(e.sharedNotesUploadError),
+      'the failed upload should show a warning',
+    ).toBeVisible();
+
+    await dispatchFiles(this.modPage, 'drop', [fixture('one.png'), fixture('two.png'), fixture('three.png')]);
+    await expectImageRendered(this.modPage, 4, 'three files dropped together should create three more image blocks');
+  }
+
+  async exportsEmbedImages(): Promise<void> {
+    await startSharedNotesBlockNote(this.modPage);
+    await pasteSharedNotesImage(this.modPage);
+    await expectImageRendered(this.modPage, 1, 'the image should render before export');
+
+    const pdf = await exportPdf(this.modPage);
+    expect(pdf.status(), 'the PDF export should succeed').toBe(200);
+    expect((await pdf.body()).toString('latin1'), 'the PDF should contain a raster image object').toMatch(
+      /\/Subtype\s*\/Image/,
+    );
+    const html = await (await this.modPage.page.request.get(pdf.url().replace('/export/pdf', '/export/html'))).text();
+    const markdown = await (await this.modPage.page.request.get(pdf.url().replace('/export/pdf', '/export/md'))).text();
+    for (const [name, body] of [
+      ['HTML', html],
+      ['Markdown', markdown],
+    ]) {
+      expect(body, `${name} should embed the uploaded image`).toContain('data:image/png;base64,');
+      expect(body, `${name} should not retain a live file URL`).not.toContain('/bigbluebutton/fileUpload/');
+      expect(body, `${name} should not retain BlockNote's data-url attribute`).not.toContain('data-url');
+    }
+  }
+
+  async breakoutCaptureContainsImage(): Promise<void> {
+    await this.create(true);
+    const breakout = await this.joinRoom();
+    await startSharedNotesBlockNote(breakout);
+    await pasteSharedNotesImage(breakout, 'breakout.png');
+    await expectImageRendered(breakout, 1, 'the breakout notes should render the image before capture');
+    await this.modPage.closeAllToastNotifications();
+    await this.modPage.waitAndClick(e.finishBreakoutButton);
+    await this.modPage.hasElement(
+      e.presentationUploadProgressToast,
+      'the parent meeting should receive the captured notes PDF',
+      ELEMENT_WAIT_EXTRA_LONG_TIME,
+    );
+    await this.modPage.waitAndClick(e.mediaAreaButton);
+    await this.modPage.waitAndClick(e.managePresentations);
+    const capturedNotes = this.modPage.page.locator(e.presentationNames).filter({ hasText: /Notes/ });
+    await expect(capturedNotes, 'the parent should list the captured notes presentation').toBeVisible({
+      timeout: ELEMENT_WAIT_EXTRA_LONG_TIME,
+    });
+    const presentationResult = await graphql(this.modPage, PRESENTATION_FILES);
+    expect(presentationResult.errors, 'the captured presentation should be readable').toBeUndefined();
+    const capturedFile = ((presentationResult.data?.pres_presentation ?? []) as PresentationFile[]).find(
+      ({ name, uploadCompleted }) => uploadCompleted && /Notes/.test(name),
+    );
+    expect(capturedFile?.downloadFileUri, 'the capture should retain its source PDF').toBeTruthy();
+    const capturedPdfUrl = new URL(
+      `/bigbluebutton/${capturedFile!.downloadFileUri.replace(/^\/+/, '')}`,
+      this.modPage.page.url(),
+    );
+    capturedPdfUrl.searchParams.set(
+      'sessionToken',
+      (await this.modPage.page.evaluate(() => sessionStorage.getItem('sessionToken')))!,
+    );
+    const capturedPdf = await this.modPage.page.request.get(capturedPdfUrl.toString());
+    expect(capturedPdf.status(), 'the captured notes PDF should be downloadable').toBe(200);
+    expect((await capturedPdf.body()).toString('latin1'), 'the captured notes PDF should contain the image').toMatch(
+      /\/Subtype\s*\/Image/,
+    );
+    const thumbnail = this.modPage.page.locator(e.presentationThumbnails).nth(1);
+    const previousSlide = await getCurrentSlideSrc(this.modPage);
+    await thumbnail.click();
+    await this.modPage.waitAndClick(e.sharePresentationButton);
+    await waitForSlideChange(this.modPage, previousSlide);
+    await waitForSlideToSettle(this.modPage);
+    const currentSlide = await getCurrentSlideSrc(this.modPage);
+    expect(currentSlide, 'the captured notes should convert to a presentation slide').toBeTruthy();
+    const slideResponse = await this.modPage.page.request.get(currentSlide!.replace(/^url\(["']?|["']?\)$/g, ''));
+    expect(await slideResponse.body(), 'the captured notes slide should not be empty').not.toHaveLength(0);
+  }
+
+  async disabledSurfacesRefuseTokens(expectedError: 'surface_disabled' | 'not_allowed'): Promise<void> {
+    const requests: Request[] = [];
+    this.modPage.page.on('request', (request) => {
+      if (request.postData()?.includes('fileUploadRequestToken')) requests.push(request);
+    });
+    await startSharedNotesBlockNote(this.modPage);
+    await expect(this.modPage.page.locator(e.blockNoteInsertImage), 'the image button should be absent').toHaveCount(0);
+    await dispatchFiles(this.modPage, 'paste', [fixture()]);
+    await expect(this.modPage.page.locator(e.blockNoteImageBlock), 'the client should not insert an image').toHaveCount(
+      0,
+    );
+    expect(requests, 'the disabled client should not request a token').toHaveLength(0);
+
+    const row = await requestUploadToken(this.modPage);
+    expect(row.token, 'a refused request must not receive a token').toBe('');
+    expect(row.errorCode, 'the server should enforce the disabled surface or permission').toBe(expectedError);
+  }
+
+  async lockedEditorHasNoImageInsertion(): Promise<void> {
+    await startSharedNotesBlockNote(this.modPage);
+    await startSharedNotesBlockNote(this.userPage);
+    await this.modPage.waitAndClick(e.usersListSidebarButton);
+    await this.modPage.waitAndClick(e.lockViewersButton);
+    await this.modPage.waitAndClick(e.participantPermissionsTab);
+    await this.modPage.waitAndClickElement(e.lockEditSharedNotes);
+    await this.modPage.waitAndClick(e.applyLockSettings);
+
+    await expect(
+      this.userPage.page.locator(e.blockNoteReadOnly),
+      'the attendee editor should become read-only',
+    ).toBeVisible();
+    await expect(
+      this.userPage.page.locator(e.blockNoteInsertImage),
+      'the locked attendee should have no image button',
+    ).toHaveCount(0);
+    await dispatchFiles(this.userPage, 'paste', [fixture()]);
+    await expect(
+      this.userPage.page.locator(e.blockNoteImageBlock),
+      'the locked attendee should not insert an image',
+    ).toHaveCount(0);
+    await expect(
+      this.modPage.page.locator(e.blockNoteInsertImage),
+      'the moderator should keep image insertion',
+    ).toBeVisible();
+    const row = await requestUploadToken(this.userPage);
+    expect(row.token, 'the locked attendee must not receive an upload token').toBe('');
+    expect(row.errorCode, 'the server should enforce the notes lock').toBe('not_allowed');
+  }
+
+  async copiedWebImagesPreferFiles(): Promise<void> {
+    const externalHost = 'copied-image.invalid';
+    const externalRequests: string[] = [];
+    const uploadRequests: Request[] = [];
+    this.modPage.page.on('request', (request) => {
+      if (request.url().includes(externalHost)) externalRequests.push(request.url());
+      if (isUploadRequest(request)) uploadRequests.push(request);
+    });
+    await startSharedNotesBlockNote(this.modPage);
+    await startSharedNotesBlockNote(this.userPage);
+    const imageHtml = `<img src="https://${externalHost}/source.png">`;
+
+    await dispatchFiles(this.modPage, 'paste', [fixture('copied.png')], imageHtml);
+    await expectImageRendered(this.modPage, 1, 'copying an image should upload its file');
+    await dispatchFiles(this.modPage, 'drop', [fixture('dragged.png')], imageHtml);
+    await expectImageRendered(this.modPage, 2, 'dragging a web image should upload its file');
+    await expectImageRendered(this.userPage, 2, 'both uploaded images should sync to the attendee');
+    expect(externalRequests, 'the original web host must not receive a request').toHaveLength(0);
+
+    const uploadsBeforeMixedHtml = uploadRequests.length;
+    await dispatchFiles(
+      this.modPage,
+      'paste',
+      [fixture('mixed.png')],
+      `<p>regular text <img src="https://${externalHost}/mixed.png"></p>`,
+    );
+    await expect(getBlockNoteEditorLocator(this.modPage), 'mixed HTML should follow the 4.1 text path').toContainText(
+      'regular text',
+    );
+    expect(uploadRequests, 'mixed HTML should not upload its accompanying file').toHaveLength(uploadsBeforeMixedHtml);
+    expect(externalRequests, 'mixed HTML must still not contact the external host').toHaveLength(0);
+  }
+}
