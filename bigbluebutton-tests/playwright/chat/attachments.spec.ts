@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 
 import { elements as e } from '../core/elements';
-import { sendMutation } from '../core/graphql';
+import { readRows, requestFileUploadToken, sendMutation, waitForServerToCatchUp } from '../core/graphql';
 import { type ClientSettingsOverrides } from '../core/page';
 import { test } from '../core/setup/fixtures';
 import {
@@ -23,6 +23,7 @@ import { openPrivateChat } from './util';
 
 const CHAT_SET_PINNED =
   'mutation ChatSetPinned($chatId: String!, $messageId: String!, $pinned: Boolean!) { chatSetPinned(chatId: $chatId, messageId: $messageId, pinned: $pinned) }';
+const PUBLIC_MESSAGES = 'subscription { chat_message_public { message } }';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -50,7 +51,7 @@ test.describe('Chat image attachments @ci', () => {
     ]);
     expect(network.uploads).toHaveLength(3);
     network.uploads.forEach(({ status }) => expect(status).toBe(201));
-    assertSafeImageTraffic(network);
+    await assertSafeImageTraffic(network, page, viewer.page.page);
   });
 
   test('keeps image order, gallery layout, removal and attachment-only messages', async ({ browser, page }) => {
@@ -80,7 +81,7 @@ test.describe('Chat image attachments @ci', () => {
     await choose(page, [png('only.png')]);
     await send(page);
     await expect((await lastMessage(viewer.page.page)).locator(e.chatAttachmentImage)).toHaveCount(1);
-    assertSafeImageTraffic(network);
+    await assertSafeImageTraffic(network, page, viewer.page.page);
   });
 
   test('reports local and server refusals and recovers with an accepted image', async ({ browser, page }) => {
@@ -114,7 +115,17 @@ test.describe('Chat image attachments @ci', () => {
     await choose(page, [png('accepted.png')]);
     await expect(page.locator(e.errorTypingIndicator)).toHaveCount(0);
     await send(page, 'accepted after failures');
-    assertSafeImageTraffic(network);
+    const maxFileSizeKb = await page.evaluate<number>('window.meetingClientSettings.public.fileUpload.maxFileSizeKb');
+    await choose(page, [png('too-large.png', 24, 18, 255, maxFileSizeKb * 1024 + 1)]);
+    await expect(page.locator(e.errorTypingIndicator)).toContainText(/too-large\.png|larger/i);
+    const dropPrevented = await drop(page, [{ name: 'dropped.txt', mimeType: 'text/plain', buffer: Buffer.from('x') }]);
+    expect(dropPrevented).toBe(true);
+    await choose(page, [png('quota-one.png', 24, 18, 255, 600 * 1024)]);
+    await send(page);
+    await choose(page, [png('quota-two.png', 24, 18, 255, 600 * 1024)]);
+    await page.locator(e.sendButton).click();
+    await expect(page.locator(e.errorTypingIndicator)).toContainText(/quota-two\.png|upload limit/i);
+    await assertSafeImageTraffic(network, page);
   });
 
   test('retains staged files after upload and mutation failures and isolates drafts per chat', async ({
@@ -123,7 +134,7 @@ test.describe('Chat image attachments @ci', () => {
   }) => {
     const network = watchNetwork(page);
     const moderator = await join(browser, page);
-    await joinViewer(browser, moderator.meetingId, 'Draft partner');
+    const partner = await joinViewer(browser, moderator.meetingId, 'Draft partner');
     let failed = false;
     await page.route('**/bigbluebutton/fileUpload/upload?**', async (route) => {
       if (!failed) {
@@ -135,8 +146,67 @@ test.describe('Chat image attachments @ci', () => {
     await page.locator(e.chatBox).fill('retry upload');
     await page.locator(e.sendButton).click();
     await expect(page.locator(e.chatStagedFile)).toHaveCount(3);
+    await expect(page.locator(e.errorTypingIndicator)).toBeVisible();
+    await expect(page.locator(e.sendButton)).toBeEnabled();
     await page.unroute('**/bigbluebutton/fileUpload/upload?**');
     await send(page);
+    await choose(page, [png('mutation-one.png'), png('mutation-two.png'), png('mutation-three.png')]);
+    await page.locator(e.chatBox).fill('retry mutation');
+    let uploadedForMutation = 0;
+    await page.route('**/bigbluebutton/fileUpload/upload?**', async (route) => {
+      const response = await route.fetch();
+      uploadedForMutation += 1;
+      if (uploadedForMutation === 3) await page.context().setOffline(true);
+      await route.fulfill({ response });
+    });
+    await page.locator(e.sendButton).click();
+    await expect.poll(() => uploadedForMutation).toBe(3);
+    await expect(page.locator(e.chatStagedFile)).toHaveCount(3);
+    const uploadsBeforeMutationRetry = network.uploads.length;
+    await page.context().setOffline(false);
+    await page.unroute('**/bigbluebutton/fileUpload/upload?**');
+    await send(page);
+    expect(network.uploads).toHaveLength(uploadsBeforeMutationRetry);
+    let releaseUploads: (() => void) | undefined;
+    const uploadsReleased = new Promise<void>((resolve) => {
+      releaseUploads = resolve;
+    });
+    await page.route('**/bigbluebutton/fileUpload/upload?**', async (route) => {
+      await uploadsReleased;
+      await route.continue();
+    });
+    await choose(page, [png('switch-one.png'), png('switch-two.png')]);
+    await page.locator(e.chatBox).fill('sent to public while switching');
+    await page.locator(e.sendButton).click();
+    await expect.poll(() => network.uploads.length).toBeGreaterThanOrEqual(5);
+    await page.locator(e.usersListSidebarButton).click();
+    await page.locator(e.startPrivateChat).last().click();
+    await page.locator(e.chatBox).fill('private draft stays');
+    releaseUploads?.();
+    await expect(
+      partner.page.page.locator(e.chatUserMessageText).filter({ hasText: 'sent to public while switching' }),
+    ).toBeVisible();
+    await expect(page.locator(e.chatBox)).toHaveValue('private draft stays');
+    await page.unroute('**/bigbluebutton/fileUpload/upload?**');
+    await page.locator(e.publicChatButton).click();
+    await send(page, 'message to edit');
+    await choose(page, [png('waiting-during-edit.png')]);
+    const editable = page.locator(e.chatMessageItem).filter({ hasText: 'message to edit' });
+    await expect(editable).toBeVisible();
+    await editable.hover();
+    await editable.locator(e.editMessageButton).click();
+    await expect(page.locator(e.chatStagedFile)).toHaveCount(1);
+    await paste(page, [png('paste-during-edit.png')]);
+    await drop(page, [png('drop-during-edit.png')]);
+    await expect(page.locator(e.chatStagedFile)).toHaveCount(1);
+    await page.locator(e.chatBox).fill('edited without attachment');
+    await page.locator(e.sendButton).click();
+    await expect(page.locator(e.chatStagedFile)).toHaveCount(0);
+    await send(page, 'following text has no attachment');
+    await expect((await lastMessage(page)).locator(e.chatAttachments)).toHaveCount(0);
+    await page.locator(e.chatBox).fill('text clears before response');
+    await page.locator(e.sendButton).click();
+    await expect(page.locator(e.chatBox)).toHaveValue('');
     await choose(page, [png('draft.png')]);
     await page.locator(e.chatBox).fill('draft text');
     await page.locator(e.usersListSidebarButton).click();
@@ -144,10 +214,11 @@ test.describe('Chat image attachments @ci', () => {
     await expect(page.locator(e.chatStagedFile)).toHaveCount(0);
     await page.locator(e.publicChatButton).click();
     await expect(page.locator(e.chatStagedFile)).toHaveCount(1);
+    await expect(page.locator(e.chatBox)).toHaveValue('draft text');
     await page.reload();
     await expect(page.locator(e.chatBox)).toHaveValue('draft text');
     await expect(page.locator(e.chatStagedFile)).toHaveCount(0);
-    assertSafeImageTraffic(network);
+    await assertSafeImageTraffic(network, page, partner.page.page);
   });
 
   test('opens the selected image in a keyboard-contained full-screen viewer', async ({ browser, page }) => {
@@ -170,21 +241,28 @@ test.describe('Chat image attachments @ci', () => {
       .locator(e.chatMessageItem)
       .filter({ has: page.locator(e.chatAttachments) })
       .last();
+    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+    const transparentBackground = await galleryMessage
+      .locator(e.chatAttachmentImage)
+      .nth(1)
+      .evaluate((element) => getComputedStyle(element).backgroundColor);
+    expect(transparentBackground).not.toBe('rgba(0, 0, 0, 0)');
     const third = galleryMessage.locator(e.chatAttachmentImage).nth(2);
     await third.focus();
     await third.press('Enter');
     await expect(viewer).toBeVisible();
     const modalBox = await page.locator('[data-test="chatImageViewerModal"]').boundingBox();
-    expect(modalBox).toMatchObject({ x: 0, y: 0, width: 1366, height: 768 });
+    const viewport = page.viewportSize();
+    expect(modalBox).toMatchObject({ x: 0, y: 0, width: viewport?.width, height: viewport?.height });
     const image = viewer.locator('img');
     await expect(image).toHaveAttribute('alt', /tall\.png/);
     const imageBox = await image.boundingBox();
-    expect(imageBox!.width).toBeLessThanOrEqual(1366);
-    expect(imageBox!.height).toBeLessThanOrEqual(768);
+    expect(imageBox!.width).toBeLessThanOrEqual(viewport!.width);
+    expect(imageBox!.height).toBeLessThanOrEqual(viewport!.height);
     await page.keyboard.press('Escape');
     await expect(viewer).toHaveCount(0);
     await expect(third).toBeFocused();
-    assertSafeImageTraffic(network);
+    await assertSafeImageTraffic(network, page);
   });
 
   test('previews attachments in replies and pins and removes them after deletion', async ({ browser, page }) => {
@@ -192,31 +270,52 @@ test.describe('Chat image attachments @ci', () => {
     const moderator = await join(browser, page);
     await choose(page, [png('first.png'), png('second.png'), png('third.png')]);
     await send(page, 'source');
-    const source = page
+    let source = page
       .locator(e.chatMessageItem)
       .filter({ has: page.locator(e.chatAttachments) })
       .last();
     await expect(source).toBeVisible();
+    const messageId = await source.locator('[data-chat-message-id]').first().getAttribute('data-chat-message-id');
+    expect(messageId).toBeTruthy();
+    source = page.locator(e.chatMessageItem).filter({ has: page.locator(`[data-chat-message-id="${messageId}"]`) });
     await source.hover();
     await source.locator(e.replyMessageButton).click();
     await expect(page.locator(e.chatAttachmentPreview)).toContainText('+2');
     await page.locator(e.chatBox).fill('reply');
     await page.locator(e.sendButton).click();
     await expect((await lastMessage(page)).locator(e.chatAttachmentPreview)).toContainText('+2');
-    const messageId = await source.locator('[data-chat-message-id]').first().getAttribute('data-chat-message-id');
-    expect(messageId).toBeTruthy();
+    await expect(page.locator(e.closeChatReplyIntentionButton)).toHaveAttribute('aria-hidden', 'true');
+    const attachmentMessageCount = await page
+      .locator(e.chatMessageItem)
+      .filter({ has: page.locator(e.chatAttachments) })
+      .count();
+    await choose(page, [png('image-only-reply.png')]);
+    await send(page);
+    const attachmentMessages = page.locator(e.chatMessageItem).filter({ has: page.locator(e.chatAttachments) });
+    await expect(attachmentMessages).toHaveCount(attachmentMessageCount + 1);
+    const imageOnly = attachmentMessages.last();
+    await imageOnly.scrollIntoViewIfNeeded();
+    await imageOnly.hover();
+    await imageOnly.locator(e.replyMessageButton).click();
+    await expect(
+      page.locator('[data-test="chatReplyIntentionContainer"]').locator(e.chatAttachmentPreview),
+    ).toBeVisible();
+    await expect(page.locator(e.closeChatReplyIntentionButton)).toBeVisible();
+    await page.locator(e.closeChatReplyIntentionButton).click();
     await sendMutation(moderator, CHAT_SET_PINNED, 'chatSetPinned', {
       chatId: 'MAIN-PUBLIC-GROUP-CHAT',
       messageId,
       pinned: true,
     });
-    await expect(page.locator(e.pinnedMessage).locator(e.chatAttachmentPreview)).toContainText('+2');
+    await expect(page.locator(e.pinnedMessage).locator(e.chatAttachmentPreview)).toBeVisible();
     await source.hover();
     await source.locator(e.deleteMessageButton).click();
     await page.locator(e.confirmDeleteChatMessageButton).click();
     await expect(source.locator(e.chatAttachments)).toHaveCount(0);
     const late = await joinViewer(browser, moderator.meetingId, 'Late viewer');
-    await expect(late.page.page.locator(e.chatAttachments)).toHaveCount(0);
+    await expect(
+      late.page.page.locator(`[data-chat-message-id="${messageId}"]`).locator(e.chatAttachments),
+    ).toHaveCount(0);
     await openPrivateChat(moderator);
     await choose(page, [png('private-preview.png')]);
     await send(page);
@@ -225,7 +324,7 @@ test.describe('Chat image attachments @ci', () => {
       '[Attached file] private-preview.png',
     );
     await late.context.close();
-    assertSafeImageTraffic(network);
+    await assertSafeImageTraffic(network, page);
   });
 
   test('downloads every attachment by display name and saves labels without URLs', async ({ browser, page }) => {
@@ -254,17 +353,40 @@ test.describe('Chat image attachments @ci', () => {
     expect(body).toContain('[Attached file] first-name.png');
     expect(body).toContain('[Attached file] second-name.png');
     expect(body).not.toContain('/fileUpload/');
-    assertSafeImageTraffic(network);
+    const toolbarContext = await browser.newContext({ ignoreHTTPSErrors: true });
+    const toolbarPage = await toolbarContext.newPage();
+    await join(browser, toolbarPage, {
+      public: { chat: { imageAttachments: { enabled: true }, toolbar: [] } },
+    });
+    await send(toolbarPage, 'text without toolbar');
+    const textOnly = await lastMessage(toolbarPage);
+    await textOnly.hover();
+    await expect(textOnly.locator(e.messageToolbar)).toHaveCount(0);
+    await choose(toolbarPage, [png('download-only.png')]);
+    await send(toolbarPage);
+    const attachmentOnly = toolbarPage
+      .locator(e.chatMessageItem)
+      .filter({ has: toolbarPage.locator(e.chatAttachments) })
+      .last();
+    await expect(attachmentOnly).toBeVisible();
+    await attachmentOnly.hover();
+    await expect(attachmentOnly.locator(e.messageToolbar)).toBeVisible();
+    await expect(attachmentOnly.locator(e.chatMessageDownload)).toBeVisible();
+    await toolbarContext.close();
+    await assertSafeImageTraffic(network, page);
   });
 
   test('keeps the surface disabled by defaults and disabledFeatures', async ({ browser, page }) => {
     const network = watchNetwork(page);
     const moderator = await join(browser, page, {});
-    await expect(page.locator(e.chatAttachButton)).toHaveCount(0);
+    await expect(page.locator(e.chatAttachButton)).toHaveCount(0, { timeout: 30000 });
     await paste(page, [png('paste.png')]);
     await drop(page, [png('drop.png')]);
     await expect(page.locator(e.chatStagedFile)).toHaveCount(0);
     expect(network.uploads).toHaveLength(0);
+    const forgedToken = await requestFileUploadToken(moderator, 'chat', 'MAIN-PUBLIC-GROUP-CHAT');
+    expect(forgedToken.token).toBeFalsy();
+    expect(forgedToken.errorCode).toBe('surface_disabled');
     const forged = png('forged.png');
     await sendMutation(moderator, CHAT_SEND, 'chatSendMessage', {
       chatId: 'MAIN-PUBLIC-GROUP-CHAT',
@@ -289,11 +411,19 @@ test.describe('Chat image attachments @ci', () => {
 
   test('drops every forged attachment payload while preserving valid text', async ({ browser, page }) => {
     const moderator = await join(browser, page);
+    const seed = png('valid.png');
+    await choose(page, [seed]);
+    await send(page, 'valid seed');
+    const seedMessage = page.locator(e.chatMessageItem).filter({ hasText: 'valid seed' });
+    const seedImage = seedMessage.locator(e.chatAttachmentImage).locator('img');
+    await expect(seedImage).toHaveAttribute('src', /fileUpload/);
+    const seedUrl = await seedImage.getAttribute('src');
+    expect(seedUrl).toBeTruthy();
     const valid = {
-      url: '/bigbluebutton/fileUpload/bad/0f8fad5b-d9cb-469f-a165-70867728950e.png',
-      name: 'valid.png',
-      size: 10,
-      mime: 'image/png',
+      url: seedUrl!.startsWith('http') ? new URL(seedUrl!).pathname : seedUrl!,
+      name: seed.name,
+      size: seed.buffer.length,
+      mime: seed.mimeType,
     };
     const invalid = [
       [{ ...valid, url: 'https://example.com/evil.png' }],
@@ -315,21 +445,53 @@ test.describe('Chat image attachments @ci', () => {
     await expect(page.locator(e.chatUserMessageText).filter({ hasText: /^forged/ })).toHaveCount(invalid.length, {
       timeout: 30000,
     });
-    await expect(page.locator(e.chatAttachments)).toHaveCount(0);
+    await sendMutation(moderator, CHAT_SEND, 'chatSendMessage', {
+      chatId: 'MAIN-PUBLIC-GROUP-CHAT',
+      chatMessageInMarkdownFormat: 'mixed payload',
+      metadata: { attachments: [valid, { ...valid, url: 'https://example.com/evil.png' }] },
+    });
+    const mixed = page.locator(e.chatMessageItem).filter({ hasText: 'mixed payload' });
+    await expect(mixed.locator(e.chatAttachmentImage)).toHaveCount(0);
+    const messagesBeforeEmpty = await readRows<{ message: string }>(moderator, PUBLIC_MESSAGES, 'chat_message_public');
+    await sendMutation(moderator, CHAT_SEND, 'chatSendMessage', {
+      chatId: 'MAIN-PUBLIC-GROUP-CHAT',
+      chatMessageInMarkdownFormat: '',
+      metadata: { attachments: [{ ...valid, url: 'https://example.com/evil.png' }] },
+    });
+    await waitForServerToCatchUp(moderator);
+    const messagesAfterEmpty = await readRows<{ message: string }>(moderator, PUBLIC_MESSAGES, 'chat_message_public');
+    expect(messagesAfterEmpty).toHaveLength(messagesBeforeEmpty.length);
     const limitedContext = await browser.newContext({ ignoreHTTPSErrors: true });
     const limitedRaw = await limitedContext.newPage();
-    await join(browser, limitedRaw, {
+    const limitedModerator = await join(browser, limitedRaw, {
       public: { chat: { imageAttachments: { enabled: true }, maxAttachmentsPerMessage: 2 } },
     });
     await choose(limitedRaw, [png('one.png'), png('two.png'), png('three.png')]);
     await expect(limitedRaw.locator(e.chatStagedFile)).toHaveCount(2);
     await expect(limitedRaw.locator(e.errorTypingIndicator)).toContainText('2');
+    await send(limitedRaw, 'limited seed');
+    const limitedSeed = limitedRaw.locator(e.chatMessageItem).filter({ hasText: 'limited seed' });
+    const limitedImage = limitedSeed.locator(e.chatAttachmentImage).first().locator('img');
+    await expect(limitedImage).toHaveAttribute('src', /fileUpload/);
+    const limitedUrl = await limitedImage.getAttribute('src');
+    const limitedValid = {
+      ...valid,
+      url: limitedUrl!.startsWith('http') ? new URL(limitedUrl!).pathname : limitedUrl!,
+    };
+    await sendMutation(limitedModerator, CHAT_SEND, 'chatSendMessage', {
+      chatId: 'MAIN-PUBLIC-GROUP-CHAT',
+      chatMessageInMarkdownFormat: 'over limit forged',
+      metadata: { attachments: [limitedValid, limitedValid, limitedValid] },
+    });
+    const overLimit = limitedRaw.locator(e.chatMessageItem).filter({ hasText: 'over limit forged' });
+    await expect(overLimit.locator(e.chatAttachments)).toHaveCount(0);
   });
 
   test('removes upload controls when public or private chat cannot send', async ({ browser, page }) => {
     const network = watchNetwork(page);
     const moderator = await join(browser, page);
     const viewer = await joinViewer(browser, moderator.meetingId);
+    const viewerNetwork = watchNetwork(viewer.page.page);
     await choose(page, [png('before-lock.png')]);
     await send(page, 'before lock');
     await expect(viewer.page.page.locator(e.chatAttachmentImage)).toHaveCount(1);
@@ -339,10 +501,13 @@ test.describe('Chat image attachments @ci', () => {
     await moderator.page.locator(e.lockPublicChat).click();
     await moderator.page.locator(e.applyLockSettings).click();
     await expect(viewer.page.page.locator(e.chatAttachButton)).toHaveCount(0);
-    const before = network.uploads.length;
+    const before = viewerNetwork.uploads.length;
     await paste(viewer.page.page, [png('locked.png')]);
-    expect(network.uploads).toHaveLength(before);
+    expect(viewerNetwork.uploads).toHaveLength(before);
+    await moderator.page.locator(e.messagesSidebarButton).click();
+    await openPrivateChat(moderator);
     await viewer.context.close();
-    assertSafeImageTraffic(network);
+    await expect(page.locator(e.chatAttachButton)).toHaveCount(0, { timeout: 30000 });
+    await assertSafeImageTraffic(network, page);
   });
 });

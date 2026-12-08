@@ -37,7 +37,6 @@ const Container = styled.div<{ $hidden: boolean; $animations: boolean }>`
       `
     : css`
         min-height: calc(1rlh + ${mdPadding} * 2);
-        height: calc(1rlh + ${mdPadding} * 2);
         padding: ${mdPadding} calc(${smPaddingX} * 1.25);
         margin-bottom: ${smPadding};
 
@@ -62,10 +61,15 @@ const Message = styled.div`
   line-height: 1rlh;
   flex-grow: 1;
   min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: ${smPadding};
 `;
 
 const HtmlContent = styled.div<ChatMentionStylesProps>`
   color: ${colorText};
+  min-width: 0;
+  flex: 1;
 
   & img {
     max-width: 100%;

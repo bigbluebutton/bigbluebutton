@@ -44,7 +44,12 @@ trait SendGroupChatMessageMsgHdlr extends HandlerHelpers {
     val incomingMessage = msg.body.msg.copy(metadata = attachmentValidation.metadata)
     val msgLen = incomingMessage.message.length
 
-    if ((ChatAttachment.minLengthApplies(attachmentValidation.attachments) && msgLen < minMsgLen) || msgLen > maxMsgLen) {
+    val invalidAttachmentOnlyMessage = attachmentValidation.hadAttachments &&
+      attachmentValidation.attachments.isEmpty && msgLen == 0
+
+    if (invalidAttachmentOnlyMessage ||
+        (ChatAttachment.minLengthApplies(attachmentValidation.attachments) && msgLen < minMsgLen) ||
+        msgLen > maxMsgLen) {
       log.warning(
         s"Ignoring chat message from user ${msg.header.userId} in meeting ${liveMeeting.props.meetingProp.intId}: message length $msgLen out of bounds [$minMsgLen, $maxMsgLen]"
       )

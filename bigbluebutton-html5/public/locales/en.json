@@ -48,10 +48,12 @@
     "app.chat.closePopup": "Close",
     "app.chat.editTime": "Last edited at {editTime}",
     "app.chat.deleteMessage": "This message has been deleted by {userName}",
+    "app.chat.attachedFile": "[Attached file] {name}",
     "app.chat.toolbar.reply": "Reply to message {messageSequence}",
     "app.chat.toolbar.reply.cancel": "Cancel ({cancelKey})",
     "app.chat.toolbar.edit": "Edit",
     "app.chat.toolbar.delete": "Delete",
+    "app.chat.toolbar.downloadAttachments": "Download attachments",
     "app.chat.toolbar.reactions.reactionLabel": "{userName} reacted with {reaction}",
     "app.chat.toolbar.reactions.youLabel": "you",
     "app.chat.toolbar.reactions.andLabel": "and",
@@ -1942,6 +1944,5 @@
     "app.fileUpload.error.unauthorized": "{name}: you are not allowed to upload files here.",
     "app.fileUpload.error.disabled": "{name}: uploads are not enabled for this meeting.",
     "app.fileUpload.error.too-many-files": "{name}: only {max} files can be sent at once.",
-    "app.fileUpload.error.upload-failed": "{name}: the upload failed. Try again.",
-    "app.chat.attachedFile": "[Attached file] {name}"
+    "app.fileUpload.error.upload-failed": "{name}: the upload failed. Try again."
 }

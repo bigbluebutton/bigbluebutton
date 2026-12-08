@@ -56,10 +56,11 @@ recording format: `bbb-playback` publishes files referenced by the presentation 
 `bbb-presentation-video` reads referenced files directly from the raw recording.
 
 Public chat messages record their attachment list with each attachment's meeting-scoped URL and display
-name. The presentation and video workflows render image attachments before the message text and copy only
-the files referenced by the public messages they publish. Attachments from private chat are not recorded.
-An attachment from a deleted public message can remain in the raw archive because the archive scans the
-complete event stream, but it is not included in the published chat playback.
+name. The presentation and video workflows render image attachments before the message text. Attachments
+from private chat are not recorded. An attachment from a deleted public message can remain in the raw
+archive because the archive scans the complete event stream. The presentation and video packages currently
+copy the archived `file-uploads/` directory, so that file can also remain in both published packages even
+though it is not rendered in chat playback.
 
 ![Record and Playback - Archive](/img/diagrams/record-and-playback-service-diagram-rap-archive.png)
 

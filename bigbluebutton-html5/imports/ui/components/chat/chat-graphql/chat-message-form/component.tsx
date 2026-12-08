@@ -194,6 +194,8 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
   const prevChatId = usePreviousValue(chatId);
   const messageRef = useRef<string>('');
   const messageBeforeEditingRef = useRef<string | null>(null);
+  const currentChatIdRef = useRef(chatId);
+  currentChatIdRef.current = chatId;
   messageRef.current = message;
   const updateUnsentMessages = (chatId: string, message: string) => {
     const unsentMessages = Storage.getItem('unsentMessages') as Record<string, string> || {};
@@ -228,7 +230,7 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
 
   const replaceStagedFiles = (files: StagedFile[], targetChatId = chatId) => {
     stagedFilesByChat.set(targetChatId, files);
-    if (targetChatId === chatId) setStagedFiles(files);
+    if (targetChatId === currentChatIdRef.current) setStagedFiles(files);
   };
 
   const discardStagedFiles = (files: StagedFile[], targetChatId = chatId) => {
@@ -239,7 +241,7 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
   };
 
   const stageFiles = (fileList: FileList | File[]) => {
-    if (!attachmentsEnabled || disabled || partnerIsLoggedOut) return;
+    if (!attachmentsEnabled || disabled || partnerIsLoggedOut || editingMessage.current || uploadingFiles) return;
     const current = stagedFilesByChat.get(chatId) ?? [];
     const available = Math.max(0, maxAttachments - current.length);
     const accepted: StagedFile[] = [];
@@ -357,7 +359,7 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
     const unsentMessages = Storage.getItem('unsentMessages') as Record<string, string> || {};
 
     if (prevChatId) {
-      updateUnsentMessages(prevChatId, message);
+      updateUnsentMessages(prevChatId, messageRef.current);
     }
 
     const unsentMessage = unsentMessages[chatId] || '';
@@ -492,6 +494,7 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
       newMessage = newMessage.substring(0, maxMessageLength);
     }
     setMessage(newMessage);
+    updateUnsentMessages(chatId, newMessage);
     setError(newError);
     throttleHandleUserTyping(newError != null);
 
@@ -591,7 +594,6 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
             messageBeforeEditingRef.current = messageRef.current;
           }
           editingMessage.current = e.detail;
-          discardStagedFiles(stagedFilesByChat.get(e.detail.chatId) ?? [], e.detail.chatId);
           setMessage(e.detail.message);
           resetMentionState();
           pickedMentionsRef.current = pickedMentionsFromHtml(e.detail.message, e.detail.messageAsHtml ?? '');
@@ -643,7 +645,8 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
       e.preventDefault();
 
       const msg = message;
-      const submitFiles = stagedFilesByChat.get(chatId) ?? [];
+      const submitChatId = chatId;
+      const submitFiles = stagedFilesByChat.get(submitChatId) ?? [];
 
       if ((submitFiles.length === 0 && msg.length < minMessageLength)
         || chatSendMessageLoading || uploadingFiles) return;
@@ -675,16 +678,18 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
       const mentionMetadata = pickedMentions.length > 0 ? { mentions: pickedMentions } : null;
 
       if (editingMessage.current && !chatEditMessageLoading) {
-        chatEditMessage({
-          variables: {
-            chatId: editingMessage.current.chatId,
-            messageId: editingMessage.current.messageId,
-            chatMessageInMarkdownFormat: msg,
-            metadata: mentionMetadata,
-          },
-        }).then(() => {
-          sendCancelEvents();
-        }).catch((e) => {
+        try {
+          await chatEditMessage({
+            variables: {
+              chatId: editingMessage.current.chatId,
+              messageId: editingMessage.current.messageId,
+              chatMessageInMarkdownFormat: msg,
+              metadata: mentionMetadata,
+            },
+          });
+          discardStagedFiles(submitFiles, submitChatId);
+          if (currentChatIdRef.current === submitChatId) sendCancelEvents();
+        } catch (e) {
           logger.error({
             logCode: 'chat_edit_message_error',
             extraInfo: {
@@ -692,19 +697,28 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
               errorMessage: e?.message,
             },
           }, `Editing the message failed: ${e?.message}`);
-        });
+          return;
+        }
       } else if (!chatSendMessageLoading) {
         if (submitFiles.length === 0) {
-          chatSendMessage({
-            variables: {
-              chatMessageInMarkdownFormat: msg,
-              chatId: chatId === PUBLIC_CHAT_ID ? PUBLIC_GROUP_CHAT_ID : chatId,
-              replyToMessageId: repliedMessageId,
-              metadata: mentionMetadata,
-            },
-          }).then(() => sendCancelEvents());
+          try {
+            await chatSendMessage({
+              variables: {
+                chatMessageInMarkdownFormat: msg,
+                chatId: submitChatId === PUBLIC_CHAT_ID ? PUBLIC_GROUP_CHAT_ID : submitChatId,
+                replyToMessageId: repliedMessageId,
+                metadata: mentionMetadata,
+              },
+            });
+            if (currentChatIdRef.current === submitChatId) sendCancelEvents();
+          } catch (sendError) {
+            logger.error({
+              logCode: 'chat_send_message_error',
+              extraInfo: { errorMessage: sendError?.message },
+            }, `Sending the message failed: ${sendError?.message}`);
+            return;
+          }
         } else {
-          const submitChatId = chatId;
           const mutationChatId = submitChatId === PUBLIC_CHAT_ID ? PUBLIC_GROUP_CHAT_ID : submitChatId;
           try {
             setUploadingFiles(true);
@@ -735,9 +749,9 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
               },
             });
             discardStagedFiles(uploaded, submitChatId);
-            sendCancelEvents();
+            if (currentChatIdRef.current === submitChatId) sendCancelEvents();
           } catch (uploadError) {
-            const failedName = (stagedFilesByChat.get(chatId) ?? submitFiles)
+            const failedName = (stagedFilesByChat.get(submitChatId) ?? submitFiles)
               .find(({ result }) => !result)?.file?.name ?? submitFiles[0]?.file?.name ?? '';
             const fileError = uploadError instanceof FileUploadError
               ? uploadError : new FileUploadError('upload-failed');
@@ -752,18 +766,20 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
       const currentClosedChats = Storage.getItem(CLOSED_CHAT_LIST_KEY) as string[];
 
       // Remove the chat that user send messages from the session.
-      if (indexOf(currentClosedChats, chatId) > -1) {
-        Storage.setItem(CLOSED_CHAT_LIST_KEY, without(currentClosedChats, chatId));
+      if (indexOf(currentClosedChats, submitChatId) > -1) {
+        Storage.setItem(CLOSED_CHAT_LIST_KEY, without(currentClosedChats, submitChatId));
       }
 
-      setMessage('');
-      updateUnsentMessages(chatId, '');
-      resetMentionState();
-      setError(null);
-      setHasErrors(false);
-      setShowEmojiPicker(false);
-      const sentMessageEvent = new CustomEvent(ChatEvents.SENT_MESSAGE);
-      window.dispatchEvent(sentMessageEvent);
+      updateUnsentMessages(submitChatId, '');
+      if (currentChatIdRef.current === submitChatId) {
+        setMessage('');
+        resetMentionState();
+        setError(null);
+        setHasErrors(false);
+        setShowEmojiPicker(false);
+        const sentMessageEvent = new CustomEvent(ChatEvents.SENT_MESSAGE);
+        window.dispatchEvent(sentMessageEvent);
+      }
     };
 
     const handleMessageKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {

@@ -85,24 +85,30 @@ export function watchNetwork(raw: PlaywrightPage): NetworkLog {
   return log;
 }
 
-export function assertSafeImageTraffic(log: NetworkLog): void {
+export async function assertSafeImageTraffic(log: NetworkLog, ...pages: PlaywrightPage[]): Promise<void> {
+  const sessionTokens = await Promise.all(
+    pages.map((page) => page.evaluate(() => sessionStorage.getItem('sessionToken'))),
+  );
   expect(log.responses.filter(({ url, status }) => url.includes('/fileUpload/') && status === 401)).toEqual([]);
   for (const { url } of log.responses.filter(({ url }) => url.includes('/fileUpload/'))) {
     expect(new URL(url).hostname).toBe(new URL(process.env.BBB_URL!).hostname);
-    expect(url).not.toMatch(/sessionToken/i);
+    sessionTokens.filter(Boolean).forEach((token) => expect(url).not.toContain(token));
   }
-  log.uploads.forEach(({ url }) => expect(url).not.toMatch(/sessionToken/i));
+  log.uploads.forEach(({ url }) => sessionTokens.filter(Boolean).forEach((token) => expect(url).not.toContain(token)));
 }
 
 // Keeping settings before the optional create query makes call sites describe the meeting in reading order.
 // eslint-disable-next-line default-param-last
 export async function join(browser: Browser, raw: PlaywrightPage, settings = enabled, createParameter?: string) {
   const page = new Page(browser, raw);
+  const narrowViewport = (raw.viewportSize()?.width ?? 1366) <= 500;
   await page.init(true, {
     createClientSettingsOverride: settings,
     createParameter,
-    joinParameter: 'userdata-bbb_override_default_locale=en',
+    joinParameter: `userdata-bbb_override_default_locale=${narrowViewport ? 'ar' : 'en'}`,
+    shouldCloseAudioModal: !narrowViewport,
   });
+  if (narrowViewport && (await raw.locator(e.closeModal).isVisible())) await raw.locator(e.closeModal).click();
   await expect(raw.locator(e.chatBox)).toBeVisible();
   return page;
 }
@@ -111,7 +117,14 @@ export async function joinViewer(browser: Browser, meetingId: string, name = 'Vi
   const context = await browser.newContext({ ignoreHTTPSErrors: true });
   const raw = await context.newPage();
   const page = new Page(browser, raw);
-  await page.init(false, { meetingId, fullName: name, joinParameter: 'userdata-bbb_override_default_locale=en' });
+  const narrowViewport = (raw.viewportSize()?.width ?? 1366) <= 500;
+  await page.init(false, {
+    meetingId,
+    fullName: name,
+    joinParameter: `userdata-bbb_override_default_locale=${narrowViewport ? 'ar' : 'en'}`,
+    shouldCloseAudioModal: !narrowViewport,
+  });
+  if (narrowViewport && (await raw.locator(e.closeModal).isVisible())) await raw.locator(e.closeModal).click();
   await expect(raw.locator(e.chatBox)).toBeVisible();
   return { context, page };
 }
@@ -144,10 +157,10 @@ export async function paste(raw: PlaywrightPage, files: TestImage[]) {
 
 export async function drop(raw: PlaywrightPage, files: TestImage[]) {
   const data = await transfer(raw, files);
-  await raw.locator(e.chatMessages).evaluate((target, dataTransfer) => {
+  return raw.locator(e.chatMessages).evaluate((target, dataTransfer) => {
     target.dispatchEvent(new DragEvent('dragenter', { dataTransfer, bubbles: true, cancelable: true }));
     target.dispatchEvent(new DragEvent('dragover', { dataTransfer, bubbles: true, cancelable: true }));
-    target.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }));
+    return !target.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }));
   }, data);
 }
 
