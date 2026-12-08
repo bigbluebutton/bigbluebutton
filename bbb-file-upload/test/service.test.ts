@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -538,6 +538,28 @@ test("the packaged config keeps the directory name out of public keys", () => {
   assert.equal("basePath" in loaded.storage, false);
   assert.equal("uploadsDirName" in loaded.storage, false);
   assert.equal(loaded.storage.local.basePath, "/var/bigbluebutton");
+});
+
+test("rejects every invalid numeric configuration key after overrides", async () => {
+  const directory = await temporaryDirectory();
+  const file = path.join(directory, "config.yml");
+  const cases = [
+    ["expressServer", "port", 0],
+    ["limits", "maxFileSizeKb", "many"],
+    ["limits", "maxImageDimensionPx", null],
+    ["limits", "maxFilesPerMeeting", -1],
+    ["limits", "maxConcurrentUploadsPerUser", 1.5],
+    ["limits", "maxConcurrentUploads", Number.MAX_SAFE_INTEGER + 1],
+    ["rateLimit", "windowInSeconds", 0],
+    ["rateLimit", "maxRequestsPerWindow", Number.NaN],
+  ] as const;
+  for (const [section, key, value] of cases) {
+    const injected = structuredClone(config) as unknown as Record<string, Record<string, unknown>>;
+    injected.expressServer!.port = 8094;
+    injected[section]![key] = value;
+    await writeFile(file, JSON.stringify(injected));
+    assert.throws(() => loadConfig([file]), new RegExp(`${section}\\.${key}`));
+  }
 });
 
 test("range reads do not leak file descriptors", async () => {

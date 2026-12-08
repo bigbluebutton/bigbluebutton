@@ -37,9 +37,25 @@ export function loadConfig(
     !config.log
   )
     throw new Error("Invalid configuration");
+  validateInteger("expressServer.port", config.expressServer.port, 1, 65535);
+  for (const key of [
+    "maxFileSizeKb",
+    "maxImageDimensionPx",
+    "maxFilesPerMeeting",
+    "maxConcurrentUploadsPerUser",
+    "maxConcurrentUploads",
+  ] as const)
+    validateInteger(`limits.${key}`, config.limits[key], 1);
+  for (const key of ["windowInSeconds", "maxRequestsPerWindow"] as const)
+    validateInteger(`rateLimit.${key}`, config.rateLimit[key], 1);
   config.expressServer.host =
     process.env.SERVER_HOST || config.expressServer.host;
   return config;
+}
+
+function validateInteger(key: string, value: unknown, minimum: number, maximum = Number.MAX_SAFE_INTEGER) {
+  if (!Number.isSafeInteger(value) || (value as number) < minimum || (value as number) > maximum)
+    throw new Error(`Invalid configuration value for ${key}`);
 }
 
 function deepMerge(
