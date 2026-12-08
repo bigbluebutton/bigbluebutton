@@ -59,12 +59,15 @@ test.afterEach(async () => {
 });
 
 test("recognizes each supported type and rejects a bad signature", () => {
-  for (const type of FILE_TYPES) {
-    let head: Buffer;
-    if (type.ext === "png") head = png;
-    else if (type.ext === "jpg") head = Buffer.from([0xff, 0xd8, 0xff]);
-    else if (type.ext === "gif") head = Buffer.from("GIF89a0000");
-    else head = Buffer.from("RIFF0000WEBP");
+  const samples = new Map<string, Buffer>([
+    ["png", png],
+    ["jpg", Buffer.from([0xff, 0xd8, 0xff])],
+    ["gif", Buffer.from("GIF89a0000")],
+    ["webp", Buffer.from("RIFF0000WEBP")],
+  ]);
+  for (const [extension, head] of samples) {
+    const type = FILE_TYPES.find(({ ext }) => ext === extension);
+    assert(type);
     assert.equal(type.matches(head), true);
     assert.equal(type.matches(Buffer.from("invalid")), false);
   }
