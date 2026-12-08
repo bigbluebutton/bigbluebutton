@@ -498,7 +498,6 @@ jobs:
           Conflicts: bbb-etherpad, bbb-pads
           Replaces: bbb-etherpad, bbb-pads
           Architecture: amd64
-          Multi-Arch: foreign
           Description: Virtual Classroom
            BigBlueButton is a virtual classroom for online teaching and learning.
           EOF
