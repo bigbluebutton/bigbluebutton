@@ -92,7 +92,12 @@ export default defineConfig(({ command, mode }) => {
       }),
       isBuild && viteStaticCopy({
         targets: [
-          { src: 'private', dest: '.' },
+          {
+            src: 'private/config/*',
+            dest: 'private/config',
+            // Stamps settings.yml
+            transform: (content) => content.replaceAll('HTML5_CLIENT_VERSION', process.env.VITE_CLIENT_BUILD),
+          },
         ],
       }),
       // The default pass compresses the Safari twin too
