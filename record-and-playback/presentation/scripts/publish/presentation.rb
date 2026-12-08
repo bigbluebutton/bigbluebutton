@@ -1468,6 +1468,9 @@ begin
         notes = "#{@process_dir}/notes/notes.html"
         FileUtils.cp(notes, package_dir) if File.exist?(notes)
 
+        file_uploads = "#{@process_dir}/#{BigBlueButton::FILE_UPLOADS_DIR_NAME}"
+        FileUtils.cp_r(file_uploads, package_dir) if FileTest.directory?(file_uploads)
+
         processing_time = File.read("#{@process_dir}/processing_time")
 
         @doc = Nokogiri::XML(File.read("#{@process_dir}/events.xml"))

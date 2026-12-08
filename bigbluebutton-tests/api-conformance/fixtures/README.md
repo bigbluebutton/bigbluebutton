@@ -19,8 +19,10 @@ is the same file, with the request recorded under `<key>`.
     hidden): a deck bbb-web's Office pre-check refuses, since it shows no
     slide;
 
-  and two that suite has no counterpart for:
+  and three that suite has no counterpart for:
   - `empty.pdf`: an empty file;
+  - `large-image.png`: a 2100×1600 image of one colour, over bbb-web's
+    largest image (2048×1536), which bbb-web shrinks before converting;
   - `no-content.docx`: an Office package holding only its
     `[Content_Types].xml`, which bbb-web takes for a Word document and
     LibreOffice can't convert.
@@ -34,7 +36,8 @@ is the same file, with the request recorded under `<key>`.
   - `breakout.json`: one that sets `enabledForBreakoutRooms`;
   - `settings.json`: one with a `${meta_...}` and a `${plugin_...}`
     placeholder, each with a default; `required.json`: one whose
-    `${meta_...}` placeholder has none;
+    `${meta_...}` placeholder has none; `malformed.json`: one whose
+    placeholder is neither `meta_` nor `plugin_`;
   - `no-name.json`, `invalid.json`: a manifest without a name, and one
     that isn't JSON;
   - `list.json`: a list for `pluginManifestsFetchUrl`, naming `basic.json`
