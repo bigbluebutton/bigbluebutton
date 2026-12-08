@@ -561,14 +561,14 @@ jobs:
         uses: actions/cache@v5
         with:
           path: ~/.cache/ms-playwright/
-          key: ${{ runner.os }}-playwright-bins-${{ hashFiles('bigbluebutton-tests/playwright/package-lock.json') }}
+          key: ${{ runner.os }}-playwright-chromium-bins-${{ hashFiles('bigbluebutton-tests/playwright/package-lock.json') }}
       - name: Install test dependencies
         working-directory: ./bigbluebutton-tests/playwright
         timeout-minutes: 25
         run: |
           npm ci
-          npx playwright install-deps
-          npx playwright install
+          npx playwright install-deps chromium
+          npx playwright install chromium
       - name: Serve a stub plugin manifest for the plugin content tests
         run: |
           SDK_VERSION=$(grep -oP '^html5PluginSdkVersion=\K.*' bigbluebutton-web/grails-app/conf/bigbluebutton.properties)
@@ -597,6 +597,8 @@ jobs:
           BBB_SECRET: bbbci
         # patch playwright's firefox so that it uses the system's root certificate authority
         run: |
+          npx playwright install-deps firefox
+          npx playwright install firefox
           find $HOME/.cache/ms-playwright -name libnssckbi.so -exec rm {} \; -exec ln -s /usr/lib/x86_64-linux-gnu/pkcs11/p11-kit-trust.so {} \;
           npm run test-firefox-ci -- --shard=${{ env.shard }}
       - if: failure()
@@ -774,7 +776,7 @@ jobs:
         uses: actions/cache@v5
         with:
           path: ~/.cache/ms-playwright/
-          key: ${{ runner.os }}-playwright-bins-${{ hashFiles('bigbluebutton-tests/bigbluebutton-html-plugin-sdk/package-lock.json') }}
+          key: ${{ runner.os }}-playwright-chromium-bins-${{ hashFiles('bigbluebutton-tests/bigbluebutton-html-plugin-sdk/package-lock.json') }}
       - name: Plugins SDK - Install node dependencies
         working-directory: ./bigbluebutton-tests/bigbluebutton-html-plugin-sdk
         run: |
@@ -821,8 +823,8 @@ jobs:
         timeout-minutes: 25
         run: |
           npm ci
-          npx playwright install-deps
-          npx playwright install
+          npx playwright install-deps chromium
+          npx playwright install chromium
       - name: Prepare flaky test exclusions
         working-directory: ./bigbluebutton-tests/bigbluebutton-html-plugin-sdk
         run: |
