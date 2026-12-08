@@ -843,6 +843,9 @@ public:
     # Lets participants attach images to chat messages. Also needs public.fileUpload enabled and the chatImageAttachments feature not disabled.
     imageAttachments:
       enabled: false
+    # Lets participants attach files to chat messages. Also needs public.fileUpload enabled and the chatFileAttachments feature not disabled.
+    fileAttachments:
+      enabled: false
     type_system: SYSTEM_MESSAGE
     type_public: PUBLIC_ACCESS
     type_private: PRIVATE_ACCESS

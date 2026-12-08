@@ -515,6 +515,9 @@ export interface Chat {
   imageAttachments: {
     enabled: boolean
   }
+  fileAttachments: {
+    enabled: boolean
+  }
   type_system: string
   type_public: string
   type_private: string

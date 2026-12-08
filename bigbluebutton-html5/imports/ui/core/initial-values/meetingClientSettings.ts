@@ -634,6 +634,9 @@ export const meetingClientSettingsInitialValues: MeetingClientSettings = {
       imageAttachments: {
         enabled: false,
       },
+      fileAttachments: {
+        enabled: false,
+      },
       type_system: 'SYSTEM_MESSAGE',
       type_public: 'PUBLIC_ACCESS',
       type_private: 'PRIVATE_ACCESS',

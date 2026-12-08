@@ -127,4 +127,123 @@ class ChatAttachmentSpec extends AnyFlatSpec with Matchers {
     ChatAttachment.recordingJson(attachments) shouldBe
       s"""[{"url":"$validUrl","name":"first.png"},{"url":"$validUrl","name":"second.png"}]"""
   }
+
+  it should "accept every supported file type and service display name" in {
+    val cases = List(
+      ("application/pdf", "report.pdf", "pdf"),
+      ("video/mp4", "recording.mp4", "mp4"),
+      ("audio/mpeg", "audio.mp3", "mp3"),
+      ("application/x-7z-compressed", "archive.7z", "7z"),
+      ("application/vnd.rar", "archive.rar", "rar"),
+      ("application/x-tar", "archive.tar", "tar"),
+      ("application/gzip", "archive.gz", "gz"),
+      ("application/gzip", "archive.tgz", "gz"),
+      ("application/x-bzip2", "archive.bz2", "bz2"),
+      ("application/x-bzip2", "archive.tbz2", "bz2"),
+      ("application/x-xz", "archive.xz", "xz"),
+      ("application/x-xz", "archive.txz", "xz"),
+      ("application/zstd", "archive.zst", "zst"),
+      ("application/zstd", "archive.tzst", "zst"),
+      ("application/zip", "archive.zip", "zip"),
+      ("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "document.docx", "docx"),
+      ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "sheet.xlsx", "xlsx"),
+      ("application/vnd.openxmlformats-officedocument.presentationml.presentation", "slides.pptx", "pptx"),
+      ("application/vnd.oasis.opendocument.text", "document.odt", "odt"),
+      ("application/vnd.oasis.opendocument.spreadsheet", "sheet.ods", "ods"),
+      ("application/vnd.oasis.opendocument.presentation", "slides.odp", "odp"),
+      ("text/plain; charset=utf-8", "notes.txt", "txt"),
+      ("text/plain; charset=utf-8", "notes.md", "txt"),
+      ("text/plain; charset=utf-8", "table.csv", "txt"),
+      ("text/plain; charset=utf-8", "table.tsv", "txt"),
+      ("text/plain; charset=utf-8", "data.json", "txt"),
+      ("text/plain; charset=utf-8", "data.xml", "txt"),
+      ("text/plain; charset=utf-8", "config.yml", "txt"),
+      ("text/plain; charset=utf-8", "config.yaml", "txt"),
+      ("text/plain; charset=utf-8", "config.ini", "txt"),
+      ("text/plain; charset=utf-8", "config.conf", "txt"),
+      ("text/plain; charset=utf-8", "config.cfg", "txt"),
+      ("text/plain; charset=utf-8", "config.toml", "txt"),
+      ("text/plain; charset=utf-8", "server.log", "txt")
+    )
+    cases.foreach { case (mime, name, urlExt) =>
+      val url = validUrl.stripSuffix("png") + urlExt
+      validate(List(attachment(url = url, name = name, mime = mime)), enabledGroups = Set("file")).attachments should have size 1
+    }
+  }
+
+  it should "reject a name extension from another supported type for every file MIME" in {
+    val cases = List(
+      ("application/pdf", "mp4", "pdf"),
+      ("video/mp4", "mp3", "mp4"),
+      ("audio/mpeg", "7z", "mp3"),
+      ("application/x-7z-compressed", "rar", "7z"),
+      ("application/vnd.rar", "tar", "rar"),
+      ("application/x-tar", "gz", "tar"),
+      ("application/gzip", "bz2", "gz"),
+      ("application/x-bzip2", "xz", "bz2"),
+      ("application/x-xz", "zst", "xz"),
+      ("application/zstd", "zip", "zst"),
+      ("application/zip", "docx", "zip"),
+      ("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "xlsx", "docx"),
+      ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "pptx", "xlsx"),
+      ("application/vnd.openxmlformats-officedocument.presentationml.presentation", "odt", "pptx"),
+      ("application/vnd.oasis.opendocument.text", "ods", "odt"),
+      ("application/vnd.oasis.opendocument.spreadsheet", "odp", "ods"),
+      ("application/vnd.oasis.opendocument.presentation", "txt", "odp"),
+      ("text/plain; charset=utf-8", "pdf", "txt")
+    )
+    cases.foreach { case (mime, nameExt, urlExt) =>
+      val url = validUrl.stripSuffix("png") + urlExt
+      validate(
+        List(attachment(url = url, name = s"wrong.$nameExt", mime = mime)),
+        enabledGroups = Set("file")
+      ).attachments shouldBe empty
+    }
+  }
+
+  it should "apply image and file group settings independently" in {
+    val image = attachment()
+    val file = attachment(
+      url = validUrl.stripSuffix("png") + "pdf",
+      name = "report.pdf",
+      mime = "application/pdf"
+    )
+    validate(List(image), enabledGroups = Set("image")).attachments should have size 1
+    validate(List(file), enabledGroups = Set("image")).attachments shouldBe empty
+    validate(List(image), enabledGroups = Set("file")).attachments shouldBe empty
+    validate(List(file), enabledGroups = Set("file")).attachments should have size 1
+    validate(List(image), enabledGroups = Set("image", "file")).attachments should have size 1
+    validate(List(file), enabledGroups = Set("image", "file")).attachments should have size 1
+    validate(List(image), enabledGroups = Set.empty).attachments shouldBe empty
+    validate(List(file), enabledGroups = Set.empty).attachments shouldBe empty
+  }
+
+  it should "accept every normalized display name returned by the file service" in {
+    val cases = List(
+      ("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "relatorio.docx", "docx"),
+      ("application/zip", "dados.zip", "zip"),
+      ("text/plain; charset=utf-8", "config.yml", "txt"),
+      ("text/plain; charset=utf-8", "page.html.txt", "txt"),
+      ("application/zip", "macro.docm.zip", "zip"),
+      ("application/zip", "planilha.xlsm.zip", "zip"),
+      ("application/zip", "app.jar.zip", "zip"),
+      ("application/pdf", "page.html.pdf", "pdf")
+    )
+    cases.foreach { case (mime, name, urlExt) =>
+      val url = validUrl.stripSuffix("png") + urlExt
+      validate(List(attachment(url = url, name = name, mime = mime)), enabledGroups = Set("file")).attachments should have size 1
+    }
+  }
+
+  it should "remove a forged file attachment when its group is disabled while preserving the message metadata" in {
+    val file = attachment(
+      url = validUrl.stripSuffix("png") + "pdf",
+      name = "report.pdf",
+      mime = "application/pdf"
+    )
+    val result = validate(List(file), enabledGroups = Set("image"))
+    result.attachments shouldBe empty
+    result.metadata shouldBe Map("keep" -> "value")
+    result.hadAttachments shouldBe true
+  }
 }
