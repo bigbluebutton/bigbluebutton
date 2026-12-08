@@ -34,8 +34,12 @@ func (c *Checker) Check(ref string) string {
 	}
 	file, frag, _ := strings.Cut(ref, "#")
 	path := filepath.Join(c.root, filepath.FromSlash(file))
-	if _, err := os.Stat(path); err != nil {
+	info, err := os.Stat(path)
+	if err != nil {
 		return "no such file in the suite"
+	}
+	if info.IsDir() {
+		return "a directory, not a file"
 	}
 	if frag == "" || !strings.HasSuffix(file, ".md") {
 		return ""

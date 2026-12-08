@@ -270,3 +270,23 @@ func TestSummaryAndMarkdown(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadProfiles(t *testing.T) {
+	dir := t.TempDir()
+	for name, data := range map[string]string{"alt.properties": "a=1\n", "alt.conf": "x = 1\n"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := LoadProfiles(dir)
+	if err != nil || len(got) != 1 || got["alt"] == nil || got["alt"].Values["a"] != "1" {
+		t.Errorf("profiles: %v, %v", got, err)
+	}
+	// A dir with no .properties is fine; one that isn't there is not.
+	if got, err := LoadProfiles(t.TempDir()); err != nil || len(got) != 0 {
+		t.Errorf("an empty dir: %v, %v", got, err)
+	}
+	if _, err := LoadProfiles(filepath.Join(dir, "missing")); err == nil {
+		t.Error("a dir that isn't there: no error")
+	}
+}

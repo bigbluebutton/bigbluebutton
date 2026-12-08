@@ -25,6 +25,8 @@ func TestCheck(t *testing.T) {
 		{"coverage/notes.md#a-section-2", "no such heading"},
 		{"coverage/missing.md", "no such file in the suite"},
 		{"coverage/missing.md#a-section", "no such file in the suite"},
+		{"coverage/", "a directory, not a file"},
+		{"coverage/#notes", "a directory, not a file"},
 		{"https://github.com/bigbluebutton/bigbluebutton/issues/1", ""},
 		{"T04", ""}, // no slash: not a path
 	} {

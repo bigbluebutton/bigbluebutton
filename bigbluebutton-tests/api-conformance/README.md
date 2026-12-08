@@ -1657,13 +1657,21 @@ must send the param. The check fails on:
   `controller` or actions aren't the path's;
 - a route row without `about`; a method that no case sends, without `cases`
   or an outcome; `cases` or an outcome where the check finds cases for every
-  method; a `cases` entry without a `url:` step of that method;
+  method; a `cases` entry without a `url:` step of that method to a URL
+  the case captured (one that doesn't start with `${baseUrl}`, `${sinkUrl}`
+  or another URL the target gives);
 - a param row whose call has no route row; a row with both cases and an
   outcome, or with neither (the problem lists cases that send the param);
   cases without `effect`; a case the suite doesn't have, or one that doesn't
   send the param to the call; an outcome without what it needs (above);
 - a `ref` with a slash that names a file the suite doesn't have, or a
   heading the file doesn't have, as for the settings table.
+
+It stops, exiting 2, at what it can't read rather than miss a route or a
+param: in UrlMappings.groovy, a line that starts with a quoted path but
+isn't `"path"(controller: "name") {` (a `//` comment after it is fine), or
+a catch-all other than `/bigbluebutton/$controller/$action?/$id?(.${format})?`;
+in a docs table, an entry whose `name` isn't on a line of its own.
 
 **A new route or documented param** gets its row in its source's order:
 say what it does, and name the cases that check it, or give it an outcome.

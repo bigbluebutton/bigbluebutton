@@ -201,8 +201,12 @@ func LoadProperties(name string) (*Properties, error) {
 }
 
 // LoadProfiles reads each NAME.properties in dir as profile NAME's settings.
-// A profile with only other files (an akka-apps .conf) sets no key here.
+// A profile with only other files (an akka-apps .conf) sets no key here. A
+// dir that can't be read is an error: every profile would look empty.
 func LoadProfiles(dir string) (map[string]*Properties, error) {
+	if _, err := os.ReadDir(dir); err != nil {
+		return nil, err
+	}
 	names, err := filepath.Glob(filepath.Join(dir, "*.properties"))
 	if err != nil {
 		return nil, err

@@ -84,6 +84,20 @@ func TestParseURLMappings(t *testing.T) {
 	if m := got[5]; !m.CatchAll || m.Controller != "" || len(m.Methods) != 0 {
 		t.Errorf("catch-all: %+v", m)
 	}
+	// A comment at the end of a line is left out, but not one in a string.
+	got, err = ParseURLMappings(strings.NewReader(`"/a"(controller: "x") { // the a route
+  action = [GET: 'a'] // GET only
+}
+"/b://c"(controller: "y") {
+  action = [GET: 'b']
+}
+`))
+	if err != nil || len(got) != 2 || got[0].Path != "/a" || got[0].Methods["GET"] != "a" || got[1].Path != "/b://c" {
+		t.Errorf("comments: %+v, %v", got, err)
+	}
+	if got := stripLineComment(`"a\"//b" // c`); got != `"a\"//b" ` {
+		t.Errorf("stripLineComment: %q", got)
+	}
 
 	for _, tt := range []struct{ in, want string }{
 		{`"/a"(controller: "x") {
@@ -113,6 +127,9 @@ func TestParseURLMappings(t *testing.T) {
 		{`"/a"(controller: "x") {
   action = [GET: 'a']
 `, "the block doesn't end"},
+		{`"/a"(controller: "x") { action = [GET: 'a'] }`, `line 1: can't read "/a"(controller: "x") { action = [GET: 'a'] }`},
+		{`"/a/$controller/$action?" {
+}`, "/a/$controller/$action?: the check reads only the catch-all /bigbluebutton/$controller/$action?/$id?(.${format})?"},
 	} {
 		if _, err := ParseURLMappings(strings.NewReader(tt.in)); err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("ParseURLMappings(%q): %v, want %q", tt.in, err, tt.want)
@@ -127,7 +144,7 @@ func TestParseDocsTable(t *testing.T) {
     {
         "name": "name",
         "required": true,
-        "description": (<>Its name: "x"</>)
+        "description": (<>Its name: "x", as in {name: 'y'}</>)
     },
     {
         name: "userdata-*",
@@ -146,6 +163,12 @@ func TestParseDocsTable(t *testing.T) {
 	}
 	if _, err := ParseDocsTable("x", strings.NewReader("const x = [];\n")); err == nil || !strings.Contains(err.Error(), "no params") {
 		t.Errorf("an empty table: %v", err)
+	}
+	// An entry whose name shares its line is refused, not missed.
+	for _, in := range []string{"  name: \"a\",\n  { name: \"b\", required: false },\n", "  name: \"a\",\n  name: \"b\", required: false,\n", "  name: \"a\",\n  {\"x\": 1, \"name\": \"b\"},\n", "  name: \"a\",\n  name: 'b',\n", "  name: \"a\",\n  name: `b`,\n"} {
+		if _, err := ParseDocsTable("x", strings.NewReader(in)); err == nil || !strings.Contains(err.Error(), "line 2: a name that isn't on a line of its own") {
+			t.Errorf("ParseDocsTable(%q): %v", in, err)
+		}
 	}
 }
 
@@ -249,9 +272,9 @@ func goodInputs(t *testing.T) Inputs {
 	root2 := spec.Step{Kind: spec.KindCall, Call: &spec.CallStep{Route: "root"}}
 	xml := call("create")
 	xml.Call.Method = "POST"
-	xml.Call.Body = &spec.Body{Kind: "xml", Text: `<modules><module  name="clientSettingsOverride"><![CDATA[{}]]></module></modules>`}
+	xml.Call.Body = &spec.Body{Kind: "xml", Text: `<modules><!-- <module name="commented"/> --><module  name = 'clientSettingsOverride'><![CDATA[{}]]></module></modules>`}
 	raw := call("create")
-	raw.Call.RawQuery, raw.Call.HasRawQuery = "${key}=1&name=${uid}&checksum=${checksum(\"sha1\",\"x\",\"${s}\")}", true
+	raw.Call.RawQuery, raw.Call.HasRawQuery = "${key}=1&%6Eame=${uid}&checksum=${checksum(\"sha1\",\"x\",\"${s}\")}&a%zz=1", true
 	form := call("join")
 	form.Call.Body = &spec.Body{Kind: "form", Form: []spec.KV{{Key: "avatarURL", Value: "a"}}}
 	multipart := call("create")
@@ -278,6 +301,20 @@ func goodInputs(t *testing.T) Inputs {
 	}
 }
 
+func TestHasURLStep(t *testing.T) {
+	c := &spec.Case{ID: "x", Steps: []spec.Step{
+		{Kind: spec.KindCall, Call: &spec.CallStep{URL: "${baseUrl}/bigbluebutton/presentation/x"}},
+		{Kind: spec.KindCall, Call: &spec.CallStep{URL: "${fixtureUrl}/a.pdf"}},
+	}}
+	if hasURLStep(c, "GET") {
+		t.Error("target URLs count as captured")
+	}
+	c.Teardown = []spec.Step{{Kind: spec.KindCall, Call: &spec.CallStep{URL: "${slideUrl}", Method: "head"}}}
+	if !hasURLStep(c, "HEAD") || hasURLStep(c, "GET") {
+		t.Error("a captured URL, sent HEAD")
+	}
+}
+
 func TestCheckGood(t *testing.T) {
 	if probs := Check(goodTable(), goodInputs(t)); len(probs) > 0 {
 		t.Errorf("problems with the good table:\n%s", strings.Join(probs, "\n"))
@@ -295,7 +332,8 @@ func TestScan(t *testing.T) {
 		{"join", "create.basic", []string{"fullName"}},
 		{"create", "create.xml", []string{"clientSettingsOverride"}},
 		// A key the check can't know is left out; a value it can't know isn't.
-		{"create", "create.raw", []string{"name", "checksum"}},
+		// A key is decoded, unless it can't be.
+		{"create", "create.raw", []string{"name", "checksum", "a%zz"}},
 		{"create", "create.multipart", []string{"f1", "f2"}},
 		{"join", "join.presence", []string{"fullName", "userdata-color"}},
 		{"join", "join.form", []string{"avatarURL"}},
@@ -334,10 +372,30 @@ func TestPaths(t *testing.T) {
 		{"/bigbluebutton/presentation/$conference/png/$id", []string{"", "bigbluebutton", "presentation", "*", "png", "*"}},
 		{"/x/{token}/upload", []string{"", "x", "*", "upload"}},
 		{"/bigbluebutton/", []string{"", "bigbluebutton", ""}},
-		{"/a/b\x00c/d", []string{"", "a", "*", "d"}},
+		{"/a/\x00/d", []string{"", "a", "*", "d"}},
+		{"/a/\x00\x00/d", []string{"", "a", "*", "d"}},
+		{"/a/b\x00c/d", []string{"", "a", "b\x00c", "d"}}, // partly a template: its text stays
 	} {
 		if got := segments(tt.in); !reflect.DeepEqual(got, tt.want) {
 			t.Errorf("segments(%q) = %q", tt.in, got)
+		}
+	}
+	for _, tt := range []struct {
+		mapping, got string
+		want         bool
+	}{
+		{"/bigbluebutton/api/getMeetings", "/bigbluebutton/api/\x00", true},
+		{"/bigbluebutton/api/getMeetings", "/bigbluebutton/api/not-a-call-\x00", false},
+		{"/bigbluebutton/api/getMeetings", "/bigbluebutton/api/get\x00", true},
+		{"/bigbluebutton/api/getMeetings", "/bigbluebutton/api/\x00Meetings", true},
+		{"/bigbluebutton/api/getMeetings", "/bigbluebutton/api/g\x00Meet\x00s", true},
+		{"/bigbluebutton/api/getMeetings", "/bigbluebutton/api/g\x00x\x00s", false},
+		{"/bigbluebutton/api/getMeetings", "/bigbluebutton/api/getMeetings\x00Meetings", false},
+		{"/bigbluebutton/presentation/$c/png/$id", "/bigbluebutton/presentation/pres-\x00/png/1", true},
+		{"/bigbluebutton/api/join", "/bigbluebutton/api/create", false},
+	} {
+		if got := matches(segments(tt.mapping), segments(tt.got)); got != tt.want {
+			t.Errorf("matches(%q, %q) = %v", tt.mapping, tt.got, got)
 		}
 	}
 	for _, tt := range []struct {
@@ -440,6 +498,12 @@ func TestCheckProblems(t *testing.T) {
 			r := route(tb, convert)
 			r.Outcome, r.Cases = "", []string{"create.basic"}
 		}, convert + ": cases: create.basic sends no GET to a URL it captures"},
+		// Its URL steps go to bbb-web's slide route and to the sink: the
+		// check knows both, and neither is the convert route.
+		{"cases whose URLs the target gives", func(tb *Table, in *Inputs) {
+			r := route(tb, convert)
+			r.Outcome, r.Cases = "", []string{"presentation.upload"}
+		}, convert + ": cases: presentation.upload sends no GET to a URL it captures"},
 		{"cases and an outcome", func(tb *Table, in *Inputs) {
 			route(tb, convert).Cases = []string{"presentation.upload"}
 		}, convert + ": give cases or an outcome, not both"},

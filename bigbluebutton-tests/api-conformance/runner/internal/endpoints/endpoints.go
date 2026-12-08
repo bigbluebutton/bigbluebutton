@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -107,6 +108,10 @@ type Mapping struct {
 	Line       int
 }
 
+// catchAllMapping is the catch-all mapping's path, as UrlMappings.groovy
+// writes it: the via rows' paths are read against it.
+const catchAllMapping = "/bigbluebutton/$controller/$action?/$id?(.${format})?"
+
 var (
 	mappingLine   = regexp.MustCompile(`^\s*"([^"]+)"\s*(?:\(([^)]*)\))?\s*(\{)?\s*$`)
 	controllerArg = regexp.MustCompile(`^\s*controller:\s*"([A-Za-z]+)"\s*$`)
@@ -116,10 +121,11 @@ var (
 
 // ParseURLMappings reads the mappings of UrlMappings.groovy: a quoted path,
 // its controller, and an action map by method. It refuses what it doesn't
-// read: another form of mapping, an action given another way, or a path
+// read: another form of mapping, a line that starts with a quoted path it
+// can't read, an action given another way, another catch-all, or a path
 // mapped twice, so that a file that starts using one is looked at rather
-// than misread. Mappings to a status code ("500") aren't paths, and are
-// left out.
+// than misread. A // comment at the end of a line is left out. Mappings to
+// a status code ("500") aren't paths, and are left out.
 func ParseURLMappings(r io.Reader) ([]Mapping, error) {
 	var out []Mapping
 	seen := map[string]int{}
@@ -127,7 +133,7 @@ func ParseURLMappings(r io.Reader) ([]Mapping, error) {
 	depth := 0 // braces open inside the current mapping's block
 	sc := bufio.NewScanner(r)
 	for n := 1; sc.Scan(); n++ {
-		line := sc.Text()
+		line := stripLineComment(sc.Text())
 		trimmed := strings.TrimSpace(line)
 		if cur != nil {
 			switch {
@@ -161,6 +167,9 @@ func ParseURLMappings(r io.Reader) ([]Mapping, error) {
 		}
 		m := mappingLine.FindStringSubmatch(line)
 		if m == nil {
+			if strings.HasPrefix(trimmed, `"/`) {
+				return nil, fmt.Errorf("line %d: can't read %s as \"path\"(controller: \"name\") {", n, trimmed)
+			}
 			continue
 		}
 		p, args, block := m[1], m[2], m[3] != ""
@@ -173,6 +182,9 @@ func ParseURLMappings(r io.Reader) ([]Mapping, error) {
 		seen[p] = n
 		mp := Mapping{Path: p, Methods: map[string]string{}, Line: n}
 		if strings.Contains(p, "$controller") {
+			if p != catchAllMapping {
+				return nil, fmt.Errorf("line %d: %s: the check reads only the catch-all %s", n, p, catchAllMapping)
+			}
 			mp.CatchAll = true
 		} else {
 			c := controllerArg.FindStringSubmatch(args)
@@ -195,6 +207,27 @@ func ParseURLMappings(r io.Reader) ([]Mapping, error) {
 	return out, nil
 }
 
+// stripLineComment leaves out a // comment that ends a line, outside a
+// quoted string.
+func stripLineComment(line string) string {
+	var q byte
+	for i := 0; i < len(line); i++ {
+		switch c := line[i]; {
+		case q != 0:
+			if c == '\\' {
+				i++
+			} else if c == q {
+				q = 0
+			}
+		case c == '"' || c == '\'':
+			q = c
+		case c == '/' && i+1 < len(line) && line[i+1] == '/':
+			return line[:i]
+		}
+	}
+	return line
+}
+
 // LoadURLMappings reads UrlMappings.groovy.
 func LoadURLMappings(name string) ([]Mapping, error) {
 	f, err := os.Open(name)
@@ -214,11 +247,18 @@ type DocParam struct {
 	Call, Name string
 }
 
-var docName = regexp.MustCompile(`^\s*"?name"?\s*:\s*"([^"]+)"\s*,?\s*$`)
+var (
+	docName = regexp.MustCompile(`^\s*"?name"?\s*:\s*"([^"]+)"\s*,?\s*$`)
+	// anyName is a name as an entry gives it, in any quotes: first on its
+	// line, or after a { or a comma. It is looked for before a
+	// description's JSX, (<, whose text can hold a name: of its own.
+	anyName = regexp.MustCompile("(?:^\\s*|[{,]\\s*)[\"']?name[\"']?\\s*:\\s*[\"'`]")
+)
 
 // ParseDocsTable reads the params of one API docs table: each entry's name,
 // in order. A name is a line of its own, "name": "x" or name: "x", which is
-// how every table writes it.
+// how every table writes it; a name given another way on a line, as in
+// { name: "x", ... }, is refused rather than missed.
 func ParseDocsTable(call string, r io.Reader) ([]DocParam, error) {
 	var out []DocParam
 	seen := map[string]bool{}
@@ -227,6 +267,9 @@ func ParseDocsTable(call string, r io.Reader) ([]DocParam, error) {
 	for n := 1; sc.Scan(); n++ {
 		m := docName.FindStringSubmatch(sc.Text())
 		if m == nil {
+			if head, _, _ := strings.Cut(sc.Text(), "(<"); anyName.MatchString(head) {
+				return nil, fmt.Errorf("line %d: a name that isn't on a line of its own: give it one, as name: \"x\",", n)
+			}
 			continue
 		}
 		if seen[m[1]] {
@@ -680,7 +723,10 @@ func (x *sent) addParam(call, caseID, name string) {
 	x.params[call][caseID] = append(x.params[call][caseID], name)
 }
 
-var xmlModule = regexp.MustCompile(`<module\s+name="([^"]+)"`)
+var (
+	xmlModule  = regexp.MustCompile(`<module\s+name\s*=\s*(?:"([^"]+)"|'([^']+)')`)
+	xmlComment = regexp.MustCompile(`(?s)<!--.*?-->`)
+)
 
 // callParams are the param names a call step sends: in its query, its raw
 // query, its form or multipart body, and the modules of its XML body.
@@ -693,9 +739,13 @@ func callParams(cs *spec.CallStep) []string {
 		q := stripTemplates(cs.RawQuery)
 		for _, part := range strings.Split(q, "&") {
 			k, _, _ := strings.Cut(part, "=")
-			if k != "" && !strings.Contains(k, "\x00") {
-				out = append(out, k)
+			if k == "" || strings.Contains(k, "\x00") {
+				continue
 			}
+			if d, err := url.QueryUnescape(k); err == nil {
+				k = d
+			}
+			out = append(out, k)
 		}
 	}
 	if b := cs.Body; b != nil {
@@ -703,8 +753,8 @@ func callParams(cs *spec.CallStep) []string {
 		// clientSettingsOverride, is sent by a module of that name in an
 		// inline XML body.
 		if b.Kind == "xml" {
-			for _, m := range xmlModule.FindAllStringSubmatch(b.Text, -1) {
-				out = append(out, m[1])
+			for _, m := range xmlModule.FindAllStringSubmatch(xmlComment.ReplaceAllString(b.Text, ""), -1) {
+				out = append(out, m[1]+m[2])
 			}
 		}
 		for _, kv := range b.Form {
@@ -762,9 +812,15 @@ func (x *sent) sends(c *spec.Case, call, pattern string) bool {
 	return false
 }
 
+// targetURLs are the URLs a target gives a case. A URL step that starts with
+// one of them goes where the case says; any other URL step requests a URL
+// the case captured, such as a slide's address from a conversion event.
+var targetURLs = []string{"${baseUrl}", "${sinkUrl}", "${sinkHttpUrl}", "${sinkLocalUrl}", "${fixtureUrl}"}
+
+// hasURLStep says whether a case sends method to a URL it captured.
 func hasURLStep(c *spec.Case, method string) bool {
 	for _, s := range append(append([]spec.Step{}, c.Steps...), c.Teardown...) {
-		if s.Kind == spec.KindCall && s.Call != nil && s.Call.URL != "" {
+		if s.Kind == spec.KindCall && s.Call != nil && s.Call.URL != "" && !fromTarget(s.Call.URL) {
 			m := strings.ToUpper(s.Call.Method)
 			if m == "" {
 				m = "GET"
@@ -772,6 +828,15 @@ func hasURLStep(c *spec.Case, method string) bool {
 			if m == method {
 				return true
 			}
+		}
+	}
+	return false
+}
+
+func fromTarget(u string) bool {
+	for _, t := range targetURLs {
+		if strings.HasPrefix(u, t) {
+			return true
 		}
 	}
 	return false
@@ -827,15 +892,17 @@ func basePath(u string) (string, bool) {
 }
 
 // anySegment stands for a variable segment: $x in a mapping, {x} in a
-// target route, a template in a case's URL.
+// target route, a template that is a whole segment of a case's URL.
 const anySegment = "*"
 
-// segments splits a path, with each variable segment as anySegment. An
-// empty segment, as after a trailing slash, stays empty.
+// segments splits a path, with each variable segment as anySegment. A
+// segment of a case's URL that is only partly a template keeps its literal
+// text, with a NUL byte for each template. An empty segment, as after a
+// trailing slash, stays empty.
 func segments(p string) []string {
 	parts := strings.Split(p, "/")
 	for i, s := range parts {
-		if strings.HasPrefix(s, "$") || (strings.HasPrefix(s, "{") && strings.HasSuffix(s, "}")) || strings.Contains(s, "\x00") {
+		if strings.HasPrefix(s, "$") || (strings.HasPrefix(s, "{") && strings.HasSuffix(s, "}")) || (s != "" && strings.Trim(s, "\x00") == "") {
 			parts[i] = anySegment
 		}
 	}
@@ -843,15 +910,42 @@ func segments(p string) []string {
 }
 
 // matches says whether a case's path fits a mapping's: same length, and
-// each segment equal, or a variable on either side.
+// each segment equal, a variable on either side, or a partly templated
+// segment whose literal text the mapping's segment has, in order.
 func matches(mapping, got []string) bool {
 	if len(mapping) != len(got) {
 		return false
 	}
 	for i := range mapping {
-		if mapping[i] != anySegment && got[i] != anySegment && mapping[i] != got[i] {
+		m, g := mapping[i], got[i]
+		switch {
+		case m == anySegment || g == anySegment || m == g:
+		case strings.Contains(g, "\x00"):
+			if !fits(m, strings.Split(g, "\x00")) {
+				return false
+			}
+		default:
 			return false
 		}
+	}
+	return true
+}
+
+// fits says whether s starts with the first part, ends with the last and
+// has the others between them, in order: the parts of a segment around its
+// templates.
+func fits(s string, parts []string) bool {
+	first, last := parts[0], parts[len(parts)-1]
+	if !strings.HasPrefix(s, first) || !strings.HasSuffix(s[len(first):], last) {
+		return false
+	}
+	mid := s[len(first) : len(s)-len(last)]
+	for _, p := range parts[1 : len(parts)-1] {
+		j := strings.Index(mid, p)
+		if j < 0 {
+			return false
+		}
+		mid = mid[j+len(p):]
 	}
 	return true
 }
