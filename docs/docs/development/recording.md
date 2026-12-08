@@ -59,9 +59,9 @@ files directly from the raw recording.
 Public chat messages record their attachment list with each attachment's meeting-scoped URL and display
 name. The presentation and video workflows render image attachments before the message text. Attachments
 from private chat are not recorded. An attachment from a deleted public message can remain in the raw
-archive because the archive scans the complete event stream. The presentation and video packages currently
-copy the archived `file-uploads/` directory, so that file can also remain in both published packages even
-though it is not rendered in chat playback.
+archive because the archive scans the complete event stream. Each presentation and video package copies
+only the archived files referenced by the public chat messages that remain in its playback, so the deleted
+message's attachment is not published.
 
 ![Record and Playback - Archive](/img/diagrams/record-and-playback-service-diagram-rap-archive.png)
 

@@ -52,6 +52,11 @@ when the meeting is recorded, in the recorded chat event. Saved-chat exports inc
 not the file URL. Deleting a chat message removes its attachment list from the live message, but does not
 immediately delete the uploaded file or remove it from the meeting's quota.
 
+Recorded meetings keep files referenced by public chat events in the raw archive. Each playback format
+publishes only the files referenced by messages that remain in that format, so an attachment from a
+deleted public message is not included in the published presentation or video package. Private-chat
+attachments are not recorded.
+
 Participants in the same meeting read files through a URL signed for that path and participant. The nginx access log contains the participant's internal id, the path-specific signature and, for an upload, its single-use token. It never contains the session token. Browsers may retain a file in their private cache for one day. If `allowRequestsWithoutSession` is enabled, possession of a signed URL is sufficient until the meeting ends.
 
 With Docker Compose, the cleanup job runs only with the `recording` profile. Without that profile, neither uploaded files nor presentations in the meeting directory are removed automatically.
