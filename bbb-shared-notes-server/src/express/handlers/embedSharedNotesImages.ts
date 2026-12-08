@@ -4,6 +4,7 @@ import { IMAGE_EXTENSIONS, meetingIdFromDocumentName, parseFileUploadUrl } from 
 
 const MAX_IMAGE_OCCURRENCES = 50;
 const MAX_EMBEDDED_BYTES = 20 * 1024 * 1024;
+const MAX_CONCURRENT_FETCHES = 4;
 const FETCH_TIMEOUT_MS = 10_000;
 const RESOURCE_SELECTOR = 'img, video, audio, source, iframe, object, embed';
 const MIME_BY_EXTENSION: Record<string, string> = {
@@ -36,6 +37,7 @@ export interface EmbedStats {
 
 class ImageInliner {
   private readonly cache = new Map<string, Promise<EmbeddedImage | undefined>>();
+  private processedOccurrences = 0;
   private embeddedOccurrences = 0;
   private embeddedBytes = 0;
   private limitReached = false;
@@ -53,16 +55,43 @@ class ImageInliner {
     };
   }
 
+  async prefetch(urls: string[]): Promise<void> {
+    const files = new Map<string, string>();
+    let occurrences = 0;
+    for (const url of urls) {
+      const parsed = parseFileUploadUrl(url, this.meetingId, IMAGE_EXTENSIONS);
+      if (!parsed) continue;
+      if (occurrences >= MAX_IMAGE_OCCURRENCES) break;
+      occurrences += 1;
+      files.set(parsed.fileName, parsed.extension);
+    }
+    const queue = [...files];
+    let next = 0;
+    const worker = async () => {
+      while (next < queue.length) {
+        const [fileName, extension] = queue[next];
+        next += 1;
+        if (!this.cache.has(fileName)) {
+          const pending = this.fetchImage(fileName, extension);
+          this.cache.set(fileName, pending);
+          await pending;
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(MAX_CONCURRENT_FETCHES, queue.length) }, worker));
+  }
+
   async inline(url: string): Promise<string | undefined> {
     if (this.limitReached) return undefined;
 
     const parsed = parseFileUploadUrl(url, this.meetingId, IMAGE_EXTENSIONS);
     if (!parsed) return undefined;
 
-    if (this.embeddedOccurrences >= MAX_IMAGE_OCCURRENCES) {
+    if (this.processedOccurrences >= MAX_IMAGE_OCCURRENCES) {
       this.reachLimit();
       return undefined;
     }
+    this.processedOccurrences += 1;
 
     let pending = this.cache.get(parsed.fileName);
     if (!pending) {
@@ -135,6 +164,11 @@ export async function embedImagesInHtml(
   template.innerHTML = html;
   const inliner = new ImageInliner(documentName, meetingId, options);
 
+  if (mode !== 'txt') {
+    await inliner.prefetch([...template.content.querySelectorAll('img')]
+      .map((element) => element.getAttribute('src') ?? ''));
+  }
+
   for (const element of [...template.content.querySelectorAll(RESOURCE_SELECTOR)]) {
     if (!(element instanceof dom.window.HTMLImageElement)) {
       element.remove();
@@ -162,6 +196,11 @@ export async function embedImagesInHtml(
     if (mode === 'pdf') element.removeAttribute('alt');
   }
 
+  for (const element of [...template.content.querySelectorAll('a[href]')]) {
+    const href = element.getAttribute('href') ?? '';
+    if (parseFileUploadUrl(href, meetingId, IMAGE_EXTENSIONS)) element.remove();
+  }
+
   for (const element of [...template.content.querySelectorAll('[data-url], [data-name], [data-caption]')]) {
     for (const attribute of ['data-url', 'data-name', 'data-caption']) {
       element.removeAttribute(attribute);
@@ -185,6 +224,16 @@ export async function embedImagesInBlocks(
   const meetingId = meetingIdFromDocumentName(documentName);
   if (!meetingId) throw new Error('invalid_document_name');
   const inliner = new ImageInliner(documentName, meetingId, options);
+
+  const imageUrls: string[] = [];
+  const collectImageUrls = (items: Block[]) => {
+    for (const block of items) {
+      if (block.type === 'image' && typeof block.props?.url === 'string') imageUrls.push(block.props.url);
+      if (block.children) collectImageUrls(block.children);
+    }
+  };
+  collectImageUrls(blocks);
+  await inliner.prefetch(imageUrls);
 
   const visit = async (items: Block[]): Promise<Block[]> => {
     const result: Block[] = [];

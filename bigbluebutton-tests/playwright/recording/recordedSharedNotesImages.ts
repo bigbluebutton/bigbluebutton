@@ -1,11 +1,11 @@
-import { expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 import { ELEMENT_WAIT_EXTRA_LONG_TIME, ELEMENT_WAIT_LONGER_TIME, ELEMENT_WAIT_TIME } from '../core/constants';
 import { elements as e, playbackElements } from '../core/elements';
 import { Page } from '../core/page';
 import { pasteSharedNotesImage, SHARED_NOTES_IMAGES_SETTINGS } from '../sharednotes/blocknote/imagePaste';
 import { getBlockNoteEditorLocator, startSharedNotesBlockNote } from '../sharednotes/blocknote/util';
-import { RecordedMeeting, RecordedPlayback, waitForPublishedRecording } from './recordedPlayback';
+import { RecordedMeeting, RecordedPlayback, RECORDING_FORMATS, waitForPublishedRecording } from './recordedPlayback';
 import { findPlaybackFormat } from './recording';
 
 const RECORDED_NOTES_TEXT = 'Recorded shared notes image';
@@ -80,6 +80,7 @@ export class RecordedSharedNotesImages extends RecordedPlayback {
   }
 
   async notesPdfContainsImage(recorded: RecordedMeeting, description: string): Promise<void> {
+    test.skip(!RECORDING_FORMATS.includes('notes'), 'RECORDING_FORMATS does not list the notes format');
     const url = findPlaybackFormat(recorded.recording, 'notes')?.url?.[0];
     expect(url, `${description} should publish notes.pdf`).toBeTruthy();
     const response = await this.playbackPage.page.request.get(url!);

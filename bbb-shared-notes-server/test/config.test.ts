@@ -81,6 +81,22 @@ test('BBB_WEB_URL that is not http://host[:port] stops with a message', () => {
   }
 });
 
+test('FILE_UPLOAD_ENDPOINT must be an absolute HTTP URL', () => {
+  for (const value of ['files:8094/files', '/files', 'ftp://files/files']) {
+    assert.throws(
+      () => load(undefined, { FILE_UPLOAD_ENDPOINT: value }),
+      /FILE_UPLOAD_ENDPOINT=.* is not an absolute HTTP URL/,
+      value,
+    );
+  }
+  assert.throws(
+    () => load('fileUpload:\n  endpoint: /files\n'),
+    /fileUpload\.endpoint=\/files is not an absolute HTTP URL/,
+  );
+  assert.equal(load(undefined, { FILE_UPLOAD_ENDPOINT: 'https://files.example/files' }).fileUpload.endpoint,
+    'https://files.example/files');
+});
+
 test('BBB_WEB_HOST is not read', () => {
   assert.equal(load(undefined, { BBB_WEB_HOST: 'web' }).bbbWeb.host, defaults.bbbWeb.host);
 });

@@ -158,6 +158,46 @@ test('the occurrence cap counts duplicate images while fetching each file once',
   assert.equal((result.html.match(/<img/g) ?? []).length, 50);
 });
 
+test('failed image attempts stop at the occurrence cap and fetch at most four files concurrently', async () => {
+  let active = 0;
+  let maxActive = 0;
+  let fetches = 0;
+  const html = Array.from({ length: 60 }, (_, index) => {
+    const fileName = `${String(index).padStart(8, '0')}-d9cb-469f-a165-70867728950e.png`;
+    return `<img src="/bigbluebutton/fileUpload/${meetingId}/${fileName}">`;
+  }).join('');
+  const result = await embedImagesInHtml(html, documentName, 'html', {
+    endpoint: 'http://files/files',
+    fetchImpl: async () => {
+      active += 1;
+      fetches += 1;
+      maxActive = Math.max(maxActive, active);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      active -= 1;
+      return response(Buffer.from('missing'), 'image/png', 404);
+    },
+  });
+
+  assert.equal(fetches, 50);
+  assert.equal(maxActive, 4);
+  assert.equal(result.html, '');
+});
+
+test('an image block without a preview cannot leave a live file link in HTML', async () => {
+  const editor = createServerEditor();
+  const input = await editor.blocksToHTMLLossy([
+    { type: 'image', props: { url: imageUrl, name: 'sample.png', showPreview: false } },
+  ] as never);
+  assert.match(input, /<a\b/);
+
+  const result = await embedImagesInHtml(input, documentName, 'html', {
+    endpoint: 'http://files/files',
+    fetchImpl: async () => response(),
+  });
+
+  assert.doesNotMatch(result.html, /<a\b|\/bigbluebutton\/fileUpload\//);
+});
+
 test('the byte cap counts each occurrence and stops after the first one that does not fit', async () => {
   let fetches = 0;
   const body = Buffer.alloc(11 * 1024 * 1024, 1);

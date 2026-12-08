@@ -52,7 +52,9 @@ import {
 import { Menu as MantineMenu } from '@mantine/core';
 import { RiImageAddLine, RiImageEditFill } from 'react-icons/ri';
 
-import { Plugin, PluginKey, Transaction } from '@tiptap/pm/state';
+import {
+  Plugin, PluginKey, TextSelection, Transaction,
+} from '@tiptap/pm/state';
 import { Extension } from '@tiptap/core';
 import { defineMessages, useIntl } from 'react-intl';
 import Styled from './styles';
@@ -240,12 +242,14 @@ const insertAndUploadImages = (editor: any, files: File[]) => {
 function UploadOnlyFilePanel({ blockId }: { blockId: string }) {
   const intl = useIntl();
   const Components = useComponentsContext()!;
+  const editor = useBlockNoteEditor();
   const [loading, setLoading] = React.useState(false);
   const tabName = intl.formatMessage(intlMessages.insertImage);
   const tabs = [{
     name: tabName,
     tabPanel: <UploadTab blockId={blockId} setLoading={setLoading} />,
   }];
+  React.useEffect(() => () => removeEmptyImageBlock(editor, blockId), [blockId, editor]);
   return (
     <Components.FilePanel.Root
       className="bn-panel"
@@ -510,6 +514,10 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
 
         if (insertImagesEnabled && currentEditor.isEditable && clipboardData.files.length > 0) {
           const files = Array.from(clipboardData.files);
+          const html = clipboardData.getData('text/html');
+          // Mixed HTML keeps BlockNote's normal rich-text paste behavior,
+          // regardless of any file representation the browser adds.
+          if (html && !isSingleImageHtml(html)) return defaultPasteHandler();
           const unsupported = files.find((fileItem) => !isSupportedImageFile(fileItem));
           if (unsupported) {
             setUploadNotificationErrorMessage(uploadErrorMessage(
@@ -519,13 +527,9 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
             ));
             return false;
           }
-          const html = clipboardData.getData('text/html');
-          // Mixed HTML keeps BlockNote's normal rich-text paste behavior. A
-          // files-only paste, or the single <img> written by Copy image, is ours.
-          if (!html || isSingleImageHtml(html)) {
-            insertAndUploadImages(currentEditor, files);
-            return true;
-          }
+          // A files-only paste, or the single <img> written by Copy image, is ours.
+          insertAndUploadImages(currentEditor, files);
+          return true;
         }
 
         // Get text content from clipboard
@@ -672,14 +676,17 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
       // too, otherwise it uploads the first file a second time and can leak its
       // rejected promise to the global error boundary.
       dropEvent.stopImmediatePropagation();
-      // The public BlockNote API does not expose drop coordinates.
-      // eslint-disable-next-line no-underscore-dangle
-      const position = editor._tiptapEditor.view.posAtCoords({
+      const position = editor.prosemirrorView.posAtCoords({
         left: dropEvent.clientX,
         top: dropEvent.clientY,
       });
-      // eslint-disable-next-line no-underscore-dangle
-      if (position) editor._tiptapEditor.commands.setTextSelection(position.pos);
+      if (position) {
+        editor.prosemirrorView.dispatch(
+          editor.prosemirrorView.state.tr.setSelection(
+            TextSelection.create(editor.prosemirrorView.state.doc, position.pos),
+          ),
+        );
+      }
       insertAndUploadImages(editor, files);
     };
     editorElement.addEventListener('drop', handleDrop, true);

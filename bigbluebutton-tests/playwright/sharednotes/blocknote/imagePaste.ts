@@ -242,6 +242,19 @@ export class BlockNoteImages extends Join {
     await expectUploadOnlyPanel(this.modPage);
     await this.modPage.page.keyboard.press('Escape');
 
+    await expect(
+      this.modPage.page.locator(e.blockNoteImageBlock).filter({ hasText: 'Add image' }),
+      'closing the file panel without a file should remove its empty image block',
+    ).toHaveCount(0);
+
+    await editor.click();
+    await editor.press('End');
+    await editor.press('Enter');
+    await editor.pressSequentially('/image');
+    await this.modPage.page
+      .locator(e.blockNoteSlashMenuItem)
+      .filter({ has: this.modPage.page.getByText('Image', { exact: true }) })
+      .click();
     const emptyImage = this.modPage.page.locator(e.blockNoteImageBlock).filter({ hasText: 'Add image' }).last();
     await emptyImage.getByText('Add image', { exact: true }).click();
     await expectUploadOnlyPanel(this.modPage);
@@ -465,6 +478,21 @@ export class BlockNoteImages extends Join {
       expect(body, `${name} should not retain a live file URL`).not.toContain('/bigbluebutton/fileUpload/');
       expect(body, `${name} should not retain BlockNote's data-url attribute`).not.toContain('data-url');
     }
+
+    const exportError = 'Export failed: converter limit reached.';
+    await this.modPage.page.route(
+      '**/export/pdf?**',
+      async (route) => {
+        await route.fulfill({ status: 500, contentType: 'text/plain', body: exportError });
+      },
+      { times: 1 },
+    );
+    await this.modPage.waitAndClick(e.notesOptions);
+    await this.modPage.waitAndClick(e.sendNotesToWhiteboard);
+    await expect(
+      this.modPage.page.locator(e.smallToastMsg).filter({ hasText: exportError }),
+      'a failed PDF export should show its error instead of uploading the response as a presentation',
+    ).toBeVisible();
   }
 
   async breakoutCaptureContainsImage(): Promise<void> {
@@ -589,5 +617,16 @@ export class BlockNoteImages extends Join {
     );
     expect(uploadRequests, 'mixed HTML should not upload its accompanying file').toHaveLength(uploadsBeforeMixedHtml);
     expect(externalRequests, 'mixed HTML must still not contact the external host').toHaveLength(0);
+
+    await dispatchFiles(
+      this.modPage,
+      'paste',
+      [{ name: 'mixed.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg/>') }],
+      '<p>rich text with an unsupported accompanying file</p>',
+    );
+    await expect(
+      getBlockNoteEditorLocator(this.modPage),
+      'mixed HTML should keep the normal rich-text paste even when its accompanying file is unsupported',
+    ).toContainText('rich text with an unsupported accompanying file');
   }
 }
