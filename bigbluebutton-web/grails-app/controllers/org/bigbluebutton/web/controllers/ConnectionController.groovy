@@ -75,9 +75,11 @@ class ConnectionController {
     String userId = ParamsUtil.extractQueryParam(uri, 'u')
     String signature = ParamsUtil.extractQueryParam(uri, 'sig')
     if (!userId || !signature) return null
-    UserSession verified = new SignedUrlVerifier(meetingService).verify(meetingId, userId, signature, message)
-    if (!verified) return null
-    String sessionToken = meetingService.getSessionToken(verified)
+    SignedUrlVerifier.Verification result = new SignedUrlVerifier(meetingService).verifyWithToken(meetingId, userId, signature, message)
+    if (!result) return null
+    String sessionToken = result.sessionToken
+    UserSession verified = result.session
+    if (meetingService.getUserSessionWithSessionToken(sessionToken) != verified) return null
     Boolean withoutCookie = meetingService.getAllowRequestsWithoutSession(sessionToken)
     return session[sessionToken] || withoutCookie ? verified : null
   }
