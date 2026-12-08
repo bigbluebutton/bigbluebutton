@@ -696,7 +696,7 @@ export class WhiteboardImagePaste extends MultiUsers {
       })
       .toEqual(updated);
     const shape = this.modPage.page.locator(`${e.wbImageShape} .tl-image`).last();
-    await shape.dblclick();
+    await shape.dblclick({ force: true });
     await expect(shape).toBeVisible();
     expect((await currentImageShape(this.modPage)).props.crop).toBeNull();
     await waitForServerToCatchUp(this.userPage);
