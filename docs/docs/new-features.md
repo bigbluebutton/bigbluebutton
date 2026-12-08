@@ -78,8 +78,7 @@ image has a meeting-scoped URL, display name, size, and MIME type.
 
 Participants can attach or drop PDF, audio, video, document, archive, and UTF-8 text files into public
 and private chat messages. Files appear as compact rows below attached images and can be downloaded with
-their original display names. Replies, pinned messages, saved-chat exports, and new-message alerts show
-file attachment previews.
+their original display names. Replies, pinned messages, and saved-chat exports show file attachment previews.
 
 File attachments are independent of image attachments and are off by default. Set
 `public.chat.fileAttachments.enabled` to `true` in the HTML5 client configuration. The shared
