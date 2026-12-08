@@ -17,8 +17,31 @@ public class SignedUrlVerifier {
     this.meetingService = meetingService;
   }
 
+  public static final class Verification {
+    private final String sessionToken;
+    private final UserSession session;
+
+    public Verification(String sessionToken, UserSession session) {
+      this.sessionToken = sessionToken;
+      this.session = session;
+    }
+
+    public String getSessionToken() {
+      return sessionToken;
+    }
+
+    public UserSession getSession() {
+      return session;
+    }
+  }
+
   /** Verifies an HMAC-SHA256 message against every session key for the user in the meeting. */
   public UserSession verify(String meetingId, String userId, String signature, String message) {
+    Verification verified = verifyWithToken(meetingId, userId, signature, message);
+    return verified == null ? null : verified.getSession();
+  }
+
+  public Verification verifyWithToken(String meetingId, String userId, String signature, String message) {
     if (meetingId == null || userId == null || message == null || signature == null
         || !SIGNATURE.matcher(signature).matches()) {
       return null;
@@ -27,7 +50,7 @@ public class SignedUrlVerifier {
     for (Map.Entry<String, UserSession> entry
         : meetingService.getUserSessionsWithUserId(meetingId, userId).entrySet()) {
       if (MessageDigest.isEqual(hmac(entry.getKey(), message), supplied)) {
-        return entry.getValue();
+        return new Verification(entry.getKey(), entry.getValue());
       }
     }
     return null;
