@@ -219,10 +219,37 @@ export class BlockNoteImages extends Join {
     await startSharedNotesBlockNote(this.modPage);
     await startSharedNotesBlockNote(this.userPage);
 
+    let uploadStartedResolve!: () => void;
+    let uploadRelease!: () => void;
+    const uploadStarted = new Promise<void>((resolve) => {
+      uploadStartedResolve = resolve;
+    });
+    const uploadReleased = new Promise<void>((resolve) => {
+      uploadRelease = resolve;
+    });
+    await this.modPage.page.route(
+      '**/bigbluebutton/fileUpload/upload?**',
+      async (route) => {
+        uploadStartedResolve();
+        await uploadReleased;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    const editor = getBlockNoteEditorLocator(this.modPage);
+    await editor.click();
+    await editor.pressSequentially('keep this text while the image uploads');
     await this.modPage.waitAndClick(e.blockNoteInsertImage);
     await expectUploadOnlyPanel(this.modPage);
     await uploadFromOpenPanel(this.modPage, 'toolbar.png');
-    await expectImageRendered(this.modPage, 1, 'the toolbar upload should render for the moderator');
+    await uploadStarted;
+    await editor.getByText('keep this text while the image uploads', { exact: true }).click();
+    uploadRelease();
+    await expectImageRendered(
+      this.modPage,
+      1,
+      'the toolbar upload should survive closing its panel while the request is pending',
+    );
     await expectImageRendered(this.userPage, 1, 'the toolbar upload should sync to the attendee');
 
     await pasteSharedNotesImage(this.modPage, 'pasted.png');
@@ -230,7 +257,6 @@ export class BlockNoteImages extends Join {
     await dispatchFiles(this.modPage, 'drop', [fixture('dropped.png')]);
     await expectImageRendered(this.modPage, 3, 'the dropped image should render');
 
-    const editor = getBlockNoteEditorLocator(this.modPage);
     await editor.click();
     await editor.press('End');
     await editor.press('Enter');

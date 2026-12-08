@@ -206,6 +206,20 @@ const isSingleImageHtml = (html: string) => {
     && document.body.textContent?.trim() === '';
 };
 
+const pendingImageUploads = new Map<string, number>();
+
+const beginImageUpload = (blockId?: string) => {
+  if (!blockId) return;
+  pendingImageUploads.set(blockId, (pendingImageUploads.get(blockId) ?? 0) + 1);
+};
+
+const finishImageUpload = (blockId?: string) => {
+  if (!blockId) return;
+  const remaining = (pendingImageUploads.get(blockId) ?? 1) - 1;
+  if (remaining > 0) pendingImageUploads.set(blockId, remaining);
+  else pendingImageUploads.delete(blockId);
+};
+
 // The editor has a schema created at runtime from the meeting feature flags.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const removeEmptyImageBlock = (editor: any, blockId?: string) => {
@@ -217,12 +231,16 @@ const removeEmptyImageBlock = (editor: any, blockId?: string) => {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const startImageUpload = (editor: any, file: File, reference = editor.getTextCursorPosition().block) => {
   const [block] = editor.insertBlocks([{ type: 'image', props: { url: '' } }], reference, 'after');
-  const upload = editor.uploadFile(file, block.id).then((uploaded: string | Record<string, unknown>) => {
-    if (!editor.getBlock(block.id)) return;
-    editor.updateBlock(block.id, typeof uploaded === 'string'
-      ? { props: { url: uploaded, name: file.name } }
-      : uploaded);
-  });
+  beginImageUpload(block.id);
+  const upload = Promise.resolve()
+    .then(() => editor.uploadFile(file, block.id))
+    .then((uploaded: string | Record<string, unknown>) => {
+      if (!editor.getBlock(block.id)) return;
+      editor.updateBlock(block.id, typeof uploaded === 'string'
+        ? { props: { url: uploaded, name: file.name } }
+        : uploaded);
+    })
+    .finally(() => finishImageUpload(block.id));
   return { block, upload };
 };
 
@@ -249,7 +267,9 @@ function UploadOnlyFilePanel({ blockId }: { blockId: string }) {
     name: tabName,
     tabPanel: <UploadTab blockId={blockId} setLoading={setLoading} />,
   }];
-  React.useEffect(() => () => removeEmptyImageBlock(editor, blockId), [blockId, editor]);
+  React.useEffect(() => () => {
+    if (!pendingImageUploads.has(blockId)) removeEmptyImageBlock(editor, blockId);
+  }, [blockId, editor]);
   return (
     <Components.FilePanel.Root
       className="bn-panel"
@@ -426,6 +446,7 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
   const editorRef = React.useRef<any>(null);
 
   const uploadFile = React.useCallback(async (file: File, blockId?: string) => {
+    beginImageUpload(blockId);
     try {
       const uploaded = await uploadImage(file, 'sharedNotes');
       return {
@@ -443,6 +464,8 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
       );
       removeEmptyImageBlock(editorRef.current, blockId);
       throw error;
+    } finally {
+      finishImageUpload(blockId);
     }
   }, []);
 
