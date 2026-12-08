@@ -1,4 +1,4 @@
-FROM node:24.22.3-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS build
+FROM node:24.23.0-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS build
 
 # mediasoup builds its worker from source; some dependencies are git URLs
 # hadolint ignore=DL3008
@@ -24,7 +24,7 @@ RUN yq '.mediasoup.workerBalancing.strategy = "least-loaded" | .mediasoup.enable
     | .recordingAdapter = "bbb-webrtc-recorder" | .kurento = [] | .mcs-address = "127.0.0.1" | .livekit.enabled = true \
     | .clientHost = "0.0.0.0" | .log.file = false' config/default.example.yml > config/default.yml
 
-FROM node:24.22.3-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530
+FROM node:24.23.0-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
 
 RUN groupadd -g 998 bigbluebutton && useradd -u 998 -g 998 -m bigbluebutton
 COPY --from=build /usr/local/bigbluebutton/bbb-webrtc-sfu /usr/local/bigbluebutton/bbb-webrtc-sfu
