@@ -1,7 +1,10 @@
 import styled from 'styled-components';
 import {
+  colorBlueAux,
   colorBorderSurface,
   colorGrayLightest,
+  colorHeading,
+  colorNeutral2,
   colorPrimary,
   colorWhiteSurface,
 } from '/imports/ui/stylesheets/styled-components/palette';
@@ -84,9 +87,14 @@ export const File = styled.div`
 
 export const FileIcon = styled.span`
   align-items: center;
+  background-color: ${colorBlueAux};
+  border-radius: 0.375rem;
+  color: ${colorPrimary};
   display: flex;
-  flex: 0 0 auto;
+  flex: 0 0 2.25rem;
   font-size: 1.25rem;
+  height: 2.25rem;
+  justify-content: center;
 `;
 
 export const FileDetails = styled.span`
@@ -97,13 +105,19 @@ export const FileDetails = styled.span`
 `;
 
 export const FileName = styled.span`
+  color: ${colorHeading};
+  font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 `;
 
 export const FileMeta = styled.span`
+  color: ${colorNeutral2};
   font-size: 0.75rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 `;
 
 export const FileDownload = styled.button`
