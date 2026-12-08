@@ -1,11 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { embedImagesInBlocks, embedImagesInHtml } from '../src/express/handlers/embedSharedNotesImages.ts';
+import { createServerEditor } from '../src/blocknote/editor.ts';
 
 const uuid = '0f8fad5b-d9cb-469f-a165-70867728950e';
 const meetingId = 'meeting-1';
 const documentName = `bn-document__${meetingId}`;
 const imageUrl = `/bigbluebutton/fileUpload/${meetingId}/${uuid}.png`;
+const otherMeetingImageUrl = `/bigbluebutton/fileUpload/meeting-2/${uuid}.png`;
 
 const response = (body = Buffer.from('png'), type = 'image/png', status = 200) => new Response(body, {
   status,
@@ -15,7 +17,9 @@ const response = (body = Buffer.from('png'), type = 'image/png', status = 200) =
 test('HTML embeds same-meeting images once and removes every other resource', async () => {
   const requests: string[] = [];
   const input = `<p data-url="remove">before<img src="${imageUrl}" alt="a > b &quot;c&quot;"><img src="${imageUrl}"></p>`
+    + `<img src="${otherMeetingImageUrl}">`
     + '<img src="https://outside.example/x.png"><img src="data:image/png;base64,AA==">'
+    + '<img src="data:image/svg+xml;base64,AA=="><img src="data:text/html;base64,AA==">'
     + '<video src="x"></video><audio src="x"></audio><source src="x"><iframe src="x"></iframe>'
     + '<object data="x"></object><embed src="x">';
   const result = await embedImagesInHtml(input, documentName, 'html', {
@@ -34,10 +38,14 @@ test('HTML embeds same-meeting images once and removes every other resource', as
   assert.match(result.html, /alt="a &gt; b &quot;c&quot;"/);
 });
 
-test('HTML keeps the playback body on one line with an image, equation, and diagram', async () => {
-  const input = `<p>equation: <span data-inline-content-type="math-inline">x + y</span></p>`
-    + `<div data-content-type="diagram"><svg><path d="M0 0h1"></path></svg></div>`
-    + `<img src="${imageUrl}">`;
+test('real BlockNote HTML preserves a quoted caption, equation, and diagram while embedding its image', async () => {
+  const editor = createServerEditor();
+  const caption = 'a > "quoted caption"';
+  const input = await editor.blocksToHTMLLossy([
+    { type: 'image', props: { url: imageUrl, caption } },
+    { type: 'mathBlock', content: [{ type: 'text', text: 'x + y', styles: {} }] },
+    { type: 'diagram', content: [{ type: 'text', text: 'graph TD; A-->B', styles: {} }] },
+  ] as never);
   const result = await embedImagesInHtml(input, documentName, 'html', {
     endpoint: 'http://files/files',
     fetchImpl: async () => response(),
@@ -45,9 +53,11 @@ test('HTML keeps the playback body on one line with an image, equation, and diag
   const body = `<body>\n${result.html}\n</body>`;
 
   assert.match(body, /<body>\n.*\n<\/body>/);
-  assert.match(result.html, /math-inline/);
-  assert.match(result.html, /data-content-type="diagram"/);
+  assert.match(result.html, /x \+ y/);
+  assert.match(result.html, /graph TD; A--&gt;B/);
   assert.match(result.html, /data:image\/png;base64,/);
+  assert.match(result.html, /data-caption="a &gt; &quot;quoted caption&quot;"/);
+  assert.match(result.html, /<figcaption>a &gt; "quoted caption"<\/figcaption>/);
 });
 
 test('PDF removes alt and failed or invalid image responses remove the image', async () => {

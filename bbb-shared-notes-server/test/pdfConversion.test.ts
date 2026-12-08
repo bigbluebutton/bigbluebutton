@@ -1,7 +1,7 @@
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import net from 'node:net';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -10,6 +10,13 @@ import {
   convertThroughSocket,
 } from '../src/express/handlers/exportDocumentToPdf.ts';
 import { conversionTimeoutSeconds } from '../docker/conversion-timeout.js';
+import config from '../src/config/index.ts';
+import hocuspocus from '../src/hocuspocus/index.ts';
+import { documentApi } from '../src/express/rest-api.ts';
+import * as Y from 'yjs';
+import { closePublisher } from '../src/redis/publisher.ts';
+
+after(closePublisher);
 
 async function withSocket(
   handle: (socket: net.Socket) => void,
@@ -18,7 +25,7 @@ async function withSocket(
   const dir = mkdtempSync(join(tmpdir(), 'notes-pdf-'));
   const socketPath = join(dir, 'conversion.sock');
   const connections = new Set<net.Socket>();
-  const server = net.createServer((socket) => {
+  const server = net.createServer({ allowHalfOpen: true }, (socket) => {
     connections.add(socket);
     socket.on('close', () => connections.delete(socket));
     socket.resume();
@@ -28,7 +35,14 @@ async function withSocket(
   try {
     await run(socketPath);
   } finally {
-    for (const socket of connections) socket.destroy();
+    await Promise.all([...connections].map((socket) => new Promise<void>((resolve) => {
+      if (socket.destroyed) {
+        resolve();
+        return;
+      }
+      socket.once('close', () => resolve());
+      socket.destroy();
+    })));
     await new Promise<void>((resolve) => server.close(() => resolve()));
     rmSync(dir, { recursive: true, force: true });
   }
@@ -82,4 +96,123 @@ test('the Docker listener accepts only a positive integer timeout', () => {
     assert.equal(conversionTimeoutSeconds(value, (message) => warnings.push(message)), '30');
     assert.equal(warnings.length, 1);
   }
+});
+
+test('the Dockerfile copies every relative module imported by the conversion listener', () => {
+  const listener = readFileSync(new URL('../docker/bbb-shared-notes-conversion.js', import.meta.url), 'utf8');
+  const dockerfile = readFileSync(new URL('../Dockerfile', import.meta.url), 'utf8');
+  const relativeImports = [...listener.matchAll(/from ['"]\.\/(.+?)['"]/g)].map((match) => match[1]);
+  assert.ok(relativeImports.length > 0);
+  for (const importedFile of relativeImports) {
+    assert.match(
+      dockerfile,
+      new RegExp(`^COPY\\s+[^\\n]*docker/${importedFile.replaceAll('.', '\\.')}(?:\\s|$)`, 'm'),
+      `Dockerfile does not copy ${importedFile}`,
+    );
+  }
+});
+
+type RouteResult = {
+  statusCode: number;
+  contentType?: string;
+  body?: unknown;
+};
+
+async function exportPdfThroughRoute(socketPath: string, timeoutSeconds = 30): Promise<RouteResult> {
+  const originalConnection = hocuspocus.openDirectConnection;
+  const originalSocket = config.commandExecution.conversionSocket;
+  const originalTimeout = config.commandExecution.timeout;
+  const doc = new Y.Doc();
+  // The route needs a real Yjs document, but an empty one is enough to exercise
+  // the PDF conversion boundary without involving persistence.
+  hocuspocus.openDirectConnection = async () => ({
+    document: doc,
+    disconnect: async () => {},
+  }) as Awaited<ReturnType<typeof hocuspocus.openDirectConnection>>;
+  config.commandExecution.conversionSocket = socketPath;
+  config.commandExecution.timeout = timeoutSeconds;
+
+  const result: RouteResult = { statusCode: 200 };
+  const response = {
+    status(code: number) {
+      result.statusCode = code;
+      return this;
+    },
+    type(value: string) {
+      result.contentType = value;
+      return this;
+    },
+    setHeader(name: string, value: unknown) {
+      if (name.toLowerCase() === 'content-type') result.contentType = String(value);
+      return this;
+    },
+    send(value: unknown) {
+      result.body = value;
+      return this;
+    },
+  };
+
+  try {
+    await documentApi.export(
+      { params: { documentName: 'bn-document__meeting-1', format: 'pdf' }, headers: {} } as never,
+      response as never,
+      (() => {}) as never,
+    );
+    return result;
+  } finally {
+    hocuspocus.openDirectConnection = originalConnection;
+    config.commandExecution.conversionSocket = originalSocket;
+    config.commandExecution.timeout = originalTimeout;
+    doc.destroy();
+  }
+}
+
+for (const [name, reply] of [
+  ['no bytes', ''],
+  ['a truncated PDF', '%PDF-1.4\nbody'],
+] as const) {
+  test(`the PDF export route reports the converter limit when the socket returns ${name}`, async () => {
+    let attempts = 0;
+    await withSocket(
+      (socket) => {
+        attempts += 1;
+        socket.on('end', () => socket.end(reply));
+      },
+      async (socketPath) => {
+        const result = await exportPdfThroughRoute(socketPath);
+        assert.equal(result.statusCode, 500);
+        assert.match(String(result.body), /The document exceeds the memory or time limit of the PDF converter/);
+        assert.equal(result.contentType, 'text/plain');
+        assert.equal(Buffer.isBuffer(result.body), false);
+      },
+    );
+    assert.equal(attempts, 1);
+  });
+}
+
+test('the PDF export route reports the converter limit when the socket never answers', async () => {
+  let attempts = 0;
+  await withSocket(
+    () => {
+      attempts += 1;
+    },
+    async (socketPath) => {
+      const result = await exportPdfThroughRoute(socketPath, -4.98);
+      assert.equal(result.statusCode, 500);
+      assert.match(String(result.body), /The document exceeds the memory or time limit of the PDF converter/);
+      assert.equal(result.contentType, 'text/plain');
+      assert.equal(Buffer.isBuffer(result.body), false);
+    },
+  );
+  assert.equal(attempts, 1);
+});
+
+test('the PDF export route keeps the generic error for a missing converter socket', async () => {
+  const missingSocket = join(tmpdir(), `missing-notes-converter-${process.pid}.sock`);
+  const result = await exportPdfThroughRoute(missingSocket);
+  assert.equal(result.statusCode, 500);
+  assert.match(String(result.body), /Failed to export document/);
+  assert.doesNotMatch(String(result.body), /memory or time limit/);
+  assert.equal(result.contentType, 'text/plain');
+  assert.equal(Buffer.isBuffer(result.body), false);
 });

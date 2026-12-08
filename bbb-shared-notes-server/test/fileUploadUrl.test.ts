@@ -20,6 +20,7 @@ test('file upload URL accepts only a complete image URL for the document meeting
     'data:image/png;base64,AA==',
     `/bigbluebutton/fileUpload/meeting-1/../${uuid}.png`,
     `/bigbluebutton/fileUpload/meeting-1/${uuid.toUpperCase()}.png`,
+    `/bigbluebutton/fileUpload/meeting-1/${uuid.replace('0', 'g')}.png`,
     `/bigbluebutton/fileUpload/meeting-1/0f8fad5b.png`,
     `/bigbluebutton/fileUpload/meeting-1/${uuid}.svg`,
     `${valid}?sig=x`,
