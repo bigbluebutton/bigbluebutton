@@ -325,9 +325,6 @@ FileUtils.cp_r("#{playback_dir}/css", process_dir)
 FileUtils.cp_r("#{playback_dir}/js", process_dir)
 FileUtils.cp_r("#{playback_dir}/video-js", process_dir)
 
-file_uploads = "#{raw_archive_dir}/#{BigBlueButton::FILE_UPLOADS_DIR_NAME}"
-FileUtils.cp_r(file_uploads, process_dir) if FileTest.directory?(file_uploads)
-
 logger.info 'Processing successfully completed, writing done file'
 
 File.write(donefile, "Processed #{meeting_id}")

@@ -53,17 +53,11 @@ The contents of `apply-config.sh` are not owned by any package, so it will never
 ### File uploads
 
 The client reads the shared upload limits from `public.fileUpload` in
-`/etc/bigbluebutton/bbb-html5.yml`. Override only the values you need, for example:
-
-```yaml
-public:
-  fileUpload:
-    maxFileSizeKb: 10240
-    maxConcurrentUploads: 2
-```
-
-`maxFileSizeKb` is the maximum size of one file in KiB. `maxConcurrentUploads` limits simultaneous
-uploads in one browser; additional uploads wait in the client queue.
+`/etc/bigbluebutton/bbb-html5.yml`. Its `maxFileSizeKb` and `maxConcurrentUploads` values are client-side
+copies of `limits.maxFileSizeKb` and `limits.maxConcurrentUploadsPerUser` in
+`/etc/bigbluebutton/bbb-file-upload.yml`. Change each pair together so the client and service enforce
+the same limits. Raising the file-size limit also requires raising `client_max_body_size` in both
+file-upload nginx locations. See [Configure the file upload service](#configure-the-file-upload-service).
 
 #### Chat image attachments
 
@@ -2322,7 +2316,7 @@ We have not yet noticed visible difference with more than two instances of Hasur
 
 `bbb-file-upload` stores meeting-scoped files under `/var/bigbluebutton/<meeting-id>/file-uploads`. It accepts an upload only after bbb-apps-akka has issued a single-use token for an enabled surface. With the default client settings, no surface is enabled and the service accepts no uploads through nginx.
 
-Override its packaged configuration in `/etc/bigbluebutton/bbb-file-upload.yml`. The defaults limit each file to 5120 KB and 4096 pixels on either side, each meeting to 1000 files, each participant to two concurrent uploads, and the whole service to 16 concurrent uploads. The service also limits each meeting participant to 60 uploads per 60 seconds. When increasing `limits.maxFileSizeKb`, also increase `client_max_body_size` in both file-upload nginx locations.
+Override its packaged configuration in `/etc/bigbluebutton/bbb-file-upload.yml`. The defaults limit each file to 5120 KB and 4096 pixels on either side, each meeting to 1000 files, each participant to two concurrent uploads, and the whole service to 16 concurrent uploads. The service also limits each meeting participant to 60 uploads per 60 seconds. Keep `limits.maxFileSizeKb` and `limits.maxConcurrentUploadsPerUser` aligned with the matching client values described in [File uploads](#file-uploads). When increasing `limits.maxFileSizeKb`, also increase `client_max_body_size` in both file-upload nginx locations.
 
 The meeting quota defaults to 100 MB and the participant quota defaults to 25 MB. Set the server defaults with `fileUploadMeetingQuotaMb` and `fileUploadUserQuotaMb` in `/etc/bigbluebutton/bbb-web.properties`, or pass the parameters with the same names to `create`. Both values must be positive integers. Invalid values use the server default. Participant usage is held in the service memory, so restarting the service resets that part of the quota.
 

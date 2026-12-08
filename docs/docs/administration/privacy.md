@@ -82,11 +82,10 @@ The raw data of a recorded meeting (audio, webcam and screen sharing files, even
 
 The raw recording also keeps an uploaded file when its URL appears anywhere in the meeting events,
 including outside recording marks and in a public chat message that was later deleted. A file referenced
-only by private chat is not included. The presentation and video packages currently copy the archived
-`file-uploads/` directory, so they can contain an upload whose public chat message was later deleted even
-though that attachment is not rendered in playback. Uploaded files in raw recordings follow the raw
-cleanup described above, including the cleanup of meetings without recording marks; files copied into a
-published package remain until that recording is deleted.
+only by private chat is not included. Published playback packages contain only files referenced by the
+content that each format publishes. Uploaded files in raw recordings follow the raw cleanup described
+above, including the cleanup of meetings without recording marks; files copied into a published package
+remain until that recording is deleted because the daily cleanup does not delete published recordings.
 
 ##### Resolution
 
