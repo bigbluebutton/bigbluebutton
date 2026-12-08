@@ -23,6 +23,25 @@ func TestCoverage(t *testing.T) {
 	if _, err := os.Stat(md); err != nil {
 		t.Fatal(err)
 	}
+	// The same baseline, with endMeeting reached.
+	data, err := os.ReadFile(baseline)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dropped := filepath.Join(out, "dropped-baseline.json")
+	more := strings.Replace(string(data), `"MeetingService#createMeeting"`, `"MeetingService#createMeeting", "MeetingService#endMeeting"`, 1)
+	if more == string(data) {
+		t.Fatalf("no createMeeting in the baseline:\n%s", data)
+	}
+	if err := os.WriteFile(dropped, []byte(more), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// A report with nothing in it, as from a bbb-web the agent didn't
+	// measure.
+	emptyReport := filepath.Join(out, "empty.xml")
+	if err := os.WriteFile(emptyReport, []byte(`<report name="bbb-web"><sessioninfo id="a" start="1" dump="2"/></report>`), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	for _, tt := range []struct {
 		name   string
 		args   []string
@@ -34,7 +53,17 @@ func TestCoverage(t *testing.T) {
 			"--write-baseline", filepath.Join(out, "baseline.json")}, exitOK, "3 of 7 methods reached", ""},
 		{"own baseline", []string{"--report", report, "--triage", triage, "--baseline", baseline, "--fail-on-drop"}, exitOK, "coverage:", ""},
 		{"no triage", []string{"--report", report}, exitUsage, "", "give --report and --triage"},
-		{"negative tolerance", []string{"--report", report, "--triage", triage, "--drop-tolerance", "-1"}, exitUsage, "", "can't be negative"},
+		{"negative allowance", []string{"--report", report, "--triage", triage, "--drop-allowance", "-1"}, exitUsage, "", "can't be negative"},
+		// The baseline below reached endMeeting, which the run doesn't.
+		{"drop", []string{"--report", report, "--triage", triage, "--baseline", dropped, "--fail-on-drop"}, exitFailed,
+			"org.bigbluebutton.api.MeetingService#endMeeting", "more than the allowance of 0"},
+		{"drop within the allowance", []string{"--report", report, "--triage", triage, "--baseline", dropped, "--fail-on-drop", "--drop-allowance", "1"}, exitOK,
+			"the allowance is 1", ""},
+		{"drop, warning only", []string{"--report", report, "--triage", triage, "--baseline", dropped}, exitOK, "aren't reached now", ""},
+		// The problems it gives are warnings, as in CI, but it loses what
+		// the baseline reached.
+		{"empty report", []string{"--report", emptyReport, "--triage", triage, "--baseline", baseline, "--fail-on-drop", "--warn-on-problems"}, exitFailed,
+			"org.bigbluebutton.api.MeetingService#createMeeting", "more than the allowance of 0"},
 		{"missing report", []string{"--report", filepath.Join(out, "nope.xml"), "--triage", triage}, exitUsage, "", "nope.xml"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -66,6 +95,31 @@ func TestCoverage(t *testing.T) {
 	}
 	if _, err := os.Stat(badMD); err != nil {
 		t.Errorf("bad triage: no summary: %v", err)
+	}
+	// With --warn-on-problems it is a warning, in the summary too, and the
+	// baseline still isn't written.
+	stdout.Reset()
+	stderr.Reset()
+	if code := run([]string{"coverage", "--report", report, "--triage", bad, "--write-baseline", kept, "--md", badMD, "--warn-on-problems"}, &stdout, &stderr); code != exitOK ||
+		!strings.Contains(stdout.String(), "warning: "+bad+": org.bigbluebutton.api.Nope#x: no such method") || !strings.Contains(stderr.String(), "not written") {
+		t.Errorf("bad triage, warnings: exit %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
+	}
+	if data, err := os.ReadFile(kept); err != nil || string(data) != "{}\n" {
+		t.Errorf("bad triage, warnings: the baseline is now %q (%v), want it unchanged", data, err)
+	}
+	if data, err := os.ReadFile(badMD); err != nil || !strings.Contains(string(data), "doesn't fit the report") {
+		t.Errorf("bad triage, warnings: the summary doesn't say so (%v)", err)
+	}
+	// So does a ref to a file the suite doesn't have.
+	badRef := filepath.Join(out, "bad-ref.yaml")
+	if err := os.WriteFile(badRef, []byte("scope: [org.bigbluebutton.api]\nmethods:\n  - {class: org.bigbluebutton.api.MeetingService, method: endMeeting, outcome: case, ref: cases/end/nope.yaml}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stdout.Reset()
+	stderr.Reset()
+	if code := run([]string{"coverage", "--report", report, "--triage", badRef}, &stdout, &stderr); code != exitFailed ||
+		!strings.Contains(stderr.String(), "ref cases/end/nope.yaml: no such file in the suite") {
+		t.Errorf("bad ref: exit %d, stderr %q", code, stderr.String())
 	}
 	// A scope the report has nothing in fails too, rather than claiming 100%.
 	empty := filepath.Join(out, "empty.yaml")

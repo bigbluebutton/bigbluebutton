@@ -267,13 +267,14 @@ Under the hood, BigBlueButton 4.0 installs on Ubuntu 24.04 64-bit, and the follo
 - Groovy 5.1.3
 - Spring Framework 7.0.11
 - Spring Boot 4.1.1
-- Tomcat (embedded) 11.0.27
+- Tomcat (embedded) 11.0.29
 
 For full details on what is new in BigBlueButton 4.0, see the release notes.
 
 
 Recent releases:
 
+- [4.0.6](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v4.0.6)
 - [4.0.5](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v4.0.5)
 - [4.0.4](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v4.0.4)
 - [4.0.3](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v4.0.3)
@@ -464,6 +465,8 @@ The deprecated REST endpoint `/api/rest/clientSettings` has been removed. Client
   - If you customized `/usr/share/bbb-web/WEB-INF/classes/spring/resources.xml` in place, also remove the `<property name="serviceEnabled" .../>` entry - bbb-web will fail to start otherwise.
 - `sharedNotesEditor` was removed: BlockNote is the only shared-notes editor (it first became the default in 4.0.0-beta.4; see [Promoted BlockNote shared notes as default](#promoted-blocknote-shared-notes-as-default) and [Removed Etherpad](#removed-etherpad)). A leftover value in `/etc/bigbluebutton/bbb-web.properties` is ignored.
   - If you customized `/usr/share/bbb-web/WEB-INF/classes/spring/resources.xml` in place, also remove the `<property name="sharedNotesEditor" .../>` entry - bbb-web will fail to start (`NotWritablePropertyException`) otherwise.
+- `pageTokenSecret` and its `beans.presentationService.pageTokenSecret` override were removed in BBB 4.0.6. bbb-web now makes a new key for the presentation page tokens each time it starts, so there is nothing to configure, and servers started from the same image no longer share one. A page token is only checked for a session of the bbb-web that issued it, and sessions end when bbb-web restarts, so a fixed key kept nothing working. The upgrade removes both from `/etc/bigbluebutton/bbb-web.properties`. If either is written there again, for example by a configuration-management template, bbb-web ignores it and logs a warning at start, and `bbb-conf --check` lists it for removal.
+  - If you customized `/usr/share/bbb-web/WEB-INF/classes/spring/resources.xml` in place, take the packaged file's `pageTokenKey` bean and its two `ref="pageTokenKey"` references in place of the `${pageTokenSecret}` values.
 - `accessControlAllowOrigin` was removed in BBB 4.0.1. It was meant to set the `Access-Control-Allow-Origin` header on presentation uploads, but the Grails 2 filter that read it has not run since bbb-web moved to Grails 3 in BBB 2.2, so it had no effect. Cross-origin access to bbb-web is configured with the `grails.cors.*` options, as the [cluster proxy guide](/administration/cluster-proxy#bigbluebutton-servers) shows. A leftover value in `/etc/bigbluebutton/bbb-web.properties` is ignored, and `bbb-conf --check` lists it for removal.
 
 #### Value changed

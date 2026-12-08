@@ -19,15 +19,17 @@ vars:
   # CLAMAV=1), which gives the target the clamav capability: the cases that
   # scan presentations need one. Without it, they are skipped.
   clamav: {env: BBB_CLAMAV, capability: clamav}
-  # bbb-web's pageTokenSecret, masked in recordings as the salt is. On Tier 1,
-  # conform.env sets BBB_PAGE_TOKEN_SECRET; elsewhere, unset, nothing is masked.
-  pageTokenSecret: {env: BBB_PAGE_TOKEN_SECRET, secret: true}
 # Routes come from UrlMappings.groovy and bbb-web.nginx. The nginx-internal
 # authorization hooks can't be reached through nginx, so cases call them on
 # bbb-web itself: set BBB_WEB_DIRECT_URL (e.g. http://127.0.0.1:8090) to run
 # them, or they are skipped as not-routed. They are subrequests: nginx calls
 # them with the browser's cookies, and the browser never sees their answer.
 routes:
+  # The API prefix itself, with its trailing slash: integrations that build
+  # call URLs as prefix + call name ask for the version endpoint this way.
+  # Like the routes below, it assumes bbb-web under /bigbluebutton/, so it
+  # matches the API prefix BBB_URL gives only when BBB_URL ends there.
+  api-root:                  {path: "/bigbluebutton/api/"}
   presentation-upload:       {path: "/bigbluebutton/presentation/{authzToken}/upload"}
   presentation-test-convert: {path: "/bigbluebutton/presentation/test-convert"}
   presentation-slides:       {path: "/bigbluebutton/presentation/{conference}/{room}/{presentationName}/slides"}
@@ -76,5 +78,7 @@ profiles:
   tight-limits:          {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" tight-limits'}
   office-precheck:       {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" office-precheck'}
   generate-pngs:         {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" generate-pngs'}
+  leftover-page-token-keys: {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" leftover-page-token-keys'}
   clamav-scan-unreachable: {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" clamav-scan-unreachable'}
+  pod-limit:             {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" pod-limit'}
   default:               {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" default'}
