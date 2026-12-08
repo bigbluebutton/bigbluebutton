@@ -33,7 +33,9 @@ trait SendGroupChatMessageMsgHdlr extends HandlerHelpers {
       getConfigPropertyValueByPathAsIntOrElse(liveMeeting.clientSettings, "public.chat.maxAttachmentsPerMessage", 10)
     )
     val maxFileSizeKb = getConfigPropertyValueByPathAsIntOrElse(liveMeeting.clientSettings, "public.fileUpload.maxFileSizeKb", 5120)
-    val enabledGroups = if (FileUploadSurfaces.isGroupEnabled("chat", "image", liveMeeting)) Set("image") else Set.empty[String]
+    val enabledGroups =
+      (if (FileUploadSurfaces.isGroupEnabled("chat", "image", liveMeeting)) Set("image") else Set.empty[String]) ++
+        (if (FileUploadSurfaces.isGroupEnabled("chat", "file", liveMeeting)) Set("file") else Set.empty[String])
     val attachmentValidation = ChatAttachment.validate(
       msg.body.msg.metadata,
       liveMeeting.props.meetingProp.intId,

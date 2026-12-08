@@ -69,6 +69,10 @@ class ChatAttachmentSpec extends AnyFlatSpec with Matchers {
     validate(List(attachment(name = "image.jpg"))).attachments shouldBe empty
   }
 
+  it should "keep accepting supported images when the file group is enabled" in {
+    validate(List(attachment()), enabledGroups = Set("image", "file")).attachments should have size 1
+  }
+
   it should "reject names that are empty, too long, unsafe, controlled, or lack a basename" in {
     List("", ".png", "a" * 252 + ".png", "dir/image.png", "dir\\image.png", "bad\nname.png", "image").foreach { name =>
       validate(List(attachment(name = name))).attachments shouldBe empty
