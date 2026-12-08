@@ -8,7 +8,7 @@ import react from '@vitejs/plugin-react';
 import autoprefixer from 'autoprefixer';
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { viteStaticCopy } from 'vite-plugin-static-copy';
-import { noiseSuppressionAudioWorkletVitePlugin } from "@workadventure/noise-suppression/vite";
+import { noiseSuppressionAudioWorkletVitePlugin } from '@workadventure/noise-suppression/vite';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -95,7 +95,8 @@ export default defineConfig(({ command, mode }) => {
           { src: 'private', dest: '.' },
         ],
       }),
-      isBuild && gzipAssetsPlugin(),
+      // The default pass compresses the Safari twin too
+      isBuild && !isSafariTarget && gzipAssetsPlugin(),
     ].filter(Boolean),
     define: {
       'process.env.NODE_ENV': JSON.stringify(isProd ? 'production' : 'development'),

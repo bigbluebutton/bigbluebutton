@@ -23,4 +23,6 @@ fi
 
 # Safari twin first; build-dual keeps emptyOutDir false so it survives and links it.
 npm run build-safari
+# Unused: index.html links the default pass's stylesheet, which contains this one
+rm -f dist/assets/style-*.css
 npm run build-dual
