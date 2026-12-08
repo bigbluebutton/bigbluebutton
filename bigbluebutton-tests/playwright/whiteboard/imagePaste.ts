@@ -941,6 +941,7 @@ export class WhiteboardImagePaste extends MultiUsers {
     await this.modPage.page.keyboard.press('ControlOrMeta+v');
     await expectLoadedImages(this.modPage, 2);
     await expectLoadedImages(this.userPage, 2);
+    await this.modPage.waitAndClick(e.wbSelectTool);
 
     const openImageContextMenu = async () => {
       const box = await this.modPage.page.locator(e.wbImageShape).last().boundingBox();
