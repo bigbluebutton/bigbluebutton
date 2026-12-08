@@ -1486,7 +1486,8 @@ SELECT 	"user"."meetingId",
         "chat"."pinnedAt",
         last_msg."lastMessage",
         last_msg."lastMessageAt",
-        deleted_by."name" AS "lastMessageDeletedByName"
+        deleted_by."name" AS "lastMessageDeletedByName",
+        last_msg."lastMessageMetadata"
 FROM "user"
 JOIN "chat_user" cu ON cu."meetingId" = "user"."meetingId" AND cu."userId" = "user"."userId"
 --now it will always add chat_user for public chat onUserJoin
@@ -1503,7 +1504,8 @@ LEFT JOIN "chat_user" chat_with ON chat_with."meetingId" = chat."meetingId" AND
 LEFT JOIN LATERAL (
     SELECT cm."message"         AS "lastMessage",
            cm."createdAt"       AS "lastMessageAt",
-           cm."deletedByUserId" AS "lastMessageDeletedByUserId"
+           cm."deletedByUserId" AS "lastMessageDeletedByUserId",
+           cm."messageMetadata" AS "lastMessageMetadata"
     FROM "chat_message" cm
     WHERE cm."meetingId" = "user"."meetingId"
       AND cm."chatId"    = cu."chatId"

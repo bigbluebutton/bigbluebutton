@@ -1942,5 +1942,6 @@
     "app.fileUpload.error.unauthorized": "{name}: you are not allowed to upload files here.",
     "app.fileUpload.error.disabled": "{name}: uploads are not enabled for this meeting.",
     "app.fileUpload.error.too-many-files": "{name}: only {max} files can be sent at once.",
-    "app.fileUpload.error.upload-failed": "{name}: the upload failed. Try again."
+    "app.fileUpload.error.upload-failed": "{name}: the upload failed. Try again.",
+    "app.chat.attachedFile": "[Attached file] {name}"
 }

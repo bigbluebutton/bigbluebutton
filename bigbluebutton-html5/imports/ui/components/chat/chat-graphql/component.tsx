@@ -300,6 +300,7 @@ const ChatContainer: React.FC = () => {
       public: chat.public,
       totalMessages: chat.totalMessages,
       lastMessage: chat.lastMessage,
+      lastMessageMetadata: chat.lastMessageMetadata,
       lastMessageAt: chat.lastMessageAt,
       lastMessageDeletedByName: chat.lastMessageDeletedByName,
     };

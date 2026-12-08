@@ -5,6 +5,7 @@ import {
 } from '/imports/ui/services/file-upload';
 import type { UploadedFile } from '/imports/ui/services/file-upload';
 import attachmentRenderer from './views';
+import { parseAttachments } from './service';
 import Styled from './styles';
 
 interface ChatMessageAttachmentsProps {
@@ -39,15 +40,6 @@ const AttachmentImage: React.FC<AttachmentImageProps> = ({ attachment, card, onO
       />
     </Styled.ImageButton>
   );
-};
-
-const parseAttachments = (messageMetadata: string): UploadedFile[] => {
-  try {
-    const metadata = JSON.parse(messageMetadata) as { attachments?: unknown };
-    return Array.isArray(metadata.attachments) ? metadata.attachments as UploadedFile[] : [];
-  } catch {
-    return [];
-  }
 };
 
 const ChatMessageAttachments: React.FC<ChatMessageAttachmentsProps> = ({
