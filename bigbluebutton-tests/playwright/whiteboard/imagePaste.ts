@@ -272,7 +272,7 @@ async function shapeCount(testPage: Page, type: string) {
 }
 
 async function drawStroke(testPage: Page) {
-  await testPage.waitAndClick(e.pencil);
+  await testPage.waitAndClick(e.wbPencilShape);
   const box = await testPage.page.locator(e.whiteboard).boundingBox();
   if (!box) throw new Error('whiteboard boundingBox is null');
   await testPage.page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.3);
@@ -608,7 +608,7 @@ export class WhiteboardImagePaste extends MultiUsers {
     await expect(this.userPage.page.locator('.Toastify__toast')).toHaveCount(toasts);
     expect((await requestFileUploadToken(this.userPage, 'whiteboard')).errorCode).toBe('not_allowed');
     await this.modPage.waitAndClick(e.multiUsersWhiteboardOn);
-    await this.userPage.waitForSelector(e.pencil, ELEMENT_WAIT_EXTRA_LONG_TIME);
+    await this.userPage.waitForSelector(e.wbPencilShape, ELEMENT_WAIT_EXTRA_LONG_TIME);
     await pasteImage(this.userPage);
     await expectLoadedImages(this.modPage, baseline + 1);
     await expectLoadedImages(this.userPage, baseline + 1);
