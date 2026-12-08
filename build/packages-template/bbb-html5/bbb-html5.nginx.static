@@ -10,7 +10,16 @@ location /html5client {
 location = /html5client/index.html {
     gzip_static on;
     alias /usr/share/bigbluebutton/html5-client/index.html;
-    add_header Cache-Control "no-cache";
+    # not add_header: it would drop the add_headers inherited from the server level
+    expires -1;
+}
+
+# Vite puts a content hash in these file names, so browsers can keep them without revalidating
+location /html5client/assets/ {
+    gzip_static on;
+    alias /usr/share/bigbluebutton/html5-client/assets/;
+    # not add_header, see above
+    expires 1y;
 }
 
 location /html5client/locales {
