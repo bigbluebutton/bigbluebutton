@@ -27,6 +27,8 @@ const DtfInvert = `
     --darkreader-text--color-gray-dark: ${colorTextDarkTheme} !important;
     --darkreader-bg--color-primary: ${colorPrimaryDarkTheme} !important;
     --darkreader-text--color-primary: ${colorPrimaryTextDarkTheme} !important;
+    --darkreader-border--color-primary: ${colorPrimaryTextDarkTheme} !important;
+    --darkreader-border--color-icon-default: ${colorPrimaryTextDarkTheme} !important;
     --darkreader-bg--item-focus-border: ${colorPrimaryDarkTheme} !important;
     --darkreader-bg--list-item-bg-hover: ${colorHoverBgDark} !important;
     --list-item-bg-hover: ${colorHoverBgDark} !important;
