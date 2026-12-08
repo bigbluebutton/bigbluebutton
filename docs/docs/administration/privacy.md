@@ -49,6 +49,8 @@ The file upload service stores accepted files in `/var/bigbluebutton/<meetingId>
 
 Participants in the same meeting read files through a URL signed for that path and participant. The nginx access log contains the participant's internal id, the path-specific signature and, for an upload, its single-use token. It never contains the session token. Browsers may retain a file in their private cache for one day. If `allowRequestsWithoutSession` is enabled, possession of a signed URL is sufficient until the meeting ends.
 
+Read authorization checks the signed address and the session cookie, not current meeting membership. bbb-web keeps that session until the participant signs out or the meeting ends, so a participant who leaves or is removed, or a guest who was not admitted, can still read a file whose signed address they know until the meeting ends, as already happens with presentation slides.
+
 A whiteboard image upload outlives the image figure: deleting the figure does not delete its stored file, and a recording keeps the file when the recorded whiteboard references it. Copying an image figure puts its signed address on the clipboard. When `allowRequestsWithoutSession` is enabled, that address alone opens the file until the meeting ends. Copy as SVG instead puts the image data itself on the clipboard.
 
 With Docker Compose, the cleanup job runs only with the `recording` profile. Without that profile, neither uploaded files nor presentations in the meeting directory are removed automatically.

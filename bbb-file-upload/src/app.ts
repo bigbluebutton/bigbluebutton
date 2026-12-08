@@ -65,6 +65,39 @@ export function createApp(
   const meetingQueues = new Map<string, Promise<void>>();
   const globalUploads = { value: 0 };
 
+  async function pruneUploadMemory(now = Date.now()) {
+    const cutoff = now - config.rateLimit.windowInSeconds * 1000;
+    for (const [key, history] of requestHistory) {
+      const current = history.filter((time) => time > cutoff);
+      if (current.length === 0) requestHistory.delete(key);
+      else requestHistory.set(key, current);
+    }
+
+    const meetings = new Set(
+      [...participantUsage.keys()].map((key) => key.slice(0, key.indexOf(":"))),
+    );
+    for (const meetingId of meetings) {
+      await enqueue(meetingId, async () => {
+        if ((await backend.list(meetingId)).length !== 0) return;
+        // Usage lives at least as long as the meeting's stored files. The daily
+        // cleanup removes those files only after the meeting retention window.
+        for (const key of participantUsage.keys())
+          if (key.startsWith(`${meetingId}:`)) participantUsage.delete(key);
+      });
+    }
+  }
+
+  const maintenanceTimer = setInterval(
+    () => void pruneUploadMemory().catch((error) => log.error({ error }, "upload memory cleanup failed")),
+    Math.max(1000, config.rateLimit.windowInSeconds * 1000),
+  );
+  maintenanceTimer.unref();
+  app.locals.pruneUploadMemory = pruneUploadMemory;
+  app.locals.uploadMemorySizes = () => ({
+    requestHistory: requestHistory.size,
+    participantUsage: participantUsage.size,
+  });
+
   function reserveSlot(identity: Identity): () => void {
     const key = `${identity.meetingId}:${identity.userId}`;
     const cutoff = Date.now() - config.rateLimit.windowInSeconds * 1000;
