@@ -251,6 +251,17 @@ func goodTable() *Table {
 			{Call: "join", Name: "userdata-*", Effect: "customdata", Cases: []string{"join.presence"}},
 			{Call: "join", Name: "avatarURL", Effect: "the avatar", Cases: []string{"join.form"}},
 		},
+		Keys: []Key{
+			{Key: "checksumError", About: "a bad checksum", Cases: []string{"keys.expect"}},
+			{Key: "gone", Outcome: OutcomeUnreachable, Note: "nothing calls it"},
+			{Key: "hiddenKey", Outcome: OutcomeHeld},
+			{Key: "missingParamFullName", About: "no name", Cases: []string{"keys.redirect"}},
+			{Key: "nonUniqueVoiceBridge", About: "a voice bridge in use", Cases: []string{"keys.expect"}},
+			{Key: "noRecordings", About: "none", Cases: []string{"keys.recorded"}},
+			{Key: "notFound", About: "unknown", Cases: []string{"keys.eventually"}},
+			{Key: "Params required", About: "no role", Cases: []string{"keys.variant"}},
+			{Key: "unexpectedError", Outcome: OutcomeGap, About: "it failed", Ref: "https://github.com/o/r/issues/3"},
+		},
 	}
 }
 
@@ -280,6 +291,18 @@ func goodInputs(t *testing.T) Inputs {
 	multipart := call("create")
 	multipart.Call.Body = &spec.Body{Kind: "multipart", Multipart: &spec.Multipart{Fields: []spec.KV{{Key: "f1"}}, Files: []spec.File{{Field: "f2"}}}}
 	presence := spec.Step{Kind: spec.KindPresence, Presence: &spec.PresenceStep{Action: "join", Args: []spec.KV{{Key: "fullName"}, {Key: "userdata-color"}}}}
+	expect := call("create")
+	expect.Expect = &spec.Expect{MessageKey: &spec.Matcher{Op: "eq", Arg: "checksumError"},
+		XPath: []spec.NamedMatcher{{Key: "/response/errors/error/key", M: spec.Matcher{Op: "eq", Arg: "nonUniqueVoiceBridge"}}}}
+	redirect := call("create")
+	redirect.Expect = &spec.Expect{Redirect: &spec.RedirectExpect{Query: []spec.NamedMatcher{
+		{Key: "errors", M: spec.Matcher{Op: "contains", Arg: `"message":"x","key":"missingParamFullName"`}}}}}
+	eventually := call("create")
+	eventually.Call.Eventually = &spec.Eventually{Until: &spec.Expect{MessageKey: &spec.Matcher{Op: "eq", Arg: "notFound"}}}
+	variant := call("create")
+	variant.Expect = &spec.Expect{MessageKey: &spec.Matcher{Op: "eq", Arg: "Params required"}}
+	regex := call("create")
+	regex.Expect = &spec.Expect{MessageKey: &spec.Matcher{Op: "regex", Arg: "^(noRecordings|notFound)$"}}
 	return Inputs{
 		Mappings: ms,
 		Docs: []DocParam{{"create", "name"}, {"create", "meta"}, {"create", "freeJoin"}, {"create", "clientSettingsOverride"},
@@ -295,9 +318,20 @@ func goodInputs(t *testing.T) Inputs {
 			{ID: "join.form", Steps: []spec.Step{form}},
 			{ID: "presentation.upload", Steps: []spec.Step{upload, png, elsewhere}},
 			{ID: "version.root", Steps: []spec.Step{root2, call("")}},
+			{ID: "keys.expect", Steps: []spec.Step{expect}},
+			{ID: "keys.redirect", Steps: []spec.Step{redirect}},
+			{ID: "keys.eventually", Teardown: []spec.Step{eventually}},
+			{ID: "keys.recorded", Steps: []spec.Step{call("create")}},
+			{ID: "keys.variant-a", Variant: "a", Steps: []spec.Step{variant}},
+			{ID: "keys.variant-b", Variant: "b", Steps: []spec.Step{call("create")}},
+			{ID: "keys.regex", Steps: []spec.Step{regex}},
 		},
 		Routes: map[string]string{"upload": "/bigbluebutton/presentation/{token}/upload", "root": "/bigbluebutton/"},
-		Root:   root,
+		Keys: []KeySource{{"checksumError", "a/Api.groovy", 1}, {"gone", "a/Errors.java", 2}, {"hiddenKey", "a/Api.groovy", 3},
+			{"missingParamFullName", "a/Join.java", 4}, {"nonUniqueVoiceBridge", "a/Errors.java", 5}, {"noRecordings", "a/Rec.scala", 6},
+			{"notFound", "a/Api.groovy", 7}, {"Params required", "a/Api.groovy", 8}, {"unexpectedError", "a/Xml.java", 9}, {"notFound", "a/Rec.groovy", 10}},
+		Recorded: map[string][]string{"keys.recorded": {"noRecordings"}},
+		Root:     root,
 	}
 }
 
@@ -323,7 +357,7 @@ func TestCheckGood(t *testing.T) {
 
 func TestScan(t *testing.T) {
 	in := goodInputs(t)
-	x := scan(in.Cases, in.Routes)
+	x := scan(in.Cases, in.Routes, in.Recorded)
 	for _, tt := range []struct {
 		call, caseID string
 		want         []string
@@ -434,6 +468,15 @@ func TestCheckProblems(t *testing.T) {
 			}
 		}
 		t.Fatalf("no param %s %s", call, name)
+		return nil
+	}
+	key := func(tb *Table, k string) *Key {
+		for i := range tb.Keys {
+			if tb.Keys[i].Key == k {
+				return &tb.Keys[i]
+			}
+		}
+		t.Fatalf("no key %s", k)
 		return nil
 	}
 	const (
@@ -561,6 +604,57 @@ func TestCheckProblems(t *testing.T) {
 		}, "create record: ref coverage/leftovers.md#nope: no such heading"},
 		{"a held param with a note", func(tb *Table, in *Inputs) { param(tb, "create", "secret").Note = "why" }, "create secret: a held row takes no effect, ref or note"},
 		{"another outcome on a param", func(tb *Table, in *Inputs) { param(tb, "create", "secret").Outcome = "later" }, `create secret: outcome "later" isn't one of gap, no-effect, held`},
+
+		// Keys against the code.
+		{"keys with no row", func(tb *Table, in *Inputs) {
+			in.Keys = append(in.Keys, KeySource{"newKey", "a/B.java", 3}, KeySource{"anotherKey", "a/C.java", 4})
+		}, `key newKey: no row: add one to the table (README, "Endpoints"); a/B.java:3 writes it`},
+		{"a row for a key the code doesn't write", func(tb *Table, in *Inputs) {
+			tb.Keys = append(tb.Keys, Key{Key: "zzz", About: "x", Cases: []string{"keys.expect"}})
+		}, "key zzz: bbb-web's code doesn't write it: remove the row"},
+		{"a key row without a key", func(tb *Table, in *Inputs) { tb.Keys[0].Key = "" }, "keys[0]: give key"},
+		{"two key rows", func(tb *Table, in *Inputs) { tb.Keys = append(tb.Keys, tb.Keys[0]) }, "key checksumError: two rows"},
+		{"key rows out of order", func(tb *Table, in *Inputs) {
+			tb.Keys[4], tb.Keys[5] = tb.Keys[5], tb.Keys[4]
+		}, "key nonUniqueVoiceBridge: out of order: it goes before noRecordings (the rows are in alphabetical order, case ignored)"},
+
+		// Key rows' cases and outcomes.
+		{"a key without about", func(tb *Table, in *Inputs) { key(tb, "checksumError").About = " " }, "key checksumError: give about"},
+		{"a key with cases and an outcome", func(tb *Table, in *Inputs) { key(tb, "checksumError").Outcome = OutcomeGap }, "key checksumError: give cases or an outcome, not both"},
+		{"a key with neither", func(tb *Table, in *Inputs) { key(tb, "checksumError").Cases = nil },
+			"key checksumError: give cases (and about), or an outcome (gap, unreachable, held); cases that check it: keys.expect"},
+		{"a key with neither, and no case for it", func(tb *Table, in *Inputs) { key(tb, "gone").Outcome = "" },
+			"key gone: give cases (and about), or an outcome (gap, unreachable, held)"},
+		{"many cases check a key with neither", func(tb *Table, in *Inputs) {
+			key(tb, "notFound").Cases = nil
+			for _, id := range []string{"create.basic", "create.meta-a", "create.meta-b", "create.xml", "create.raw"} {
+				in.Recorded[id] = []string{"notFound"}
+			}
+		}, "cases that check it: create.basic, create.meta-a, create.meta-b, create.raw, create.xml, ..."},
+		{"a held key with about", func(tb *Table, in *Inputs) { key(tb, "hiddenKey").About = "why" }, "key hiddenKey: a held row takes no about, ref or note"},
+		{"a gap key without about", func(tb *Table, in *Inputs) { key(tb, "unexpectedError").About = "" }, "key unexpectedError: give about"},
+		{"a gap key without a ref", func(tb *Table, in *Inputs) { key(tb, "unexpectedError").Ref = "" }, "key unexpectedError: gap needs ref"},
+		{"a key ref to no heading", func(tb *Table, in *Inputs) {
+			key(tb, "unexpectedError").Ref = "coverage/leftovers.md#nope"
+		}, "key unexpectedError: ref coverage/leftovers.md#nope: no such heading"},
+		{"an unreachable key without a note", func(tb *Table, in *Inputs) { key(tb, "gone").Note = "" }, "key gone: unreachable needs note"},
+		{"an outcome on a key cases check", func(tb *Table, in *Inputs) {
+			k := key(tb, "notFound")
+			k.Cases, k.Outcome, k.Note = nil, OutcomeUnreachable, "x"
+		}, "key notFound: outcome unreachable, but cases check it: name them instead (keys.eventually)"},
+		{"another outcome on a key", func(tb *Table, in *Inputs) { key(tb, "gone").Outcome = OutcomeNoEffect },
+			`key gone: outcome "no-effect" isn't one of gap, unreachable, held`},
+		{"a key's case that doesn't exist", func(tb *Table, in *Inputs) { key(tb, "notFound").Cases = []string{"nope"} }, "key notFound: cases: no case nope"},
+		{"a key's case that doesn't check it", func(tb *Table, in *Inputs) {
+			key(tb, "notFound").Cases = []string{"create.basic"}
+		}, "key notFound: cases: create.basic doesn't check it: no step expects it, and no compared recording holds it"},
+		{"a key's variant that doesn't check it", func(tb *Table, in *Inputs) {
+			key(tb, "Params required").Cases = []string{"keys.variant-b"}
+		}, "key Params required: cases: keys.variant-b doesn't check it"},
+		{"a regex doesn't check a key", func(tb *Table, in *Inputs) { key(tb, "notFound").Cases = []string{"keys.regex"} }, "key notFound: cases: keys.regex doesn't check it"},
+		{"another key in the recording", func(tb *Table, in *Inputs) {
+			in.Recorded["keys.recorded"] = []string{"notFound"}
+		}, "key noRecordings: cases: keys.recorded doesn't check it"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			tb, in := goodTable(), goodInputs(t)
@@ -579,7 +673,7 @@ func TestCheckProblems(t *testing.T) {
 func TestSummary(t *testing.T) {
 	tb := goodTable()
 	s := Summarize(tb)
-	if got, want := s.String(), "endpoints: 7 routes: 6 reached by cases, 1 held; 9 params: 6 with cases, 1 gap, 1 held, 1 no-effect"; got != want {
+	if got, want := s.String(), "endpoints: 7 routes: 6 reached by cases, 1 held; 9 params: 6 with cases, 1 gap, 1 held, 1 no-effect; 9 keys: 6 with cases, 1 gap, 1 held, 1 unreachable"; got != want {
 		t.Errorf("summary %q, want %q", got, want)
 	}
 	var b bytes.Buffer
@@ -587,13 +681,15 @@ func TestSummary(t *testing.T) {
 		t.Fatal(err)
 	}
 	md := b.String()
-	for _, want := range []string{"### bbb-web endpoints\n", "What no case checks yet:", "- `create` `freeJoin`: free join (https://github.com/o/r/issues/1)\n"} {
+	for _, want := range []string{"### bbb-web endpoints\n", "What no case checks yet:", "- `create` `freeJoin`: free join (https://github.com/o/r/issues/1)\n",
+		"- key `unexpectedError`: it failed (https://github.com/o/r/issues/3)\n",
+		"\nKeys the code writes that no response carries:\n\n- `gone`: nothing calls it\n"} {
 		if !strings.Contains(md, want) {
 			t.Errorf("markdown lacks %q:\n%s", want, md)
 		}
 	}
 	// A held row isn't listed.
-	if strings.Contains(md, "secret") || strings.Contains(md, "test-convert") || strings.Contains(md, "doesn't fit") {
+	if strings.Contains(md, "secret") || strings.Contains(md, "test-convert") || strings.Contains(md, "hiddenKey") || strings.Contains(md, "doesn't fit") {
 		t.Errorf("markdown:\n%s", md)
 	}
 	// A gap route is.
@@ -609,7 +705,7 @@ func TestSummary(t *testing.T) {
 	if err := WriteMarkdown(&b, s, []string{"x: a problem"}); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(b.String(), "**The table doesn't fit UrlMappings.groovy, the API docs or the suite:**\n\n- x: a problem\n") {
+	if !strings.Contains(b.String(), "**The table doesn't fit its sources or the suite:**\n\n- x: a problem\n") {
 		t.Errorf("markdown with a problem:\n%s", b.String())
 	}
 }

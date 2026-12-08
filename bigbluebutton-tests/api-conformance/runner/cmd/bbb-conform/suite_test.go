@@ -8,6 +8,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/bigbluebutton/bigbluebutton/bigbluebutton-tests/api-conformance/runner/internal/endpoints"
 	"github.com/bigbluebutton/bigbluebutton/bigbluebutton-tests/api-conformance/runner/internal/spec"
 )
 
@@ -79,18 +80,24 @@ func TestSuiteSettings(t *testing.T) {
 }
 
 // The endpoints table must fit UrlMappings.groovy, the API docs' param
-// tables and the cases it names (README, "Endpoints"): a route or a
-// documented param added upstream fails here until it has a row.
+// tables, the keys bbb-web's code writes and the cases it names (README,
+// "Endpoints"): a route, a documented param or a key added upstream fails
+// here until it has a row.
 func TestSuiteEndpoints(t *testing.T) {
 	root := filepath.Join("..", "..", "..")
-	mappings := filepath.Join(root, "..", "..", "bigbluebutton-web", "grails-app", "controllers", "org", "bigbluebutton", "web", "UrlMappings.groovy")
-	docs := filepath.Join(root, "..", "..", "docs", "docs", "data")
-	for _, p := range []string{mappings, docs} {
+	repo := filepath.Join(root, "..", "..")
+	mappings := filepath.Join(repo, "bigbluebutton-web", "grails-app", "controllers", "org", "bigbluebutton", "web", "UrlMappings.groovy")
+	docs := filepath.Join(repo, "docs", "docs", "data")
+	need := []string{mappings, docs}
+	for _, d := range endpoints.KeyDirs {
+		need = append(need, filepath.Join(repo, filepath.FromSlash(d)))
+	}
+	for _, p := range need {
 		if _, err := os.Stat(p); err != nil {
 			if os.Getenv("BBB_CONFORM_SUITE") == "1" {
 				t.Fatalf("BBB_CONFORM_SUITE is set, but %s is missing: %v", p, err)
 			}
-			t.Skip("no UrlMappings.groovy or API docs")
+			t.Skip("no UrlMappings.groovy, API docs or bbb-web code")
 		}
 	}
 	var stdout, stderr bytes.Buffer
@@ -98,7 +105,9 @@ func TestSuiteEndpoints(t *testing.T) {
 		"--table", filepath.Join(root, "catalogue", "endpoints.yaml"),
 		"--mappings", mappings,
 		"--docs", docs,
+		"--source", repo,
 		"--cases", filepath.Join(root, "cases"),
+		"--golden", filepath.Join(root, "golden", "bbb-web"),
 		"--target", filepath.Join(root, "targets", "bbb-web.yaml"),
 	}, &stdout, &stderr); code != exitOK {
 		t.Fatalf("endpoints: exit %d\n%s%s", code, stdout.String(), stderr.String())

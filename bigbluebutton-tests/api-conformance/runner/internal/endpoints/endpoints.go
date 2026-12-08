@@ -1,13 +1,16 @@
 // Package endpoints checks the suite's table of bbb-web's endpoints
 // (catalogue/endpoints.yaml): a row for each route of UrlMappings.groovy,
-// with the methods it maps, and a row for each param the API docs' tables
-// list (docs/docs/data/<call>.tsx), with the cases that check what it does.
+// with the methods it maps; a row for each param the API docs' tables list
+// (docs/docs/data/<call>.tsx), with the cases that check what it does; and a
+// row for each messageKey bbb-web's code writes, with the cases that check
+// a response carries it.
 //
-// The check keeps the table in step with both sources and with the suite:
-// a route or a documented param added upstream fails it until it has a row,
-// and a row's cases must exist and send what the row says. Which cases reach
-// a route is found from the cases themselves; a param row names its cases,
-// because sending a param isn't the same as checking what it does.
+// The check keeps the table in step with its sources and with the suite: a
+// route, a documented param or a key added upstream fails it until it has a
+// row, and a row's cases must exist and send or check what the row says.
+// Which cases reach a route is found from the cases themselves; a param row
+// names its cases, because sending a param isn't the same as checking what
+// it does.
 package endpoints
 
 import (
@@ -51,6 +54,7 @@ const (
 type Table struct {
 	Routes []Route `yaml:"routes"`
 	Params []Param `yaml:"params"`
+	Keys   []Key   `yaml:"keys"`
 }
 
 // Route is one route: an explicit mapping of UrlMappings.groovy, or a path
@@ -336,20 +340,23 @@ func LoadTargetRoutes(name string) (map[string]string, error) {
 
 // Inputs are what a table is checked against.
 type Inputs struct {
-	Mappings []Mapping         // UrlMappings.groovy
-	Docs     []DocParam        // the API docs' tables
-	Cases    []*spec.Case      // the suite's cases, variants expanded
-	Routes   map[string]string // the target's route paths, by name
-	Root     string            // the suite directory, for refs
+	Mappings []Mapping           // UrlMappings.groovy
+	Docs     []DocParam          // the API docs' tables
+	Cases    []*spec.Case        // the suite's cases, variants expanded
+	Routes   map[string]string   // the target's route paths, by name
+	Keys     []KeySource         // the keys bbb-web's code writes
+	Recorded map[string][]string // the keys each case's compared recording holds, by case ID
+	Root     string              // the suite directory, for refs
 }
 
 // Check says what's wrong with the table: its routes in the mappings'
-// order, then its params in the docs' order.
+// order, its params in the docs' order, then its keys.
 func Check(t *Table, in Inputs) []string {
-	x := scan(in.Cases, in.Routes)
+	x := scan(in.Cases, in.Routes, in.Recorded)
 	refs := docref.New(in.Root)
 	probs := checkRoutes(t, in, x, refs)
-	return append(probs, checkParams(t, in, x, refs)...)
+	probs = append(probs, checkParams(t, in, x, refs)...)
+	return append(probs, checkKeys(t, in, x, refs)...)
 }
 
 func checkRoutes(t *Table, in Inputs, x *sent, refs *docref.Checker) []string {
@@ -659,11 +666,13 @@ func (p Param) pattern() string {
 	return p.Name
 }
 
-// sent is what the cases send, found from their steps.
+// sent is what the cases send, and the keys they check, found from their
+// steps and recordings.
 type sent struct {
 	idx    caseIndex
 	routes []reach                        // the paths and methods each case sends
 	params map[string]map[string][]string // call -> case ID -> the param names it sends
+	keys   map[string]map[string]bool     // key -> the IDs of the cases that check it
 }
 
 type reach struct {
@@ -672,13 +681,17 @@ type reach struct {
 	caseID string
 }
 
-func scan(cases []*spec.Case, routes map[string]string) *sent {
-	x := &sent{idx: indexCases(cases), params: map[string]map[string][]string{}}
+func scan(cases []*spec.Case, routes map[string]string, recorded map[string][]string) *sent {
+	x := &sent{idx: indexCases(cases), params: map[string]map[string][]string{}, keys: map[string]map[string]bool{}}
 	// The loader has already put each variant's vars in, and left out what a
 	// null var held.
 	for _, c := range cases {
+		for _, k := range recorded[c.ID] {
+			x.addKey(c.ID, k)
+		}
 		steps := append(append([]spec.Step{}, c.Steps...), c.Teardown...)
 		for _, s := range steps {
+			x.addKeys(c, s)
 			switch {
 			case s.Kind == spec.KindPresence && s.Presence != nil:
 				for _, kv := range s.Presence.Args {
@@ -1012,13 +1025,18 @@ type Summary struct {
 	RouteOutcomes         map[string]int
 	Params, ParamsCovered int
 	ParamOutcomes         map[string]int
+	Keys, KeysCovered     int
+	KeyOutcomes           map[string]int
 	RouteGaps             []Route
 	ParamGaps             []Param
+	KeyGaps               []Key
+	KeysUnreachable       []Key
 }
 
 // Summarize counts a table's rows.
 func Summarize(t *Table) Summary {
-	s := Summary{Routes: len(t.Routes), Params: len(t.Params), RouteOutcomes: map[string]int{}, ParamOutcomes: map[string]int{}}
+	s := Summary{Routes: len(t.Routes), Params: len(t.Params), Keys: len(t.Keys),
+		RouteOutcomes: map[string]int{}, ParamOutcomes: map[string]int{}, KeyOutcomes: map[string]int{}}
 	for _, r := range t.Routes {
 		if r.Outcome == "" {
 			s.RoutesReached++
@@ -1041,6 +1059,21 @@ func Summarize(t *Table) Summary {
 			s.ParamGaps = append(s.ParamGaps, p)
 		}
 	}
+	for _, k := range t.Keys {
+		if len(k.Cases) > 0 {
+			s.KeysCovered++
+			continue
+		}
+		if k.Outcome != "" {
+			s.KeyOutcomes[k.Outcome]++
+		}
+		switch k.Outcome {
+		case OutcomeGap:
+			s.KeyGaps = append(s.KeyGaps, k)
+		case OutcomeUnreachable:
+			s.KeysUnreachable = append(s.KeysUnreachable, k)
+		}
+	}
 	return s
 }
 
@@ -1059,29 +1092,39 @@ func outcomes(m map[string]int) string {
 
 // String is the summary's line.
 func (s Summary) String() string {
-	return fmt.Sprintf("endpoints: %d routes: %d reached by cases%s; %d params: %d with cases%s",
-		s.Routes, s.RoutesReached, outcomes(s.RouteOutcomes), s.Params, s.ParamsCovered, outcomes(s.ParamOutcomes))
+	return fmt.Sprintf("endpoints: %d routes: %d reached by cases%s; %d params: %d with cases%s; %d keys: %d with cases%s",
+		s.Routes, s.RoutesReached, outcomes(s.RouteOutcomes), s.Params, s.ParamsCovered, outcomes(s.ParamOutcomes),
+		s.Keys, s.KeysCovered, outcomes(s.KeyOutcomes))
 }
 
-// WriteMarkdown writes the summary and the gap rows, and the problems if
-// there are any.
+// WriteMarkdown writes the summary, the gap rows and the unreachable keys,
+// and the problems if there are any.
 func WriteMarkdown(w io.Writer, s Summary, probs []string) error {
 	var b strings.Builder
 	b.WriteString("### bbb-web endpoints\n\n")
 	b.WriteString(s.String() + "\n")
 	if len(probs) > 0 {
-		b.WriteString("\n**The table doesn't fit UrlMappings.groovy, the API docs or the suite:**\n\n")
+		b.WriteString("\n**The table doesn't fit its sources or the suite:**\n\n")
 		for _, p := range probs {
 			b.WriteString("- " + p + "\n")
 		}
 	}
-	if len(s.RouteGaps) > 0 || len(s.ParamGaps) > 0 {
+	if len(s.RouteGaps) > 0 || len(s.ParamGaps) > 0 || len(s.KeyGaps) > 0 {
 		b.WriteString("\nWhat no case checks yet:\n\n")
 		for _, r := range s.RouteGaps {
 			fmt.Fprintf(&b, "- `%s` (%s)\n", r.Path, strings.TrimSpace(r.Ref))
 		}
 		for _, p := range s.ParamGaps {
 			fmt.Fprintf(&b, "- `%s` `%s`: %s (%s)\n", p.Call, p.Name, strings.TrimSpace(p.Effect), strings.TrimSpace(p.Ref))
+		}
+		for _, k := range s.KeyGaps {
+			fmt.Fprintf(&b, "- key `%s`: %s (%s)\n", k.Key, strings.TrimSpace(k.About), strings.TrimSpace(k.Ref))
+		}
+	}
+	if len(s.KeysUnreachable) > 0 {
+		b.WriteString("\nKeys the code writes that no response carries:\n\n")
+		for _, k := range s.KeysUnreachable {
+			fmt.Fprintf(&b, "- `%s`: %s\n", k.Key, strings.TrimSpace(k.Note))
 		}
 	}
 	_, err := io.WriteString(w, b.String())
