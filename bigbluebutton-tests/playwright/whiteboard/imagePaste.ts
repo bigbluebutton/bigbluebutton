@@ -450,7 +450,17 @@ async function submitShapesAndReadBack(testPage: Page, shapes: ImageShape[]) {
 }
 
 async function currentPageId(testPage: Page) {
-  const [page] = await readRows<{ pageId: string }>(testPage, CURRENT_PAGE, 'pres_page');
+  let page: { pageId: string } | undefined;
+  await expect
+    .poll(
+      async () => {
+        [page] = await readRows<{ pageId: string }>(testPage, CURRENT_PAGE, 'pres_page');
+        return page;
+      },
+      { timeout: ELEMENT_WAIT_LONGER_TIME },
+    )
+    .toBeTruthy();
+  if (!page) throw new Error('current presentation page is unavailable');
   return page.pageId;
 }
 
