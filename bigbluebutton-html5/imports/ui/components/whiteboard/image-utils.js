@@ -93,6 +93,7 @@ const createImageShape = async (editor, file, upload, point) => {
     },
   };
   await ensureImageAsset(editor, { ...shape, typeName: 'shape' });
+  editor.mark('paste');
   editor.createShapes([shape]).select(shapeId);
 };
 

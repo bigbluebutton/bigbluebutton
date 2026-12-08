@@ -1,4 +1,11 @@
-import { expect, type TestInfo } from '@playwright/test';
+/* eslint-disable max-classes-per-file -- request auditing must attach before the tested pages initialize */
+import {
+  type Browser,
+  type BrowserContext,
+  expect,
+  type Page as PlaywrightPage,
+  type TestInfo,
+} from '@playwright/test';
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
@@ -10,12 +17,36 @@ import {
   UPLOAD_PDF_WAIT_TIME,
 } from '../core/constants';
 import { elements as e } from '../core/elements';
+import { signedFileUrl } from '../core/fileUpload';
+import { getOwnUserId, readRows, requestFileUploadToken, sendMutation, waitForServerToCatchUp } from '../core/graphql';
 import { Page } from '../core/page';
 import { MultiUsers } from '../user/multiusers';
 
 const IMAGE = 'uploadTest.png';
 const IMAGE_EXPORT_WAIT_TIME = 4 * UPLOAD_PDF_WAIT_TIME;
 const fixture = (name = IMAGE) => fs.readFileSync(path.join(__dirname, `../core/media/${name}`));
+const CURRENT_PAGE = 'subscription { pres_page(where: {isCurrentPage: {_eq: true}}) { pageId } }';
+const CURRENT_ANNOTATIONS =
+  'subscription CurrentAnnotations($pageId: String!) { pres_annotation_curr(where: {pageId: {_eq: $pageId}}) { annotationId annotationInfo } }';
+const SUBMIT_ANNOTATIONS =
+  'mutation SubmitAnnotations($pageId: String!, $annotations: json!) { presAnnotationSubmit(pageId: $pageId, annotations: $annotations) }';
+const SET_LOCK_SETTINGS =
+  'mutation SetLockSettings($disableCam: Boolean!, $disableMic: Boolean!, $disablePrivChat: Boolean!, $disablePubChat: Boolean!, $disableNotes: Boolean!, $hideUserList: Boolean!, $hideViewersCursor: Boolean!, $lockOnJoin: Boolean!, $lockOnJoinConfigurable: Boolean!, $hideViewersAnnotation: Boolean!, $presenterPolicy: String!) { meetingLockSettingsSetProps(disableCam: $disableCam, disableMic: $disableMic, disablePrivChat: $disablePrivChat, disablePubChat: $disablePubChat, disableNotes: $disableNotes, hideUserList: $hideUserList, lockOnJoin: $lockOnJoin, lockOnJoinConfigurable: $lockOnJoinConfigurable, hideViewersCursor: $hideViewersCursor, hideViewersAnnotation: $hideViewersAnnotation, presenterPolicy: $presenterPolicy) }';
+const SET_USER_LOCKED =
+  'mutation SetUserLocked($userId: String!, $locked: Boolean!) { userSetLocked(userId: $userId, locked: $locked) }';
+const HIDE_VIEWER_ANNOTATIONS = {
+  disableCam: false,
+  disableMic: false,
+  disablePrivChat: false,
+  disablePubChat: false,
+  disableNotes: false,
+  hideUserList: false,
+  hideViewersCursor: false,
+  lockOnJoin: false,
+  lockOnJoinConfigurable: false,
+  hideViewersAnnotation: true,
+  presenterPolicy: 'requireApproval',
+};
 
 type ImageShape = {
   id: string;
@@ -32,17 +63,113 @@ type ImageShape = {
   meta: { bbbImageSrc: string };
 };
 
+type AnnotationRow = { annotationId: string; annotationInfo: ImageShape | string };
+
+// The audit has per-test state and must attach before the pages open their GraphQL sockets.
+class ImageRequestAudit {
+  private pages = new Set<PlaywrightPage>();
+
+  private failures401: string[] = [];
+
+  private externalRequests: string[] = [];
+
+  private sessionTokenRequests: string[] = [];
+
+  private tokenRequests = new Map<PlaywrightPage, number>();
+
+  private submittedFrames: string[] = [];
+
+  private uploadsInFlight = 0;
+
+  uploadRequests = 0;
+
+  maxUploadsInFlight = 0;
+
+  constructor(context: BrowserContext) {
+    context.pages().forEach((page) => this.attach(page));
+    context.on('page', (page) => this.attach(page));
+  }
+
+  private attach(page: PlaywrightPage) {
+    if (this.pages.has(page)) return;
+    this.pages.add(page);
+    this.tokenRequests.set(page, 0);
+    page.on('websocket', (socket) => {
+      socket.on('framesent', ({ payload }) => {
+        if (typeof payload !== 'string') return;
+        if (payload.includes('fileUploadRequestToken')) {
+          this.tokenRequests.set(page, (this.tokenRequests.get(page) ?? 0) + 1);
+        }
+        if (payload.includes('presAnnotationSubmit')) this.submittedFrames.push(payload);
+      });
+    });
+    page.on('response', (response) => {
+      if (response.status() === 401) this.failures401.push(response.url());
+    });
+    page.on('request', async (request) => {
+      const url = new URL(request.url());
+      const current = page.url().startsWith('http') ? new URL(page.url()) : null;
+      if (current && url.host !== current.host) this.externalRequests.push(request.url());
+      if (url.pathname.includes('/fileUpload/')) {
+        const token = await page.evaluate(() => sessionStorage.getItem('sessionToken')).catch(() => null);
+        if (token && `${url.pathname}${url.search}`.includes(token)) this.sessionTokenRequests.push(request.url());
+      }
+      if (url.pathname.endsWith('/fileUpload/upload')) {
+        this.uploadRequests += 1;
+        this.uploadsInFlight += 1;
+        this.maxUploadsInFlight = Math.max(this.maxUploadsInFlight, this.uploadsInFlight);
+      }
+    });
+    const finishUpload = (request: { url(): string }) => {
+      if (new URL(request.url()).pathname.endsWith('/fileUpload/upload')) this.uploadsInFlight -= 1;
+    };
+    page.on('requestfinished', finishUpload);
+    page.on('requestfailed', finishUpload);
+  }
+
+  tokenRequestCount(page: Page) {
+    return this.tokenRequests.get(page.page) ?? 0;
+  }
+
+  presAnnotationSubmitFrames() {
+    return this.submittedFrames;
+  }
+
+  assertSafe() {
+    expect(this.failures401, 'image cases must receive no 401 response').toEqual([]);
+    expect(this.externalRequests, 'image cases must make no request to an external host').toEqual([]);
+    expect(this.sessionTokenRequests, 'file requests must not carry sessionToken in path or query').toEqual([]);
+  }
+}
+
 async function installClipboardImage(testPage: Page, bytes: Buffer, mime = 'image/png') {
   await testPage.page.evaluate(
     ({ data, type }) => {
       const blob = new Blob([Uint8Array.from(atob(data), (char) => char.charCodeAt(0))], { type });
       Object.defineProperty(navigator.clipboard, 'read', {
         configurable: true,
-        value: async () => [{ types: [type], getType: async () => blob }],
+        value: async () => {
+          const target = window as typeof window & { clipboardImageReadCount?: number };
+          target.clipboardImageReadCount = (target.clipboardImageReadCount ?? 0) + 1;
+          return [{ types: [type], getType: async () => blob }];
+        },
       });
     },
     { data: bytes.toString('base64'), type: mime },
   );
+}
+
+async function clipboardImageReadCount(testPage: Page) {
+  return testPage.page.evaluate(
+    () => (window as typeof window & { clipboardImageReadCount?: number }).clipboardImageReadCount ?? 0,
+  );
+}
+
+async function restoreClipboardRead(testPage: Page) {
+  await testPage.page.evaluate(() => {
+    const clipboard = navigator.clipboard as unknown as { read?: Clipboard['read'] };
+    delete clipboard.read;
+  });
 }
 
 async function pasteImage(testPage: Page, bytes = fixture()) {
@@ -76,6 +203,26 @@ async function dropFiles(testPage: Page, files: Array<{ name: string; type: stri
       selector: e.whiteboard,
       serializedFiles: files.map(({ name, type, bytes }) => ({ name, type, data: bytes.toString('base64') })),
     },
+  );
+}
+
+async function uploadWithToken(
+  testPage: Page,
+  token: string,
+  userId: string,
+  file: Buffer,
+  name: string,
+  type: string,
+) {
+  const url = await signedFileUrl(testPage, '/bigbluebutton/fileUpload/upload', token, userId);
+  return testPage.page.evaluate(
+    async ({ target, data, fileName, mime }) => {
+      const form = new FormData();
+      const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
+      form.append('file', new File([bytes], fileName, { type: mime }));
+      return fetch(target, { method: 'POST', body: form, credentials: 'include' }).then((response) => response.status);
+    },
+    { target: url, data: file.toString('base64'), fileName: name, mime: type },
   );
 }
 
@@ -113,6 +260,23 @@ async function expectLoadedImages(testPage: Page, count: number) {
       },
     )
     .toBeGreaterThanOrEqual(count);
+}
+
+async function shapeCount(testPage: Page, type: string) {
+  return testPage.page.evaluate((shapeType) => {
+    const { editor } = window as unknown as { editor?: { getCurrentPageShapes(): { type: string }[] } };
+    return editor?.getCurrentPageShapes().filter((shape) => shape.type === shapeType).length ?? 0;
+  }, type);
+}
+
+async function drawStroke(testPage: Page) {
+  await testPage.waitAndClick(e.pencil);
+  const box = await testPage.page.locator(e.whiteboard).boundingBox();
+  if (!box) throw new Error('whiteboard boundingBox is null');
+  await testPage.page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.3);
+  await testPage.page.mouse.down();
+  await testPage.page.mouse.move(box.x + box.width * 0.45, box.y + box.height * 0.4, { steps: 10 });
+  await testPage.page.mouse.up();
 }
 
 async function currentImageShape(testPage: Page): Promise<ImageShape> {
@@ -283,6 +447,36 @@ async function submitShapesAndReadBack(testPage: Page, shapes: ImageShape[]) {
   );
 }
 
+async function currentPageId(testPage: Page) {
+  const [page] = await readRows<{ pageId: string }>(testPage, CURRENT_PAGE, 'pres_page');
+  return page.pageId;
+}
+
+async function annotationRows(testPage: Page, requestedPageId?: string) {
+  const pageId = requestedPageId ?? (await currentPageId(testPage));
+  return readRows<AnnotationRow>(testPage, CURRENT_ANNOTATIONS, 'pres_annotation_curr', { pageId });
+}
+
+async function submitShapesWithGraphql(testPage: Page, observer: Page, shapes: ImageShape[]) {
+  const pageId = await currentPageId(testPage);
+  const userId = await getOwnUserId(testPage);
+  const annotations = shapes.map((shape) => ({
+    id: shape.id,
+    annotationInfo: { ...shape, parentId: `page:${pageId}` },
+    wbId: pageId,
+    userId,
+  }));
+  await sendMutation(testPage, SUBMIT_ANNOTATIONS, 'presAnnotationSubmit', { pageId, annotations });
+  await waitForServerToCatchUp(observer);
+  const rows = await annotationRows(testPage, pageId);
+  return Object.fromEntries(
+    rows.map((row) => [
+      row.annotationId,
+      typeof row.annotationInfo === 'string' ? JSON.parse(row.annotationInfo) : row.annotationInfo,
+    ]),
+  ) as Record<string, ImageShape>;
+}
+
 async function exportSlideSnapshot(testPage: Page): Promise<Buffer> {
   await testPage.waitAndClick(e.whiteboardOptionsButton);
   const { download } = await testPage.handleDownload(testPage.page.locator(e.presentationSnapshot));
@@ -356,6 +550,17 @@ async function differentPixelCount(testPage: Page, before: Buffer, after: Buffer
 }
 
 export class WhiteboardImagePaste extends MultiUsers {
+  private requestAudit: ImageRequestAudit;
+
+  constructor(browser: Browser, context: BrowserContext) {
+    super(browser, context);
+    this.requestAudit = new ImageRequestAudit(context);
+  }
+
+  private assertRequestSafety() {
+    this.requestAudit.assertSafe();
+  }
+
   async pasteDropAndSync() {
     await this.modPage.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
     await this.userPage.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
@@ -375,24 +580,76 @@ export class WhiteboardImagePaste extends MultiUsers {
       })),
     );
     await expectLoadedImages(this.userPage, baseline + 5);
+    expect(
+      this.requestAudit.maxUploadsInFlight,
+      'three dropped files must use at most two concurrent uploads',
+    ).toBeLessThanOrEqual(2);
+    await this.initUserPage2(this.context, { testInfo: this.modPage.testInfo });
+    await this.userPage2.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
+    await expectLoadedImages(this.userPage2, baseline + 5);
     await this.userPage.page.reload();
     await expectLoadedImages(this.userPage, baseline + 5);
+    this.assertRequestSafety();
   }
 
   async viewerAccess() {
     const baseline = await this.userPage.page.locator(e.wbImageShape).count();
+    const tokenRequests = this.requestAudit.tokenRequestCount(this.userPage);
+    const toasts = await this.userPage.page.locator('.Toastify__toast').count();
     await pasteImage(this.userPage);
     await this.userPage.page.waitForTimeout(ELEMENT_WAIT_TIME);
     await expect(this.userPage.page.locator(e.wbImageShape)).toHaveCount(baseline);
+    expect(await clipboardImageReadCount(this.userPage), 'a viewer without access must not read the clipboard').toBe(0);
+    expect(this.requestAudit.tokenRequestCount(this.userPage), 'a viewer without access must not request a token').toBe(
+      tokenRequests,
+    );
+    await expect(this.userPage.page.locator('.Toastify__toast')).toHaveCount(toasts);
+    expect((await requestFileUploadToken(this.userPage, 'whiteboard')).errorCode).toBe('not_allowed');
     await this.modPage.waitAndClick(e.multiUsersWhiteboardOn);
     await pasteImage(this.userPage);
     await expectLoadedImages(this.modPage, baseline + 1);
+    await expectLoadedImages(this.userPage, baseline + 1);
+
+    await this.initUserPage2(this.context);
+    await this.userPage2.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
+    await sendMutation(this.modPage, SET_LOCK_SETTINGS, 'meetingLockSettingsSetProps', HIDE_VIEWER_ANNOTATIONS);
+    const lockedUserId = await getOwnUserId(this.userPage2);
+    await sendMutation(this.modPage, SET_USER_LOCKED, 'userSetLocked', { userId: lockedUserId, locked: true });
+    await waitForServerToCatchUp(this.userPage);
+    const hiddenShapeId = `shape:hidden-image-${Date.now()}`;
+    const visible = await currentImageShape(this.userPage);
+    const hiddenShape = {
+      ...visible,
+      id: hiddenShapeId,
+      index: `${visible.index}z`,
+      props: { ...visible.props, assetId: `asset:hidden-image-${Date.now()}` },
+    };
+    const stored = await submitShapesWithGraphql(this.userPage, this.modPage, [hiddenShape]);
+    expect(stored).toHaveProperty(hiddenShapeId);
+    const viewerRows = await annotationRows(this.userPage2);
+    expect(viewerRows.find((row) => row.annotationId === hiddenShapeId)).toBeUndefined();
+    expect(JSON.stringify(viewerRows)).not.toContain(hiddenShape.meta.bbbImageSrc);
+    this.assertRequestSafety();
   }
 
   async transformationsKeepSource() {
+    const imageBaseline = await this.modPage.page.locator(e.wbImageShape).count();
+    await drawStroke(this.modPage);
+    await expect.poll(() => shapeCount(this.userPage, 'draw')).toBe(1);
     await pasteImage(this.modPage);
-    await expectLoadedImages(this.modPage, 2);
-    await expectLoadedImages(this.userPage, 2);
+    await expectLoadedImages(this.userPage, imageBaseline + 1);
+    await this.modPage.page.keyboard.press('ControlOrMeta+z');
+    await expect(this.modPage.page.locator(e.wbImageShape)).toHaveCount(imageBaseline);
+    await expect.poll(() => shapeCount(this.userPage, 'draw')).toBe(1);
+    await dropFiles(this.modPage, [{ name: IMAGE, type: 'image/png', bytes: fixture() }]);
+    await expectLoadedImages(this.userPage, imageBaseline + 1);
+    await this.modPage.page.keyboard.press('ControlOrMeta+z');
+    await expect(this.modPage.page.locator(e.wbImageShape)).toHaveCount(imageBaseline);
+    await expect.poll(() => shapeCount(this.userPage, 'draw')).toBe(1);
+
+    await pasteImage(this.modPage);
+    await expectLoadedImages(this.modPage, imageBaseline + 1);
+    await expectLoadedImages(this.userPage, imageBaseline + 1);
     const original = await currentImageShape(this.modPage);
     const updated = await this.modPage.page.evaluate((shapeId) => {
       const { editor } = window as unknown as {
@@ -429,15 +686,21 @@ export class WhiteboardImagePaste extends MultiUsers {
     await shape.dblclick();
     await expect(shape).toBeVisible();
     expect((await currentImageShape(this.modPage)).props.crop).toBeNull();
+    await waitForServerToCatchUp(this.userPage);
+    const storedBeforeFlip = (await annotationRows(this.modPage)).find((row) => row.annotationId === original.id);
+    expect(storedBeforeFlip).toBeTruthy();
     await this.modPage.page.keyboard.press('Shift+H');
     await this.modPage.page.keyboard.press('Shift+V');
-    await expect
-      .poll(async () => (await currentImageShape(this.userPage)).meta.bbbImageSrc)
-      .toBe(original.meta.bbbImageSrc);
+    await waitForServerToCatchUp(this.userPage);
+    const storedAfterFlip = (await annotationRows(this.modPage)).find((row) => row.annotationId === original.id);
+    expect(storedAfterFlip?.annotationInfo).toEqual(storedBeforeFlip?.annotationInfo);
+    this.assertRequestSafety();
   }
 
   async rejectsInvalidFiles() {
     const baseline = await this.modPage.page.locator(e.wbImageShape).count();
+    const tokenBaseline = this.requestAudit.tokenRequestCount(this.modPage);
+    const uploadBaseline = this.requestAudit.uploadRequests;
     await dropFiles(this.modPage, [
       { name: 'document.pdf', type: 'application/pdf', bytes: fixture('sample.pdf') },
       { name: 'note.txt', type: 'text/plain', bytes: Buffer.from('not an image') },
@@ -445,15 +708,65 @@ export class WhiteboardImagePaste extends MultiUsers {
     ]);
     await expect(this.modPage.page.locator('.Toastify__toast')).toHaveCount(3);
     await expect(this.modPage.page.locator(e.wbImageShape)).toHaveCount(baseline);
+    expect(
+      this.requestAudit.tokenRequestCount(this.modPage),
+      'PDF, text and corrupt images must not request tokens',
+    ).toBe(tokenBaseline);
+    expect(this.requestAudit.uploadRequests, 'a corrupt image must not start an upload').toBe(uploadBaseline);
+
+    const maxSize = await this.modPage.page.evaluate(
+      () =>
+        (window as typeof window & { meetingClientSettings: { public: { fileUpload: { maxFileSizeKb: number } } } })
+          .meetingClientSettings.public.fileUpload.maxFileSizeKb * 1024,
+    );
+    const padding = Buffer.alloc(Math.max(0, maxSize + 1 - fixture().length));
+    await dropFiles(this.modPage, [
+      { name: 'too-large.png', type: 'image/png', bytes: Buffer.concat([fixture(), padding]) },
+    ]);
+    await expect(this.modPage.page.locator('.Toastify__toast')).toHaveCount(4);
+    await expect(this.modPage.page.locator(e.wbImageShape)).toHaveCount(baseline);
+
+    const token = await requestFileUploadToken(this.modPage, 'whiteboard');
+    expect(token.errorCode).toBe('');
+    expect(
+      await uploadWithToken(
+        this.modPage,
+        token.token,
+        token.userId,
+        fixture('sample.pdf'),
+        'document.pdf',
+        'application/pdf',
+      ),
+    ).toBe(415);
+    this.assertRequestSafety();
   }
 
   async snapshotContainsImage() {
+    const baseline = await exportSlideSnapshot(this.modPage);
     await pasteImage(this.modPage);
     await expectLoadedImages(this.modPage, 2);
+    await expectLoadedImages(this.userPage, 2);
     await this.modPage.closeAllToastNotifications();
-    await this.modPage.waitAndClick(e.whiteboardOptionsButton);
-    const { download } = await this.modPage.handleDownload(this.modPage.page.locator(e.presentationSnapshot));
-    expect((await fs.promises.stat((await download.path())!)).size).toBeGreaterThan(1000);
+    const snapshot = await exportSlideSnapshot(this.modPage);
+    expect(
+      await differentPixelCount(this.modPage, baseline, snapshot),
+      'snapshot must contain the image pixels',
+    ).toBeGreaterThan(500);
+    expect(snapshot.toString('utf8')).not.toContain(
+      await this.modPage.page.evaluate(() => sessionStorage.getItem('sessionToken')),
+    );
+
+    await this.modPage.page.route('**/fileUpload/**', (route) => route.abort());
+    const withoutImage = await exportSlideSnapshot(this.modPage);
+    await this.modPage.page.unroute('**/fileUpload/**');
+    expect(
+      await differentPixelCount(this.modPage, baseline, withoutImage),
+      'a failed image read must leave the image rectangle blank instead of copying the slide into it',
+    ).toBeLessThan(100);
+    expect(withoutImage.toString('utf8')).not.toContain(
+      await this.modPage.page.evaluate(() => sessionStorage.getItem('sessionToken')),
+    );
+    this.assertRequestSafety();
   }
 
   async annotatedPdfContainsImage(testInfo: TestInfo) {
@@ -479,6 +792,7 @@ export class WhiteboardImagePaste extends MultiUsers {
       await differentPixelCount(this.modPage, before, after),
       'the annotated PDF should add the pasted image to the slide',
     ).toBeGreaterThan(500);
+    this.assertRequestSafety();
   }
 
   async breakoutCaptureKeepsImages(testInfo: TestInfo) {
@@ -568,14 +882,60 @@ export class WhiteboardImagePaste extends MultiUsers {
       await differentPixelCount(this.modPage, roomBaseline, captured),
       'the breakout capture should add the breakout image to its slide',
     ).toBeGreaterThan(500);
+    this.assertRequestSafety();
   }
 
   async copyCutPasteAndFallback() {
     await pasteImage(this.modPage);
     await expectLoadedImages(this.modPage, 2);
+    await expectLoadedImages(this.userPage, 2);
+    await restoreClipboardRead(this.modPage);
+    await this.modPage.grantClipboardPermissions();
+    const sessionToken = await this.modPage.page.evaluate(() => sessionStorage.getItem('sessionToken'));
+
+    const clipboard = async () =>
+      this.modPage.page.evaluate(async () => {
+        const items = await navigator.clipboard.read();
+        return Promise.all(
+          items.flatMap((item) =>
+            item.types.map(async (type) => ({
+              type,
+              content: await (await item.getType(type)).text(),
+            })),
+          ),
+        );
+      });
+    const assertClipboardSafe = async () => {
+      const value = JSON.stringify(await clipboard());
+      expect(value).not.toContain(sessionStorage.getItem('sessionToken'));
+      return value;
+    };
+
     await this.modPage.page.keyboard.press('ControlOrMeta+c');
+    await assertClipboardSafe();
+    await this.modPage.page.keyboard.press('ControlOrMeta+x');
+    await expect(this.modPage.page.locator(e.wbImageShape)).toHaveCount(1);
     await this.modPage.page.keyboard.press('ControlOrMeta+v');
-    await expectLoadedImages(this.modPage, 3);
+    await expectLoadedImages(this.modPage, 2);
+    await expectLoadedImages(this.userPage, 2);
+
+    await this.modPage.page.locator(e.wbImageShape).last().click({ button: 'right' });
+    await this.modPage.page.locator('[data-testid="menu-item.copy"]').click();
+    await assertClipboardSafe();
+    await this.modPage.page.locator(e.wbImageShape).last().click({ button: 'right' });
+    await this.modPage.page.locator('[data-testid="menu-item.cut"]').click();
+    await expect(this.modPage.page.locator(e.wbImageShape)).toHaveCount(1);
+    await this.modPage.page.keyboard.press('ControlOrMeta+v');
+    await expectLoadedImages(this.modPage, 2);
+    await expectLoadedImages(this.userPage, 2);
+
+    await this.modPage.page.keyboard.press('ControlOrMeta+Shift+c');
+    const copiedSvg = await assertClipboardSafe();
+    expect(copiedSvg).toContain('<svg');
+    expect(copiedSvg).toMatch(/<image[^>]+href=["']data:image\//);
+    expect(copiedSvg).not.toContain('/fileUpload/');
+
+    await this.modPage.page.keyboard.press('ControlOrMeta+c');
     await this.modPage.page.evaluate(() => {
       Object.defineProperty(navigator.clipboard, 'read', {
         configurable: true,
@@ -585,19 +945,89 @@ export class WhiteboardImagePaste extends MultiUsers {
       });
     });
     await this.modPage.page.keyboard.press('ControlOrMeta+v');
-    await expectLoadedImages(this.modPage, 4);
+    await expectLoadedImages(this.modPage, 3);
+    await expectLoadedImages(this.userPage, 3);
+
+    const submitted = this.requestAudit.presAnnotationSubmitFrames();
+    expect(submitted.length, 'copy, cut and paste-back must submit shapes').toBeGreaterThan(0);
+    submitted.forEach((frame) => {
+      expect(frame).not.toMatch(/["\\]id["\\]\s*:\s*["\\]asset:/);
+      expect(frame).not.toMatch(/["\\](src|bbbImageSrc)["\\]\s*:\s*["\\]data:/);
+      expect(frame).not.toContain(sessionToken);
+    });
+
+    await this.modPage.fill(e.chatBox, 'whiteboard image clipboard regression');
+    await this.modPage.waitAndClick(e.sendButton);
+    await this.modPage.waitAndClick(e.chatOptions);
+    await this.modPage.waitAndClick(e.chatCopy);
+    await expect.poll(() => this.modPage.getCopiedText()).toContain('whiteboard image clipboard regression');
+    this.assertRequestSafety();
   }
 
   async disabled() {
-    const baseline = await this.modPage.page.locator(e.wbImageShape).count();
-    await pasteImage(this.modPage);
-    await this.modPage.page.waitForTimeout(ELEMENT_WAIT_TIME);
-    await expect(this.modPage.page.locator(e.wbImageShape)).toHaveCount(baseline);
+    const assertDisabled = async (label: string) => {
+      const baseline = await this.modPage.page.locator(e.wbImageShape).count();
+      const tokenBaseline = this.requestAudit.tokenRequestCount(this.modPage);
+      const toastBaseline = await this.modPage.page.locator('.Toastify__toast').count();
+      await pasteImage(this.modPage);
+      await this.modPage.page.waitForTimeout(ELEMENT_WAIT_TIME);
+      await expect(this.modPage.page.locator(e.wbImageShape), `${label}: paste must create no image`).toHaveCount(
+        baseline,
+      );
+      await dropFiles(this.modPage, [{ name: IMAGE, type: 'image/png', bytes: fixture() }]);
+      await expect(
+        this.modPage.page.locator('.Toastify__toast'),
+        `${label}: base drop rejection notice must remain`,
+      ).toHaveCount(toastBaseline + 1);
+      await expect(this.modPage.page.locator(e.wbImageShape)).toHaveCount(baseline);
+      expect(this.requestAudit.tokenRequestCount(this.modPage), `${label}: the UI must not request a token`).toBe(
+        tokenBaseline,
+      );
+      const token = await requestFileUploadToken(this.modPage, 'whiteboard');
+      expect(token.errorCode, `${label}: a forged token request must be refused`).toBe('surface_disabled');
+
+      const id = `shape:disabled-${Date.now()}`;
+      const forged: ImageShape = {
+        id,
+        typeName: 'shape',
+        type: 'image',
+        x: 10,
+        y: 10,
+        rotation: 0,
+        index: 'z1',
+        parentId: 'page:replaced-by-helper',
+        isLocked: false,
+        opacity: 1,
+        props: { assetId: `asset:disabled-${Date.now()}`, w: 100, h: 100, url: '', crop: null },
+        meta: {
+          bbbImageSrc: `/bigbluebutton/fileUpload/${this.modPage.meetingId}/0f8fad5b-d9cb-469f-a165-70867728950e.png`,
+        },
+      };
+      expect(await submitShapesWithGraphql(this.modPage, this.userPage, [forged])).not.toHaveProperty(id);
+      expect((await annotationRows(this.userPage)).some((row) => row.annotationId === id)).toBe(false);
+    };
+
+    await assertDisabled('defaults');
+    await this.modPage.page.close();
+    await this.userPage.page.close();
+
+    const rawPage = await this.context.newPage();
+    this.modPage = new Page(this.browser, rawPage, this.modPage.testInfo);
+    await this.modPage.init(true, {
+      testInfo: this.modPage.testInfo ?? undefined,
+      createClientSettingsOverride: { public: { whiteboard: { insertImagesEnabled: true } } },
+      createParameter: 'disabledFeatures=whiteboardInsertImages',
+    });
+    await this.initUserPage(this.context, { testInfo: this.modPage.testInfo ?? undefined });
+    await assertDisabled('disabledFeatures=whiteboardInsertImages');
+    this.assertRequestSafety();
   }
 
   async rejectsForgedImagePayloads() {
+    const baseline = await this.modPage.page.locator(e.wbImageShape).count();
     await pasteImage(this.modPage);
-    await expectLoadedImages(this.modPage, 2);
+    await expectLoadedImages(this.modPage, baseline + 1);
+    await expectLoadedImages(this.userPage, baseline + 1);
     const accepted = await currentImageShape(this.modPage);
     const otherMeetingSource = accepted.meta.bbbImageSrc.replace(
       /\/fileUpload\/[^/]+\//,
@@ -619,14 +1049,15 @@ export class WhiteboardImagePaste extends MultiUsers {
       index: `z${index}`,
       props: { ...shape.props, assetId: `asset:forged-${index}` },
     }));
-    const stored = await submitShapesAndReadBack(this.modPage, variants);
+    const stored = await submitShapesWithGraphql(this.modPage, this.userPage, variants);
     variants.forEach((shape) => expect(stored).not.toHaveProperty(shape.id));
 
     const swapped = {
       ...accepted,
       meta: { bbbImageSrc: otherMeetingSource },
     };
-    const afterSwap = await submitShapesAndReadBack(this.modPage, [swapped]);
+    const afterSwap = await submitShapesWithGraphql(this.modPage, this.userPage, [swapped]);
     expect(afterSwap[accepted.id]?.meta.bbbImageSrc).toBe(accepted.meta.bbbImageSrc);
+    this.assertRequestSafety();
   }
 }

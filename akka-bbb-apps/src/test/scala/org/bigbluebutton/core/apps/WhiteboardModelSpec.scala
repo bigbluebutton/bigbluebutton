@@ -344,7 +344,8 @@ class WhiteboardModelSpec extends AnyFlatSpec {
   }
 
   it should "measure the compact JSON in UTF-8 and reject escaped payloads above 256 KiB" in {
-    val escaped = "\\\"" * MaxImageAnnotationSizeBytes
+    val escaped = "\\\"" * (MaxImageAnnotationSizeBytes / 2 - 32)
+    assert(escaped.getBytes(StandardCharsets.UTF_8).length < MaxImageAnnotationSizeBytes)
     assert(!imageAllowed(imageShape(metaExtra = Map("padding" -> escaped))))
   }
 

@@ -815,7 +815,10 @@ const Whiteboard = React.memo((props) => {
 
     clearTimeout(pasteTimeoutRef.current);
     pasteTimeoutRef.current = setTimeout(async () => {
-      if (insertImagesEnabledRef.current) {
+      if (
+        insertImagesEnabledRef.current
+        && (isPresenterRef.current || hasWBAccessRef.current)
+      ) {
         try {
           const imageFiles = await readClipboardImageFiles();
           if (imageFiles.length > 0) {
@@ -1515,14 +1518,13 @@ const Whiteboard = React.memo((props) => {
     const imageShapeUtil = editor.getShapeUtil('image');
     imageShapeUtil.canCrop = () => false;
 
-    editor.registerExternalContentHandler('files', async ({ point, files }) => {
-      if (
-        insertImagesEnabledRef.current
-        && (isPresenterRef.current || hasWBAccessRef.current)
-      ) {
-        await insertImageFiles(editor, files, point);
-      }
-    });
+    if (insertImagesEnabledRef.current) {
+      editor.registerExternalContentHandler('files', async ({ point, files }) => {
+        if (isPresenterRef.current || hasWBAccessRef.current) {
+          await insertImageFiles(editor, files, point);
+        }
+      });
+    }
 
     let initialColorStyle = colorStyle;
     let initialDashStyle = dashStyle;
