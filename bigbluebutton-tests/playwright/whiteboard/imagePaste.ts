@@ -962,7 +962,7 @@ export class WhiteboardImagePaste extends MultiUsers {
 
     await this.modPage.page.locator(e.wbImageShape).last().click({ force: true });
     await this.modPage.page.locator('#whiteboard-element .tl-container').focus();
-    await this.modPage.page.keyboard.press('ControlOrMeta+Shift+c');
+    await this.modPage.page.keyboard.press('Control+Shift+c');
     let copiedSvg = '';
     await expect
       .poll(async () => {
