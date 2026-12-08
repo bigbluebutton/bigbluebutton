@@ -945,7 +945,7 @@ export class WhiteboardImagePaste extends MultiUsers {
     const selectedImage = this.modPage.page
       .locator(e.wbImageShape)
       .last()
-      .locator('xpath=ancestor::div[contains(@class, "tl-shape")]');
+      .locator('xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " tl-shape ")]');
     await selectedImage.click({ button: 'right', force: true });
     await this.modPage.page.locator('[data-testid="menu-item.copy"]').click();
     await assertClipboardSafe();

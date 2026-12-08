@@ -209,9 +209,13 @@ const PresentationMenu = (props) => {
         });
         svgElem.querySelectorAll('image').forEach((imageEl) => {
           const href = imageEl.getAttribute('href') || imageEl.getAttribute('xlink:href');
+          if (!href) {
+            imageEl.remove();
+            return;
+          }
           // Annotations and polls are already valid data:image URIs; only the
           // slide background fails to inline, so replace anything that is not.
-          if (href?.startsWith('data:') && !href.startsWith('data:image')) {
+          if (href.startsWith('data:') && !href.startsWith('data:image')) {
             imageEl.removeAttribute('xlink:href');
             imageEl.setAttribute('href', slideDataUrl);
           }
