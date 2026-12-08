@@ -34,7 +34,7 @@ import {
   AudioOnlyUsersResponse,
 } from '/imports/ui/components/video-provider/queries';
 import videoService from '/imports/ui/components/video-provider/service';
-import planGridPages, { GridPagesInput } from '/imports/ui/components/video-provider/grid-pages';
+import planGridPages, { AvatarRange, avatarFetchRange, GridPagesInput } from '/imports/ui/components/video-provider/grid-pages';
 import { useIsWebcamGridEnabled } from '/imports/ui/services/features';
 import { CAMERA_BROADCAST_STOP } from '/imports/ui/components/video-provider/mutations';
 import {
@@ -408,18 +408,19 @@ export const useIsPaginationEnabled = () => {
 
 const OVERFLOW_TILE_PREVIEW_LIMIT = 3;
 
-// The avatars of one page, when the grid pages through every user.
-export interface GridUsersPage {
-  offset: number;
-  limit: number;
+// Grid rows with the range and the list they were fetched for.
+interface FetchedRows extends AvatarRange {
+  data: GridUsersResponse;
+  moderatorOnly: boolean;
 }
 
 export const useGridUsers = (
   visibleStreamCount: number,
   visibleUserCount: number,
-  page: GridUsersPage | null = null,
+  page: AvatarRange | null = null,
 ) => {
   const gridSize = useGridSize();
+  const blockSize = useGridBlockSize();
   const isGridEnabled = useIsGridEnabled();
   // Only the overflow tile reads it, and a page has none.
   const { data: countData } = useDeduplicatedSubscription<UsersCountSubscriptionResponse>(
@@ -429,8 +430,6 @@ export const useGridUsers = (
   const userCount = countData?.user_aggregate?.aggregate?.count ?? 0;
   const canOnlySeeModeratorCameras = useCanOnlySeeModeratorCameras();
   const gridItems = useRef<GridItem[]>([]);
-  // The page offset gridItems was cut for, so a reload keeps it only for that page.
-  const gridItemsOffset = useRef<number | null>(null);
   const overflowCount = useRef<number>(0);
   const overflowUsers = useRef<GridItem[]>([]);
 
@@ -461,11 +460,11 @@ export const useGridUsers = (
 
   const baseGridUserLimit = Math.max(gridSize - visibleStreamCount, 0);
   const hasOverflow = userCount > gridSize;
-  // A page fetches its own window. The current user re-added below shifts the
-  // moderator-only list by one, so that list is fetched from its start and cut here.
-  const windowStart = page && !canOnlySeeModeratorCameras ? page.offset : 0;
-  let limit = hasOverflow ? baseGridUserLimit + OVERFLOW_TILE_PREVIEW_LIMIT : baseGridUserLimit;
-  if (page) limit = page.offset + page.limit - windowStart;
+  // A page fetches whole blocks around its avatars. The current user, re-added below, shifts
+  // the moderator-only list by one, so that list is fetched from its first row.
+  const fetchRange = page
+    ? avatarFetchRange(page, blockSize, canOnlySeeModeratorCameras)
+    : { offset: 0, limit: baseGridUserLimit + (hasOverflow ? OVERFLOW_TILE_PREVIEW_LIMIT : 0) };
 
   const {
     data: gridData,
@@ -478,8 +477,8 @@ export const useGridUsers = (
       // otherwise keep everyone ([true, false]). The current user is re-added client-side
       // below (the query can't reference it without breaking Hasura multiplexing).
       variables: {
-        limit,
-        offset: windowStart,
+        limit: fetchRange.limit,
+        offset: fetchRange.offset,
         moderatorValues: canOnlySeeModeratorCameras ? [true] : [true, false],
       },
       skip: !isGridEnabled,
@@ -487,49 +486,23 @@ export const useGridUsers = (
     true,
   );
 
-  // Right after a page changes, the subscription still returns the previous window, whose
-  // users belong to another page. Data for the same start is still a valid prefix.
-  const windowKey = `${windowStart}:${canOnlySeeModeratorCameras}`;
-  const previousWindow = useRef<{ key: string, data: GridUsersResponse | null }>({
-    key: windowKey,
-    data: null,
-  });
-  if (previousWindow.current.key !== windowKey) {
-    previousWindow.current = { key: windowKey, data: gridData };
+  // Right after the range changes, the subscription still returns the previous rows, and
+  // returns none while the new ones load: keep the latest with what they were fetched for.
+  const rows = useRef<FetchedRows | null>(null);
+  if (gridData && gridData !== rows.current?.data) {
+    rows.current = { data: gridData, ...fetchRange, moderatorOnly: canOnlySeeModeratorCameras };
   }
-  const isPreviousWindow = !!page && !!gridData && gridData === previousWindow.current.data;
-  // The limit the current rows were fetched with: right after a change, they are still
-  // the previous window's.
-  const rowsLimit = useRef<{ data: GridUsersResponse | null, limit: number }>({ data: null, limit });
-  if (gridData && gridData !== rowsLimit.current.data) rowsLimit.current = { data: gridData, limit };
-  // Rows of a shorter window at the same start (a page that starts at the same avatar,
-  // or the moderator-only list, always fetched from 0) lack some of this page's avatars.
-  const rowsShort = !!page && !!gridData && rowsLimit.current.limit < limit;
 
-  if (!isGridEnabled || isPreviousWindow) {
+  if (!isGridEnabled) {
+    rows.current = null;
     gridItems.current = [];
-    gridItemsOffset.current = null;
     overflowCount.current = 0;
     overflowUsers.current = [];
     return {
       gridUsers: gridItems.current,
       overflowCount: overflowCount.current,
       overflowUsers: overflowUsers.current,
-      pageLoading: isPreviousWindow,
-    };
-  }
-
-  if (gridLoading) {
-    if (page) {
-      gridItems.current = gridItemsOffset.current === page.offset
-        ? gridItems.current.slice(0, page.limit)
-        : [];
-    }
-    return {
-      gridUsers: gridItems.current,
-      overflowCount: overflowCount.current,
-      overflowUsers: overflowUsers.current,
-      pageLoading: !!page,
+      pageLoading: false,
     };
   }
 
@@ -543,14 +516,16 @@ export const useGridUsers = (
     }, 'Grid users subscription failed.');
   }
 
-  if (gridData && meeting?.meetingId) {
+  // The fetched users as grid items. Fewer rows than fetchedLimit end the list, so the current
+  // user, re-added below, may go after them; the non-paged grid passes Infinity to always add them.
+  const toGridItems = (data: GridUsersResponse, meetingId: string, fetchedLimit: number) => {
     const filteredUsers = filterByMeetingId(
-      gridData.user,
-      meeting.meetingId,
+      data.user,
+      meetingId,
       GRID_USERS_SUBSCRIPTION,
       (u) => ({ mismatchedUserId: u.userId, mismatchedName: u.name }),
     );
-    const newGridUsers = filteredUsers.map((user) => ({
+    const newGridUsers: GridItem[] = filteredUsers.map((user) => ({
       ...user,
       type: VIDEO_TYPES.GRID,
     }));
@@ -597,26 +572,49 @@ export const useGridUsers = (
           && u.userId.localeCompare(selfGridUser.userId) > 0)
       ));
       if (insertAt === -1) {
-        // Past the end of a full window, the user belongs to a later one.
-        if (!page || newGridUsers.length < rowsLimit.current.limit) newGridUsers.push(selfGridUser);
+        // Past the end of full rows, the user belongs to later ones.
+        if (newGridUsers.length < fetchedLimit) newGridUsers.push(selfGridUser);
       } else {
         newGridUsers.splice(insertAt, 0, selfGridUser);
       }
     }
 
-    if (page) {
-      // Every user has a page, so there is no overflow tile.
-      const start = page.offset - windowStart;
-      gridItems.current = newGridUsers.slice(start, start + page.limit);
-      gridItemsOffset.current = page.offset;
-      overflowUsers.current = [];
-      overflowCount.current = 0;
-    } else {
+    return newGridUsers;
+  };
+
+  if (page) {
+    // Every user has a page, so there is no overflow tile. The page shows the part of its
+    // avatars that the latest rows cover, and waits for the rest.
+    const fetched = rows.current;
+    let complete = page.limit === 0;
+    gridItems.current = [];
+    if (fetched && meeting?.meetingId
+      && fetched.moderatorOnly === canOnlySeeModeratorCameras && fetched.offset <= page.offset) {
+      const start = page.offset - fetched.offset;
+      gridItems.current = toGridItems(fetched.data, meeting.meetingId, fetched.limit)
+        .slice(start, start + page.limit);
+      complete ||= fetched.offset + fetched.limit >= page.offset + page.limit;
+    }
+    overflowUsers.current = [];
+    overflowCount.current = 0;
+    return {
+      gridUsers: gridItems.current,
+      overflowCount: overflowCount.current,
+      overflowUsers: overflowUsers.current,
+      // A failed subscription brings no more rows: show what is there, without empty cells.
+      pageLoading: !complete && !gridError,
+    };
+  }
+
+  // Without pages: the first avatars, and the overflow tile for everyone else. While new
+  // rows load, the previous ones stay.
+  if (!gridLoading) {
+    if (gridData && meeting?.meetingId) {
+      const newGridUsers = toGridItems(gridData, meeting.meetingId, Infinity);
       // The grid page shows at most baseGridUserLimit avatar users. When there is
       // overflow we over-fetch a few extra users (OVERFLOW_TILE_PREVIEW_LIMIT) purely
       // to preview their avatars inside the overflow tile — those extras must not
       // land in the grid itself, so keep the grid slice and the preview slice apart.
-      gridItemsOffset.current = null;
       gridItems.current = newGridUsers.slice(0, baseGridUserLimit);
       // The tile replaces the last grid avatar, so preview that user too
       overflowUsers.current = newGridUsers.slice(Math.max(gridItems.current.length - 1, 0));
@@ -629,18 +627,18 @@ export const useGridUsers = (
       const hidden = Math.max(userCount - visibleUserCount - gridItems.current.length, 0);
       const replacedAvatar = gridItems.current.length > 0 ? 1 : 0;
       overflowCount.current = hidden > 0 ? hidden + replacedAvatar : 0;
+    } else {
+      gridItems.current = [];
+      overflowUsers.current = [];
+      overflowCount.current = 0;
     }
-  } else {
-    gridItems.current = [];
-    overflowUsers.current = [];
-    overflowCount.current = 0;
   }
 
   return {
     gridUsers: gridItems.current,
     overflowCount: overflowCount.current,
     overflowUsers: overflowUsers.current,
-    pageLoading: rowsShort,
+    pageLoading: false,
   };
 };
 
@@ -694,6 +692,16 @@ export const useTilesPerPage = () => {
   const gridSize = useGridSize();
   const meetingValue = useMeetingTilesPerPage();
   return meetingValue ? Math.min(meetingValue, gridSize) : gridSize;
+};
+
+// Rows in a block of the paged grid's avatar query: the most tiles a page can hold on this kind
+// of device (see useTilesPerPage). Clients that derive the same size share the query.
+export const useGridBlockSize = () => {
+  const meetingValue = useMeetingTilesPerPage();
+  const { desktopGridSizes, mobileGridSizes } = window.meetingClientSettings.public.kurento.pagination;
+  const gridSizes = videoService.isMobile ? mobileGridSizes : desktopGridSizes;
+  const largest = Math.max(gridSizes.moderator, gridSizes.viewer);
+  return meetingValue ? Math.min(meetingValue, largest) : largest;
 };
 
 // The users without a camera that the grid can show this user, the user included.
@@ -951,7 +959,7 @@ export const useVideoStreams = () => {
   const { senderIds, senderIdsInGroups, inAnyGroup } = useVideoSenders();
   let streams: StreamItem[] = [...videoStreams];
   let totalNumberOfOtherStreams: number | undefined;
-  let gridPage: GridUsersPage | null = null;
+  let gridPage: AvatarRange | null = null;
   let gridPageCount: number | undefined;
   let gridPagesInput: Omit<GridPagesInput, 'tilesPerPage' | 'cameraCap'> | null = null;
   // Own and pinned cameras on every page of camera paging.

@@ -22,6 +22,26 @@ export interface GridPage {
   avatarCount: number;
 }
 
+// Consecutive users without a camera, in name order.
+export interface AvatarRange {
+  offset: number;
+  limit: number;
+}
+
+// The rows to fetch for a range: whole blocks of blockSize around it (from row 0 when fromStart),
+// so clients whose ranges fall in the same blocks share one server query.
+export const avatarFetchRange = (
+  range: AvatarRange,
+  blockSize: number,
+  fromStart = false,
+): AvatarRange => {
+  if (range.limit <= 0) return { offset: 0, limit: 0 };
+  const size = Math.max(blockSize, 1);
+  const offset = fromStart ? 0 : Math.floor(range.offset / size) * size;
+  const end = Math.ceil((range.offset + range.limit) / size) * size;
+  return { offset, limit: end - offset };
+};
+
 // Splits the grid into pages that reach every user. A page shows the privileged cameras,
 // then up to the camera cap of the others. Users without a camera fill the rest, up to
 // tilesPerPage. As in camera paging, audio-only tiles take camera slots of the first
