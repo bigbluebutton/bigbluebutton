@@ -58,8 +58,10 @@ async function dispatchFiles(
   testPage: Page,
   eventType: 'paste' | 'drop',
   files: SyntheticFile[],
-  html = '',
+  htmlOrDropPoint: string | { dropPoint: 'below-blocks' | 'left-padding' } = '',
 ): Promise<void> {
+  const html = typeof htmlOrDropPoint === 'string' ? htmlOrDropPoint : '';
+  const dropPoint = typeof htmlOrDropPoint === 'string' ? undefined : htmlOrDropPoint.dropPoint;
   const serialized = files.map(({ name, mimeType, buffer, size }) => ({
     name,
     mimeType,
@@ -68,7 +70,7 @@ async function dispatchFiles(
   }));
   await testPage.page.locator(e.blockNoteEditor).click();
   await testPage.page.evaluate(
-    ({ selector, type, transferredFiles, htmlContent }) => {
+    ({ selector, type, transferredFiles, htmlContent, point }) => {
       const transfer = new DataTransfer();
       transferredFiles.forEach(({ name, mimeType, bytes, size }) => {
         const content = bytes
@@ -77,10 +79,10 @@ async function dispatchFiles(
         transfer.items.add(new File([content], name, { type: mimeType }));
       });
       if (htmlContent) transfer.setData('text/html', htmlContent);
-      const target = document.querySelector(selector);
-      if (!target) throw new Error(`element not found: ${selector}`);
+      const editor = document.querySelector(selector);
+      if (!editor) throw new Error(`element not found: ${selector}`);
       if (type === 'paste') {
-        target.dispatchEvent(
+        editor.dispatchEvent(
           new ClipboardEvent('paste', {
             bubbles: true,
             cancelable: true,
@@ -88,14 +90,27 @@ async function dispatchFiles(
           }),
         );
       } else {
-        const bounds = target.getBoundingClientRect();
+        const bounds = editor.getBoundingClientRect();
+        const blockGroup = editor.querySelector('.bn-block-group');
+        if (!blockGroup) throw new Error('BlockNote block group not found');
+        const blockBounds = blockGroup.getBoundingClientRect();
+        const clientX =
+          point === 'left-padding' ? (bounds.left + blockBounds.left) / 2 : blockBounds.left + blockBounds.width / 2;
+        const clientY =
+          point === 'below-blocks'
+            ? (blockBounds.bottom + bounds.bottom) / 2
+            : blockBounds.top + Math.min(blockBounds.height / 2, 20);
+        const target = point ? document.elementFromPoint(clientX, clientY) : editor;
+        if (!target || !editor.contains(target)) {
+          throw new Error(`drop point ${point ?? 'editor'} is outside the BlockNote editor`);
+        }
         target.dispatchEvent(
           new DragEvent('drop', {
             bubbles: true,
             cancelable: true,
             dataTransfer: transfer,
-            clientX: bounds.left + bounds.width / 2,
-            clientY: bounds.top + Math.min(bounds.height / 2, 20),
+            clientX,
+            clientY,
           }),
         );
       }
@@ -105,6 +120,7 @@ async function dispatchFiles(
       type: eventType,
       transferredFiles: serialized,
       htmlContent: html,
+      point: dropPoint,
     },
   );
 }
@@ -399,6 +415,32 @@ export class BlockNoteImages extends Join {
       'the failed middle file should show a warning without stopping the last file',
     ).toBeVisible();
     await expectNoGlobalUploadError(this.modPage, pageErrors, 'three-file drop');
+
+    const uploadRequests: Request[] = [];
+    this.modPage.page.on('request', (request) => {
+      if (isUploadRequest(request)) uploadRequests.push(request);
+    });
+    const imagesBeforeEdgeDrops = await this.modPage.page.locator(e.blockNoteImageBlock).count();
+    await dispatchFiles(this.modPage, 'drop', [fixture('below-blocks.png')], { dropPoint: 'below-blocks' });
+    await expectImageRendered(
+      this.modPage,
+      imagesBeforeEdgeDrops + 1,
+      'one image dropped below the last block should create one block',
+    );
+    await expect
+      .poll(() => uploadRequests.length, { message: 'one image dropped below the last block should upload once' })
+      .toBe(1);
+
+    await dispatchFiles(this.modPage, 'drop', [fixture('left-padding.png')], { dropPoint: 'left-padding' });
+    await expectImageRendered(
+      this.modPage,
+      imagesBeforeEdgeDrops + 2,
+      'one image dropped on the left padding should create one block',
+    );
+    await expect
+      .poll(() => uploadRequests.length, { message: 'one image dropped on the left padding should upload once' })
+      .toBe(2);
+    await expectNoGlobalUploadError(this.modPage, pageErrors, 'editor edge drops');
   }
 
   async exportsEmbedImages(): Promise<void> {
