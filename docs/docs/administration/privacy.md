@@ -47,6 +47,11 @@ BigBlueButton stores the uploaded presentations and the slides generated from th
 
 The file upload service stores accepted files in `/var/bigbluebutton/<meetingId>/file-uploads/`. Stored names are random and do not contain the participant's original filename. The daily cleanup job removes the meeting directory after the configured `history` period.
 
+For a chat attachment, the participant-provided display name is stored in the chat message metadata and,
+when the meeting is recorded, in the recorded chat event. Saved-chat exports include the display name but
+not the file URL. Deleting a chat message removes its attachment list from the live message, but does not
+immediately delete the uploaded file or remove it from the meeting's quota.
+
 Participants in the same meeting read files through a URL signed for that path and participant. The nginx access log contains the participant's internal id, the path-specific signature and, for an upload, its single-use token. It never contains the session token. Browsers may retain a file in their private cache for one day. If `allowRequestsWithoutSession` is enabled, possession of a signed URL is sufficient until the meeting ends.
 
 With Docker Compose, the cleanup job runs only with the `recording` profile. Without that profile, neither uploaded files nor presentations in the meeting directory are removed automatically.
@@ -77,7 +82,8 @@ The raw data of a recorded meeting (audio, webcam and screen sharing files, even
 
 The raw recording also keeps an uploaded file when its URL appears anywhere in the meeting events,
 including outside recording marks and in a public chat message that was later deleted. A file referenced
-only by private chat is not included. Published playback packages contain only files referenced by the
+only by private chat is not included. Only chat attachments referenced by public messages are published
+in recording playback. Published playback packages contain only files referenced by the
 content that each format publishes. Uploaded files in raw recordings follow the raw cleanup described
 above, including the cleanup of meetings without recording marks; files copied into a published package
 remain until that recording is deleted.

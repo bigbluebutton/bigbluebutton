@@ -58,6 +58,22 @@ The dark theme is now a stylesheet of its own instead of DarkReader, which recol
 
 BigBlueButton 4.1 lets a moderator **ask a participant to turn on their webcam**. With the new `allowModsToRequestCameraShare` option set to `true`, moderators get an *Ask to share camera* entry in the user list; the participant is prompted and may accept or decline. Accepting takes them through the regular camera sharing flow, so the webcam is never started without their consent — a moderator cannot turn on someone's camera remotely. The default (`false`) hides the option entirely. This can be set server-wide in bbb-web's properties or per meeting on the `create` call.
 
+#### Attach images to chat messages
+
+Participants can attach, paste, or drop PNG, JPEG, GIF, and WebP images into public and private chat
+messages. A message can contain text and multiple images: one image appears as a card and several images
+appear in a responsive gallery. Replies and pinned-message previews show the first attachment, and the
+message toolbar can download every attachment with its display name.
+
+The feature is off by default. Set `public.chat.imageAttachments.enabled` to `true` in the HTML5 client
+configuration and use `public.chat.maxAttachmentsPerMessage` to set the per-message limit (default
+`10`). A meeting can turn it off with `disabledFeatures=chatImageAttachments`.
+
+Integrations receive attachment-only chat messages even though `messageAsHtml` is empty. Webhooks and
+xAPI consumers must therefore not use an empty message as a reason to discard the event. Plugins and
+other GraphQL consumers can read `messageMetadata.attachments`, which is always a list when present; each
+image has a meeting-scoped URL, display name, size, and MIME type.
+
 #### Mention participants in the chat
 
 Typing `@` in the public chat opens a list of participants to mention, with the same avatars as the user list. When two participants have the same name, the list adds a short identifier to tell them apart. The mentioned participant's chat alerts (the sound and the *You were mentioned in a message* notification, as enabled in their settings) go off even while the chat is open, and the chat shows an unread-mention badge when they are not looking at it. The server checks every mention against the participant list: a name typed by hand mentions someone only when exactly one participant has that name. Mentions are kept when the message is edited. Mentions are not offered in private chats.

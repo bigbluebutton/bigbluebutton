@@ -1556,6 +1556,32 @@ Automatic transcription is disabled by default: enable it with `public.app.audio
     - The other user should see the private chat message tab and a message counter notification
     - After clicking on the tab, user should see the private message.
 
+### Image attachments [(Automated)](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/bigbluebutton-tests/playwright/chat/attachments.spec.ts)
+
+1. Enable `public.chat.imageAttachments.enabled` and join with two participants.
+
+2. Attach one supported image with the attach button, paste another into the message field, and drop a
+   third onto the chat panel.
+
+3. Remove one staged image, add text, and send the message.
+
+    - Both participants should see one message with the remaining images above the text.
+    - One image should appear as a card; multiple images should appear in a responsive gallery.
+    - Opening an image should fill the viewer without overflowing it; Escape should close the viewer and
+      return focus to the image.
+    - The message toolbar should download every attachment with its display name.
+
+4. Try an unsupported file, an image over the configured size, and more than
+   `public.chat.maxAttachmentsPerMessage` files.
+
+    - Each refusal should identify the file or limit, should not send a message, and should leave accepted
+      staged images available.
+
+5. Create another meeting without the setting override.
+
+    - The attach button and drop overlay should not appear, and pasting or dropping an image should not
+      request an upload token.
+
 ### Chat Character Limit
 
 1. Join meeting.

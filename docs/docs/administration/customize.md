@@ -65,6 +65,40 @@ public:
 `maxFileSizeKb` is the maximum size of one file in KiB. `maxConcurrentUploads` limits simultaneous
 uploads in one browser; additional uploads wait in the client queue.
 
+#### Chat image attachments
+
+Image attachments in chat are disabled by default. Enable them for every meeting and set the maximum
+number of attachments in one message with an override in `/etc/bigbluebutton/bbb-html5.yml`:
+
+```yaml
+public:
+  chat:
+    maxAttachmentsPerMessage: 10
+    imageAttachments:
+      enabled: true
+```
+
+The value of `maxAttachmentsPerMessage` must be a positive integer; an invalid value falls back to
+`10`. The shared `public.fileUpload.maxFileSizeKb` setting above still limits each image. To apply the
+same configuration from a script, use `yq`:
+
+```bash
+yq eval '.public.chat.imageAttachments.enabled = true' -i /etc/bigbluebutton/bbb-html5.yml
+yq eval '.public.chat.maxAttachmentsPerMessage = 10' -i /etc/bigbluebutton/bbb-html5.yml
+```
+
+For one meeting, pass `chatImageAttachments` in the `disabledFeatures` create parameter to turn the
+surface off. The chat attachment UI exposes these stable classes for custom themes:
+
+- `bbb-chat-attachments`, `bbb-chat-attachments__gallery`
+- `bbb-chat-attachment`, `bbb-chat-attachment--card`, `bbb-chat-attachment__image`
+- `bbb-chat-attachment__preview`, `bbb-chat-attachment__more`, `bbb-chat-attachment__quote`
+- `bbb-chat-form__attach`, `bbb-chat-form__staged-files`, `bbb-chat-form__staged-list`
+- `bbb-chat-form__staged-file`, `bbb-chat-form__staged-thumb`, `bbb-chat-form__staged-remove`
+- `bbb-chat-form__staged-summary`, `bbb-chat-form__staged-progress`
+- `bbb-chat-file-drop`, `bbb-chat-file-drop__box`, `bbb-chat-file-drop__title`, `bbb-chat-file-drop__hint`
+- `bbb-chat-image-viewer`
+
 ### Recording
 
 #### Delete raw data from published recordings
