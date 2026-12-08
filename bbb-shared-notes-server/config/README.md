@@ -20,10 +20,12 @@ winning over the one before:
    | `REDIS_PASSWORD` | `redis.password` |
    | `POSTGRES_HOST` | `postgres.host` |
    | `POSTGRES_PASSWORD` | `postgres.password` |
-   | `FILE_UPLOAD_ENDPOINT` | `fileUpload.endpoint` |
+   | `FILE_UPLOAD_ENDPOINT` | `fileUpload.endpoint` (absolute HTTP(S) URL) |
    | `BBB_SHARED_NOTES_CONVERSION_TIMEOUT` | `commandExecution.timeout` (positive integer, in seconds) |
 
 The systemd unit also reads `/etc/bigbluebutton/bbb-shared-notes-server.env` for these variables.
+The server validates the final `fileUpload.endpoint` value during startup and rejects relative or
+non-HTTP(S) URLs.
 
 ## Deployment
 
