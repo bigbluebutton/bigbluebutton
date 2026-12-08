@@ -39,7 +39,7 @@
   },
   "exclude": [
     "./dist/*",
-    "./vite.config.js",
+    "./vite.config.mjs",
     "./.meteor/**",
     "./packages/**",
     "node_modules",

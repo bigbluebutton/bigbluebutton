@@ -1,3 +1,5 @@
+// .mjs instead of "type": "module" in package.json, with which default imports of some CommonJS
+// packages (e.g. react-toggle) break: https://vite.dev/guide/migration#consistent-commonjs-interop
 import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
@@ -70,16 +72,6 @@ export default defineConfig(({ command, mode }) => {
   return {
     base,
     publicDir: 'public',
-    // Vite 8 / Rolldown "consistent CJS interop": because package.json has
-    // "type":"module", default imports from babel-style CJS (__esModule +
-    // exports.default) resolve to the whole module.exports object. That breaks
-    // react-toggle / react-autosize-textarea (extends / styled(X)). Official
-    // escape hatch until those deps ship ESM or we harden call sites:
-    // https://vite.dev/guide/migration#consistent-commonjs-interop
-    // https://rolldown.rs/in-depth/bundling-cjs#ambiguous-default-import-from-cjs-modules
-    legacy: {
-      inconsistentCjsInterop: true,
-    },
     plugins: [
       // Its middleware runs before Vite strips the base, so the URL must carry it.
       // Any free path works: the plugin locates the processor file itself.

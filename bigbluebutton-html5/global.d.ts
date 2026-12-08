@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 
-// Set by vite.config.js from CLIENT_BUILD
+// Set by vite.config.mjs from CLIENT_BUILD
 interface ImportMetaEnv {
   readonly VITE_CLIENT_BUILD: string;
 }

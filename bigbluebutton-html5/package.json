@@ -2,7 +2,6 @@
   "name": "bbb-html5-client",
   "description": "BigBlueButton HTML5 Client",
   "license": "LGPL-3.0",
-  "type": "module",
   "engines": {
     "node": ">=24.0.0"
   },

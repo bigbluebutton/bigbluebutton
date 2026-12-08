@@ -50,7 +50,7 @@ export default defineConfig(({ mode }) => {
     build: {
       outDir: 'build',
       sourcemap: true,
-      // Note: Keep in sync with bigbluebutton-html5/vite.config.js
+      // Note: Keep in sync with bigbluebutton-html5/vite.config.mjs
       target: ['chrome87', 'edge88', 'firefox80', 'safari14'],
       emptyOutDir: true,
       assetsDir: 'static',

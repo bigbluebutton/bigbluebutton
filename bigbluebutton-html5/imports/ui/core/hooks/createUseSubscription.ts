@@ -11,7 +11,7 @@ import GrahqlSubscriptionStore, { getSubscriptionHash, SubscriptionListener } fr
 
 // A new operation of the client, and its Patched_ form for a subscription, has to be listed in
 // bbb-graphql-middleware/config/client-operation-names.txt to keep its own label in the metrics
-// (scripts/check-client-operation-names.cjs checks it).
+// (scripts/check-client-operation-names.js checks it).
 export const makePatchedQuery = (query: DocumentNode | TypedQueryDocumentNode) => {
   if (!query) {
     throw new Error('Error: query is not defined');
