@@ -7,7 +7,12 @@ import { ELEMENT_WAIT_EXTRA_LONG_TIME, ELEMENT_WAIT_LONGER_TIME, ELEMENT_WAIT_TI
 import { elements as e } from '../../core/elements';
 import { graphql, waitForServerToCatchUp } from '../../core/graphql';
 import { Page } from '../../core/page';
-import { getCurrentSlideSrc, waitForSlideChange, waitForSlideToSettle } from '../../presentation/util';
+import {
+  getCurrentSlideDarkPixelRatio,
+  getCurrentSlideSrc,
+  waitForSlideChange,
+  waitForSlideToSettle,
+} from '../../presentation/util';
 import { getBlockNoteEditorLocator, startSharedNotesBlockNote } from './util';
 
 const IMAGE_FIXTURE = path.join(__dirname, '../../core/media/uploadTest.png');
@@ -17,8 +22,7 @@ const FILE_UPLOAD_TOKEN_MUTATION =
 const FILE_UPLOAD_TOKEN_ROW =
   'subscription FileUploadTokenRow($requestId: uuid!) ' +
   '{ user_fileUploadToken(where: { requestId: { _eq: $requestId } }) { token errorCode } }';
-const PRESENTATION_FILES =
-  'subscription PresentationFiles { pres_presentation { name downloadFileUri uploadCompleted } }';
+const PRESENTATION_FILES = 'subscription PresentationFiles { pres_presentation { name uploadCompleted } }';
 
 export const SHARED_NOTES_IMAGES_SETTINGS = {
   public: { sharedNotes: { insertImagesEnabled: true } },
@@ -38,7 +42,6 @@ interface UploadTokenRow {
 
 interface PresentationFile {
   name: string;
-  downloadFileUri: string;
   uploadCompleted: boolean;
 }
 
@@ -400,20 +403,7 @@ export class BlockNoteImages extends Join {
     const capturedFile = ((presentationResult.data?.pres_presentation ?? []) as PresentationFile[]).find(
       ({ name, uploadCompleted }) => uploadCompleted && /Notes/.test(name),
     );
-    expect(capturedFile?.downloadFileUri, 'the capture should retain its source PDF').toBeTruthy();
-    const capturedPdfUrl = new URL(
-      `/bigbluebutton/${capturedFile!.downloadFileUri.replace(/^\/+/, '')}`,
-      this.modPage.page.url(),
-    );
-    capturedPdfUrl.searchParams.set(
-      'sessionToken',
-      (await this.modPage.page.evaluate(() => sessionStorage.getItem('sessionToken')))!,
-    );
-    const capturedPdf = await this.modPage.page.request.get(capturedPdfUrl.toString());
-    expect(capturedPdf.status(), 'the captured notes PDF should be downloadable').toBe(200);
-    expect((await capturedPdf.body()).toString('latin1'), 'the captured notes PDF should contain the image').toMatch(
-      /\/Subtype\s*\/Image/,
-    );
+    expect(capturedFile, 'the capture should finish converting the notes presentation').toBeTruthy();
     const thumbnail = this.modPage.page.locator(e.presentationThumbnails).nth(1);
     const previousSlide = await getCurrentSlideSrc(this.modPage);
     await thumbnail.click();
@@ -424,6 +414,10 @@ export class BlockNoteImages extends Join {
     expect(currentSlide, 'the captured notes should convert to a presentation slide').toBeTruthy();
     const slideResponse = await this.modPage.page.request.get(currentSlide!.replace(/^url\(["']?|["']?\)$/g, ''));
     expect(await slideResponse.body(), 'the captured notes slide should not be empty').not.toHaveLength(0);
+    expect(
+      await getCurrentSlideDarkPixelRatio(this.modPage),
+      'the captured notes slide should render the pasted image rather than a blank page',
+    ).toBeGreaterThan(0.001);
   }
 
   async disabledSurfacesRefuseTokens(expectedError: 'surface_disabled' | 'not_allowed'): Promise<void> {
