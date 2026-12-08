@@ -966,7 +966,8 @@ export class WhiteboardImagePaste extends MultiUsers {
     let copiedSvg = '';
     await expect
       .poll(async () => {
-        copiedSvg = await assertClipboardSafe();
+        await assertClipboardSafe();
+        copiedSvg = (await clipboard()).map(({ content }) => content).join('\n');
         return copiedSvg;
       })
       .toContain('<svg');
