@@ -219,6 +219,31 @@ test('the byte cap counts each occurrence and stops after the first one that doe
   assert.equal((result.html.match(/<img/g) ?? []).length, 1);
 });
 
+test('distinct images stop fetching once the byte cap is settled in document order', async () => {
+  let fetches = 0;
+  const warnings: string[] = [];
+  const body = Buffer.alloc(5 * 1024 * 1024, 1);
+  const html = Array.from({ length: 20 }, (_, index) => {
+    const fileName = `${String(index).padStart(8, '0')}-d9cb-469f-a165-70867728950e.png`;
+    return `<img src="/bigbluebutton/fileUpload/${meetingId}/${fileName}">`;
+  }).join('');
+  const result = await embedImagesInHtml(html, documentName, 'html', {
+    endpoint: 'http://files/files',
+    fetchImpl: async () => {
+      fetches += 1;
+      return response(body);
+    },
+    logger: {
+      warn: (message) => warnings.push(message),
+    },
+  });
+
+  assert.equal(result.stats.embeddedOccurrences, 4);
+  assert.equal((result.html.match(/<img/g) ?? []).length, 4);
+  assert.ok(fetches <= 8, `expected at most 8 fetches, received ${fetches}`);
+  assert.equal(warnings.filter((message) => message === 'Shared notes image export limit reached').length, 1);
+});
+
 test('a timed-out image request is removed without exposing its bytes', async () => {
   const result = await embedImagesInHtml(`<img src="${imageUrl}">`, documentName, 'html', {
     endpoint: 'http://files/files',

@@ -41,6 +41,7 @@ class ImageInliner {
   private embeddedOccurrences = 0;
   private embeddedBytes = 0;
   private limitReached = false;
+  private prefetchByteLimitReached = false;
 
   constructor(
     private readonly documentName: string,
@@ -56,29 +57,57 @@ class ImageInliner {
   }
 
   async prefetch(urls: string[]): Promise<void> {
-    const files = new Map<string, string>();
-    let occurrences = 0;
+    const occurrences: [string, string][] = [];
     for (const url of urls) {
       const parsed = parseFileUploadUrl(url, this.meetingId, IMAGE_EXTENSIONS);
       if (!parsed) continue;
-      if (occurrences >= MAX_IMAGE_OCCURRENCES) break;
-      occurrences += 1;
-      files.set(parsed.fileName, parsed.extension);
+      if (occurrences.length >= MAX_IMAGE_OCCURRENCES) break;
+      occurrences.push([parsed.fileName, parsed.extension]);
     }
-    const queue = [...files];
+
     let next = 0;
-    const worker = async () => {
-      while (next < queue.length) {
-        const [fileName, extension] = queue[next];
+    let accounted = 0;
+    let prefetchedBytes = 0;
+    const settled = new Map<number, EmbeddedImage | undefined>();
+    const inFlight = new Map<number, Promise<{ index: number; image: EmbeddedImage | undefined }>>();
+
+    const schedule = () => {
+      while (
+        !this.prefetchByteLimitReached
+        && next < occurrences.length
+        && inFlight.size < MAX_CONCURRENT_FETCHES
+        && next - accounted < MAX_CONCURRENT_FETCHES
+      ) {
+        const index = next;
+        const [fileName, extension] = occurrences[index];
         next += 1;
-        if (!this.cache.has(fileName)) {
-          const pending = this.fetchImage(fileName, extension);
+        let pending = this.cache.get(fileName);
+        if (!pending) {
+          pending = this.fetchImage(fileName, extension);
           this.cache.set(fileName, pending);
-          await pending;
         }
+        inFlight.set(index, pending.then((image) => ({ index, image })));
       }
     };
-    await Promise.all(Array.from({ length: Math.min(MAX_CONCURRENT_FETCHES, queue.length) }, worker));
+
+    schedule();
+    while (inFlight.size > 0) {
+      const { index, image } = await Promise.race(inFlight.values());
+      inFlight.delete(index);
+      settled.set(index, image);
+
+      while (!this.prefetchByteLimitReached && settled.has(accounted)) {
+        const settledImage = settled.get(accounted);
+        settled.delete(accounted);
+        if (settledImage && prefetchedBytes + settledImage.bytes > MAX_EMBEDDED_BYTES) {
+          this.prefetchByteLimitReached = true;
+          break;
+        }
+        if (settledImage) prefetchedBytes += settledImage.bytes;
+        accounted += 1;
+      }
+      schedule();
+    }
   }
 
   async inline(url: string): Promise<string | undefined> {
@@ -95,6 +124,10 @@ class ImageInliner {
 
     let pending = this.cache.get(parsed.fileName);
     if (!pending) {
+      if (this.prefetchByteLimitReached) {
+        this.reachLimit();
+        return undefined;
+      }
       pending = this.fetchImage(parsed.fileName, parsed.extension);
       this.cache.set(parsed.fileName, pending);
     }
