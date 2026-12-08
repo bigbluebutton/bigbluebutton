@@ -117,6 +117,15 @@ const SendButton = styled(Button)`
 
 const EmojiButtonWrapper = styled.div``;
 
+const AttachInput = styled.input`
+  display: none;
+`;
+
+const AttachButton = styled(Button)`
+  min-width: auto !important;
+  padding: 8px !important;
+`;
+
 // @ts-ignore - as button comes from JS, we can't provide its props
 const EmojiButton = styled(Button)`
   margin:0 0 0 ${smPaddingX};
@@ -216,6 +225,8 @@ export default {
   SendButton,
   EmojiButton,
   EmojiButtonWrapper,
+  AttachInput,
+  AttachButton,
   EmojiPicker,
   EmojiPickerWrapper,
   ChatMessageError,

@@ -18,11 +18,12 @@ import { layoutSelect } from '/imports/ui/components/layout/context';
 import { defineMessages, useIntl } from 'react-intl';
 import KEYS from '/imports/utils/keys';
 import {
-  useIsEditChatMessageEnabled, useIsEmojiPickerEnabled,
+  useIsChatImageAttachmentsEnabled, useIsEditChatMessageEnabled, useIsEmojiPickerEnabled,
 } from '/imports/ui/services/features';
 import { checkText } from 'smile2emoji';
 import AddReactionIcon from '@mui/icons-material/AddReaction';
 import SendIcon from '@mui/icons-material/Send';
+import AttachFileIcon from '@mui/icons-material/AttachFile';
 import Tooltip from '@mui/material/Tooltip';
 
 import Styled from './styles';
@@ -65,10 +66,17 @@ import {
 } from './queries';
 import Auth from '/imports/ui/services/auth';
 import connectionStatus from '/imports/ui/core/graphql/singletons/connectionStatus';
+import {
+  FILE_TYPES, FileUploadError, uploadErrorMessage, uploadFile,
+} from '/imports/ui/services/file-upload';
+import StagedFiles, { StagedFile } from './staged-files/component';
+import { enabledAttachmentGroups, FileUploadGroup } from './attachment-groups';
+import { CHAT_FILES_DROPPED } from '../file-drop/component';
 
 const CLOSED_CHAT_LIST_KEY = 'closedChatList';
 const START_TYPING_THROTTLE_INTERVAL = 1000;
 const MENTIONS_FALLBACK = meetingClientSettingsInitialValues.public.chat.mentions;
+const stagedFilesByChat = new Map<string, StagedFile[]>();
 
 interface ChatMessageFormProps {
   minMessageLength: number,
@@ -100,6 +108,7 @@ const messages = defineMessages({
     id: 'app.chat.emojiButtonLabel',
     description: 'Chat message emoji picker button label',
   },
+  attachButtonLabel: { id: 'app.chat.attachments.attach' },
   inputPlaceholder: {
     id: 'app.chat.inputPlaceholder',
     description: 'Chat message input placeholder',
@@ -159,6 +168,8 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
   const [hasErrors, setHasErrors] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [message, setMessage] = React.useState('');
+  const [stagedFiles, setStagedFiles] = React.useState<StagedFile[]>(() => stagedFilesByChat.get(chatId) ?? []);
+  const [uploadingFiles, setUploadingFiles] = React.useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = React.useState(false);
   const [mentionCandidate, setMentionCandidate] = React.useState<MentionCandidate | null>(null);
   const [activeMentionOptionId, setActiveMentionOptionId] = React.useState<string | null>(null);
@@ -178,6 +189,7 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
   const editingMessage = React.useRef<EditingMessage | null>(null);
   const textAreaRef: RefObject<TextareaAutosize> = useRef<TextareaAutosize>(null);
   const inputWrapperRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const { isMobile } = deviceInfo;
   const prevChatId = usePreviousValue(chatId);
   const messageRef = useRef<string>('');
@@ -207,6 +219,67 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
   const ENABLE_TYPING_INDICATOR = CHAT_CONFIG.typingIndicator.enabled;
   const MENTION_MAX_WORDS = CHAT_CONFIG.mentions?.maxWords ?? MENTIONS_FALLBACK.maxWords;
   const DISABLE_EMOJIS = CHAT_CONFIG.disableEmojis;
+  const imageAttachmentsEnabled = useIsChatImageAttachmentsEnabled();
+  const groups = enabledAttachmentGroups(imageAttachmentsEnabled)
+    .filter(({ enabled }) => enabled).map(({ group }) => group);
+  const attachmentsEnabled = groups.length > 0;
+  const maxAttachments = Number.isInteger(CHAT_CONFIG.maxAttachmentsPerMessage)
+    && CHAT_CONFIG.maxAttachmentsPerMessage > 0 ? CHAT_CONFIG.maxAttachmentsPerMessage : 10;
+
+  const replaceStagedFiles = (files: StagedFile[], targetChatId = chatId) => {
+    stagedFilesByChat.set(targetChatId, files);
+    if (targetChatId === chatId) setStagedFiles(files);
+  };
+
+  const discardStagedFiles = (files: StagedFile[], targetChatId = chatId) => {
+    files.forEach(({ previewUrl }) => {
+      if (previewUrl.startsWith('blob:')) URL.revokeObjectURL(previewUrl);
+    });
+    replaceStagedFiles([], targetChatId);
+  };
+
+  const stageFiles = (fileList: FileList | File[]) => {
+    if (!attachmentsEnabled || disabled || partnerIsLoggedOut) return;
+    const current = stagedFilesByChat.get(chatId) ?? [];
+    const available = Math.max(0, maxAttachments - current.length);
+    const accepted: StagedFile[] = [];
+    let nextError: string | null = null;
+    Array.from(fileList).forEach((file, index) => {
+      if (index >= available) {
+        nextError ??= uploadErrorMessage(
+          intl, new FileUploadError('too-many-files', { max: maxAttachments }), file.name,
+        );
+        return;
+      }
+      const extension = file.name.toLowerCase().split('.').pop() ?? '';
+      const type = (FILE_TYPES as readonly {
+        group: FileUploadGroup; mime: string; extensions: readonly string[];
+      }[]).find(({ group, mime, extensions }) => groups.includes(group)
+        && extensions.includes(extension) && (group !== 'image' || file.type === '' || file.type === mime));
+      const tooLarge = file.size > window.meetingClientSettings.public.fileUpload.maxFileSizeKb * 1024;
+      if (!type || tooLarge) {
+        nextError ??= uploadErrorMessage(
+          intl, new FileUploadError(tooLarge ? 'too-large' : 'unsupported-type'), file.name,
+        );
+        return;
+      }
+      accepted.push({
+        id: `${Date.now()}-${index}-${file.name}`,
+        file,
+        previewUrl: URL.createObjectURL(file),
+      });
+    });
+    if (accepted.length > 0) {
+      replaceStagedFiles([...current, ...accepted]);
+      setError(null);
+      setHasErrors(false);
+    }
+    if (nextError) {
+      setError(nextError);
+      setHasErrors(true);
+    }
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
 
   const handleUserTyping = (hasError?: boolean) => {
     if (hasError || !ENABLE_TYPING_INDICATOR) return;
@@ -236,6 +309,14 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
       updateUnsentMessages(chatId, unsentMessage);
     };
   }, []);
+
+  useEffect(() => {
+    const handleDroppedFiles = (event: Event) => {
+      if (event instanceof CustomEvent && event.detail?.files) stageFiles(event.detail.files);
+    };
+    window.addEventListener(CHAT_FILES_DROPPED, handleDroppedFiles);
+    return () => window.removeEventListener(CHAT_FILES_DROPPED, handleDroppedFiles);
+  }, [chatId, attachmentsEnabled, disabled, partnerIsLoggedOut, stagedFiles]);
 
   useEffect(() => {
     // load all shortcodes and aliases for emojis to exclude
@@ -281,6 +362,7 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
 
     const unsentMessage = unsentMessages[chatId] || '';
     setMessage(unsentMessage);
+    setStagedFiles(stagedFilesByChat.get(chatId) ?? []);
     resetMentionState();
 
     if (!isMobile) {
@@ -509,6 +591,7 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
             messageBeforeEditingRef.current = messageRef.current;
           }
           editingMessage.current = e.detail;
+          discardStagedFiles(stagedFilesByChat.get(e.detail.chatId) ?? [], e.detail.chatId);
           setMessage(e.detail.message);
           resetMentionState();
           pickedMentionsRef.current = pickedMentionsFromHtml(e.detail.message, e.detail.messageAsHtml ?? '');
@@ -554,12 +637,16 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
     const CHAT_EDIT_ENABLED = useIsEditChatMessageEnabled();
     const hasSelectedTextInChat = useRef(false);
 
-    const handleSubmit = (e: React.FormEvent<HTMLFormElement> | React.KeyboardEvent<HTMLInputElement> | Event) => {
+    const handleSubmit = async (
+      e: React.FormEvent<HTMLFormElement> | React.KeyboardEvent<HTMLInputElement> | Event,
+    ) => {
       e.preventDefault();
 
       const msg = message;
+      const submitFiles = stagedFilesByChat.get(chatId) ?? [];
 
-      if (msg.length < minMessageLength || chatSendMessageLoading) return;
+      if ((submitFiles.length === 0 && msg.length < minMessageLength)
+        || chatSendMessageLoading || uploadingFiles) return;
 
       if (disabled
         || msg.length > maxMessageLength) {
@@ -607,16 +694,60 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
           }, `Editing the message failed: ${e?.message}`);
         });
       } else if (!chatSendMessageLoading) {
-        chatSendMessage({
-          variables: {
-            chatMessageInMarkdownFormat: msg,
-            chatId: chatId === PUBLIC_CHAT_ID ? PUBLIC_GROUP_CHAT_ID : chatId,
-            replyToMessageId: repliedMessageId,
-            metadata: mentionMetadata,
-          },
-        }).then(() => {
-          sendCancelEvents();
-        });
+        if (submitFiles.length === 0) {
+          chatSendMessage({
+            variables: {
+              chatMessageInMarkdownFormat: msg,
+              chatId: chatId === PUBLIC_CHAT_ID ? PUBLIC_GROUP_CHAT_ID : chatId,
+              replyToMessageId: repliedMessageId,
+              metadata: mentionMetadata,
+            },
+          }).then(() => sendCancelEvents());
+        } else {
+          const submitChatId = chatId;
+          const mutationChatId = submitChatId === PUBLIC_CHAT_ID ? PUBLIC_GROUP_CHAT_ID : submitChatId;
+          try {
+            setUploadingFiles(true);
+            const uploaded = [...submitFiles];
+            const uploadResults = await Promise.allSettled(uploaded.map(async (item, index) => {
+              if (!item.result && item.file) {
+                uploaded[index] = {
+                  ...item,
+                  result: await uploadFile(item.file, {
+                    surface: 'chat', chatId: mutationChatId, groups,
+                  }),
+                };
+                replaceStagedFiles([...uploaded], submitChatId);
+              }
+            }));
+            const failedUpload = uploadResults.find((result) => result.status === 'rejected');
+            if (failedUpload?.status === 'rejected') throw failedUpload.reason;
+            replaceStagedFiles(uploaded, submitChatId);
+            await chatSendMessage({
+              variables: {
+                chatMessageInMarkdownFormat: msg,
+                chatId: mutationChatId,
+                replyToMessageId: repliedMessageId,
+                metadata: {
+                  ...(mentionMetadata ?? {}),
+                  attachments: uploaded.map(({ result }) => result),
+                },
+              },
+            });
+            discardStagedFiles(uploaded, submitChatId);
+            sendCancelEvents();
+          } catch (uploadError) {
+            const failedName = (stagedFilesByChat.get(chatId) ?? submitFiles)
+              .find(({ result }) => !result)?.file?.name ?? submitFiles[0]?.file?.name ?? '';
+            const fileError = uploadError instanceof FileUploadError
+              ? uploadError : new FileUploadError('upload-failed');
+            setError(uploadErrorMessage(intl, fileError, failedName));
+            setHasErrors(true);
+            setUploadingFiles(false);
+            return;
+          }
+          setUploadingFiles(false);
+        }
       }
       const currentClosedChats = Storage.getItem(CLOSED_CHAT_LIST_KEY) as string[];
 
@@ -805,6 +936,18 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
             />
           </Styled.EmojiPickerWrapper>
         ) : null}
+        {stagedFiles.length > 0 ? (
+          <StagedFiles
+            files={stagedFiles}
+            maxFiles={maxAttachments}
+            uploading={uploadingFiles}
+            onRemove={(id) => {
+              const item = stagedFiles.find((candidate) => candidate.id === id);
+              if (item?.previewUrl.startsWith('blob:')) URL.revokeObjectURL(item.previewUrl);
+              replaceStagedFiles(stagedFiles.filter((candidate) => candidate.id !== id));
+            }}
+          />
+        ) : null}
         <Styled.Wrapper>
           <Styled.InputWrapper
             className="bbb-chat-form__input"
@@ -831,7 +974,7 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
               autoCorrect="off"
               autoComplete="off"
               spellCheck="true"
-              disabled={disabled || partnerIsLoggedOut}
+              disabled={disabled || partnerIsLoggedOut || uploadingFiles}
               value={message}
               onFocus={() => {
                 window.dispatchEvent(new CustomEvent(PluginSdk.ChatFormUiDataNames.CHAT_INPUT_IS_FOCUSED, {
@@ -851,7 +994,13 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
               maxRows={5}
               onChange={handleMessageChange}
               onKeyDown={handleMessageKeyDown}
-              onPaste={(e) => { e.stopPropagation(); }}
+              onPaste={(e) => {
+                e.stopPropagation();
+                if (attachmentsEnabled && e.clipboardData.files.length > 0) {
+                  e.preventDefault();
+                  stageFiles(e.clipboardData.files);
+                }
+              }}
               onCut={(e) => { e.stopPropagation(); }}
               onCopy={(e) => { e.stopPropagation(); }}
               async
@@ -883,6 +1032,30 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
                 </Styled.EmojiButton>
               </Tooltip>
             ) : null}
+            {attachmentsEnabled && !editingMessage.current && !disabled && !partnerIsLoggedOut ? (
+              <>
+                <Styled.AttachInput
+                  ref={fileInputRef}
+                  type="file"
+                  multiple
+                  accept={(FILE_TYPES as readonly { group: FileUploadGroup; mime: string }[])
+                    .filter(({ group }) => groups.includes(group)).map(({ mime }) => mime).join(',')}
+                  onChange={(event) => event.target.files && stageFiles(event.target.files)}
+                />
+                <Tooltip title={intl.formatMessage(messages.attachButtonLabel)} arrow>
+                  <Styled.AttachButton
+                    type="button"
+                    className="bbb-chat-form__attach"
+                    data-test="chatAttachButton"
+                    aria-label={intl.formatMessage(messages.attachButtonLabel)}
+                    disabled={disabled || partnerIsLoggedOut || chatSendMessageLoading || uploadingFiles}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <AttachFileIcon />
+                  </Styled.AttachButton>
+                </Tooltip>
+              </>
+            ) : null}
             <div style={{ zIndex: 10 }}>
               <Tooltip title={<span style={{ fontSize: '0.9rem' }}>{intl.formatMessage(messages.submitLabel)}</span>} arrow>
                 <Styled.SendButton
@@ -896,7 +1069,7 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
                     backgroundColor: btnPrimaryBg,
                   }}
                   variant="contained"
-                  disabled={disabled || partnerIsLoggedOut || chatSendMessageLoading}
+                  disabled={disabled || partnerIsLoggedOut || chatSendMessageLoading || uploadingFiles}
                   type="submit"
                   className="bbb-chat-form__send"
                   data-test="sendMessageButton"

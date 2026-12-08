@@ -13,6 +13,8 @@ import Styled from './styles';
 import ChatMessageListContainer from './chat-message-list/component';
 import PrivateChatListContainer from './private-chat-list/component';
 import ChatMessageFormContainer from './chat-message-form/component';
+import ChatFileDrop from './file-drop/component';
+import { useIsChatImageAttachmentsEnabled } from '/imports/ui/services/features';
 import { PANELS, ACTIONS } from '/imports/ui/components/layout/enums';
 import usePendingChat from '/imports/ui/core/local-states/usePendingChat';
 import useChat from '/imports/ui/core/hooks/useChat';
@@ -71,6 +73,7 @@ const Chat: React.FC<ChatProps> = ({
 }) => {
   const CHAT_CONFIG = window.meetingClientSettings.public.chat;
   const PUBLIC_GROUP_CHAT_ID = CHAT_CONFIG.public_group_id;
+  const imageAttachmentsEnabled = useIsChatImageAttachmentsEnabled();
 
   const isEditingMessage = useRef(false);
   const [privateList, setPrivateList] = useState(false);
@@ -267,7 +270,9 @@ const Chat: React.FC<ChatProps> = ({
             </Button>
           </Styled.ButtonsWrapper>
         ) : null}
-        {renderChatPanelContent()}
+        <ChatFileDrop enabledGroups={imageAttachmentsEnabled ? ['image'] : []}>
+          {renderChatPanelContent()}
+        </ChatFileDrop>
       </Styled.ContentWrapper>
     </>
   );
