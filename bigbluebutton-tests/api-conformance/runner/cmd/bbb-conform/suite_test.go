@@ -77,3 +77,30 @@ func TestSuiteSettings(t *testing.T) {
 		t.Fatalf("settings: exit %d\n%s%s", code, stdout.String(), stderr.String())
 	}
 }
+
+// The endpoints table must fit UrlMappings.groovy, the API docs' param
+// tables and the cases it names (README, "Endpoints"): a route or a
+// documented param added upstream fails here until it has a row.
+func TestSuiteEndpoints(t *testing.T) {
+	root := filepath.Join("..", "..", "..")
+	mappings := filepath.Join(root, "..", "..", "bigbluebutton-web", "grails-app", "controllers", "org", "bigbluebutton", "web", "UrlMappings.groovy")
+	docs := filepath.Join(root, "..", "..", "docs", "docs", "data")
+	for _, p := range []string{mappings, docs} {
+		if _, err := os.Stat(p); err != nil {
+			if os.Getenv("BBB_CONFORM_SUITE") == "1" {
+				t.Fatalf("BBB_CONFORM_SUITE is set, but %s is missing: %v", p, err)
+			}
+			t.Skip("no UrlMappings.groovy or API docs")
+		}
+	}
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"endpoints",
+		"--table", filepath.Join(root, "catalogue", "endpoints.yaml"),
+		"--mappings", mappings,
+		"--docs", docs,
+		"--cases", filepath.Join(root, "cases"),
+		"--target", filepath.Join(root, "targets", "bbb-web.yaml"),
+	}, &stdout, &stderr); code != exitOK {
+		t.Fatalf("endpoints: exit %d\n%s%s", code, stdout.String(), stderr.String())
+	}
+}
