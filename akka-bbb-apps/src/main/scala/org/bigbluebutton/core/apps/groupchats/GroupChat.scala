@@ -30,27 +30,53 @@ object GroupChatApp {
     else Allowed
   }
 
+  private[groupchats] def deriveChatSend(
+      isPrivate: Boolean,
+      isMember: Boolean,
+      userIsModerator: Boolean,
+      userIsLocked: Boolean,
+      hasModeratorMembers: Boolean,
+      chatDisabled: Boolean,
+      privateChatDisabled: Boolean,
+      disablePrivateChat: Boolean,
+      disablePublicChat: Boolean,
+      userPublicChatLocked: Boolean,
+      checkPermissions: Boolean
+  ): ChatSendCheck = {
+    val bypassPrivateChatDisable = userIsModerator || !userIsLocked || hasModeratorMembers
+    val chatLocked = checkPermissions && !userIsModerator && userIsLocked && {
+      if (isPrivate) !hasModeratorMembers && disablePrivateChat else disablePublicChat
+    }
+    decideChatSend(
+      isPrivate,
+      isMember,
+      chatDisabled,
+      privateChatDisabled,
+      bypassPrivateChatDisable,
+      chatLocked,
+      userPublicChatLocked && !userIsModerator
+    )
+  }
+
   def canSendToChat(user: UserState, chat: GroupChat, liveMeeting: LiveMeeting,
                     checkPermissions: Boolean): ChatSendCheck = {
     val isPrivate = chat.access == GroupChatAccess.PRIVATE
     val hasModeratorMembers = if (isPrivate) {
       chat.users.exists(member => Users2x.findWithIntId(liveMeeting.users2x, member.id).exists(_.role == Roles.MODERATOR_ROLE))
     } else false
-    val bypassPrivateChatDisable = user.role == Roles.MODERATOR_ROLE || !user.locked || hasModeratorMembers
     val permissions = MeetingStatus2x.getPermissions(liveMeeting.status)
-    val chatLocked = checkPermissions && user.role != Roles.MODERATOR_ROLE && user.locked && {
-      if (isPrivate) !hasModeratorMembers && permissions.disablePrivChat else permissions.disablePubChat
-    }
-    val userPublicChatLocked = !isPrivate && user.userLockSettings.disablePublicChat && user.role != Roles.MODERATOR_ROLE
-
-    decideChatSend(
+    deriveChatSend(
       isPrivate,
       chat.users.exists(_.id == user.intId),
+      user.role == Roles.MODERATOR_ROLE,
+      user.locked,
+      hasModeratorMembers,
       liveMeeting.props.meetingProp.disabledFeatures.contains("chat"),
       liveMeeting.props.meetingProp.disabledFeatures.contains("privateChat"),
-      bypassPrivateChatDisable,
-      chatLocked,
-      userPublicChatLocked
+      permissions.disablePrivChat,
+      permissions.disablePubChat,
+      !isPrivate && user.userLockSettings.disablePublicChat,
+      checkPermissions
     )
   }
 

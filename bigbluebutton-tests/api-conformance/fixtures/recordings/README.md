@@ -23,9 +23,12 @@ getRecordings finds a recording by its meeting's ID.
 | `conform-rec-mut-unpub` | `db0c52cb…-1700021600000` | unpublished: presentation, video | publishing and deleting |
 | `conform-rec-mut-pub` | `4d64ff98…-1700025200000` | published: presentation, video | unpublishing and deleting |
 | `conform-rec-mut-meta` | `13ed80f2…-1700028800000` | published: presentation | updateRecordings; blue, large |
+| `conform-rec-mut-full` | `c9545ca3…-1700036000000` | published: presentation | updateRecordings writing preview images, `<data>` and breakout room IDs back; red |
 | `conform-rec-mut-captions` | `52388302…-1700032400000` | published: presentation | putRecordingTextTrack |
+| `conform-rec-no-meeting` | `928563d5…-1700039600000` | published: presentation | no meeting element, and no meeting keys in meta (getRecordings gives its record ID as its meetingID) |
+| `conform-rec-bare-meeting` | `850b1b63…-1700043200000` | published: presentation | a meeting element without attributes (getRecordings gives `unknown` as its meetingID) |
 
-The last four are changed by the cases that use them: each such case
+The `mut` ones are changed by the cases that use them: each such case
 restores them before and after it runs, and is tagged `serial`. No other
 case may change a recording. putRecordingTextTrack leaves its uploads in
 the data directory's `captions/inbox`, named after the record ID, where

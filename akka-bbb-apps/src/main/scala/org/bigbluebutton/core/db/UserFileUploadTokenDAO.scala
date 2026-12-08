@@ -22,4 +22,11 @@ object UserFileUploadTokenDAO {
   private val table = TableQuery[UserFileUploadTokenDbTableDef]
   def insert(meetingId: String, userId: String, requestId: String, token: String, errorCode: String): Unit =
     DatabaseConnection.enqueue(table.insertOrUpdate(UserFileUploadTokenDbModel(meetingId, userId, UUID.fromString(requestId), token, errorCode)))
+
+  def delete(meetingId: String, userId: String, requestId: String): Unit =
+    DatabaseConnection.enqueue(
+      table
+        .filter(row => row.meetingId === meetingId && row.userId === userId && row.requestId === UUID.fromString(requestId))
+        .delete
+    )
 }

@@ -833,8 +833,16 @@ public class ParamsProcessorUtil {
             }
         }
 
-        Integer fileUploadMeetingQuotaMb = positiveInteger(params.get(ApiParams.FILE_UPLOAD_MEETING_QUOTA_MB), defaultFileUploadMeetingQuotaMb, ApiParams.FILE_UPLOAD_MEETING_QUOTA_MB, internalMeetingId);
-        Integer fileUploadUserQuotaMb = positiveInteger(params.get(ApiParams.FILE_UPLOAD_USER_QUOTA_MB), defaultFileUploadUserQuotaMb, ApiParams.FILE_UPLOAD_USER_QUOTA_MB, internalMeetingId);
+        Integer fileUploadMeetingQuotaMb = positiveInteger(
+                params.get(ApiParams.FILE_UPLOAD_MEETING_QUOTA_MB),
+                defaultFileUploadMeetingQuotaMb,
+                ApiParams.FILE_UPLOAD_MEETING_QUOTA_MB,
+                internalMeetingId);
+        Integer fileUploadUserQuotaMb = positiveInteger(
+                params.get(ApiParams.FILE_UPLOAD_USER_QUOTA_MB),
+                defaultFileUploadUserQuotaMb,
+                ApiParams.FILE_UPLOAD_USER_QUOTA_MB,
+                internalMeetingId);
 
         Integer maxPinnedCameras = defaultMaxPinnedCameras;
         if (!StringUtils.isEmpty(params.get(ApiParams.MAX_PINNED_CAMERAS))) {
