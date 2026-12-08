@@ -109,7 +109,9 @@ class ImageRequestAudit {
     page.on('request', async (request) => {
       const url = new URL(request.url());
       const current = page.url().startsWith('http') ? new URL(page.url()) : null;
-      if (current && url.host !== current.host) this.externalRequests.push(request.url());
+      if (current && ['http:', 'https:'].includes(url.protocol) && url.host !== current.host) {
+        this.externalRequests.push(request.url());
+      }
       if (url.pathname.includes('/fileUpload/')) {
         const token = await page.evaluate(() => sessionStorage.getItem('sessionToken')).catch(() => null);
         if (token && `${url.pathname}${url.search}`.includes(token)) this.sessionTokenRequests.push(request.url());
