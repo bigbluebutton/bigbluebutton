@@ -196,11 +196,7 @@ const copySelectionAsSvg = async (editor) => {
   const selectedShapes = editor.getSelectedShapes();
   const copySelected = () => copyAs(editor, selectedShapes.map(({ id }) => id), 'svg');
   try {
-    if (selectedShapes.some(isValidImageShape)) {
-      await withEmbeddedImageAssets(editor, selectedShapes, copySelected);
-    } else {
-      await copySelected();
-    }
+    await withEmbeddedImageAssets(editor, selectedShapes, copySelected);
   } catch (error) {
     logger.warn({ logCode: 'whiteboard_copy_image_as_svg_error' }, error?.message || error);
   }
@@ -349,7 +345,13 @@ const Whiteboard = React.memo((props) => {
       ...actions,
       'copy-as-svg': {
         ...actions['copy-as-svg'],
-        onSelect: () => copySelectionAsSvg(editor),
+        onSelect: (source) => {
+          const selectedShapes = editor.getSelectedShapes();
+          if (!selectedShapes.some(isValidImageShape)) {
+            return actions['copy-as-svg'].onSelect(source);
+          }
+          return copySelectionAsSvg(editor);
+        },
       },
       'flip-horizontal': {
         ...actions['flip-horizontal'],
@@ -1037,6 +1039,18 @@ const Whiteboard = React.memo((props) => {
         return;
       }
 
+      if (
+        event.shiftKey
+        && key.toLowerCase() === KEYS.c
+        && insertImagesEnabledRef.current
+        && tlEditorRef.current?.getSelectedShapes().some(isValidImageShape)
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        copySelectionAsSvg(tlEditorRef.current);
+        return;
+      }
+
       const ctrlKeyMap = {
         a: () => {
           tlEditorRef.current?.selectAll();
@@ -1050,11 +1064,7 @@ const Whiteboard = React.memo((props) => {
           handleCut(true);
         },
         c: () => {
-          if (event.shiftKey && tlEditorRef.current) {
-            copySelectionAsSvg(tlEditorRef.current);
-          } else {
-            handleCopy();
-          }
+          handleCopy();
         },
         v: () => {
           if (!isPastingRef.current) {

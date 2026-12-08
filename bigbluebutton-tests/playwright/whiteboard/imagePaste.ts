@@ -968,7 +968,7 @@ export class WhiteboardImagePaste extends MultiUsers {
 
     await this.modPage.page.locator(e.wbImageShape).last().click({ force: true });
     await this.modPage.page.locator('#whiteboard-element .tl-container').focus();
-    await this.modPage.page.keyboard.press('Control+Shift+c');
+    await this.modPage.page.keyboard.press('Control+Shift+C');
     let copiedSvg = '';
     await expect
       .poll(async () => {
@@ -1050,6 +1050,19 @@ export class WhiteboardImagePaste extends MultiUsers {
       };
       expect(await submitShapesWithGraphql(this.modPage, this.userPage, [forged])).not.toHaveProperty(id);
       expect((await annotationRows(this.userPage)).some((row) => row.annotationId === id)).toBe(false);
+
+      if (label === 'defaults') {
+        await this.modPage.grantClipboardPermissions();
+        await drawStroke(this.modPage);
+        await this.modPage.waitAndClick(e.wbSelectTool);
+        await this.modPage.page.locator(e.wbDraw).last().click({ force: true });
+        await this.modPage.page.evaluate(() => navigator.clipboard.writeText('default-shortcut-sentinel'));
+        await this.modPage.page.locator('#whiteboard-element .tl-container').focus();
+        await this.modPage.page.keyboard.press('Control+Shift+C');
+        await expect
+          .poll(() => this.modPage.page.evaluate(() => navigator.clipboard.readText()))
+          .toBe('default-shortcut-sentinel');
+      }
     };
 
     await assertDisabled('defaults');

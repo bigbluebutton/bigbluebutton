@@ -132,7 +132,7 @@ The processed files can be found in `/var/bigbluebutton/recording/process/presen
 
 The published files are in `/var/bigbluebutton/recording/publish/presentation/<internal-meeting-id>/`.
 
-Files referenced by recorded whiteboard image shapes are archived under `file-uploads/`. The presentation publisher copies only the referenced files into the playback package and rewrites each shape source to `/presentation/<recordingId>/file-uploads/<file>`. Playback components that predate whiteboard image support ignore the shape without preventing the recording from playing.
+Files referenced by recorded whiteboard image shapes are archived under `file-uploads/`. The presentation publisher copies the whole archived `file-uploads/` directory into the playback package and rewrites each recorded image shape source to `/presentation/<recordingId>/file-uploads/<file>`. Playback components that predate whiteboard image support ignore the shape without preventing the recording from playing.
 
 #### Playback files
 
