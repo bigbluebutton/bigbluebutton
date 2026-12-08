@@ -64,6 +64,14 @@ test("recognizes each supported type and rejects a bad signature", () => {
     ["jpg", Buffer.from([0xff, 0xd8, 0xff])],
     ["gif", Buffer.from("GIF89a0000")],
     ["webp", Buffer.from("RIFF0000WEBP")],
+  ]);
+  for (const [extension, head] of samples) {
+    const type = FILE_TYPES.find(({ ext }) => ext === extension);
+    assert(type);
+    assert.equal(type.matches(head), true);
+    assert.equal(type.matches(Buffer.from("invalid")), false);
+  }
+  const fileSamples = new Map<string, Buffer>([
     ["pdf", Buffer.from("%PDF-1.7\n")],
     [
       "mp4",
@@ -91,10 +99,10 @@ test("recognizes each supported type and rejects a bad signature", () => {
     ["txt", Buffer.from("plain UTF-8 text")],
   ]);
   assert.deepEqual(
-    [...samples.keys()],
+    [...samples.keys(), ...fileSamples.keys()],
     FILE_TYPES.map(({ ext }) => ext),
   );
-  for (const [extension, head] of samples) {
+  for (const [extension, head] of fileSamples) {
     const type = FILE_TYPES.find(({ ext }) => ext === extension);
     assert(type);
     assert.equal(type.matches(head), true);
