@@ -54,6 +54,7 @@ jobs:
         run: |
           bundle exec ruby -Itest -Ilib -e 'ARGV.each { |f| require File.expand_path(f) }' \
             test/recordandplayback/test_file_uploads_chat.rb \
+            test/recordandplayback/test_file_uploads_chat_files.rb \
             test/recordandplayback/generators/test_events.rb
 
   shared-notes-server:

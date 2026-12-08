@@ -1,0 +1,191 @@
+import { expect } from '@playwright/test';
+
+import { elements as e } from '../core/elements';
+import { readRows, sendMutation, waitForServerToCatchUp } from '../core/graphql';
+import { test } from '../core/setup/fixtures';
+import { CHAT_SEND, choose, enabled, join, joinViewer, lastMessage, png, send, watchNetwork } from './attachments';
+import {
+  allChatAttachmentsEnabled,
+  fileAttachments,
+  fileAttachmentsEnabled,
+  fileLabels,
+  uploadDirect,
+} from './fileAttachments';
+
+const CHAT_SET_PINNED =
+  'mutation ChatSetPinned($chatId: String!, $messageId: String!, $pinned: Boolean!) { chatSetPinned(chatId: $chatId, messageId: $messageId, pinned: $pinned) }';
+const PUBLIC_MESSAGES =
+  'subscription { chat_message_public(order_by: { createdAt: asc }) { message messageMetadata } }';
+
+test.describe.configure({ mode: 'serial' });
+
+test.describe('Chat file attachments @ci', () => {
+  test('shows every file type and label to the sender and a second participant', async ({ browser, page }) => {
+    const network = watchNetwork(page);
+    const moderator = await join(browser, page, allChatAttachmentsEnabled);
+    const viewer = await joinViewer(browser, moderator.meetingId);
+    await choose(page, fileAttachments);
+    await send(page, 'eight file types');
+
+    for (const raw of [page, viewer.page.page]) {
+      const message = await lastMessage(raw);
+      const rows = message.locator(e.chatAttachmentFile);
+      await expect(rows).toHaveCount(fileAttachments.length);
+      for (let index = 0; index < fileAttachments.length; index += 1) {
+        await expect(rows.nth(index)).toContainText(fileAttachments[index].name);
+        await expect(rows.nth(index)).toContainText(fileLabels[index]);
+        await expect(rows.nth(index)).toContainText(/\d+ (?:B|KB)/);
+      }
+    }
+    expect(network.uploads).toHaveLength(fileAttachments.length);
+    network.uploads.forEach(({ status }) => expect(status).toBe(201));
+    await viewer.context.close();
+  });
+
+  test('downloads a file from its row and from the message toolbar', async ({ browser, page }) => {
+    await join(browser, page, fileAttachmentsEnabled);
+    await choose(page, [fileAttachments[0]]);
+    await send(page, 'download file');
+    const message = await lastMessage(page);
+
+    const rowResponse = page.waitForResponse((response) => response.url().includes('/fileUpload/'));
+    const rowDownload = page.waitForEvent('download');
+    await message.locator(e.chatAttachmentDownload).click();
+    const [response, download] = await Promise.all([rowResponse, rowDownload]);
+    expect(response.headers()['content-disposition']).toBe('attachment');
+    expect(download.suggestedFilename()).toBe('report.pdf');
+
+    await message.hover();
+    const toolbarDownload = page.waitForEvent('download');
+    await message.locator(e.chatMessageDownload).click();
+    expect((await toolbarDownload).suggestedFilename()).toBe('report.pdf');
+  });
+
+  test('previews files in replies, pins and saved chat', async ({ browser, page }) => {
+    const moderator = await join(browser, page, allChatAttachmentsEnabled);
+    const viewer = await joinViewer(browser, moderator.meetingId, 'File viewer');
+    await choose(page, [fileAttachments[0], png('preview.png')]);
+    await send(page, 'preview source');
+    const source = page
+      .locator(e.chatMessageItem)
+      .filter({ has: page.locator(e.chatAttachments) })
+      .last();
+    await expect(source).toBeVisible();
+    const messageId = await source.locator('[data-chat-message-id]').first().getAttribute('data-chat-message-id');
+    expect(messageId).toBeTruthy();
+    await source.hover();
+    await source.locator(e.replyMessageButton).click();
+    await expect(page.locator(e.chatAttachmentPreview)).toContainText('[Attached file] report.pdf');
+    await expect(page.locator(e.chatAttachmentPreview)).toContainText('+1');
+    await send(page, 'reply');
+    await expect((await lastMessage(page)).locator(e.chatAttachmentPreview)).toContainText('+1');
+
+    await sendMutation(moderator, CHAT_SET_PINNED, 'chatSetPinned', {
+      chatId: 'MAIN-PUBLIC-GROUP-CHAT',
+      messageId,
+      pinned: true,
+    });
+    await expect(page.locator(e.pinnedMessage).locator(e.chatAttachmentPreview)).toContainText(
+      '[Attached file] report.pdf',
+    );
+
+    await page.locator(e.chatOptions).click();
+    const saved = page.waitForEvent('download');
+    await page.locator(e.chatSave).click();
+    const savedBody = await (await saved).createReadStream().then(async (stream) => {
+      const chunks: Buffer[] = [];
+      for await (const part of stream!) chunks.push(Buffer.from(part));
+      return Buffer.concat(chunks).toString();
+    });
+    expect(savedBody).toContain('[Attached file] report.pdf');
+
+    await viewer.context.close();
+  });
+
+  test('keeps mixed attachment order and refuses executable and macro files locally', async ({ browser, page }) => {
+    const network = watchNetwork(page);
+    await join(browser, page, allChatAttachmentsEnabled);
+    await choose(page, [png('one.png'), png('two.png'), fileAttachments[0]]);
+    await send(page, 'mixed content');
+    const message = await lastMessage(page);
+    const children = await message
+      .locator(e.chatAttachments)
+      .evaluate((node) => Array.from(node.children).map((child) => child.className));
+    expect(children[0]).toContain('bbb-chat-attachments__gallery');
+    await expect(message.locator(e.chatAttachmentImage)).toHaveCount(2);
+    await expect(message.locator(e.chatAttachmentFile)).toHaveCount(1);
+    await expect(message.locator(e.chatMessageContent)).toContainText('mixed content');
+    expect(
+      await message.evaluate(
+        (node, selectors) => {
+          const gallery = node.querySelector(selectors.gallery);
+          const file = node.querySelector(selectors.file);
+          const text = node.querySelector(selectors.text);
+          if (!gallery || !file || !text) return false;
+          const before = (left: Element, right: Element) =>
+            // eslint-disable-next-line no-bitwise
+            Boolean(left.compareDocumentPosition(right) & Node.DOCUMENT_POSITION_FOLLOWING);
+          return before(gallery, file) && before(file, text);
+        },
+        {
+          gallery: '.bbb-chat-attachments__gallery',
+          file: e.chatAttachmentFile,
+          text: '[data-test="messageContent"]',
+        },
+      ),
+    ).toBe(true);
+
+    const uploadsBefore = network.uploads.length;
+    for (const refused of [
+      { name: 'program.exe', mimeType: 'application/octet-stream', buffer: Buffer.from('MZ') },
+      { name: 'macro.docm', mimeType: 'application/zip', buffer: Buffer.from('PK\x03\x04') },
+    ]) {
+      await choose(page, [refused]);
+      await expect(page.locator(e.errorTypingIndicator)).toContainText(refused.name);
+      expect(network.uploads).toHaveLength(uploadsBefore);
+    }
+  });
+
+  test('keeps image and file settings independent and removes forged files', async ({ browser, page }) => {
+    const imageNetwork = watchNetwork(page);
+    const imageModerator = await join(browser, page, enabled);
+    await choose(page, [fileAttachments[0]]);
+    await expect(page.locator(e.errorTypingIndicator)).toContainText(/report\.pdf|supported|type/i);
+    expect(imageNetwork.uploads).toHaveLength(0);
+    expect((await uploadDirect(imageModerator, fileAttachments[0])).status).toBe(415);
+    await sendMutation(imageModerator, CHAT_SEND, 'chatSendMessage', {
+      chatId: 'MAIN-PUBLIC-GROUP-CHAT',
+      chatMessageInMarkdownFormat: 'forged pdf',
+      metadata: {
+        attachments: [
+          {
+            url: '/bigbluebutton/fileUpload/other/0f8fad5b-d9cb-469f-a165-70867728950e.pdf',
+            name: 'forged.pdf',
+            size: 10,
+            mime: 'application/pdf',
+          },
+        ],
+      },
+    });
+    await waitForServerToCatchUp(imageModerator);
+    const rows = await readRows<{ message: string; messageMetadata: string }>(
+      imageModerator,
+      PUBLIC_MESSAGES,
+      'chat_message_public',
+    );
+    const forged = rows.find(({ message }) => message === 'forged pdf');
+    expect(JSON.parse(forged?.messageMetadata || '{}').attachments).toBeUndefined();
+
+    const filesContext = await browser.newContext({ ignoreHTTPSErrors: true });
+    const filesRaw = await filesContext.newPage();
+    await join(browser, filesRaw, fileAttachmentsEnabled);
+    await choose(filesRaw, [fileAttachments[0]]);
+    await send(filesRaw, 'file only');
+    await expect((await lastMessage(filesRaw)).locator(e.chatAttachmentFile)).toHaveCount(1);
+    const fileNetwork = watchNetwork(filesRaw);
+    await choose(filesRaw, [png('refused.png')]);
+    await expect(filesRaw.locator(e.errorTypingIndicator)).toContainText(/refused\.png|supported|type/i);
+    expect(fileNetwork.uploads).toHaveLength(0);
+    await filesContext.close();
+  });
+});
