@@ -1,6 +1,7 @@
 package org.bigbluebutton.core.apps
 
 import java.io.File
+import java.nio.charset.StandardCharsets
 
 import com.typesafe.config.{ Config, ConfigFactory }
 import org.scalatest.flatspec.AnyFlatSpec
