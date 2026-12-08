@@ -21,6 +21,13 @@ export class ConversionLimitExceededError extends Error {
   }
 }
 
+export function conversionSocketError(error: Error & { code?: string }): Error {
+  if (error.code === 'ECONNRESET' || error.code === 'EPIPE') {
+    return new ConversionLimitExceededError(`converter connection closed (${error.code})`);
+  }
+  return error;
+}
+
 /**
  * Replaces emoji Unicode characters in HTML with inline base64-encoded SVG <img> tags.
  * wkhtmltopdf cannot render emoji glyphs from fonts, but it can render <img> elements.
@@ -140,7 +147,7 @@ export function convertThroughSocket(socketPath: string, html: string, timeoutMs
     });
     socket.on('connect', () => socket.end(html, 'utf-8'));
     socket.on('data', (chunk: Buffer) => chunks.push(chunk));
-    socket.on('error', reject);
+    socket.on('error', (error) => reject(conversionSocketError(error)));
     socket.on('close', (hadError) => {
       if (hadError || timedOut) return;
       const pdf = Buffer.concat(chunks);

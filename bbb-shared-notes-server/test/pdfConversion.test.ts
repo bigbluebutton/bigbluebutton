@@ -4,7 +4,11 @@ import net from 'node:net';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ConversionLimitExceededError, convertThroughSocket } from '../src/express/handlers/exportDocumentToPdf.ts';
+import {
+  ConversionLimitExceededError,
+  conversionSocketError,
+  convertThroughSocket,
+} from '../src/express/handlers/exportDocumentToPdf.ts';
 import { conversionTimeoutSeconds } from '../docker/conversion-timeout.js';
 
 async function withSocket(
@@ -63,6 +67,11 @@ test('PDF conversion maps a socket timeout to the limit error', async () => {
       ConversionLimitExceededError,
     ),
   );
+});
+
+test('PDF conversion maps a converter socket reset to the limit error', async () => {
+  const reset = Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' });
+  assert.ok(conversionSocketError(reset) instanceof ConversionLimitExceededError);
 });
 
 test('the Docker listener accepts only a positive integer timeout', () => {
