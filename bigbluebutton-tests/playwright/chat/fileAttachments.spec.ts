@@ -160,13 +160,20 @@ test.describe('Chat file attachments @ci', () => {
     await expect(page.locator(e.errorTypingIndicator)).toContainText(/report\.pdf|supported|type/i);
     expect(imageNetwork.uploads).toHaveLength(0);
     expect((await uploadDirect(imageModerator, fileAttachments[0])).status).toBe(415);
+    const imageUpload = await uploadDirect(imageModerator, png('probe.png'));
+    expect(imageUpload.status).toBe(201);
+    const imageMeetingId = imageUpload.body.url.match(/^\/bigbluebutton\/fileUpload\/([^/]+)\//)?.[1];
+    const imageFileId = imageUpload.body.url.match(/\/([^/]+)\.[^.]+$/)?.[1];
+    expect(imageMeetingId).toBeTruthy();
+    expect(imageFileId).toBeTruthy();
+    const forgedImageMeetingUrl = `/bigbluebutton/fileUpload/${imageMeetingId}/${imageFileId}.pdf`;
     await sendMutation(imageModerator, CHAT_SEND, 'chatSendMessage', {
       chatId: 'MAIN-PUBLIC-GROUP-CHAT',
       chatMessageInMarkdownFormat: 'forged pdf',
       metadata: {
         attachments: [
           {
-            url: '/bigbluebutton/fileUpload/other/0f8fad5b-d9cb-469f-a165-70867728950e.pdf',
+            url: forgedImageMeetingUrl,
             name: 'forged.pdf',
             size: 10,
             mime: 'application/pdf',
@@ -185,10 +192,39 @@ test.describe('Chat file attachments @ci', () => {
 
     const filesContext = await browser.newContext({ ignoreHTTPSErrors: true });
     const filesRaw = await filesContext.newPage();
-    await join(browser, filesRaw, fileAttachmentsEnabled);
+    const filesModerator = await join(browser, filesRaw, fileAttachmentsEnabled);
     await choose(filesRaw, [fileAttachments[0]]);
     await send(filesRaw, 'file only');
     await expect((await lastMessage(filesRaw)).locator(e.chatAttachmentFile)).toHaveCount(1);
+    const fileUpload = await uploadDirect(filesModerator, fileAttachments[0]);
+    expect(fileUpload.status).toBe(201);
+    const fileMeetingId = fileUpload.body.url.match(/^\/bigbluebutton\/fileUpload\/([^/]+)\//)?.[1];
+    const fileId = fileUpload.body.url.match(/\/([^/]+)\.[^.]+$/)?.[1];
+    expect(fileMeetingId).toBeTruthy();
+    expect(fileId).toBeTruthy();
+    const forgedFileMeetingUrl = `/bigbluebutton/fileUpload/${fileMeetingId}/${fileId}.pdf`;
+    await sendMutation(filesModerator, CHAT_SEND, 'chatSendMessage', {
+      chatId: 'MAIN-PUBLIC-GROUP-CHAT',
+      chatMessageInMarkdownFormat: 'allowed forged pdf',
+      metadata: {
+        attachments: [
+          {
+            url: forgedFileMeetingUrl,
+            name: 'forged.pdf',
+            size: 10,
+            mime: 'application/pdf',
+          },
+        ],
+      },
+    });
+    await waitForServerToCatchUp(filesModerator);
+    const fileRows = await readRows<{ message: string; messageMetadata: string }>(
+      filesModerator,
+      PUBLIC_MESSAGES,
+      'chat_message_public',
+    );
+    const allowed = fileRows.find(({ message }) => message === 'allowed forged pdf');
+    expect(JSON.parse(allowed?.messageMetadata || '{}').attachments).toHaveLength(1);
     const fileNetwork = watchNetwork(filesRaw);
     await choose(filesRaw, [png('refused.png')]);
     await expect(filesRaw.locator(e.errorTypingIndicator)).toContainText(/refused\.png|supported|type/i);
