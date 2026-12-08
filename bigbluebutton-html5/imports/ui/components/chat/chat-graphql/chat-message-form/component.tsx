@@ -690,13 +690,14 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
           discardStagedFiles(submitFiles, submitChatId);
           if (currentChatIdRef.current === submitChatId) sendCancelEvents();
         } catch (e) {
+          const editError = e instanceof Error ? e : new Error(String(e));
           logger.error({
             logCode: 'chat_edit_message_error',
             extraInfo: {
-              errorName: e?.name,
-              errorMessage: e?.message,
+              errorName: editError.name,
+              errorMessage: editError.message,
             },
-          }, `Editing the message failed: ${e?.message}`);
+          }, `Editing the message failed: ${editError.message}`);
           return;
         }
       } else if (!chatSendMessageLoading) {
@@ -712,10 +713,11 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
             });
             if (currentChatIdRef.current === submitChatId) sendCancelEvents();
           } catch (sendError) {
+            const error = sendError instanceof Error ? sendError : new Error(String(sendError));
             logger.error({
               logCode: 'chat_send_message_error',
-              extraInfo: { errorMessage: sendError?.message },
-            }, `Sending the message failed: ${sendError?.message}`);
+              extraInfo: { errorMessage: error.message },
+            }, `Sending the message failed: ${error.message}`);
             return;
           }
         } else {
