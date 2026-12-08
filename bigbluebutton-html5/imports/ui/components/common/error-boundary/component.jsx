@@ -134,10 +134,11 @@ class ErrorBoundary extends Component {
     }
   }
 
-  componentDidUpdate() {
+  componentDidUpdate(prevProps, prevState) {
     const { error, errorInfo } = this.state;
     const { logMetadata: { logCode, logMessage } } = this.props;
-    if (error || errorInfo) {
+    const isNewError = error !== prevState.error || errorInfo !== prevState.errorInfo;
+    if ((error || errorInfo) && isNewError) {
       // eslint-disable-next-line no-console
       console.log('%cErrorBoundary caught an error: ', 'color: red', error);
       // eslint-disable-next-line no-console
