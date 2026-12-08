@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Accept: application/xml gets the same XML answer as any other Accept,
+# with no sessions and with one. Runs alone after the others (serial), like
+# getSessions.list.empty, for the empty list.
+id: getSessions.format.accept-xml
+title: getSessions answers XML to Accept application/xml
+endpoint: getSessions
+class: contract
+tags: [ci, serial]
+requires: [akka]
+steps:
+  - call: getSessions
+    headers: {Accept: application/xml}
+    # Until the other cases' meetings, and with them their sessions, are gone.
+    eventually: {within: 10s, every: 200ms, until: {messageKey: noSessions}}
+    expect:
+      format: xml
+      returncode: SUCCESS
+      messageKey: noSessions
+      xpath: {/response/sessions/meeting: {count: 0}}
+  - call: create
+    params: {meetingID: "${uid}", name: Accept XML}
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  - call: join
+    params: {meetingID: "${uid}", fullName: Ann, role: moderator, redirect: "false"}
+    golden: off
+    expect: {returncode: SUCCESS}
+  - call: getSessions
+    headers: {Accept: application/xml}
+    expect:
+      format: xml
+      returncode: SUCCESS
+      xpath: {"/response/sessions/meeting[meetingID='${intId}']/userName": Ann}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

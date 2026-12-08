@@ -2187,6 +2187,19 @@ The classes cover the avatars, the navigation sidebar and its items, the sidebar
 
 Pass the stylesheet with `userdata-bbb_custom_style_url` or `userdata-bbb_custom_style` as above, or set `public.app.customStyleUrl` in `/etc/bigbluebutton/bbb-html5.yml` to load it for every user (a `userdata-bbb_custom_style_url` on the join URL replaces it for that user).
 
+##### Custom styles in the dark theme
+
+The client's colors are CSS custom properties. The dark theme is a stylesheet, `theme-dark.css`, that gives them dark values while `data-theme="dark"` is set on the `<html>` element. A custom stylesheet that sets a color in `:root` therefore changes the light theme only. To change the dark value of a color, set the same name with `-dark-theme` appended; `--color-overlays-dark-theme` sets every raised surface (menus, dropdowns, toasts) at once:
+
+```css
+:root {
+  --color-background-dark-theme: #101418;
+  --color-overlays-dark-theme: #22272e;
+}
+```
+
+Brand colors (the primary, danger, success and warning colors, the user role colors, badges and links) have no dark value of their own, so the value a custom stylesheet gives them applies in both themes. The full list of the colors that have a dark value is in [theme-dark.css](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-release/bigbluebutton-html5/public/stylesheets/theme-dark.css).
+
 #### Send client logs to the server
 
 Step-by-step instructions for how to configure logs from clients to be logged in a server log file are located in [Administration -> Configuration Files](/administration/configuration-files#logs-sent-directly-from-the-client)

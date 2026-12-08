@@ -33,16 +33,19 @@ if [ ! -z "$FORCE_COMMIT_DATE" ]; then
     COMMIT_DATE=$FORCE_COMMIT_DATE
 fi
 
-# Arrange to write the docker container ID to a temp file, then run
-# the container detached and immediately attach it (without stdin) so
-# we can catch CTRL-C in this script and kill the container if so.
+# Arrange to write the docker container ID to a temp file, then create
+# the container and start it attached (without stdin), so the build's
+# exit code is returned even when it finishes quickly, and so we can
+# catch CTRL-C in this script and kill the container if so. If the
+# attach returns while the container is still running (a signal cut it
+# short), kill the container and fail instead of reporting success.
 
 DOCKER_CONTAINER_ID_FILE=$(mktemp)
 rm $DOCKER_CONTAINER_ID_FILE
 
 kill_docker() {
    if [[ -r $DOCKER_CONTAINER_ID_FILE ]]; then
-      sudo docker kill $(cat $DOCKER_CONTAINER_ID_FILE)
+      sudo docker rm -f $(cat $DOCKER_CONTAINER_ID_FILE)
       sudo rm $DOCKER_CONTAINER_ID_FILE
    fi
    tput cnorm
@@ -75,7 +78,7 @@ done
 
 
 # -v "$CACHE_DIR/dev":/root/dev
-sudo docker run --rm --detach --cidfile $DOCKER_CONTAINER_ID_FILE \
+sudo docker create --rm --cidfile $DOCKER_CONTAINER_ID_FILE \
         --env GIT_REV=$GIT_REV --env COMMIT_DATE=$COMMIT_DATE --env LOCAL_BUILD=$LOCAL_BUILD \
         --mount type=bind,src="$PWD",dst=/mnt \
         --mount type=bind,src="${PWD}/artifacts,dst=/artifacts" \
@@ -87,7 +90,8 @@ sudo docker run --rm --detach --cidfile $DOCKER_CONTAINER_ID_FILE \
 #        -v "$CACHE_DIR/$DISTRO/.m2:/root/.m2" \
 #        -v "$TMP/$TARGET:$TMP/$TARGET"  \
 
-sudo docker attach --no-stdin $(sudo cat $DOCKER_CONTAINER_ID_FILE)
+sudo docker start --attach $(sudo cat $DOCKER_CONTAINER_ID_FILE) < /dev/null
+sudo docker kill $(sudo cat $DOCKER_CONTAINER_ID_FILE) 2> /dev/null && exit 1
 sudo rm $DOCKER_CONTAINER_ID_FILE
 
 find artifacts
