@@ -62,7 +62,10 @@ func cmdSettings(args []string, stdout, stderr io.Writer) int {
 		return exitUsage
 	}
 	if len(res.Problems) > 0 {
-		fmt.Fprintf(stderr, "bbb-conform: %d problem(s) loading the cases: run bbb-conform validate\n", len(res.Problems))
+		for _, p := range res.Problems {
+			fmt.Fprintln(stderr, p)
+		}
+		fmt.Fprintf(stderr, "bbb-conform: %d problem(s) loading the cases in %s\n", len(res.Problems), *cases)
 		return exitUsage
 	}
 	in.Cases = res.Cases

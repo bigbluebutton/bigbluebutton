@@ -57,7 +57,8 @@ func TestSettings(t *testing.T) {
 		{"a key with no row", append(args(), "--properties", newKey), exitFailed, "settings: 2 rows", "newKey: no row"},
 		{"no table", append(args(), "--table", filepath.Join(dir, "nope.yaml")), exitUsage, "", "nope.yaml"},
 		{"a properties file it can't read", append(args(), "--properties", badProps), exitUsage, "", "continues the line"},
-		{"cases that don't load", append(args(), "--cases", "../../internal/spec/testdata/invalid"), exitUsage, "", "run bbb-conform validate"},
+		{"cases that don't load", append(args(), "--cases", "../../internal/spec/testdata/invalid"), exitUsage, "", "problem(s) loading the cases in ../../internal/spec/testdata/invalid\n"},
+		{"cases that don't load: their problems", append(args(), "--cases", "../../internal/spec/testdata/invalid"), exitUsage, "", "invalid/bad-class.yaml:5: class:"},
 		{"an argument", append(args(), "extra"), exitUsage, "", "unexpected argument"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
