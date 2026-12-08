@@ -222,8 +222,13 @@ public class MeetingService implements MessageListener {
     return headers;
   }
 
-  public FileUploadToken getFileUploadToken(String token) { return token == null ? null : fileUploadTokens.get(token); }
-  public FileUploadToken consumeFileUploadToken(String token, FileUploadToken expected) { return token != null && expected != null && fileUploadTokens.remove(token, expected) ? expected : null; }
+  public FileUploadToken getFileUploadToken(String token) {
+    return token == null ? null : fileUploadTokens.get(token);
+  }
+
+  public FileUploadToken consumeFileUploadToken(String token, FileUploadToken expected) {
+    return token != null && expected != null && fileUploadTokens.remove(token, expected) ? expected : null;
+  }
   void processFileUploadToken(FileUploadToken token) {
     long cutoff = System.currentTimeMillis() - 60_000;
     fileUploadTokens.values().removeIf(existing -> existing.createdAt < cutoff);

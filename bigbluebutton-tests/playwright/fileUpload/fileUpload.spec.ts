@@ -7,7 +7,10 @@ import { test } from '../core/setup/fixtures';
 
 const enabled = { public: { chat: { imageAttachments: { enabled: true } } } };
 const png = Array.from(
-  Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAUAAAAC0CAIAAABqhmJGAAAACXBIWXMAAAABAAAAAQBPJcTWAAACJUlEQVR4nO3TwQkAIBDAsBPcf2RxBz9SSCbop2vmDNC0fwcA7wwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoawC/2qA8zvcEvNAAAAAElFTkSuQmCC', 'base64'),
+  Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAUAAAAC0CAIAAABqhmJGAAAACXBIWXMAAAABAAAAAQBPJcTWAAACJUlEQVR4nO3TwQkAIBDAsBPcf2RxBz9SSCbop2vmDNC0fwcA7wwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoYwA0OYgSHMwBBmYAgzMIQZGMIMDGEGhjADQ5iBIczAEGZgCDMwhBkYwgwMYQaGMANDmIEhzMAQZmAIMzCEGRjCDAxhBoawC/2qA8zvcEvNAAAAAElFTkSuQmCC',
+    'base64',
+  ),
 );
 
 async function moderator(
@@ -21,17 +24,17 @@ async function moderator(
   return page;
 }
 
-async function upload(page: Page, token: string, userId?: string) {
+async function upload(page: Page, token: string, userId?: string, bytes = png, name = 'one.png') {
   const path = '/bigbluebutton/fileUpload/upload';
   const url = await signedFileUrl(page, path, token, userId);
   return page.page.evaluate(
-    async ({ url, png }) => {
+    async ({ url, bytes, name }) => {
       const form = new FormData();
-      form.append('file', new File([new Uint8Array(png)], 'one.png', { type: 'image/png' }));
+      form.append('file', new File([new Uint8Array(bytes)], name, { type: 'image/png' }));
       const response = await fetch(url, { method: 'POST', body: form, credentials: 'include' });
       return { status: response.status, body: await response.json().catch(() => null) };
     },
-    { url, png },
+    { url, bytes, name },
   );
 }
 
@@ -40,29 +43,62 @@ test.describe('File upload service', { tag: '@ci' }, () => {
     const mod = await moderator(browser, page, testInfo);
     const row = await requestFileUploadToken(mod, 'chat', 'MAIN-PUBLIC-GROUP-CHAT');
     expect(row.errorCode).toBe('');
-    const result = await upload(mod, row.token, row.userId);
+    const twoMegabytes = [...png, ...new Array(2 * 1024 * 1024 - png.length).fill(0)];
+    const result = await upload(mod, row.token, row.userId, twoMegabytes);
     expect(result.status, JSON.stringify(result.body)).toBe(201);
     const readUrl = await signedFileUrl(mod, result.body.url, undefined, row.userId);
     const whole = await mod.page.evaluate(async (url) => {
       const response = await fetch(url, { credentials: 'include' });
-      return { status: response.status, size: (await response.arrayBuffer()).byteLength };
+      return {
+        status: response.status,
+        size: (await response.arrayBuffer()).byteLength,
+        contentType: response.headers.get('content-type'),
+        disposition: response.headers.get('content-disposition'),
+        nosniff: response.headers.get('x-content-type-options'),
+        policy: response.headers.get('content-security-policy'),
+        ranges: response.headers.get('accept-ranges'),
+      };
     }, readUrl);
-    expect(whole).toEqual({ status: 200, size: png.length });
+    expect(whole).toEqual({
+      status: 200,
+      size: twoMegabytes.length,
+      contentType: 'image/png',
+      disposition: 'inline',
+      nosniff: 'nosniff',
+      policy: "default-src 'none'; sandbox",
+      ranges: 'bytes',
+    });
     const range = await mod.page.evaluate(async (url) => {
-      const response = await fetch(url, { credentials: 'include', headers: { Range: 'bytes=0-7' } });
+      const response = await fetch(url, { credentials: 'include', headers: { Range: 'bytes=0-99' } });
       return {
         status: response.status,
         length: response.headers.get('content-length'),
         size: (await response.arrayBuffer()).byteLength,
       };
     }, readUrl);
-    expect(range).toEqual({ status: 206, length: '8', size: 8 });
-    await mod.page.goto(new URL(readUrl, mod.page.url()).toString());
+    expect(range).toEqual({ status: 206, length: '100', size: 100 });
+    const sessionToken = await mod.page.evaluate(() => sessionStorage.getItem('sessionToken'));
+    expect(readUrl).not.toContain(sessionToken);
   });
   test('rejects content outside the enabled group', async ({ browser, page }, testInfo) => {
     const mod = await moderator(browser, page, testInfo);
-    const row = await requestFileUploadToken(mod, 'chat', 'MAIN-PUBLIC-GROUP-CHAT');
-    expect((await upload(mod, row.token, row.userId)).status).toBe(201);
+    let row = await requestFileUploadToken(mod, 'chat', 'MAIN-PUBLIC-GROUP-CHAT');
+    expect((await upload(mod, row.token, row.userId, Array.from(Buffer.from('plain text')), 'text.png')).status).toBe(
+      415,
+    );
+    row = await requestFileUploadToken(mod, 'chat', 'MAIN-PUBLIC-GROUP-CHAT');
+    const tooWide = [...png];
+    tooWide.splice(16, 4, 0, 0, 0x10, 0x01);
+    const dimensions = await upload(mod, row.token, row.userId, tooWide);
+    expect(dimensions.status).toBe(422);
+    expect(dimensions.body).toMatchObject({ code: 'image_dimensions_exceed_maximum', maxWidth: 4096 });
+    const atLimit = [...png, ...new Array(5 * 1024 * 1024 - png.length).fill(0)];
+    row = await requestFileUploadToken(mod, 'chat', 'MAIN-PUBLIC-GROUP-CHAT');
+    expect((await upload(mod, row.token, row.userId, atLimit)).status).toBe(201);
+    row = await requestFileUploadToken(mod, 'chat', 'MAIN-PUBLIC-GROUP-CHAT');
+    const overLimit = await upload(mod, row.token, row.userId, [...atLimit, 0]);
+    expect(overLimit.status).toBe(413);
+    expect(overLimit.body).toEqual({ code: 'file_too_large' });
   });
   test('rejects a reused upload token', async ({ browser, page }, testInfo) => {
     const mod = await moderator(browser, page, testInfo);
@@ -86,6 +122,12 @@ test.describe('File upload service', { tag: '@ci' }, () => {
   });
   test('does not expose health through nginx', async ({ browser, page }, testInfo) => {
     const mod = await moderator(browser, page, testInfo);
+    const meetingId = await mod.page.evaluate(
+      () => sessionStorage.getItem('meetingId') || sessionStorage.getItem('BBB_meetingId'),
+    );
+    expect(
+      await mod.page.evaluate((id) => fetch(`/bigbluebutton/fileUpload/${id}`).then((r) => r.status), meetingId),
+    ).toBe(404);
     expect(await mod.page.evaluate(() => fetch('/health').then((r) => r.status))).toBe(404);
   });
   test('create quota parameters keep uploads authorized', async ({ browser, page }, testInfo) => {
@@ -95,7 +137,12 @@ test.describe('File upload service', { tag: '@ci' }, () => {
       createParameter: 'fileUploadMeetingQuotaMb=1&fileUploadUserQuotaMb=1',
       createClientSettingsOverride: enabled,
     });
-    const row = await requestFileUploadToken(mod, 'chat', 'MAIN-PUBLIC-GROUP-CHAT');
-    expect((await upload(mod, row.token, row.userId)).status).toBe(201);
+    const sixHundredKb = [...png, ...new Array(600 * 1024 - png.length).fill(0)];
+    let row = await requestFileUploadToken(mod, 'chat', 'MAIN-PUBLIC-GROUP-CHAT');
+    expect((await upload(mod, row.token, row.userId, sixHundredKb)).status).toBe(201);
+    row = await requestFileUploadToken(mod, 'chat', 'MAIN-PUBLIC-GROUP-CHAT');
+    const refused = await upload(mod, row.token, row.userId, sixHundredKb);
+    expect(refused.status).toBe(413);
+    expect(refused.body).toEqual({ code: 'user_quota_exceeded' });
   });
 });

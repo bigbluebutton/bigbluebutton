@@ -12,7 +12,7 @@
     "serve": "node dist/index.js",
     "lint": "eslint src test --max-warnings 0",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test test/*.test.ts"
+    "test": "node --import tsx --test --test-concurrency=1 test/*.test.ts"
   },
   "dependencies": {
     "express": "^5.2.1",
