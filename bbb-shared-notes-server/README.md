@@ -16,7 +16,8 @@ Restart nginx:
 
 To upload an initial content use the `/create` parameter `sharedNotesInitialContentJsonUrl` and send an URL that points to the initial content
 
-Shared-notes HTML, PDF, text, and Markdown exports embed images that belong to the meeting.
+Shared-notes HTML, PDF, and Markdown exports embed images that belong to the meeting. TXT exports
+write an `[image]` marker instead of embedding image data.
 The server reads them through `fileUpload.endpoint`; `FILE_UPLOAD_ENDPOINT` overrides that setting.
 PDF conversion uses `commandExecution.timeout`, which
 `BBB_SHARED_NOTES_CONVERSION_TIMEOUT` overrides with a positive number of seconds. Raise this

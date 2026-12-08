@@ -162,8 +162,10 @@ export async function embedImagesInHtml(
     if (mode === 'pdf') element.removeAttribute('alt');
   }
 
-  for (const element of [...template.content.querySelectorAll('[data-url]')]) {
-    element.removeAttribute('data-url');
+  for (const element of [...template.content.querySelectorAll('[data-url], [data-name], [data-caption]')]) {
+    for (const attribute of ['data-url', 'data-name', 'data-caption']) {
+      element.removeAttribute(attribute);
+    }
   }
 
   return { html: template.innerHTML, stats: inliner.stats() };
@@ -187,11 +189,17 @@ export async function embedImagesInBlocks(
   const visit = async (items: Block[]): Promise<Block[]> => {
     const result: Block[] = [];
     for (const block of items) {
-      if (['audio', 'file', 'video'].includes(block.type ?? '')) continue;
+      if (['audio', 'file', 'video'].includes(block.type ?? '')) {
+        if (block.children) result.push(...await visit(block.children));
+        continue;
+      }
       if (block.type === 'image') {
         const source = typeof block.props?.url === 'string' ? block.props.url : '';
         const dataUrl = await inliner.inline(source);
-        if (!dataUrl) continue;
+        if (!dataUrl) {
+          if (block.children) result.push(...await visit(block.children));
+          continue;
+        }
         result.push({
           ...block,
           props: { ...block.props, url: dataUrl },

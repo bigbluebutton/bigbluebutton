@@ -1761,7 +1761,8 @@ public:
 
 Restart `bbb-apps-akka` and create a new meeting. A front end can disable the feature for one
 meeting with `disabledFeatures=sharedNotesInsertImages`. Exported HTML, PDF, and Markdown embed
-same-meeting images, so an export does not depend on the live meeting or on adjacent files.
+same-meeting images, so an export does not depend on the live meeting or on adjacent files. Each
+notes document can embed up to 50 images and 20 MB of image data; later images are left out.
 
 The notes server fetches images from `fileUpload.endpoint` in
 `/etc/bigbluebutton/bbb-shared-notes-server.yml`. PDF conversion is all-or-nothing: when the

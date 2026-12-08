@@ -56,7 +56,7 @@ test('real BlockNote HTML preserves a quoted caption, equation, and diagram whil
   assert.match(result.html, /x \+ y/);
   assert.match(result.html, /graph TD; A--&gt;B/);
   assert.match(result.html, /data:image\/png;base64,/);
-  assert.match(result.html, /data-caption="a &gt; &quot;quoted caption&quot;"/);
+  assert.doesNotMatch(result.html, /data-caption=/);
   assert.match(result.html, /<figcaption>a &gt; "quoted caption"<\/figcaption>/);
 });
 
@@ -78,6 +78,22 @@ test('PDF removes alt and failed or invalid image responses remove the image', a
   });
   assert.match(ok.html, /<img src="data:image\/png;base64,/);
   assert.doesNotMatch(ok.html, /alt=/);
+});
+
+test('PDF removes image text attributes while keeping the caption text', async () => {
+  const editor = createServerEditor();
+  const input = await editor.blocksToHTMLLossy([
+    { type: 'image', props: { url: imageUrl, name: 'a😀.png', caption: 'cap 😀' } },
+  ] as never);
+  const result = await embedImagesInHtml(input, documentName, 'pdf', {
+    endpoint: 'http://files/files',
+    fetchImpl: async () => response(),
+  });
+
+  const attributes = [...result.html.matchAll(/<[^>]+>/g)].map(([tag]) => tag).join('\n');
+  assert.doesNotMatch(attributes, /😀/);
+  assert.doesNotMatch(result.html, /\b(?:alt|data-name|data-caption)=/);
+  assert.match(result.html, /<figcaption>[\s\S]*<\/figcaption>/);
 });
 
 test('TXT replaces a valid image with a marker without fetching it', async () => {
@@ -105,6 +121,26 @@ test('Markdown keeps only same-meeting images and embeds them as data URLs', asy
   });
   assert.equal(result.blocks.length, 1);
   assert.match(String(result.blocks[0].children?.[0].props?.url), /^data:image\/png;base64,/);
+});
+
+test('Markdown keeps text nested under an image that cannot be embedded', async () => {
+  const editor = createServerEditor();
+  const embedded = await embedImagesInBlocks([
+    {
+      type: 'image',
+      props: { url: '' },
+      children: [{
+        type: 'paragraph',
+        content: [{ type: 'text', text: 'nested text', styles: {} }],
+      }],
+    },
+  ], documentName, {
+    endpoint: 'http://files/files',
+    fetchImpl: async () => response(),
+  });
+  const markdown = await editor.blocksToMarkdownLossy(embedded.blocks as never);
+
+  assert.match(markdown, /nested text/);
 });
 
 test('the occurrence cap counts duplicate images while fetching each file once', async () => {
