@@ -127,11 +127,38 @@ async function expectImageRendered(testPage: Page, count: number, description: s
 async function expectUploadOnlyPanel(testPage: Page): Promise<void> {
   const panel = testPage.page.locator(e.blockNoteFilePanel);
   await expect(panel, 'the image file panel should open').toBeVisible({ timeout: ELEMENT_WAIT_TIME });
-  await expect(
-    panel.getByRole('tab', { name: /insert image/i }),
-    'the panel should expose its image tab',
-  ).toBeVisible();
+  const insertImageTab = panel.getByRole('tab', { name: /insert image/i });
+  await expect(insertImageTab, 'the panel should expose its image tab').toBeVisible();
   await expect(panel.getByRole('tab', { name: /url|embed/i }), 'the panel should not expose a URL tab').toHaveCount(0);
+
+  const notes = testPage.page.locator('#bn-notes-scroll-container');
+  const [panelBox, notesBox, tabBox] = await Promise.all([
+    panel.boundingBox(),
+    notes.boundingBox(),
+    insertImageTab.boundingBox(),
+  ]);
+  expect(panelBox, 'the file panel should have a bounding box').toBeTruthy();
+  expect(notesBox, 'the notes scroll container should have a bounding box').toBeTruthy();
+  expect(panelBox!.x, 'the file panel should not overflow the notes on the left').toBeGreaterThanOrEqual(notesBox!.x);
+  expect(
+    panelBox!.x + panelBox!.width,
+    'the file panel should not overflow the notes on the right',
+  ).toBeLessThanOrEqual(notesBox!.x + notesBox!.width);
+  const viewport = testPage.page.viewportSize();
+  expect(tabBox, 'the Insert image tab should have a bounding box').toBeTruthy();
+  expect(tabBox!.x, 'the Insert image tab should be in the viewport').toBeGreaterThanOrEqual(0);
+  expect(tabBox!.x + tabBox!.width, 'the Insert image tab should be in the viewport').toBeLessThanOrEqual(
+    viewport!.width,
+  );
+}
+
+async function expectNoGlobalUploadError(testPage: Page, pageErrors: string[], context: string): Promise<void> {
+  await testPage.page.waitForTimeout(100);
+  expect(pageErrors, `${context}: no rejected upload should reach pageerror`).toEqual([]);
+  await expect(
+    testPage.page.getByText(/Something went wrong\. Attempting to recover/),
+    `${context}: the presentation area should not enter recovery`,
+  ).toHaveCount(0);
 }
 
 async function uploadFromOpenPanel(testPage: Page, name = 'notes-image.png'): Promise<void> {
@@ -274,6 +301,8 @@ export class BlockNoteImages extends Join {
 
   async refusedFilesLeaveNoBlock(): Promise<void> {
     const tokenRequests: Request[] = [];
+    const pageErrors: string[] = [];
+    this.modPage.page.on('pageerror', (error) => pageErrors.push(error.message));
     this.modPage.page.on('request', (request) => {
       if (request.postData()?.includes('fileUploadRequestToken')) tokenRequests.push(request);
     });
@@ -297,6 +326,7 @@ export class BlockNoteImages extends Join {
       this.modPage.page.locator(e.blockNoteImageBlock),
       'an oversized image should leave no block',
     ).toHaveCount(0);
+    await expectNoGlobalUploadError(this.modPage, pageErrors, 'oversized paste');
 
     await dispatchFiles(this.modPage, 'drop', [
       { name: 'document.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-') },
@@ -318,6 +348,11 @@ export class BlockNoteImages extends Join {
     );
     await pasteSharedNotesImage(this.modPage, 'capture-token.png');
     await expect.poll(() => uploadUrl, { message: 'a valid image should reach the upload request' }).not.toBe('');
+    await expect(
+      this.modPage.page.locator(e.blockNoteImageBlock),
+      'an aborted upload should remove its empty block',
+    ).toHaveCount(0);
+    await expectNoGlobalUploadError(this.modPage, pageErrors, 'aborted upload');
     const response = await this.modPage.page.request.post(uploadUrl, {
       multipart: {
         file: { name: 'forged.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-forged') },
@@ -327,6 +362,8 @@ export class BlockNoteImages extends Join {
   }
 
   async concurrentUploadsRemoveOnlyTheFailedNestedBlock(): Promise<void> {
+    const pageErrors: string[] = [];
+    this.modPage.page.on('pageerror', (error) => pageErrors.push(error.message));
     await startSharedNotesBlockNote(this.modPage);
     const editor = getBlockNoteEditorLocator(this.modPage);
     await editor.click();
@@ -350,9 +387,18 @@ export class BlockNoteImages extends Join {
       this.modPage.page.locator(e.sharedNotesUploadError),
       'the failed upload should show a warning',
     ).toBeVisible();
+    await expectNoGlobalUploadError(this.modPage, pageErrors, '500 response');
 
-    await dispatchFiles(this.modPage, 'drop', [fixture('one.png'), fixture('two.png'), fixture('three.png')]);
-    await expectImageRendered(this.modPage, 4, 'three files dropped together should create three more image blocks');
+    await dispatchFiles(this.modPage, 'drop', [fixture('one.png'), fixture('failed.png'), fixture('three.png')]);
+    await expectImageRendered(this.modPage, 3, 'the two successful files in a three-file drop should remain');
+    await expect(this.modPage.page.getByRole('img', { name: 'one.png' })).toBeVisible();
+    await expect(this.modPage.page.getByRole('img', { name: 'three.png' })).toBeVisible();
+    await expect(this.modPage.page.getByRole('img', { name: 'failed.png' })).toHaveCount(0);
+    await expect(
+      this.modPage.page.locator(e.sharedNotesUploadError),
+      'the failed middle file should show a warning without stopping the last file',
+    ).toBeVisible();
+    await expectNoGlobalUploadError(this.modPage, pageErrors, 'three-file drop');
   }
 
   async exportsEmbedImages(): Promise<void> {

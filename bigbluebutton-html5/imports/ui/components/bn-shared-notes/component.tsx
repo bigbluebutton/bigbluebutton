@@ -181,6 +181,10 @@ const intlMessages = defineMessages({
     id: 'app.notes.blocknote.insertImage',
     description: 'Label for inserting an image in shared notes',
   },
+  dismissUploadWarning: {
+    id: 'app.notes.blocknote.dismissUploadWarning',
+    description: 'Label for dismissing a shared notes image upload warning',
+  },
 });
 
 const imageExtensions = new Set<string>(IMAGE_EXTENSIONS);
@@ -209,14 +213,28 @@ const removeEmptyImageBlock = (editor: any, blockId?: string) => {
 };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const insertAndUploadImage = async (editor: any, file: File) => {
-  const reference = editor.getTextCursorPosition().block;
+const startImageUpload = (editor: any, file: File, reference = editor.getTextCursorPosition().block) => {
   const [block] = editor.insertBlocks([{ type: 'image', props: { url: '' } }], reference, 'after');
-  const uploaded = await editor.uploadFile(file, block.id);
-  if (!editor.getBlock(block.id)) return;
-  editor.updateBlock(block.id, typeof uploaded === 'string'
-    ? { props: { url: uploaded, name: file.name } }
-    : uploaded);
+  const upload = editor.uploadFile(file, block.id).then((uploaded: string | Record<string, unknown>) => {
+    if (!editor.getBlock(block.id)) return;
+    editor.updateBlock(block.id, typeof uploaded === 'string'
+      ? { props: { url: uploaded, name: file.name } }
+      : uploaded);
+  });
+  return { block, upload };
+};
+
+// Clipboard and drop events are fire-and-forget in BlockNote. Catch each upload
+// independently so one failed file cannot leak an unhandled rejection or stop
+// the remaining files from being inserted.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const insertAndUploadImages = (editor: any, files: File[]) => {
+  let reference = editor.getTextCursorPosition().block;
+  files.forEach((file) => {
+    const { block, upload } = startImageUpload(editor, file, reference);
+    reference = block;
+    upload.catch(() => {});
+  });
 };
 
 function UploadOnlyFilePanel({ blockId }: { blockId: string }) {
@@ -501,8 +519,11 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
             ));
             return false;
           }
-          if (files.length === 1 && isSingleImageHtml(clipboardData.getData('text/html'))) {
-            insertAndUploadImage(currentEditor, files[0]).catch(() => {});
+          const html = clipboardData.getData('text/html');
+          // Mixed HTML keeps BlockNote's normal rich-text paste behavior. A
+          // files-only paste, or the single <img> written by Copy image, is ours.
+          if (!html || isSingleImageHtml(html)) {
+            insertAndUploadImages(currentEditor, files);
             return true;
           }
         }
@@ -639,19 +660,20 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
         ));
         return;
       }
-      if (files.length === 1 && isSingleImageHtml(transfer.getData('text/html'))) {
-        dropEvent.preventDefault();
-        dropEvent.stopPropagation();
-        // The public BlockNote API does not expose drop coordinates.
-        // eslint-disable-next-line no-underscore-dangle
-        const position = editor._tiptapEditor.view.posAtCoords({
-          left: dropEvent.clientX,
-          top: dropEvent.clientY,
-        });
-        // eslint-disable-next-line no-underscore-dangle
-        if (position) editor._tiptapEditor.commands.setTextSelection(position.pos);
-        insertAndUploadImage(editor, files[0]).catch(() => {});
-      }
+      dropEvent.preventDefault();
+      // BlockNote registers its own drop listener on this same element. Stop it
+      // too, otherwise it uploads the first file a second time and can leak its
+      // rejected promise to the global error boundary.
+      dropEvent.stopImmediatePropagation();
+      // The public BlockNote API does not expose drop coordinates.
+      // eslint-disable-next-line no-underscore-dangle
+      const position = editor._tiptapEditor.view.posAtCoords({
+        left: dropEvent.clientX,
+        top: dropEvent.clientY,
+      });
+      // eslint-disable-next-line no-underscore-dangle
+      if (position) editor._tiptapEditor.commands.setTextSelection(position.pos);
+      insertAndUploadImages(editor, files);
     };
     editorElement.addEventListener('drop', handleDrop, true);
     return () => editorElement.removeEventListener('drop', handleDrop, true);
@@ -699,6 +721,12 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
              Shared Notes panel and scrolls the panel when an input is focused. */
           .bn-mantine .bn-form-popover .mantine-TextInput-root {
             width: 100%;
+          }
+          /* BlockNote's 500px default overflows both Shared Notes layouts. */
+          .bn-mantine .bn-panel {
+            box-sizing: border-box;
+            max-width: 100%;
+            width: auto;
           }
           /* Toolbar and editor are siblings inside .bn-container. DOM order matches
              visual order (toolbar first, editor second), so tab order is correct. */
@@ -771,7 +799,7 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
         <Styled.UploadWarning data-test="sharedNotesUploadError" role="alert">
           <span>{uploadNotificationErrorMessage}</span>
           <Button
-            label="Dismiss"
+            label={intl.formatMessage(intlMessages.dismissUploadWarning)}
             onClick={() => setUploadNotificationErrorMessage(null)}
             color="primary"
             size="sm"
