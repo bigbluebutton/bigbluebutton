@@ -1,6 +1,7 @@
 if ($bbb_cors_origin = '') { set $bbb_cors_origin '*'; }
 
 location = /bigbluebutton/fileUpload/upload {
+  if ($request_method != POST) { return 405; }
   auth_request /bigbluebutton/connection/checkFileUploadPostAuthorization;
   auth_request_set $bbb_fu_meeting_id $upstream_http_meeting_id;
   auth_request_set $bbb_fu_user_id $upstream_http_user_id;

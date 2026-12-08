@@ -295,6 +295,16 @@ test.describe('File upload service', { tag: '@ci' }, () => {
     });
     expect(noToken).toBe(403);
 
+    const methodToken = await requestFileUploadToken(mod, 'chat', 'MAIN-PUBLIC-GROUP-CHAT');
+    const methodUrl = await signedFileUrl(mod, '/bigbluebutton/fileUpload/upload', methodToken.token, modToken.userId);
+    expect(
+      await mod.page.evaluate(
+        (url) => fetch(url, { method: 'GET', credentials: 'include' }).then((r) => r.status),
+        methodUrl,
+      ),
+    ).toBe(405);
+    expect((await upload(mod, methodToken.token, modToken.userId)).status).toBe(201);
+
     const viewerToken = await requestFileUploadToken(viewer, 'chat', 'MAIN-PUBLIC-GROUP-CHAT');
     expect((await upload(mod, viewerToken.token, modToken.userId)).status).toBe(403);
 
