@@ -142,6 +142,9 @@ export const signedFileUrl = (url: string, extensions: Set<string>): Promise<str
   const finalPath = `${window.meetingClientSettings.public.app.bbbWebBase}${url.slice('/bigbluebutton'.length)}`;
   const signed = signBbbWebPath(pathnameOf(finalPath, window.location.origin)).then((query) => `${finalPath}?${query}`);
   signedUrlCache.set(url, signed);
+  signed.catch(() => {
+    if (signedUrlCache.get(url) === signed) signedUrlCache.delete(url);
+  });
   return signed;
 };
 
@@ -150,7 +153,9 @@ export const useSignedFileUrl = (url: string, extensions: Set<string>): string =
   useEffect(() => {
     let current = true;
     setSignedUrl('');
-    signedFileUrl(url, extensions).then((value) => current && setSignedUrl(value));
+    signedFileUrl(url, extensions)
+      .then((value) => current && setSignedUrl(value))
+      .catch(() => current && setSignedUrl(''));
     return () => { current = false; };
   }, [url, extensions]);
   return signedUrl;
@@ -171,11 +176,15 @@ const waiting: Array<() => void> = [];
 
 const schedule = async <T>(operation: () => Promise<T>): Promise<T> => {
   const limit = window.meetingClientSettings.public.fileUpload.maxConcurrentUploads;
-  if (activeUploads >= limit) await new Promise<void>((resolve) => waiting.push(resolve));
-  activeUploads += 1;
+  if (activeUploads >= limit) {
+    await new Promise<void>((resolve) => waiting.push(resolve));
+  } else {
+    activeUploads += 1;
+  }
   try { return await operation(); } finally {
-    activeUploads -= 1;
-    waiting.shift()?.();
+    const next = waiting.shift();
+    if (next) next();
+    else activeUploads -= 1;
   }
 };
 
@@ -219,26 +228,31 @@ export const uploadFile = async (file: File, options: UploadOptions): Promise<Up
     throw new FileUploadError('too-large');
   }
   return schedule(async () => {
-    const uploadToken = await requestToken(options);
-    const path = `${window.meetingClientSettings.public.app.bbbWebBase}/fileUpload/upload`;
-    const signature = await signBbbWebPath(pathnameOf(path, window.location.origin), uploadToken);
-    const form = new FormData();
-    form.append('file', file, file.name);
-    const response = await fetch(`${path}?${signature}&uploadToken=${encodeURIComponent(uploadToken)}`, {
-      method: 'POST', credentials: 'include', body: form,
-    });
-    const body = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      throw new FileUploadError(uploadFailureReason(response.status, body.code) as FileUploadReason, {
-        dimensions: body.maxWidth && body.maxHeight
-          ? { maxWidth: body.maxWidth, maxHeight: body.maxHeight }
-          : undefined,
+    try {
+      const uploadToken = await requestToken(options);
+      const path = `${window.meetingClientSettings.public.app.bbbWebBase}/fileUpload/upload`;
+      const signature = await signBbbWebPath(pathnameOf(path, window.location.origin), uploadToken);
+      const form = new FormData();
+      form.append('file', file, file.name);
+      const response = await fetch(`${path}?${signature}&uploadToken=${encodeURIComponent(uploadToken)}`, {
+        method: 'POST', credentials: 'include', body: form,
       });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new FileUploadError(uploadFailureReason(response.status, body.code) as FileUploadReason, {
+          dimensions: body.maxWidth && body.maxHeight
+            ? { maxWidth: body.maxWidth, maxHeight: body.maxHeight }
+            : undefined,
+        });
+      }
+      if (!body.url) throw new FileUploadError('upload-failed');
+      return {
+        url: body.url, name: body.name, size: body.size, mime: body.mime,
+      };
+    } catch (error) {
+      if (error instanceof FileUploadError) throw error;
+      throw new FileUploadError('upload-failed');
     }
-    if (!body.url) throw new FileUploadError('upload-failed');
-    return {
-      url: body.url, name: body.name, size: body.size, mime: body.mime,
-    };
   });
 };
 
