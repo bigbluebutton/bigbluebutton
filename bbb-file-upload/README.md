@@ -12,6 +12,8 @@ The local backend stores each file as:
 
 Only PNG, JPEG, GIF and WebP are accepted in this release. The content signature selects the type; the submitted filename and `Content-Type` do not. The stored UUID prevents the original filename from entering the filesystem. Reads support a single HTTP byte range in `a-b`, `a-` or `-n` form.
 
+Chat file attachment support extends the accepted set with PDF, MP4, MP3, OOXML and OpenDocument files, common archive formats, and UTF-8 text. Macro-enabled Office formats do not have a dedicated type: the browser rejects their extensions, while a direct upload is stored as ZIP because the service does not open archives to inspect their contents.
+
 ## Configuration
 
 Packaged defaults are in `/usr/share/bbb-file-upload/config/default.yml`. Override them in `/etc/bigbluebutton/bbb-file-upload.yml`.

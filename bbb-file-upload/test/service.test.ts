@@ -178,6 +178,255 @@ const formFor = (body: Buffer, name = "one.png") => {
   return form;
 };
 
+test("accepts file signatures, preserves type precedence, and serves files as attachments", async () => {
+  const mp4 = (brand: string) =>
+    Buffer.concat([
+      Buffer.from([0, 0, 0, 20]),
+      Buffer.from("ftyp"),
+      Buffer.from(brand),
+      Buffer.alloc(8),
+    ]);
+  const tar = Buffer.alloc(512);
+  tar.write("ustar", 257);
+  const zip = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0, 0, 0]);
+  const samples: [string, Buffer, string][] = [
+    ["pdf", Buffer.from("%PDF-1.7\n"), "application/pdf"],
+    ["mp4", mp4("isom"), "video/mp4"],
+    ["mp3", Buffer.from([0xff, 0xe2, 0x90]), "audio/mpeg"],
+    [
+      "7z",
+      Buffer.from([0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c]),
+      "application/x-7z-compressed",
+    ],
+    [
+      "rar",
+      Buffer.from([0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x00]),
+      "application/vnd.rar",
+    ],
+    ["tar", tar, "application/x-tar"],
+    ["gz", Buffer.from([0x1f, 0x8b, 0x08]), "application/gzip"],
+    ["bz2", Buffer.from("BZh9"), "application/x-bzip2"],
+    [
+      "xz",
+      Buffer.from([0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00]),
+      "application/x-xz",
+    ],
+    [
+      "zst",
+      Buffer.from([0x28, 0xb5, 0x2f, 0xfd]),
+      "application/zstd",
+    ],
+    ["zip", zip, "application/zip"],
+    [
+      "docx",
+      zip,
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ],
+    [
+      "xlsx",
+      zip,
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ],
+    [
+      "pptx",
+      zip,
+      "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    ],
+    ["odt", zip, "application/vnd.oasis.opendocument.text"],
+    ["ods", zip, "application/vnd.oasis.opendocument.spreadsheet"],
+    ["odp", zip, "application/vnd.oasis.opendocument.presentation"],
+    [
+      "txt",
+      Buffer.from("plain UTF-8 text"),
+      "text/plain; charset=utf-8",
+    ],
+  ];
+  assert.deepEqual(
+    FILE_TYPES.filter(({ group }) => group === "file").map(({ ext }) => ext),
+    samples.map(([ext]) => ext),
+  );
+  for (const brand of [
+    "isom",
+    "iso2",
+    "iso3",
+    "iso4",
+    "iso5",
+    "iso6",
+    "mp41",
+    "mp42",
+    "avc1",
+    "dash",
+    "mmp4",
+    "M4V ",
+  ]) {
+    assert.equal(detectType(mp4(brand), "video.mp4")?.mime, "video/mp4");
+  }
+  for (const header of [
+    [0x49, 0x44, 0x33],
+    [0xff, 0xfb, 0x90],
+    [0xff, 0xe2, 0x90],
+    [0xff, 0xe3, 0x90],
+  ]) {
+    assert.equal(
+      detectType(Buffer.from(header), "audio.mp3")?.mime,
+      "audio/mpeg",
+    );
+  }
+  for (const version of [0x00, 0x01]) {
+    assert.equal(
+      detectType(
+        Buffer.from([0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, version]),
+        "archive.rar",
+      )?.mime,
+      "application/vnd.rar",
+    );
+  }
+  for (const body of [mp4("heic"), mp4("qt  "), mp4("3gp4")]) {
+    assert.equal(detectType(body, "video.mp4"), undefined);
+  }
+  for (const header of [
+    [0xff, 0xea, 0x90],
+    [0xff, 0xf9, 0x90],
+    [0xff, 0xfb, 0x00],
+    [0xff, 0xfb, 0xf0],
+    [0xff, 0xfb, 0x0c],
+  ]) {
+    assert.equal(detectType(Buffer.from(header), "audio.mp3"), undefined);
+  }
+  assert.equal(
+    FILE_TYPES.find(({ ext }) => ext === "pdf")?.matches(Buffer.from("%PDF")),
+    false,
+  );
+  assert.equal(
+    detectType(Buffer.from([0xef, 0xbb, 0xbf, 0x68, 0x69]), "bom.txt")?.mime,
+    "text/plain; charset=utf-8",
+  );
+  assert.equal(
+    detectType(
+      Buffer.from("name,city\nAna,Rio\n", "ascii"),
+      "plain.csv",
+    )?.mime,
+    "text/plain; charset=utf-8",
+  );
+  assert.equal(
+    detectType(
+      Buffer.from([0x6e, 0x61, 0x6d, 0x65, 0x2c, 0xe9]),
+      "accent.csv",
+    ),
+    undefined,
+  );
+
+  const dir = await temporaryDirectory();
+  await withServer(new LocalStorage(dir), async (root) => {
+    const upload = (body: Buffer, name: string, groups = "file") =>
+      fetch(`${root}/upload`, {
+        method: "POST",
+        headers: identityHeaders({ "Upload-Groups": groups }),
+        body: formFor(body, name),
+      });
+    for (const [ext, body, mime] of samples) {
+      const response = await upload(body, `sample.${ext}`);
+      assert.equal(response.status, 201, ext);
+      const uploaded = (await response.json()) as {
+        url: string;
+        name: string;
+        mime: string;
+      };
+      assert.equal(uploaded.mime, mime, ext);
+      const stored = uploaded.url.split("/").pop()!;
+      const read = await fetch(`${root}/files/${meeting}/${stored}`);
+      assert.equal(read.status, 200, ext);
+      assert.equal(read.headers.get("content-type"), mime, ext);
+      assert.equal(read.headers.get("content-disposition"), "attachment", ext);
+    }
+    for (const [name, body, expected, mime] of [
+      [
+        "relatorio.docx",
+        zip,
+        "relatorio.docx",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      ],
+      ["dados", zip, "dados.zip", "application/zip"],
+      [
+        "config.yml",
+        Buffer.from("enabled: true\n"),
+        "config.yml",
+        "text/plain; charset=utf-8",
+      ],
+      [
+        "page.html",
+        Buffer.from("<p>text</p>"),
+        "page.html.txt",
+        "text/plain; charset=utf-8",
+      ],
+      ["macro.docm", zip, "macro.docm.zip", "application/zip"],
+      ["planilha.xlsm", zip, "planilha.xlsm.zip", "application/zip"],
+      ["app.jar", zip, "app.jar.zip", "application/zip"],
+      [
+        "page.html",
+        Buffer.from("%PDF-1.7\n"),
+        "page.html.pdf",
+        "application/pdf",
+      ],
+    ] as const) {
+      const response = await upload(body, name);
+      assert.equal(response.status, 201, name);
+      const uploaded = (await response.json()) as {
+        name: string;
+        mime: string;
+      };
+      assert.equal(uploaded.name, expected);
+      assert.equal(uploaded.mime, mime);
+    }
+    let response = await upload(
+      Buffer.from('{"enabled":true}\n'),
+      "config.json",
+    );
+    assert.equal(response.status, 201);
+    const json = (await response.json()) as { url: string };
+    const jsonRead = await fetch(
+      `${root}/files/${meeting}/${json.url.split("/").pop()}`,
+    );
+    assert.equal(
+      jsonRead.headers.get("content-type"),
+      "text/plain; charset=utf-8",
+    );
+    assert.equal(jsonRead.headers.get("content-disposition"), "attachment");
+    for (const [name, body] of [
+      ["nul.txt", Buffer.from([0x61, 0x00, 0x62])],
+      ["invalid.txt", Buffer.from([0xc3, 0x28])],
+      ["utf16.txt", Buffer.from([0xff, 0xfe, 0x61, 0x00])],
+      [
+        "accent.csv",
+        Buffer.from([0x6e, 0x61, 0x6d, 0x65, 0x2c, 0xe9]),
+      ],
+      ["bad.pdf", Buffer.from([0x25, 0x50, 0x44, 0x46, 0x00])],
+      ["heic.mp4", mp4("heic")],
+      ["quicktime.mp4", mp4("qt  ")],
+      ["phone.3gp", mp4("3gp4")],
+      ["reserved-version.mp3", Buffer.from([0xff, 0xea, 0x90])],
+      ["reserved-layer.mp3", Buffer.from([0xff, 0xf9, 0x90])],
+      ["free-bitrate.mp3", Buffer.from([0xff, 0xfb, 0x00])],
+      ["bad-bitrate.mp3", Buffer.from([0xff, 0xfb, 0xf0])],
+      ["reserved-sample-rate.mp3", Buffer.from([0xff, 0xfb, 0x0c])],
+      ["program.exe", Buffer.from([0x4d, 0x5a, 0x00, 0x00])],
+      ["legacy.doc", Buffer.from([0xd0, 0xcf, 0x11, 0xe0])],
+    ] as const) {
+      const rejected = await upload(body, name);
+      assert.equal(rejected.status, 415, name);
+    }
+    response = await upload(Buffer.from("%PDF-1.7\n"), "document.pdf", "image");
+    assert.equal(response.status, 415);
+    response = await upload(png, "photo.png", "image");
+    assert.equal(response.status, 201);
+    const image = (await response.json()) as { url: string };
+    const imageRead = await fetch(
+      `${root}/files/${meeting}/${image.url.split("/").pop()}`,
+    );
+    assert.equal(imageRead.headers.get("content-disposition"), "inline");
+  });
+});
+
 test("enforces the storage layout for every backend call", async () => {
   const dir = await temporaryDirectory();
   const storage = new LocalStorage(dir);
