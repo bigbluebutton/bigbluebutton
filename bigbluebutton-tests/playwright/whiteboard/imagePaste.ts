@@ -769,9 +769,10 @@ export class WhiteboardImagePaste extends MultiUsers {
       await this.modPage.page.evaluate(() => sessionStorage.getItem('sessionToken')),
     );
 
-    await this.modPage.page.route('**/fileUpload/**', (route) => route.abort());
+    const imageSource = (await currentImageShape(this.modPage)).meta.bbbImageSrc;
+    await this.modPage.page.route(`**${imageSource}`, (route) => route.fulfill({ status: 404, body: '' }));
     const withoutImage = await exportSlideSnapshot(this.modPage);
-    await this.modPage.page.unroute('**/fileUpload/**');
+    await this.modPage.page.unroute(`**${imageSource}`);
     expect(
       await differentPixelCount(this.modPage, baseline, withoutImage),
       'a failed image read must leave the image rectangle blank instead of copying the slide into it',
@@ -920,7 +921,7 @@ export class WhiteboardImagePaste extends MultiUsers {
       });
     const assertClipboardSafe = async () => {
       const value = JSON.stringify(await clipboard());
-      expect(value).not.toContain(sessionStorage.getItem('sessionToken'));
+      expect(value).not.toContain(sessionToken);
       return value;
     };
 
