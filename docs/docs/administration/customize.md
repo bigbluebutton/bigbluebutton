@@ -2185,6 +2185,19 @@ The classes cover the avatars, the navigation sidebar and its items, the sidebar
 
 Pass the stylesheet with `userdata-bbb_custom_style_url` or `userdata-bbb_custom_style` as above, or set `public.app.customStyleUrl` in `/etc/bigbluebutton/bbb-html5.yml` to load it for every user (a `userdata-bbb_custom_style_url` on the join URL replaces it for that user).
 
+##### Custom styles in the dark theme
+
+The client's colors are CSS custom properties. The dark theme is a stylesheet, `theme-dark.css`, that gives them dark values while `data-theme="dark"` is set on the `<html>` element. A custom stylesheet that sets a color in `:root` therefore changes the light theme only. To change the dark value of a color, set the same name with `-dark-theme` appended; `--color-overlays-dark-theme` sets every raised surface (menus, dropdowns, toasts) at once:
+
+```css
+:root {
+  --color-background-dark-theme: #101418;
+  --color-overlays-dark-theme: #22272e;
+}
+```
+
+Brand colors (the primary, danger, success and warning colors, the user role colors, badges and links) have no dark value of their own, so the value a custom stylesheet gives them applies in both themes. The full list of the colors that have a dark value is in [theme-dark.css](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-release/bigbluebutton-html5/public/stylesheets/theme-dark.css).
+
 #### Send client logs to the server
 
 Step-by-step instructions for how to configure logs from clients to be logged in a server log file are located in [Administration -> Configuration Files](/administration/configuration-files#logs-sent-directly-from-the-client)
@@ -2279,7 +2292,9 @@ Override its packaged configuration in `/etc/bigbluebutton/bbb-file-upload.yml`.
 
 The meeting quota defaults to 100 MB and the participant quota defaults to 25 MB. Set the server defaults with `fileUploadMeetingQuotaMb` and `fileUploadUserQuotaMb` in `/etc/bigbluebutton/bbb-web.properties`, or pass the parameters with the same names to `create`. Both values must be positive integers. Invalid values use the server default. Participant usage is held in the service memory, so restarting the service resets that part of the quota.
 
-The token request limit is configured separately in `/etc/bigbluebutton/bbb-apps-akka.conf`. Keep it aligned with the service rate limit. The accepted image types are:
+The `bbb-file-upload` package is upgraded through the `bigbluebutton` meta-package. If you edited `/etc/nginx/conf.d/bbb-upstreams.conf`, the package keeps your file on upgrade. Before upgrading, add `upstream bbb-file-upload { server 127.0.0.1:8094; }` to it.
+
+The token request limit is configured separately with `apps.fileUploadTokenMaxRequests` and `apps.fileUploadTokenWindowSec` in `/etc/bigbluebutton/bbb-apps-akka.conf`. Keep it aligned with the service rate limit. If a server quota default is `0` or less and a meeting has no valid value for the matching create parameter, that meeting refuses every upload. The accepted image types are:
 
 - PNG
 - JPEG

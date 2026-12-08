@@ -12,4 +12,21 @@ class CanSendToChatSpec extends AnyFlatSpec {
     assert(GroupChatApp.decideChatSend(true, true, false, true, false, false, false) == GroupChatApp.Refused)
     assert(GroupChatApp.decideChatSend(true, true, false, true, true, false, false) == GroupChatApp.Allowed)
   }
+
+  "chat send derivation" should "let a moderator member lift private locks and disabled private chat" in {
+    assert(GroupChatApp.deriveChatSend(true, true, false, true, true, false, true, true, false, false, true) == GroupChatApp.Allowed)
+  }
+
+  it should "refuse a locked viewer when private chat is disabled and no moderator participates" in {
+    assert(GroupChatApp.deriveChatSend(true, true, false, true, false, false, false, true, false, false, true) == GroupChatApp.Refused)
+  }
+
+  it should "ignore permission locks when permission checking is disabled" in {
+    assert(GroupChatApp.deriveChatSend(true, true, false, true, false, false, false, true, false, false, false) == GroupChatApp.Allowed)
+  }
+
+  it should "distinguish a permission refusal from ejection of a non-member" in {
+    assert(GroupChatApp.deriveChatSend(true, true, false, true, false, false, false, true, false, false, true) == GroupChatApp.Refused)
+    assert(GroupChatApp.deriveChatSend(true, false, false, false, false, false, false, false, false, false, true) == GroupChatApp.NotParticipant)
+  }
 }

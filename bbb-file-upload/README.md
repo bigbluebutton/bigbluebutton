@@ -47,4 +47,4 @@ npm test
 - `GET /files/<meeting-id>/<stored-name>`: returns a whole file or one byte range.
 - `GET /health`: returns the service status and active backend.
 
-Every error is JSON with a stable `code`. File contents, signed URLs and upload tokens are never written to the service log.
+Every error is JSON with a stable `code`. Requests are logged without their query string; file contents, signed URLs and upload tokens are not logged.

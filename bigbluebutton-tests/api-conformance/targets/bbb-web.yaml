@@ -81,4 +81,5 @@ profiles:
   generate-pngs:         {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" generate-pngs'}
   leftover-page-token-keys: {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" leftover-page-token-keys'}
   clamav-scan-unreachable: {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" clamav-scan-unreachable'}
+  pod-limit:             {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" pod-limit'}
   default:               {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" default'}

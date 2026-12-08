@@ -663,8 +663,13 @@ public class Meeting {
         return userCameraCap;
     }
 
-    public Integer getFileUploadMeetingQuotaMb() { return fileUploadMeetingQuotaMb; }
-    public Integer getFileUploadUserQuotaMb() { return fileUploadUserQuotaMb; }
+    public Integer getFileUploadMeetingQuotaMb() {
+        return fileUploadMeetingQuotaMb;
+    }
+
+    public Integer getFileUploadUserQuotaMb() {
+        return fileUploadUserQuotaMb;
+    }
 
     public Integer getMaxPinnedCameras() {
         return maxPinnedCameras;
@@ -1112,8 +1117,15 @@ public class Meeting {
             return this;
         }
 
-        public Builder withFileUploadMeetingQuotaMb(Integer quota) { this.fileUploadMeetingQuotaMb = quota; return this; }
-        public Builder withFileUploadUserQuotaMb(Integer quota) { this.fileUploadUserQuotaMb = quota; return this; }
+        public Builder withFileUploadMeetingQuotaMb(Integer quota) {
+            this.fileUploadMeetingQuotaMb = quota;
+            return this;
+        }
+
+        public Builder withFileUploadUserQuotaMb(Integer quota) {
+            this.fileUploadUserQuotaMb = quota;
+            return this;
+        }
 
         public Builder withMaxPinnedCameras(Integer pins) {
             this.maxPinnedCameras = pins;

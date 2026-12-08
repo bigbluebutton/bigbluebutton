@@ -49,9 +49,7 @@ trait SendGroupChatMessageMsgHdlr extends HandlerHelpers {
           chat <- state.groupChats.find(msg.body.chatId)
         } yield {
           val chatIsPrivate = chat.access == GroupChatAccess.PRIVATE;
-          val userIsAParticipant = chat.users.exists(u => u.id == sender.id);
 
-          if ((chatIsPrivate && userIsAParticipant) || !chatIsPrivate) {
             val moderatorChatEmphasizedEnabled = getConfigPropertyValueByPathAsBooleanOrElse(
               liveMeeting.clientSettings,
               "public.chat.moderatorChatEmphasized",
@@ -118,7 +116,6 @@ trait SendGroupChatMessageMsgHdlr extends HandlerHelpers {
               PermissionCheck.ejectUserForFailedPermission(msg.header.meetingId, msg.header.userId, reason, bus.outGW, liveMeeting)
               state
             }
-          } else state
         }
 
         newState match {
