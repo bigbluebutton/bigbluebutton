@@ -174,6 +174,8 @@ These changes apply to the client configuration file (`/etc/bigbluebutton/bbb-ht
 - `public.chat.mentions.pickerLimit` (default `5`), `public.chat.mentions.pickerDebounceMs` (default `500`) and `public.chat.mentions.maxWords` (default `3`) - the mention list in the chat: how many participants it shows, the delay before a refined name is looked up, and how many words after the `@` still count as a name. See [Mention participants in the chat](#mention-participants-in-the-chat).
 - `public.layout.layoutViewEnabled` (default `true`) - whether moderators and the presenter get the Layout view button to hide participants without camera. Per meeting: `disabledFeatures=layoutView`. See [Hide participants without camera](#hide-participants-without-camera).
 - `public.presentation.insertPagesEnabled` (default `true`; absent counts as `false`) - allows the presenter to insert pages into the open presentation; bbb-apps-akka checks it on every request. See [Insert pages into a presentation](#insert-pages-into-a-presentation).
+- `public.fileUpload.maxFileSizeKb` (default `5120`) - the maximum file size the client accepts before upload, in kilobytes.
+- `public.fileUpload.maxConcurrentUploads` (default `2`) - the maximum number of uploads the client starts at the same time.
 
 ### Override file location changes
 
