@@ -538,21 +538,22 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
         if (insertImagesEnabled && currentEditor.isEditable && clipboardData.files.length > 0) {
           const files = Array.from(clipboardData.files);
           const html = clipboardData.getData('text/html');
-          // Mixed HTML keeps BlockNote's normal rich-text paste behavior,
+          // Mixed HTML follows the normal paste path, including its size limit,
           // regardless of any file representation the browser adds.
-          if (html && !isSingleImageHtml(html)) return defaultPasteHandler();
-          const unsupported = files.find((fileItem) => !isSupportedImageFile(fileItem));
-          if (unsupported) {
-            setUploadNotificationErrorMessage(uploadErrorMessage(
-              intlRef.current,
-              new FileUploadError('unsupported-type'),
-              unsupported.name,
-            ));
-            return false;
+          if (!html || isSingleImageHtml(html)) {
+            const unsupported = files.find((fileItem) => !isSupportedImageFile(fileItem));
+            if (unsupported) {
+              setUploadNotificationErrorMessage(uploadErrorMessage(
+                intlRef.current,
+                new FileUploadError('unsupported-type'),
+                unsupported.name,
+              ));
+              return false;
+            }
+            // A files-only paste, or the single <img> written by Copy image, is ours.
+            insertAndUploadImages(currentEditor, files);
+            return true;
           }
-          // A files-only paste, or the single <img> written by Copy image, is ours.
-          insertAndUploadImages(currentEditor, files);
-          return true;
         }
 
         // Get text content from clipboard

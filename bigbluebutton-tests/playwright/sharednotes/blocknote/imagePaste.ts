@@ -654,5 +654,30 @@ export class BlockNoteImages extends Join {
       getBlockNoteEditorLocator(this.modPage),
       'mixed HTML should keep the normal rich-text paste even when its accompanying file is unsupported',
     ).toContainText('rich text with an unsupported accompanying file');
+
+    const maxPasteLengthKb = await this.modPage.page.evaluate(
+      () =>
+        (
+          globalThis as unknown as {
+            meetingClientSettings: { public: { sharedNotes: { maxLengthForContentUpdate: number } } };
+          }
+        ).meetingClientSettings.public.sharedNotes.maxLengthForContentUpdate,
+    );
+    const oversizedMarker = 'oversized mixed HTML must not be pasted';
+    const styleFiller = 'mso-style-name:oversized;'.repeat(60);
+    const chunkCount = Math.ceil((maxPasteLengthKb * 1024 + 200000) / (styleFiller.length + 60));
+    const oversizedHtml = Array.from(
+      { length: chunkCount },
+      (_, index) => `<p><span style="${styleFiller}">${index === 0 ? oversizedMarker : `w${index}`}</span></p>`,
+    ).join('');
+    await dispatchFiles(this.modPage, 'paste', [fixture('oversized-mixed.png')], oversizedHtml);
+    await expect(
+      this.modPage.page.locator('[data-test="noteSizeError"]'),
+      'oversized mixed HTML with an accompanying image should show the paste-size warning',
+    ).toBeVisible();
+    await expect(
+      getBlockNoteEditorLocator(this.modPage),
+      'oversized mixed HTML with an accompanying image should paste nothing',
+    ).not.toContainText(oversizedMarker);
   }
 }
