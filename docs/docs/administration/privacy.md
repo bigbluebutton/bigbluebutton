@@ -84,7 +84,7 @@ including outside recording marks and in a public chat message that was later de
 only by private chat is not included. Published playback packages contain only files referenced by the
 content that each format publishes. Uploaded files in raw recordings follow the raw cleanup described
 above, including the cleanup of meetings without recording marks; files copied into a published package
-remain until that recording is deleted.
+remain until that recording is deleted because the daily cleanup does not delete published recordings.
 
 ##### Resolution
 
