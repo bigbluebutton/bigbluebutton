@@ -963,8 +963,13 @@ export class WhiteboardImagePaste extends MultiUsers {
     await this.modPage.page.locator(e.wbImageShape).last().click({ force: true });
     await this.modPage.page.locator('#whiteboard-element .tl-container').focus();
     await this.modPage.page.keyboard.press('ControlOrMeta+Shift+c');
-    const copiedSvg = await assertClipboardSafe();
-    expect(copiedSvg).toContain('<svg');
+    let copiedSvg = '';
+    await expect
+      .poll(async () => {
+        copiedSvg = await assertClipboardSafe();
+        return copiedSvg;
+      })
+      .toContain('<svg');
     expect(copiedSvg).toMatch(/<image[^>]+href=["']data:image\//);
     expect(copiedSvg).not.toContain('/fileUpload/');
 
