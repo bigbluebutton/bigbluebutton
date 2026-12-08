@@ -13,6 +13,7 @@ const playAndRetry = async (mediaElement, maxRetries = DEFAULT_MAX_RETRIES) => {
 
   while (!played && attempt < maxRetries && mediaElement.paused) {
     try {
+      // eslint-disable-next-line no-await-in-loop
       await playElement();
       played = true;
       return played;
@@ -21,7 +22,7 @@ const playAndRetry = async (mediaElement, maxRetries = DEFAULT_MAX_RETRIES) => {
     }
   }
 
-  return played || mediaElement.paused;
+  return played || !mediaElement.paused;
 };
 
 export default playAndRetry;

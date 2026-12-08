@@ -56,7 +56,7 @@ with BigBlueButton; if not, see <http://www.gnu.org/licenses/>.
          messages are mapped to the messages of the insert, and their files moved into the target. -->
     <bean id="insertPagesDeliveryService" class="org.bigbluebutton.presentation.imp.InsertPagesDeliveryService">
         <property name="presentationDir" value="${presentationDir}"/>
-        <property name="pageTokenSecret" value="${pageTokenSecret}"/>
+        <property name="pageTokenSecret" ref="pageTokenKey"/>
         <property name="rejectedPresentationRegistry" ref="rejectedPresentationRegistry"/>
     </bean>
 

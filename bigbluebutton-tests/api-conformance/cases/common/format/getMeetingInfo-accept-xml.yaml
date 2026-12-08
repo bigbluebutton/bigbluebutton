@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Accept: application/xml gets the same XML answer as any other Accept, for
+# a meeting and for one the server doesn't know.
+id: getMeetingInfo.format.accept-xml
+title: getMeetingInfo answers XML to Accept application/xml
+endpoint: getMeetingInfo
+class: contract
+tags: [ci]
+requires: [akka]
+steps:
+  - call: create
+    params: {meetingID: "${uid}", name: Accept XML}
+    golden: off
+    expect: {returncode: SUCCESS}
+  - call: getMeetingInfo
+    params: {meetingID: "${uid}"}
+    headers: {Accept: application/xml}
+    expect: {format: xml, returncode: SUCCESS, xpath: {/response/meetingName: Accept XML}}
+  - call: getMeetingInfo
+    params: {meetingID: "${uid}-missing"}
+    headers: {Accept: application/xml}
+    expect: {format: xml, returncode: FAILED, messageKey: notFound, message: A meeting with that ID does not exist}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

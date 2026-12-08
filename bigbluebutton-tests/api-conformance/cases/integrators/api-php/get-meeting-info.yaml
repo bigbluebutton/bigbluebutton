@@ -1,0 +1,51 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# bigbluebutton-api-php's getMeetingInfo sends meetingID only
+# (bigbluebutton/bigbluebutton-api-php@7152515e23, src/BigBlueButton.php:
+# 451-456). Besides the meeting's fields (src/Core/Meeting.php), it reads
+# each attendee's userID, fullName, role, isPresenter, isListeningOnly,
+# hasJoinedVoice, hasVideo, clientType and customdata
+# (src/Core/Attendee.php), and every metadata element.
+id: getMeetingInfo.api-php.attendees
+title: bigbluebutton-api-php's getMeetingInfo gives the attendee and metadata fields it reads
+endpoint: getMeetingInfo
+class: contract
+tags: [ci, presence]
+requires: [akka, presence]
+steps:
+  - call: create
+    sign: sha256
+    params: {meetingID: "${uid}", name: Molecular Chemistry, meta_course: chem-101}
+    golden: off
+    expect: {returncode: SUCCESS}
+  - presence: {action: join, as: ann, args: {meetingID: "${uid}", fullName: Ann Example, role: MODERATOR, userID: ann-1}}
+    golden: off
+  # bbb-web learns of the join from akka-apps a moment later.
+  - call: getMeetingInfo
+    sign: sha256
+    params: {meetingID: "${uid}"}
+    eventually: {within: 10s, every: 200ms, until: {xpath: {/response/participantCount: "1"}}}
+    expect:
+      returncode: SUCCESS
+      xpath:
+        /response/meetingName: Molecular Chemistry
+        /response/running: "true"
+        /response/participantCount: "1"
+        /response/moderatorCount: "1"
+        /response/attendees/attendee/userID: ann-1
+        /response/attendees/attendee/fullName: Ann Example
+        /response/attendees/attendee/role: MODERATOR
+        /response/attendees/attendee/isPresenter: {type: bool}
+        /response/attendees/attendee/isListeningOnly: {type: bool}
+        /response/attendees/attendee/hasJoinedVoice: {type: bool}
+        /response/attendees/attendee/hasVideo: {type: bool}
+        /response/attendees/attendee/clientType: {exists: true}
+        /response/attendees/attendee/customdata: {exists: true}
+        /response/metadata/course: chem-101
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    sign: sha256
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

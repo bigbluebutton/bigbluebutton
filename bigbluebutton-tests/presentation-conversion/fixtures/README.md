@@ -48,7 +48,7 @@ Rules the manifest lint enforces:
 - `file` exists, unless the tier is `runtime` or `private`.
 - Base64 uploads (`create`, `insertDocument`) must stay under 650 000 bytes per file. nginx caps the request body of `/bigbluebutton/api/*` at its 1 MB default, so bigger files use `create-url` or `insertDocument-url`.
 - `rejected:<ERROR_KEY>` uses the key akka-apps stores in `pres_presentation.uploadErrorMsgKey`: `FILE_TOO_LARGE`, `PAGE_COUNT_EXCEEDED`, `PAGE_COUNT_FAILED`, `CONVERSION_TIMEOUT`, `OFFICE_DOC_CONVERSION_FAILED`, `OFFICE_DOC_CONVERSION_INVALID`, `INVALID_MIME_TYPE`, `FILE_VIRUS`, `SCAN_FAILED`.
-- `dropped` means the upload left no presentation behind: no directory and no database row. That is how `create` reports most rejections today.
+- `dropped` means the upload left no presentation behind: no directory and no database row. That is how `create` and `insertDocument` report a document they can't fetch.
 - `measure` records whatever happens and never fails. Use it for a new fixture until its first run shows the behaviour, then freeze the observed outcome.
 
 ## Checks

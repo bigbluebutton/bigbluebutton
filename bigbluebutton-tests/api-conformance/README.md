@@ -172,7 +172,8 @@ profiles:
 **Profiles on a full install.** `targets/bbb-web.yaml` lists the suite's
 profiles with `env/full-install/profile.sh` as their command. Each profile
 is an overlay, `env/bbb-web/profiles/<name>.properties`, and some also have
-akka-apps settings, `<name>.akka.conf` (HOCON; `chapter-breaks` does):
+akka-apps settings, `<name>.akka.conf` (HOCON; `chapter-breaks` and
+`pod-limit` do):
 
 ```sh
 export BBB_EXEC="docker exec -i bbb40"     # or local, or "ssh root@host"
@@ -250,7 +251,7 @@ go run ./cmd/bbb-conform run --target ../targets/bbb-web.yaml --cases ../cases -
 |---|---|
 | `debs` | Builds the five packages the stack runs (bbb-web, bbb-apps-akka, bbb-graphql-server, bbb-graphql-middleware, bbb-graphql-actions) with their own build scripts, in the image CI builds them in. `PKGS=bbb-web` builds one. About 20 minutes cold. |
 | `up` | Renders the configuration, builds what changed and starts the stack, then waits until every service is healthy (about a minute). `CLAMAV=1` adds a ClamAV daemon. `COVERAGE=1` starts bbb-web with JaCoCo's agent (see [Coverage](#coverage-coverage)). |
-| `env` | Prints the variables the runner reads: `BBB_URL`, `BBB_SECRET`, `BBB_PAGE_TOKEN_SECRET`, `BBB_TAP_URL`, `BBB_TAP_TOKEN`, `BBB_SINK_URL`, `BBB_SINK_READ_URL`, `BBB_SINK_HTTP_URL`, `BBB_SINK_LOCAL_URL`, `BBB_SINK_TOKEN`, `BBB_FIXTURE_URL`, `BBB_WEB_DIRECT_URL`, `TURN_SECRET` (read from `env/bbb-web/turn-stun-servers.xml`), `BBB_PROFILE_CMD` and `SSL_CERT_FILE`. The tokens are made once, in `env/.state/tokens.env`. |
+| `env` | Prints the variables the runner reads: `BBB_URL`, `BBB_SECRET`, `BBB_TAP_URL`, `BBB_TAP_TOKEN`, `BBB_SINK_URL`, `BBB_SINK_READ_URL`, `BBB_SINK_HTTP_URL`, `BBB_SINK_LOCAL_URL`, `BBB_SINK_TOKEN`, `BBB_FIXTURE_URL`, `BBB_WEB_DIRECT_URL`, `TURN_SECRET` (read from `env/bbb-web/turn-stun-servers.xml`), `BBB_PROFILE_CMD` and `SSL_CERT_FILE`. The tokens are made once, in `env/.state/tokens.env`. |
 | `profile` | `NAME=reveal-version` switches bbb-web to a profile in `env/bbb-web/profiles/`, `NAME=default` back; without `NAME`, prints the one in force. Cases use it through `BBB_PROFILE_CMD`. |
 | `reset` | Starts again from nothing: no meetings, an empty data directory, the default profile. A profile switch waits until it is done. |
 | `check-copies` | Warns about the package files Tier 1 mirrors by hand that changed since it last followed them (see below). |
@@ -1201,7 +1202,7 @@ key. A key is one path segment: no `/`, and neither `fixtures`,
 | Key | Meaning |
 |---|---|
 | `call` | An API call name, sent to the target's API prefix. `""` is the version endpoint. |
-| `route`, `pathParams` | A non-API route (presentation, connection, textTrack), mapped per target. A `subrequest` route sends the client's `baseUrl` cookies and keeps none; any other route keeps and sends cookies as an API call does ([routes](#target-files)). |
+| `route`, `pathParams` | A non-API route (presentation, connection, textTrack) or the API prefix itself (`api-root`, with its trailing slash), mapped per target. A `subrequest` route sends the client's `baseUrl` cookies and keeps none; any other route keeps and sends cookies as an API call does ([routes](#target-files)). |
 | `url` | An absolute URL sent as it is, e.g. a link getJoinUrl returned. |
 | `method` | A HEAD response has no body, so a HEAD step can only check `status`, `headers` and `redirect`, and capture headers. |
 | `params` | Query parameters, in the order written. |
@@ -1409,10 +1410,27 @@ go run ./cmd/bbb-conform coverage --report ../out/coverage/jacoco.xml \
   file and prints what the suite reached. `--md` writes a per-package table,
   `--untriaged` lists the methods it doesn't reach that the triage file
   doesn't account for, and `--write-baseline` writes the numbers as a
-  baseline. With `--baseline`, a package whose share of reached methods is
-  more than `--drop-tolerance` percentage points (0.5) below it is a warning;
-  `--fail-on-drop` makes it fail. A triage file that doesn't fit the report
-  fails (exit 1), and then `--write-baseline` writes nothing.
+  baseline. With `--baseline`, a method the baseline reached that the run
+  doesn't is a warning. A method gone from the code isn't one, but a
+  package in scope that the report has no method in is lost whole: the run
+  measured less. A member's closures and lambdas, and a class's anonymous
+  classes, which adding one renumbers, count by how many of them are
+  reached, so one lost while another is gained there goes unseen.
+  `--fail-on-drop` fails the run when there are more such methods than
+  `--drop-allowance` (0): runs differ by a few methods, which wait on
+  timing. A package with no method in scope shows
+  `n/a`. A triage file that doesn't fit the report fails (exit 1), or with
+  `--warn-on-problems` is a warning; either way `--md` lists its problems
+  and `--write-baseline` writes nothing.
+- **When CI fails on a drop.** After a passing suite, the PR job compares
+  the run with `coverage/baseline.json` and fails when it reaches fewer of
+  the baseline's methods than the allowance lets go. A triage file that
+  doesn't fit the report, and a report that can't be made, are only
+  warnings. It names the methods. For each, add a case that reaches it,
+  or, if the change made it unreachable, give it a triage entry and write
+  a new baseline (`--write-baseline`, from a run of CI's selection with
+  the change). A change that reaches more needs nothing: the baseline is a
+  floor, and moving it up is for whoever wants to.
 - **Methods, branches and lines.** The triage file and the baseline
   comparison work on methods. Methods and branches leave out the methods an
   ignore rule names (a branch belongs to one method). Lines are JaCoCo's
@@ -1425,10 +1443,16 @@ go run ./cmd/bbb-conform coverage --report ../out/coverage/jacoco.xml \
 ```yaml
 scope:                       # the packages measured; each takes in its subpackages
   - org.bigbluebutton.web
-ignore:                      # methods compilers generate, left out of the method numbers
-  - classes: "org.bigbluebutton.api2.**"      # * within a name segment, ** across
+ignore:                      # methods left out of the method numbers
+  - classes: "org.bigbluebutton.api2.**"      # * within a name segment, ** across, {a,b} either
     methods: "copy|copy\\$default\\$\\d+"     # a regular expression for the whole name
     reason: Scala case-class members
+  - classes: "org.bigbluebutton.api2.**"
+    forwarders: true                          # only C's static forwarders to C$
+    reason: Scala static forwarders
+  - classes: "org.bigbluebutton.api2.**"
+    companions: true                          # only a case class's companion apply
+    reason: the companion's apply
 methods:                     # one entry per method in scope the suite doesn't reach
   - class: org.bigbluebutton.api.MeetingService
     method: log
@@ -1441,18 +1465,44 @@ methods:                     # one entry per method in scope the suite doesn't r
     # ref, for case: the case or ticket to cover it in; for leftover: the
     # issue, or the list in this repository, that has it
     ref: "https://github.com/bigbluebutton/bigbluebutton/issues/<n>"
+  - classes: "org.bigbluebutton.api2.domain.{User2,Users}{,$}"   # a group
+    methods: "remove|save"                    # optional: all of their methods
+    outcome: leftover
+    ref: coverage/leftovers.md#user2-model
 ```
+
+An ignore rule leaves out methods compilers generate, and methods no run
+measures the same way twice: bbb-web's shutdown hooks run as it stops,
+when the coverage agent writes its data. A group (`classes`, and
+optionally `methods`, instead of `class` and `method`) takes each
+unreached method it matches that no entry for one method names and no
+earlier group took. A group that takes none is a warning. A `forwarders`
+rule leaves out the methods of a class `C` that have no line and whose
+name and descriptor `C$`, the Scala companion object, has too: the
+object's method does the work. A `companions` rule leaves out an `apply`
+of `C$` that takes what a constructor of `C` takes and returns a `C`, the
+one the Scala compiler writes for a case class (and a hand-written one
+with that signature). `coverage/leftovers.md` describes the code with no
+effect that `leftover` entries point to.
 
 An entry for a method outside the scope, one an ignore rule already leaves
 out, an overloaded name without `desc`, or a method the report doesn't have
-is an error, and so is a scope in which the report has no method the ignore
-rules leave in. An entry for a method the suite now reaches is a warning: the
-entry can go. Like everything public here, a note describes behaviour, never
-a weakness (see [Public-repo rule](#public-repo-rule)).
+is an error, and so is a group that matches no method in scope, a scope
+entry the report has no package in, a scope in which the report has no
+method the ignore rules leave in, and a ref to a file the suite doesn't
+have: a ref with a slash is a path from the suite directory (the one
+`coverage/` is in), and its `#` part, in a Markdown file, must be one of
+the file's headings as GitHub links them (a link, inline HTML or
+`_emphasis_` in a heading isn't followed, nor is a heading underlined with
+`===` or `---`). An entry for a method the suite
+now reaches is a warning: the entry can go. Like everything public here, a
+note describes behaviour, never a weakness (see
+[Public-repo rule](#public-repo-rule)).
 
 **`coverage/baseline.json`** holds the numbers to compare with: the tool,
 the scope, and per package (and in total) the covered and missed methods,
-lines and branches, as `--write-baseline` writes them.
+lines and branches, and the methods reached, as `--write-baseline` writes
+them.
 
 ## Public-repo rule
 

@@ -2105,8 +2105,6 @@ These configs can be set in `/etc/bigbluebutton/bbb-web.properties`. The table i
 | `pluginManifestCacheRefreshIntervalMinutes` | How often (in minutes) the plugin manifest cache refresh task runs | Integer | 60 |
 | `allowRequestsWithoutSession` | Allow requests without `JSESSIONID` to be handled (reduces security; only enable for trusted integrations like iframes) | true/false | false _`overwritable`_ |
 | `supportedChecksumAlgorithms` | Hash algorithms accepted when validating API checksums (comma-separated) | sha1, sha256, sha384, sha512 | sha1,sha256,sha384,sha512 |
-| `pageTokenSecret` | Secret used to generate per-page presentation access tokens (HMAC-SHA256). Must be independent from `securitySalt`. The package generates it once in `/etc/bigbluebutton/bbb-web.properties` and keeps it across upgrades; bbb-web refuses to start with the `CHANGE_ME_PAGE_TOKEN_SECRET` placeholder | String | _(generated at install)_ |
-| `beans.presentationService.pageTokenSecret` | Grails bean wiring that injects `pageTokenSecret` into the presentation service. Override only if the presentation service should use a different secret than `pageTokenSecret` | String | _(defaults to `${pageTokenSecret}`)_ |
 | `allowRevealOfBBBVersion` | Allow the `getMeetings` endpoint to reveal the current BigBlueButton version | true/false | false |
 
 - _`overwritable`_: The default is replaced when the matching parameter is present on an API `/create` request. Where the create-side name differs from the property name, it is shown in parentheses (e.g., `defaultMeetingLayout` → `meetingLayout`).
@@ -2171,6 +2169,19 @@ The classes cover the avatars, the navigation sidebar and its items, the sidebar
 ```
 
 Pass the stylesheet with `userdata-bbb_custom_style_url` or `userdata-bbb_custom_style` as above, or set `public.app.customStyleUrl` in `/etc/bigbluebutton/bbb-html5.yml` to load it for every user (a `userdata-bbb_custom_style_url` on the join URL replaces it for that user).
+
+##### Custom styles in the dark theme
+
+The client's colors are CSS custom properties. The dark theme is a stylesheet, `theme-dark.css`, that gives them dark values while `data-theme="dark"` is set on the `<html>` element. A custom stylesheet that sets a color in `:root` therefore changes the light theme only. To change the dark value of a color, set the same name with `-dark-theme` appended; `--color-overlays-dark-theme` sets every raised surface (menus, dropdowns, toasts) at once:
+
+```css
+:root {
+  --color-background-dark-theme: #101418;
+  --color-overlays-dark-theme: #22272e;
+}
+```
+
+Brand colors (the primary, danger, success and warning colors, the user role colors, badges and links) have no dark value of their own, so the value a custom stylesheet gives them applies in both themes. The full list of the colors that have a dark value is in [theme-dark.css](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-release/bigbluebutton-html5/public/stylesheets/theme-dark.css).
 
 #### Send client logs to the server
 
