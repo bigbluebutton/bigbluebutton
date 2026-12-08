@@ -1,6 +1,6 @@
 module.exports = {
   content: ['./src/**/*.{js,jsx,ts,tsx}', './index.html'],
-  darkMode: 'media',
+  darkMode: 'media', // or 'media' or 'class'
   theme: {
     extend: {},
   },

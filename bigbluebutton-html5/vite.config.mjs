@@ -160,7 +160,7 @@ export default defineConfig(({ command, mode }) => {
 
       sourcemap: true,
       // Checked before loading the client, see the browser gate in bigbluebutton-html5/index.html
-      // Note: Keep in sync with bbb-learning-dashboard/vite.config.js
+      // Note: Keep in sync with bbb-learning-dashboard/vite.config.mjs
       target: ['chrome87', 'edge88', 'firefox80', 'safari14'],
       cssCodeSplit: false,
       // Safari 14/15 mis-parse some minified JS; ship an unminified twin.

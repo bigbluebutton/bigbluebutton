@@ -33,7 +33,7 @@ cp .env.example .env
 
 `run-dev.sh` starts the Vite dev server on port 3100 and points nginx at it,
 so the dashboard is reachable through `https://yourdomain/learning-analytics-dashboard/`
-with hot module reload. The build is configured in `vite.config.js`.
+with hot module reload. The build is configured in `vite.config.mjs`.
 
 ---
 
