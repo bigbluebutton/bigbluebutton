@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"go.yaml.in/yaml/v3"
@@ -28,6 +29,10 @@ func TestSuiteCases(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := run([]string{"validate", "--cases", cases, "--golden", filepath.Join(root, "golden", "bbb-web")}, &stdout, &stderr); code != exitOK {
 		t.Fatalf("validate: exit %d\n%s%s", code, stdout.String(), stderr.String())
+	}
+	// The response schemas were checked, not skipped.
+	if !strings.Contains(stdout.String(), "recorded answers fit the response schemas in "+filepath.Join(root, "fixtures", "schemas")) {
+		t.Errorf("validate didn't check the response schemas:\n%s", stdout.String())
 	}
 
 	data, err := os.ReadFile(filepath.Join(root, "targets", "bbb-web.yaml"))

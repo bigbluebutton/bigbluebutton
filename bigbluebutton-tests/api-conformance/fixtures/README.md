@@ -55,6 +55,10 @@ is the same file, with the request recorded under `<key>`.
 - `recordings/`: recordings in every state, laid out like
   `/var/bigbluebutton`, which the tap installs and restores (see its
   README). The sink serves them too, which nothing uses.
+- `schemas/`: the response schemas, one per call or route and body
+  format, which `bbb-conform schemas` makes from `golden/bbb-web/` and
+  `validate --golden` checks against it (see the main README, "Response
+  schemas"). Don't edit them by hand.
 
 `generated/` is the sink's: `fixtures/generated/<name>?_size=N` is a file
 of N bytes made for the request, never a file here. Use it for anything

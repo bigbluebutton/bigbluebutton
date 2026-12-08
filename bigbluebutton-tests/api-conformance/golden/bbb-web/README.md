@@ -2,7 +2,10 @@
 
 These files are `bbb-conform record` output: one per case, holding the
 normalized response of each step (see the main README, "Recording what a
-server answers"). `bbb-conform run --golden` compares against them.
+server answers"). `bbb-conform run --golden` compares against them. The
+response schemas in `fixtures/schemas/` are made from them: after
+recording cases again, run `bbb-conform schemas` (main README, "Response
+schemas").
 
 ## Provenance
 
