@@ -56,7 +56,7 @@ end
 caption_file_notify = proc do |json_filename|
   # There's a possible race condition where we can be notified twice for a new
   # file. That's fine, just do nothing the second time.
-  return unless File.exist?(json_filename)
+  next unless File.exist?(json_filename)
 
   logger.info("Found new caption index file #{json_filename}")
 
