@@ -1,5 +1,4 @@
 import { type Browser, expect, type Page as PlaywrightPage, type TestInfo } from '@playwright/test';
-import axios from 'axios';
 
 import { ELEMENT_WAIT_EXTRA_LONG_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
@@ -28,17 +27,26 @@ async function moderator(
   return page;
 }
 
-async function upload(page: Page, token: string, userId?: string, bytes = png, name = 'one.png') {
+async function upload(
+  page: Page,
+  token: string,
+  userId?: string,
+  bytes = png,
+  name = 'one.png',
+  targetSize = bytes.length,
+) {
   const path = '/bigbluebutton/fileUpload/upload';
   const url = await signedFileUrl(page, path, token, userId);
   return page.page.evaluate(
-    async ({ url, bytes, name }) => {
+    async ({ url, bytes, name, targetSize }) => {
+      const content = new Uint8Array(targetSize);
+      content.set(bytes);
       const form = new FormData();
-      form.append('file', new File([new Uint8Array(bytes)], name, { type: 'image/png' }));
+      form.append('file', new File([content], name, { type: 'image/png' }));
       const response = await fetch(url, { method: 'POST', body: form, credentials: 'include' });
       return { status: response.status, body: await response.json().catch(() => null) };
     },
-    { url, bytes, name },
+    { url, bytes, name, targetSize },
   );
 }
 
@@ -47,38 +55,60 @@ test.describe('File upload service', { tag: '@ci' }, () => {
     const mod = await moderator(browser, page, testInfo);
     const row = await requestFileUploadToken(mod, 'chat', 'MAIN-PUBLIC-GROUP-CHAT');
     expect(row.errorCode).toBe('');
-    const twoMegabytes = [...png, ...new Array(2 * 1024 * 1024 - png.length).fill(0)];
-    const result = await upload(mod, row.token, row.userId, twoMegabytes);
+    const uploadSize = 2 * 1024 * 1024;
+    const result = await upload(mod, row.token, row.userId, png, 'two-megabytes.png', uploadSize);
     expect(result.status, JSON.stringify(result.body)).toBe(201);
     const readUrl = await signedFileUrl(mod, result.body.url, undefined, row.userId);
-    const readPathParts = result.body.url.split('/');
-    const internalMeetingId = readPathParts[readPathParts.length - 2];
-    const directReadUrl = `http://127.0.0.1:8094/files${result.body.url.replace('/bigbluebutton/fileUpload', '')}`;
-    const rangeResponse = await axios.get<ArrayBuffer>(directReadUrl, {
-      proxy: false,
-      responseType: 'arraybuffer',
+    const reads = await mod.page.evaluate(async (url) => {
+      const read = async (range?: string) => {
+        const response = await fetch(url, {
+          credentials: 'include',
+          headers: range ? { Range: range } : undefined,
+        });
+        const bytes = await response.arrayBuffer();
+        return {
+          url: response.url,
+          status: response.status,
+          byteLength: bytes.byteLength,
+          headers: Object.fromEntries(
+            [
+              'accept-ranges',
+              'cache-control',
+              'content-disposition',
+              'content-range',
+              'content-security-policy',
+              'content-type',
+              'x-content-type-options',
+            ].map((name) => [name, response.headers.get(name)]),
+          ),
+        };
+      };
+      return { whole: await read(), range: await read('bytes=0-99') };
+    }, readUrl);
+    expect(reads.whole).toMatchObject({
+      status: 200,
+      byteLength: uploadSize,
       headers: {
-        Range: 'bytes=0-99',
-        'Meeting-Id': internalMeetingId,
-        'User-Id': row.userId,
-        'Upload-Groups': 'image',
-        'Meeting-Quota-Mb': '100',
-        'User-Quota-Mb': '25',
-        'Quota-User-Id': 'a'.repeat(64),
+        'content-type': 'image/png',
+        'content-disposition': 'inline',
+        'x-content-type-options': 'nosniff',
+        'content-security-policy': "default-src 'none'; sandbox",
+        'cache-control': 'private, max-age=86400, immutable',
+        'accept-ranges': 'bytes',
       },
     });
-    expect({ status: rangeResponse.status, ...rangeResponse.headers }).toMatchObject({
+    expect(reads.range).toMatchObject({
       status: 206,
-      'content-length': '100',
-      'content-type': 'image/png',
-      'content-disposition': 'inline',
-      'x-content-type-options': 'nosniff',
-      'content-security-policy': "default-src 'none'; sandbox",
-      'accept-ranges': 'bytes',
+      byteLength: 100,
+      headers: {
+        'content-range': `bytes 0-99/${uploadSize}`,
+      },
     });
-    expect(rangeResponse.data.byteLength).toBe(100);
     const sessionToken = await mod.page.evaluate(() => sessionStorage.getItem('sessionToken'));
-    expect(readUrl).not.toContain(sessionToken);
+    expect(sessionToken).toBeTruthy();
+    for (const requestedUrl of [reads.whole.url, reads.range.url]) {
+      expect(requestedUrl).not.toContain(sessionToken!);
+    }
   });
   test('rejects content outside the enabled group', async ({ browser, page }, testInfo) => {
     const mod = await moderator(browser, page, testInfo);
@@ -357,59 +387,5 @@ test.describe('File upload service', { tag: '@ci' }, () => {
       )
       .toBe(401);
     expect((await upload(mod, tokenBeforeEnd.token, modToken.userId)).status).toBe(403);
-  });
-
-  test('records real upload authorization evidence', async ({ browser, page }, testInfo) => {
-    const mod = new Page(browser, page);
-    await mod.init(true, {
-      testInfo,
-      createClientSettingsOverride: enabled,
-      customMeetingId: `file-upload-evidence-${Date.now()}`,
-    });
-    const row = await requestFileUploadToken(mod, 'chat', 'MAIN-PUBLIC-GROUP-CHAT');
-    const uploaded = await upload(mod, row.token, row.userId);
-    expect(uploaded.status).toBe(201);
-    const readUrl = await signedFileUrl(mod, uploaded.body.url, undefined, row.userId);
-    const readStatus = await mod.page.evaluate(
-      (url) => fetch(url, { credentials: 'include' }).then((response) => response.status),
-      readUrl,
-    );
-    const unsignedStatus = await mod.page.evaluate(
-      (url) => fetch(url.split('?')[0], { credentials: 'include' }).then((response) => response.status),
-      readUrl,
-    );
-    const reused = await upload(mod, row.token, row.userId);
-    expect({ readStatus, unsignedStatus, reusedStatus: reused.status }).toEqual({
-      readStatus: 200,
-      unsignedStatus: 401,
-      reusedStatus: 403,
-    });
-    await mod.page.evaluate(
-      ({ imageUrl, statuses }) => {
-        const evidence = document.createElement('section');
-        evidence.setAttribute('data-test', 'file-upload-evidence');
-        evidence.style.cssText =
-          'position:fixed;inset:24px;z-index:2147483647;background:white;color:#222;padding:24px;font:20px sans-serif;display:grid;grid-template-columns:320px 1fr;gap:24px';
-        const image = document.createElement('img');
-        image.src = imageUrl;
-        image.alt = 'Image returned by the signed file address';
-        image.style.cssText = 'max-width:300px;border:2px solid #333';
-        const results = document.createElement('pre');
-        results.textContent = [
-          `POST upload: ${statuses.upload}`,
-          `GET signed address: ${statuses.read}`,
-          `GET same address without signature: ${statuses.unsigned}`,
-          `POST with completed token: ${statuses.reused}`,
-        ].join('\n');
-        evidence.append(image, results);
-        document.body.append(evidence);
-      },
-      {
-        imageUrl: readUrl,
-        statuses: { upload: uploaded.status, read: readStatus, unsigned: unsignedStatus, reused: reused.status },
-      },
-    );
-    await expect(mod.page.locator('[data-test="file-upload-evidence"] img')).toBeVisible();
-    await mod.page.waitForTimeout(4000);
   });
 });

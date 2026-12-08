@@ -71,7 +71,6 @@ export function createApp(
     const history = (requestHistory.get(key) ?? []).filter(
       (time) => time > cutoff,
     );
-    if (history.length === 0) requestHistory.delete(key);
     if (
       history.length >= config.rateLimit.maxRequestsPerWindow ||
       (activeUploads.get(key) ?? 0) >=
