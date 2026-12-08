@@ -3,11 +3,12 @@ import { BBButton } from '@bigbluebutton/bbb-ui-components-react';
 import { confirmationButtonMinWidth, mdPaddingX } from '/imports/ui/stylesheets/styled-components/general';
 
 // The footer button every modal shares, so a dialog's buttons have the same
-// width whichever modal they sit in. A filled or outlined button gets the
-// Design System floor; a subtle one (a text action such as Cancel) keeps the
-// width of its label. BBButton has no width prop, hence styled().
+// width whichever modal they sit in. A filled button (primary, the lib's
+// default variant) gets the Design System floor; any other variant (an outlined
+// Cancel, a subtle action) keeps the width of its label. BBButton has no width
+// prop, hence styled().
 const FooterButton = styled(BBButton)`
-  ${({ variant }) => variant !== 'subtle' && css`
+  ${({ variant = 'primary' }) => variant === 'primary' && css`
     min-width: ${confirmationButtonMinWidth};
   `}
 `;
