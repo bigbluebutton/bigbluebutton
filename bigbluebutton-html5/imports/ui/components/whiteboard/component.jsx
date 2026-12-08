@@ -1041,7 +1041,7 @@ const Whiteboard = React.memo((props) => {
 
       if (
         event.shiftKey
-        && key.toLowerCase() === KEYS.c
+        && key.toLowerCase() === 'c'
         && insertImagesEnabledRef.current
         && tlEditorRef.current?.getSelectedShapes().some(isValidImageShape)
       ) {
