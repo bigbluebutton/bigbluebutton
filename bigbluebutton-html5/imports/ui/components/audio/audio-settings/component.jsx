@@ -467,7 +467,7 @@ class AudioSettings extends React.Component {
     setFooterContent(
       <ModalStyles.FooterActions>
         <ModalStyles.FooterButton
-          variant="subtle"
+          variant="secondary"
           label={(isConnected || skipAudioOptions())
             ? intl.formatMessage(intlMessages.cancelLabel)
             : intl.formatMessage(intlMessages.backLabel)}

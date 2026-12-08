@@ -441,8 +441,8 @@ class Settings extends Component {
         footerContent={(
           <ModalStyles.FooterActions>
             <ModalStyles.FooterButton
-              variant="subtle"
-              className="bbb-action-button bbb-action-button--subtle"
+              variant="secondary"
+              className="bbb-action-button bbb-action-button--secondary"
               label={intl.formatMessage(intlMessages.CancelLabel)}
               onClick={this.performClose}
             />

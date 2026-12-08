@@ -39,7 +39,7 @@ const UnsavedChangesModal = ({ isOpen, onCancel, onConfirm }) => {
       footerContent={(
         <Styled.Footer>
           <Styled.FooterButton
-            variant="subtle"
+            variant="secondary"
             dataTest="unsavedChangesCancel"
             label={intl.formatMessage(intlMessages.cancelLabel)}
             onClick={onCancel}

@@ -92,8 +92,8 @@ class ConfirmationModal extends Component {
             {!hideCancelButton && (
               <Styled.FooterButton
                 id={this.cancelButtonId}
-                variant="subtle"
-                className="bbb-action-button bbb-action-button--subtle"
+                variant="secondary"
+                className="bbb-action-button bbb-action-button--secondary"
                 dataTest="confirmationModalCancel"
                 label={cancelButtonLabel || intl.formatMessage(messages.noLabel)}
                 onClick={handleClose}

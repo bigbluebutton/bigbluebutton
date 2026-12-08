@@ -109,7 +109,7 @@ const RecordingComponent: React.FC<RecordingComponentProps> = ({
         <Styled.NotificationContent>
           <Styled.NotificationActions>
             <Styled.ActionButton
-              variant="subtle"
+              variant="secondary"
               dataTest="cancelRecordingButton"
               label={cancelButtonLabel}
               onClick={handleCancel}

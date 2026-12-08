@@ -596,7 +596,7 @@ const VideoPreview: React.FC<VideoPreviewProps> = ({
         ) : (
           <Styled.Actions>
             <ModalStyles.FooterButton
-              variant="subtle"
+              variant="secondary"
               dataTest="cancelSharingWebcam"
               label={intl.formatMessage(intlMessages.cancelLabel)}
               onClick={closeModal}

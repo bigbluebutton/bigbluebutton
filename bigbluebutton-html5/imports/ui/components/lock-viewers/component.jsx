@@ -634,7 +634,7 @@ class LockViewersComponent extends Component {
         footerContent={(
           <ModalStyles.FooterActions>
             <ModalStyles.FooterButton
-              variant="subtle"
+              variant="secondary"
               dataTest="cancelLockSettings"
               label={intl.formatMessage(intlMessages.buttonCancel)}
               onClick={closeModal}
