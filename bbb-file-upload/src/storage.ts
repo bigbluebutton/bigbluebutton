@@ -15,4 +15,4 @@ export class LocalStorage implements StorageBackend {
   async get(meetingId:string,name:string):Promise<StoredFile|null> { const target=this.target(meetingId,name); try { const stat=await fs.promises.stat(target); return {body:fs.createReadStream(target),size:stat.size}; } catch(e){if((e as NodeJS.ErrnoException).code==='ENOENT') return null; throw new StorageError('Storage read failed',{cause:e});} }
   async getRange(meetingId:string,name:string,start:number,end?:number):Promise<StoredRange|null> { const target=this.target(meetingId,name); try { const stat=await fs.promises.stat(target); if(start>=stat.size) throw new RangeError('Range outside file'); const actualEnd=Math.min(end ?? stat.size-1,stat.size-1); return {body:fs.createReadStream(target,{start,end:actualEnd}),size:stat.size,start,end:actualEnd}; } catch(e){if((e as NodeJS.ErrnoException).code==='ENOENT') return null; if(e instanceof RangeError) throw e; throw new StorageError('Storage read failed',{cause:e});} }
 }
-const MEETING_ONLY=(meetingId:string)=>/^[0-9a-f]{40}-[0-9]+$/.test(meetingId);
+const MEETING_ONLY=(meetingId:string)=>/^[A-Za-z0-9-]+$/.test(meetingId);

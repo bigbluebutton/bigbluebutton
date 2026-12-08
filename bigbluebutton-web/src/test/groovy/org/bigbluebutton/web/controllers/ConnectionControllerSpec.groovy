@@ -87,6 +87,17 @@ class ConnectionControllerSpec extends Specification implements ControllerUnitTe
     response.status == 403
   }
 
+  def "file upload read authorization accepts the contract path shape before signature verification"() {
+    given:
+    request.addHeader('x-original-uri', '/bigbluebutton/fileUpload/meeting-Outside-The-Legacy-Shape/123e4567-e89b-42d3-a456-426614174000.abc?u=w_1&sig=' + ('a' * 64))
+
+    when:
+    controller.checkFileUploadAuthorization()
+
+    then: "the valid shape reaches signature verification instead of the 403 path rejection"
+    response.status == 401
+  }
+
   def "file upload post authorization rejects a missing upload token"() {
     given:
     request.addHeader('x-original-uri', '/bigbluebutton/fileUpload/upload?u=w_1&sig=' + ('a' * 64))

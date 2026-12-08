@@ -9,6 +9,7 @@ import { LocalStorage, StorageError, type StorageBackend, type StoredFile, type 
 import { loadConfig } from '../src/config.js';
 import { validLayout } from '../src/layout.js';
 import { detectType, FILE_TYPES } from '../src/types.js';
+import { createStorage } from '../src/storage-factory.js';
 
 const meeting='0123456789012345678901234567890123456789-1';
 const png=Buffer.concat([Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,0,0,0,0,0x49,0x48,0x44,0x52]),Buffer.from([0,0,0,1,0,0,0,1]),Buffer.alloc(20)]);
@@ -32,9 +33,13 @@ const formFor=(body:Buffer,name='one.png')=>{const form=new FormData();form.appe
 
 test('enforces the storage layout for every backend call',async()=>{const dir=await mkdtemp(path.join(tmpdir(),'bbb-fu-'));const storage=new LocalStorage(dir);const name='123e4567-e89b-42d3-a456-426614174000.png';assert.equal(validLayout(meeting,name),true);assert.equal(validLayout('../meeting',name),false);assert.equal(validLayout(meeting,'../file.png'),false);await assert.rejects(storage.put('../meeting',name,png,'image/png'),StorageError);await assert.rejects(storage.get(meeting,'../file.png'),StorageError);await assert.rejects(storage.list('../meeting'),StorageError);});
 
+test('derives valid stored extensions from the file type table',()=>{const tableOnly={...FILE_TYPES[0]!,ext:'abc',accepted:['abc']};FILE_TYPES.push(tableOnly);try{assert.equal(validLayout('meeting-Outside-The-Legacy-Shape','123e4567-e89b-42d3-a456-426614174000.abc'),true);assert.equal(validLayout('meeting-Outside-The-Legacy-Shape','123e4567-e89b-42d3-a456-426614174000.zzz'),false);}finally{FILE_TYPES.pop();}});
+
 test('health identifies the selected backend and hides Express',async()=>{const dir=await mkdtemp(path.join(tmpdir(),'bbb-fu-'));await withServer(new LocalStorage(dir),async root=>{const response=await fetch(`${root}/health`);assert.deepEqual(await response.json(),{status:'ok',backend:'local'});assert.equal(response.headers.has('x-powered-by'),false);});});
 
-test('rejects every malformed identity field before reading a file',async()=>{const dir=await mkdtemp(path.join(tmpdir(),'bbb-fu-'));await withServer(new LocalStorage(dir),async root=>{const invalid=[{'Meeting-Id':'bad'},{'User-Id':'bad user'},{'Upload-Groups':'video'},{'Meeting-Quota-Mb':'0'},{'User-Quota-Mb':'1.5'},{'Quota-User-Id':'A'.repeat(64)}];for(const patch of invalid){const response=await fetch(`${root}/upload`,{method:'POST',headers:identityHeaders(patch)});assert.equal(response.status,401);assert.deepEqual(await response.json(),{code:'unauthorized'});}});});
+test('selects storage backends by name and rejects unknown names',()=>{assert.equal(createStorage({...config,storage:{backend:'local',local:{basePath:'/tmp'}}}).kind,'local');assert.throws(()=>createStorage({...config,storage:{backend:'missing',local:{basePath:'/tmp'}}}),/Unknown storage backend: missing/);});
+
+test('rejects every malformed identity field before reading a file',async()=>{const dir=await mkdtemp(path.join(tmpdir(),'bbb-fu-'));await withServer(new LocalStorage(dir),async root=>{const invalid=[{'Meeting-Id':'bad meeting'},{'User-Id':'bad user'},{'Upload-Groups':'video'},{'Meeting-Quota-Mb':'0'},{'User-Quota-Mb':'1.5'},{'Quota-User-Id':'A'.repeat(64)}];for(const patch of invalid){const response=await fetch(`${root}/upload`,{method:'POST',headers:identityHeaders(patch)});assert.equal(response.status,401);assert.deepEqual(await response.json(),{code:'unauthorized'});}});});
 
 test('rejects content signatures, groups, and oversized dimensions',async()=>{const dir=await mkdtemp(path.join(tmpdir(),'bbb-fu-'));await withServer(new LocalStorage(dir),async root=>{let response=await fetch(`${root}/upload`,{method:'POST',headers:identityHeaders(),body:formFor(Buffer.from('not an image'))});assert.equal(response.status,415);assert.deepEqual(await response.json(),{code:'unsupported_file_type'});response=await fetch(`${root}/upload`,{method:'POST',headers:identityHeaders({'Upload-Groups':'file'}),body:formFor(png)});assert.equal(response.status,415);const wide=Buffer.from(png);wide.writeUInt32BE(4097,16);response=await fetch(`${root}/upload`,{method:'POST',headers:identityHeaders(),body:formFor(wide)});assert.equal(response.status,422);assert.deepEqual(await response.json(),{code:'image_dimensions_exceed_maximum',maxWidth:4096,maxHeight:4096,sentWidth:4097,sentHeight:1});});});
 

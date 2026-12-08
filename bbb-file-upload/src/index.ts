@@ -1,6 +1,5 @@
 import { createApp } from './app.js';
 import { loadConfig } from './config.js';
-import { LocalStorage } from './storage.js';
+import { createStorage } from './storage-factory.js';
 const config=loadConfig();
-if(config.storage.backend!=='local')throw new Error(`Unknown storage backend: ${config.storage.backend}`);
-createApp(config,new LocalStorage(config.storage.local.basePath)).listen(config.expressServer.port,config.expressServer.host);
+createApp(config,createStorage(config)).listen(config.expressServer.port,config.expressServer.host);

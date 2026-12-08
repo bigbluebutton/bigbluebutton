@@ -35,7 +35,7 @@ class ConnectionController {
   MeetingService meetingService
   ParamsProcessorUtil paramsProcessorUtil
 
-  private static final FILE_UPLOAD_PATH = ~/^\/bigbluebutton\/fileUpload\/([0-9a-f]{40}-[0-9]+)\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(png|jpg|gif|webp)$/
+  private static final FILE_UPLOAD_PATH = ~/^\/bigbluebutton\/fileUpload\/([A-Za-z0-9-]+)\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.[a-z0-9]{2,5}$/
 
   def checkFileUploadAuthorization = {
     String uri = request.getHeader('x-original-uri')

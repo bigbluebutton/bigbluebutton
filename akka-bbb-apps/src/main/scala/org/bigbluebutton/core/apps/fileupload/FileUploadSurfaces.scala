@@ -16,34 +16,62 @@ object FileUploadFeature {
 }
 
 object FileUploadSurfaces {
+  private case class Surface(
+      groups: Vector[(String, Vector[(String, String)])],
+      allowed: (String, String, MeetingState2x, LiveMeeting, Boolean) => Boolean
+  )
+
   private[fileupload] def notesEnabled(configEnabled: Boolean, disabledFeatures: Vector[String]): Boolean =
     configEnabled && !disabledFeatures.contains("sharedNotes")
 
+  private val surfaces = Map(
+    "chat" -> Surface(
+      Vector(
+        "image" -> Vector("public.chat.imageAttachments.enabled" -> "chatImageAttachments"),
+        "file" -> Vector("public.chat.fileAttachments.enabled" -> "chatFileAttachments")
+      ),
+      (chatId, userId, state, liveMeeting, checkPermissions) =>
+        (for {
+          user <- Users2x.findWithIntId(liveMeeting.users2x, userId)
+          chat <- state.groupChats.find(chatId)
+        } yield GroupChatApp.canSendToChat(user, chat, liveMeeting, checkPermissions) == GroupChatApp.Allowed).contains(true)
+    ),
+    "whiteboard" -> Surface(
+      Vector("image" -> Vector("public.whiteboard.insertImagesEnabled" -> "whiteboardInsertImages")),
+      (_, userId, _, liveMeeting, _) =>
+        Users2x.findWithIntId(liveMeeting.users2x, userId).exists(user => user.presenter || user.whiteboardWriteAccess)
+    ),
+    "sharedNotes" -> Surface(
+      Vector("image" -> Vector("public.sharedNotes.insertImagesEnabled" -> "sharedNotesInsertImages")),
+      (_, userId, _, liveMeeting, _) => {
+        val enabled = notesEnabled(
+          getConfigPropertyValueByPathAsBooleanOrElse(liveMeeting.clientSettings, "public.notes.enabled", alternativeValue = true),
+          liveMeeting.props.meetingProp.disabledFeatures
+        )
+        enabled && Users2x.findWithIntId(liveMeeting.users2x, userId).exists(user =>
+          user.role == Roles.MODERATOR_ROLE || !user.locked || !MeetingStatus2x.getPermissions(liveMeeting.status).disableNotes
+        )
+      }
+    )
+  )
+
+  private[fileupload] def groupRequirements(surface: String, group: String): Vector[(String, String)] =
+    surfaces.get(surface).flatMap(_.groups.find(_._1 == group).map(_._2)).getOrElse(Vector.empty)
+
+  def isGroupEnabled(surface: String, group: String, liveMeeting: LiveMeeting): Boolean = {
+    val requirements = groupRequirements(surface, group)
+    requirements.nonEmpty && requirements.forall { case (setting, disabledFeature) =>
+      FileUploadFeature.enabled(liveMeeting, setting, disabledFeature)
+    }
+  }
+
   def decide(surface: String, chatId: String, userId: String, state: MeetingState2x,
              liveMeeting: LiveMeeting, checkPermissions: Boolean): FileUploadDecision = {
-    val user = Users2x.findWithIntId(liveMeeting.users2x, userId)
-    val groups = surface match {
-      case "chat" => Vector(
-        ("image", FileUploadFeature.enabled(liveMeeting, "public.chat.imageAttachments.enabled", "chatImageAttachments")),
-        ("file", FileUploadFeature.enabled(liveMeeting, "public.chat.fileAttachments.enabled", "chatFileAttachments"))
-      ).collect { case (group, true) => group }
-      case "whiteboard" => if (FileUploadFeature.enabled(liveMeeting, "public.whiteboard.insertImagesEnabled", "whiteboardInsertImages")) Vector("image") else Vector.empty
-      case "sharedNotes" => if (FileUploadFeature.enabled(liveMeeting, "public.sharedNotes.insertImagesEnabled", "sharedNotesInsertImages")) Vector("image") else Vector.empty
-      case _ => Vector.empty
-    }
+    val definition = surfaces.get(surface)
+    val groups = definition.toVector.flatMap(_.groups.map(_._1)).filter(group => isGroupEnabled(surface, group, liveMeeting))
     if (groups.isEmpty) FileUploadDecision(Vector.empty, "surface_disabled")
     else {
-      val allowed: Boolean = surface match {
-        case "chat" => (for { u <- user; chat <- state.groupChats.find(chatId) } yield GroupChatApp.canSendToChat(u, chat, liveMeeting, checkPermissions) == GroupChatApp.Allowed).contains(true)
-        case "whiteboard" => user.exists(u => u.presenter || u.whiteboardWriteAccess)
-        case "sharedNotes" =>
-          val enabled = notesEnabled(
-            getConfigPropertyValueByPathAsBooleanOrElse(liveMeeting.clientSettings, "public.notes.enabled", alternativeValue = true),
-            liveMeeting.props.meetingProp.disabledFeatures
-          )
-          enabled && user.exists(u => u.role == Roles.MODERATOR_ROLE || !u.locked || !MeetingStatus2x.getPermissions(liveMeeting.status).disableNotes)
-        case _ => false
-      }
+      val allowed = definition.exists(_.allowed(chatId, userId, state, liveMeeting, checkPermissions))
       if (allowed) FileUploadDecision(groups, "") else FileUploadDecision(Vector.empty, "not_allowed")
     }
   }
