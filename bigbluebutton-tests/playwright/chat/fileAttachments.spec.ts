@@ -25,6 +25,13 @@ test.describe('Chat file attachments @ci', () => {
     const moderator = await join(browser, page, allChatAttachmentsEnabled);
     const viewer = await joinViewer(browser, moderator.meetingId);
     await choose(page, fileAttachments);
+    const staged = page.locator(e.chatStagedFile);
+    await expect(staged).toHaveCount(fileAttachments.length);
+    for (let index = 0; index < fileAttachments.length; index += 1) {
+      await expect(staged.nth(index)).toContainText(fileAttachments[index].name);
+      await expect(staged.nth(index)).toContainText(fileLabels[index]);
+      await expect(staged.nth(index).locator('img')).toHaveCount(0);
+    }
     await send(page, 'eight file types');
 
     for (const raw of [page, viewer.page.page]) {

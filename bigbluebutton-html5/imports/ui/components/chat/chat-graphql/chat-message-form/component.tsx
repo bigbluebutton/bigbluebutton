@@ -235,7 +235,7 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
 
   const discardStagedFiles = (files: StagedFile[], targetChatId = chatId) => {
     files.forEach(({ previewUrl }) => {
-      if (previewUrl.startsWith('blob:')) URL.revokeObjectURL(previewUrl);
+      if (previewUrl?.startsWith('blob:')) URL.revokeObjectURL(previewUrl);
     });
     replaceStagedFiles([], targetChatId);
   };
@@ -268,7 +268,7 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
       accepted.push({
         id: `${Date.now()}-${index}-${file.name}`,
         file,
-        previewUrl: URL.createObjectURL(file),
+        previewUrl: type.group === 'image' ? URL.createObjectURL(file) : undefined,
       });
     });
     if (accepted.length > 0) {
@@ -945,7 +945,7 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
             uploading={uploadingFiles}
             onRemove={(id) => {
               const item = stagedFiles.find((candidate) => candidate.id === id);
-              if (item?.previewUrl.startsWith('blob:')) URL.revokeObjectURL(item.previewUrl);
+              if (item?.previewUrl?.startsWith('blob:')) URL.revokeObjectURL(item.previewUrl);
               replaceStagedFiles(stagedFiles.filter((candidate) => candidate.id !== id));
             }}
           />

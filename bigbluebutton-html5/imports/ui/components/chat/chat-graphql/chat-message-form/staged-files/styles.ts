@@ -2,8 +2,10 @@ import styled from 'styled-components';
 import Button from '@mui/material/Button';
 import {
   colorBorderSurface,
+  colorBlueAux,
   colorGrayDark,
   colorGrayLight,
+  colorPrimary,
   colorWhiteSurface,
 } from '/imports/ui/stylesheets/styled-components/palette';
 import { borderRadius } from '/imports/ui/stylesheets/styled-components/general';
@@ -34,6 +36,17 @@ const Thumbnail = styled.img`
   object-fit: cover;
   border: 1px solid ${colorBorderSurface};
   border-radius: ${borderRadius};
+`;
+
+const FileIcon = styled.span`
+  align-items: center;
+  align-self: stretch;
+  background-color: ${colorBlueAux};
+  border-radius: ${borderRadius};
+  color: ${colorPrimary};
+  display: flex;
+  font-size: 1.25rem;
+  justify-content: center;
 `;
 
 const Details = styled.div`
@@ -69,5 +82,5 @@ const Progress = styled.div`
 `;
 
 export default {
-  Container, List, File, Thumbnail, Details, Name, Metadata, Remove, Summary, Progress,
+  Container, List, File, Thumbnail, FileIcon, Details, Name, Metadata, Remove, Summary, Progress,
 };

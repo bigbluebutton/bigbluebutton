@@ -118,6 +118,13 @@ export const fileTypeLabel = (name: string, mime: string): string => {
   return type.labelFromName ? extension.toUpperCase() : type.label || '';
 };
 
+export const fileTypeLabelFromName = (name: string): string => {
+  const type = FILE_TYPES.find((candidate) => matchingExtension(name, candidate));
+  if (!type) return '';
+  const extension = matchingExtension(name, type);
+  return type.labelFromName ? extension.toUpperCase() : type.label || '';
+};
+
 const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export const isFileUploadUrl = (url: string, extensions: Set<string>): boolean => {
