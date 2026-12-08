@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Accept: application/xml gets the same XML answer as any other Accept
+# (insertDocument.compat.json-errors has the answers to JSON).
+id: insertDocument.format.accept-xml
+title: insertDocument answers XML to Accept application/xml
+endpoint: insertDocument
+class: contract
+tags: [ci]
+steps:
+  - call: insertDocument
+    method: POST
+    params: {meetingID: "${uid}-missing"}
+    headers: {Accept: application/xml}
+    body: {xml: "<modules/>"}
+    expect: {format: xml, returncode: FAILED, messageKey: notFound}

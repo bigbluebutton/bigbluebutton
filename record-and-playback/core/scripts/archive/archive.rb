@@ -246,9 +246,7 @@ archive_notes(meeting_id, bn_notes_endpoint, notes_formats, raw_archive_dir)
 # Presentation files
 archive_directory("#{presentation_dir}/#{meeting_id}/#{meeting_id}", "#{target_dir}/presentation")
 # Learning Analytics Dashboard JSON file
-# Match this session's directory only. Every session of an external meeting ID
-# shares the sha1 prefix, so a prefix match can pick another session's data.
-if (src = Dir["/var/bigbluebutton/learning-dashboard/#{meeting_id}/*/learning_dashboard_data.json"].first)
+if (src = BigBlueButton::LearningDashboard.data_file(meeting_id))
   FileUtils.mkdir_p("#{target_dir}/learning-dashboard")
   FileUtils.cp(src, "#{target_dir}/learning-dashboard/data.json")
   BigBlueButton.logger.info("Archived learning dashboard data for #{meeting_id}")

@@ -1,0 +1,68 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# akka-apps holds at most presentationMaxPerPod presentations in a pod (its
+# own setting, shipped 50; one under the pod-limit profile). It refuses a
+# document whose conversion starts in a full pod: the presenter's row says
+# PRESENTATION_UPLOAD_POD_LIMIT_REACHED with the limit, and it tells bbb-web
+# (PresentationConversionRejectedSysMsg), which converts no more of it and
+# deletes its files once a page conversion could have run out of time
+# (maxPageConversionTime, 5 seconds under the profile, plus 30). Slow: it
+# restarts akka-apps.
+id: presentation.conversion.pod-full
+title: A document for a full presentation pod is refused, and its files deleted
+endpoint: presentation
+class: contract
+tags: [slow, conversion, presence, disruptive]
+requires: [akka, bus, fs, presence, callbacks, presentation-conversion]
+profile: pod-limit
+steps:
+  # The start document fills the pod.
+  - call: create
+    method: POST
+    params: {meetingID: "${uid}", name: Conversion}
+    body: {xml: '<modules><module name="presentation"><document url="${sinkUrl}/${uid}-start/fixtures/presentations/image.png" filename="start.png"/></module></modules>'}
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  - bus: {name: PresentationConversionCompletedEvtMsg, meetingId: "${intId}", within: 180s}
+    golden: off
+  # Only the presenter sees the presentation's row.
+  - presence: {action: join, as: ann, args: {meetingID: "${uid}", fullName: Ann, role: MODERATOR}}
+    golden: off
+  # 101 pages (the conversion suite's repo-101-pages), so the refusal comes
+  # while bbb-web is still splitting them, and it splits no more.
+  - call: insertDocument
+    method: POST
+    params: {meetingID: "${uid}"}
+    body: {xml: '<modules><module name="presentation"><document url="${sinkUrl}/${uid}/conversion/repo-101-pages" filename="second.pdf"/></module></modules>'}
+    golden: off
+    expect: {returncode: SUCCESS}
+  - bus: {name: PresentationConversionRejectedSysMsg, meetingId: "${intId}", within: 180s}
+    select: [$.core.body.reason]
+    expect:
+      jsonpath: {$.core.body.reason: PRESENTATION_UPLOAD_POD_LIMIT_REACHED}
+    capture: {presId: $.core.body.presentationId}
+  - graphql:
+      as: ann
+      query: >-
+        query Refused($name: String!) { pres_presentation(where: {name: {_eq: $name}}) {
+        name uploadCompleted uploadErrorMsgKey uploadErrorDetailsJson } }
+      variables: {name: second.pdf}
+    eventually:
+      within: 10s
+      every: 300ms
+      until:
+        jsonpath: {"$.data.pres_presentation[0].uploadErrorMsgKey": PRESENTATION_UPLOAD_POD_LIMIT_REACHED}
+    expect:
+      jsonpath:
+        "$.data.pres_presentation[0].uploadCompleted": false
+        "$.data.pres_presentation[0].uploadErrorDetailsJson.maxPresentationsPerPod": "1"
+  # The document as bbb-web fetched it: there, then gone.
+  - fs: {path: "${intId}/${intId}/${presId}/${presId}.pdf"}
+    golden: off
+    expect: {exists: true}
+  - fs: {path: "${intId}/${intId}/${presId}/${presId}.pdf", within: 60s}
+    expect: {exists: false}
+teardown:
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true

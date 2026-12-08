@@ -20,6 +20,7 @@ variants:
   - {id: too-large, vars: {case: over maxPluginManifestsFetchUrlPayloadSize, file: "generated/big.json?_size=1100000", checksum: "", reason: "^I/O error when fetching a plugin URL"}}
   - {id: fetch-error, vars: {case: an error fetching it, file: "plugins/basic.json?_status=500&_after=1", checksum: "", reason: "^I/O error when fetching a plugin URL"}, class: compat}
   - {id: missing-metadata, vars: {case: a required meta_ param missing, file: plugins/required.json, checksum: "", reason: "^Missing required metadata"}}
+  - {id: malformed-placeholder, vars: {case: a placeholder neither meta_ nor plugin_, file: plugins/malformed.json, checksum: "", reason: "^Malformed metadata parameter"}}
   - {id: checksum-mismatch, vars: {case: a checksum mismatch, file: plugins/basic.json, checksum: ',"checksum":"0000000000000000000000000000000000000000000000000000000000000000"', reason: "checksum mismatch"}}
   - {id: checksum-upper-case, vars: {case: an upper-case checksum, file: plugins/basic.json, checksum: ',"checksum":"AC8E79924EB80F5B109940FCC40E42044A94DC2335E90E0FCB99BBE8BD71DC78"', reason: "checksum mismatch"}, class: compat}
 steps:

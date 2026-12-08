@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<recording>
+  <id>928563d5c8d5fd97b3b5eef10357bc466ad7b0d1-1700039600000</id>
+  <state>published</state>
+  <published>true</published>
+  <start_time>1700039600000</start_time>
+  <end_time>1700039700000</end_time>
+  <participants>1</participants>
+  <breakout/>
+  <breakoutRooms/>
+  <meta>
+    <conform-color>red</conform-color>
+  </meta>
+  <playback>
+    <format>presentation</format>
+    <link>https://recordings.test/playback/presentation/2.3/928563d5c8d5fd97b3b5eef10357bc466ad7b0d1-1700039600000</link>
+    <processing_time>6980</processing_time>
+    <duration>95000</duration>
+    <size>204800</size>
+  </playback>
+  <raw_size>102400</raw_size>
+</recording>
