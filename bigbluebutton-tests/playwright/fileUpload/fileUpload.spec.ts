@@ -134,7 +134,7 @@ test.describe('File upload service', { tag: '@ci' }, () => {
     const mod = new Page(browser, page);
     await mod.init(true, {
       testInfo,
-      createParameter: 'fileUploadMeetingQuotaMb=1&fileUploadUserQuotaMb=1',
+      createParameter: 'fileUploadMeetingQuotaMb=10&fileUploadUserQuotaMb=1',
       createClientSettingsOverride: enabled,
     });
     const sixHundredKb = [...png, ...new Array(600 * 1024 - png.length).fill(0)];
