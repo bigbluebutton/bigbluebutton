@@ -247,6 +247,13 @@ begin
   logger.info 'Processing chat events'
   chats = BigBlueButton::Events.get_chat_events(events, initial_timestamp, final_timestamp, props)
   have_chat = true unless chats.empty?
+  referenced = chats.flat_map { |chat| chat[:attachments].map { |attachment| attachment['url'] } }
+  names = referenced.filter_map { |url| BigBlueButton::FileUploads.published_path(url, '') }
+  BigBlueButton::FileUploads.copy_referenced(
+    "#{raw_archive_dir}/file-uploads",
+    "#{process_dir}/file-uploads",
+    names
+  )
 
   # Output the chat events to the popcorn events file
   popcorn_events = Nokogiri::XML::Builder.new do |xml|
@@ -260,7 +267,7 @@ begin
           senderId: chat[:sender_id],
           chatEmphasizedText: chat[:chatEmphasizedText],
           senderRole: chat[:senderRole],
-          message: chat[:message],
+          message: BigBlueButton::FileUploads.chat_message_html(chat[:attachments], chat[:message], 'file-uploads/'),
           replyToMessageId: chat[:replyToMessageId],
           lastEditedTimestamp: chat[:lastEditedTimestamp],
           target: 'chat',

@@ -135,6 +135,7 @@ BigBlueButton.add_playback_size_to_metadata(publish_dir)
 FileUtils.cp_r("#{process_dir}/css", publish_dir)
 FileUtils.cp_r("#{process_dir}/js", publish_dir)
 FileUtils.cp_r("#{process_dir}/video-js", publish_dir)
+FileUtils.cp_r("#{process_dir}/file-uploads", publish_dir) if File.directory?("#{process_dir}/file-uploads")
 
 file_uploads = "#{process_dir}/#{BigBlueButton::FILE_UPLOADS_DIR_NAME}"
 FileUtils.cp_r(file_uploads, publish_dir) if FileTest.directory?(file_uploads)
