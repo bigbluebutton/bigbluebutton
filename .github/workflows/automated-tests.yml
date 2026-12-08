@@ -131,19 +131,25 @@ jobs:
           ./build/get_external_dependencies.sh
           echo "${{ matrix.build-list || matrix.package }}" | xargs -n 1 ./build/setup.sh
       - name: Include external dependency .debs in artifacts
+        if: matrix.package == 'bbb-playback-record'
         shell: bash
         run: |
           mkdir -p artifacts
-          # Download external deps if not already present (e.g. from cache hit)
+          if compgen -G "artifacts/bbb-presentation-video_*.deb" > /dev/null \
+             && compgen -G "artifacts/python3-perfect-freehand_*.deb" > /dev/null; then
+            echo "External dependency .debs already present in artifacts/ (from cache)"
+            exit 0
+          fi
+          # Download external deps if not already present
           if [ ! -d "bbb-presentation-video" ]; then
-            bash -xe bbb-presentation-video.placeholder.sh || true
+            bash -xe bbb-presentation-video.placeholder.sh
           fi
           # Copy any external dep .debs into artifacts
           for dir in bbb-presentation-video; do
             if [ -d "$dir" ]; then
               echo "Including external deps from $dir/"
               ls "$dir"/*.deb 2>/dev/null
-              cp "$dir"/*.deb artifacts/ 2>/dev/null || true
+              cp "$dir"/*.deb artifacts/
             fi
           done
       - name: Sanitize artifact filenames
