@@ -74,6 +74,22 @@ xAPI consumers must therefore not use an empty message as a reason to discard th
 other GraphQL consumers can read `messageMetadata.attachments`, which is always a list when present; each
 image has a meeting-scoped URL, display name, size, and MIME type.
 
+#### Attach files to chat messages
+
+Participants can attach or drop PDF, audio, video, document, archive, and UTF-8 text files into public
+and private chat messages. Files appear as compact rows below attached images and can be downloaded with
+their original display names. Replies, pinned messages, saved-chat exports, and new-message alerts show
+file attachment previews.
+
+File attachments are independent of image attachments and are off by default. Set
+`public.chat.fileAttachments.enabled` to `true` in the HTML5 client configuration. The shared
+`public.chat.maxAttachmentsPerMessage` and `public.fileUpload.maxFileSizeKb` limits apply to both kinds
+of attachment. A meeting can turn files off with `disabledFeatures=chatFileAttachments` while keeping
+images enabled.
+
+Recorded public-chat file attachments are published as downloads in presentation and video playback.
+Private-chat attachments are not published.
+
 #### Mention participants in the chat
 
 Typing `@` in the public chat opens a list of participants to mention, with the same avatars as the user list. When two participants have the same name, the list adds a short identifier to tell them apart. The mentioned participant's chat alerts (the sound and the *You were mentioned in a message* notification, as enabled in their settings) go off even while the chat is open, and the chat shows an unread-mention badge when they are not looking at it. The server checks every mention against the participant list: a name typed by hand mentions someone only when exactly one participant has that name. Mentions are kept when the message is edited. Mentions are not offered in private chats.

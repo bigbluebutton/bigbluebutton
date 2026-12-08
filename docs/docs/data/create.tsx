@@ -535,6 +535,9 @@ const createEndpointTableData = [
                 <li>
                   <code className="language-plaintext highlighter-rouge">chatImageAttachments</code> - <b>Attach, paste, or drop images in chat messages (added in BigBlueButton 4.1)</b>
                 </li>
+                <li>
+                  <code className="language-plaintext highlighter-rouge">chatFileAttachments</code> - <b>Attach or drop supported files in chat messages (added in BigBlueButton 4.1)</b>
+                </li>
               </ul>
             </li>
             <li>

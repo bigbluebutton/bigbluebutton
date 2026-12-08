@@ -99,6 +99,33 @@ surface off. The chat attachment UI exposes these stable classes for custom them
 - `bbb-chat-file-drop`, `bbb-chat-file-drop__box`, `bbb-chat-file-drop__title`, `bbb-chat-file-drop__hint`
 - `bbb-chat-image-viewer`
 
+#### Chat file attachments
+
+File attachments in chat are disabled by default and are independent of image attachments. Enable them
+for every meeting with an override in `/etc/bigbluebutton/bbb-html5.yml`:
+
+```yaml
+public:
+  chat:
+    fileAttachments:
+      enabled: true
+```
+
+The shared `public.fileUpload.maxFileSizeKb` and `public.chat.maxAttachmentsPerMessage` settings apply
+to files and images together. Supported files include PDF, MP4, MP3, common archive formats, OOXML and
+OpenDocument documents, and UTF-8 text. A meeting can turn the file surface off with
+`disabledFeatures=chatFileAttachments` without disabling images.
+
+Macro-enabled Office formats do not have a dedicated type. The browser rejects those extensions; a
+direct upload with ZIP content is stored as ZIP because the service checks the container signature and
+does not open archives to inspect their contents.
+
+File rows add the following stable classes for custom themes:
+
+- `bbb-chat-attachment__file`, `bbb-chat-attachment__file-icon`
+- `bbb-chat-attachment__file-name`, `bbb-chat-attachment__file-meta`
+- `bbb-chat-attachment__download`
+
 ### Recording
 
 #### Delete raw data from published recordings
