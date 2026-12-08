@@ -6,15 +6,13 @@ import apolloContextHolder from '/imports/ui/core/graphql/apolloContextHolder/ap
 import { signBbbWebPath } from '/imports/ui/services/signed-url';
 import { fileUploadRequestTokenMutation } from './mutation';
 import { getFileUploadToken } from './queries';
+import {
+  isDeclaredImageTypeAllowed, lastExtension, matchingExtension, pathnameOf, truncateToOneDecimal,
+  uploadFailureReason, type UploadFileType,
+} from './logic';
 
 type FileGroup = 'image' | 'file';
-type FileType = {
-  mime: string;
-  extensions: string[];
-  group: FileGroup;
-  label?: string;
-  labelFromName?: boolean;
-};
+type FileType = UploadFileType;
 export type FileUploadReason = 'unsupported-type' | 'too-large' | 'image-too-large'
   | 'quota-exceeded' | 'user-quota-exceeded' | 'unauthorized' | 'disabled'
   | 'too-many-files' | 'upload-failed';
@@ -55,14 +53,10 @@ export class FileUploadError extends Error {
   }
 }
 
-const extensionOf = (name: string) => name.toLowerCase().match(/\.([a-z0-9]+(?:\.[a-z0-9]+)*)$/)?.[1] || '';
-
 export const fileTypeLabel = (name: string, mime: string): string => {
-  const extension = extensionOf(name);
-  const type = FILE_TYPES.find(({ mime: candidate, extensions }) => (
-    candidate === mime && extensions.includes(extension)
-  ));
+  const type = FILE_TYPES.find((candidate) => candidate.mime === mime && matchingExtension(name, candidate));
   if (!type) return '';
+  const extension = matchingExtension(name, type);
   return type.labelFromName ? extension.toUpperCase() : type.label || '';
 };
 
@@ -82,7 +76,7 @@ export const signedFileUrl = (url: string, extensions: Set<string>): Promise<str
   const existing = signedUrlCache.get(url);
   if (existing) return existing;
   const finalPath = `${window.meetingClientSettings.public.app.bbbWebBase}${url.slice('/bigbluebutton'.length)}`;
-  const signed = signBbbWebPath(finalPath).then((query) => `${finalPath}?${query}`);
+  const signed = signBbbWebPath(pathnameOf(finalPath, window.location.origin)).then((query) => `${finalPath}?${query}`);
   signedUrlCache.set(url, signed);
   return signed;
 };
@@ -151,10 +145,10 @@ const requestToken = async (options: UploadOptions): Promise<string> => {
 };
 
 export const uploadFile = async (file: File, options: UploadOptions): Promise<UploadedFile> => {
-  const extension = extensionOf(file.name);
+  const extension = lastExtension(file.name);
   const allowed = FILE_TYPES.filter(({ group }) => options.groups.includes(group));
   const type = allowed.find(({ extensions }) => extensions.includes(extension));
-  if (!type || (type.group === 'image' && file.type && file.type !== type.mime)) {
+  if (!type || (type.group === 'image' && !isDeclaredImageTypeAllowed(file.type, allowed))) {
     throw new FileUploadError('unsupported-type');
   }
   if (file.size > window.meetingClientSettings.public.fileUpload.maxFileSizeKb * 1024) {
@@ -163,7 +157,7 @@ export const uploadFile = async (file: File, options: UploadOptions): Promise<Up
   return schedule(async () => {
     const uploadToken = await requestToken(options);
     const path = `${window.meetingClientSettings.public.app.bbbWebBase}/fileUpload/upload`;
-    const signature = await signBbbWebPath(path, uploadToken);
+    const signature = await signBbbWebPath(pathnameOf(path, window.location.origin), uploadToken);
     const form = new FormData();
     form.append('file', file, file.name);
     const response = await fetch(`${path}?${signature}&uploadToken=${encodeURIComponent(uploadToken)}`, {
@@ -171,16 +165,7 @@ export const uploadFile = async (file: File, options: UploadOptions): Promise<Up
     });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const reasons: Record<string, FileUploadReason> = {
-        unsupported_file_type: 'unsupported-type',
-        file_too_large: 'too-large',
-        image_dimensions_exceed_maximum: 'image-too-large',
-        meeting_file_limit_exceeded: 'quota-exceeded',
-        meeting_quota_exceeded: 'quota-exceeded',
-        user_quota_exceeded: 'user-quota-exceeded',
-        unauthorized: 'unauthorized',
-      };
-      throw new FileUploadError(reasons[body.code] || 'upload-failed', {
+      throw new FileUploadError(uploadFailureReason(response.status, body.code) as FileUploadReason, {
         dimensions: body.maxWidth && body.maxHeight
           ? { maxWidth: body.maxWidth, maxHeight: body.maxHeight }
           : undefined,
@@ -197,7 +182,7 @@ export const uploadImage = (file: File, surface: string): Promise<UploadedFile> 
 
 export const uploadErrorMessage = (intl: IntlShape, error: FileUploadError, name: string): string => {
   const maxSize = window.meetingClientSettings.public.fileUpload.maxFileSizeKb / 1024;
-  const max = Number.isInteger(maxSize) ? `${maxSize}` : maxSize.toFixed(1).replace(/\.0$/, '');
+  const max = truncateToOneDecimal(maxSize);
   return intl.formatMessage(
     { id: `app.fileUpload.error.${error.reason}` },
     {
