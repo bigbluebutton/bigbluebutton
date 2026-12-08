@@ -52,9 +52,28 @@ class TestFileUploads < Minitest::Test
 
   def test_cited_names_finds_urls_in_larger_text_and_filters_by_meeting
     other = "/bigbluebutton/fileUpload/other-meeting/#{NAME}"
-    text = %({"message":"before #{URL} after","other":"#{other}","again":"#{URL}"})
+    accepted = [
+      "https://host.example#{URL}?x=1",
+      "#{URL}#frag",
+      "#{URL} after",
+      "#{URL}\"",
+      "#{URL}<"
+    ]
+    text = %({"messages":#{accepted.inspect},"other":"#{other}"})
 
     assert_equal [NAME], BigBlueButton::FileUploads.cited_names(text, MEETING_ID)
+  end
+
+  def test_cited_names_rejects_invalid_names_inside_larger_text
+    invalid = [
+      '/bigbluebutton/fileUpload/meeting-123/0F8FAD5B-d9cb-469f-a165-70867728950e.png',
+      '/bigbluebutton/fileUpload/meeting-123/0g8fad5b-d9cb-469f-a165-70867728950e.png',
+      '/bigbluebutton/fileUpload/meeting-123/0f8fad5b-d9cb-469f-a165-70867728950.png',
+      '/bigbluebutton/fileUpload/meeting-123/0f8fad5b-d9cb-469f-a165-70867728950e.p'
+    ]
+    text = "before #{invalid.join(' between ')} after"
+
+    assert_empty BigBlueButton::FileUploads.cited_names(text, MEETING_ID)
   end
 
   def test_published_path_requires_the_whole_source
