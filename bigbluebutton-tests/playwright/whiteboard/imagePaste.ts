@@ -806,9 +806,11 @@ export class WhiteboardImagePaste extends MultiUsers {
 
     const beforePdf = await downloadAnnotatedPresentation(this.modPage, testInfo, 'image-paste-before.pdf');
     const before = renderFirstPdfPage(beforePdf, testInfo.outputPath('image-paste-before'));
+    const moderatorBaseline = await this.modPage.page.locator(e.wbImageShape).count();
+    const viewerBaseline = await this.userPage.page.locator(e.wbImageShape).count();
     await pasteImage(this.modPage);
-    await expectLoadedImages(this.modPage, 2);
-    await expectLoadedImages(this.userPage, 2);
+    await expectLoadedImages(this.modPage, moderatorBaseline + 1);
+    await expectLoadedImages(this.userPage, viewerBaseline + 1);
     const afterPdf = await downloadAnnotatedPresentation(this.modPage, testInfo, 'image-paste-after.pdf');
     const after = renderFirstPdfPage(afterPdf, testInfo.outputPath('image-paste-after'));
     expect(
