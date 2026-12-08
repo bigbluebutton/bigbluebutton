@@ -608,7 +608,7 @@ export class WhiteboardImagePaste extends MultiUsers {
   async viewerAccess() {
     const baseline = await this.userPage.page.locator(e.wbImageShape).count();
     const tokenRequests = this.requestAudit.tokenRequestCount(this.userPage);
-    const toasts = await this.userPage.page.locator('.Toastify__toast').count();
+    await this.userPage.closeAllToastNotifications();
     await pasteImage(this.userPage);
     await this.userPage.page.waitForTimeout(ELEMENT_WAIT_TIME);
     await expect(this.userPage.page.locator(e.wbImageShape)).toHaveCount(baseline);
@@ -616,7 +616,7 @@ export class WhiteboardImagePaste extends MultiUsers {
     expect(this.requestAudit.tokenRequestCount(this.userPage), 'a viewer without access must not request a token').toBe(
       tokenRequests,
     );
-    await expect(this.userPage.page.locator('.Toastify__toast')).toHaveCount(toasts);
+    await expect(this.userPage.page.locator(e.toastContainer)).toHaveCount(0);
     expect((await requestFileUploadToken(this.userPage, 'whiteboard')).errorCode).toBe('not_allowed');
     await this.modPage.waitAndClick(e.multiUsersWhiteboardOn);
     await this.userPage.waitForSelector(e.wbPencilShape, ELEMENT_WAIT_EXTRA_LONG_TIME);
@@ -953,10 +953,14 @@ export class WhiteboardImagePaste extends MultiUsers {
       });
     };
     await openImageContextMenu();
-    await this.modPage.page.locator('[data-testid="menu-item.copy"]').click();
+    const copyMenuItem = this.modPage.page.locator('[data-testid="menu-item.copy"]');
+    await copyMenuItem.click();
+    await expect(copyMenuItem).toBeHidden();
     await assertClipboardSafe();
     await openImageContextMenu();
-    await this.modPage.page.locator('[data-testid="menu-item.cut"]').click();
+    const cutMenuItem = this.modPage.page.locator('[data-testid="menu-item.cut"]');
+    await expect(cutMenuItem).toBeVisible();
+    await cutMenuItem.click();
     await expect(this.modPage.page.locator(e.wbImageShape)).toHaveCount(1);
     await this.modPage.page.keyboard.press('ControlOrMeta+v');
     await expectLoadedImages(this.modPage, 2);
