@@ -1,8 +1,9 @@
-import { expect } from '@playwright/test';
+import { type Browser, expect, type Page as PlaywrightPage } from '@playwright/test';
 
 import { elements as e } from '../core/elements';
 import { readRows, sendMutation, waitForServerToCatchUp } from '../core/graphql';
 import { test } from '../core/setup/fixtures';
+import { enableChatPopup, saveSettings } from '../notifications/util';
 import { CHAT_SEND, choose, enabled, join, joinViewer, lastMessage, png, send, watchNetwork } from './attachments';
 import {
   allChatAttachmentsEnabled,
@@ -11,11 +12,30 @@ import {
   fileLabels,
   uploadDirect,
 } from './fileAttachments';
+import { openPrivateChat } from './util';
 
 const CHAT_SET_PINNED =
   'mutation ChatSetPinned($chatId: String!, $messageId: String!, $pinned: Boolean!) { chatSetPinned(chatId: $chatId, messageId: $messageId, pinned: $pinned) }';
 const PUBLIC_MESSAGES =
   'subscription { chat_message_public(order_by: { createdAt: asc }) { message messageMetadata } }';
+
+async function joinViewerWithChatPopup(browser: Browser, meetingId: string) {
+  const viewer = await joinViewer(browser, meetingId, 'File toast receiver');
+  await viewer.page.closeAllToastNotifications();
+  await viewer.page.waitAndClick(e.settingsSidebarButton);
+  await enableChatPopup(viewer.page);
+  await expect(viewer.page.page.locator(e.chatPopupAlertsBtn)).toBeChecked();
+  await saveSettings(viewer.page);
+  await viewer.page.closeAllToastNotifications();
+  return viewer;
+}
+
+async function expectFileAttachmentToast(page: PlaywrightPage, filename: string, title: string) {
+  const toast = page.locator(e.toastContainer).filter({ hasText: filename });
+  await expect(toast).toBeVisible({ timeout: 10000 });
+  await expect(toast.locator(e.smallToastMsg)).toContainText(title);
+  await expect(toast).toContainText(`[Attached file] ${filename}`);
+}
 
 test.describe.configure({ mode: 'serial' });
 
@@ -46,6 +66,51 @@ test.describe('Chat file attachments @ci', () => {
     }
     expect(network.uploads).toHaveLength(fileAttachments.length);
     network.uploads.forEach(({ status }) => expect(status).toBe(201));
+    await viewer.context.close();
+  });
+
+  test('shows popup alerts for attachment-only files outside the active chat', async ({ browser, page }) => {
+    const moderator = await join(browser, page, fileAttachmentsEnabled);
+    const viewer = await joinViewerWithChatPopup(browser, moderator.meetingId);
+    const receiver = viewer.page.page;
+    const pdf = (name: string) => ({ ...fileAttachments[0], name });
+
+    await receiver.getByRole('button', { name: 'Minimize Messages' }).click();
+    await choose(page, [pdf('toast-file-closed.pdf')]);
+    await send(page);
+    await expectFileAttachmentToast(receiver, 'toast-file-closed.pdf', e.publicChatToast);
+    await viewer.page.hasNotificationIcon(
+      e.messagesSidebarButton,
+      'should display the unread badge on the messages sidebar button',
+    );
+    await viewer.page.waitAndClick(e.messagesSidebarButton);
+    await expect((await lastMessage(receiver)).locator(e.chatAttachmentFile)).toHaveCount(1);
+
+    await viewer.page.waitAndClick(e.usersListSidebarButton);
+    await viewer.page.waitAndClick(e.startPrivateChat);
+    await viewer.page.hasElement(e.privateChatBackButton, 'should open another conversation');
+    await choose(page, [pdf('toast-file-other-chat.pdf')]);
+    await send(page);
+    await expectFileAttachmentToast(receiver, 'toast-file-other-chat.pdf', e.publicChatToast);
+    await viewer.page.hasNotificationIcon(
+      e.publicChatButton,
+      'should display the unread badge on the public chat button',
+    );
+    await viewer.page.waitAndClick(e.publicChatButton);
+    await expect((await lastMessage(receiver)).locator(e.chatAttachmentFile)).toHaveCount(1);
+
+    await openPrivateChat(moderator);
+    await choose(page, [pdf('toast-file-private.pdf')]);
+    await send(page);
+    await expectFileAttachmentToast(receiver, 'toast-file-private.pdf', e.privateChatToast);
+    await viewer.page.hasNotificationIcon(
+      e.privateChatButton,
+      'should display the unread badge on the private chat button',
+    );
+    await viewer.page.waitAndClick(e.privateChatButton);
+    await viewer.page.waitAndClick(e.privateChatItem);
+    await expect((await lastMessage(receiver)).locator(e.chatAttachmentFile)).toHaveCount(1);
+
     await viewer.context.close();
   });
 
