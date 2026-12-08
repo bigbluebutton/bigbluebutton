@@ -10,7 +10,18 @@ import org.bigbluebutton.core2.MeetingStatus2x
 case class FileUploadDecision(groups: Vector[String], errorCode: String)
 
 object FileUploadFeature {
-  private[fileupload] def enabled(settingEnabled: Boolean, disabledFeatures: Vector[String], disabledFeature: String): Boolean =
+  def enabled(liveMeeting: LiveMeeting, setting: String, disabledFeature: String): Boolean =
+    enabledFor(
+      getConfigPropertyValueByPathAsBooleanOrElse(
+        liveMeeting.clientSettings,
+        setting,
+        alternativeValue = false
+      ),
+      liveMeeting.props.meetingProp.disabledFeatures,
+      disabledFeature
+    )
+
+  private[fileupload] def enabledFor(settingEnabled: Boolean, disabledFeatures: Vector[String], disabledFeature: String): Boolean =
     settingEnabled && !disabledFeatures.contains(disabledFeature)
 }
 
@@ -22,7 +33,7 @@ object FileUploadSurfaces {
 
   private[fileupload] def groupEnabled(requirements: Vector[(Boolean, String)], disabledFeatures: Vector[String]): Boolean =
     requirements.nonEmpty && requirements.forall { case (settingEnabled, disabledFeature) =>
-      FileUploadFeature.enabled(settingEnabled, disabledFeatures, disabledFeature)
+      FileUploadFeature.enabledFor(settingEnabled, disabledFeatures, disabledFeature)
     }
 
   private[fileupload] def whiteboardAllowed(presenter: Boolean, whiteboardWriteAccess: Boolean): Boolean =

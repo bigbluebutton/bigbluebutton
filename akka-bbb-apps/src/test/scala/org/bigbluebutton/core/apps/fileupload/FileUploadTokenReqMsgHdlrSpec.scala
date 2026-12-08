@@ -31,6 +31,8 @@ class FileUploadTokenReqMsgHdlrSpec extends AnyFlatSpec {
       ("whiteboard", "public.whiteboard.insertImagesEnabled", "whiteboardInsertImages"),
       ("sharedNotes", "public.sharedNotes.insertImagesEnabled", "sharedNotesInsertImages")
     ).foreach { case (surface, setting, disabledFeature) =>
+      assert(FileUploadFeature.enabledFor(settingEnabled = true, Vector.empty, disabledFeature))
+      assert(!FileUploadFeature.enabledFor(settingEnabled = true, Vector(disabledFeature), disabledFeature))
       assert(FileUploadSurfaces.enabledGroups(surface, Map(setting -> true), Vector(disabledFeature)).isEmpty)
     }
   }
