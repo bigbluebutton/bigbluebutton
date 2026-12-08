@@ -646,6 +646,8 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
     if (!editorElement) return undefined;
     const handleDrop = (event: Event) => {
       const dropEvent = event as DragEvent;
+      const transfer = dropEvent.dataTransfer;
+      if (!transfer?.files.length) return;
       // BlockNote re-dispatches drops outside the block group with clamped
       // coordinates, then lets the original event continue. Handling the
       // synthetic event prevents the original, so ignore that second pass.
@@ -653,8 +655,6 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
         dropEvent.stopImmediatePropagation();
         return;
       }
-      const transfer = dropEvent.dataTransfer;
-      if (!transfer?.files.length) return;
       const files = Array.from(transfer.files);
       const unsupported = files.find((fileItem) => !isSupportedImageFile(fileItem));
       if (unsupported) {
