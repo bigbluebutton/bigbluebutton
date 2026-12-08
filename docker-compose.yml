@@ -261,7 +261,6 @@ services:
     image: ${BBB_SHARED_NOTES_SERVER_IMAGE:-${BBB_IMAGE_REGISTRY:-ghcr.io/bigbluebutton/bigbluebutton}/bbb-shared-notes-server:${BBB_IMAGE_TAG}}
     environment:
       BBB_WEB_URL: http://web:8090
-      BBB_EXPORT_ANNOTATIONS_FILE_UPLOAD_ENDPOINT: http://file-upload:8094/files
       REDIS_HOST: redis
       POSTGRES_HOST: postgres
       POSTGRES_PASSWORD: ${POSTGRES_BLOCKNOTE_PASSWORD}
@@ -355,6 +354,7 @@ services:
     image: ${BBB_EXPORT_ANNOTATIONS_IMAGE:-${BBB_IMAGE_REGISTRY:-ghcr.io/bigbluebutton/bigbluebutton}/bbb-export-annotations:${BBB_IMAGE_TAG}}
     environment:
       BBB_WEB_URL: http://web:8090
+      BBB_EXPORT_ANNOTATIONS_FILE_UPLOAD_ENDPOINT: http://file-upload:8094/files
       REDIS_HOST: redis
     volumes:
       - ./data/bigbluebutton:/var/bigbluebutton:z
