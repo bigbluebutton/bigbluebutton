@@ -94,6 +94,7 @@
     "app.chat.pollResult.download": "Download as PNG",
     "app.chat.plugin.metadataInformation": "{userName} - {pluginName}",
     "app.chat.attachments.attach": "Attach files",
+    "app.chat.attachments.download": "Download {name}",
     "app.chat.attachments.remove": "Remove {name}",
     "app.chat.attachments.stagedSummary": "{count} of {max} files · {size}",
     "app.chat.attachments.uploading": "Uploading files…",

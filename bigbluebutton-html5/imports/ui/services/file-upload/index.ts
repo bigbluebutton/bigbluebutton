@@ -30,6 +30,64 @@ export const FILE_TYPES: FileType[] = [
   {
     mime: 'image/webp', extensions: ['webp'], group: 'image', label: 'WEBP',
   },
+  {
+    mime: 'application/pdf', extensions: ['pdf'], group: 'file', label: 'PDF', labelFromName: true,
+  },
+  {
+    mime: 'video/mp4', extensions: ['mp4'], group: 'file', label: 'MP4', labelFromName: true,
+  },
+  {
+    mime: 'audio/mpeg', extensions: ['mp3'], group: 'file', label: 'MP3', labelFromName: true,
+  },
+  {
+    mime: 'application/x-7z-compressed', extensions: ['7z'], group: 'file', label: '7Z', labelFromName: true,
+  },
+  {
+    mime: 'application/vnd.rar', extensions: ['rar'], group: 'file', label: 'RAR', labelFromName: true,
+  },
+  {
+    mime: 'application/x-tar', extensions: ['tar'], group: 'file', label: 'TAR', labelFromName: true,
+  },
+  {
+    mime: 'application/gzip', extensions: ['tar.gz', 'tgz', 'gz'], group: 'file', label: 'GZ', labelFromName: true,
+  },
+  {
+    mime: 'application/x-bzip2', extensions: ['tar.bz2', 'tbz2', 'bz2'], group: 'file', label: 'BZ2', labelFromName: true,
+  },
+  {
+    mime: 'application/x-xz', extensions: ['tar.xz', 'txz', 'xz'], group: 'file', label: 'XZ', labelFromName: true,
+  },
+  {
+    mime: 'application/zstd', extensions: ['tar.zst', 'tzst', 'zst'], group: 'file', label: 'ZST', labelFromName: true,
+  },
+  {
+    mime: 'application/zip', extensions: ['zip'], group: 'file', label: 'ZIP', labelFromName: true,
+  },
+  {
+    mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', extensions: ['docx'], group: 'file', label: 'DOCX', labelFromName: true,
+  },
+  {
+    mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', extensions: ['xlsx'], group: 'file', label: 'XLSX', labelFromName: true,
+  },
+  {
+    mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', extensions: ['pptx'], group: 'file', label: 'PPTX', labelFromName: true,
+  },
+  {
+    mime: 'application/vnd.oasis.opendocument.text', extensions: ['odt'], group: 'file', label: 'ODT', labelFromName: true,
+  },
+  {
+    mime: 'application/vnd.oasis.opendocument.spreadsheet', extensions: ['ods'], group: 'file', label: 'ODS', labelFromName: true,
+  },
+  {
+    mime: 'application/vnd.oasis.opendocument.presentation', extensions: ['odp'], group: 'file', label: 'ODP', labelFromName: true,
+  },
+  {
+    mime: 'text/plain; charset=utf-8',
+    extensions: ['txt', 'md', 'csv', 'tsv', 'json', 'xml', 'yml', 'yaml', 'ini', 'conf', 'cfg', 'toml', 'log'],
+    group: 'file',
+    label: 'TXT',
+    labelFromName: true,
+  },
 ];
 export const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp']);
 export const FILE_EXTENSIONS = new Set(FILE_TYPES.flatMap(({ extensions }) => extensions));

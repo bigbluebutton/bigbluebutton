@@ -8,7 +8,7 @@ import {
 } from './styles';
 import Tooltip from '/imports/ui/components/common/tooltip/component';
 import { useIsPinChatMessageEnabled } from '/imports/ui/services/features';
-import { fetchFile, IMAGE_EXTENSIONS } from '/imports/ui/services/file-upload';
+import { fetchFile, FILE_EXTENSIONS } from '/imports/ui/services/file-upload';
 import type { UploadedFile } from '/imports/ui/services/file-upload';
 import logger from '/imports/startup/client/logger';
 
@@ -105,7 +105,7 @@ const ChatMessageToolbar: React.FC<ChatMessageToolbarProps> = (props) => {
     await attachments.reduce(async (previousDownload, attachment) => {
       await previousDownload;
       try {
-        const response = await fetchFile(attachment.url, IMAGE_EXTENSIONS);
+        const response = await fetchFile(attachment.url, FILE_EXTENSIONS);
         const blob = await response.blob();
         const objectUrl = URL.createObjectURL(blob);
         const link = document.createElement('a');

@@ -3,6 +3,7 @@ import {
   colorBorderSurface,
   colorGrayLightest,
   colorPrimary,
+  colorWhiteSurface,
 } from '/imports/ui/stylesheets/styled-components/palette';
 import { $3xlPadding } from '/imports/ui/stylesheets/styled-components/general';
 
@@ -62,10 +63,80 @@ export const Image = styled.img<{ $card: boolean }>`
   width: 100%;
 `;
 
+export const FileList = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: ${attachmentGap};
+`;
+
+export const File = styled.div`
+  align-items: center;
+  background-color: ${colorWhiteSurface};
+  border: 1px solid ${colorBorderSurface};
+  border-radius: 0.375rem;
+  display: flex;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.5rem;
+  padding-inline-end: 3.75rem;
+  position: relative;
+`;
+
+export const FileIcon = styled.span`
+  align-items: center;
+  display: flex;
+  flex: 0 0 auto;
+  font-size: 1.25rem;
+`;
+
+export const FileDetails = styled.span`
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+`;
+
+export const FileName = styled.span`
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+`;
+
+export const FileMeta = styled.span`
+  font-size: 0.75rem;
+`;
+
+export const FileDownload = styled.button`
+  align-items: center;
+  appearance: none;
+  background: transparent;
+  border: 0;
+  border-radius: 0.25rem;
+  cursor: pointer;
+  display: flex;
+  inset-inline-end: 0.5rem;
+  justify-content: center;
+  padding: 0.375rem;
+  position: absolute;
+  z-index: 1;
+
+  &:focus-visible {
+    outline: 2px solid ${colorPrimary};
+    outline-offset: 1px;
+  }
+`;
+
 export default {
   MessageWithAttachments,
   Attachments,
   Gallery,
   ImageButton,
   Image,
+  FileList,
+  File,
+  FileIcon,
+  FileDetails,
+  FileName,
+  FileMeta,
+  FileDownload,
 };

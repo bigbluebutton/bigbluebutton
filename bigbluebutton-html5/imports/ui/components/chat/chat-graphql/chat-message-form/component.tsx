@@ -18,7 +18,8 @@ import { layoutSelect } from '/imports/ui/components/layout/context';
 import { defineMessages, useIntl } from 'react-intl';
 import KEYS from '/imports/utils/keys';
 import {
-  useIsChatImageAttachmentsEnabled, useIsEditChatMessageEnabled, useIsEmojiPickerEnabled,
+  useIsChatFileAttachmentsEnabled, useIsChatImageAttachmentsEnabled,
+  useIsEditChatMessageEnabled, useIsEmojiPickerEnabled,
 } from '/imports/ui/services/features';
 import { checkText } from 'smile2emoji';
 import AddReactionIcon from '@mui/icons-material/AddReaction';
@@ -220,7 +221,8 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
   const MENTION_MAX_WORDS = CHAT_CONFIG.mentions?.maxWords ?? MENTIONS_FALLBACK.maxWords;
   const DISABLE_EMOJIS = CHAT_CONFIG.disableEmojis;
   const imageAttachmentsEnabled = useIsChatImageAttachmentsEnabled();
-  const groups = enabledAttachmentGroups(imageAttachmentsEnabled)
+  const fileAttachmentsEnabled = useIsChatFileAttachmentsEnabled();
+  const groups = enabledAttachmentGroups(imageAttachmentsEnabled, fileAttachmentsEnabled)
     .filter(({ enabled }) => enabled).map(({ group }) => group);
   const attachmentsEnabled = groups.length > 0;
   const maxAttachments = Number.isInteger(CHAT_CONFIG.maxAttachmentsPerMessage)
@@ -1038,8 +1040,11 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
                   ref={fileInputRef}
                   type="file"
                   multiple
-                  accept={(FILE_TYPES as readonly { group: FileUploadGroup; mime: string }[])
-                    .filter(({ group }) => groups.includes(group)).map(({ mime }) => mime).join(',')}
+                  accept={(FILE_TYPES as readonly {
+                    group: FileUploadGroup; mime: string; extensions: readonly string[];
+                  }[]).filter(({ group }) => groups.includes(group))
+                    .flatMap(({ mime, extensions }) => [mime, ...extensions.map((extension) => `.${extension}`)])
+                    .join(',')}
                   onChange={(event) => event.target.files && stageFiles(event.target.files)}
                 />
                 <Tooltip title={intl.formatMessage(messages.attachButtonLabel)} arrow>
