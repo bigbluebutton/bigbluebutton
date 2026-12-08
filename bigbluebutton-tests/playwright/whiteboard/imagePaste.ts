@@ -608,6 +608,7 @@ export class WhiteboardImagePaste extends MultiUsers {
     await expect(this.userPage.page.locator('.Toastify__toast')).toHaveCount(toasts);
     expect((await requestFileUploadToken(this.userPage, 'whiteboard')).errorCode).toBe('not_allowed');
     await this.modPage.waitAndClick(e.multiUsersWhiteboardOn);
+    await this.userPage.waitForSelector(e.pencil, ELEMENT_WAIT_LONGER_TIME);
     await pasteImage(this.userPage);
     await expectLoadedImages(this.modPage, baseline + 1);
     await expectLoadedImages(this.userPage, baseline + 1);
