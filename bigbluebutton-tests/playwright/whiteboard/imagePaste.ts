@@ -970,7 +970,7 @@ export class WhiteboardImagePaste extends MultiUsers {
         return copiedSvg;
       })
       .toContain('<svg');
-    expect(copiedSvg).toMatch(/<image[^>]+href=["']data:image\//);
+    expect(copiedSvg).toMatch(/<image[^>]+(?:\w+:)?href=["']data:image\//);
     expect(copiedSvg).not.toContain('/fileUpload/');
 
     await this.modPage.page.keyboard.press('ControlOrMeta+c');
