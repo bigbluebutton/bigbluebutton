@@ -46,13 +46,13 @@ rm $DOCKER_CONTAINER_ID_FILE
 kill_docker() {
    if [[ -r $DOCKER_CONTAINER_ID_FILE ]]; then
       sudo docker rm -f $(cat $DOCKER_CONTAINER_ID_FILE)
-      sudo rm $DOCKER_CONTAINER_ID_FILE
    fi
    tput cnorm
    exit 1
 }
 
 trap 'kill_docker' SIGINT SIGTERM
+trap 'sudo rm -f "$DOCKER_CONTAINER_ID_FILE"' EXIT
 
 # Try to pull Docker Image 5 times (to bypass "toomanyrequests: You have reached your pull rate limit." error)
 retry_count=0
@@ -92,6 +92,5 @@ sudo docker create --rm --cidfile $DOCKER_CONTAINER_ID_FILE \
 
 sudo docker start --attach $(sudo cat $DOCKER_CONTAINER_ID_FILE) < /dev/null
 sudo docker kill $(sudo cat $DOCKER_CONTAINER_ID_FILE) 2> /dev/null && exit 1
-sudo rm $DOCKER_CONTAINER_ID_FILE
 
 find artifacts
