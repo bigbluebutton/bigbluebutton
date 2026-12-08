@@ -111,6 +111,11 @@ const NotesGraphql: React.FC<NotesGraphqlProps> = (props) => {
     return () => clearTimeout(timeoutRef.current);
   }, [isVisible]);
 
+  const isEditorMounted = shouldRenderNotes || shouldShowSharedNotesOnPresentationArea;
+  useEffect(() => {
+    if (!isEditorMounted) setHasEditorCrashed(false);
+  }, [isEditorMounted]);
+
   const renderHeaderOnMedia = () => (
     <Styled.Header
       data-test="pinnedNotesHeader"
@@ -153,7 +158,7 @@ const NotesGraphql: React.FC<NotesGraphqlProps> = (props) => {
     zIndex,
   };
 
-  return (shouldRenderNotes || shouldShowSharedNotesOnPresentationArea) && (
+  return isEditorMounted && (
     <SharedNotesImportContext.Provider value={importContextValue}>
       <Styled.PanelContent
         data-test="notes"
