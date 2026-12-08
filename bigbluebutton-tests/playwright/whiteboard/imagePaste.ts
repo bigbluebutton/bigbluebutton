@@ -4,6 +4,7 @@ import {
   type BrowserContext,
   expect,
   type Page as PlaywrightPage,
+  type Route,
   type TestInfo,
 } from '@playwright/test';
 import { execFileSync } from 'child_process';
@@ -770,9 +771,17 @@ export class WhiteboardImagePaste extends MultiUsers {
     );
 
     const imageSource = (await currentImageShape(this.modPage)).meta.bbbImageSrc;
-    await this.modPage.page.route(`**${imageSource}`, (route) => route.fulfill({ status: 404, body: '' }));
+    const imagePath = new URL(imageSource, this.modPage.page.url()).pathname;
+    const isImageRead = (url: URL) => url.pathname === imagePath;
+    let failedImageReads = 0;
+    const failImageRead = (route: Route) => {
+      failedImageReads += 1;
+      return route.fulfill({ status: 404, body: '' });
+    };
+    await this.modPage.page.route(isImageRead, failImageRead);
     const withoutImage = await exportSlideSnapshot(this.modPage);
-    await this.modPage.page.unroute(`**${imageSource}`);
+    await this.modPage.page.unroute(isImageRead, failImageRead);
+    expect(failedImageReads, 'the uploaded image read must be intercepted').toBeGreaterThan(0);
     expect(
       await differentPixelCount(this.modPage, baseline, withoutImage),
       'a failed image read must leave the image rectangle blank instead of copying the slide into it',
@@ -933,10 +942,14 @@ export class WhiteboardImagePaste extends MultiUsers {
     await expectLoadedImages(this.modPage, 2);
     await expectLoadedImages(this.userPage, 2);
 
-    await this.modPage.page.locator(e.wbImageShape).last().click({ button: 'right' });
+    const selectedImage = this.modPage.page
+      .locator(e.wbImageShape)
+      .last()
+      .locator('xpath=ancestor::div[contains(@class, "tl-shape")]');
+    await selectedImage.click({ button: 'right', force: true });
     await this.modPage.page.locator('[data-testid="menu-item.copy"]').click();
     await assertClipboardSafe();
-    await this.modPage.page.locator(e.wbImageShape).last().click({ button: 'right' });
+    await selectedImage.click({ button: 'right', force: true });
     await this.modPage.page.locator('[data-testid="menu-item.cut"]').click();
     await expect(this.modPage.page.locator(e.wbImageShape)).toHaveCount(1);
     await this.modPage.page.keyboard.press('ControlOrMeta+v');
