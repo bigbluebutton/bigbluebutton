@@ -147,7 +147,12 @@ test.describe('File upload service', { tag: '@ci' }, () => {
   });
 
   test('records real upload authorization evidence', async ({ browser, page }, testInfo) => {
-    const mod = await moderator(browser, page, testInfo);
+    const mod = new Page(browser, page);
+    await mod.init(true, {
+      testInfo,
+      createClientSettingsOverride: enabled,
+      customMeetingId: `file-upload-evidence-${Date.now()}`,
+    });
     const row = await requestFileUploadToken(mod, 'chat', 'MAIN-PUBLIC-GROUP-CHAT');
     const uploaded = await upload(mod, row.token, row.userId);
     expect(uploaded.status).toBe(201);
