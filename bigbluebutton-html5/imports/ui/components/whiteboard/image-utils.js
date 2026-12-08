@@ -44,6 +44,17 @@ const isValidImageShape = (shape) => {
     .every((dimension) => Number.isFinite(dimension) && dimension > 0 && dimension <= 100000);
 };
 
+const getShapesAndDescendants = (editor, shapes = []) => {
+  if (!editor) return [];
+  return [...editor.getShapeAndDescendantIds(shapes.map(({ id }) => id))]
+    .map((id) => editor.getShape(id))
+    .filter(Boolean);
+};
+
+const hasValidImageShape = (editor, shapes) => (
+  getShapesAndDescendants(editor, shapes).some(isValidImageShape)
+);
+
 const ensureImageAsset = async (editor, shape) => {
   if (!isValidImageShape(shape)) return;
   const src = await signedFileUrl(shape.meta.bbbImageSrc, IMAGE_EXTENSIONS);
@@ -105,7 +116,7 @@ const blobToDataUrl = (blob) => new Promise((resolve, reject) => {
 });
 
 const withEmbeddedImageAssets = async (editor, shapes, render) => {
-  const imageShapes = shapes.filter(isValidImageShape);
+  const imageShapes = getShapesAndDescendants(editor, shapes).filter(isValidImageShape);
   if (imageShapes.length === 0) return render();
 
   const embeddedAssets = await Promise.all(imageShapes.map(async (shape) => {
@@ -140,6 +151,7 @@ export {
   ensureImageAsset,
   ensureImageAssets,
   IMAGE_MIME_TYPES,
+  hasValidImageShape,
   isImageFile,
   isValidImageShape,
   withEmbeddedImageAssets,

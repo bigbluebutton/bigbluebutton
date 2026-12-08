@@ -56,6 +56,8 @@ module BigBlueButton
       tldraw_pages.values.flat_map do |page|
         page.is_a?(Hash) ? page.fetch(:shapes, []) : []
       end.filter_map do |entry|
+        next unless entry[:undo] == -1 || entry[:undo] > entry[:timestamp]
+
         shape = entry[:shape_data]
         next unless shape&.dig('type') == 'image'
 

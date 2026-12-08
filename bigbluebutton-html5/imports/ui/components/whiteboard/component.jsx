@@ -56,6 +56,7 @@ import {
   createImageShape,
   ensureImageAsset,
   ensureImageAssets,
+  hasValidImageShape,
   IMAGE_MIME_TYPES,
   isImageFile,
   isValidImageShape,
@@ -347,7 +348,7 @@ const Whiteboard = React.memo((props) => {
         ...actions['copy-as-svg'],
         onSelect: (source) => {
           const selectedShapes = editor.getSelectedShapes();
-          if (!selectedShapes.some(isValidImageShape)) {
+          if (!hasValidImageShape(editor, selectedShapes)) {
             return actions['copy-as-svg'].onSelect(source);
           }
           return copySelectionAsSvg(editor);
@@ -357,7 +358,7 @@ const Whiteboard = React.memo((props) => {
         ...actions['flip-horizontal'],
         onSelect: () => {
           const ids = editor.getSelectedShapes()
-            .filter((shape) => shape.type !== 'image')
+            .filter((shape) => !hasValidImageShape(editor, [shape]))
             .map(({ id }) => id);
           if (ids.length > 0) editor.flipShapes(ids, 'horizontal');
         },
@@ -366,7 +367,7 @@ const Whiteboard = React.memo((props) => {
         ...actions['flip-vertical'],
         onSelect: () => {
           const ids = editor.getSelectedShapes()
-            .filter((shape) => shape.type !== 'image')
+            .filter((shape) => !hasValidImageShape(editor, [shape]))
             .map(({ id }) => id);
           if (ids.length > 0) editor.flipShapes(ids, 'vertical');
         },
@@ -776,9 +777,19 @@ const Whiteboard = React.memo((props) => {
     await Promise.all(files.map(async (file) => {
       try {
         if (!isImageFile(file)) throw new FileUploadError('unsupported-type');
+        const fileType = FILE_TYPES.find(({ mime }) => mime === file.type);
+        if (!fileType) throw new FileUploadError('unsupported-type');
+        const hasMatchingExtension = fileType.extensions.some(
+          (extension) => file.name.toLowerCase().endsWith(`.${extension}`),
+        );
+        const imageFile = hasMatchingExtension ? file : new File(
+          [file],
+          `${file.name}.${fileType.extensions[0]}`,
+          { type: file.type, lastModified: file.lastModified },
+        );
         await createImageShape(
           editor,
-          file,
+          imageFile,
           (image) => uploadImage(image, 'whiteboard'),
           point,
         );
@@ -960,14 +971,16 @@ const Whiteboard = React.memo((props) => {
           tlEditorRef.current?.setCurrentTool('highlight');
         },
         h: () => {
+          const editor = tlEditorRef.current;
           tlEditorRef.current?.flipShapes(
-            tlEditorRef.current?.getSelectedShapes().filter((shape) => shape.type !== 'image'),
+            editor?.getSelectedShapes().filter((shape) => !hasValidImageShape(editor, [shape])),
             'horizontal',
           );
         },
         v: () => {
+          const editor = tlEditorRef.current;
           tlEditorRef.current?.flipShapes(
-            tlEditorRef.current?.getSelectedShapes().filter((shape) => shape.type !== 'image'),
+            editor?.getSelectedShapes().filter((shape) => !hasValidImageShape(editor, [shape])),
             'vertical',
           );
         },
@@ -1043,7 +1056,7 @@ const Whiteboard = React.memo((props) => {
         event.shiftKey
         && key.toLowerCase() === 'c'
         && insertImagesEnabledRef.current
-        && tlEditorRef.current?.getSelectedShapes().some(isValidImageShape)
+        && hasValidImageShape(tlEditorRef.current, tlEditorRef.current?.getSelectedShapes())
       ) {
         event.preventDefault();
         event.stopPropagation();

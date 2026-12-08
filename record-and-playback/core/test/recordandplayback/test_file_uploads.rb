@@ -161,20 +161,39 @@ class TestFileUploads < Minitest::Test
   end
 
   def test_tldraw_image_names_reads_shapes_grouped_by_page
-    image = {
+    visible_image = {
+      timestamp: 10,
+      undo: -1,
       shape_data: {
         'type' => 'image',
         'meta' => {'bbbImageSrc' => "/presentation/id/file-uploads/#{NAME}"}
       }
     }
-    text = {shape_data: {'type' => 'text', 'meta' => {}}}
+    visible_then_undone_image = {
+      timestamp: 20,
+      undo: 30,
+      shape_data: {
+        'type' => 'image',
+        'meta' => {'bbbImageSrc' => '/presentation/id/file-uploads/1f8fad5b-d9cb-469f-a165-70867728950e.png'}
+      }
+    }
+    immediately_undone_image = {
+      timestamp: 40,
+      undo: 40,
+      shape_data: {
+        'type' => 'image',
+        'meta' => {'bbbImageSrc' => '/presentation/id/file-uploads/2f8fad5b-d9cb-469f-a165-70867728950e.png'}
+      }
+    }
+    text = {timestamp: 10, undo: -1, shape_data: {'type' => 'text', 'meta' => {}}}
     tldraw = {
       bbb_version: '4.1.0',
-      5 => {shapes: [text, image]},
-      6 => {shapes: [image]}
+      5 => {shapes: [text, immediately_undone_image, visible_image]},
+      6 => {shapes: [visible_then_undone_image, visible_image]}
     }
 
-    assert_equal [NAME], BigBlueButton::FileUploads.tldraw_image_names(tldraw)
+    assert_equal [NAME, '1f8fad5b-d9cb-469f-a165-70867728950e.png'],
+                 BigBlueButton::FileUploads.tldraw_image_names(tldraw)
   end
 
   private

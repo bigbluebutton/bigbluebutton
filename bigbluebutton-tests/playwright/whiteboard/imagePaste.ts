@@ -145,20 +145,20 @@ class ImageRequestAudit {
   }
 }
 
-async function installClipboardImage(testPage: Page, bytes: Buffer, mime = 'image/png') {
+async function installClipboardImage(testPage: Page, bytes: Buffer, mime = 'image/png', nativeItem = false) {
   await testPage.page.evaluate(
-    ({ data, type }) => {
+    ({ data, type, useNativeItem }) => {
       const blob = new Blob([Uint8Array.from(atob(data), (char) => char.charCodeAt(0))], { type });
       Object.defineProperty(navigator.clipboard, 'read', {
         configurable: true,
         value: async () => {
           const target = window as typeof window & { clipboardImageReadCount?: number };
           target.clipboardImageReadCount = (target.clipboardImageReadCount ?? 0) + 1;
-          return [{ types: [type], getType: async () => blob }];
+          return useNativeItem ? [new ClipboardItem({ [type]: blob })] : [{ types: [type], getType: async () => blob }];
         },
       });
     },
-    { data: bytes.toString('base64'), type: mime },
+    { data: bytes.toString('base64'), type: mime, useNativeItem: nativeItem },
   );
 }
 
@@ -945,40 +945,53 @@ export class WhiteboardImagePaste extends MultiUsers {
     await expectLoadedImages(this.userPage, 2);
     await this.modPage.waitAndClick(e.wbSelectTool);
 
-    const openImageContextMenu = async () => {
-      const box = await this.modPage.page.locator(e.wbImageShape).last().boundingBox();
+    const visibleContextMenus = this.modPage.page.locator('[role="menu"]:visible');
+    const contextMenuTrigger = this.modPage.page.locator('#whiteboard-element span:has(> [data-testid="canvas"])');
+    const openImageContextMenu = async (item: string) => {
+      await expect(visibleContextMenus, 'the previous context menu must be closed').toHaveCount(0);
+      await expect(contextMenuTrigger).toHaveAttribute('data-state', 'closed');
+      const image = this.modPage.page.locator(e.wbImageShape).last();
+      const box = await image.boundingBox();
       expect(box, 'selected image must have a visible context-menu target').not.toBeNull();
-      await this.modPage.page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2, {
-        button: 'right',
-      });
+      const menuItem = this.modPage.page.locator(`[data-testid="menu-item.${item}"]`);
+      await expect
+        .poll(
+          async () => {
+            if (await menuItem.isVisible()) return true;
+            if (await visibleContextMenus.count()) {
+              await this.modPage.page.keyboard.press('Escape');
+              return false;
+            }
+            if ((await contextMenuTrigger.getAttribute('data-state')) !== 'closed') return false;
+            await this.modPage.page.mouse.move(0, 0);
+            await image.click({ force: true });
+            const selectionVisible = await this.modPage.page
+              .locator('[data-testid="selection-foreground"]')
+              .isVisible();
+            if (!selectionVisible) return false;
+            await image.click({ button: 'right', force: true });
+            return menuItem.isVisible();
+          },
+          { message: `the ${item} context-menu item must be rendered` },
+        )
+        .toBe(true);
+      await expect(visibleContextMenus).toHaveCount(1);
+      await expect(visibleContextMenus.locator('[data-testid^="menu-item."]').first()).toBeVisible();
+      await expect(menuItem).toBeVisible();
+      return menuItem;
     };
-    await openImageContextMenu();
-    const copyMenuItem = this.modPage.page.locator('[data-testid="menu-item.copy"]');
+    const copyMenuItem = await openImageContextMenu('copy');
     await copyMenuItem.click();
     await expect(copyMenuItem).toBeHidden();
+    await expect(visibleContextMenus).toHaveCount(0);
+    await expect(contextMenuTrigger).toHaveAttribute('data-state', 'closed');
     await assertClipboardSafe();
-    await openImageContextMenu();
-    const cutMenuItem = this.modPage.page.locator('[data-testid="menu-item.cut"]');
-    await expect(cutMenuItem).toBeVisible();
+    const cutMenuItem = await openImageContextMenu('cut');
     await cutMenuItem.click();
     await expect(this.modPage.page.locator(e.wbImageShape)).toHaveCount(1);
     await this.modPage.page.keyboard.press('ControlOrMeta+v');
     await expectLoadedImages(this.modPage, 2);
     await expectLoadedImages(this.userPage, 2);
-
-    await this.modPage.page.locator(e.wbImageShape).last().click({ force: true });
-    await this.modPage.page.locator('#whiteboard-element .tl-container').focus();
-    await this.modPage.page.keyboard.press('Control+Shift+C');
-    let copiedSvg = '';
-    await expect
-      .poll(async () => {
-        await assertClipboardSafe();
-        copiedSvg = (await clipboard()).map(({ content }) => content).join('\n');
-        return copiedSvg;
-      })
-      .toContain('<svg');
-    expect(copiedSvg).toMatch(/<image[^>]+(?:\w+:)?href=["']data:image\//);
-    expect(copiedSvg).not.toContain('/fileUpload/');
 
     await this.modPage.page.keyboard.press('ControlOrMeta+c');
     await this.modPage.page.evaluate(() => {
@@ -992,6 +1005,65 @@ export class WhiteboardImagePaste extends MultiUsers {
     await this.modPage.page.keyboard.press('ControlOrMeta+v');
     await expectLoadedImages(this.modPage, 3);
     await expectLoadedImages(this.userPage, 3);
+
+    await this.modPage.closeAllToastNotifications();
+    await installClipboardImage(this.modPage, fixture(), 'image/png', true);
+    const contextPasteItem = await openImageContextMenu('paste');
+    await contextPasteItem.focus();
+    await this.modPage.page.keyboard.press('Enter');
+    await expectLoadedImages(this.modPage, 4);
+    await expectLoadedImages(this.userPage, 4);
+    await expect(this.modPage.page.locator('.Toastify__toast')).toHaveCount(0);
+    await expect(visibleContextMenus).toHaveCount(0);
+    await expect(contextMenuTrigger).toHaveAttribute('data-state', 'closed');
+    await restoreClipboardRead(this.modPage);
+
+    await this.modPage.page.locator('#whiteboard-element .tl-container').focus();
+    await this.modPage.page.keyboard.press('Control+a');
+    const selectionForeground = this.modPage.page.locator('[data-testid="selection-foreground"]');
+    await expect(selectionForeground).toBeVisible();
+    await expect
+      .poll(() =>
+        this.modPage.page.evaluate(() => {
+          const { editor } = window as unknown as {
+            editor?: { getSelectedShapeIds(): string[] };
+          };
+          return editor?.getSelectedShapeIds().length ?? 0;
+        }),
+      )
+      .toBeGreaterThan(1);
+    await this.modPage.page.evaluate(() => {
+      const { editor } = window as unknown as {
+        editor?: { updateInstanceState(state: { isFocused: boolean }): void };
+      };
+      editor?.updateInstanceState({ isFocused: true });
+    });
+    await expect(this.modPage.page.locator('#whiteboard-element .tl-container')).toBeFocused();
+    await this.modPage.page.keyboard.press('Control+g');
+    await expect
+      .poll(() =>
+        this.modPage.page.evaluate(() => {
+          const { editor } = window as unknown as {
+            editor?: { getSelectedShapes(): Array<{ type?: string }> };
+          };
+          return editor
+            ?.getSelectedShapes()
+            .map(({ type }) => type)
+            .join(',');
+        }),
+      )
+      .toBe('group');
+    await this.modPage.page.keyboard.press('Control+Shift+c');
+    let copiedSvg = '';
+    await expect
+      .poll(async () => {
+        await assertClipboardSafe();
+        copiedSvg = (await clipboard()).map(({ content }) => content).join('\n');
+        return copiedSvg;
+      })
+      .toContain('<svg');
+    expect(copiedSvg).toMatch(/<image[^>]+(?:\w+:)?href=["']data:image\//);
+    expect(copiedSvg).not.toContain('/fileUpload/');
 
     const submitted = this.requestAudit.presAnnotationSubmitFrames();
     expect(submitted.length, 'copy, cut and paste-back must submit shapes').toBeGreaterThan(0);
