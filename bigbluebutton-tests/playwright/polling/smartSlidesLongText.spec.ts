@@ -15,6 +15,9 @@ import * as util from './util';
 const LONG_LINE_LENGTH = 25000;
 const ALLOWED_FACTOR = 5;
 const MIN_ALLOWED_BUSY_MS = 1000;
+const LONG_LINE = 'Lorem ipsum dolor sit amet consectetur adipiscing elit. '
+  .repeat(Math.ceil(LONG_LINE_LENGTH / 56))
+  .slice(0, LONG_LINE_LENGTH);
 const SETTLE_MS = 3000;
 
 // Builds a small PDF: each page holds some text lines in Helvetica at a given size.
@@ -66,6 +69,10 @@ class SmartSlidesLongText extends MultiUsers {
       `should display the quick poll button on slide ${slide}`,
       ELEMENT_WAIT_EXTRA_LONG_TIME,
     );
+    await expect(
+      this.userPage.page.locator(e.quickPoll),
+      'the attendee should not get presenter quick-poll controls',
+    ).toHaveCount(0);
     await this.modPage.waitAndClick(e.quickPoll, ELEMENT_WAIT_LONGER_TIME);
     await this.modPage.waitAndClick(e.startPoll);
     await this.modPage.hasText(
@@ -121,7 +128,10 @@ class SmartSlidesLongText extends MultiUsers {
   }
 
   static async readBusyProbe(testPage: Page): Promise<number> {
-    return testPage.page.evaluate(() => (window as unknown as { busyProbe: { max: number } }).busyProbe.max);
+    return testPage.page.evaluate(() => {
+      const probe = (window as unknown as { busyProbe: { last: number; max: number } }).busyProbe;
+      return Math.max(probe.max, performance.now() - probe.last - 50);
+    });
   }
 
   async busyTimesOnSlideChange(slide: number): Promise<{ presenter: number; viewer: number }> {
@@ -143,16 +153,13 @@ async function prepareSmartSlides(browser: Browser, context: BrowserContext, tes
   const smartSlides = new SmartSlidesLongText(browser, context);
   await initializePages(smartSlides, browser, { isMultiUser: true, recordVideo: true, testInfo });
 
-  const longLine = 'Lorem ipsum dolor sit amet consectetur adipiscing elit. '
-    .repeat(Math.ceil(LONG_LINE_LENGTH / 56))
-    .slice(0, LONG_LINE_LENGTH);
   const pdfPath = testInfo.outputPath('long-text-line.pdf');
   fs.writeFileSync(
     pdfPath,
     buildPdf([
       { lines: ['Which colour do you prefer?', '', 'a) Blue', 'b) Green'], size: 18 },
       // tiny font so that the whole line stays on the page and is extracted as one line
-      { lines: [longLine], size: 0.03 },
+      { lines: [LONG_LINE], size: 0.03 },
       { lines: ['Which city is the capital of France?', '', 'a) Paris', 'b) Rome'], size: 18 },
     ]),
   );
@@ -181,6 +188,16 @@ test.describe.parallel('Polling', { tag: '@ci' }, () => {
       const control = await smartSlides.busyTimesOnSlideChange(3);
       await smartSlides.busyTimesOnSlideChange(1);
       const longLine = await smartSlides.busyTimesOnSlideChange(2);
+      await Promise.all([
+        expect(
+          smartSlides.modPage.page.locator(e.currentSlideText),
+          'the presenter should receive the complete long line on page two',
+        ).toContainText(LONG_LINE),
+        expect(
+          smartSlides.userPage.page.locator(e.currentSlideText),
+          'the attendee should receive the complete long line on page two',
+        ).toContainText(LONG_LINE),
+      ]);
       const viewerAllowedMs = Math.max(control.viewer * ALLOWED_FACTOR, MIN_ALLOWED_BUSY_MS);
       const presenterAllowedMs = Math.max(control.presenter * ALLOWED_FACTOR, MIN_ALLOWED_BUSY_MS);
       testInfo.annotations.push({
@@ -193,10 +210,6 @@ test.describe.parallel('Polling', { tag: '@ci' }, () => {
         ].join(', '),
       });
 
-      await expect(
-        smartSlides.userPage.page.locator(e.quickPoll),
-        'the attendee should not get quick-poll controls',
-      ).toHaveCount(0);
       expect(
         longLine.viewer,
         'the attendee tab should stay about as responsive as it is on a regular slide',
