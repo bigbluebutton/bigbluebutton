@@ -60,15 +60,10 @@ function buildPdf(pages: { lines: string[]; size: number }[]): Buffer {
 class SmartSlidesLongText extends MultiUsers {
   async uploadDeck(pdfPath: string) {
     await this.modPage.waitForSelector(e.mediaAreaButton, ELEMENT_WAIT_LONGER_TIME);
+    await this.modPage.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
     // the upload helper resolves file names inside core/media
     const mediaDir = path.join(__dirname, '../core/media');
-    const thumbnailIndex = (await this.modPage.page.locator(e.whiteboard).isVisible()) ? 1 : 0;
-    await uploadSinglePresentation(
-      this.modPage,
-      path.relative(mediaDir, pdfPath),
-      UPLOAD_PDF_WAIT_TIME,
-      thumbnailIndex,
-    );
+    await uploadSinglePresentation(this.modPage, path.relative(mediaDir, pdfPath), UPLOAD_PDF_WAIT_TIME);
     await this.userPage.waitAndClick(e.usersListSidebarButton);
     await this.userPage.hasElement(e.userListItem, 'should display the user list item for the attendee');
     await this.modPage.closeAllToastNotifications();
