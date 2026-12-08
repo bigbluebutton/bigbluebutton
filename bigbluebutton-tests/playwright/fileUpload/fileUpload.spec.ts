@@ -145,4 +145,53 @@ test.describe('File upload service', { tag: '@ci' }, () => {
     expect(refused.status).toBe(413);
     expect(refused.body).toEqual({ code: 'user_quota_exceeded' });
   });
+
+  test('records real upload authorization evidence', async ({ browser, page }, testInfo) => {
+    const mod = await moderator(browser, page, testInfo);
+    const row = await requestFileUploadToken(mod, 'chat', 'MAIN-PUBLIC-GROUP-CHAT');
+    const uploaded = await upload(mod, row.token, row.userId);
+    expect(uploaded.status).toBe(201);
+    const readUrl = await signedFileUrl(mod, uploaded.body.url, undefined, row.userId);
+    const readStatus = await mod.page.evaluate(
+      (url) => fetch(url, { credentials: 'include' }).then((response) => response.status),
+      readUrl,
+    );
+    const unsignedStatus = await mod.page.evaluate(
+      (url) => fetch(url.split('?')[0], { credentials: 'include' }).then((response) => response.status),
+      readUrl,
+    );
+    const reused = await upload(mod, row.token, row.userId);
+    expect({ readStatus, unsignedStatus, reusedStatus: reused.status }).toEqual({
+      readStatus: 200,
+      unsignedStatus: 401,
+      reusedStatus: 403,
+    });
+    await mod.page.evaluate(
+      ({ imageUrl, statuses }) => {
+        const evidence = document.createElement('section');
+        evidence.setAttribute('data-test', 'file-upload-evidence');
+        evidence.style.cssText =
+          'position:fixed;inset:24px;z-index:2147483647;background:white;color:#222;padding:24px;font:20px sans-serif;display:grid;grid-template-columns:320px 1fr;gap:24px';
+        const image = document.createElement('img');
+        image.src = imageUrl;
+        image.alt = 'Image returned by the signed file address';
+        image.style.cssText = 'max-width:300px;border:2px solid #333';
+        const results = document.createElement('pre');
+        results.textContent = [
+          `POST upload: ${statuses.upload}`,
+          `GET signed address: ${statuses.read}`,
+          `GET same address without signature: ${statuses.unsigned}`,
+          `POST with completed token: ${statuses.reused}`,
+        ].join('\n');
+        evidence.append(image, results);
+        document.body.append(evidence);
+      },
+      {
+        imageUrl: readUrl,
+        statuses: { upload: uploaded.status, read: readStatus, unsigned: unsignedStatus, reused: reused.status },
+      },
+    );
+    await expect(mod.page.locator('[data-test="file-upload-evidence"] img')).toBeVisible();
+    await mod.page.waitForTimeout(4000);
+  });
 });
