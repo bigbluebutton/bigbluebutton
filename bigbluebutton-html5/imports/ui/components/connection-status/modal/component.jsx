@@ -1,10 +1,11 @@
 import React, { PureComponent } from 'react';
 import { FormattedTime, defineMessages, injectIntl } from 'react-intl';
 import PropTypes from 'prop-types';
-import UserAvatar from '/imports/ui/components/user-avatar/component';
+import { BBBScrollArea } from '@bigbluebutton/bbb-ui-components-react';
+import { colorWhite } from '/imports/ui/stylesheets/styled-components/palette';
 import TooltipContainer from '/imports/ui/components/common/tooltip/container';
 import Icon from '/imports/ui/components/connection-status/icon/component';
-import { getHelp } from '../service';
+import VisuallyHidden from '/imports/ui/components/common/visually-hidden/styles';
 import Styled from './styles';
 import ConnectionStatusHelper from '../status-helper/component';
 import Auth from '/imports/ui/services/auth';
@@ -28,10 +29,6 @@ const intlMessages = defineMessages({
   empty: {
     id: 'app.connection-status.empty',
     description: 'Connection status empty',
-  },
-  more: {
-    id: 'app.connection-status.more',
-    description: 'More about connectivity issues',
   },
   audioLabel: {
     id: 'app.settings.audioTab.label',
@@ -141,7 +138,34 @@ const intlMessages = defineMessages({
     id: 'app.connection-status.lastTimeActive',
     description: 'Last time the client confirmed its connection was alive (sent a connection-alive message)',
   },
+  levelLabel: {
+    id: 'app.connection-status.levelLabel',
+    description: 'Connection level label',
+  },
+  levelNormal: {
+    id: 'app.connection-status.level.normal',
+    description: 'Normal connection level',
+  },
+  levelWarning: {
+    id: 'app.connection-status.level.warning',
+    description: 'Warning connection level',
+  },
+  levelDanger: {
+    id: 'app.connection-status.level.danger',
+    description: 'Danger connection level',
+  },
+  levelCritical: {
+    id: 'app.connection-status.level.critical',
+    description: 'Critical connection level',
+  },
 });
+
+const levelMessages = {
+  normal: intlMessages.levelNormal,
+  warning: intlMessages.levelWarning,
+  danger: intlMessages.levelDanger,
+  critical: intlMessages.levelCritical,
+};
 
 const propTypes = {
   setModalIsOpen: PropTypes.func.isRequired,
@@ -186,7 +210,6 @@ class ConnectionStatusComponent extends PureComponent {
 
     const { intl } = this.props;
 
-    this.help = getHelp();
     this.state = {
       selectedTab: 0,
       copyButtonText: intl.formatMessage(intlMessages.copy),
@@ -276,6 +299,7 @@ class ConnectionStatusComponent extends PureComponent {
       const dateTime = new Date(conn.lastUnstableStatusAt);
       const lastActiveConnection = conn.connectionAliveAt
         ? new Date(conn.connectionAliveAt) : new Date();
+      const levelMessage = levelMessages[conn.lastUnstableStatus];
       return (
         <Styled.Item
           key={`${conn.user.name}-${conn.user.userId}`}
@@ -304,12 +328,17 @@ class ConnectionStatusComponent extends PureComponent {
             </Styled.Name>
             {
               !conn.clientNotResponding ? (
-                <Styled.Status
-                  aria-label={`${intl.formatMessage(intlMessages.title)} ${conn.lastUnstableStatus}`}
-                >
+                <Styled.Status>
                   <Styled.Icon>
                     <Icon level={conn.lastUnstableStatus} />
                   </Styled.Icon>
+                  {levelMessage ? (
+                    <VisuallyHidden.VisuallyHidden data-test="connectionStatusLevel">
+                      {intl.formatMessage(intlMessages.levelLabel, {
+                        level: intl.formatMessage(levelMessage),
+                      })}
+                    </VisuallyHidden.VisuallyHidden>
+                  ) : null}
                 </Styled.Status>
               ) : null
             }
@@ -508,19 +537,17 @@ class ConnectionStatusComponent extends PureComponent {
       <Styled.ConnectionStatusModal
         priority="low"
         onRequestClose={() => setModalIsOpen(false)}
-        setIsOpen={setModalIsOpen}
-        hideBorder
+        title={intl.formatMessage(intlMessages.title)}
         isOpen={isModalOpen}
         contentLabel={intl.formatMessage(intlMessages.ariaTitle)}
-        data-test="connectionStatusModal"
+        dataTest="connectionStatusModal"
+        allowScroll={false}
+        shouldCloseOnOverlayClick
+        noFooter={false}
+        showDividers
+        footerContent={this.renderCopyDataButton()}
       >
         <Styled.Container>
-          <Styled.Header>
-            <Styled.Title>
-              {intl.formatMessage(intlMessages.title)}
-            </Styled.Title>
-          </Styled.Header>
-
           <Styled.ConnectionTabs
             onSelect={this.handleSelectTab}
             selectedIndex={selectedTab}
@@ -542,16 +569,19 @@ class ConnectionStatusComponent extends PureComponent {
             <Styled.ConnectionTabPanel selectedClassName="is-selected">
               <div>
                 {this.renderNetworkData()}
-                {this.renderCopyDataButton()}
               </div>
             </Styled.ConnectionTabPanel>
             <Styled.ConnectionTabPanel selectedClassName="is-selected">
-              <ul>{this.renderConnections()}</ul>
+              <BBBScrollArea fadeColor={colorWhite}>
+                <ul>{this.renderConnections()}</ul>
+              </BBBScrollArea>
             </Styled.ConnectionTabPanel>
             {amIModerator
               && (
                 <Styled.ConnectionTabPanel selectedClassName="is-selected">
-                  <ul>{this.renderConnections()}</ul>
+                  <BBBScrollArea fadeColor={colorWhite}>
+                    <ul>{this.renderConnections()}</ul>
+                  </BBBScrollArea>
                 </Styled.ConnectionTabPanel>
               )}
           </Styled.ConnectionTabs>

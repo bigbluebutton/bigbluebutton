@@ -26,9 +26,24 @@ for dir in .gradle .grails .ivy2 .m2; do
     ln -s "${SOURCE}/cache/${dir}" "/root/${dir}"
 done
 
+# sbt fetches itself, its plugins and every build's libraries from Google's
+# mirror of Maven Central first, then from Central, since Central at times
+# refuses CI runners (a 429, or a 404 for a file it has) and the build then
+# fails before it starts. sbt.override.build.repos makes this list the only
+# one, so a repository a build adds needs a line here too.
+mkdir -p /root/.sbt
+cat > /root/.sbt/repositories <<'EOF'
+[repositories]
+  local
+  google-maven-central: https://maven-central.storage-download.googleapis.com/maven2/
+  maven-central
+  sbt-plugin-releases: https://repo.scala-sbt.org/scalasbt/sbt-plugin-releases/, [organization]/[module]/(scala_[scalaVersion]/)(sbt_[sbtVersion]/)[revision]/[type]s/[artifact](-[classifier]).[ext]
+EOF
+export SBT_OPTS="${SBT_OPTS:+$SBT_OPTS }-Dsbt.override.build.repos=true"
+
 VERSION_NUMBER="$(cat "$SOURCE/bigbluebutton-config/bigbluebutton-release" | cut -d '=' -f2 | cut -d "-" -f1)"
 # this contains stuff like alpha4 etc
-VERSION_ADDON="$(cat "$SOURCE/bigbluebutton-config/bigbluebutton-release" | cut -d '=' -f2 | cut -d "-" -f2)"
+VERSION_ADDON="$(cat "$SOURCE/bigbluebutton-config/bigbluebutton-release" | cut -d '=' -f2 | cut -s -d "-" -f2)"
 BUILD_NUMBER=${BUILD_NUMBER:=1}
 EPOCH=${EPOCH:=2}
 
@@ -39,7 +54,7 @@ if [[ $BUILD_TYPE == 'release' ]]; then
 else
     # devel builds
     # 2:2.3.0~alpha4+20210729T022518-git.abcdef
-    VERSION="${VERSION_NUMBER}~${VERSION_ADDON}+${COMMIT_DATE}-git.${GIT_REV}"
+    VERSION="${VERSION_NUMBER}${VERSION_ADDON:+~${VERSION_ADDON}}+${COMMIT_DATE}-git.${GIT_REV}"
 fi
 
 DISTRO=noble

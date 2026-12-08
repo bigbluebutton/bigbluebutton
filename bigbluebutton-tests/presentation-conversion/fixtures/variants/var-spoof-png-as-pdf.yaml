@@ -1,0 +1,11 @@
+id: var-spoof-png-as-pdf
+title: PNG bytes uploaded with a .pdf extension
+tier: variant
+file: ../../../playwright/core/media/uploadTest.png
+upload: { method: insertDocument, name: "spoofed.pdf" }
+catalog: [File-type detection]
+pages: 0
+expect: "rejected:INVALID_MIME_TYPE"
+kind: any
+checks: [outcome]
+notes: "API uploads whose content does not match the extension are refused with INVALID_MIME_TYPE, as the client upload path refuses them (ApiController.processDocumentFromRawBytes)."

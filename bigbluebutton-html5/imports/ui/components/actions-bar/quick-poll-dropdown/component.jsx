@@ -7,6 +7,7 @@ import { PANELS, ACTIONS } from '../../layout/enums';
 import { uniqueId, safeMatch } from '/imports/utils/string-utils';
 import PollService from '/imports/ui/components/poll/service';
 import Session from '/imports/ui/services/storage/in-memory';
+import deviceInfo from '/imports/utils/deviceInfo';
 
 const intlMessages = defineMessages({
   quickPollLabel: {
@@ -186,7 +187,11 @@ const QuickPollDropdown = (props) => {
 
   const hasTF = safeMatch(trueFalsePatt, content, false);
 
-  const pollRegex = /(?:^|\s{2,})(?:[1-9]|1[0-9]|[A-Sa-s])[.)]\s*.*/gm;
+  // (?!\d) only after a numeric label's ".": dates like "13.11.25" in a
+  // slide footer are not taken as an option labelled 13, while "1)2" and
+  // letter labels such as "A)2" still start an option.
+  const pollLabel = /(?:(?:[1-9]|1[0-9])(?:\.(?!\d)|\))|[A-Sa-s][.)])/.source;
+  const pollRegex = new RegExp(`(?:^|\\s{2,})${pollLabel}\\s*.*?(?=\\s{2,}${pollLabel}|$)`, 'gm');
   let optionsPoll = safeMatch(pollRegex, content, []);
 
   const optionsWithLabels = [];
@@ -254,7 +259,7 @@ const QuickPollDropdown = (props) => {
     if (isLastInteger === isCurrentInteger) {
       if (isLastInteger) {
         // Number
-        if (parseInt(currentToken, 10) > parseInt(lastToken, 10)) {
+        if (parseInt(currentToken, 10) === parseInt(lastToken, 10) + 1) {
           options.push(currentValue);
           lastElementWithLabels.push(optionsWithLabels.shift());
         } else {
@@ -265,7 +270,8 @@ const QuickPollDropdown = (props) => {
         }
       } else {
         // Alphabet
-        if (currentToken.toLowerCase().charCodeAt(0) > lastToken.toLowerCase().charCodeAt(0)) {
+        if (currentToken.toLowerCase().charCodeAt(0)
+          === lastToken.toLowerCase().charCodeAt(0) + 1) {
           options.push(currentValue);
           lastElementWithLabels.push(optionsWithLabels.shift());
         } else {
@@ -480,9 +486,11 @@ const QuickPollDropdown = (props) => {
     singlePollType = type;
   }
 
+  const quickPollAriaLabel = `${quickPollLabel} – ${intl.formatMessage(intlMessages.quickPollLabel)}`;
+
   let btn = (
     <Styled.QuickPollButton
-      aria-label={intl.formatMessage(intlMessages.quickPollLabel)}
+      aria-label={quickPollAriaLabel}
       label={quickPollLabel}
       tooltipLabel={intl.formatMessage(intlMessages.quickPollLabel)}
       onClick={() => {
@@ -515,7 +523,7 @@ const QuickPollDropdown = (props) => {
           }
         }, CANCELED_POLL_DELAY);
       }}
-      size="lg"
+      size={deviceInfo.isMobile ? 'md' : 'lg'}
       data-test="quickPollBtn"
       color="primary"
     />
@@ -527,11 +535,11 @@ const QuickPollDropdown = (props) => {
   if (usePollDropdown) {
     btn = (
       <Styled.QuickPollButton
-        aria-label={intl.formatMessage(intlMessages.quickPollLabel)}
+        aria-label={quickPollAriaLabel}
         label={quickPollLabel}
         tooltipLabel={intl.formatMessage(intlMessages.quickPollLabel)}
         onClick={() => null}
-        size="lg"
+        size={deviceInfo.isMobile ? 'md' : 'lg'}
         data-test="yesNoQuickPoll"
       />
     );

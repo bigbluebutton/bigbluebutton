@@ -1,0 +1,493 @@
+# What of bbb-web the suite measures, and why each method it doesn't reach
+# is left (README, "Coverage"). bbb-conform coverage reads this with the
+# report make -C env coverage writes.
+scope:
+  - org.bigbluebutton.web
+  - org.bigbluebutton.api
+  - org.bigbluebutton.api2
+  - org.bigbluebutton.presentation
+ignore:
+  # A Groovy closure's body is its doCall, which bbb-conform coverage names
+  # after the member the closure is in (create{}); its class's constructor
+  # and static initializer are the compiler's.
+  - classes: "org.bigbluebutton.**$_*"
+    methods: "<init>|<clinit>"
+    reason: a Groovy closure class's plumbing
+  # bbb-common-web's Scala code is in api2.
+  - classes: "org.bigbluebutton.api2.**"
+    methods: "copy|copy\\$default\\$\\d+|product(Arity|Element|ElementName|ElementNames|Iterator|Prefix)|canEqual|equals|hashCode|toString|unapply|tupled|curried|andThen|compose|writeReplace"
+    reason: members the Scala compiler writes for each case class and its companion
+  - classes: "org.bigbluebutton.api2.**"
+    methods: "\\$anonfun\\$.*\\$adapted"
+    reason: the Scala compiler's boxing adapters for anonymous functions; the functions themselves count
+  - classes: "org.bigbluebutton.api2.**$$anonfun$*"
+    methods: "isDefinedAt"
+    reason: the Scala compiler's case test for a partial function such as an actor's receive; its body is applyOrElse
+  - classes: "org.bigbluebutton.api2.**Actor"
+    methods: "self|sender|context|supervisorStrategy|preStart|postStop|preRestart|postRestart|unhandled|around(Receive|PreStart|PostStop|PreRestart|PostRestart)|log|org\\$apache\\$pekko\\$.*"
+    reason: Pekko's Actor and ActorLogging members, which the Scala compiler copies into each actor
+  - classes: "org.bigbluebutton.api2.**Bus"
+    methods: "unsubscribe"
+    reason: Pekko's EventBus member, which the Scala compiler copies into each bus
+  - classes: "org.bigbluebutton.api2.**"
+    forwarders: true
+    reason: the static forwarders the Scala compiler adds to a class for its companion object's methods; the object's methods count
+  - classes: "org.bigbluebutton.api2.**"
+    companions: true
+    reason: the apply the Scala compiler writes in a case class's companion object; the constructor counts
+  - classes: "org.bigbluebutton.api2.**$"
+    methods: "<clinit>"
+    reason: an object's static initializer, which the Scala compiler writes to create the object; the object's constructor and methods count
+  # Not generated, but no run measures them the same way twice.
+  - classes: "org.bigbluebutton.{api.MeetingService,api.messaging.ReceivedMessageHandler,api.util.PluginUtils,api.util.RequestRateLimiter,presentation.PresentationUrlDownloadService,presentation.RejectedPresentationRegistry,presentation.imp.PresentationConversionCompletionService,presentation.imp.PdfSlidesGenerationService,web.services.KeepAliveService,web.services.UserCleanupTimerTask,web.services.PresentationService,web.services.callback.CallbackUrlService}"
+    methods: "stop|shutdownDownloadExecutor"
+    reason: run as bbb-web stops, and the coverage agent writes its data as it stops too, so whether a run counts them is a race
+  - classes: "org.bigbluebutton.api2.**"
+    methods: ".*\\$default\\$\\d+"
+    reason: the Scala compiler's getters for default argument values, unreached when every caller passes the argument
+  - classes: "org.bigbluebutton.api2.**$$typecreator*"
+    methods: ".*"
+    reason: the TypeTag factories the Scala compiler writes for a generic call; the call counts
+  - classes: "org.bigbluebutton.web.controllers.*"
+    methods: "withCodec|methodMissing|propertyMissing|getTagLibraryLookup|setTagLibraryLookup|getTaglibNamespace"
+    reason: members Grails's controller traits add to each controller
+# Each method in scope the suite doesn't reach has an outcome, from an entry
+# for it or from the first group (classes, methods) that matches it: case
+# (with ref, the case or ticket to cover it in), leftover (with ref, the
+# issue, or the section of coverage/leftovers.md, that has it) or excluded
+# (with reason). A ref with a slash is a path from the suite directory.
+# Notes describe behaviour, never a weakness.
+methods:
+  # --- api2: bbb-common-web's Scala code ---
+  - classes: "org.bigbluebutton.api2.meeting.{MeetingsManager,MeetingsManagerActor,RunningMeeting,MeetingActor,Meeting,CreateMeetingMsg,AddUserSession,CreateBreakoutRoomMsg}{,$,$$anonfun$receive$1}"
+    outcome: leftover
+    ref: coverage/leftovers.md#old-meetings-manager
+  - classes: "org.bigbluebutton.api2.meeting.{FromAkkaAppsHandlersTrait,ToAkkaAppsSendersTrait}"
+    outcome: leftover
+    ref: coverage/leftovers.md#old-meetings-manager
+  - class: org.bigbluebutton.api2.util.Util2$
+    method: getFirstPartOfMeetingId
+    outcome: leftover
+    ref: coverage/leftovers.md#old-meetings-manager
+  - classes: "org.bigbluebutton.api2.domain.{User2,Users,RegisteredUser2,RegisteredUsers,UserCustomData,UsersCustomData,VoiceUser,CallerId,Config2,Configs}{,$}"
+    outcome: leftover
+    ref: coverage/leftovers.md#user2-model
+  - classes: "org.bigbluebutton.api2.domain.*Prop2"
+    outcome: leftover
+    ref: coverage/leftovers.md#prop2-classes
+  - classes: "org.bigbluebutton.api2.domain.CaptionsDirPaths{,$}"
+    outcome: leftover
+    ref: coverage/leftovers.md#unused-classes
+  - classes: "org.bigbluebutton.api2.domain.RecMetaImage{,$}"
+    outcome: leftover
+    ref: coverage/leftovers.md#unused-classes
+  - classes: "org.bigbluebutton.api2.domain.{RecMeta,RecMetaMeeting,RecMetaPlayback,RecMetaDataMetrics}"
+    methods: "toXml(=>)?|breakoutRoomsToElem\\$1|metaToElem\\$1"
+    outcome: leftover
+    ref: coverage/leftovers.md#recmeta-xml-writer
+  - classes: "org.bigbluebutton.api2.domain.RecMeta$"
+    methods: "getMeetingId|getInternalId|getMeetingName(=>)?"
+    outcome: leftover
+    ref: coverage/leftovers.md#recmeta-xml-writer
+  - classes: "org.bigbluebutton.api2.domain.{GetRecTextTracksResult,GetRecTextTracksResultFailed,GetRecTextTracksResp,GetRecTextTracksRespFailed,PutRecTextTrackResult,PutRecTextTrackResp,Track,UploadedTrackInfo}"
+    outcome: excluded
+    reason: Gson writes these answers from their fields; nothing calls the accessors
+  - class: org.bigbluebutton.api2.domain.UploadedTrack
+    method: track
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-members
+  - class: org.bigbluebutton.api2.domain.RecMetaResponse
+    method: meeting
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-members
+  - classes: "org.bigbluebutton.api2.BbbWebApiGWApp"
+    methods: "appsRedisSubscriberActor|oldMessageReceivedGW|redisStorage_\\$eq|timeout|log|send"
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-members
+  - classes: "org.bigbluebutton.api2.util.RecMetaXmlHelper"
+    methods: "loggerName|saveCaptionsFile"
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-members
+  - class: org.bigbluebutton.api2.bus.ReceivedJsonMsgHdlrActor$JsonDeserializer$
+    method: toBbbCoreMessageFromClient
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-members
+  - classes: "org.bigbluebutton.api2.bus.OldMessageJsonReceiverActor$$anonfun$receive$1"
+    outcome: leftover
+    ref: coverage/leftovers.md#old-json-channel
+  - classes: "org.bigbluebutton.api2.SystemConfiguration"
+    methods: "(fromClient|toClient)Channel(=>)?"
+    outcome: leftover
+    ref: coverage/leftovers.md#system-configuration
+  - classes: "org.bigbluebutton.api2.**"
+    methods: "(from|to)\\w*Channel(\\$lzycompute)?"
+    outcome: leftover
+    ref: coverage/leftovers.md#system-configuration
+  - classes: "org.bigbluebutton.api2.SystemConfiguration"
+    methods: "\\w+Channel=>"
+    outcome: excluded
+    reason: the channel's built-in name, used only when bbb-web.conf lacks the setting
+  - class: org.bigbluebutton.api2.endpoint.redis.WebRedisSubscriberActor$$anon$1
+    method: message
+    desc: (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+    outcome: leftover
+    ref: coverage/leftovers.md#old-json-channel
+  - classes: "org.bigbluebutton.api2.endpoint.redis.WebRedisSubscriberActor$$anon$1"
+    methods: "psubscribed|punsubscribed"
+    outcome: leftover
+    ref: coverage/leftovers.md#old-json-channel
+  - classes: "org.bigbluebutton.api2.endpoint.redis.WebRedisSubscriberActor$$anon$1"
+    methods: "smessage|ssubscribed|sunsubscribed"
+    outcome: excluded
+    reason: the Redis client's callbacks for sharded Pub/Sub, which bbb-web doesn't use
+  - classes: "org.bigbluebutton.api2.endpoint.redis.WebRedisSubscriberActor$$anon$1"
+    methods: "unsubscribed"
+    outcome: excluded
+    reason: runs only when bbb-web unsubscribes, as it stops
+  - classes: "org.bigbluebutton.api2.bus.MessageSenderActor$$anonfun$1"
+    outcome: excluded
+    reason: the supervisor's decider, which runs only when the actor throws
+  - class: org.bigbluebutton.api2.MsgBuilder$BoundedInputStream
+    method: read
+    desc: ()I
+    outcome: excluded
+    reason: the XML reader reads in blocks, never a byte at a time
+  - classes: "org.bigbluebutton.api2.MsgBuilder$"
+    methods: "parseViewBoxDims(=>)?"
+    outcome: excluded
+    reason: the viewBox fallback for a slide SVG without width and height; pdftocairo always writes both
+  - class: org.bigbluebutton.api2.MsgBuilder$
+    method: readSvgDims=>
+    desc: "{9}"
+    outcome: excluded
+    reason: the viewBox fallback for a slide SVG without width and height; pdftocairo always writes both
+  - class: org.bigbluebutton.api2.MsgBuilder$
+    method: readSvgDims=>
+    desc: "{6}"
+    outcome: excluded
+    reason: the XML resolver, which the reader never calls with DTDs off
+  - class: org.bigbluebutton.api2.MsgBuilder$SvgDimensions$
+    method: <init>
+    outcome: excluded
+    reason: the companion object of a case class the code builds with new; nothing loads it
+  - class: org.bigbluebutton.api2.util.RecMetaXmlHelper
+    method: mv=>
+    desc: "{2}"
+    outcome: excluded
+    reason: the fallback for File.renameTo throwing, which it does only under a security manager
+  - class: org.bigbluebutton.api2.MsgBuilder$
+    method: buildPdfConversionInvalidErrorSysPubMsg
+    outcome: leftover
+    ref: coverage/leftovers.md#unused-classes
+  # --- api: bbb-common-web's Java code and bbb-web's Groovy helpers ---
+  - classes: "org.bigbluebutton.api.ApiErrors"
+    methods: "addError|checksumError|guestDeniedAccess|invalidMeetingIdError|invalidPasswordError|maxParticipantsReached|meetingForciblyEndedError|mismatchCreateTimeParam|missingParamError|noConfigFound|noConfigFoundForToken|nonUniqueMeetingIdError|recordingNotFound"
+    outcome: leftover
+    ref: coverage/leftovers.md#api-errors
+  - classes: "org.bigbluebutton.{api.ApiParams,api.Util,api.util.ParamsUtil,api.util.MeetingsResponse,presentation.imp.TarGzManager}"
+    methods: "<init>"
+    outcome: excluded
+    reason: the implicit constructor of a class used only for its static members or fields
+  - classes: "org.bigbluebutton.api.{RecordingServiceHelperImp,domain.Recording,domain.Recordings,domain.Playback,domain.Extension,domain.Extensions,domain.Preview,domain.Image,domain.Metadata,domain.RecordingMetadataPlayback}"
+    outcome: leftover
+    ref: coverage/leftovers.md#old-recording-model
+  - classes: "org.bigbluebutton.api.util.ResponseBuilder"
+    methods: "buildGetRecordingsResponse"
+    outcome: leftover
+    ref: coverage/leftovers.md#old-recording-model
+  - classes: "org.bigbluebutton.api.util.ResponseBuilder"
+    methods: "<init>"
+    outcome: excluded
+    reason: the constructor for bbb-web run from a jar; the package runs it unpacked, and the templates load from files
+  - classes: "org.bigbluebutton.api.{domain.Breakout,domain.BreakoutRoom,domain.CaptionTrack,domain.Config,domain.MeetingInfo,domain.Poll,messaging.converters.messages.CreateMeetingMessage,messaging.converters.messages.KeepAliveMessage,messaging.messages.EndBreakoutRoom,messaging.messages.StunTurnInfoRequested}"
+    outcome: leftover
+    ref: coverage/leftovers.md#unused-classes
+  - classes: "org.bigbluebutton.api.domain.{GuestPolicy,MeetingLayout}"
+    methods: "<init>"
+    outcome: excluded
+    reason: the implicit constructor of a class used only for its static members or fields
+  - classes: "org.bigbluebutton.api.model.{constraint.Pattern$Flag,validator.GuestPolicyValidator}"
+    outcome: leftover
+    ref: coverage/leftovers.md#unused-constraints
+  - classes: "org.bigbluebutton.api.messaging.messages.UnmuteRequestAnswer"
+    outcome: leftover
+    ref: coverage/leftovers.md#unrouted-messages
+  - classes: "org.bigbluebutton.api2.meeting.OldMeetingMsgHdlrActor"
+    methods: "handleUnmuteRequestAnswerEvtMsg"
+    outcome: leftover
+    ref: coverage/leftovers.md#unrouted-messages
+  - classes: "org.bigbluebutton.api.messaging.messages.WebcamsOnlyForModeratorChanged"
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-state
+  - classes: "org.bigbluebutton.api2.meeting.OldMeetingMsgHdlrActor"
+    methods: "handleWebcamsOnlyForModeratorChangedEvtMsg"
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-state
+  - classes: "org.bigbluebutton.api.MeetingService"
+    methods: "processWebcamsOnlyForModeratorChanged"
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-state
+  - classes: "org.bigbluebutton.api.domain.Meeting"
+    methods: "setWebcamsOnlyForModerator"
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-state
+  - classes: "org.bigbluebutton.api.messaging.messages.{UserJoinedVoice,UserLeftVoice,UserListeningOnly}"
+    outcome: excluded
+    reason: needs a voice conference (FreeSWITCH), which Tier 1 doesn't run
+  - classes: "org.bigbluebutton.api2.meeting.OldMeetingMsgHdlrActor"
+    methods: "handleUser(Joined|Left)VoiceConfToClientEvtMsg"
+    outcome: excluded
+    reason: needs a voice conference (FreeSWITCH), which Tier 1 doesn't run
+  - classes: "org.bigbluebutton.api.MeetingService"
+    methods: "userJoinedVoice|userLeftVoice|userListeningOnly"
+    outcome: excluded
+    reason: needs a voice conference (FreeSWITCH), which Tier 1 doesn't run
+  - classes: "org.bigbluebutton.api.domain.User"
+    methods: "setVoiceJoined|setListeningOnly"
+    outcome: excluded
+    reason: needs a voice conference (FreeSWITCH), which Tier 1 doesn't run
+  - classes: "org.bigbluebutton.api.ParamsProcessorUtil"
+    methods: "decodeFilters|hasChecksumAndQueryString|isPostChecksumSame|processRequiredCreateParams|setChecksumHash|getAllowModsToEjectCameras|getAllowModsToUnmuteUsers|getAllowRequestsWithoutSession|getAllowRevealOfBBBVersion|getAudioBridge|getCameraBridge|getScreenShareBridge|getMuteOnStart|getRequireUserConsentBeforeUnmuting|getUserActivitySignResponseDelayInMinutes|getUserInactivityInspectTimerInMinutes|getUserInactivityThresholdInMinutes|setPresentationUploadExternalDescription|setPresentationUploadExternalUrl"
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-members
+  - class: org.bigbluebutton.api.ParamsProcessorUtil
+    method: getIntMeetingIdForTestMeeting
+    outcome: leftover
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26748
+  - classes: "org.bigbluebutton.api.MeetingService"
+    methods: "getCaptionsDir|getMeetingsWithId|kickOffProcessingOfRecording|setWaitingGuestUsersTimeout"
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-members
+  - classes: "org.bigbluebutton.api.domain.Meeting"
+    methods: "getRegisteredUserWithUserId|getRegisteredUsers|setAllowPromoteGuestToModerator|setAuthenticatedGuest|setGroups|setMeetingLayout|setMultiUserWhiteboardEnabled|setWaitingGuestUsersTimeout|userUnregistered"
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-members
+  - classes: "org.bigbluebutton.api.domain.Meeting$Builder"
+    methods: "withEndWhenNoModerator|withEndWhenNoModeratorDelayInMinutes"
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-members
+  - classes: "org.bigbluebutton.api.domain.{Group,RegisteredUser,UserSession,UserSessionBasicData,PluginManifest}"
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-members
+  - classes: "org.bigbluebutton.api.domain.User"
+    methods: "getAvatarUrl|getWebcamBackgroundUrl|setAvatarUrl|setWebcamBackgroundUrl|getStatus|removeStatus|joined|setBot|setExternalUserId|setFullname|setGuest|setInternalUserId"
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-members
+  - classes: "org.bigbluebutton.api.exception.Plugin*Exception"
+    methods: "get\\w+"
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-members
+  - classes: "org.bigbluebutton.api.model.{request.*,shared.*}"
+    outcome: leftover
+    ref: coverage/leftovers.md#request-accessors
+  - classes: "org.bigbluebutton.api.service.{SessionService,ValidatedUrl,ValidationService,ValidationService$ApiCall,impl.PluginRedirectValidatorService}"
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-members
+  - classes: "org.bigbluebutton.api.service.impl.BaseUrlRedirectValidator"
+    methods: "isRedirectValid(->)?"
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-members
+  - classes: "org.bigbluebutton.api.service.RedirectValidator"
+    methods: "validateUrl"
+    outcome: excluded
+    reason: the interface's default, which every validator overrides
+  - classes: "org.bigbluebutton.api.service.impl.RecordingServiceFileImpl"
+    methods: "createDirectory|deleteDirectory|deleteRecording|getAllRecordingsFor|indexRecordings|getCaptionsDir"
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-members
+  - classes: "org.bigbluebutton.api.util.RequestRateLimiter"
+    methods: "setSweepIntervalSec"
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-members
+  - classes: "org.bigbluebutton.api.util.ParamsUtil"
+    methods: "containsChar|isValidMeetingId"
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-members
+  - classes: "org.bigbluebutton.api.Util"
+    methods: "getMeetingDirPath|stripPresBaseDirFromPath"
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-members
+  - classes: "org.bigbluebutton.api.service.impl.{RecordingServiceFileImpl,RecordingProcessingCounter}"
+    methods: "jobName|readJson|startedAt|running|startTime"
+    outcome: excluded
+    reason: reads record-and-playback's Resque queues and workers, which nothing feeds on Tier 1
+  - classes: "org.bigbluebutton.api.util.PluginUtils"
+    methods: "wipeCacheDirectory->|deleteSilently"
+    outcome: excluded
+    reason: runs when bbb-web starts with manifests an earlier run cached; Tier 1 starts with an empty cache
+  - classes: "org.bigbluebutton.api.util.PluginUtils"
+    methods: "refreshTrackedManifests|refreshSingleManifest|evictFromCache|revalidateAndFetchPluginManifestContent"
+    outcome: case
+    ref: "https://github.com/bigbluebutton/bigbluebutton/issues/26963"
+    note: the cache refresh runs every pluginManifestCacheRefreshIntervalMinutes (60); a case needs a profile with a short interval
+  # --- presentation: document conversion ---
+  - classes: "org.bigbluebutton.presentation.{ConversionMessageConstants,SupportedFileTypes,Util,imp.Office2PdfPageConverter,imp.SlideRenderComparator}"
+    methods: "<init>"
+    outcome: excluded
+    reason: the implicit constructor of a class used only for its static members or fields
+  - classes: "org.bigbluebutton.presentation.{Page,imp.BigPdfException,imp.BigPdfException$ExceptionType,imp.OfficeDocumentValidator,imp.OfficeDocumentValidator$*,messages.PdfConversionInvalid}"
+    outcome: leftover
+    ref: coverage/leftovers.md#unused-classes
+  - classes: "org.bigbluebutton.presentation.{ConversionUpdateMessage,ConversionUpdateMessage$MessageBuilder}"
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-members
+  - classes: "org.bigbluebutton.presentation.GeneratedSlidesInfoHelperImp"
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-members
+  - classes: "org.bigbluebutton.presentation.imp.{PresentationFileProcessor,PresentationFileProcessor$1}"
+    methods: "start|stop|run|<init>|setSvgImagesRequired"
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-members
+  - classes: "org.bigbluebutton.presentation.{DocumentConversionServiceImp,UploadedPresentation,handlers.AbstractCommandHandler,imp.PageCounterService,imp.ImageSlidesGenerationService,imp.PageToConvert,imp.ThumbnailCreatorImp,imp.PngCreatorImp,imp.TextFileCreatorImp}"
+    methods: "getMaxPageConversionTime|getUploadFailReason|setCurrent|getIdTag|getStdErr|getStdout|stderrContains|setMaxNumPages|setSvgImagesRequired|getPageFile|getPres|setMessageErrorInConversion|cleanDirectory"
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-members
+  - classes: "org.bigbluebutton.presentation.{imp.PageToConvert,imp.ImageSlidesGenerationService,imp.ThumbnailCreatorImp,imp.PngCreatorImp,imp.TextFileCreatorImp,imp.SvgImageCreatorImp,handlers.PdfPageBoxHandler}"
+    methods: "createBlanks?|createBlank\\w+|copyBlank\\w+|readPdfPageBox|formatPoints|pageSize|getIdTag|<init>|<clinit>"
+    outcome: case
+    ref: "https://github.com/bigbluebutton/bigbluebutton/issues/26963"
+    note: the blank slides stand in for a page whose conversion fails or runs out of time; a case needs a profile with a tiny maxPageConversionTime, which makes it timing-dependent
+  - classes: "org.bigbluebutton.presentation.imp.{PresentationFileProcessor,SlidesGenerationProgressNotifier}"
+    methods: "sendUploadFileTimedout"
+    outcome: case
+    ref: "https://github.com/bigbluebutton/bigbluebutton/issues/26963"
+    note: sent when a page's conversion runs out of time; see the blank slides above
+  - classes: "org.bigbluebutton.presentation.messages.UploadFileTimedoutMessage"
+    outcome: case
+    ref: "https://github.com/bigbluebutton/bigbluebutton/issues/26963"
+    note: sent when a page's conversion runs out of time; see the blank slides above
+  - classes: "org.bigbluebutton.api2.MsgBuilder$"
+    methods: "buildPresentationUploadedFileTimedoutErrorSysMsg"
+    outcome: case
+    ref: "https://github.com/bigbluebutton/bigbluebutton/issues/26963"
+    note: sent when a page's conversion runs out of time; see the blank slides above
+  - classes: "org.bigbluebutton.presentation.imp.PresentationConversionCompletionService"
+    methods: "new->"
+    outcome: excluded
+    reason: the handler for an exception that escapes the message consumer, which restarts it
+  - class: org.bigbluebutton.presentation.RejectedPresentationRegistry
+    method: reject->
+    desc: "{2}"
+    outcome: excluded
+    reason: forgets a refused document an hour after the refusal, and deletes its directory again
+  - class: org.bigbluebutton.presentation.RejectedPresentationRegistry
+    method: expire
+    outcome: excluded
+    reason: forgets a refused document an hour after the refusal, and deletes its directory again
+  - class: org.bigbluebutton.api2.MsgBuilder$
+    method: generatePresentationPage=>
+    desc: "{4}"
+    outcome: excluded
+    reason: the fallback for a page's text file that can't be read; conversion always writes one, blank when it extracts no text
+  - classes: "org.bigbluebutton.presentation.imp.S3FileManager"
+    methods: "getAccessKeyId|getAccessKeySecret|getBucketName|getEndpointUrl|getRegion|isPathStyleAccess"
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-members
+  - classes: "org.bigbluebutton.presentation.imp.{S3FileManager,TarGzManager}"
+    methods: "exists|upload|download|compress|decompress|addDirectoryToTarGz|addFileToTarGz|<clinit>"
+    outcome: excluded
+    reason: needs an S3 store for the conversion cache (the presentationConversionCacheS3* settings), which Tier 1 doesn't have; a document converts without it (cases/presentation/conversion/cache-unconfigured.yaml)
+  # --- web: bbb-web's controllers and services ---
+  - classes: "org.bigbluebutton.web.ApplicationLoader"
+    methods: "configure"
+    outcome: excluded
+    reason: Spring Boot's hook for bbb-web deployed as a war in an outside servlet container; the package runs it on its own
+  - classes: "org.bigbluebutton.web.controllers.ApiController"
+    methods: "decodePresentationUrlFilename|getParameters|logSession|logSessionInfo|respondWithJSONError(\\{\\})?"
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-members
+  - class: org.bigbluebutton.web.controllers.ApiController
+    method: respondWithErrors{}
+    desc: "{1}"
+    outcome: leftover
+    ref: coverage/leftovers.md#unreachable-statements
+  - classes: "org.bigbluebutton.web.controllers.RecordingController"
+    methods: "respondWithErrors(\\{\\})?|respondWithRedirect"
+    outcome: leftover
+    ref: coverage/leftovers.md#unreachable-statements
+  - class: org.bigbluebutton.web.controllers.ApiController
+    method: join{}
+    desc: "{5}"
+    outcome: leftover
+    ref: coverage/leftovers.md#unreachable-statements
+  - class: org.bigbluebutton.web.controllers.ApiController
+    method: join{}
+    desc: "{6}"
+    outcome: leftover
+    ref: coverage/leftovers.md#unreachable-statements
+  - class: org.bigbluebutton.web.controllers.ApiController
+    method: join{}
+    desc: "{7}"
+    outcome: leftover
+    ref: coverage/leftovers.md#unreachable-statements
+  - classes: "org.bigbluebutton.web.controllers.PresentationController"
+    methods: "numberOf(Thumbnails|Svgs|Textfiles)\\{\\}"
+    outcome: case
+    ref: cases/presentation/slides/list-by-kind.yaml
+    note: the rest of the XML answer, which the undefined f stops (a defect case, issue 26744)
+  - classes: "org.bigbluebutton.web.services.PresentationService"
+    methods: "deleteDirectory\\{\\}|deletePresentation\\{\\}|listPresentations\\{\\}|getPresentationDir\\{\\}"
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-members
+  - classes: "org.bigbluebutton.web.services.SvgFilter"
+    outcome: leftover
+    ref: coverage/leftovers.md#unused-classes
+  - classes: "org.bigbluebutton.web.services.{KeepAliveService,UserCleanupTimerTask}"
+    methods: "isDown|setRunEvery"
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-members
+  - classes: "org.bigbluebutton.web.services.turn.{RemoteIceCandidate,StunTurnService}"
+    outcome: excluded
+    reason: needs remote ICE candidates in turn-stun-servers.xml, which Tier 1's leaves out
+  - class: org.bigbluebutton.web.controllers.ApiController
+    method: stuns{}
+    desc: "{10}"
+    outcome: excluded
+    reason: needs remote ICE candidates in turn-stun-servers.xml, which Tier 1's leaves out
+  # --- reached by cases CI's selection leaves out: slow, and full-stack (ClamAV) ---
+  - classes: "org.bigbluebutton.{api2.meeting.OldMeetingMsgHdlrActor,api.MeetingService,api.service.impl.RecordingServiceFileImpl}"
+    methods: "handleRecordingChapterBreakSysMsg|processRecordingChapterBreak|kickOffRecordingChapterBreak"
+    outcome: case
+    ref: cases/end/markers/chapter-break.yaml
+    note: slow, under the chapter-breaks profile
+  - classes: "org.bigbluebutton.api.messaging.messages.RecordChapterBreak"
+    outcome: case
+    ref: cases/end/markers/chapter-break.yaml
+    note: slow, under the chapter-breaks profile
+  - classes: "org.bigbluebutton.api2.util.ClientSettingsValidator$"
+    outcome: case
+    ref: cases/create/client-settings/strict.yaml
+    note: slow, under the client-settings-strict profile (and body-strict.yaml, under client-settings-body-strict)
+  - classes: "org.bigbluebutton.api.{ApiErrors,ParamsProcessorUtil}"
+    methods: "clientSettingsOverrideError|loadClientSettingsCatalog|validateClientSettingsOverride"
+    outcome: case
+    ref: cases/create/client-settings/strict.yaml
+    note: slow, under the client-settings-strict profile (and body-strict.yaml, under client-settings-body-strict)
+  - class: org.bigbluebutton.web.services.callback.CallbackUrlService
+    method: giveupCallback
+    outcome: case
+    ref: cases/end/callbacks/retry-schedule.yaml
+    note: slow; the fifth and last attempt comes 8.5 minutes after the first
+  - classes: "org.bigbluebutton.{api2.MsgBuilder$,presentation.imp.SlidesGenerationProgressNotifier}"
+    methods: "buildPresentationUploadedFileVirusErrorSysPubMsg|sendUploadFileVirus"
+    outcome: case
+    ref: cases/presentation/conversion/virus-insert.yaml
+    note: full-stack, with ClamAV running (CLAMAV=1) under the clamav-scan profile
+  - classes: "org.bigbluebutton.presentation.messages.UploadFileVirusMessage"
+    outcome: case
+    ref: cases/presentation/conversion/virus-insert.yaml
+    note: full-stack, with ClamAV running (CLAMAV=1) under the clamav-scan profile
+  - classes: "org.bigbluebutton.{api.MeetingService,api2.meeting.OldMeetingMsgHdlrActor,api2.meeting.OldMeetingMsgHdlrActor$}"
+    methods: "processPresentationConversionRejected|handlePresentationConversionRejectedSysMsg|toPresentationConversionRejected"
+    outcome: case
+    ref: cases/presentation/conversion/pod-full.yaml
+    note: slow, under the pod-limit profile, which restarts akka-apps
+  - classes: "org.bigbluebutton.{api.messaging.messages.PresentationConversionRejected,presentation.messages.PresentationConversionDiscardMessage}"
+    outcome: case
+    ref: cases/presentation/conversion/pod-full.yaml
+    note: slow, under the pod-limit profile, which restarts akka-apps
+  - classes: "org.bigbluebutton.presentation.RejectedPresentationRegistry"
+    methods: "reject(->)?|deleteFiles|start->"
+    outcome: case
+    ref: cases/presentation/conversion/pod-full.yaml
+    note: slow, under the pod-limit profile, which restarts akka-apps; the files go 35 seconds after the refusal

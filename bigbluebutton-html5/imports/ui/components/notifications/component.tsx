@@ -5,6 +5,7 @@ import useCurrentUser from '../../core/hooks/useCurrentUser';
 import { notify } from '../../services/notification';
 import {
   NotifyPublishedPoll,
+  cameraEjected,
   layoutUpdate,
   pendingGuestAlert,
   userJoinPushAlert,
@@ -12,6 +13,9 @@ import {
 } from './service';
 import Styled from './styles';
 import useDeduplicatedSubscription from '../../core/hooks/useDeduplicatedSubscription';
+import { uniqueId } from '/imports/utils/string-utils';
+
+const INSERT_PAGES_MESSAGE_PREFIX = 'app.presentation.insertPages.';
 
 const Notifications: React.FC = () => {
   const [registeredAt, setRegisteredAt] = React.useState<string>(new Date().toISOString());
@@ -40,6 +44,8 @@ const Notifications: React.FC = () => {
         'app.notification.userJoinPushAlert': userJoinPushAlert,
         'app.notification.userLeavePushAlert': userLeavePushAlert,
         'app.layoutUpdate.label': layoutUpdate,
+        'app.video.ejectedByModerator': cameraEjected,
+        'app.video.ejectedByLockSettings': cameraEjected,
       });
 
   const {
@@ -106,6 +112,10 @@ const Notifications: React.FC = () => {
         />,
         notification.notificationType,
         notification.icon,
+        // Each outcome of an insert of pages is a toast of its own: toasts with the same message merge.
+        notification.messageId.startsWith(INSERT_PAGES_MESSAGE_PREFIX)
+          ? { toastId: uniqueId('insert-pages-outcome-') }
+          : undefined,
       );
     }
   };

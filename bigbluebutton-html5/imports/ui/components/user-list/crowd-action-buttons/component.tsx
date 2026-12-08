@@ -1,12 +1,16 @@
-import React, { memo } from 'react';
+import React, { memo, useId } from 'react';
 import { useIntl, defineMessages } from 'react-intl';
 import { useMutation } from '@apollo/client';
 import logger from '/imports/startup/client/logger';
 import { SET_MUTED } from './mutations';
+import { CLEAR_ALL_REACTION } from '/imports/ui/core/graphql/mutations/userMutations';
 import Styled from './styles';
 import LockViewersContainer from '../../lock-viewers/container';
 import { useModalRegistration } from '/imports/ui/core/singletons/modalController';
 import { layoutSelectOutput } from '/imports/ui/components/layout/context';
+import deviceInfo from '/imports/utils/deviceInfo';
+import { useIsReactionsEnabled } from '/imports/ui/services/features';
+import { notify } from '/imports/ui/services/notification';
 
 const intlMessages = defineMessages({
   muteAllExceptPresenterLabel: {
@@ -25,11 +29,33 @@ const intlMessages = defineMessages({
     id: 'app.lock-viewers.description',
     description: 'Description for the lock settings button',
   },
+  clearAllReactionsLabel: {
+    id: 'app.userList.userOptions.clearAllReactionsLabel',
+    description: 'Clear all reactions label',
+  },
+  clearAllReactionsDescription: {
+    id: 'app.userList.userOptions.clearAllReactionsDesc',
+    description: 'Description for the clear all reactions button',
+  },
+  clearedReactions: {
+    id: 'app.userList.userOptions.clearedReactions',
+    description: 'Toast notification shown after reactions have been cleared',
+  },
+  failedToClearReactions: {
+    id: 'app.userList.userOptions.clearReactionsFailed',
+    description: 'Toast notification shown when clearing reactions fails',
+  },
 });
 
 const CrowdActionButtons: React.FC = () => {
   const intl = useIntl();
+  const muteAllLabelId = useId();
+  const muteAllDescId = useId();
+  const lockSettingsLabelId = useId();
+  const lockSettingsDescId = useId();
   const [setMuted] = useMutation(SET_MUTED);
+  const [clearAllReaction, { loading: isClearingReactions }] = useMutation(CLEAR_ALL_REACTION);
+  const isReactionsEnabled = useIsReactionsEnabled();
   const lockViewersModal = useModalRegistration({ id: 'lockViewersModal', priority: 'low' });
   const sidebarContent = layoutSelectOutput((i: { sidebarContent:
     { width: number; minWidth: number; }; }) => i.sidebarContent);
@@ -37,6 +63,9 @@ const CrowdActionButtons: React.FC = () => {
     sidebarContent?.width && sidebarContent?.minWidth
     && sidebarContent.width <= sidebarContent.minWidth + 1,
   );
+  const { isMobile } = deviceInfo;
+  // On mobile, keep the footer buttons side by side instead of stacked.
+  const isMinWidthLayout = isAtMinWidth && !isMobile;
 
   const muteAll = () => {
     setMuted({
@@ -59,6 +88,19 @@ const CrowdActionButtons: React.FC = () => {
     lockViewersModal.open();
   };
 
+  const clearReactions = async () => {
+    try {
+      await clearAllReaction();
+      notify(intl.formatMessage(intlMessages.clearedReactions), 'info', 'clear_status');
+    } catch (error) {
+      logger.error({
+        logCode: 'crowd_actions_clear_all_reactions_error',
+        extraInfo: { error },
+      }, 'moderator failed to clear all user reactions');
+      notify(intl.formatMessage(intlMessages.failedToClearReactions), 'error', 'clear_status');
+    }
+  };
+
   return (
     <>
       {lockViewersModal.isOpen && (
@@ -68,15 +110,20 @@ const CrowdActionButtons: React.FC = () => {
           setIsOpen={lockViewersModal.close}
         />
       )}
-      <Styled.ActionButtonsWrapper $isMinWidth={isAtMinWidth}>
-        <Styled.ActionButtonWrapper>
-          <Styled.ActionButtonLabel>
+      <Styled.ActionButtonsWrapper className="bbb-crowd-actions" $isMinWidth={isMinWidthLayout}>
+        <Styled.ActionButtonWrapper className="bbb-crowd-actions__item">
+          <Styled.ActionButtonLabel id={muteAllLabelId} className="bbb-crowd-actions__label" aria-hidden>
             {intl.formatMessage(intlMessages.muteAllExceptPresenterLabel)}
           </Styled.ActionButtonLabel>
+          <span id={muteAllDescId} className="sr-only" aria-hidden>
+            {intl.formatMessage(intlMessages.muteAllExceptPresenterDesc)}
+          </span>
           {/* @ts-ignore - button is js component */}
           <Styled.ActionButton
             hideLabel
-            label={intl.formatMessage(intlMessages.muteAllExceptPresenterDesc)}
+            label={intl.formatMessage(intlMessages.muteAllExceptPresenterLabel)}
+            aria-labelledby={muteAllLabelId}
+            aria-describedby={muteAllDescId}
             tooltipLabel={intl.formatMessage(intlMessages.muteAllExceptPresenterDesc)}
             icon="mute"
             size="lg"
@@ -84,14 +131,19 @@ const CrowdActionButtons: React.FC = () => {
             onClick={muteAll}
           />
         </Styled.ActionButtonWrapper>
-        <Styled.ActionButtonWrapper>
-          <Styled.ActionButtonLabel>
+        <Styled.ActionButtonWrapper className="bbb-crowd-actions__item">
+          <Styled.ActionButtonLabel id={lockSettingsLabelId} className="bbb-crowd-actions__label" aria-hidden>
             {intl.formatMessage(intlMessages.lockSettingsButtonLabel)}
           </Styled.ActionButtonLabel>
+          <span id={lockSettingsDescId} className="sr-only" aria-hidden>
+            {intl.formatMessage(intlMessages.lockSettingsButtonDescription)}
+          </span>
           {/* @ts-ignore - button is js component */}
           <Styled.ActionButton
             hideLabel
-            label={intl.formatMessage(intlMessages.lockSettingsButtonDescription)}
+            label={intl.formatMessage(intlMessages.lockSettingsButtonLabel)}
+            aria-labelledby={lockSettingsLabelId}
+            aria-describedby={lockSettingsDescId}
             tooltipLabel={intl.formatMessage(intlMessages.lockSettingsButtonDescription)}
             icon="lock"
             size="lg"
@@ -99,6 +151,16 @@ const CrowdActionButtons: React.FC = () => {
             onClick={openLockSettingsModal}
           />
         </Styled.ActionButtonWrapper>
+        {isReactionsEnabled && (
+          // @ts-ignore - button is js component
+          <Styled.ClearReactionsButton
+            label={intl.formatMessage(intlMessages.clearAllReactionsLabel)}
+            tooltipLabel={intl.formatMessage(intlMessages.clearAllReactionsDescription)}
+            data-test="clearAllReactions"
+            onClick={clearReactions}
+            disabled={isClearingReactions}
+          />
+        )}
       </Styled.ActionButtonsWrapper>
     </>
   );
