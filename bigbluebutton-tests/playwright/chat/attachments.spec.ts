@@ -1,9 +1,10 @@
-import { expect } from '@playwright/test';
+import { type Browser, expect, type Page as PlaywrightPage } from '@playwright/test';
 
 import { elements as e } from '../core/elements';
 import { readRows, requestFileUploadToken, sendMutation, waitForServerToCatchUp } from '../core/graphql';
 import { type ClientSettingsOverrides } from '../core/page';
 import { test } from '../core/setup/fixtures';
+import { enableChatPopup, saveSettings } from '../notifications/util';
 import {
   assertSafeImageTraffic,
   CHAT_SEND,
@@ -24,6 +25,24 @@ import { openPrivateChat } from './util';
 const CHAT_SET_PINNED =
   'mutation ChatSetPinned($chatId: String!, $messageId: String!, $pinned: Boolean!) { chatSetPinned(chatId: $chatId, messageId: $messageId, pinned: $pinned) }';
 const PUBLIC_MESSAGES = 'subscription { chat_message_public { message } }';
+
+async function joinViewerWithChatPopup(browser: Browser, meetingId: string) {
+  const viewer = await joinViewer(browser, meetingId, 'Toast receiver');
+  await viewer.page.closeAllToastNotifications();
+  await viewer.page.waitAndClick(e.settingsSidebarButton);
+  await enableChatPopup(viewer.page);
+  await expect(viewer.page.page.locator(e.chatPopupAlertsBtn)).toBeChecked();
+  await saveSettings(viewer.page);
+  await viewer.page.closeAllToastNotifications();
+  return viewer;
+}
+
+async function expectAttachmentToast(page: PlaywrightPage, filename: string, title: string) {
+  const toast = page.locator(e.toastContainer).filter({ hasText: filename });
+  await expect(toast).toBeVisible({ timeout: 10000 });
+  await expect(toast.locator(e.smallToastMsg)).toContainText(title);
+  await expect(toast).toContainText(`[Attached file] ${filename}`);
+}
 
 test.describe.configure({ mode: 'serial' });
 
@@ -82,6 +101,50 @@ test.describe('Chat image attachments @ci', () => {
     await send(page);
     await expect((await lastMessage(viewer.page.page)).locator(e.chatAttachmentImage)).toHaveCount(1);
     await assertSafeImageTraffic(network, page, viewer.page.page);
+  });
+
+  test('shows popup alerts for attachment-only images outside the active chat', async ({ browser, page }) => {
+    const moderator = await join(browser, page);
+    const viewer = await joinViewerWithChatPopup(browser, moderator.meetingId);
+    const receiver = viewer.page.page;
+
+    await receiver.getByRole('button', { name: 'Minimize Messages' }).click();
+    await choose(page, [png('toast-closed.png')]);
+    await send(page);
+    await expectAttachmentToast(receiver, 'toast-closed.png', e.publicChatToast);
+    await viewer.page.hasNotificationIcon(
+      e.messagesSidebarButton,
+      'should display the unread badge on the messages sidebar button',
+    );
+    await viewer.page.waitAndClick(e.messagesSidebarButton);
+    await expect((await lastMessage(receiver)).locator(e.chatAttachmentImage)).toHaveCount(1);
+
+    await viewer.page.waitAndClick(e.usersListSidebarButton);
+    await viewer.page.waitAndClick(e.startPrivateChat);
+    await viewer.page.hasElement(e.privateChatBackButton, 'should open another conversation');
+    await choose(page, [png('toast-other-chat.png')]);
+    await send(page);
+    await expectAttachmentToast(receiver, 'toast-other-chat.png', e.publicChatToast);
+    await viewer.page.hasNotificationIcon(
+      e.publicChatButton,
+      'should display the unread badge on the public chat button',
+    );
+    await viewer.page.waitAndClick(e.publicChatButton);
+    await expect((await lastMessage(receiver)).locator(e.chatAttachmentImage)).toHaveCount(1);
+
+    await openPrivateChat(moderator);
+    await choose(page, [png('toast-private.png')]);
+    await send(page);
+    await expectAttachmentToast(receiver, 'toast-private.png', e.privateChatToast);
+    await viewer.page.hasNotificationIcon(
+      e.privateChatButton,
+      'should display the unread badge on the private chat button',
+    );
+    await viewer.page.waitAndClick(e.privateChatButton);
+    await viewer.page.waitAndClick(e.privateChatItem);
+    await expect((await lastMessage(receiver)).locator(e.chatAttachmentImage)).toHaveCount(1);
+
+    await viewer.context.close();
   });
 
   test('reports local and server refusals and recovers with an accepted image', async ({ browser, page }) => {
