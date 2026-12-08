@@ -1486,7 +1486,7 @@ Apply the change with `sudo systemctl restart bbb-apps-akka`, or restart everyth
 
 #### Allow images on the whiteboard
 
-BigBlueButton 4.1 can let presenters and participants with whiteboard access paste or drop PNG, JPEG, GIF and WebP images. The feature is disabled by default. Enable it in `/etc/bigbluebutton/bbb-html5.yml`:
+BigBlueButton 4.1 can let presenters and participants with whiteboard access paste or drop PNG, JPEG, GIF and WebP images. The setting covers both paste and drop. Image figures cannot be cropped or flipped. The feature is disabled by default. Enable it in `/etc/bigbluebutton/bbb-html5.yml`:
 
 ```yaml
 public:

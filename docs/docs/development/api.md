@@ -135,7 +135,7 @@ Updated in 4.0:
 
 - **create**
   - **Added parameters:** `requireUserConsentBeforeUnmuting` (only relevant when `allowModsToUnmuteUsers=true`; when `true`, the user is shown a consent dialog before a moderator can unmute them), `lockSettingsPresenterPolicy` (controls the "Request to Present" policy; one of `moderatorOnly`, `requireApproval` (default), `freeForAll`), `notifyRecordingAppend` (appends optional plain text to the recording notification dialog when `notifyRecordingIsOn=true`).
-  - **Added options:** Parameter `disabledFeatures` supports new options: `multiFunctionalMode` (the auxiliary/dual sidebar panel), `pinChatMessage`, `webcamGrid`, `whiteboardInsertImages`, and `lockSettings` (added in 4.0.5; no viewer restriction applies, and the `lockSettings*` and `webcamsOnlyForModerator` parameters are ignored).
+  - **Added options:** Parameter `disabledFeatures` supports new options: `multiFunctionalMode` (the auxiliary/dual sidebar panel), `pinChatMessage`, `webcamGrid`, and `lockSettings` (added in 4.0.5; no viewer restriction applies, and the `lockSettings*` and `webcamsOnlyForModerator` parameters are ignored).
   - **Removed parameter:** `lockSettingsDisableNote` (singular); use `lockSettingsDisableNotes` (plural) instead.
   - **Removed parameter:** `copyright` (it had no effect; the value was stored but never propagated to the client). To customize the copyright text per meeting, override `app.copyright` through the `clientSettingsOverride` POST module (requires `allowOverrideClientSettingsOnCreateCall=true`) or the `clientSettingsOverrideJsonUrl` parameter (no server-side setting needed).
   - **Removed parameter:** `logoutTimer` (it had no effect; the value was stored in bbb-web but never propagated to akka-apps or the HTML5 client).
@@ -166,7 +166,7 @@ Updated in 4.1:
 
 - **create**
   - **Added parameters:** `allowModsToRequestCameraShare` (when `true`, moderators may ask a participant to share their webcam and the participant accepts or declines), `hideUsersWithoutCamera` (when `true`, the meeting starts with participants without a camera hidden from the webcam grid), `fileUploadMeetingQuotaMb` (meeting file quota in MB, default 100) and `fileUploadUserQuotaMb` (participant file quota in MB, default 25). File quotas require positive integers and zero does not disable them. Breakout rooms inherit the limits and keep separate usage.
-  - **Added options:** Parameter `disabledFeatures` supports the new option `layoutView` (hides the "Layout view" button, so the hide-participants-without-camera option keeps its initial value).
+  - **Added options:** Parameter `disabledFeatures` supports the new options `layoutView` (hides the "Layout view" button, so the hide-participants-without-camera option keeps its initial value) and `whiteboardInsertImages` (disables pasting and dropping uploaded images on the whiteboard).
 
 ## API Data Types
 
