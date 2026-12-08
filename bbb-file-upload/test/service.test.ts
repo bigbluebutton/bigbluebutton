@@ -64,12 +64,41 @@ test("recognizes each supported type and rejects a bad signature", () => {
     ["jpg", Buffer.from([0xff, 0xd8, 0xff])],
     ["gif", Buffer.from("GIF89a0000")],
     ["webp", Buffer.from("RIFF0000WEBP")],
+    ["pdf", Buffer.from("%PDF-1.7\n")],
+    [
+      "mp4",
+      Buffer.concat([
+        Buffer.from([0, 0, 0, 20]),
+        Buffer.from("ftypisom"),
+        Buffer.alloc(8),
+      ]),
+    ],
+    ["mp3", Buffer.from([0xff, 0xe2, 0x90])],
+    ["7z", Buffer.from([0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c])],
+    ["rar", Buffer.from([0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x00])],
+    ["tar", Buffer.concat([Buffer.alloc(257), Buffer.from("ustar")])],
+    ["gz", Buffer.from([0x1f, 0x8b, 0x08])],
+    ["bz2", Buffer.from("BZh9")],
+    ["xz", Buffer.from([0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00])],
+    ["zst", Buffer.from([0x28, 0xb5, 0x2f, 0xfd])],
+    ["zip", Buffer.from([0x50, 0x4b, 0x03, 0x04])],
+    ["docx", Buffer.from([0x50, 0x4b, 0x03, 0x04])],
+    ["xlsx", Buffer.from([0x50, 0x4b, 0x03, 0x04])],
+    ["pptx", Buffer.from([0x50, 0x4b, 0x03, 0x04])],
+    ["odt", Buffer.from([0x50, 0x4b, 0x03, 0x04])],
+    ["ods", Buffer.from([0x50, 0x4b, 0x03, 0x04])],
+    ["odp", Buffer.from([0x50, 0x4b, 0x03, 0x04])],
+    ["txt", Buffer.from("plain UTF-8 text")],
   ]);
+  assert.deepEqual(
+    [...samples.keys()],
+    FILE_TYPES.map(({ ext }) => ext),
+  );
   for (const [extension, head] of samples) {
     const type = FILE_TYPES.find(({ ext }) => ext === extension);
     assert(type);
     assert.equal(type.matches(head), true);
-    assert.equal(type.matches(Buffer.from("invalid")), false);
+    assert.equal(type.matches(Buffer.from([0])), false);
   }
   assert.equal(detectType(png, "photo.png")?.mime, "image/png");
 });
