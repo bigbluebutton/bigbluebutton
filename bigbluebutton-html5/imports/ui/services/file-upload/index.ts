@@ -125,13 +125,12 @@ export const fileTypeLabelFromName = (name: string): string => {
   return type.labelFromName ? extension.toUpperCase() : type.label || '';
 };
 
-const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// eslint-disable-next-line max-len
+const FILE_UPLOAD_URL_PATTERN = /^\/bigbluebutton\/fileUpload\/([A-Za-z0-9-]+)\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.([a-z0-9]{2,5})$/;
 
 export const isFileUploadUrl = (url: string, extensions: Set<string>): boolean => {
-  const extensionPattern = Array.from(extensions, escapeRegex).join('|');
-  if (!extensionPattern) return false;
-  const pattern = new RegExp(`^/bigbluebutton/fileUpload/${escapeRegex(String(Auth.meetingID || ''))}/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\\.(${extensionPattern})$`);
-  return pattern.test(url);
+  const match = FILE_UPLOAD_URL_PATTERN.exec(url);
+  return Boolean(match && match[1] === Auth.meetingID && extensions.has(match[2]));
 };
 
 const signedUrlCache = new Map<string, Promise<string>>();

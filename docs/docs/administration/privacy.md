@@ -57,6 +57,11 @@ image attachments. Enabling `public.chat.fileAttachments.enabled` expands the ac
 does not change how long files remain on the server. The setting is independent of
 `public.chat.imageAttachments.enabled`, so deployments can enable either surface separately.
 
+Recorded meetings keep files referenced by public chat events in the raw archive. Each playback format
+publishes only the files referenced by messages that remain in that format, so an attachment from a
+deleted public message is not included in the published presentation or video package. Private-chat
+attachments are not recorded.
+
 Participants in the same meeting read files through a URL signed for that path and participant. The nginx access log contains the participant's internal id, the path-specific signature and, for an upload, its single-use token. It never contains the session token. Browsers may retain a file in their private cache for one day. If `allowRequestsWithoutSession` is enabled, possession of a signed URL is sufficient until the meeting ends.
 
 With Docker Compose, the cleanup job runs only with the `recording` profile. Without that profile, neither uploaded files nor presentations in the meeting directory are removed automatically.
@@ -87,11 +92,10 @@ The raw data of a recorded meeting (audio, webcam and screen sharing files, even
 
 The raw recording also keeps an uploaded file when its URL appears anywhere in the meeting events,
 including outside recording marks and in a public chat message that was later deleted. A file referenced
-only by private chat is not included. Only chat attachments referenced by public messages are published
-in recording playback. Published playback packages contain only files referenced by the
+only by private chat is not included. Published playback packages contain only files referenced by the
 content that each format publishes. Uploaded files in raw recordings follow the raw cleanup described
 above, including the cleanup of meetings without recording marks; files copied into a published package
-remain until that recording is deleted.
+remain until that recording is deleted because the daily cleanup does not delete published recordings.
 
 ##### Resolution
 

@@ -9,6 +9,7 @@ import Tooltip from '/imports/ui/components/common/tooltip/container';
 import { getFirstVisibleLineHtml } from '/imports/ui/components/chat/chat-graphql/service';
 import Auth from '/imports/ui/services/auth';
 import AttachmentPreview from '../chat-message-list/page/chat-message/message-content/attachments/preview/component';
+import { parseAttachments } from '../chat-message-list/page/chat-message/message-content/attachments/service';
 
 const intlMessages = defineMessages({
   cancel: {
@@ -29,7 +30,7 @@ const ChatReplyIntention = () => {
     animations: boolean;
   };
 
-  const hidden = !username || !message;
+  const hidden = !username || (!message && parseAttachments(messageMetadata).length === 0);
 
   useEffect(() => {
     const handleReplyIntention = (e: Event) => {
