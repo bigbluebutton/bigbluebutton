@@ -141,7 +141,7 @@ class ConnectionControllerSpec extends Specification implements ControllerUnitTe
     def current = userSession()
     def service = Mock(MeetingService)
     service.getUserSessionsWithUserId(MEETING_ID, USER_ID) >> [(TOKEN): current]
-    service.getSessionToken(current) >> TOKEN
+    service.getUserSessionWithSessionToken(TOKEN) >> current
     controller.meetingService = service
     session[TOKEN] = TOKEN
     request.addHeader('x-original-uri', "${FILE_PATH}?u=${USER_ID}&sig=${signature(TOKEN, FILE_PATH)}")
@@ -158,7 +158,7 @@ class ConnectionControllerSpec extends Specification implements ControllerUnitTe
     def current = userSession()
     def service = Mock(MeetingService)
     service.getUserSessionsWithUserId(MEETING_ID, USER_ID) >> [(TOKEN): current]
-    service.getSessionToken(current) >> TOKEN
+    service.getUserSessionWithSessionToken(TOKEN) >> current
     service.getAllowRequestsWithoutSession(TOKEN) >> allowWithoutSession
     controller.meetingService = service
     request.addHeader('x-original-uri', "${FILE_PATH}?u=${USER_ID}&sig=${signature(TOKEN, FILE_PATH)}")
@@ -181,7 +181,7 @@ class ConnectionControllerSpec extends Specification implements ControllerUnitTe
     def other = userSession(otherToken)
     def service = Mock(MeetingService)
     service.getUserSessionsWithUserId(MEETING_ID, USER_ID) >> [(TOKEN): userSession(), (otherToken): other]
-    service.getSessionToken(other) >> otherToken
+    service.getUserSessionWithSessionToken(otherToken) >> other
     controller.meetingService = service
     session[TOKEN] = TOKEN
     request.addHeader('x-original-uri', "${FILE_PATH}?u=${USER_ID}&sig=${signature(otherToken, FILE_PATH)}")
@@ -193,6 +193,25 @@ class ConnectionControllerSpec extends Specification implements ControllerUnitTe
     response.status == 401
   }
 
+  def "file upload read authorization returns 401 when the matched session disappears"() {
+    given:
+    def current = userSession()
+    def service = Mock(MeetingService)
+    service.getUserSessionsWithUserId(MEETING_ID, USER_ID) >> [(TOKEN): current]
+    service.getUserSessionWithSessionToken(TOKEN) >> null
+    controller.meetingService = service
+    session[TOKEN] = TOKEN
+    request.addHeader('x-original-uri', "${FILE_PATH}?u=${USER_ID}&sig=${signature(TOKEN, FILE_PATH)}")
+
+    when:
+    controller.checkFileUploadAuthorization()
+
+    then:
+    noExceptionThrown()
+    response.status == 401
+    0 * service.getAllowRequestsWithoutSession(_)
+  }
+
   def "file upload post authorization returns the six identity and quota headers"() {
     given:
     def uploadToken = new FileUploadToken('upload-token', MEETING_ID, USER_ID, 'chat', ['image'])
@@ -202,7 +221,7 @@ class ConnectionControllerSpec extends Specification implements ControllerUnitTe
     def service = Mock(MeetingService)
     service.getFileUploadToken('upload-token') >> uploadToken
     service.getUserSessionsWithUserId(MEETING_ID, USER_ID) >> [(TOKEN): current]
-    service.getSessionToken(current) >> TOKEN
+    service.getUserSessionWithSessionToken(TOKEN) >> current
     service.getMeeting(MEETING_ID) >> meeting
     meeting.getUserById(USER_ID) >> user
     meeting.isForciblyEnded() >> false
@@ -242,7 +261,7 @@ class ConnectionControllerSpec extends Specification implements ControllerUnitTe
     def service = Mock(MeetingService)
     service.getFileUploadToken('upload-token') >> uploadToken
     service.getUserSessionsWithUserId(MEETING_ID, USER_ID) >> [(TOKEN): current]
-    service.getSessionToken(current) >> TOKEN
+    service.getUserSessionWithSessionToken(TOKEN) >> current
     service.getMeeting(MEETING_ID) >> meeting
     meeting.getUserById(USER_ID) >> user
     meeting.isForciblyEnded() >> ended
@@ -278,7 +297,7 @@ class ConnectionControllerSpec extends Specification implements ControllerUnitTe
     def service = Mock(MeetingService)
     service.getFileUploadToken('upload-token') >>> [uploadToken, uploadToken]
     service.getUserSessionsWithUserId(MEETING_ID, USER_ID) >> [(TOKEN): current]
-    service.getSessionToken(current) >> TOKEN
+    service.getUserSessionWithSessionToken(TOKEN) >> current
     service.getMeeting(MEETING_ID) >> meeting
     meeting.getUserById(USER_ID) >> user
     meeting.isForciblyEnded() >> false

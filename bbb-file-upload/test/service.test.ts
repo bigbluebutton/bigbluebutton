@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -147,13 +147,52 @@ test("rejects malformed identity before multipart parsing", async () => {
   server.close();
 });
 
+test("prunes expired rate-limit histories", async () => {
+  const dir = await temporaryDirectory();
+  const app = createApp(config, new LocalStorage(dir));
+  const server = app.listen(0);
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  assert(address && typeof address === "object");
+  await fetch(`http://127.0.0.1:${address.port}/upload`, {
+    method: "POST",
+    headers: identityHeaders(),
+    body: formFor(png),
+  });
+  assert.equal(app.locals.uploadMemorySizes().requestHistory, 1);
+  await app.locals.pruneUploadMemory(Date.now() + 61_000);
+  assert.equal(app.locals.uploadMemorySizes().requestHistory, 0);
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+});
+
+test("keeps participant usage until stored meeting files are removed", async () => {
+  const dir = await temporaryDirectory();
+  const storage = new LocalStorage(dir);
+  const app = createApp(config, storage);
+  await withServer(storage, async (root) => {
+    const uploaded = await fetch(`${root}/upload`, {
+      method: "POST",
+      headers: identityHeaders(),
+      body: formFor(png),
+    });
+    assert.equal(uploaded.status, 201);
+  }, {}, app);
+  assert.equal(app.locals.uploadMemorySizes().participantUsage, 1);
+  await app.locals.pruneUploadMemory();
+  assert.equal(app.locals.uploadMemorySizes().participantUsage, 1);
+  await rm(path.join(dir, meeting), { recursive: true, force: true });
+  await app.locals.pruneUploadMemory();
+  assert.equal(app.locals.uploadMemorySizes().participantUsage, 0);
+});
+
 async function withServer<T>(
   backend: StorageBackend,
   run: (root: string) => Promise<T>,
   overrides: Partial<Config["limits"]> = {},
+  existingApp?: ReturnType<typeof createApp>,
 ) {
   const testConfig = { ...config, limits: { ...config.limits, ...overrides } };
-  const server = createApp(testConfig, backend).listen(0);
+  const server = (existingApp ?? createApp(testConfig, backend)).listen(0);
   await new Promise<void>((resolve) => server.once("listening", resolve));
   const address = server.address();
   assert(address && typeof address === "object");
@@ -499,6 +538,28 @@ test("the packaged config keeps the directory name out of public keys", () => {
   assert.equal("basePath" in loaded.storage, false);
   assert.equal("uploadsDirName" in loaded.storage, false);
   assert.equal(loaded.storage.local.basePath, "/var/bigbluebutton");
+});
+
+test("rejects every invalid numeric configuration key after overrides", async () => {
+  const directory = await temporaryDirectory();
+  const file = path.join(directory, "config.yml");
+  const cases = [
+    ["expressServer", "port", 0],
+    ["limits", "maxFileSizeKb", "many"],
+    ["limits", "maxImageDimensionPx", null],
+    ["limits", "maxFilesPerMeeting", -1],
+    ["limits", "maxConcurrentUploadsPerUser", 1.5],
+    ["limits", "maxConcurrentUploads", Number.MAX_SAFE_INTEGER + 1],
+    ["rateLimit", "windowInSeconds", 0],
+    ["rateLimit", "maxRequestsPerWindow", Number.NaN],
+  ] as const;
+  for (const [section, key, value] of cases) {
+    const injected = structuredClone(config) as unknown as Record<string, Record<string, unknown>>;
+    injected.expressServer!.port = 8094;
+    injected[section]![key] = value;
+    await writeFile(file, JSON.stringify(injected));
+    assert.throws(() => loadConfig([file]), new RegExp(`${section}\\.${key}`));
+  }
 });
 
 test("range reads do not leak file descriptors", async () => {
