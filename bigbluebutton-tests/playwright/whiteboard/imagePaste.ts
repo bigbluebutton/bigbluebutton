@@ -1007,17 +1007,17 @@ export class WhiteboardImagePaste extends MultiUsers {
     const assertDisabled = async (label: string) => {
       const baseline = await this.modPage.page.locator(e.wbImageShape).count();
       const tokenBaseline = this.requestAudit.tokenRequestCount(this.modPage);
-      const toastBaseline = await this.modPage.page.locator('.Toastify__toast').count();
       await pasteImage(this.modPage);
       await this.modPage.page.waitForTimeout(ELEMENT_WAIT_TIME);
       await expect(this.modPage.page.locator(e.wbImageShape), `${label}: paste must create no image`).toHaveCount(
         baseline,
       );
+      await expect(this.modPage.page.locator('.Toastify__toast')).toHaveCount(0, { timeout: 10000 });
       await dropFiles(this.modPage, [{ name: IMAGE, type: 'image/png', bytes: fixture() }]);
       await expect(
         this.modPage.page.locator('.Toastify__toast'),
         `${label}: base drop rejection notice must remain`,
-      ).toHaveCount(toastBaseline + 1);
+      ).toContainText('You are not allowed to make this change');
       await expect(this.modPage.page.locator(e.wbImageShape)).toHaveCount(baseline);
       expect(this.requestAudit.tokenRequestCount(this.modPage), `${label}: the UI must not request a token`).toBe(
         tokenBaseline,
