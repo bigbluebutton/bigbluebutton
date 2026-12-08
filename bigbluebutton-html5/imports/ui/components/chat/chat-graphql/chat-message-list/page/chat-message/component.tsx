@@ -856,6 +856,7 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
             messageId,
             chatId,
             emphasizedMessage: chatEmphasizedText,
+            messageMetadata: message.messageMetadata,
             sequence: messageSequence,
           },
         }),
@@ -877,6 +878,7 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
     messageId,
     chatId,
     chatEmphasizedText,
+    message.messageMetadata,
     messageSequence,
     deactivateFocusTrap,
     keyboardFocused,
@@ -1023,6 +1025,7 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
           message={message.replyToMessage.messageAsHtml || ''}
           sequence={message.replyToMessage.messageSequence}
           deletedByUser={message.replyToMessage.deletedBy?.name ?? null}
+          messageMetadata={message.replyToMessage.messageMetadata}
         />
       )}
       {!deleteTime && (

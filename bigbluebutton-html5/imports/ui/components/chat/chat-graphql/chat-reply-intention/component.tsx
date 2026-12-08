@@ -8,6 +8,7 @@ import { ChatEvents } from '/imports/ui/core/enums/chat';
 import Tooltip from '/imports/ui/components/common/tooltip/container';
 import { getFirstVisibleLineHtml } from '/imports/ui/components/chat/chat-graphql/service';
 import Auth from '/imports/ui/services/auth';
+import AttachmentPreview from '../chat-message-list/page/chat-message/message-content/attachments/preview/component';
 
 const intlMessages = defineMessages({
   cancel: {
@@ -22,6 +23,7 @@ const ChatReplyIntention = () => {
   const [username, setUsername] = useState<string>();
   const [message, setMessage] = useState<string>();
   const [sequence, setSequence] = useState<number>();
+  const [messageMetadata, setMessageMetadata] = useState<string>();
   const intl = useIntl();
   const { animations } = useSettings(SETTINGS.APPLICATION) as {
     animations: boolean;
@@ -35,6 +37,7 @@ const ChatReplyIntention = () => {
         setUsername(e.detail.username);
         setMessage(e.detail.message);
         setSequence(e.detail.sequence);
+        setMessageMetadata(e.detail.messageMetadata);
       }
     };
 
@@ -43,6 +46,7 @@ const ChatReplyIntention = () => {
         setUsername(undefined);
         setMessage(undefined);
         setSequence(undefined);
+        setMessageMetadata(undefined);
       }
     };
 
@@ -88,6 +92,7 @@ const ChatReplyIntention = () => {
       }}
     >
       <Styled.Message>
+        <AttachmentPreview messageMetadata={messageMetadata} />
         <Styled.HtmlContent
           // eslint-disable-next-line react/no-danger
           dangerouslySetInnerHTML={{ __html: getFirstVisibleLineHtml(message || '') }}
