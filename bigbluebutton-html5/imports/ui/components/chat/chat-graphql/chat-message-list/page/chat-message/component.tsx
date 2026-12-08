@@ -11,6 +11,7 @@ import { defineMessages, FormattedTime, useIntl } from 'react-intl';
 import FocusTrap from 'focus-trap-react';
 import classNames from 'classnames';
 import { useMutation } from '@apollo/client';
+import { Popover } from '@mui/material';
 import ChatMessageHeader from './message-header/component';
 import { PollHeaderAction } from './message-header/styles';
 import ChatMessageTextContent from './message-content/text-content/component';
@@ -50,13 +51,14 @@ import KEYS from '/imports/utils/keys';
 import ConfirmationModal from '/imports/ui/components/common/modal/confirmation/component';
 import logger from '/imports/startup/client/logger';
 import { CHAT_DELETE_MESSAGE_MUTATION, CHAT_SET_PINNED_MUTATION } from './mutations';
-import { Popover } from '@mui/material';
 import { EmojiPicker, EmojiPickerWrapper } from './message-toolbar/styles';
 import { isMobile } from '/imports/utils/deviceInfo';
 import { layoutSelect } from '/imports/ui/components/layout/context';
 import { Layout } from '/imports/ui/components/layout/layoutTypes';
 import { useModalRegistration } from '/imports/ui/core/singletons/modalController';
 import useChat from '/imports/ui/core/hooks/useChat';
+import ChatMessageAttachments from './message-content/attachments/component';
+import { MessageWithAttachments } from './message-content/attachments/styles';
 
 interface ChatMessageProps {
   message: Message;
@@ -769,13 +771,16 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
           showHeading: true,
           showToolbar: true,
           component: (
-            <ChatMessageTextContent
-              text={message.messageAsHtml}
-            />
+            <MessageWithAttachments>
+              <ChatMessageAttachments messageMetadata={message.messageMetadata} />
+              <ChatMessageTextContent
+                text={message.messageAsHtml}
+              />
+            </MessageWithAttachments>
           ),
         };
     }
-  }, [message.message, intl.locale]);
+  }, [message.message, message.messageMetadata, intl.locale]);
 
   const pollHeaderActions = message.messageType === ChatMessageType.POLL ? (
     <>
