@@ -25,7 +25,7 @@ import { MultiUsers } from '../user/multiusers';
 const IMAGE = 'uploadTest.png';
 const IMAGE_EXPORT_WAIT_TIME = 4 * UPLOAD_PDF_WAIT_TIME;
 const fixture = (name = IMAGE) => fs.readFileSync(path.join(__dirname, `../core/media/${name}`));
-const CURRENT_PAGE = 'subscription { pres_page(where: {isCurrentPage: {_eq: true}}) { pageId } }';
+const CURRENT_PAGE = 'subscription { pres_page_curr { pageId } }';
 const CURRENT_ANNOTATIONS =
   'subscription CurrentAnnotations($pageId: String!) { pres_annotation_curr(where: {pageId: {_eq: $pageId}}) { annotationId annotationInfo } }';
 const SUBMIT_ANNOTATIONS =
@@ -454,7 +454,7 @@ async function currentPageId(testPage: Page) {
   await expect
     .poll(
       async () => {
-        [page] = await readRows<{ pageId: string }>(testPage, CURRENT_PAGE, 'pres_page');
+        [page] = await readRows<{ pageId: string }>(testPage, CURRENT_PAGE, 'pres_page_curr');
         return page;
       },
       { timeout: ELEMENT_WAIT_LONGER_TIME },
