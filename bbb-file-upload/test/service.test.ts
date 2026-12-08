@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import pino from "pino";
-import { createApp } from "../src/app.js";
+import { createApp, displayName } from "../src/app.js";
 import type { Config } from "../src/config.js";
 import {
   LocalStorage,
@@ -41,6 +41,23 @@ const config: Config = {
   log: { level: "silent" },
 };
 
+const temporaryDirectories = new Set<string>();
+
+async function temporaryDirectory() {
+  const directory = await mkdtemp(path.join(tmpdir(), "bbb-fu-"));
+  temporaryDirectories.add(directory);
+  return directory;
+}
+
+test.afterEach(async () => {
+  await Promise.all(
+    [...temporaryDirectories].map((directory) =>
+      rm(directory, { recursive: true, force: true }),
+    ),
+  );
+  temporaryDirectories.clear();
+});
+
 test("recognizes each supported type and rejects a bad signature", () => {
   for (const type of FILE_TYPES) {
     let head: Buffer;
@@ -54,8 +71,25 @@ test("recognizes each supported type and rejects a bad signature", () => {
   assert.equal(detectType(png, "photo.png")?.mime, "image/png");
 });
 
+test("type rows may omit dimensions and matching extensions win between rows", () => {
+  const first = {
+    ...FILE_TYPES[0]!,
+    ext: "first",
+    accepted: ["first"],
+    dimensions: undefined,
+  };
+  const second = {
+    ...first,
+    ext: "second",
+    accepted: ["second"],
+  };
+  assert.equal(detectType(png, "upload.bin", [first, second]), first);
+  assert.equal(detectType(png, "upload.second", [first, second]), second);
+  assert.equal(first.dimensions, undefined);
+});
+
 test("uploads, reads, and ranges a PNG", async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), "bbb-fu-"));
+  const dir = await temporaryDirectory();
   const server = createApp(config, new LocalStorage(dir)).listen(0);
   await new Promise<void>((r) => server.once("listening", r));
   const address = server.address();
@@ -97,7 +131,7 @@ test("uploads, reads, and ranges a PNG", async () => {
 });
 
 test("rejects malformed identity before multipart parsing", async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), "bbb-fu-"));
+  const dir = await temporaryDirectory();
   const server = createApp(config, new LocalStorage(dir)).listen(0);
   await new Promise<void>((r) => server.once("listening", r));
   const address = server.address();
@@ -142,7 +176,7 @@ const formFor = (body: Buffer, name = "one.png") => {
 };
 
 test("enforces the storage layout for every backend call", async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), "bbb-fu-"));
+  const dir = await temporaryDirectory();
   const storage = new LocalStorage(dir);
   const name = "123e4567-e89b-42d3-a456-426614174000.png";
   assert.equal(validLayout(meeting, name), true);
@@ -154,6 +188,28 @@ test("enforces the storage layout for every backend call", async () => {
   );
   await assert.rejects(storage.get(meeting, "../file.png"), StorageError);
   await assert.rejects(storage.list("../meeting"), StorageError);
+});
+
+test("the address shape follows the G5 table", () => {
+  const acceptedName = "0f8fad5b-d9cb-469f-a165-70867728950e.png";
+  assert(validLayout("meeting-1", acceptedName));
+  for (const invalidName of [
+    "0F8FAD5B-D9CB-469F-A165-70867728950E.png",
+    "0f8fad5b-d9cb-469f-a165-70867728950.png",
+    "0f8fad5b-d9cb-469f-a165-70867728950g.png",
+    "0f8fad5b-d9cb-469f-a165-70867728950e.p",
+    "0f8fad5b-d9cb-469f-a165-70867728950e.abcdef",
+    `${acceptedName}?query`,
+    `${acceptedName}#fragment`,
+    `${acceptedName} `,
+    `${acceptedName}\t`,
+    `${acceptedName}\n`,
+  ]) {
+    assert.equal(validLayout("meeting-1", invalidName), false);
+  }
+  for (const invalidMeeting of ["other/meeting", "../meeting", " meeting", "meeting\n", "https://host", "data:"]) {
+    assert.equal(validLayout(invalidMeeting, acceptedName), false);
+  }
 });
 
 test("derives valid stored extensions from the file type table", () => {
@@ -180,7 +236,7 @@ test("derives valid stored extensions from the file type table", () => {
 });
 
 test("health identifies the selected backend and hides Express", async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), "bbb-fu-"));
+  const dir = await temporaryDirectory();
   await withServer(new LocalStorage(dir), async (root) => {
     const response = await fetch(`${root}/health`);
     assert.deepEqual(await response.json(), { status: "ok", backend: "local" });
@@ -207,7 +263,7 @@ test("selects storage backends by name and rejects unknown names", () => {
 });
 
 test("rejects every malformed identity field before reading a file", async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), "bbb-fu-"));
+  const dir = await temporaryDirectory();
   await withServer(new LocalStorage(dir), async (root) => {
     const invalid = [
       { "Meeting-Id": "bad meeting" },
@@ -229,7 +285,7 @@ test("rejects every malformed identity field before reading a file", async () =>
 });
 
 test("rejects content signatures, groups, and oversized dimensions", async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), "bbb-fu-"));
+  const dir = await temporaryDirectory();
   await withServer(new LocalStorage(dir), async (root) => {
     let response = await fetch(`${root}/upload`, {
       method: "POST",
@@ -263,29 +319,37 @@ test("rejects content signatures, groups, and oversized dimensions", async () =>
 });
 
 test("normalizes display names without trusting the declared extension", async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), "bbb-fu-"));
+  const dir = await temporaryDirectory();
   await withServer(new LocalStorage(dir), async (root) => {
-    for (const [input, expected] of [
-      ["folder/page.html", "page.html.png"],
-      [" .png ", "file.png"],
-      ["a\\Aula.png", "Aula.png"],
-    ] as const) {
-      const response = await fetch(`${root}/upload`, {
-        method: "POST",
-        headers: identityHeaders(),
-        body: formFor(png, input),
-      });
-      assert.equal(response.status, 201);
-      assert.equal(
-        ((await response.json()) as { name: string }).name,
-        expected,
-      );
-    }
+    const response = await fetch(`${root}/upload`, {
+      method: "POST",
+      headers: identityHeaders(),
+      body: formFor(png, "folder/page.html"),
+    });
+    assert.equal(response.status, 201);
+    assert.equal(((await response.json()) as { name: string }).name, "page.html.png");
   });
 });
 
+test("applies every display-name normalization rule", () => {
+  const cases = [
+    [" .png ", "file.png"],
+    ["a\\Aula.png", "Aula.png"],
+    ["PHOTO.PNG", "PHOTO.PNG"],
+    ["", "file.png"],
+    [`${"a".repeat(300)}.txt`, `${"a".repeat(251)}.png`],
+  ];
+  for (const [input, expected] of cases) {
+    assert.equal(displayName(input, ["png"], "png"), expected);
+  }
+});
+
+test("removes control characters from display names", () => {
+  assert.equal(displayName(" control\u0000.png ", ["png"], "png"), "control.png");
+});
+
 test("serves all supported byte range forms and rejects invalid ranges", async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), "bbb-fu-"));
+  const dir = await temporaryDirectory();
   await withServer(new LocalStorage(dir), async (root) => {
     const uploaded = await fetch(`${root}/upload`, {
       method: "POST",
@@ -326,7 +390,7 @@ test("serves all supported byte range forms and rejects invalid ranges", async (
 });
 
 test("returns no-store errors for invalid and missing read paths", async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), "bbb-fu-"));
+  const dir = await temporaryDirectory();
   await withServer(new LocalStorage(dir), async (root) => {
     let response = await fetch(`${root}/files/bad/nope.png`);
     assert.equal(response.status, 400);
@@ -379,7 +443,7 @@ test("applies meeting and file-count quotas", async () => {
     [{ "Meeting-Quota-Mb": "1" }, {}, "meeting_quota_exceeded"],
     [{}, { maxFilesPerMeeting: 0 }, "meeting_file_limit_exceeded"],
   ] as const) {
-    const dir = await mkdtemp(path.join(tmpdir(), "bbb-fu-"));
+    const dir = await temporaryDirectory();
     if (code === "meeting_quota_exceeded") {
       await new LocalStorage(dir).put(
         meeting,
@@ -405,7 +469,7 @@ test("applies meeting and file-count quotas", async () => {
 });
 
 test("tracks participant quota across uploads", async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), "bbb-fu-"));
+  const dir = await temporaryDirectory();
   await withServer(new LocalStorage(dir), async (root) => {
     const oneMegabyte = Buffer.alloc(1024 * 1024);
     png.copy(oneMegabyte);
@@ -435,7 +499,7 @@ test("the packaged config keeps the directory name out of public keys", () => {
 });
 
 test("range reads do not leak file descriptors", async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), "bbb-fu-"));
+  const dir = await temporaryDirectory();
   try {
     await withServer(new LocalStorage(dir), async (root) => {
       const uploaded = await fetch(`${root}/upload`, {
@@ -477,7 +541,7 @@ test("range reads do not leak file descriptors", async () => {
 });
 
 test("multipart and routing failures are JSON no-store errors", async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), "bbb-fu-"));
+  const dir = await temporaryDirectory();
   try {
     await withServer(new LocalStorage(dir), async (root) => {
       for (const request of [

@@ -7,6 +7,7 @@ export default tseslint.config(
   {
     rules: {
       "max-len": ["error", { code: 136, ignoreComments: false }],
+      "max-statements-per-line": ["error", { max: 1 }],
       "one-var": ["error", "never"],
     },
   },

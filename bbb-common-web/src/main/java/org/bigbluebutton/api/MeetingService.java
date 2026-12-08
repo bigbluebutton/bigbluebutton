@@ -198,13 +198,19 @@ public class MeetingService implements MessageListener {
   public Map<String, UserSession> getUserSessionsWithUserId(String meetingId, String userId) {
     Map<String, UserSession> matching = new HashMap<>();
     sessions.forEach((sessionToken, userSession) -> {
-      if (meetingId.equals(userSession.meetingID) && userId.equals(userSession.internalUserId)) matching.put(sessionToken, userSession);
+      if (meetingId.equals(userSession.meetingID) && userId.equals(userSession.internalUserId)) {
+        matching.put(sessionToken, userSession);
+      }
     });
     return matching;
   }
 
   public String getSessionToken(UserSession session) {
-    return sessions.entrySet().stream().filter(entry -> entry.getValue() == session).map(Map.Entry::getKey).findFirst().orElse(null);
+    return sessions.entrySet().stream()
+        .filter(entry -> entry.getValue() == session)
+        .map(Map.Entry::getKey)
+        .findFirst()
+        .orElse(null);
   }
 
   public Map<String, String> fileUploadQuotaHeaders(Meeting meeting, UserSession session) {
@@ -212,8 +218,15 @@ public class MeetingService implements MessageListener {
     if (meeting.isBreakout() && externalUserId != null) {
       String parentInternalUserId = externalUserId.replaceFirst("-[0-9]+$", "");
       Map<String, UserSession> parentSessions = getUserSessionsWithUserId(meeting.getParentMeetingId(), parentInternalUserId);
-      if (!parentSessions.isEmpty()) externalUserId = parentSessions.values().iterator().next().externUserID;
-      else log.warn("Unable to resolve parent session for breakout file upload quota meetingId={} userId={}", meeting.getInternalId(), session.internalUserId);
+      if (!parentSessions.isEmpty()) {
+        externalUserId = parentSessions.values().iterator().next().externUserID;
+      }
+      else {
+        log.warn(
+            "Unable to resolve parent session for breakout file upload quota meetingId={} userId={}",
+            meeting.getInternalId(), session.internalUserId
+        );
+      }
     }
     Map<String, String> headers = new HashMap<>();
     headers.put("Meeting-Quota-Mb", meeting.getFileUploadMeetingQuotaMb().toString());
@@ -223,17 +236,23 @@ public class MeetingService implements MessageListener {
   }
 
   public FileUploadToken getFileUploadToken(String token) {
-    return token == null ? null : fileUploadTokens.get(token);
+    return token == null
+        ? null
+        : fileUploadTokens.get(token);
   }
 
   public FileUploadToken consumeFileUploadToken(String token, FileUploadToken expected) {
-    return token != null && expected != null && fileUploadTokens.remove(token, expected) ? expected : null;
+    return token != null && expected != null && fileUploadTokens.remove(token, expected)
+        ? expected
+        : null;
   }
+
   void processFileUploadToken(FileUploadToken token) {
     long cutoff = System.currentTimeMillis() - 60_000;
     fileUploadTokens.values().removeIf(existing -> existing.createdAt < cutoff);
     fileUploadTokens.put(token.token, token);
   }
+
   void removeFileUploadTokensForMeeting(String meetingId) {
     fileUploadTokens.values().removeIf(token -> meetingId.equals(token.meetingId));
   }

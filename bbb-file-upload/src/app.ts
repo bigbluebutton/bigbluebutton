@@ -165,7 +165,11 @@ export function createApp(
     });
   }
 
-  app.post("/upload", (request, response, next) => {
+  function handleUpload(
+    request: Request,
+    response: Response,
+    next: NextFunction,
+  ) {
     let identity: Identity;
     let release: () => void;
     try {
@@ -196,14 +200,19 @@ export function createApp(
         next(error);
       }
     });
-  });
+  }
 
-  app.get("/files/:meetingId/:name", async (request, response, next) => {
+  async function handleRead(
+    request: Request,
+    response: Response,
+    next: NextFunction,
+  ) {
     try {
-      const { meetingId, name } = request.params;
+      const meetingId = request.params.meetingId;
+      const name = request.params.name;
       if (
-        !meetingId ||
-        !name ||
+        typeof meetingId !== "string" ||
+        typeof name !== "string" ||
         !MEETING_ID.test(meetingId) ||
         !STORED_NAME.test(name)
       ) {
@@ -249,7 +258,10 @@ export function createApp(
       if (response.headersSent) response.destroy(error as Error);
       else next(error);
     }
-  });
+  }
+
+  app.post("/upload", handleUpload);
+  app.get("/files/:meetingId/:name", handleRead);
 
   app.get("/health", (_request, response) => {
     response.json({ status: "ok", backend: backend.kind });
@@ -379,7 +391,11 @@ async function sendStream(body: NodeJS.ReadableStream, response: Response) {
   await pipeline(body, response);
 }
 
-function displayName(input: string, accepted: string[], canonical: string) {
+export function displayName(
+  input: string,
+  accepted: string[],
+  canonical: string,
+) {
   let name = [...(input.split(/[\\/]/).pop() ?? "")]
     .filter((character) => {
       const code = character.charCodeAt(0);

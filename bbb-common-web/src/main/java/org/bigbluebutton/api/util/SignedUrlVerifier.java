@@ -26,7 +26,9 @@ public class SignedUrlVerifier {
     byte[] supplied = hex(signature);
     for (Map.Entry<String, UserSession> entry
         : meetingService.getUserSessionsWithUserId(meetingId, userId).entrySet()) {
-      if (MessageDigest.isEqual(hmac(entry.getKey(), message), supplied)) return entry.getValue();
+      if (MessageDigest.isEqual(hmac(entry.getKey(), message), supplied)) {
+        return entry.getValue();
+      }
     }
     return null;
   }

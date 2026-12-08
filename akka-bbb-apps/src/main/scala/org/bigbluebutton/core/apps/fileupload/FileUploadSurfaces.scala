@@ -58,6 +58,12 @@ object FileUploadSurfaces {
   private[fileupload] def groupRequirements(surface: String, group: String): Vector[(String, String)] =
     surfaces.get(surface).flatMap(_.groups.find(_._1 == group).map(_._2)).getOrElse(Vector.empty)
 
+  private[fileupload] def decideEnabledGroups(groups: Vector[String], allowed: Boolean): FileUploadDecision = {
+    if (groups.isEmpty) FileUploadDecision(Vector.empty, "surface_disabled")
+    else if (allowed) FileUploadDecision(groups, "")
+    else FileUploadDecision(Vector.empty, "not_allowed")
+  }
+
   def isGroupEnabled(surface: String, group: String, liveMeeting: LiveMeeting): Boolean = {
     val requirements = groupRequirements(surface, group)
     requirements.nonEmpty && requirements.forall { case (setting, disabledFeature) =>
@@ -69,10 +75,7 @@ object FileUploadSurfaces {
              liveMeeting: LiveMeeting, checkPermissions: Boolean): FileUploadDecision = {
     val definition = surfaces.get(surface)
     val groups = definition.toVector.flatMap(_.groups.map(_._1)).filter(group => isGroupEnabled(surface, group, liveMeeting))
-    if (groups.isEmpty) FileUploadDecision(Vector.empty, "surface_disabled")
-    else {
-      val allowed = definition.exists(_.allowed(chatId, userId, state, liveMeeting, checkPermissions))
-      if (allowed) FileUploadDecision(groups, "") else FileUploadDecision(Vector.empty, "not_allowed")
-    }
+    val allowed = definition.exists(_.allowed(chatId, userId, state, liveMeeting, checkPermissions))
+    decideEnabledGroups(groups, allowed)
   }
 }
