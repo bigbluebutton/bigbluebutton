@@ -59,6 +59,7 @@ import { useModalRegistration } from '/imports/ui/core/singletons/modalControlle
 import useChat from '/imports/ui/core/hooks/useChat';
 import ChatMessageAttachments from './message-content/attachments/component';
 import { MessageWithAttachments } from './message-content/attachments/styles';
+import { parseAttachments } from './message-content/attachments/service';
 
 interface ChatMessageProps {
   message: Message;
@@ -1019,6 +1020,7 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
         onReply={onReply}
         togglePin={togglePin}
         isPublicChat={isPublicChat}
+        attachments={parseAttachments(message.messageMetadata)}
       />
       {message.replyToMessage && !deleteTime && (
         <ChatMessageReplied
