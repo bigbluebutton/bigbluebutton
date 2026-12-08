@@ -147,13 +147,52 @@ test("rejects malformed identity before multipart parsing", async () => {
   server.close();
 });
 
+test("prunes expired rate-limit histories", async () => {
+  const dir = await temporaryDirectory();
+  const app = createApp(config, new LocalStorage(dir));
+  const server = app.listen(0);
+  await new Promise<void>((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  assert(address && typeof address === "object");
+  await fetch(`http://127.0.0.1:${address.port}/upload`, {
+    method: "POST",
+    headers: identityHeaders(),
+    body: formFor(png),
+  });
+  assert.equal(app.locals.uploadMemorySizes().requestHistory, 1);
+  await app.locals.pruneUploadMemory(Date.now() + 61_000);
+  assert.equal(app.locals.uploadMemorySizes().requestHistory, 0);
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+});
+
+test("keeps participant usage until stored meeting files are removed", async () => {
+  const dir = await temporaryDirectory();
+  const storage = new LocalStorage(dir);
+  const app = createApp(config, storage);
+  await withServer(storage, async (root) => {
+    const uploaded = await fetch(`${root}/upload`, {
+      method: "POST",
+      headers: identityHeaders(),
+      body: formFor(png),
+    });
+    assert.equal(uploaded.status, 201);
+  }, {}, app);
+  assert.equal(app.locals.uploadMemorySizes().participantUsage, 1);
+  await app.locals.pruneUploadMemory();
+  assert.equal(app.locals.uploadMemorySizes().participantUsage, 1);
+  await rm(path.join(dir, meeting), { recursive: true, force: true });
+  await app.locals.pruneUploadMemory();
+  assert.equal(app.locals.uploadMemorySizes().participantUsage, 0);
+});
+
 async function withServer<T>(
   backend: StorageBackend,
   run: (root: string) => Promise<T>,
   overrides: Partial<Config["limits"]> = {},
+  existingApp?: ReturnType<typeof createApp>,
 ) {
   const testConfig = { ...config, limits: { ...config.limits, ...overrides } };
-  const server = createApp(testConfig, backend).listen(0);
+  const server = (existingApp ?? createApp(testConfig, backend)).listen(0);
   await new Promise<void>((resolve) => server.once("listening", resolve));
   const address = server.address();
   assert(address && typeof address === "object");
