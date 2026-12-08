@@ -14,7 +14,7 @@ test.describe('Recorded shared notes images', { tag: '@nightly' }, () => {
     const withText = new RecordedSharedNotesImages(browser, context);
     await withText.initModPage(page, {
       createParameter: c.recordMeeting,
-      clientSettingsOverrides: RecordedSharedNotesImages.settings,
+      createClientSettingsOverride: RecordedSharedNotesImages.settings,
       testInfo,
     });
     const textAndImageRecording = await withText.recordSharedNotesWithImage(true);
@@ -27,7 +27,7 @@ test.describe('Recorded shared notes images', { tag: '@nightly' }, () => {
       const imageOnly = new RecordedSharedNotesImages(browser, imageOnlyContext);
       await imageOnly.initModPage(await imageOnlyContext.newPage(), {
         createParameter: c.recordMeeting,
-        clientSettingsOverrides: RecordedSharedNotesImages.settings,
+        createClientSettingsOverride: RecordedSharedNotesImages.settings,
         testInfo,
       });
       const imageOnlyRecording = await imageOnly.recordSharedNotesWithImage(false);

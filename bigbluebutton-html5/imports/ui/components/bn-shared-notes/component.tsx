@@ -42,12 +42,15 @@ import {
   SuggestionMenuController,
   UnnestBlockButton,
   UploadTab,
+  useBlockNoteEditor,
   useComponentsContext,
   useCreateBlockNote,
+  useDictionary,
+  useEditorState,
 } from '@blocknote/react';
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { Menu as MantineMenu } from '@mantine/core';
-import { RiImageAddLine } from 'react-icons/ri';
+import { RiImageAddLine, RiImageEditFill } from 'react-icons/ri';
 
 import { Plugin, PluginKey, Transaction } from '@tiptap/pm/state';
 import { Extension } from '@tiptap/core';
@@ -255,6 +258,35 @@ function InsertImageButton({ editor }: { editor: any }) {
       label={label}
       mainTooltip={label}
       icon={<RiImageAddLine />}
+    />
+  );
+}
+
+function ReplaceImageButton() {
+  const Components = useComponentsContext()!;
+  const dictionary = useDictionary();
+  const editor = useBlockNoteEditor();
+  const block = useEditorState({
+    editor,
+    selector: ({ editor: currentEditor }) => {
+      if (!currentEditor.isEditable) return undefined;
+      const blocks = currentEditor.getSelection()?.blocks
+        ?? [currentEditor.getTextCursorPosition().block];
+      if (blocks.length !== 1 || blocks[0].type !== 'image' || !blocks[0].props.url) return undefined;
+      return blocks[0];
+    },
+  });
+  if (!block) return null;
+
+  const label = dictionary.formatting_toolbar.file_replace.tooltip.image;
+  return (
+    <Components.FormattingToolbar.Button
+      className="bn-button"
+      data-test="sharedNotesReplaceImage"
+      onClick={() => editor.getExtension(FilePanelExtension)?.showMenu(block.id)}
+      label={label}
+      mainTooltip={label}
+      icon={<RiImageEditFill />}
     />
   );
 }
@@ -787,7 +819,10 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
                   <NestBlockButton key="nestBlockButton" />
                   <UnnestBlockButton key="unnestBlockButton" />
                   {insertImagesEnabled && (
-                    <InsertImageButton editor={editor} />
+                    <>
+                      <ReplaceImageButton />
+                      <InsertImageButton editor={editor} />
+                    </>
                   )}
                 </FormattingToolbar>
               </div>

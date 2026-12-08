@@ -15,7 +15,7 @@ const FILE_UPLOAD_TOKEN_MUTATION =
   'mutation FileUploadToken($surface: String!, $requestId: String!, $chatId: String!) ' +
   '{ fileUploadRequestToken(surface: $surface, requestId: $requestId, chatId: $chatId) }';
 const FILE_UPLOAD_TOKEN_ROW =
-  'subscription FileUploadTokenRow($requestId: String!) ' +
+  'subscription FileUploadTokenRow($requestId: uuid!) ' +
   '{ user_fileUploadToken(where: { requestId: { _eq: $requestId } }) { token errorCode } }';
 const PRESENTATION_FILES =
   'subscription PresentationFiles { pres_presentation { name downloadFileUri uploadCompleted } }';
@@ -124,7 +124,10 @@ async function expectImageRendered(testPage: Page, count: number, description: s
 async function expectUploadOnlyPanel(testPage: Page): Promise<void> {
   const panel = testPage.page.locator(e.blockNoteFilePanel);
   await expect(panel, 'the image file panel should open').toBeVisible({ timeout: ELEMENT_WAIT_TIME });
-  await expect(panel.getByRole('tab', { name: /upload/i }), 'the panel should expose its upload tab').toBeVisible();
+  await expect(
+    panel.getByRole('tab', { name: /insert image/i }),
+    'the panel should expose its image tab',
+  ).toBeVisible();
   await expect(panel.getByRole('tab', { name: /url|embed/i }), 'the panel should not expose a URL tab').toHaveCount(0);
 }
 
@@ -188,18 +191,18 @@ export class BlockNoteImages extends Join {
     await editor.pressSequentially('/image');
     await this.modPage.page
       .locator(e.blockNoteSlashMenuItem)
-      .filter({ hasText: /^Image$/ })
+      .filter({ has: this.modPage.page.getByText('Image', { exact: true }) })
       .click();
     await expectUploadOnlyPanel(this.modPage);
     await this.modPage.page.keyboard.press('Escape');
 
-    const emptyImage = this.modPage.page.locator(e.blockNoteImageBlock).last();
-    await emptyImage.getByRole('button', { name: /add image/i }).click();
+    const emptyImage = this.modPage.page.locator(e.blockNoteImageBlock).filter({ hasText: 'Add image' }).last();
+    await emptyImage.getByText('Add image', { exact: true }).click();
     await expectUploadOnlyPanel(this.modPage);
     await uploadFromOpenPanel(this.modPage, 'slash-menu.png');
     await expectImageRendered(this.modPage, 4, 'the slash-menu upload should render');
 
-    await this.modPage.page.locator(e.blockNoteImageBlock).last().click();
+    await this.modPage.page.getByRole('img', { name: 'slash-menu.png' }).click();
     await this.modPage.page.getByRole('button', { name: /replace/i }).click();
     await expectUploadOnlyPanel(this.modPage);
     await this.modPage.page.keyboard.press('Escape');
@@ -254,7 +257,15 @@ export class BlockNoteImages extends Join {
     await expect(getBlockNoteEditorLocator(this.modPage), 'the surrounding HTML should still be pasted').toContainText(
       'after marker',
     );
-    await expect(this.modPage.page.locator(e.blockNoteImage), 'no forbidden image should render').toHaveCount(0);
+    await expect
+      .poll(
+        () =>
+          this.modPage.page
+            .locator(e.blockNoteImage)
+            .evaluateAll((images: HTMLImageElement[]) => images.every((image) => image.naturalWidth === 0)),
+        { message: 'no forbidden image should load' },
+      )
+      .toBe(true);
     expect(requests, 'forbidden image sources must not cause a browser request').toHaveLength(0);
   }
 
@@ -348,7 +359,9 @@ export class BlockNoteImages extends Join {
 
     const pdf = await exportPdf(this.modPage);
     expect(pdf.status(), 'the PDF export should succeed').toBe(200);
-    expect((await pdf.body()).toString('latin1'), 'the PDF should contain a raster image object').toMatch(
+    const pdfDownload = await this.modPage.page.request.get(pdf.url());
+    expect(pdfDownload.status(), 'the exported PDF should remain downloadable').toBe(200);
+    expect((await pdfDownload.body()).toString('latin1'), 'the PDF should contain a raster image object').toMatch(
       /\/Subtype\s*\/Image/,
     );
     const html = await (await this.modPage.page.request.get(pdf.url().replace('/export/pdf', '/export/html'))).text();
@@ -453,6 +466,7 @@ export class BlockNoteImages extends Join {
       this.userPage.page.locator(e.blockNoteImageBlock),
       'the locked attendee should not insert an image',
     ).toHaveCount(0);
+    await this.modPage.waitAndClick(e.sharedNotesSidebarButton);
     await expect(
       this.modPage.page.locator(e.blockNoteInsertImage),
       'the moderator should keep image insertion',

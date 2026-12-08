@@ -9,7 +9,7 @@ const initializeEnabledMeeting = async (
   context: BrowserContext,
   testInfo: TestInfo,
 ) => {
-  await sharedNotes.initModPage(page, { clientSettingsOverrides: SHARED_NOTES_IMAGES_SETTINGS, testInfo });
+  await sharedNotes.initModPage(page, { createClientSettingsOverride: SHARED_NOTES_IMAGES_SETTINGS, testInfo });
   await sharedNotes.initUserPage(context, { testInfo });
 };
 
@@ -88,7 +88,7 @@ test.describe.parallel('Shared Notes - BlockNote Image paste', { tag: '@ci' }, (
     const disabled = new BlockNoteImages(browser, context);
     const disabledPage = await context.newPage();
     await disabled.initModPage(disabledPage, {
-      clientSettingsOverrides: SHARED_NOTES_IMAGES_SETTINGS,
+      createClientSettingsOverride: SHARED_NOTES_IMAGES_SETTINGS,
       createParameter: 'disabledFeatures=sharedNotesInsertImages',
       testInfo,
     });
