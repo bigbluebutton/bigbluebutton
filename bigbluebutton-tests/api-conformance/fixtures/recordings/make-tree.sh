@@ -245,11 +245,13 @@ write published presentation 95000 204800
 meeting=''
 
 # Caption tracks: A1 has two; B has the directory but no captions.json;
-# the captions recording has one, which an upload adds to.
+# the captions recording has one, which an upload adds to. A1's files are
+# named as on a server: an uploaded track <kind>_<lang>.vtt, and a live
+# one caption_<lang>.vtt, as the captions step (gen_webvtt) writes it.
 mkdir -p "$here/captions/$a1" "$here/captions/$b1" "$here/captions/$mc"
 printf '%s\n' '[{"kind":"subtitles","label":"English","lang":"en","source":"upload"},{"kind":"captions","label":"Français (Canada)","lang":"fr-CA","source":"live"}]' >"$here/captions/$a1/captions.json"
 printf 'WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nWelcome to the recording.\n' >"$here/captions/$a1/subtitles_en.vtt"
-printf 'WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nBienvenue dans l'\''enregistrement.\n' >"$here/captions/$a1/captions_fr-CA.vtt"
+printf 'WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nBienvenue dans l'\''enregistrement.\n' >"$here/captions/$a1/caption_fr-CA.vtt"
 printf '%s\n' 'This recording has a captions directory but no captions.json.' >"$here/captions/$b1/README"
 printf '%s\n' '[{"kind":"subtitles","label":"English","lang":"en","source":"upload"}]' >"$here/captions/$mc/captions.json"
 printf 'WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nBefore the upload.\n' >"$here/captions/$mc/subtitles_en.vtt"
