@@ -942,14 +942,17 @@ export class WhiteboardImagePaste extends MultiUsers {
     await expectLoadedImages(this.modPage, 2);
     await expectLoadedImages(this.userPage, 2);
 
-    const selectedImage = this.modPage.page
-      .locator(e.wbImageShape)
-      .last()
-      .locator('xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " tl-shape ")]');
-    await selectedImage.click({ button: 'right', force: true });
+    const openImageContextMenu = async () => {
+      const box = await this.modPage.page.locator(e.wbImageShape).last().boundingBox();
+      expect(box, 'selected image must have a visible context-menu target').not.toBeNull();
+      await this.modPage.page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2, {
+        button: 'right',
+      });
+    };
+    await openImageContextMenu();
     await this.modPage.page.locator('[data-testid="menu-item.copy"]').click();
     await assertClipboardSafe();
-    await selectedImage.click({ button: 'right', force: true });
+    await openImageContextMenu();
     await this.modPage.page.locator('[data-testid="menu-item.cut"]').click();
     await expect(this.modPage.page.locator(e.wbImageShape)).toHaveCount(1);
     await this.modPage.page.keyboard.press('ControlOrMeta+v');
