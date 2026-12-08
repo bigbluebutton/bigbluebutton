@@ -2277,7 +2277,9 @@ Override its packaged configuration in `/etc/bigbluebutton/bbb-file-upload.yml`.
 
 The meeting quota defaults to 100 MB and the participant quota defaults to 25 MB. Set the server defaults with `fileUploadMeetingQuotaMb` and `fileUploadUserQuotaMb` in `/etc/bigbluebutton/bbb-web.properties`, or pass the parameters with the same names to `create`. Both values must be positive integers. Invalid values use the server default. Participant usage is held in the service memory, so restarting the service resets that part of the quota.
 
-The token request limit is configured separately in `/etc/bigbluebutton/bbb-apps-akka.conf`. Keep it aligned with the service rate limit. The accepted image types are:
+The `bbb-file-upload` package is upgraded through the `bigbluebutton` meta-package. If you edited `/etc/nginx/conf.d/bbb-upstreams.conf`, the package keeps your file on upgrade. Before upgrading, add `upstream bbb-file-upload { server 127.0.0.1:8094; }` to it.
+
+The token request limit is configured separately with `apps.fileUploadTokenMaxRequests` and `apps.fileUploadTokenWindowSec` in `/etc/bigbluebutton/bbb-apps-akka.conf`. Keep it aligned with the service rate limit. If a server quota default is `0` or less and a meeting has no valid value for the matching create parameter, that meeting refuses every upload. The accepted image types are:
 
 - PNG
 - JPEG

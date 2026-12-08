@@ -1,31 +1,444 @@
-import { randomUUID } from 'node:crypto';
-import express, { type Request, type Response, type NextFunction } from 'express';
-import multer from 'multer';
-import type { Config } from './config.js';
-import { MEETING_ID, STORED_NAME } from './layout.js';
-import { detectType, FILE_TYPES } from './types.js';
-import { StorageError, type StorageBackend } from './storage.js';
+import { randomUUID } from "node:crypto";
+import { pipeline } from "node:stream/promises";
+import express, {
+  type NextFunction,
+  type Request,
+  type Response,
+} from "express";
+import multer from "multer";
+import pino, { type Logger } from "pino";
+import type { Config } from "./config.js";
+import { MEETING_ID, STORED_NAME } from "./layout.js";
+import {
+  StorageError,
+  StorageRangeError,
+  type StorageBackend,
+} from "./storage.js";
+import { detectType, FILE_TYPES } from "./types.js";
 
-class HttpError extends Error { constructor(readonly status:number,readonly code:string,readonly details:Record<string,number>={}) { super(code); } }
-interface Identity { meetingId:string; userId:string; groups:Set<string>; meetingQuota:number; userQuota:number; quotaUserId:string }
-const USER_ID=/^[A-Za-z0-9_-]{1,64}$/; const QUOTA_ID=/^[a-f0-9]{64}$/;
+class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    readonly details: Record<string, number> = {},
+  ) {
+    super(code);
+  }
+}
 
-export function createApp(config:Config, backend:StorageBackend) {
-  const app=express(); app.disable('x-powered-by');
-  const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:config.limits.maxFileSizeKb*1024,files:1},defParamCharset:'utf8'}).single('file');
-  const active=new Map<string,number>(); const global={value:0}; const requests=new Map<string,number[]>(); const userUsage=new Map<string,number>(); const meetingQueues=new Map<string,Promise<void>>();
-  const error=(res:Response,e:HttpError)=>res.status(e.status).set('Cache-Control','no-store').json({code:e.code,...e.details});
-  function identity(req:Request):Identity { const meetingId=req.get('Meeting-Id')||'',userId=req.get('User-Id')||'',groups=new Set((req.get('Upload-Groups')||'').split(',')); const mq=Number(req.get('Meeting-Quota-Mb')),uq=Number(req.get('User-Quota-Mb')),quotaUserId=req.get('Quota-User-Id')||''; if(!MEETING_ID.test(meetingId)||!USER_ID.test(userId)||![...groups].length||[...groups].some(g=>!['image','file'].includes(g))||!Number.isInteger(mq)||mq<1||!Number.isInteger(uq)||uq<1||!QUOTA_ID.test(quotaUserId)) throw new HttpError(401,'unauthorized'); return {meetingId,userId,groups,meetingQuota:mq*1024*1024,userQuota:uq*1024*1024,quotaUserId}; }
-  function slot(id:Identity) { const key=`${id.meetingId}:${id.userId}`,now=Date.now(),window=now-config.rateLimit.windowInSeconds*1000,history=(requests.get(key)||[]).filter(x=>x>window); if(history.length>=config.rateLimit.maxRequestsPerWindow||(active.get(key)||0)>=config.limits.maxConcurrentUploadsPerUser||global.value>=config.limits.maxConcurrentUploads) throw new HttpError(429,'rate_limited'); history.push(now); requests.set(key,history); active.set(key,(active.get(key)||0)+1); global.value++; let released=false; return ()=>{if(released)return;released=true;active.set(key,Math.max(0,(active.get(key)||1)-1));global.value=Math.max(0,global.value-1);}; }
-  async function queued<T>(key:string,fn:()=>Promise<T>):Promise<T>{const prior=meetingQueues.get(key)||Promise.resolve();let release!:()=>void;const next=new Promise<void>(r=>{release=r});meetingQueues.set(key,prior.then(()=>next));await prior;try{return await fn();}finally{release();if(meetingQueues.get(key)===next)meetingQueues.delete(key);}}
-  async function storeFile(id:Identity,body:Buffer,declaredName:string){const type=detectType(body,declaredName);if(!type||!id.groups.has(type.group))throw new HttpError(415,'unsupported_file_type');const dims=type.dimensions?.(body);if(type.dimensions&&!dims)throw new HttpError(422,'unreadable_dimensions');if(dims&&(dims.width>config.limits.maxImageDimensionPx||dims.height>config.limits.maxImageDimensionPx))throw new HttpError(422,'image_dimensions_exceed_maximum',{maxWidth:config.limits.maxImageDimensionPx,maxHeight:config.limits.maxImageDimensionPx,sentWidth:dims.width,sentHeight:dims.height});return queued(id.meetingId,async()=>{const files=await backend.list(id.meetingId);const used=files.reduce((n,f)=>n+f.size,0),ukey=`${id.meetingId}:${id.quotaUserId}`,uused=userUsage.get(ukey)||0;if(files.length>=config.limits.maxFilesPerMeeting)throw new HttpError(413,'meeting_file_limit_exceeded');if(used+body.length>id.meetingQuota)throw new HttpError(413,'meeting_quota_exceeded');if(uused+body.length>id.userQuota)throw new HttpError(413,'user_quota_exceeded');const stored=`${randomUUID()}.${type.ext}`;await backend.put(id.meetingId,stored,body,type.mime);userUsage.set(ukey,uused+body.length);return{url:`/bigbluebutton/fileUpload/${id.meetingId}/${stored}`,name:displayName(declaredName,type.accepted,type.ext),size:body.length,mime:type.mime};});}
-  app.post('/upload',(req,res,next)=>{let id:Identity;try{id=identity(req);}catch(e){next(e);return;}let release:()=>void;try{release=slot(id);}catch(e){next(e);return;}res.once('close',release);upload(req,res,async e=>{if(e){next(e);return;}try{if(!req.file)throw new HttpError(400,'no_file');res.status(201).json(await storeFile(id,req.file.buffer,req.file.originalname));}catch(err){next(err);}});});
-  app.get('/files/:meetingId/:name',async(req,res,next)=>{try{const{meetingId,name}=req.params;if(!meetingId||!name||!MEETING_ID.test(meetingId)||!STORED_NAME.test(name))throw new HttpError(400,'invalid_path');const type=FILE_TYPES.find(t=>name.endsWith(`.${t.ext}`));if(!type)throw new HttpError(400,'invalid_path');const range=req.get('Range');if(!range){const file=await backend.get(meetingId,name);if(!file)throw new HttpError(404,'not_found');readHeaders(res,type.mime,type.disposition,file.size);file.body.pipe(res);return;}const parsed=parseRange(range);const file=await backend.get(meetingId,name);if(!file)throw new HttpError(404,'not_found');const bounds=resolveRange(parsed,file.size);if(!bounds){res.set('Content-Range',`bytes */${file.size}`);throw new HttpError(416,'range_not_satisfiable');}const part=await backend.getRange(meetingId,name,bounds.start,bounds.end);if(!part)throw new HttpError(404,'not_found');readHeaders(res,type.mime,type.disposition,part.end-part.start+1);res.status(206).set('Content-Range',`bytes ${part.start}-${part.end}/${part.size}`);part.body.pipe(res);}catch(e){next(e);}});
-  app.get('/health',(_req,res)=>res.json({status:'ok',backend:backend.kind}));
-  app.use((e:unknown,_req:Request,res:Response,_next:NextFunction)=>{void _next;if(e instanceof HttpError){error(res,e);return;}if(e instanceof multer.MulterError){error(res,new HttpError(e.code==='LIMIT_FILE_SIZE'?413:400,e.code==='LIMIT_FILE_SIZE'?'file_too_large':'invalid_upload'));return;}if(e instanceof StorageError){error(res,new HttpError(500,'storage_failed'));return;}error(res,new HttpError(500,'internal_error'));});
+interface Identity {
+  meetingId: string;
+  userId: string;
+  groups: Set<string>;
+  meetingQuota: number;
+  userQuota: number;
+  quotaUserId: string;
+}
+
+interface RangeRequest {
+  start?: number;
+  end?: number;
+}
+
+const USER_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const QUOTA_ID = /^[a-f0-9]{64}$/;
+
+export function createApp(
+  config: Config,
+  backend: StorageBackend,
+  logger?: Logger,
+) {
+  const log = logger ?? pino({ level: config.log.level });
+  const app = express();
+  app.disable("x-powered-by");
+  app.use(requestLogger(log));
+
+  const parseUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: config.limits.maxFileSizeKb * 1024, files: 1 },
+    defParamCharset: "utf8",
+  }).single("file");
+
+  const activeUploads = new Map<string, number>();
+  const requestHistory = new Map<string, number[]>();
+  const participantUsage = new Map<string, number>();
+  const meetingQueues = new Map<string, Promise<void>>();
+  const globalUploads = { value: 0 };
+
+  function reserveSlot(identity: Identity): () => void {
+    const key = `${identity.meetingId}:${identity.userId}`;
+    const cutoff = Date.now() - config.rateLimit.windowInSeconds * 1000;
+    const history = (requestHistory.get(key) ?? []).filter(
+      (time) => time > cutoff,
+    );
+    if (history.length === 0) requestHistory.delete(key);
+    if (
+      history.length >= config.rateLimit.maxRequestsPerWindow ||
+      (activeUploads.get(key) ?? 0) >=
+        config.limits.maxConcurrentUploadsPerUser ||
+      globalUploads.value >= config.limits.maxConcurrentUploads
+    ) {
+      throw new HttpError(429, "rate_limited");
+    }
+    history.push(Date.now());
+    requestHistory.set(key, history);
+    activeUploads.set(key, (activeUploads.get(key) ?? 0) + 1);
+    globalUploads.value += 1;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const remaining = Math.max(0, (activeUploads.get(key) ?? 1) - 1);
+      if (remaining === 0) activeUploads.delete(key);
+      else activeUploads.set(key, remaining);
+      globalUploads.value = Math.max(0, globalUploads.value - 1);
+    };
+  }
+
+  async function enqueue<T>(
+    key: string,
+    operation: () => Promise<T>,
+  ): Promise<T> {
+    const previous = meetingQueues.get(key) ?? Promise.resolve();
+    let release!: () => void;
+    const current = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const stored = previous.then(() => current);
+    meetingQueues.set(key, stored);
+    await previous;
+    try {
+      return await operation();
+    } finally {
+      release();
+      if (meetingQueues.get(key) === stored) meetingQueues.delete(key);
+    }
+  }
+
+  async function storeFile(
+    identity: Identity,
+    body: Buffer,
+    declaredName: string,
+  ) {
+    const type = detectType(body, declaredName);
+    if (!type || !identity.groups.has(type.group)) {
+      throw new HttpError(415, "unsupported_file_type");
+    }
+    const dimensions = type.dimensions?.(body);
+    if (type.dimensions && !dimensions)
+      throw new HttpError(422, "unreadable_dimensions");
+    if (
+      dimensions &&
+      (dimensions.width > config.limits.maxImageDimensionPx ||
+        dimensions.height > config.limits.maxImageDimensionPx)
+    ) {
+      throw new HttpError(422, "image_dimensions_exceed_maximum", {
+        maxWidth: config.limits.maxImageDimensionPx,
+        maxHeight: config.limits.maxImageDimensionPx,
+        sentWidth: dimensions.width,
+        sentHeight: dimensions.height,
+      });
+    }
+    return enqueue(identity.meetingId, async () => {
+      const files = await backend.list(identity.meetingId);
+      const meetingUsage = files.reduce((total, file) => total + file.size, 0);
+      const participantKey = `${identity.meetingId}:${identity.quotaUserId}`;
+      const userUsage = participantUsage.get(participantKey) ?? 0;
+      if (files.length >= config.limits.maxFilesPerMeeting) {
+        throw new HttpError(413, "meeting_file_limit_exceeded");
+      }
+      if (meetingUsage + body.length > identity.meetingQuota) {
+        throw new HttpError(413, "meeting_quota_exceeded");
+      }
+      if (userUsage + body.length > identity.userQuota) {
+        throw new HttpError(413, "user_quota_exceeded");
+      }
+      const storedName = `${randomUUID()}.${type.ext}`;
+      await backend.put(identity.meetingId, storedName, body, type.mime);
+      participantUsage.set(participantKey, userUsage + body.length);
+      return {
+        url: `/bigbluebutton/fileUpload/${identity.meetingId}/${storedName}`,
+        name: displayName(declaredName, type.accepted, type.ext),
+        size: body.length,
+        mime: type.mime,
+      };
+    });
+  }
+
+  app.post("/upload", (request, response, next) => {
+    let identity: Identity;
+    let release: () => void;
+    try {
+      identity = readIdentity(request);
+      release = reserveSlot(identity);
+    } catch (error) {
+      next(error);
+      return;
+    }
+    response.once("close", release);
+    parseUpload(request, response, async (parseError) => {
+      if (parseError) {
+        next(multipartError(parseError));
+        return;
+      }
+      try {
+        if (!request.file) throw new HttpError(400, "no_file");
+        response
+          .status(201)
+          .json(
+            await storeFile(
+              identity,
+              request.file.buffer,
+              request.file.originalname,
+            ),
+          );
+      } catch (error) {
+        next(error);
+      }
+    });
+  });
+
+  app.get("/files/:meetingId/:name", async (request, response, next) => {
+    try {
+      const { meetingId, name } = request.params;
+      if (
+        !meetingId ||
+        !name ||
+        !MEETING_ID.test(meetingId) ||
+        !STORED_NAME.test(name)
+      ) {
+        throw new HttpError(400, "invalid_path");
+      }
+      const type = FILE_TYPES.find((candidate) =>
+        name.endsWith(`.${candidate.ext}`),
+      );
+      if (!type) throw new HttpError(400, "invalid_path");
+      const rangeHeader = request.get("Range");
+      if (!rangeHeader) {
+        const file = await backend.get(meetingId, name);
+        if (!file) throw new HttpError(404, "not_found");
+        setReadHeaders(response, type.mime, type.disposition, file.size);
+        await sendStream(file.body, response);
+        return;
+      }
+      const size = await backend.getSize(meetingId, name);
+      if (size === null) throw new HttpError(404, "not_found");
+      const bounds = resolveRange(parseRange(rangeHeader), size);
+      if (!bounds) {
+        response.set("Content-Range", `bytes */${size}`);
+        throw new HttpError(416, "range_not_satisfiable");
+      }
+      const part = await backend.getRange(
+        meetingId,
+        name,
+        bounds.start,
+        bounds.end,
+      );
+      if (!part) throw new HttpError(404, "not_found");
+      setReadHeaders(
+        response,
+        type.mime,
+        type.disposition,
+        part.end - part.start + 1,
+      );
+      response
+        .status(206)
+        .set("Content-Range", `bytes ${part.start}-${part.end}/${part.size}`);
+      await sendStream(part.body, response);
+    } catch (error) {
+      if (response.headersSent) response.destroy(error as Error);
+      else next(error);
+    }
+  });
+
+  app.get("/health", (_request, response) => {
+    response.json({ status: "ok", backend: backend.kind });
+  });
+
+  app.use((_request: Request, response: Response) => {
+    sendError(response, new HttpError(404, "not_found"));
+  });
+
+  app.use(
+    (
+      error: unknown,
+      request: Request,
+      response: Response,
+      _next: NextFunction,
+    ) => {
+      void _next;
+      if (response.headersSent) {
+        response.destroy(error as Error);
+        return;
+      }
+      if (error instanceof URIError) {
+        sendError(response, new HttpError(400, "invalid_path"));
+        return;
+      }
+      if (error instanceof HttpError) {
+        sendError(response, error);
+        return;
+      }
+      if (error instanceof StorageRangeError) {
+        response.set("Content-Range", `bytes */${error.size}`);
+        sendError(response, new HttpError(416, "range_not_satisfiable"));
+        return;
+      }
+      if (error instanceof StorageError) {
+        log.error(
+          { err: error, meetingId: request.params.meetingId },
+          "storage failure",
+        );
+        sendError(response, new HttpError(500, "storage_failed"));
+        return;
+      }
+      log.error(
+        { err: error, meetingId: request.params.meetingId },
+        "unexpected failure",
+      );
+      sendError(response, new HttpError(500, "internal_error"));
+    },
+  );
+
   return app;
 }
-function displayName(input:string,accepted:string[],canonical:string){let name=[...input.split(/[\\/]/).pop()!].filter(c=>{const n=c.charCodeAt(0);return n>31&&n!==127;}).join('').trim();const ext=name.split('.').pop()?.toLowerCase();if(!accepted.includes(ext||''))name+=`.${canonical}`;if(!name||accepted.some(e=>name.toLowerCase()===`.${e}`))name=`file.${canonical}`;if(name.length>255){const suffix=`.${canonical}`;name=name.slice(0,255-suffix.length)+suffix;}return name;}
-function parseRange(value:string):{a?:number;b?:number}|null{const m=/^bytes=(\d*)-(\d*)$/.exec(value);if(!m||(!m[1]&&!m[2]))return null;return{a:m[1]?Number(m[1]):undefined,b:m[2]?Number(m[2]):undefined};}
-function resolveRange(r:{a?:number;b?:number}|null,size:number){if(!r)return null;if(r.a===undefined){const n=r.b!;if(n<=0)return null;return{start:Math.max(0,size-n),end:size-1};}if(r.a>=size||(r.b!==undefined&&r.b<r.a))return null;return{start:r.a,end:Math.min(r.b??size-1,size-1)};}
-function readHeaders(res:Response,mime:string,disposition:string,length:number){res.set({'Content-Type':mime,'Content-Disposition':disposition,'X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox",'Cache-Control':'private, max-age=86400, immutable','Accept-Ranges':'bytes','Content-Length':String(length)});}
+
+function readIdentity(request: Request): Identity {
+  const meetingId = request.get("Meeting-Id") ?? "";
+  const userId = request.get("User-Id") ?? "";
+  const groups = new Set(
+    (request.get("Upload-Groups") ?? "").split(",").filter(Boolean),
+  );
+  const meetingQuotaMb = Number(request.get("Meeting-Quota-Mb"));
+  const userQuotaMb = Number(request.get("User-Quota-Mb"));
+  const quotaUserId = request.get("Quota-User-Id") ?? "";
+  if (
+    !MEETING_ID.test(meetingId) ||
+    !USER_ID.test(userId) ||
+    groups.size === 0 ||
+    [...groups].some((group) => !["image", "file"].includes(group)) ||
+    !Number.isInteger(meetingQuotaMb) ||
+    meetingQuotaMb < 1 ||
+    !Number.isInteger(userQuotaMb) ||
+    userQuotaMb < 1 ||
+    !QUOTA_ID.test(quotaUserId)
+  ) {
+    throw new HttpError(401, "unauthorized");
+  }
+  return {
+    meetingId,
+    userId,
+    groups,
+    meetingQuota: meetingQuotaMb * 1024 * 1024,
+    userQuota: userQuotaMb * 1024 * 1024,
+    quotaUserId,
+  };
+}
+
+function multipartError(error: unknown): HttpError {
+  if (error instanceof multer.MulterError && error.code === "LIMIT_FILE_SIZE") {
+    return new HttpError(413, "file_too_large");
+  }
+  return new HttpError(400, "invalid_upload");
+}
+
+function sendError(response: Response, error: HttpError) {
+  response
+    .status(error.status)
+    .set("Cache-Control", "no-store")
+    .json({
+      code: error.code,
+      ...error.details,
+    });
+}
+
+function requestLogger(logger: Logger) {
+  return (request: Request, response: Response, next: NextFunction) => {
+    const started = process.hrtime.bigint();
+    let logged = false;
+    const write = () => {
+      if (logged) return;
+      logged = true;
+      logger.info(
+        {
+          method: request.method,
+          path: request.originalUrl.split("?")[0],
+          status: response.statusCode,
+          durationMs: Number(process.hrtime.bigint() - started) / 1_000_000,
+        },
+        `${request.method} ${request.originalUrl.split("?")[0]}`,
+      );
+    };
+    response.once("finish", write);
+    response.once("close", write);
+    next();
+  };
+}
+
+async function sendStream(body: NodeJS.ReadableStream, response: Response) {
+  await pipeline(body, response);
+}
+
+function displayName(input: string, accepted: string[], canonical: string) {
+  let name = [...(input.split(/[\\/]/).pop() ?? "")]
+    .filter((character) => {
+      const code = character.charCodeAt(0);
+      return code > 31 && code !== 127;
+    })
+    .join("")
+    .trim();
+  const extension = name.split(".").pop()?.toLowerCase();
+  if (!accepted.includes(extension ?? "")) name += `.${canonical}`;
+  if (
+    !name ||
+    accepted.some((candidate) => name.toLowerCase() === `.${candidate}`)
+  ) {
+    name = `file.${canonical}`;
+  }
+  if (name.length > 255) {
+    const suffix = `.${canonical}`;
+    name = `${name.slice(0, 255 - suffix.length)}${suffix}`;
+  }
+  return name;
+}
+
+function parseRange(value: string): RangeRequest | null {
+  const match = /^bytes=(\d*)-(\d*)$/.exec(value);
+  if (!match || (!match[1] && !match[2])) return null;
+  return {
+    start: match[1] ? Number(match[1]) : undefined,
+    end: match[2] ? Number(match[2]) : undefined,
+  };
+}
+
+function resolveRange(range: RangeRequest | null, size: number) {
+  if (!range) return null;
+  if (range.start === undefined) {
+    const suffixLength = range.end ?? 0;
+    if (suffixLength <= 0) return null;
+    return { start: Math.max(0, size - suffixLength), end: size - 1 };
+  }
+  if (
+    range.start >= size ||
+    (range.end !== undefined && range.end < range.start)
+  )
+    return null;
+  return { start: range.start, end: Math.min(range.end ?? size - 1, size - 1) };
+}
+
+function setReadHeaders(
+  response: Response,
+  mime: string,
+  disposition: string,
+  length: number,
+) {
+  response.set({
+    "Content-Type": mime,
+    "Content-Disposition": disposition,
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "default-src 'none'; sandbox",
+    "Cache-Control": "private, max-age=86400, immutable",
+    "Accept-Ranges": "bytes",
+    "Content-Length": String(length),
+  });
+}
