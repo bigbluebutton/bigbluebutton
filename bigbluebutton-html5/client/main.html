@@ -58,9 +58,11 @@ with BigBlueButton; if not, see <http://www.gnu.org/licenses/>.
       color: inherit;
     }
 
-    /* Touch devices: iOS zooms in on focused fields whose text is under 16px. */
+    /* Touch devices: iOS zooms in on focused fields whose text is under 16px, so fields are set to
+       16px. The whiteboard text editor and number inputs (the timer digits) are left out: they are
+       larger than 16px on purpose and would shrink. */
     @media (pointer: coarse) {
-      input, textarea {
+      input:not([type="number"]), textarea:not(.tl-text-input) {
         font-size: max(1rem, 16px) !important;
       }
     }

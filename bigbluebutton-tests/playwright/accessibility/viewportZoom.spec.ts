@@ -1,5 +1,6 @@
 import { devices, expect } from '@playwright/test';
 
+import { elements as e } from '../core/elements';
 import { test } from '../core/setup/fixtures';
 import { MultiUsers } from '../user/multiusers';
 
@@ -24,6 +25,50 @@ test.describe('Viewport meta on iPhone', { tag: '@ci' }, () => {
       );
       expect(metaNames.indexOf('charset')).toBeGreaterThanOrEqual(0);
       expect(metaNames.indexOf('charset')).toBeLessThan(metaNames.indexOf('viewport'));
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+test.describe('Field font size on touch screens', { tag: '@ci' }, () => {
+  test.skip(({ browserName }) => browserName !== 'chromium', 'Mobile device emulation is Chromium-only');
+
+  // Safari on iOS zooms in on a focused field whose text is under 16px. The chat field is raised to
+  // 16px, and fields that are larger on purpose (the whiteboard text editor, the timer digits)
+  // must not be shrunk by the same rule.
+  test('raises the chat field to 16px and keeps larger fields as they are', async ({ browser }, testInfo) => {
+    const context = await browser.newContext({ ...devices['iPhone 11'] });
+    try {
+      const page = await context.newPage();
+      const session = new MultiUsers(browser, context);
+      await session.initModPage(page, { testInfo });
+
+      const chatMessages = page.locator(e.chatMessages);
+      if (!(await chatMessages.isVisible())) await page.locator(e.messagesSidebarButton).click();
+      await expect(page.locator(e.chatBox)).toBeVisible();
+      const chatSize = await page.locator(e.chatBox).evaluate((field) => parseFloat(getComputedStyle(field).fontSize));
+      expect(chatSize).toBeGreaterThanOrEqual(16);
+
+      // Stand-ins with the markup that matters for the rule: a text editor textarea inside a 24px
+      // wrapper (it inherits its size) and a number input sized like the timer digits (2rem).
+      const sizes = await page.evaluate(() => {
+        const wrapper = document.body.appendChild(document.createElement('div'));
+        wrapper.style.fontSize = '24px';
+        const textEditor = wrapper.appendChild(document.createElement('textarea'));
+        textEditor.className = 'tl-text tl-text-input';
+        textEditor.style.fontSize = 'inherit';
+        const digits = wrapper.appendChild(document.createElement('input'));
+        digits.type = 'number';
+        digits.style.fontSize = '2rem';
+        const result = {
+          textEditor: parseFloat(getComputedStyle(textEditor).fontSize),
+          digits: parseFloat(getComputedStyle(digits).fontSize),
+        };
+        wrapper.remove();
+        return result;
+      });
+      expect(sizes).toEqual({ textEditor: 24, digits: 32 });
     } finally {
       await context.close();
     }
