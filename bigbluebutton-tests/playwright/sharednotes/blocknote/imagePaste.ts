@@ -312,6 +312,7 @@ export class BlockNoteImages extends Join {
     );
     await slashMenuImage.click();
     await expect(replaceImage, 'Replace should survive a second click on the selected image').toBeVisible();
+    await textParagraph.click();
     await slashMenuImage.dblclick();
     await expect(replaceImage, 'Replace should survive a double click on the selected image').toBeVisible();
     await this.modPage.page.keyboard.press('Shift');

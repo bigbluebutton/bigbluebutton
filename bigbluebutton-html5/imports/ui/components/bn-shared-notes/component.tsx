@@ -1,5 +1,6 @@
 /* eslint-disable import/extensions */
 import * as React from 'react';
+import { createPortal } from 'react-dom';
 import { BlockNoteView } from '@blocknote/mantine';
 import * as BlockNoteLocales from '@blocknote/core/locales';
 import {
@@ -698,6 +699,7 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
   // this element exists: changing its portal target after mount remounts the
   // editor view, which destroys the y-undo manager (undo dead for the session).
   const [floatingUiElement, setFloatingUiElement] = React.useState<HTMLDivElement | null>(null);
+  const [staticToolbarElement, setStaticToolbarElement] = React.useState<HTMLDivElement | null>(null);
   const portalElements = React.useMemo(
     () => (floatingUiElement ? { default: floatingUiElement } : undefined),
     [floatingUiElement],
@@ -835,12 +837,20 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
             max-width: 100%;
             width: auto;
           }
-          /* Toolbar and editor are siblings inside .bn-container. DOM order matches
-             visual order (toolbar first, editor second), so tab order is correct. */
+          /* The static toolbar is portalled ahead of BlockNote's root so its
+             selection-driven DOM changes cannot disturb the editor selection. */
           .bn-container {
             display: flex;
             flex-direction: column;
             height: 100%;
+          }
+          .bn-static-toolbar-host {
+            flex-shrink: 0;
+          }
+          .bn-static-toolbar-host ~ .bn-container {
+            flex: 1 1 0;
+            min-height: 0;
+            height: auto;
           }
           .bn-mantine button, .bn-mantine select {
             height: 100%;
@@ -916,6 +926,13 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
           />
         </Styled.UploadWarning>
       )}
+      {STATIC_FORMATTING_TOOLBAR_ENABLED && editable && (
+        <div
+          ref={setStaticToolbarElement}
+          className="bn-mantine bn-static-toolbar-host"
+          data-mantine-color-scheme={darkTheme ? 'dark' : 'light'}
+        />
+      )}
       {portalElements && (
         <BlockNoteView
           editable={editable}
@@ -927,7 +944,7 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
           renderEditor={false}
           portalElements={portalElements}
         >
-          {STATIC_FORMATTING_TOOLBAR_ENABLED && editable && (
+          {STATIC_FORMATTING_TOOLBAR_ENABLED && editable && staticToolbarElement && createPortal(
             <ToolbarWithAccessibleMenus>
               <div
                 ref={toolbarRef}
@@ -963,7 +980,8 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
                   )}
                 </FormattingToolbar>
               </div>
-            </ToolbarWithAccessibleMenus>
+            </ToolbarWithAccessibleMenus>,
+            staticToolbarElement,
           )}
           <BlockNoteViewEditor>
             <SuggestionMenuController
