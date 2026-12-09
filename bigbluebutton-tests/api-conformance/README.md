@@ -828,9 +828,9 @@ recorded answer is for:
 go run ./cmd/bbb-conform schemas --cases ../cases --golden ../golden/bbb-web
 ```
 
-It reads each recorded answer with an XML or JSON body, from a step that
-calls the API or a route and is compared (not `golden: document`), and
-folds its lines back into a tree:
+It reads each recorded answer with a whole XML or JSON body (not one
+ending `body cut short`), from a step that calls the API or a route and is
+compared (not `golden: document`), and folds its lines back into a tree:
 - **XML:** the document element is the one member of an object. An element
   with no attributes or kids is its text; another is an object, with its
   attributes as `@name`, its text beside them as `#text`, and its kids. An
@@ -839,9 +839,12 @@ folds its lines back into a tree:
 - **JSON** is as it was.
 - **Lines don't mark where a repeated element ends:** a path that comes
   round again starts the next one, and a repeat goes as deep as it can.
-  `<a><b>1</b></a><a><b>2</b></a>` reads as `<a><b>1</b><b>2</b></a>`. In
-  the answers the suite records, an element that repeats is an item of one
-  list (`<image>` in `<images>`) or has several kids, so this doesn't arise.
+  `<a><b>1</b></a><a><b>2</b></a>` reads as `<a><b>1</b><b>2</b></a>`, and
+  a JSON list's `$.x[].b 1` then `$.x[].c 2` reads as one item
+  `{"b":1,"c":2}`. In the answers the suite records, an element that
+  repeats is an item of one list (`<image>` in `<images>`) or has several
+  kids, and a JSON list's items have the same fields, so this doesn't
+  arise.
 
 Then each schema says:
 - **Fields:** every field an answer of the shape has, and no other. A field
@@ -856,8 +859,13 @@ Then each schema says:
 `validate --golden` checks them against the recordings, so a recording that
 changes shape fails until the schema follows:
 - each answer fits its shape's schema for its outcome;
-- each field a schema names is in some answer;
-- each shape has a schema file, and each file a shape.
+- each field a schema names is in some answer, and each outcome it has
+  is some answer's;
+- each shape has a schema file, and each file a shape;
+- each file is, byte for byte, what `schemas` would write. That covers the
+  checks above, which say what is wrong, and also fails a schema wider than
+  the recordings: one that still allows a value, an array or an outcome
+  after its last answer went.
 
 After a deliberate change, record the cases, run `schemas`, and review the
 schemas' diff with the recordings'. A schema file is never edited by hand.

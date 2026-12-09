@@ -46,7 +46,7 @@ func TestReadAnswers(t *testing.T) {
 	url := spec.Step{Kind: spec.KindCall, Call: &spec.CallStep{URL: "${sinkUrl}/x", Method: "GET"}}
 	bus := spec.Step{Kind: spec.KindBus, Bus: &spec.BusStep{Name: "MeetingCreatedEvtMsg"}}
 	a := &spec.Case{ID: "create.a", Endpoint: "create", Steps: []spec.Step{
-		call("create", "POST"), call("", "GET"), documented, route, url, bus, call("end", "GET"),
+		call("create", "POST"), call("", "GET"), documented, route, url, bus, call("end", "GET"), call("end", "GET"),
 	}}
 	record(t, dir, a,
 		[]string{"status 200", "body xml", `/response/returncode "SUCCESS"`},
@@ -56,13 +56,18 @@ func TestReadAnswers(t *testing.T) {
 		[]string{"status 200", "body xml", `/a "1"`},
 		[]string{`MeetingCreatedEvtMsg`},
 		[]string{"status 200", "body text 3 bytes, sha256 0", "x"},
+		// Cut short: what is there isn't the whole answer.
+		[]string{"status 200", "body xml", `/response/returncode "SUCCESS"`, `/response/x "1"`, "body cut short"},
 	)
 	b := &spec.Case{ID: "create.b", Endpoint: "create", Steps: []spec.Step{call("end", "GET")}}
 	record(t, dir, b, []string{"status 200", "body xml", `/response/returncode "FAILED"`, `/response/x//y`})
+	// A name that would put its schema file elsewhere.
+	c := &spec.Case{ID: "create.c", Endpoint: "create", Steps: []spec.Step{call("../x", "GET")}}
+	record(t, dir, c, []string{"status 200", "body xml", `/response/returncode "SUCCESS"`})
 	missing := &spec.Case{ID: "create.missing", Endpoint: "create", Steps: []spec.Step{call("end", "GET")}}
 	nothing := &spec.Case{ID: "create.nothing", Endpoint: "create", Steps: []spec.Step{{Kind: spec.KindWait}}}
 
-	got, probs := ReadAnswers(dir, []*spec.Case{b, missing, nothing, a})
+	got, probs := ReadAnswers(dir, []*spec.Case{b, c, missing, nothing, a})
 	var shapes []string
 	for _, x := range got {
 		shapes = append(shapes, x.Shape.File()+" "+x.Outcome+" "+strings.TrimPrefix(x.Where, dir))
@@ -75,7 +80,10 @@ func TestReadAnswers(t *testing.T) {
 	if strings.Join(shapes, "\n") != strings.Join(want, "\n") {
 		t.Errorf("answers:\n%s", strings.Join(shapes, "\n"))
 	}
-	wantProblems(t, probs, `create.b.txt: step 1: can't read the answer: "/response/x//y" isn't an XML path`)
+	wantProblems(t, probs,
+		`create.b.txt: step 1: can't read the answer: "/response/x//y" isn't an XML path`,
+		`create.c.txt: step 1: call ../x: "../x" isn't the name of a call or route`,
+	)
 
 	// A recording that doesn't parse.
 	if err := os.WriteFile(golden.Path(dir, b), []byte("case other\n"), 0o644); err != nil {
@@ -87,18 +95,31 @@ func TestReadAnswers(t *testing.T) {
 
 func TestShapeName(t *testing.T) {
 	for label, want := range map[string]string{
-		"call create":              "create",
-		"call create (POST)":       "create",
-		`call ""`:                  "version",
-		`call "" (HEAD)`:           "version",
-		"route x (POST)":           "route-x",
-		"url ${sinkUrl}/x":         "",
-		"bus MeetingCreatedEvtMsg": "",
-		"call":                     "",
-		"route":                    "",
+		"call create":                    "create",
+		"call create (POST)":             "create",
+		`call ""`:                        "version",
+		`call "" (HEAD)`:                 "version",
+		"route x (POST)":                 "route-x",
+		"route connection-graphql-authz": "route-connection-graphql-authz",
+		"call get_x2":                    "get_x2",
+		"url ${sinkUrl}/x":               "",
+		"bus MeetingCreatedEvtMsg":       "",
+		"call":                           "",
+		"route":                          "",
+		"call ../x":                      "error",
+		"route ../../x":                  "error",
+		"call a/b":                       "error",
+		`call a\b`:                       "error",
+		"call .x":                        "error",
+		"call -x":                        "error",
+		"route x.y":                      "error",
 	} {
-		if got := shapeName(label); got != want {
-			t.Errorf("shapeName(%q) = %q, want %q", label, got, want)
+		got, err := shapeName(label)
+		if err != nil {
+			got = "error"
+		}
+		if got != want {
+			t.Errorf("shapeName(%q) = %q (%v), want %q", label, got, err, want)
 		}
 	}
 }

@@ -172,10 +172,15 @@ func cmdValidate(args []string, stdout, stderr io.Writer) int {
 
 // checkSchemas checks the response schemas in dir against the answers the
 // recordings in goldenDir hold, and prints what it finds. A suite with no
-// schema files (*.json) there has nothing to check. It returns the problem
-// count.
+// schema files (*.json) there, or no such directory, has nothing to check;
+// a directory it can't read is a problem. It returns the problem count.
 func checkSchemas(dir, goldenDir string, cases []*spec.Case, stdout io.Writer) int {
-	if !hasSchemas(dir) {
+	has, err := hasSchemas(dir)
+	if err != nil {
+		fmt.Fprintf(stdout, "%v\n1 problem(s) with the response schemas in %s\n", err, dir)
+		return 1
+	}
+	if !has {
 		fmt.Fprintf(stdout, "no response schemas (*.json) in %s: none checked\n", dir)
 		return 0
 	}
@@ -193,15 +198,22 @@ func checkSchemas(dir, goldenDir string, cases []*spec.Case, stdout io.Writer) i
 	return len(probs)
 }
 
-// hasSchemas says whether dir holds a schema file (*.json).
-func hasSchemas(dir string) bool {
-	entries, _ := os.ReadDir(dir)
+// hasSchemas says whether dir holds a schema file (*.json). No dir holds
+// none; one it can't read is an error.
+func hasSchemas(dir string) (bool, error) {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
 	for _, e := range entries {
 		if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") {
-			return true
+			return true, nil
 		}
 	}
-	return false
+	return false, nil
 }
 
 // checkRecordings checks that every case with something to record has a

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -13,9 +14,9 @@ import (
 
 // ReadAnswers reads the answers the recordings in dir hold: each compared
 // step (not golden: document) that calls bbb-web's API or one of the
-// target's routes and got an XML or JSON body. A case with no recording is
-// left out; validate reports it. It returns the answers in the recordings'
-// order, and what it couldn't read.
+// target's routes and got a whole XML or JSON body (not cut short). A case
+// with no recording is left out; validate reports it. It returns the
+// answers in the recordings' order, and what it couldn't read.
 func ReadAnswers(dir string, cases []*spec.Case) ([]Answer, []string) {
 	type rec struct {
 		path string
@@ -40,15 +41,22 @@ func ReadAnswers(dir string, cases []*spec.Case) ([]Answer, []string) {
 			continue
 		}
 		for _, s := range f.Sections {
-			name := shapeName(s.Label)
-			if s.Document || name == "" {
+			if s.Document {
+				continue
+			}
+			where := r.path + ": " + stepName(s)
+			name, err := shapeName(s.Label)
+			if err != nil {
+				probs = append(probs, fmt.Sprintf("%s: %v", where, err))
+				continue
+			}
+			if name == "" {
 				continue
 			}
 			format, body := bodyOf(s.Lines)
 			if format == "" {
 				continue
 			}
-			where := r.path + ": " + stepName(s)
 			root, err := Fold(body, format)
 			if err != nil {
 				probs = append(probs, fmt.Sprintf("%s: can't read the answer: %v", where, err))
@@ -60,25 +68,38 @@ func ReadAnswers(dir string, cases []*spec.Case) ([]Answer, []string) {
 	return out, probs
 }
 
+// callName is the form of a call's or route's name, which a schema file's
+// name is made from.
+var callName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*$`)
+
 // shapeName names a section's shape from its label, such as call create,
-// call create (POST), call "" or route x: "" for other steps.
-func shapeName(label string) string {
+// call create (POST), call "" or route x: "" for other steps. A call or
+// route whose name has another form is an error, since it would name a
+// file elsewhere.
+func shapeName(label string) (string, error) {
 	kind, rest, _ := strings.Cut(label, " ")
 	name, _, _ := strings.Cut(rest, " ")
-	switch {
-	case kind == "call" && name == `""`:
-		return "version"
-	case kind == "call" && name != "":
-		return name
-	case kind == "route" && name != "":
-		return "route-" + name
+	if kind != "call" && kind != "route" || name == "" {
+		return "", nil
 	}
-	return ""
+	if kind == "call" && name == `""` {
+		return "version", nil
+	}
+	if !callName.MatchString(name) {
+		return "", fmt.Errorf("%s: %q isn't the name of a call or route", label, name)
+	}
+	if kind == "route" {
+		return "route-" + name, nil
+	}
+	return name, nil
 }
 
 // bodyOf returns a section's body format and lines, after its "body xml"
-// or "body json" line; "" for another body or none.
+// or "body json" line; "" for another body, none, or one cut short.
 func bodyOf(lines []string) (string, []string) {
+	if len(lines) > 0 && lines[len(lines)-1] == "body cut short" {
+		return "", nil
+	}
 	for i, l := range lines {
 		switch l {
 		case "body xml":

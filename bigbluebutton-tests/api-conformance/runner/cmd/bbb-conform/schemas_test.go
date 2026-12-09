@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -106,6 +107,19 @@ func TestSchemas(t *testing.T) {
 		t.Errorf("validate, an unreadable answer: exit %d\n%s", code, stdout)
 	}
 
+	// A recording cut short: its answer is left out, here the only one of
+	// its shape, rather than stopping both commands.
+	if err := os.WriteFile(name, append(data, []byte("body cut short\n")...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, stdout, stderr := runCmd(t, "schemas", "--cases", cases, "--fixtures", fixtures, "--golden", golden); code != exitOK ||
+		!strings.Contains(stdout, "removed "+filepath.Join(schemas, "version.xml.json")) {
+		t.Errorf("schemas, an answer cut short: exit %d\n%s%s", code, stdout, stderr)
+	}
+	if code, stdout, _ := runCmd(t, "validate", "--cases", cases, "--fixtures", fixtures, "--golden", golden); code != exitOK || !strings.Contains(stdout, "ok: the 15 recorded answers fit") {
+		t.Errorf("validate, an answer cut short: exit %d\n%s", code, stdout)
+	}
+
 	// A JSON answer whose lines make an array with a member.
 	if err := os.WriteFile(name, data, 0o644); err != nil {
 		t.Fatal(err)
@@ -123,6 +137,27 @@ func TestSchemas(t *testing.T) {
 	}
 	if code, stdout, _ := runCmd(t, "validate", "--cases", cases, "--fixtures", fixtures, "--golden", golden); code != exitFailed || !strings.Contains(stdout, `an array with a member "x"`) {
 		t.Errorf("validate, a JSON answer that isn't a value: exit %d\n%s", code, stdout)
+	}
+}
+
+// TestValidateSchemasDir: no schemas directory has nothing to check, but
+// one validate can't read is a problem.
+func TestValidateSchemasDir(t *testing.T) {
+	cases, recordings := "../../testdata/smoke", "testdata/recordings/smoke"
+	fixtures := t.TempDir()
+	code, stdout, _ := runCmd(t, "validate", "--cases", cases, "--fixtures", fixtures, "--golden", recordings)
+	if code != exitOK || !strings.Contains(stdout, "none checked") {
+		t.Errorf("no schemas directory: exit %d\n%s", code, stdout)
+	}
+	if runtime.GOOS == "windows" {
+		return
+	}
+	if err := os.WriteFile(filepath.Join(fixtures, "schemas"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, stdout, _ = runCmd(t, "validate", "--cases", cases, "--fixtures", fixtures, "--golden", recordings)
+	if code != exitFailed || !strings.Contains(stdout, "1 problem(s) with the response schemas in "+filepath.Join(fixtures, "schemas")) {
+		t.Errorf("a schemas directory that can't be read: exit %d\n%s", code, stdout)
 	}
 }
 

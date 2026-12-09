@@ -25,8 +25,13 @@ var printer = message.NewPrinter(language.English)
 
 // Check checks the schemas in dir against the answers: each answer fits its
 // shape's schema for its outcome, each field a schema names is in some
-// answer, and each schema file is for a shape some answer has. It returns
-// the problems and how many answers it checked.
+// answer, each outcome a schema has is some answer's, each schema file is
+// for a shape some answer has, and each file is, byte for byte, what
+// Generate and Marshal make of the answers (a checkout's CRLF line ends
+// aside). The last covers the others, which say what is wrong; it also
+// catches a schema that stays wider than the answers, such as a value or
+// an array no answer has any more. It returns the problems and how many
+// answers it checked.
 func Check(dir string, answers []Answer) ([]string, int) {
 	byShape := map[Shape][]Answer{}
 	for _, a := range answers {
@@ -39,12 +44,22 @@ func Check(dir string, answers []Answer) ([]string, int) {
 	sort.Slice(shapes, func(i, j int) bool { return shapes[i].File() < shapes[j].File() })
 
 	var probs []string
+	made, genErr := Generate(answers)
+	if genErr != nil {
+		// An answer Value can't read: checkShape reports it too, unless
+		// the schema it is checked by reads it.
+		probs = append(probs, genErr.Error())
+	}
 	checked := 0
 	files := map[string]bool{}
 	for _, sh := range shapes {
 		files[sh.File()] = true
-		p, n := checkShape(dir, sh, byShape[sh])
-		probs = append(probs, p...)
+		p, n := checkShape(dir, sh, byShape[sh], made[sh])
+		for _, x := range p {
+			if genErr == nil || x != genErr.Error() {
+				probs = append(probs, x)
+			}
+		}
 		checked += n
 	}
 	entries, err := os.ReadDir(dir)
@@ -59,7 +74,10 @@ func Check(dir string, answers []Answer) ([]string, int) {
 	return probs, checked
 }
 
-func checkShape(dir string, sh Shape, answers []Answer) ([]string, int) {
+// checkShape checks one shape's schema file against its answers and, when
+// it finds nothing else wrong, against made, the schema Generate makes of
+// them (nil when it couldn't).
+func checkShape(dir string, sh Shape, answers []Answer, made *Schema) ([]string, int) {
 	name := filepath.Join(dir, sh.File())
 	data, err := os.ReadFile(name)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -86,10 +104,13 @@ func checkShape(dir string, sh Shape, answers []Answer) ([]string, int) {
 				these = append(these, a)
 			}
 		}
+		def := defOf(doc, o)
 		if len(these) == 0 {
+			if def != nil {
+				probs = append(probs, fmt.Sprintf("%s: $defs.%s, but no recorded answer has that outcome: run bbb-conform schemas", name, o))
+			}
 			continue
 		}
-		def := defOf(doc, o)
 		if def == nil {
 			probs = append(probs, fmt.Sprintf("%s: no %s schema, for %d recorded answer(s) such as %s: run bbb-conform schemas", name, o, len(these), these[0].Where))
 			continue
@@ -125,6 +146,15 @@ func checkShape(dir string, sh Shape, answers []Answer) ([]string, int) {
 		sort.Strings(unused)
 		for _, p := range unused {
 			probs = append(probs, fmt.Sprintf("%s: %s %s: no recorded answer has it: run bbb-conform schemas", name, o, display(p, sh.Format)))
+		}
+	}
+	if len(probs) == 0 && made != nil {
+		want, err := Marshal(made)
+		if err != nil {
+			return []string{fmt.Sprintf("%s: %v", name, err)}, checked
+		}
+		if !bytes.Equal(bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n")), want) {
+			probs = append(probs, fmt.Sprintf("%s: not what bbb-conform schemas makes from the recordings, though they fit it: run it and review the diff", name))
 		}
 	}
 	return probs, checked

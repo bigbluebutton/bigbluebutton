@@ -1,6 +1,7 @@
 package respschema
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
@@ -73,9 +74,12 @@ func TestCheck(t *testing.T) {
 		`getRecordingTextTracks.json.json: $.response.tracks[0].kind: got number, want string`,
 	)
 
-	// The schema of a shape no answer has, and a field no answer has.
+	// The schema of a shape no answer has. Without the answer with two
+	// attendees, attendee no longer repeats: the schema's array is wider
+	// than the answers, which still fit it.
 	probs, _ = Check(dir, []Answer{single, failed})
 	wantProblems(t, probs,
+		"getMeetingInfo.xml.json: not what bbb-conform schemas makes from the recordings, though they fit it",
 		"getRecordingTextTracks.json.json: no recorded answer has this shape",
 	)
 	probs, _ = Check(dir, []Answer{failed, tracks, answer(t, "getMeetingInfo", "xml", `/response/returncode "SUCCESS"`)})
@@ -94,6 +98,54 @@ func TestCheck(t *testing.T) {
 	wantProblems(t, probs, "end.xml.json: no schema for 1 recorded answer(s), such as end /response/returncode")
 	probs, _ = Check(dir, []Answer{one, single, failed, tracks, answer(t, "getRecordingTextTracks", "json", `$.response.returncode "FAILED"`)})
 	wantProblems(t, probs, "getRecordingTextTracks.json.json: no error schema, for 1 recorded answer(s)")
+
+	// An outcome no answer has any more: its schema, and the fields only
+	// it names, would otherwise go unchecked.
+	probs, _ = Check(dir, []Answer{one, single, tracks})
+	wantProblems(t, probs, "getMeetingInfo.xml.json: $defs.error, but no recorded answer has that outcome")
+}
+
+// TestCheckExact covers what only the comparison with Generate catches: a
+// schema the answers fit, every field of which some answer has, that is
+// still not what schemas would write.
+func TestCheckExact(t *testing.T) {
+	timed := answer(t, "x", "json", `$.at "<time>"`, `$.n 1`)
+	random := answer(t, "x", "json", `$.at "<random>"`, `$.n 2`)
+	dir := writeSchemas(t, timed, random)
+	name := filepath.Join(dir, "x.json.json")
+	probs, _ := Check(dir, []Answer{timed, random})
+	wantProblems(t, probs)
+
+	// A value no answer has any more stays allowed.
+	probs, _ = Check(dir, []Answer{timed})
+	wantProblems(t, probs, "x.json.json: not what bbb-conform schemas makes from the recordings, though they fit it: run it and review the diff")
+
+	// The answers in another order: the fields go in another order too.
+	reordered := answer(t, "x", "json", `$.n 1`, `$.at "<time>"`)
+	probs, _ = Check(dir, []Answer{reordered, random})
+	wantProblems(t, probs, "x.json.json: not what bbb-conform schemas makes")
+
+	// A checkout with CRLF line ends is the same file.
+	data, err := os.ReadFile(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(name, bytes.ReplaceAll(data, []byte("\n"), []byte("\r\n")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	probs, _ = Check(dir, []Answer{timed, random})
+	wantProblems(t, probs)
+
+	// An edit by hand that changes nothing a validator sees.
+	if err := os.WriteFile(name, append(data, '\n'), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	probs, _ = Check(dir, []Answer{timed, random})
+	wantProblems(t, probs, "x.json.json: not what bbb-conform schemas makes")
+
+	// A problem that says more is reported instead.
+	probs, _ = Check(dir, []Answer{timed, random, answer(t, "x", "json", `$.at "<time>"`, `$.n 1`, `$.extra 1`)})
+	wantProblems(t, probs, "x.json.json: $: additional properties 'extra' not allowed")
 }
 
 func TestCheckLimits(t *testing.T) {
@@ -140,7 +192,10 @@ func TestCheckBadFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	probs, _ = Check(dir, []Answer{a})
-	wantProblems(t, probs, "x.xml.json: no success schema, for 1 recorded answer(s)")
+	wantProblems(t, probs,
+		"x.xml.json: no success schema, for 1 recorded answer(s)",
+		"x.xml.json: $defs.error, but no recorded answer has that outcome",
+	)
 	if err := os.Mkdir(filepath.Join(dir, "x.json.json"), 0o755); err != nil {
 		t.Fatal(err)
 	}
