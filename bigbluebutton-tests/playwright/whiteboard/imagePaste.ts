@@ -549,6 +549,50 @@ async function exportSlideSnapshot(testPage: Page): Promise<Buffer> {
   return fs.promises.readFile((await download.path())!);
 }
 
+/* eslint-disable @typescript-eslint/no-explicit-any */
+async function backgroundAssetSource(testPage: Page) {
+  return testPage.page.evaluate(() => {
+    const { editor } = window as unknown as { editor: any };
+    const shape = editor.getCurrentPageShapes().find(({ id }: { id: string }) => id.startsWith('shape:BG-'));
+    return String(editor.store.get(shape.props.assetId).props.src);
+  });
+}
+
+async function watchBackgroundAsset(testPage: Page) {
+  await testPage.page.evaluate(() => {
+    const target = window as unknown as { editor: any; snapshotBackgroundChanges: string[] };
+    const shape = target.editor.getCurrentPageShapes().find(({ id }: { id: string }) => id.startsWith('shape:BG-'));
+    const asset = target.editor.store.get(shape.props.assetId);
+    target.snapshotBackgroundChanges = [];
+    target.editor.store.listen(
+      (entry: any) => {
+        Object.values(entry.changes.updated).forEach((pair: any) => {
+          if (pair[1].id === asset.id) target.snapshotBackgroundChanges.push(String(pair[1].props?.src ?? ''));
+        });
+      },
+      { scope: 'all', source: 'all' },
+    );
+  });
+}
+
+async function requestTwoSnapshots(testPage: Page) {
+  return testPage.page.evaluate(
+    (timeout) =>
+      new Promise<string[]>((resolve) => {
+        const results: string[] = [];
+        window.addEventListener('CURRENT_PAGE_SNAPSHOT', (event: Event) => {
+          results.push(String((event as CustomEvent).detail?.base64Png ?? ''));
+          if (results.length === 2) resolve(results);
+        });
+        window.dispatchEvent(new Event('UI_DATA_GETTER_SUBSCRIBED-CURRENT_PAGE_SNAPSHOT'));
+        window.dispatchEvent(new Event('UI_DATA_GETTER_SUBSCRIBED-CURRENT_PAGE_SNAPSHOT'));
+        setTimeout(() => resolve(results), timeout);
+      }),
+    IMAGE_EXPORT_WAIT_TIME,
+  );
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
 async function downloadAnnotatedPresentation(testPage: Page, testInfo: TestInfo, name: string): Promise<string> {
   if (!(await testPage.page.locator(e.chatMessages).isVisible())) await testPage.waitAndClick(e.messagesSidebarButton);
   const existingLinks = await testPage.page.locator(e.downloadPresentation).count();
@@ -955,7 +999,14 @@ export class WhiteboardImagePaste extends MultiUsers {
     await expectLoadedImages(this.modPage, 2);
     await expectLoadedImages(this.userPage, 2);
     await this.modPage.closeAllToastNotifications();
+    const backgroundBefore = await backgroundAssetSource(this.modPage);
+    await watchBackgroundAsset(this.modPage);
     const snapshot = await exportSlideSnapshot(this.modPage);
+    expect(
+      await this.modPage.page.evaluate(
+        () => (window as unknown as { snapshotBackgroundChanges: string[] }).snapshotBackgroundChanges,
+      ),
+    ).toEqual([]);
     expect(
       await differentPixelCount(this.modPage, baseline, snapshot),
       'snapshot must contain the image pixels',
@@ -963,6 +1014,20 @@ export class WhiteboardImagePaste extends MultiUsers {
     expect(snapshot.toString('utf8')).not.toContain(
       await this.modPage.page.evaluate(() => sessionStorage.getItem('sessionToken')),
     );
+    expect(await requestTwoSnapshots(this.modPage)).toHaveLength(2);
+    expect(await backgroundAssetSource(this.modPage)).toBe(backgroundBefore);
+    expect(
+      await this.modPage.page.evaluate(
+        (source) =>
+          new Promise<number>((resolve) => {
+            const image = new Image();
+            image.onload = () => resolve(image.naturalWidth);
+            image.onerror = () => resolve(0);
+            image.src = source;
+          }),
+        backgroundBefore,
+      ),
+    ).toBeGreaterThan(0);
 
     const imageSource = (await currentImageShape(this.modPage)).meta.bbbImageSrc;
     const imagePath = new URL(imageSource, this.modPage.page.url()).pathname;
@@ -1252,8 +1317,6 @@ export class WhiteboardImagePaste extends MultiUsers {
       Object.defineProperty(navigator.clipboard, 'read', {
         configurable: true,
         value: async () => {
-          const target = window as typeof window & { deniedClipboardReadCount?: number };
-          target.deniedClipboardReadCount = (target.deniedClipboardReadCount ?? 0) + 1;
           throw new Error('clipboard denied');
         },
       });
@@ -1261,13 +1324,8 @@ export class WhiteboardImagePaste extends MultiUsers {
     await this.modPage.page.keyboard.press('ControlOrMeta+v');
     await expectLoadedImages(this.modPage, 3);
     await expectLoadedImages(this.userPage, 3);
-    expect(
-      await this.modPage.page.evaluate(
-        () => (window as typeof window & { deniedClipboardReadCount?: number }).deniedClipboardReadCount ?? 0,
-      ),
-      'local whiteboard content must be pasted before reading the browser clipboard',
-    ).toBe(0);
 
+    await restoreClipboardRead(this.modPage);
     await this.modPage.closeAllToastNotifications();
     await installClipboardImage(this.modPage, fixture(), 'image/png', true);
     const contextPasteItem = await openImageContextMenu('paste');
@@ -1372,6 +1430,38 @@ export class WhiteboardImagePaste extends MultiUsers {
     await this.modPage.page.keyboard.press('Control+Shift+C');
     assertUploadedImagesEmbedded(await readCopiedSvg(), pageImageCount);
 
+    const imageCount = await this.modPage.page.locator(e.wbImageShape).count();
+    await this.modPage.page.evaluate(() => {
+      const { editor } = window as unknown as {
+        editor: {
+          createShapes(shapes: unknown[]): void;
+          select(id: string): void;
+        };
+      };
+      editor.createShapes([
+        { id: 'shape:paste-order-geo', type: 'geo', x: 100, y: 100, props: { w: 80, h: 60, geo: 'rectangle' } },
+      ]);
+      editor.select('shape:paste-order-geo');
+    });
+    await this.modPage.page.keyboard.press('ControlOrMeta+c');
+    const geoCount = await this.modPage.page.locator(e.wbDrawnShape).count();
+    await this.modPage.page.evaluate(async (data) => {
+      const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': new Blob([bytes], { type: 'image/png' }) })]);
+      (window as unknown as { editor: { selectNone(): void } }).editor.selectNone();
+    }, fixture().toString('base64'));
+    await this.modPage.page.locator('#whiteboard-element .tl-container').focus();
+    await this.modPage.page.keyboard.press('ControlOrMeta+v');
+    await expectLoadedImages(this.modPage, imageCount + 1);
+    await expectLoadedImages(this.userPage, imageCount + 1);
+    await expect(this.modPage.page.locator(e.wbDrawnShape)).toHaveCount(geoCount);
+    await this.modPage.page.evaluate(() =>
+      (window as unknown as { editor: { select(id: string): void } }).editor.select('shape:paste-order-geo'),
+    );
+    await this.modPage.page.keyboard.press('ControlOrMeta+c');
+    await this.modPage.page.keyboard.press('ControlOrMeta+v');
+    await expect(this.modPage.page.locator(e.wbDrawnShape)).toHaveCount(geoCount + 1);
+
     const submitted = this.requestAudit.presAnnotationSubmitFrames();
     expect(submitted.length, 'copy, cut and paste-back must submit shapes').toBeGreaterThan(0);
     submitted.forEach((frame) => {
@@ -1398,6 +1488,13 @@ export class WhiteboardImagePaste extends MultiUsers {
         baseline,
       );
       await expect(this.modPage.page.locator('.Toastify__toast')).toHaveCount(0, { timeout: 10000 });
+      await pasteImageFromEvent(this.modPage);
+      await this.modPage.page.waitForTimeout(ELEMENT_WAIT_TIME);
+      await expect(
+        this.modPage.page.locator(e.wbImageShape),
+        `${label}: file paste must follow the default path`,
+      ).toHaveCount(baseline);
+      await expect(this.modPage.page.locator('.Toastify__toast')).toHaveCount(0);
       await dropFiles(this.modPage, [{ name: IMAGE, type: 'image/png', bytes: fixture() }]);
       await expect(
         this.modPage.page.locator('.Toastify__toast'),
@@ -1437,6 +1534,40 @@ export class WhiteboardImagePaste extends MultiUsers {
       expect((await annotationRows(this.userPage)).some((row) => row.annotationId === id)).toBe(false);
 
       if (label === 'defaults') {
+        const submittedBeforeIdleTools = this.requestAudit.presAnnotationSubmitFrames().length;
+        await this.modPage.page.evaluate(() => {
+          const { editor } = window as unknown as {
+            editor: {
+              setCurrentTool(tool: string): void;
+              createShapes(shapes: unknown[]): void;
+            };
+          };
+          editor.setCurrentTool('hand');
+          editor.createShapes([
+            {
+              id: 'shape:default-hand-idle',
+              type: 'geo',
+              x: 40,
+              y: 40,
+              props: { w: 40, h: 40, geo: 'rectangle' },
+            },
+          ]);
+        });
+        await this.modPage.page.waitForTimeout(500);
+        expect(
+          this.requestAudit.presAnnotationSubmitFrames(),
+          'hand.idle must keep the 4.1 batch timing with the feature disabled',
+        ).toHaveLength(submittedBeforeIdleTools);
+        await this.modPage.page.evaluate(() =>
+          (window as unknown as { editor: { setCurrentTool(tool: string): void } }).editor.setCurrentTool('select'),
+        );
+        await expect
+          .poll(() => this.requestAudit.presAnnotationSubmitFrames().length)
+          .toBeGreaterThan(submittedBeforeIdleTools);
+
+        const backgroundBefore = await backgroundAssetSource(this.modPage);
+        expect(await requestTwoSnapshots(this.modPage)).toHaveLength(2);
+        expect(await backgroundAssetSource(this.modPage)).toBe(backgroundBefore);
         await this.modPage.grantClipboardPermissions();
         await drawStroke(this.modPage);
         await this.modPage.waitAndClick(e.wbSelectTool);

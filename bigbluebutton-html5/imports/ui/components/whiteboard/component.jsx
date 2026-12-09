@@ -850,15 +850,13 @@ const Whiteboard = React.memo((props) => {
     }));
   }, [showImageUploadError]);
 
-  const readClipboardImageFiles = async () => {
-    if (!navigator.clipboard?.read) return [];
+  const readClipboardContent = async () => {
+    if (!navigator.clipboard?.read) return null;
     const items = await navigator.clipboard.read();
     const containsTldraw = await Promise.all(items.map(async (item) => {
       if (!item.types.includes('text/html')) return false;
       return (await (await item.getType('text/html')).text()).includes('<tldraw>');
     }));
-    if (containsTldraw.some(Boolean)) return [];
-
     const imageFiles = await Promise.all(items.map(async (item) => {
       const imageType = item.types.find((type) => IMAGE_MIME_TYPES.has(type));
       if (!imageType) return null;
@@ -867,7 +865,10 @@ const Whiteboard = React.memo((props) => {
       const blob = await item.getType(imageType);
       return new File([blob], `clipboard.${extension}`, { type: imageType });
     }));
-    return imageFiles.filter(Boolean);
+    return {
+      containsTldraw: containsTldraw.some(Boolean),
+      imageFiles: imageFiles.filter(Boolean),
+    };
   };
 
   const handlePaste = useCallback(() => {
@@ -879,28 +880,36 @@ const Whiteboard = React.memo((props) => {
     clearTimeout(pasteTimeoutRef.current);
     pasteTimeoutRef.current = setTimeout(async () => {
       try {
-        if (clipboardContentRef.current) {
-          pasteTldrawContent(tlEditorRef.current, clipboardContentRef.current);
-          return;
-        }
-
         if (
           insertImagesEnabledRef.current
           && (isPresenterRef.current || hasWBAccessRef.current)
         ) {
-          let imageFiles = [];
+          if (pasteEventTextRef.current.includes('<tldraw>') && clipboardContentRef.current) {
+            pasteTldrawContent(tlEditorRef.current, clipboardContentRef.current);
+            return;
+          }
+
+          let clipboardContent = null;
           try {
-            imageFiles = await readClipboardImageFiles();
+            clipboardContent = await readClipboardContent();
           } catch {
             // Use the paste event below when clipboard.read is denied.
           }
-          if (imageFiles.length === 0) {
-            imageFiles = pasteEventFilesRef.current;
+
+          if (clipboardContent?.containsTldraw && clipboardContentRef.current) {
+            pasteTldrawContent(tlEditorRef.current, clipboardContentRef.current);
+            return;
           }
+
+          const imageFiles = clipboardContent?.imageFiles.length > 0
+            ? clipboardContent.imageFiles : pasteEventFilesRef.current;
           if (imageFiles.length > 0) {
             await insertImageFiles(tlEditorRef.current, imageFiles);
             return;
           }
+        } else if (clipboardContentRef.current) {
+          pasteTldrawContent(tlEditorRef.current, clipboardContentRef.current);
+          return;
         }
 
         const text = pasteEventTextRef.current || await navigator.clipboard.readText();
@@ -1623,12 +1632,20 @@ const Whiteboard = React.memo((props) => {
     const imageShapeUtil = editor.getShapeUtil('image');
     imageShapeUtil.canCrop = () => false;
 
-    editor.registerExternalContentHandler('files', async ({ point, files }) => {
+    const defaultFilesHandler = editor.externalContentHandlers.files;
+    editor.registerExternalContentHandler('files', async ({ point, files, ...content }) => {
       if (
         insertImagesEnabledRef.current
         && (isPresenterRef.current || hasWBAccessRef.current)
       ) {
         await insertImageFiles(editor, files, point);
+      } else if (!insertImagesEnabledRef.current) {
+        await defaultFilesHandler?.({
+          ...content,
+          type: 'files',
+          point,
+          files,
+        });
       } else {
         notifyNotAllowedChange(intl);
       }
@@ -1912,8 +1929,6 @@ const Whiteboard = React.memo((props) => {
           || path === 'select.editing_shape'
           || path === 'highlight.idle'
           || path === 'eraser.idle'
-          || path === 'hand.idle'
-          || path === 'text.idle'
         ) {
           if (Object.keys(shapeBatchRef.current).length > 0) {
             const shapesToPersist = Object.values(shapeBatchRef.current);

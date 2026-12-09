@@ -163,32 +163,11 @@ const PresentationMenu = (props) => {
     const shapes = tldrawAPI.getCurrentPageShapes();
     const pollShape = shapes.find((shape) => shape.type === 'poll');
     const exportedShapes = shapes.filter((shape) => shape.type !== 'poll');
-    const backgroundAsset = backgroundShape?.props?.assetId
-      ? (tldrawAPI.getAsset?.(backgroundShape.props.assetId)
-        || tldrawAPI.store?.get?.(backgroundShape.props.assetId))
-      : null;
-    const slideSrc = backgroundAsset?.props?.src;
-    const backgroundMarker = `data:image/svg+xml,${encodeURIComponent(
-      `<svg xmlns="http://www.w3.org/2000/svg"><metadata>bbb-background-${whiteboardId}</metadata></svg>`,
-    )}`;
-    if (slideSrc) {
-      tldrawAPI.store.mergeRemoteChanges(() => tldrawAPI.store.put([{
-        ...backgroundAsset,
-        props: { ...backgroundAsset.props, src: backgroundMarker },
-      }]));
-    }
-    let svgElem;
-    try {
-      svgElem = await withEmbeddedImageAssets(
-        tldrawAPI,
-        exportedShapes,
-        () => tldrawAPI.getSvg(exportedShapes.map((shape) => shape.id)),
-      );
-    } finally {
-      if (slideSrc) {
-        tldrawAPI.store.mergeRemoteChanges(() => tldrawAPI.store.put([backgroundAsset]));
-      }
-    }
+    const { insertImagesEnabled } = window.meetingClientSettings.public.whiteboard;
+    const renderSvg = () => tldrawAPI.getSvg(exportedShapes.map((shape) => shape.id));
+    const svgElem = insertImagesEnabled
+      ? await withEmbeddedImageAssets(tldrawAPI, exportedShapes, renderSvg)
+      : await renderSvg();
     svgElem.setAttribute('width', backgroundShape.props.w);
     svgElem.setAttribute('height', backgroundShape.props.h);
     svgElem.setAttribute('viewBox', `1 1 ${backgroundShape.props.w} ${backgroundShape.props.h}`);
@@ -213,6 +192,11 @@ const PresentationMenu = (props) => {
     // and replace the broken reference so the export matches what is on screen,
     // on same-origin and cluster-proxy setups alike.
     try {
+      const bgAssetId = backgroundShape?.props?.assetId;
+      const asset = bgAssetId
+        ? (tldrawAPI.getAsset?.(bgAssetId) || tldrawAPI.store?.get?.(bgAssetId))
+        : null;
+      const slideSrc = asset?.props?.src;
       if (slideSrc) {
         const response = await fetch(slideSrc, { credentials: 'include' });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -223,13 +207,26 @@ const PresentationMenu = (props) => {
           reader.onerror = reject;
           reader.readAsDataURL(blob);
         });
-        const backgroundImage = [...svgElem.querySelectorAll('image')].find((imageEl) => (
-          (imageEl.getAttribute('href')
-            || imageEl.getAttributeNS('http://www.w3.org/1999/xlink', 'href')) === backgroundMarker
-        ));
-        if (!backgroundImage) throw new Error('background image was not found in snapshot');
-        backgroundImage.removeAttributeNS('http://www.w3.org/1999/xlink', 'href');
-        backgroundImage.setAttribute('href', slideDataUrl);
+        svgElem.querySelectorAll('image').forEach((imageEl) => {
+          const href = imageEl.getAttribute('href') || imageEl.getAttribute('xlink:href');
+          if (!insertImagesEnabled) {
+            if (!href || !href.startsWith('data:image')) {
+              imageEl.removeAttribute('xlink:href');
+              imageEl.setAttribute('href', slideDataUrl);
+            }
+            return;
+          }
+          if (!href) {
+            imageEl.remove();
+            return;
+          }
+          // Annotations and polls are already valid data:image URIs; only the
+          // slide background fails to inline, so replace anything that is not.
+          if (href.startsWith('data:') && !href.startsWith('data:image')) {
+            imageEl.removeAttribute('xlink:href');
+            imageEl.setAttribute('href', slideDataUrl);
+          }
+        });
       }
     } catch (error) {
       logger.warn({
