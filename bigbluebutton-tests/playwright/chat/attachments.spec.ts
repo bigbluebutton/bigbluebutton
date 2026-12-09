@@ -719,6 +719,16 @@ test.describe('Chat image attachments @ci', () => {
       await page.keyboard.press('Tab');
     }
     await expect(page.locator(':focus')).toHaveAttribute('data-test', 'chatAttachmentImage');
+    await page.keyboard.press('Escape');
+    await expect(galleryMessage).not.toHaveClass(/chat-message-container-keyboard-focused/);
+    await expect(galleryMessage).toBeFocused();
+    await galleryMessage.press('Tab');
+    await expect(galleryMessage).toHaveClass(/chat-message-container-keyboard-focused/);
+    for (const dataTest of focusOrder) {
+      await expect(page.locator(':focus')).toHaveAttribute('data-test', dataTest);
+      await page.keyboard.press('Tab');
+    }
+    await expect(page.locator(':focus')).toHaveAttribute('data-test', 'chatAttachmentImage');
     const keyboardThumbnailAlt = await page.locator(':focus img').getAttribute('alt');
     expect(keyboardThumbnailAlt).toBeTruthy();
     const keyboardThumbnail = page

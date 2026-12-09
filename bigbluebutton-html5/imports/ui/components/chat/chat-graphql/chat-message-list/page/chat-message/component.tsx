@@ -258,6 +258,7 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
   const chatMessageContentWrapperRef = React.useRef<HTMLDivElement>(null);
   const [isToolbarReactionPopoverOpen, setIsToolbarReactionPopoverOpen] = React.useState(false);
   const [isAttachmentViewerOpen, setIsAttachmentViewerOpen] = React.useState(false);
+  const afterAttachmentViewerClose = React.useRef<(() => void) | null>(null);
   const [keyboardFocused, setKeyboardFocused] = React.useState(false);
   const [isTryingToDelete, setIsTryingToDelete] = React.useState(false);
   const [isTryingToPin, setIsTryingToPin] = React.useState(false);
@@ -273,6 +274,12 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
   const animationInitialBgColor = React.useRef('');
   const animationScrollDirection = React.useRef<'up' | 'down'>('up');
   const onFocusTrapDeactivation = React.useRef<(() => void) | null>(null);
+
+  React.useLayoutEffect(() => {
+    if (isAttachmentViewerOpen || !afterAttachmentViewerClose.current) return;
+    afterAttachmentViewerClose.current();
+    afterAttachmentViewerClose.current = null;
+  }, [isAttachmentViewerOpen]);
 
   const { data: chatData } = useChat(
     (chat) => ({ chatId: chat.chatId, pinnedMessageId: chat.pinnedMessageId }),
@@ -777,7 +784,10 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
             <MessageWithAttachments>
               <ChatMessageAttachments
                 messageMetadata={message.messageMetadata}
-                onViewerOpenChange={setIsAttachmentViewerOpen}
+                onViewerOpenChange={(open, afterResume) => {
+                  afterAttachmentViewerClose.current = afterResume ?? null;
+                  setIsAttachmentViewerOpen(open);
+                }}
               />
               <ChatMessageTextContent
                 text={message.messageAsHtml}
