@@ -44,8 +44,11 @@ test.describe('Field font size on touch screens', { tag: '@ci' }, () => {
       const session = new MultiUsers(browser, context);
       await session.initModPage(page, { testInfo });
 
-      const chatMessages = page.locator(e.chatMessages);
-      if (!(await chatMessages.isVisible())) await page.locator(e.messagesSidebarButton).click();
+      // On a phone the side navigation starts collapsed and no panel opens by itself.
+      if (!(await page.locator(e.chatMessages).isVisible())) {
+        await page.locator(e.toggleSidebarNavigation).click();
+        await page.locator(e.messagesSidebarButton).click();
+      }
       await expect(page.locator(e.chatBox)).toBeVisible();
       const chatSize = await page.locator(e.chatBox).evaluate((field) => parseFloat(getComputedStyle(field).fontSize));
       expect(chatSize).toBeGreaterThanOrEqual(16);
