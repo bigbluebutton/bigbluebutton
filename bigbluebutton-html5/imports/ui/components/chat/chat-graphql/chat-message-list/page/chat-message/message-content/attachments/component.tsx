@@ -87,10 +87,13 @@ const ChatMessageAttachments: React.FC<ChatMessageAttachmentsProps> = ({
         <ImageViewer
           attachment={viewerAttachment}
           onClose={() => {
+            const triggerName = viewerAttachment.name;
             setViewerAttachment(null);
             onViewerOpenChange?.(false);
             setTimeout(() => {
-              viewerTrigger?.focus();
+              const currentTrigger = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-test="chatAttachmentImage"]'))
+                .find((button) => button.querySelector('img')?.alt === triggerName);
+              (currentTrigger ?? viewerTrigger)?.focus();
             }, 500);
           }}
         />
