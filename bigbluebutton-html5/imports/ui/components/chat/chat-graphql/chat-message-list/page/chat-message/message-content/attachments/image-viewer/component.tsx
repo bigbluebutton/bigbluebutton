@@ -25,6 +25,7 @@ const ImageViewer: React.FC<ImageViewerProps> = ({ attachment, onClose }) => {
     <GenericModal
       isOpen
       onRequestClose={onClose}
+      onAfterOpen={() => document.querySelector<HTMLElement>('[data-test="chatImageViewerModal"]')?.focus()}
       title={name}
       contentLabel={name}
       shouldCloseOnEsc
