@@ -123,7 +123,7 @@
   /* webcam */
   --webcam-talking-background-color: var(--webcam-talking-background-color-dark-theme, rgba(15, 85, 189, 0.15));
 
-  /* Scroll affordances (scrollable.js). Deliberate deviation from DarkReader parity:
+  /* Scroll affordances (scrollable.ts). Deliberate deviation from DarkReader parity:
      its own output here was a defect, not a design -- it mapped the fade gradients to
      fully transparent (disabling the effect) and left the thumb near-black on a dark
      panel. A translucent light thumb and a fade to the panel surface are what the
@@ -144,7 +144,7 @@
   --toolbar-button-color: var(--toolbar-button-color-dark-theme, #FFFFFF);
   /* Not #FFFFFF: in the light theme the pair is #4E5A66 (active) / #8B9AA8
      (disabled). The white-for-both that DarkReader rendered -- and that round 1
-     took for parity -- was a product of the bug this change fixed (palette.js
+     took for parity -- was a product of the bug this change fixed (palette.ts
      read --toolbar-button-color in place of --toolbar-button-color-disabled).
      #a49d92 is the same secondary as --color-text-secondary, 4.96:1 over
      #2D2F38: legible and visibly demoted. */
