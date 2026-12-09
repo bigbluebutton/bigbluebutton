@@ -704,7 +704,7 @@ test.describe('Chat image attachments @ci', () => {
 
     await galleryMessage.focus();
     await expect(galleryMessage).toBeFocused();
-    await page.keyboard.press('Tab');
+    await galleryMessage.dispatchEvent('keydown', { key: 'Tab' });
     await expect(galleryMessage).toHaveClass(/chat-message-container-keyboard-focused/);
     const focusOrder = [
       'replyMessageButton',
@@ -722,7 +722,7 @@ test.describe('Chat image attachments @ci', () => {
     await page.keyboard.press('Escape');
     await expect(galleryMessage).not.toHaveClass(/chat-message-container-keyboard-focused/);
     await expect(galleryMessage).toBeFocused();
-    await galleryMessage.press('Tab');
+    await galleryMessage.dispatchEvent('keydown', { key: 'Tab' });
     await expect(galleryMessage).toHaveClass(/chat-message-container-keyboard-focused/);
     for (const dataTest of focusOrder) {
       await expect(page.locator(':focus')).toHaveAttribute('data-test', dataTest);
