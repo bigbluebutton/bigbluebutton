@@ -10,6 +10,7 @@ import {
   defaultBlockSpecs,
   defaultInlineContentSpecs,
   getBlockInfoAt,
+  getBlockInfoFromSelection,
 } from '@blocknote/core';
 import { FilePanelExtension, filterSuggestionItems } from '@blocknote/core/extensions';
 import {
@@ -349,19 +350,28 @@ function InsertImageButton({ editor }: { editor: any }) {
   );
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function getSelectedImageBlock(editor: any) {
+  if (!editor.isEditable) return undefined;
+  if (editor.prosemirrorState.selection instanceof NodeSelection) {
+    const blockId = getBlockInfoFromSelection(editor.prosemirrorState).block.node.attrs.id;
+    const block = editor.getBlock(blockId);
+    return block?.type === 'image' && block.props.url ? block : undefined;
+  }
+  const blocks = editor.getSelection()?.blocks
+    ?? [editor.getTextCursorPosition().block];
+  return blocks.length === 1 && blocks[0].type === 'image' && blocks[0].props.url
+    ? blocks[0]
+    : undefined;
+}
+
 function ReplaceImageButton() {
   const Components = useComponentsContext()!;
   const dictionary = useDictionary();
   const editor = useBlockNoteEditor();
   const block = useEditorState({
     editor,
-    selector: ({ editor: currentEditor }) => {
-      if (!currentEditor.isEditable) return undefined;
-      const blocks = currentEditor.getSelection()?.blocks
-        ?? [currentEditor.getTextCursorPosition().block];
-      if (blocks.length !== 1 || blocks[0].type !== 'image' || !blocks[0].props.url) return undefined;
-      return blocks[0];
-    },
+    selector: ({ editor: currentEditor }) => getSelectedImageBlock(currentEditor),
   });
 
   const label = dictionary.formatting_toolbar.file_replace.tooltip.image;
@@ -379,11 +389,8 @@ function ReplaceImageButton() {
   };
   const ReplaceButton = Components.FormattingToolbar.Button as unknown as React.ComponentType<ReplaceButtonProps>;
   const replaceImage = () => {
-    const blocks = editor.getSelection()?.blocks
-      ?? [editor.getTextCursorPosition().block];
-    if (blocks.length === 1 && blocks[0].type === 'image' && blocks[0].props.url) {
-      editor.getExtension(FilePanelExtension)?.showMenu(blocks[0].id);
-    }
+    const selectedImage = getSelectedImageBlock(editor);
+    if (selectedImage) editor.getExtension(FilePanelExtension)?.showMenu(selectedImage.id);
   };
   return (
     <ReplaceButton
@@ -722,33 +729,34 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
   // A repeated native click on an already selected image can collapse its
   // node selection. Preserve that live selection during pointer-down, then
   // select the image identified by the click after BlockNote has handled it.
-  // This derives the target from each native event instead of retaining a
-  // second copy of the editor selection.
+  // BlockNote portals the editor outside this React tree and can replace its
+  // DOM after collaboration sync, so listen on the stable document and filter
+  // against the current editor DOM. The target still comes from each native
+  // event instead of retained component state.
   React.useEffect(() => {
     if (!floatingUiElement) return undefined;
-    const editorElement = editor.prosemirrorView.dom;
-    const keepSelectedImage = (event: MouseEvent) => {
+    const imageBlockIdFromEvent = (event: Event) => {
       const target = event.target as HTMLElement | null;
-      if (!target?.closest('img')) return;
-      const blockElement = target.closest<HTMLElement>('[data-node-type="blockContainer"][data-id]');
-      if (!blockElement) return;
-      const blocks = editor.getSelection()?.blocks;
-      if (blocks?.length === 1
-        && blocks[0].type === 'image'
-        && blocks[0].id === blockElement.dataset.id) {
+      if (!target || !editor.prosemirrorView.dom.contains(target)) return undefined;
+      return target
+        .closest('img')
+        ?.closest<HTMLElement>('[data-node-type="blockContainer"][data-id]')
+        ?.dataset.id;
+    };
+    const keepSelectedImage = (event: Event) => {
+      const blockId = imageBlockIdFromEvent(event);
+      if (!blockId) return;
+      const selectedImage = getSelectedImageBlock(editor);
+      if (selectedImage?.id === blockId) {
         event.preventDefault();
         event.stopPropagation();
       }
     };
-    const selectClickedImage = (event: MouseEvent) => {
-      const target = event.target as HTMLElement | null;
-      const blockId = target
-        ?.closest('img')
-        ?.closest<HTMLElement>('[data-node-type="blockContainer"][data-id]')
-        ?.dataset.id;
+    const selectClickedImage = (event: Event) => {
+      const blockId = imageBlockIdFromEvent(event);
       if (!blockId) return;
 
-      queueMicrotask(() => {
+      const applySelection = () => {
         const clickedBlock = editor.getBlock(blockId);
         if (clickedBlock?.type !== 'image' || !clickedBlock.props.url) return;
         const { state } = editor.prosemirrorView;
@@ -768,17 +776,23 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
             ),
           );
         }
-      });
+      };
+      applySelection();
+      requestAnimationFrame(applySelection);
     };
-    editorElement.addEventListener('pointerdown', keepSelectedImage, true);
-    editorElement.addEventListener('mousedown', keepSelectedImage, true);
-    editorElement.addEventListener('click', selectClickedImage);
-    editorElement.addEventListener('dblclick', selectClickedImage);
+    document.addEventListener('pointerdown', keepSelectedImage, true);
+    document.addEventListener('mousedown', keepSelectedImage, true);
+    document.addEventListener('click', keepSelectedImage, true);
+    document.addEventListener('dblclick', keepSelectedImage, true);
+    document.addEventListener('click', selectClickedImage);
+    document.addEventListener('dblclick', selectClickedImage);
     return () => {
-      editorElement.removeEventListener('pointerdown', keepSelectedImage, true);
-      editorElement.removeEventListener('mousedown', keepSelectedImage, true);
-      editorElement.removeEventListener('click', selectClickedImage);
-      editorElement.removeEventListener('dblclick', selectClickedImage);
+      document.removeEventListener('pointerdown', keepSelectedImage, true);
+      document.removeEventListener('mousedown', keepSelectedImage, true);
+      document.removeEventListener('click', keepSelectedImage, true);
+      document.removeEventListener('dblclick', keepSelectedImage, true);
+      document.removeEventListener('click', selectClickedImage);
+      document.removeEventListener('dblclick', selectClickedImage);
     };
   }, [editor, floatingUiElement]);
 
