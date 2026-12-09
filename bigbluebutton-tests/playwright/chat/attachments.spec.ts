@@ -586,15 +586,11 @@ test.describe('Chat image attachments @ci', () => {
     const seedMessage = page.locator(e.chatMessageItem).filter({ hasText: 'valid seed' });
     const seedImage = seedMessage.locator(e.chatAttachmentImage).locator('img');
     await expect(seedImage).toHaveAttribute('src', /fileUpload/);
-    const seedUrl = await seedImage.getAttribute('src');
-    expect(seedUrl).toBeTruthy();
-    const seedAddress = seedUrl!.startsWith('http') ? new URL(seedUrl!) : undefined;
-    const valid = {
-      url: seedAddress ? `${seedAddress.pathname}${seedAddress.search}` : seedUrl!,
-      name: seed.name,
-      size: seed.buffer.length,
-      mime: seed.mimeType,
-    };
+    const rows = await readRows<{
+      message: string;
+      metadata: { attachments: { url: string; name: string; size: number; mime: string }[] };
+    }>(moderator, 'subscription { chat_message_public { message metadata } }', 'chat_message_public');
+    const valid = rows.find(({ message }) => message === 'valid seed')!.metadata.attachments[0];
     await sendMutation(moderator, CHAT_SEND, 'chatSendMessage', {
       chatId: 'MAIN-PUBLIC-GROUP-CHAT',
       chatMessageInMarkdownFormat: 'valid control',
