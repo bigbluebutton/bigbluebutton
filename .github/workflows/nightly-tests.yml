@@ -175,15 +175,15 @@ jobs:
         uses: actions/cache@v5
         with:
           path: ~/.cache/ms-playwright/
-          key: ${{ runner.os }}-playwright-bins-${{ hashFiles('bigbluebutton-tests/playwright/package-lock.json') }}
+          key: ${{ runner.os }}-playwright-chromium-bins-${{ hashFiles('bigbluebutton-tests/playwright/package-lock.json') }}
       - name: Install test dependencies
         id: deps
         working-directory: ./bigbluebutton-tests/playwright
         timeout-minutes: 25
         run: |
           npm ci
-          npx playwright install-deps
-          npx playwright install
+          npx playwright install-deps chromium
+          npx playwright install chromium
           quarantine=$(jq -er .config.quarantine package.json)
           echo "QUARANTINE_TAGS=$quarantine" >> "$GITHUB_ENV"
       - name: Run tests
