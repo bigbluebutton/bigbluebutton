@@ -60,6 +60,7 @@ import useChat from '/imports/ui/core/hooks/useChat';
 import ChatMessageAttachments from './message-content/attachments/component';
 import { MessageWithAttachments } from './message-content/attachments/styles';
 import { parseAttachments } from './message-content/attachments/service';
+import { isChatUploadInFlight } from '../../../chat-message-form/component';
 
 interface ChatMessageProps {
   message: Message;
@@ -887,6 +888,8 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
 
   const onEdit = useCallback((e: React.MouseEvent<HTMLButtonElement, MouseEvent>) => {
     e.stopPropagation();
+
+    if (isChatUploadInFlight(chatId)) return;
 
     const handler = () => {
       window.dispatchEvent(

@@ -80,6 +80,8 @@ const stagedFilesByChat = new Map<string, StagedFile[]>();
 const uploadsInFlightByChat = new Set<string>();
 const uploadStateListenersByChat = new Map<string, Set<(error: string | null) => void>>();
 
+export const isChatUploadInFlight = (chatId: string) => uploadsInFlightByChat.has(chatId);
+
 const notifyUploadState = (chatId: string, error: string | null = null) => {
   uploadStateListenersByChat.get(chatId)?.forEach((listener) => listener(error));
 };
@@ -212,12 +214,14 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
   };
 
   useEffect(() => {
-    const listener = (uploadError: string | null) => {
+    const listener = (uploadError: string | null, syncDraft = false) => {
       const uploadInFlight = uploadsInFlightByChat.has(chatId);
       setUploadingFiles(uploadInFlight);
       setStagedFiles(stagedFilesByChat.get(chatId) ?? []);
-      const unsentMessages = Storage.getItem('unsentMessages') as Record<string, string> || {};
-      setMessage(unsentMessages[chatId] || '');
+      if (syncDraft) {
+        const unsentMessages = Storage.getItem('unsentMessages') as Record<string, string> || {};
+        setMessage(unsentMessages[chatId] || '');
+      }
       if (!uploadInFlight && uploadError && currentChatIdRef.current === chatId) {
         setError(uploadError);
         setHasErrors(true);
@@ -226,7 +230,7 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
     const listeners = uploadStateListenersByChat.get(chatId) ?? new Set();
     listeners.add(listener);
     uploadStateListenersByChat.set(chatId, listeners);
-    listener(null);
+    listener(null, true);
     return () => {
       listeners.delete(listener);
       if (listeners.size === 0) uploadStateListenersByChat.delete(chatId);
@@ -778,6 +782,7 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
           const mutationChatId = submitChatId === PUBLIC_CHAT_ID ? PUBLIC_GROUP_CHAT_ID : submitChatId;
           try {
             uploadsInFlightByChat.add(submitChatId);
+            updateUnsentMessages(submitChatId, msg);
             notifyUploadState(submitChatId);
             const uploaded = [...submitFiles];
             const uploadResults = await Promise.allSettled(uploaded.map(async (item, index) => {
