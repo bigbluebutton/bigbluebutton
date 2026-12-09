@@ -308,7 +308,7 @@ function ReplaceImageButton() {
   const Components = useComponentsContext()!;
   const dictionary = useDictionary();
   const editor = useBlockNoteEditor();
-  const block = useEditorState({
+  const selectedBlock = useEditorState({
     editor,
     selector: ({ editor: currentEditor }) => {
       if (!currentEditor.isEditable) return undefined;
@@ -318,6 +318,23 @@ function ReplaceImageButton() {
       return blocks[0];
     },
   });
+  const [block, setBlock] = React.useState(selectedBlock);
+
+  React.useEffect(() => {
+    if (selectedBlock) setBlock(selectedBlock);
+  }, [selectedBlock]);
+
+  React.useEffect(() => {
+    const editorElement = editor.prosemirrorView.dom;
+    const clearBlock = () => setBlock(undefined);
+    editorElement.addEventListener('pointerdown', clearBlock);
+    editorElement.addEventListener('keydown', clearBlock);
+    return () => {
+      editorElement.removeEventListener('pointerdown', clearBlock);
+      editorElement.removeEventListener('keydown', clearBlock);
+    };
+  }, [editor]);
+
   if (!block) return null;
 
   const label = dictionary.formatting_toolbar.file_replace.tooltip.image;

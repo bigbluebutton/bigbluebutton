@@ -294,6 +294,8 @@ export class BlockNoteImages extends Join {
     await replaceImage.click();
     await expectUploadOnlyPanel(this.modPage);
     await this.modPage.page.keyboard.press('Escape');
+    await editor.locator('p').filter({ hasText: 'keep this text' }).click();
+    await expect(replaceImage, 'Replace should disappear after selecting text').toHaveCount(0);
 
     await expectImageRendered(this.userPage, 4, 'all insertion methods should sync to the attendee');
 
