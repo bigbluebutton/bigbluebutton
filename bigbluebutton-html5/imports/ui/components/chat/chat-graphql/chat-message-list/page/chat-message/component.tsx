@@ -276,10 +276,10 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
   const onFocusTrapDeactivation = React.useRef<(() => void) | null>(null);
 
   React.useLayoutEffect(() => {
-    if (isAttachmentViewerOpen || !afterAttachmentViewerClose.current) return;
+    if (isAttachmentViewerOpen || keyboardFocused || !afterAttachmentViewerClose.current) return;
     afterAttachmentViewerClose.current();
     afterAttachmentViewerClose.current = null;
-  }, [isAttachmentViewerOpen]);
+  }, [isAttachmentViewerOpen, keyboardFocused]);
 
   const { data: chatData } = useChat(
     (chat) => ({ chatId: chat.chatId, pinnedMessageId: chat.pinnedMessageId }),
@@ -1205,6 +1205,10 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
             focusTrapOptions={{
               returnFocusOnDeactivate: false,
               clickOutsideDeactivates: true,
+              onPostUnpause() {
+                afterAttachmentViewerClose.current?.();
+                afterAttachmentViewerClose.current = null;
+              },
               onDeactivate() {
                 setKeyboardFocused(false);
                 containerRef.current?.focus?.();
