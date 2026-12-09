@@ -50,7 +50,7 @@ const setRoomMode = async (page: Page, roomMode: string): Promise<SetRoomModeOut
   return { accepted: result.data?.meetingSetRoomMode === true, errors: result.errors };
 };
 
-const expectRoomMode = async (page: Page, expected: string, message: string): Promise<void> => {
+export const expectRoomMode = async (page: Page, expected: string, message: string): Promise<void> => {
   await expect(async () => {
     expect(await getRoomMode(page), message).toBe(expected);
   }).toPass({ timeout: ELEMENT_WAIT_LONGER_TIME });
@@ -60,7 +60,7 @@ const expectRoomMode = async (page: Page, expected: string, message: string): Pr
 // can only be checked by sampling across a window.
 const ROOM_MODE_SAMPLE_INTERVAL = 250;
 
-const expectRoomModeStable = async (page: Page, expected: string, message: string): Promise<void> => {
+export const expectRoomModeStable = async (page: Page, expected: string, message: string): Promise<void> => {
   const start = Date.now();
   while (Date.now() - start < ELEMENT_WAIT_TIME) {
     // eslint-disable-next-line no-await-in-loop
@@ -75,13 +75,22 @@ const APOLLO_EXPOSURE_SKIP_REASON =
   'clientSettingsOverride on create, which the server honours only with ' +
   'allowOverrideClientSettingsOnCreateCall=true (or with a development bundle)';
 
-const ensureProbe = async (page: Page): Promise<void> => {
+export const ensureProbe = async (page: Page): Promise<void> => {
   test.skip(!(await isApolloClientExposed(page.page, ELEMENT_WAIT_LONGER_TIME)), APOLLO_EXPOSURE_SKIP_REASON);
 };
 
 export class RoomMode extends PreFlight {
-  async initModPage(page: Parameters<PreFlight['initModPage']>[0], options: InitExtraPageOptionsProps = {}) {
+  // The meeting enables the probe on create; requiring it is up to the cases
+  // that read or write the room mode.
+  protected async initModPageWithProbeModule(
+    page: Parameters<PreFlight['initModPage']>[0],
+    options: InitExtraPageOptionsProps = {},
+  ) {
     await super.initModPage(page, { createClientSettingsOverride: APOLLO_CLIENT_SETTINGS_OVERRIDE, ...options });
+  }
+
+  async initModPage(page: Parameters<PreFlight['initModPage']>[0], options: InitExtraPageOptionsProps = {}) {
+    await this.initModPageWithProbeModule(page, options);
     await ensureProbe(this.modPage);
   }
 
