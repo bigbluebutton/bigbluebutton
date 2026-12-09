@@ -407,6 +407,10 @@ export class MessageActions extends Chat {
       e.message,
       'should display the replying message content in the container',
     );
+    await expect(this.modPage.page.getByText(`Replying to ${this.modPage.username}:`)).toBeAttached();
+    await expect(this.modPage.page.locator(e.chatBox)).toHaveAccessibleDescription(
+      `Replying to ${this.modPage.username}: ${e.message}`,
+    );
     // reply the message
     await this.modPage.fill(e.chatBox, e.message2);
     await this.modPage.waitAndClick(e.sendButton);
@@ -419,6 +423,7 @@ export class MessageActions extends Chat {
     await this.modPage.hasElement(e.chatMessageReplied, 'should display the message replied intention container');
     const messageReplied = lastMessageItem.locator(e.chatMessageReplied);
     await expect(messageReplied, 'should display the replied message content in the message sent').toBeVisible();
+    await expect(messageReplied).toContainText(`In reply to ${this.modPage.username}:`);
   }
 
   async replyMessageWithTextBeforeLink() {
