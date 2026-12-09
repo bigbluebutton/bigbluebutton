@@ -3,7 +3,6 @@ import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
 
-import { bundleNameOf } from '../../core/clientBuild';
 import { DOCK_HANDLE, findHandle, newDeviceContext, openClient, recordLayoutProps, shareWebcam } from '../layoutDriver';
 import { between, cdpMetrics, installPerfInstrumentation, perfSnapshot, waitForLayoutReady } from './instrumentation';
 
@@ -190,7 +189,10 @@ async function windowResize(
 }
 
 function bundleMetrics(dist: string) {
-  const main = path.join(dist, bundleNameOf(dist));
+  // The vite entry (bundleNameOf) is a small loader; the client's code is the `main` chunk next to it.
+  const mainChunk = fs.readdirSync(path.join(dist, 'assets')).find((file) => /^main-[\w-]+\.js$/.test(file));
+  if (!mainChunk) throw new Error(`no main chunk in ${dist}/assets`);
+  const main = path.join(dist, 'assets', mainChunk);
   const gz = fs.existsSync(`${main}.gz`) ? fs.statSync(`${main}.gz`).size : zlib.gzipSync(fs.readFileSync(main)).length;
   let total = 0;
   const walk = (dir: string) =>

@@ -60,12 +60,15 @@ function listFiles(dist: string): Set<string> {
   return files;
 }
 
-/** The bundle a dist's index.html loads on Chromium, e.g. `bundle.17a8b3b877d907d4ea50.js`. */
+/**
+ * The module entry a dist's index.html loads, relative to the dist, e.g. `assets/index-BwwrhwUx.js`
+ * (the module script of the vite build).
+ */
 export function bundleNameOf(dist: string): string {
   const html = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
-  const match = html.match(/var bundleHash = '([a-f0-9]+)'/);
-  if (!match) throw new Error(`no bundleHash in ${dist}/index.html`);
-  return `bundle.${match[1]}.js`;
+  const match = html.match(/<script\b[^>]*\btype="module"[^>]*\bsrc="(?:\.\/)?([^"]+\.js)"/);
+  if (!match) throw new Error(`no module entry script in ${dist}/index.html`);
+  return match[1];
 }
 
 export function clientBuildLabel(dist: string): string {
