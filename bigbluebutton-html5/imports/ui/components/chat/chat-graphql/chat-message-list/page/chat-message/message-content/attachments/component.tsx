@@ -59,11 +59,19 @@ const ChatMessageAttachments: React.FC<ChatMessageAttachmentsProps> = ({
     index: number;
   } | null>(null);
   const focusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const messageFocusListener = useRef<{
+    message: HTMLElement;
+    listener: () => void;
+  } | null>(null);
   const attachments = parseAttachments(messageMetadata)
     .filter((attachment) => attachmentRenderer(attachment, 'message') === 'image');
 
   useEffect(() => () => {
     if (focusTimer.current) clearTimeout(focusTimer.current);
+    if (messageFocusListener.current) {
+      const { message, listener } = messageFocusListener.current;
+      message.removeEventListener('focus', listener);
+    }
   }, []);
 
   if (attachments.length === 0) return null;
@@ -102,13 +110,27 @@ const ChatMessageAttachments: React.FC<ChatMessageAttachmentsProps> = ({
           onClose={() => {
             setViewerAttachment(null);
             onViewerOpenChange?.(false);
-            focusTimer.current = setTimeout(() => {
+            const restoreFocus = () => {
               const stored = viewerTrigger.current;
               if (!stored) return;
               const fallback = stored.message?.isConnected && stored.index >= 0
                 ? stored.message.querySelectorAll<HTMLButtonElement>('[data-test="chatAttachmentImage"]')[stored.index]
                 : null;
               (stored.button.isConnected ? stored.button : fallback)?.focus();
+            };
+            const storedMessage = viewerTrigger.current?.message;
+            if (storedMessage) {
+              const listener = () => queueMicrotask(restoreFocus);
+              messageFocusListener.current = { message: storedMessage, listener };
+              storedMessage.addEventListener('focus', listener, { once: true });
+            }
+            focusTimer.current = setTimeout(() => {
+              if (messageFocusListener.current) {
+                const { message, listener } = messageFocusListener.current;
+                message.removeEventListener('focus', listener);
+                messageFocusListener.current = null;
+              }
+              restoreFocus();
               focusTimer.current = null;
             }, 500);
           }}
