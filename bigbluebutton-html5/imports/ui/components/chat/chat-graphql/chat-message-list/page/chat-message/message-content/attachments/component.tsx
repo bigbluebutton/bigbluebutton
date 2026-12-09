@@ -88,8 +88,10 @@ const ChatMessageAttachments: React.FC<ChatMessageAttachmentsProps> = ({
           attachment={viewerAttachment}
           onClose={() => {
             setViewerAttachment(null);
-            onViewerOpenChange?.(false);
-            requestAnimationFrame(() => requestAnimationFrame(() => viewerTrigger?.focus()));
+            setTimeout(() => {
+              viewerTrigger?.focus();
+              onViewerOpenChange?.(false);
+            });
           }}
         />
       )}
