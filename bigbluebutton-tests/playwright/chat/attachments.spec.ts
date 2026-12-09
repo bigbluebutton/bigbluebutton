@@ -373,7 +373,9 @@ test.describe('Chat image attachments @ci', () => {
   test('keeps an attachment send locked across a chat panel remount', async ({ browser, page }) => {
     await join(browser, page);
     let releaseUpload: (() => void) | undefined;
-    const uploadReleased = new Promise<void>((resolve) => { releaseUpload = resolve; });
+    const uploadReleased = new Promise<void>((resolve) => {
+      releaseUpload = resolve;
+    });
     let uploadRequests = 0;
     await page.route('**/bigbluebutton/fileUpload/upload?**', async (route) => {
       uploadRequests += 1;
@@ -406,7 +408,9 @@ test.describe('Chat image attachments @ci', () => {
     await toast.locator('div[role="button"]').first().click();
 
     let releaseUpload: (() => void) | undefined;
-    const uploadReleased = new Promise<void>((resolve) => { releaseUpload = resolve; });
+    const uploadReleased = new Promise<void>((resolve) => {
+      releaseUpload = resolve;
+    });
     let uploadRequests = 0;
     await receiverPage.route('**/bigbluebutton/fileUpload/upload?**', async (route) => {
       uploadRequests += 1;
@@ -419,10 +423,15 @@ test.describe('Chat image attachments @ci', () => {
     await expect.poll(() => uploadRequests).toBe(1);
     await receiverPage.locator(e.publicChatButton).click();
     releaseUpload?.();
-    await expect(page.locator(e.chatUserMessageText).filter({ hasText: 'private attachment send' }))
-      .toHaveCount(1);
+    await expect(page.locator(e.chatUserMessageText).filter({ hasText: 'private attachment send' })).toHaveCount(1);
     await receiverPage.locator(e.privateChatButton).click();
-    if (await receiverPage.locator(e.privateChatItem).first().isVisible().catch(() => false)) {
+    if (
+      await receiverPage
+        .locator(e.privateChatItem)
+        .first()
+        .isVisible()
+        .catch(() => false)
+    ) {
       await receiverPage.locator(e.privateChatItem).first().click();
     }
     await expect(receiverPage.locator(e.chatBox)).toHaveValue('');
