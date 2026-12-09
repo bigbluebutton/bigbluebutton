@@ -4,10 +4,12 @@ import { createPortal } from 'react-dom';
 import { BlockNoteView } from '@blocknote/mantine';
 import * as BlockNoteLocales from '@blocknote/core/locales';
 import {
+  blockEdgeSelection,
   BlockNoteSchema,
   combineByGroup,
   defaultBlockSpecs,
   defaultInlineContentSpecs,
+  getBlockInfoAt,
 } from '@blocknote/core';
 import { FilePanelExtension, filterSuggestionItems } from '@blocknote/core/extensions';
 import {
@@ -718,8 +720,10 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
   }, [editable, floatingUiElement]);
 
   // A repeated native click on an already selected image can collapse its
-  // node selection. Keep that same live selection; first clicks and clicks on
-  // another block still go through BlockNote normally.
+  // node selection. Preserve that live selection during pointer-down, then
+  // select the image identified by the click after BlockNote has handled it.
+  // This derives the target from each native event instead of retaining a
+  // second copy of the editor selection.
   React.useEffect(() => {
     if (!floatingUiElement) return undefined;
     const editorElement = editor.prosemirrorView.dom;
@@ -736,15 +740,45 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
         event.stopPropagation();
       }
     };
+    const selectClickedImage = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      const blockId = target
+        ?.closest('img')
+        ?.closest<HTMLElement>('[data-node-type="blockContainer"][data-id]')
+        ?.dataset.id;
+      if (!blockId) return;
+
+      queueMicrotask(() => {
+        const clickedBlock = editor.getBlock(blockId);
+        if (clickedBlock?.type !== 'image' || !clickedBlock.props.url) return;
+        const { state } = editor.prosemirrorView;
+        let blockPosition: number | undefined;
+        state.doc.descendants((node, position) => {
+          if (blockPosition !== undefined) return false;
+          if (node.attrs.id === blockId) {
+            blockPosition = position;
+            return false;
+          }
+          return true;
+        });
+        if (blockPosition !== undefined) {
+          editor.prosemirrorView.dispatch(
+            state.tr.setSelection(
+              blockEdgeSelection(state.doc, getBlockInfoAt(state.doc, blockPosition), 'start'),
+            ),
+          );
+        }
+      });
+    };
     editorElement.addEventListener('pointerdown', keepSelectedImage, true);
     editorElement.addEventListener('mousedown', keepSelectedImage, true);
-    editorElement.addEventListener('click', keepSelectedImage, true);
-    editorElement.addEventListener('dblclick', keepSelectedImage, true);
+    editorElement.addEventListener('click', selectClickedImage);
+    editorElement.addEventListener('dblclick', selectClickedImage);
     return () => {
       editorElement.removeEventListener('pointerdown', keepSelectedImage, true);
       editorElement.removeEventListener('mousedown', keepSelectedImage, true);
-      editorElement.removeEventListener('click', keepSelectedImage, true);
-      editorElement.removeEventListener('dblclick', keepSelectedImage, true);
+      editorElement.removeEventListener('click', selectClickedImage);
+      editorElement.removeEventListener('dblclick', selectClickedImage);
     };
   }, [editor, floatingUiElement]);
 
