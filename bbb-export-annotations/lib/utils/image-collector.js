@@ -1,4 +1,4 @@
-import {mkdir, writeFile} from 'node:fs/promises';
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileUploadFilename} from './file-upload-url.js';
 
@@ -63,7 +63,7 @@ export async function collectUploadedImages({
   maxBytes = MAX_BYTES,
   timeoutMs = DOWNLOAD_TIMEOUT_MS,
 }) {
-  await mkdir(directory, {recursive: true});
+  await fs.mkdir(directory, {recursive: true});
   const downloads = new Map();
 
   for (const page of pages) {
@@ -95,19 +95,20 @@ export async function collectUploadedImages({
       if (!downloads.has(filename)) {
         downloads.set(filename, downloadImage({
           endpoint, meetingId, filename, timeoutMs,
-        }).catch((error) => {
+        }).then((bytes) => ({bytes})).catch((error) => {
           logger?.warn(`Failed collecting image for export ${jobId}, ` +
             `${filename}: ${error.message}`);
           return null;
         }));
       }
-      const bytes = await downloads.get(filename);
-      if (!bytes) {
+      const download = await downloads.get(filename);
+      if (!download) {
         removeSource(annotation);
         continue;
       }
+      const imageSize = download.bytes?.length ?? download.size;
 
-      if (embeddedBytes + bytes.length > maxBytes) {
+      if (embeddedBytes + imageSize > maxBytes) {
         limitReached = true;
         removeSource(annotation);
         logger?.warn(`Image cap reached for export ${jobId}: ` +
@@ -116,8 +117,11 @@ export async function collectUploadedImages({
       }
 
       occurrences += 1;
-      embeddedBytes += bytes.length;
-      await writeFile(path.join(directory, filename), bytes);
+      embeddedBytes += imageSize;
+      if (download.bytes) {
+        await fs.writeFile(path.join(directory, filename), download.bytes);
+        downloads.set(filename, {size: imageSize});
+      }
     }
   }
 }

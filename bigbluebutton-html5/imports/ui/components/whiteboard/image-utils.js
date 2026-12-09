@@ -4,6 +4,7 @@ import {
 } from '@bigbluebutton/tldraw';
 import {
   fetchFile,
+  FileUploadError,
   IMAGE_EXTENSIONS,
   isFileUploadUrl,
   signedFileUrl,
@@ -12,6 +13,7 @@ import {
 const MAX_IMAGE_SIDE = 512;
 const IMAGE_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
 const IMAGE_ASSET_ID = /^asset:[A-Za-z0-9_-]+$/;
+const TRANSPARENT_IMAGE = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>';
 
 const isImageFile = (file) => IMAGE_MIME_TYPES.has(file?.type);
 
@@ -64,13 +66,19 @@ const hasValidImageShape = (editor, shapes) => (
 
 const ensureImageAsset = async (editor, shape) => {
   if (!isValidImageShape(shape)) return;
+  const existing = editor.store.get(shape.props.assetId);
+  if (
+    existing?.meta?.bbbImageSrc === shape.meta.bbbImageSrc
+    && existing.props?.src
+    && !existing.props.src.startsWith('data:')
+  ) return;
   const src = await signedFileUrl(shape.meta.bbbImageSrc, IMAGE_EXTENSIONS);
   if (!src) return;
   const asset = AssetRecordType.create({
     id: shape.props.assetId,
     type: 'image',
     typeName: 'asset',
-    meta: {},
+    meta: { bbbImageSrc: shape.meta.bbbImageSrc },
     props: {
       w: shape.props.w,
       h: shape.props.h,
@@ -90,6 +98,9 @@ const ensureImageAssets = async (editor, shapes) => {
 };
 
 const createImageShape = async (editor, file, upload, point, onCreate) => {
+  if (file.size > window.meetingClientSettings.public.fileUpload.maxFileSizeKb * 1024) {
+    throw new FileUploadError('too-large');
+  }
   const naturalDimensions = await getImageDimensions(file);
   const uploaded = await upload(file);
   const { width, height } = scaledImageDimensions(naturalDimensions);
@@ -138,7 +149,7 @@ const withEmbeddedImageAssets = async (editor, shapes, render) => {
         shape,
       };
     } catch {
-      return { id: shape.props.assetId, src: '', shape };
+      return { id: shape.props.assetId, src: TRANSPARENT_IMAGE, shape };
     }
   }));
 

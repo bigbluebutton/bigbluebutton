@@ -438,7 +438,10 @@ test.describe('Image paste', { tag: '@ci' }, () => {
           testInfo,
           createClientSettingsOverride: IMAGE_PASTE_SETTINGS,
         }
-      : { testInfo };
+      : {
+          testInfo,
+          createClientSettingsOverride: { public: { whiteboard: { insertImagesEnabled: false } } },
+        };
     await imagePaste.initModPage(page, options);
     await imagePaste.initUserPage(context, { testInfo });
     return imagePaste;

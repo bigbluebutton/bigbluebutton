@@ -333,6 +333,8 @@ const Whiteboard = React.memo((props) => {
   const lastForcedViewRef = useRef(null);
   const currentUserRef = useRef(currentUser);
   const insertImagesEnabledRef = useRef(insertImagesEnabled);
+  const pasteEventFilesRef = useRef([]);
+  const pasteEventTextRef = useRef('');
 
   currentUserRef.current = currentUser;
   insertImagesEnabledRef.current = insertImagesEnabled;
@@ -673,7 +675,7 @@ const Whiteboard = React.memo((props) => {
       shapes, tlEditorRef, presentationIdRef, pageChanged, assets, bgShape,
       currentUser?.userId, insertImagesEnabled,
     );
-    if (tlEditorRef.current) {
+    if (insertImagesEnabled && shapes && tlEditorRef.current) {
       Object.values(shapes).forEach((shape) => {
         if (shape?.type === 'image') ensureImageAsset(tlEditorRef.current, shape);
       });
@@ -811,9 +813,14 @@ const Whiteboard = React.memo((props) => {
       let insertedImageId;
       let creationFailed = true;
       try {
-        if (!isImageFile(file)) throw new FileUploadError('unsupported-type');
-        const fileType = FILE_TYPES.find(({ mime }) => mime === file.type);
-        if (!fileType) throw new FileUploadError('unsupported-type');
+        const fileType = FILE_TYPES.find(({ mime, extensions }) => (
+          file.type ? mime === file.type : extensions.some(
+            (extension) => file.name.toLowerCase().endsWith(`.${extension}`),
+          )
+        ));
+        if ((file.type && !isImageFile(file)) || !fileType) {
+          throw new FileUploadError('unsupported-type');
+        }
         const hasMatchingExtension = fileType.extensions.some(
           (extension) => file.name.toLowerCase().endsWith(`.${extension}`),
         );
@@ -871,39 +878,57 @@ const Whiteboard = React.memo((props) => {
 
     clearTimeout(pasteTimeoutRef.current);
     pasteTimeoutRef.current = setTimeout(async () => {
-      if (
-        insertImagesEnabledRef.current
-        && (isPresenterRef.current || hasWBAccessRef.current)
-      ) {
-        try {
-          const imageFiles = await readClipboardImageFiles();
+      try {
+        if (clipboardContentRef.current) {
+          pasteTldrawContent(tlEditorRef.current, clipboardContentRef.current);
+          return;
+        }
+
+        if (
+          insertImagesEnabledRef.current
+          && (isPresenterRef.current || hasWBAccessRef.current)
+        ) {
+          let imageFiles = [];
+          try {
+            imageFiles = await readClipboardImageFiles();
+          } catch {
+            // Use the paste event below when clipboard.read is denied.
+          }
+          if (imageFiles.length === 0) {
+            imageFiles = pasteEventFilesRef.current;
+          }
           if (imageFiles.length > 0) {
             await insertImageFiles(tlEditorRef.current, imageFiles);
-            isPastingRef.current = false;
             return;
           }
-        } catch {
-          // Preserve the 4.1 paste path when clipboard.read is unavailable or denied.
         }
-      }
 
-      if (clipboardContentRef.current) {
-        pasteTldrawContent(tlEditorRef.current, clipboardContentRef.current);
+        const text = pasteEventTextRef.current || await navigator.clipboard.readText();
+        const match = text.match(/<tldraw>(.*)<\/tldraw>/);
+        if (match && match[1]) {
+          const content = JSON.parse(decompressFromBase64(match[1]));
+          pasteTldrawContent(tlEditorRef.current, content);
+        }
+      } catch {
+        // The clipboard may contain content unsupported by the whiteboard.
+      } finally {
+        pasteEventFilesRef.current = [];
+        pasteEventTextRef.current = '';
         isPastingRef.current = false;
-      } else {
-        navigator.clipboard.readText().then((text) => {
-          const match = text.match(/<tldraw>(.*)<\/tldraw>/);
-          if (match && match[1]) {
-            const content = JSON.parse(decompressFromBase64(match[1]));
-            pasteTldrawContent(tlEditorRef.current, content);
-          }
-          isPastingRef.current = false;
-        }).catch(() => {
-          isPastingRef.current = false;
-        });
       }
     }, 100);
   }, [insertImageFiles, tlEditorRef]);
+
+  const capturePasteEvent = useCallback((event) => {
+    if (!isPastingRef.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+    pasteEventFilesRef.current = [...(event.clipboardData?.files || [])].filter(
+      (file) => !file.type || isImageFile(file),
+    );
+    pasteEventTextRef.current = event.clipboardData?.getData('text/html')
+      || event.clipboardData?.getData('text/plain');
+  }, []);
 
   const handleKeyDown = useCallback((event) => {
     if (focusStyleGridButton(event)) return;
@@ -1134,8 +1159,14 @@ const Whiteboard = React.memo((props) => {
       };
 
       if (ctrlKeyMap[key]) {
-        event.preventDefault();
-        event.stopPropagation();
+        if (
+          key !== 'v'
+          || !insertImagesEnabledRef.current
+          || (!isPresenterRef.current && !hasWBAccessRef.current)
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
         ctrlKeyMap[key]();
         return;
       }
@@ -1189,14 +1220,20 @@ const Whiteboard = React.memo((props) => {
       whiteboardRef.current.addEventListener('keydown', handleKeyDown, {
         capture: true,
       });
+      whiteboardRef.current.addEventListener('paste', capturePasteEvent, {
+        capture: true,
+      });
     }
 
     return () => {
       whiteboardRef.current?.removeEventListener('keydown', handleKeyDown, {
         capture: true,
       });
+      whiteboardRef.current?.removeEventListener('paste', capturePasteEvent, {
+        capture: true,
+      });
     };
-  }, [whiteboardRef.current, handleKeyDown]);
+  }, [whiteboardRef.current, handleKeyDown, capturePasteEvent]);
 
   const language = React.useMemo(() => mapLanguage(locale?.toLowerCase() || 'en'), [locale]);
 
@@ -1586,13 +1623,16 @@ const Whiteboard = React.memo((props) => {
     const imageShapeUtil = editor.getShapeUtil('image');
     imageShapeUtil.canCrop = () => false;
 
-    if (insertImagesEnabledRef.current) {
-      editor.registerExternalContentHandler('files', async ({ point, files }) => {
-        if (isPresenterRef.current || hasWBAccessRef.current) {
-          await insertImageFiles(editor, files, point);
-        }
-      });
-    }
+    editor.registerExternalContentHandler('files', async ({ point, files }) => {
+      if (
+        insertImagesEnabledRef.current
+        && (isPresenterRef.current || hasWBAccessRef.current)
+      ) {
+        await insertImageFiles(editor, files, point);
+      } else {
+        notifyNotAllowedChange(intl);
+      }
+    });
 
     let initialColorStyle = colorStyle;
     let initialDashStyle = dashStyle;
