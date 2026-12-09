@@ -1472,6 +1472,49 @@ export class WhiteboardImagePaste extends MultiUsers {
     await this.modPage.page.keyboard.press('ControlOrMeta+v');
     await expect(this.modPage.page.locator(e.wbDrawnShape)).toHaveCount(geoCount + 1);
 
+    const deniedClipboardGeoCount = await this.modPage.page.locator(e.wbDrawnShape).count();
+    await this.modPage.page.evaluate(async () => {
+      await navigator.clipboard.writeText('text copied earlier in another application');
+      const denied = () => Promise.reject(new DOMException('Clipboard permission denied', 'NotAllowedError'));
+      Object.defineProperties(navigator.clipboard, {
+        write: { configurable: true, value: denied },
+        writeText: { configurable: true, value: denied },
+        read: { configurable: true, value: denied },
+        readText: { configurable: true, value: denied },
+      });
+      const { editor } = window as unknown as {
+        editor: {
+          createShapes(shapes: unknown[]): void;
+          select(id: string): void;
+        };
+      };
+      editor.createShapes([
+        { id: 'shape:write-denied-geo', type: 'geo', x: 220, y: 100, props: { w: 80, h: 60, geo: 'rectangle' } },
+      ]);
+      editor.select('shape:write-denied-geo');
+    });
+    const beforeDeniedCopy = deniedClipboardGeoCount + 1;
+    await expect(this.modPage.page.locator(e.wbDrawnShape)).toHaveCount(beforeDeniedCopy);
+    await expect(this.userPage.page.locator(e.wbDrawnShape)).toHaveCount(beforeDeniedCopy);
+    await this.modPage.page.locator('#whiteboard-element .tl-container').focus();
+    await this.modPage.page.keyboard.press('ControlOrMeta+c');
+    await this.modPage.page.keyboard.press('ControlOrMeta+v');
+    await expect(this.modPage.page.locator(e.wbDrawnShape)).toHaveCount(beforeDeniedCopy + 1);
+    await expect(this.userPage.page.locator(e.wbDrawnShape)).toHaveCount(beforeDeniedCopy + 1);
+    await this.modPage.page.evaluate(() =>
+      (window as unknown as { editor: { select(id: string): void } }).editor.select('shape:write-denied-geo'),
+    );
+    await this.modPage.page.keyboard.press('ControlOrMeta+x');
+    await expect(this.modPage.page.locator(e.wbDrawnShape)).toHaveCount(beforeDeniedCopy);
+    await expect(this.userPage.page.locator(e.wbDrawnShape)).toHaveCount(beforeDeniedCopy);
+    await this.modPage.page.keyboard.press('ControlOrMeta+v');
+    await expect(this.modPage.page.locator(e.wbDrawnShape)).toHaveCount(beforeDeniedCopy + 1);
+    await expect(this.userPage.page.locator(e.wbDrawnShape)).toHaveCount(beforeDeniedCopy + 1);
+    await this.modPage.page.evaluate(() => {
+      const clipboard = navigator.clipboard as unknown as Record<string, unknown>;
+      ['write', 'writeText', 'read', 'readText'].forEach((method) => delete clipboard[method]);
+    });
+
     const submitted = this.requestAudit.presAnnotationSubmitFrames();
     expect(submitted.length, 'copy, cut and paste-back must submit shapes').toBeGreaterThan(0);
     submitted.forEach((frame) => {

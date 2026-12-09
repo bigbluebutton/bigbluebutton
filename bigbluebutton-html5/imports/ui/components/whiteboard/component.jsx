@@ -335,6 +335,7 @@ const Whiteboard = React.memo((props) => {
   const insertImagesEnabledRef = useRef(insertImagesEnabled);
   const pasteEventFilesRef = useRef([]);
   const pasteEventTextRef = useRef('');
+  const clipboardWriteSucceededRef = useRef(Promise.resolve(true));
 
   currentUserRef.current = currentUser;
   insertImagesEnabledRef.current = insertImagesEnabled;
@@ -716,20 +717,30 @@ const Whiteboard = React.memo((props) => {
         }),
       );
 
-      if (navigator.clipboard?.write) {
-        const htmlBlob = new Blob([`<tldraw>${stringifiedClipboard}</tldraw>`], {
-          type: 'text/html',
-        });
+      clipboardWriteSucceededRef.current = (async () => {
+        try {
+          if (navigator.clipboard?.write) {
+            const htmlBlob = new Blob([`<tldraw>${stringifiedClipboard}</tldraw>`], {
+              type: 'text/html',
+            });
 
-        navigator.clipboard.write([
-          new ClipboardItem({
-            'text/html': htmlBlob,
-            'text/plain': new Blob([''], { type: 'text/plain' }),
-          }),
-        ]);
-      } else if (navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(`<tldraw>${stringifiedClipboard}</tldraw>`);
-      }
+            await navigator.clipboard.write([
+              new ClipboardItem({
+                'text/html': htmlBlob,
+                'text/plain': new Blob([''], { type: 'text/plain' }),
+              }),
+            ]);
+            return true;
+          }
+          if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(`<tldraw>${stringifiedClipboard}</tldraw>`);
+            return true;
+          }
+        } catch {
+          return false;
+        }
+        return false;
+      })();
     }
   }, [tlEditorRef]);
 
@@ -905,6 +916,11 @@ const Whiteboard = React.memo((props) => {
             ? clipboardContent.imageFiles : pasteEventFilesRef.current;
           if (imageFiles.length > 0) {
             await insertImageFiles(tlEditorRef.current, imageFiles);
+            return;
+          }
+
+          if (!(await clipboardWriteSucceededRef.current) && clipboardContentRef.current) {
+            pasteTldrawContent(tlEditorRef.current, clipboardContentRef.current);
             return;
           }
         } else if (clipboardContentRef.current) {
