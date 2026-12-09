@@ -58,7 +58,8 @@ keys:
 	badMappings := write("bad.groovy", `"/bigbluebutton/api/create"(controller: "api")`+"\n")
 	write("src/bigbluebutton-web/grails-app/controllers/ApiController.groovy", `invalid("checksumError", "x")`+"\n")
 	write("src/bbb-common-web/src/main/java/org/bigbluebutton/api/ApiErrors.java", `errors.add(new String[] {"noConfigFound", "x"});`+"\n")
-	write("src/bbb-common-web/src/main/scala/org/bigbluebutton/api2/Helper.scala", "\n")
+	write("src/bbb-common-web/src/main/scala/org/bigbluebutton/api2/domain/Types.scala", "\n")
+	write("src/bbb-common-web/src/main/scala/org/bigbluebutton/api2/util/Helper.scala", "\n")
 	write("bad-golden/getMeetings/getMeetings.checksum.errors.txt", "case other\n")
 	args := func(extra ...string) []string {
 		return append([]string{"endpoints", "--table", table, "--mappings", mappings, "--docs", filepath.Join(dir, "docs"),

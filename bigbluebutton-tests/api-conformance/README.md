@@ -1675,26 +1675,33 @@ A key row:
 |---|---|
 | `key` | The key, as the code writes it. The rows are in alphabetical order, case ignored. |
 | `about` | What it tells a client: which calls answer with it, and when. |
-| `cases` | Cases that check a response carries it: a step expects it as the `messageKey`, as `/response/errors/error/key`, or in a join redirect's `errors` (`"key":"..."`, with `eq` or `contains`), or the compared recording of one of the case's steps holds it there. A `regex` that accepts it among others doesn't count, nor does a `golden: document` recording. |
-| `outcome` | Instead of cases: `gap` (a key bbb-web answers with that no case checks yet: give `about`, and the issue for its cases as `ref`), `unreachable` (the code writes it, but no response carries it: give `note`, where the code writes it and why) or `held` (see below). |
+| `cases` | Cases that check a response carries it: a step expects it as the `messageKey` (or an `xpath` to `/response/messageKey`, a `jsonpath` to `$.response.messageKey`), as `/response/errors/error/key`, or in a join redirect's `errors` (`"key":"..."`, with `eq` or `contains`), or the compared recording of one of the case's steps holds it there (for a redirect, in its `errors` parameter). A `regex` that accepts it among others doesn't count, nor does a `golden: document` recording or a stale one. |
+| `outcome` | Instead of cases: `gap` (a key bbb-web answers with that no case checks yet: give `about`, and the issue for its cases as `ref`), `unreachable` (the code writes it, but no response carries it, or only in a race no case can time: give `note`, where the code writes it and why) or `held` (see below). |
 | `ref`, `note` | As above. They fit any row but a held one. |
 
 The check finds the keys in
 `bigbluebutton-web/grails-app/controllers`,
 `bbb-common-web/src/main/java/org/bigbluebutton/api` and
-`bbb-common-web/src/main/scala/org/bigbluebutton/api2`, written as:
+`bbb-common-web/src/main/scala/org/bigbluebutton/api2/{domain,util}`,
+written as a literal in double or single quotes:
 - a constraint's `key = "k"` or `key() default "k"`;
-- `msgKey = "k"` or `messageKey = "k"`;
+- `msgKey = "k"` or `messageKey = "k"`, or a JSON builder's
+  `messageKey "k"`;
 - an errors list's entry, `.add(new String[] {"k", ...})`;
 - an inline `<messageKey>k</messageKey>`;
 - the key argument of a response helper (`invalid`, `respondWithError`,
-  `buildError`, `respondWithConference` and the others the check lists),
-  as a literal or a `static final String` of the same file.
+  `respondWithJSONError`, `buildError`, `buildMeeting`,
+  `respondWithConference` and the others the check lists), called with
+  parentheses or, at the start of a line, without (`invalid "k", "m"`):
+  a literal, or a `static final` constant of the same file.
 
-A line that starts a comment is skipped. A key written another way isn't
-found: add its form to the check (`runner/internal/endpoints/keys.go`).
-The presentation code's keys go to the client over the bus, not in a
-response, and aren't scanned.
+Comments, `//` and `/* */`, are left out. A key written another way isn't
+found: a new helper that takes a key, or a key that reaches a helper
+through a variable or another file's constant. Add the helper or the form
+to the check (`runner/internal/endpoints/keys.go`).
+The presentation code's keys, and those of api2's bus code
+(`MsgBuilder.scala`, `bus/`, `meeting/`), go to akka-apps over the bus,
+not in a response, and aren't scanned.
 
 **`held`** marks a row the suite doesn't cover in public for now. A held
 row has no `ref` or `note`, nor a param's `effect` or a key's `about`, and
@@ -1733,7 +1740,7 @@ path but isn't `"path"(controller: "name") {` (a `//` comment after it is
 fine), or a catch-all other than
 `/bigbluebutton/$controller/$action?/$id?(.${format})?`; in a docs table,
 an entry whose `name` isn't on a line of its own; a directory of code it
-scans for keys that isn't there, or holds no key.
+scans for keys that isn't there, or no key in any of them.
 
 **A new route, documented param or key** gets its row in its source's
 order: say what it does, and name the cases that check it, or give it an

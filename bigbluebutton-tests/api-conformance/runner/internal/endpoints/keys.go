@@ -1,6 +1,7 @@
 package endpoints
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -42,12 +43,14 @@ type KeySource struct {
 
 // KeyDirs are the directories, under the repository's root, whose code
 // writes the keys of bbb-web's responses: its controllers, and the API code
-// of bbb-common-web. The presentation code's keys go to the client over the
-// bus, not in a response, and aren't scanned.
+// of bbb-common-web. The presentation code's keys, and the rest of api2's
+// (MsgBuilder.scala, bus/, meeting/), go to akka-apps over the bus, not in
+// a response, and aren't scanned.
 var KeyDirs = []string{
 	"bigbluebutton-web/grails-app/controllers",
 	"bbb-common-web/src/main/java/org/bigbluebutton/api",
-	"bbb-common-web/src/main/scala/org/bigbluebutton/api2",
+	"bbb-common-web/src/main/scala/org/bigbluebutton/api2/domain",
+	"bbb-common-web/src/main/scala/org/bigbluebutton/api2/util",
 }
 
 // keyCalls are the response helpers that take a key, and which of their
@@ -55,30 +58,55 @@ var KeyDirs = []string{
 var keyCalls = map[string]int{
 	"invalid":                      0, // ApiController, RecordingController
 	"respondWithError":             0, // RecordingController
+	"respondWithJSONError":         0, // ApiController: (key, message, url)
 	"buildError":                   0, // ResponseBuilder
 	"buildEndRunning":              0,
+	"buildInsertDocumentResponse":  0, // (key, message, returncode)
 	"respondWithConference":        1, // (meeting, key, message)
 	"respondWithInsertDocument":    1, // (returncode, key, message)
+	"buildMeeting":                 1, // (meeting, key, message, returncode)
 	"buildGetMeetingsResponse":     1,
 	"buildGetSessionsResponse":     1,
 	"GetRecTextTracksResultFailed": 1, // (returncode, key, message)
 }
 
+// lit is a string literal with no escape or interpolation, in double or
+// single quotes (Groovy's plain strings): its text is the first of its two
+// groups that matched.
+const lit = `(?:"([^"\\$\n]*)"|'([^'\\$\n]*)')`
+
 var (
 	// An annotation's key = "k", and an assignment or a named argument
 	// msgKey = "k" or messageKey = "k".
-	keyAssign = regexp.MustCompile(`(?:[(,]\s*key|\bmsgKey|\bmessageKey)\s*=\s*"([^"\\$]*)"`)
+	keyAssign = regexp.MustCompile(`(?:[(,]\s*key|\bmsgKey|\bmessageKey)\s*=\s*` + lit)
+	// A JSON builder's messageKey "k", or messageKey("k").
+	keyBuilder = regexp.MustCompile(`\bmessageKey(?:[ \t]+|\s*\(\s*)` + lit)
 	// A constraint's default: String key() default "k".
-	keyDefault = regexp.MustCompile(`\bkey\(\)\s*default\s*"([^"\\$]*)"`)
+	keyDefault = regexp.MustCompile(`\bkey\(\)\s*default\s*` + lit)
 	// An entry of an errors list: errors.add(new String[] {"k", ...}).
-	keyList = regexp.MustCompile(`\.(?:add|addError)\(\s*new\s+String\s*\[\s*\]\s*\{\s*"([^"\\$]*)"`)
+	keyList = regexp.MustCompile(`\.(?:add|addError)\(\s*new\s+String\s*\[\s*\]\s*\{\s*` + lit)
 	// A response written inline: <messageKey>k</messageKey>.
 	keyXML = regexp.MustCompile(`<messageKey>([^<$]*)</messageKey>`)
-	// A constant a helper can be given: static final String NAME = "k".
-	keyConst = regexp.MustCompile(`\bstatic\s+final\s+String\s+([A-Z][A-Z0-9_]*)\s*=\s*"([^"\\$]*)"`)
-	keyCall  = regexp.MustCompile(`\b(` + strings.Join(sortedNames(keyCalls), "|") + `)\s*\(`)
-	keyLit   = regexp.MustCompile(`^"([^"\\$]*)"$`)
+	// A constant a helper can be given: static final String NAME = "k", in
+	// either order, String left out as Groovy allows.
+	keyConst = regexp.MustCompile(`\b(?:static\s+final|final\s+static)\s+(?:String\s+)?([A-Z][A-Z0-9_]*)\s*=\s*` + lit)
+	// A helper called with parentheses, or, at the start of a line, as a
+	// Groovy command without them: invalid "k", "m".
+	keyCall    = regexp.MustCompile(`\b(` + strings.Join(sortedNames(keyCalls), "|") + `)\s*\(`)
+	keyCommand = regexp.MustCompile(`(?m)^[ \t]*(` + strings.Join(sortedNames(keyCalls), "|") + `)[ \t]+["'\w]`)
+	keyLit     = regexp.MustCompile(`^` + lit + `$`)
 )
+
+// group is the text of the first of m's groups from the i-th on that
+// matched.
+func group(src string, m []int, i int) string {
+	for ; 2*i+1 < len(m); i++ {
+		if m[2*i] >= 0 {
+			return src[m[2*i]:m[2*i+1]]
+		}
+	}
+	return ""
+}
 
 func sortedNames(m map[string]int) []string {
 	var out []string
@@ -129,16 +157,21 @@ func ScanKeys(root string) ([]KeySource, error) {
 	return out, nil
 }
 
-// ScanKeySource finds the keys one file writes, in these forms:
+// ScanKeySource finds the keys one file writes, in these forms, each with
+// a literal in double or single quotes:
 //   - an annotation's key = "k", or msgKey = "k", messageKey = "k";
+//   - a JSON builder's messageKey "k";
 //   - a constraint's key() default "k";
 //   - an errors list's entry, .add(new String[] {"k", ...});
 //   - an inline <messageKey>k</messageKey>;
-//   - a response helper's key argument (keyCalls): a literal, or a
-//     static final String of the same file.
+//   - a response helper's key argument (keyCalls), called with
+//     parentheses or, at the start of a line, without: a literal, or a
+//     static final constant of the same file.
 //
-// A line that starts a comment (//, /*, *) is skipped.
+// Comments (//, /* */) are left out; a string that holds // or /* isn't a
+// comment.
 func ScanKeySource(name, src string) []KeySource {
+	src = stripComments(src)
 	starts := []int{0}
 	for i := 0; i < len(src); i++ {
 		if src[i] == '\n' {
@@ -146,49 +179,94 @@ func ScanKeySource(name, src string) []KeySource {
 		}
 	}
 	lineOf := func(pos int) int { return sort.Search(len(starts), func(i int) bool { return starts[i] > pos }) }
-	comment := func(line int) bool {
-		end := len(src)
-		if line < len(starts) {
-			end = starts[line]
-		}
-		t := strings.TrimSpace(src[starts[line-1]:end])
-		return strings.HasPrefix(t, "//") || strings.HasPrefix(t, "/*") || strings.HasPrefix(t, "*")
-	}
 	var out []KeySource
 	add := func(k string, pos int) {
-		if l := lineOf(pos); k != "" && !comment(l) {
-			out = append(out, KeySource{Key: k, File: name, Line: l})
+		if k != "" {
+			out = append(out, KeySource{Key: k, File: name, Line: lineOf(pos)})
 		}
 	}
-	for _, re := range []*regexp.Regexp{keyAssign, keyDefault, keyList, keyXML} {
+	for _, re := range []*regexp.Regexp{keyAssign, keyBuilder, keyDefault, keyList, keyXML} {
 		for _, m := range re.FindAllStringSubmatchIndex(src, -1) {
-			add(src[m[2]:m[3]], m[0])
+			add(group(src, m, 1), m[0])
 		}
 	}
 	consts := map[string]string{}
-	for _, m := range keyConst.FindAllStringSubmatch(src, -1) {
-		consts[m[1]] = m[2]
+	for _, m := range keyConst.FindAllStringSubmatchIndex(src, -1) {
+		consts[src[m[2]:m[3]]] = group(src, m, 2)
+	}
+	arg := func(args []string, i, pos int) {
+		if i >= len(args) {
+			return
+		}
+		if l := keyLit.FindStringSubmatchIndex(args[i]); l != nil {
+			add(group(args[i], l, 1), pos)
+		} else if v, ok := consts[args[i]]; ok {
+			add(v, pos)
+		}
 	}
 	for _, m := range keyCall.FindAllStringSubmatchIndex(src, -1) {
-		args := callArgs(src[m[1]:])
-		i := keyCalls[src[m[2]:m[3]]]
-		if i >= len(args) {
-			continue
-		}
-		if l := keyLit.FindStringSubmatch(args[i]); l != nil {
-			add(l[1], m[0])
-		} else if v, ok := consts[args[i]]; ok {
-			add(v, m[0])
-		}
+		arg(callArgs(src[m[1]:], false), keyCalls[src[m[2]:m[3]]], m[2])
+	}
+	for _, m := range keyCommand.FindAllStringSubmatchIndex(src, -1) {
+		arg(callArgs(src[m[3]:], true), keyCalls[src[m[2]:m[3]]], m[2])
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Line < out[j].Line })
 	return out
 }
 
-// callArgs splits the arguments of a call, src starting just after its
-// opening parenthesis, at the commas outside brackets and quotes. Each
+// stripComments blanks src's comments, // to the line's end and /* to */,
+// with spaces, keeping its newlines, so offsets and lines stay. Strings in
+// double, single or triple quotes are read past, so // or /* in one isn't
+// a comment; a string in one quote ends at its line's end at the latest.
+func stripComments(src string) string {
+	b := []byte(src)
+	blank := func(from, to int) {
+		for i := from; i < to; i++ {
+			if b[i] != '\n' && b[i] != '\r' {
+				b[i] = ' '
+			}
+		}
+	}
+	for i := 0; i < len(b); i++ {
+		switch c := b[i]; {
+		case c == '/' && i+1 < len(b) && b[i+1] == '/':
+			end := i
+			for end < len(b) && b[end] != '\n' {
+				end++
+			}
+			blank(i, end)
+			i = end
+		case c == '/' && i+1 < len(b) && b[i+1] == '*':
+			end := strings.Index(src[i+2:], "*/")
+			if end < 0 {
+				end = len(b)
+			} else {
+				end += i + 4
+			}
+			blank(i, end)
+			i = end - 1
+		case (c == '"' || c == '\'') && strings.HasPrefix(src[i:], strings.Repeat(string(c), 3)):
+			end := strings.Index(src[i+3:], strings.Repeat(string(c), 3))
+			if end < 0 {
+				return string(b)
+			}
+			i += end + 5
+		case c == '"' || c == '\'':
+			for i++; i < len(b) && b[i] != c && b[i] != '\n'; i++ {
+				if b[i] == '\\' {
+					i++
+				}
+			}
+		}
+	}
+	return string(b)
+}
+
+// callArgs splits the arguments of a call at the commas outside brackets
+// and quotes, src starting just after its opening parenthesis, or, for a
+// command (no parentheses), after its name, ending with its line. Each
 // argument is trimmed.
-func callArgs(src string) []string {
+func callArgs(src string, command bool) []string {
 	var out []string
 	depth, start := 0, 0
 	for i := 0; i < len(src); i++ {
@@ -206,12 +284,19 @@ func callArgs(src string) []string {
 				return append(out, strings.TrimSpace(src[start:i]))
 			}
 			depth--
+		case '\n':
+			if command && depth == 0 {
+				return append(out, strings.TrimSpace(src[start:i]))
+			}
 		case ',':
 			if depth == 0 {
 				out = append(out, strings.TrimSpace(src[start:i]))
 				start = i + 1
 			}
 		}
+	}
+	if command {
+		return append(out, strings.TrimSpace(src[start:]))
 	}
 	return out // the call doesn't end: what was read
 }
@@ -223,7 +308,9 @@ var recordedKey = regexp.MustCompile(`^(?:/response/messageKey|\$\.response\.mes
 // RecordedKeys reads each case's recording under dir, and returns the keys
 // its compared steps hold, by case ID: in a response, or in the errors of a
 // redirect's location. A case without a recording has none; a step
-// recorded as golden: document isn't compared, so its keys don't count.
+// recorded as golden: document isn't compared, so its keys don't count,
+// and neither do a stale recording's, which the case no longer compares
+// as it is (validate reports it).
 func RecordedKeys(dir string, cases []*spec.Case) (map[string][]string, error) {
 	out := map[string][]string{}
 	for _, c := range cases {
@@ -234,6 +321,9 @@ func RecordedKeys(dir string, cases []*spec.Case) (map[string][]string, error) {
 		if err != nil {
 			return nil, err
 		}
+		if golden.Stale(f, c) != "" {
+			continue
+		}
 		for _, s := range f.Sections {
 			if s.Document {
 				continue
@@ -243,10 +333,8 @@ func RecordedKeys(dir string, cases []*spec.Case) (map[string][]string, error) {
 					if k, err := strconv.Unquote(m[1]); err == nil && k != "" {
 						out[c.ID] = append(out[c.ID], k)
 					}
-				} else if strings.HasPrefix(l, "location ") {
-					for _, m := range redirectKey.FindAllStringSubmatch(l, -1) {
-						out[c.ID] = append(out[c.ID], m[1])
-					}
+				} else if loc, ok := strings.CutPrefix(l, "location "); ok {
+					out[c.ID] = append(out[c.ID], redirectErrorKeys(loc)...)
 				}
 			}
 		}
@@ -255,12 +343,42 @@ func RecordedKeys(dir string, cases []*spec.Case) (map[string][]string, error) {
 }
 
 // redirectKey is a key in the errors a join redirect carries, as a case
-// and a recording write it: "key":"k".
+// writes it: "key":"k".
 var redirectKey = regexp.MustCompile(`"key":"([^"]+)"`)
 
+// redirectErrors finds a recorded location's errors parameter, which a
+// join redirect writes as a JSON list.
+var redirectErrors = regexp.MustCompile(`[?&]errors=\[`)
+
+// redirectErrorKeys returns the keys in a recorded location's errors
+// parameter, [{"message":"m","key":"k"}, ...]; nothing when it has none, or
+// none that reads as such a list. The recording writes the query decoded,
+// so the list is read as JSON, which says where it ends, rather than up to
+// the next &.
+func redirectErrorKeys(loc string) []string {
+	m := redirectErrors.FindStringIndex(loc)
+	if m == nil {
+		return nil
+	}
+	var list []struct {
+		Key string `json:"key"`
+	}
+	if err := json.NewDecoder(strings.NewReader(loc[m[1]-1:])).Decode(&list); err != nil {
+		return nil
+	}
+	var out []string
+	for _, e := range list {
+		if e.Key != "" {
+			out = append(out, e.Key)
+		}
+	}
+	return out
+}
+
 // expectedKeys are the keys an expectation checks exactly: its messageKey,
-// its errors list's key (/response/errors/error/key), and the keys of a
-// redirect's errors, as the whole of an eq or a part of a contains.
+// as messageKey or as an xpath or jsonpath to it, its errors list's key
+// (/response/errors/error/key), and the keys of a redirect's errors, as
+// the whole of an eq or a part of a contains.
 func expectedKeys(e *spec.Expect) []string {
 	if e == nil {
 		return nil
@@ -270,7 +388,12 @@ func expectedKeys(e *spec.Expect) []string {
 		out = append(out, m.Arg)
 	}
 	for _, nm := range e.XPath {
-		if nm.Key == "/response/errors/error/key" && nm.M.Op == "eq" && nm.M.Arg != "" {
+		if (nm.Key == "/response/messageKey" || nm.Key == "/response/errors/error/key") && nm.M.Op == "eq" && nm.M.Arg != "" {
+			out = append(out, nm.M.Arg)
+		}
+	}
+	for _, nm := range e.JSONPath {
+		if nm.Key == "$.response.messageKey" && nm.M.Op == "eq" && nm.M.Arg != "" {
 			out = append(out, nm.M.Arg)
 		}
 	}

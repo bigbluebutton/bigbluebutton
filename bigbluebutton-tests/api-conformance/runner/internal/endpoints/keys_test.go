@@ -35,6 +35,46 @@ const controller = `class ApiController {
 }
 `
 
+// groovy writes keys the other ways Groovy allows, and has comments and
+// strings that look like them.
+const groovy = `class RecordingController {
+  private final static String ERROR_GONE = 'recordingGone'
+  static final ERROR_PLAIN = "plainConstant"
+  def a = {
+    invalid('singleQuoted', "m")
+    invalid "command", "m"
+    invalid ERROR_GONE, "m"
+      respondWithError 'indented', "m"
+    invalid(ERROR_PLAIN, "m")
+    invalid("live", "m") // invalid("trailingComment", "m")
+    /* invalid("blockComment", "m") */ invalid("afterBlock", "m")
+    /*
+    invalid("insideBlock", "m")
+     invalid("insideBlockIndented", "m") */
+    invalid("url", "see http://example.com/*not a comment*/") // invalid("x", "y")
+    log.info("// invalid(\"inString\", \"m\")")
+    log.info('it\'s invalid "notACommand", here')
+    respondWithJSONError("jsonError", "m", url)
+    render(text: responseBuilder.buildMeeting(meeting, "meetingKey", "m", RESP_CODE_SUCCESS))
+    render(text: responseBuilder.buildInsertDocumentResponse('insertKey', "m", RESP_CODE_FAILED))
+    response.status = 200
+    render(contentType: "application/json") {
+      response {
+        returncode RESP_CODE_FAILED
+        messageKey "builderKey"
+        messageKey('builderParens')
+        messageKey key
+        message msg
+      }
+    }
+    String s = """
+      /* not a comment
+    """
+    invalid("afterTriple", "m")
+  }
+}
+`
+
 // common writes keys the ways bbb-common-web does.
 const common = `@NotEmpty(key = "missingParamMeetingID", message = "You must provide a meeting ID")
 public @interface Size {
@@ -74,22 +114,63 @@ func TestScanKeySource(t *testing.T) {
 	if want := []string{"missingParamMeetingID", "sizeError", "MissingParam", "noRecordings", "noCaptionsFound", "upload_text_track_success"}; !reflect.DeepEqual(keys(got), want) {
 		t.Errorf("common: %v, want %v", keys(got), want)
 	}
+	got = ScanKeySource("RecordingController.groovy", groovy)
+	if want := []string{"singleQuoted", "command", "recordingGone", "indented", "plainConstant", "live", "afterBlock", "url",
+		"jsonError", "meetingKey", "insertKey", "builderKey", "builderParens", "afterTriple"}; !reflect.DeepEqual(keys(got), want) {
+		t.Errorf("groovy: %v, want %v", keys(got), want)
+	}
+	for _, s := range got {
+		if s.Key == "afterBlock" && s.Line != 11 || s.Key == "afterTriple" && s.Line != 34 {
+			t.Errorf("groovy: %+v on the wrong line", s)
+		}
+	}
 	if got := ScanKeySource("x", "invalid("); len(got) != 0 {
 		t.Errorf("a call that doesn't end: %v", got)
+	}
+	if got := ScanKeySource("x", `invalid "last", "m"`); !reflect.DeepEqual(keys(got), []string{"last"}) {
+		t.Errorf("a command on the last line: %v", got)
+	}
+	if got := ScanKeySource("x", `x /* invalid("unclosed", "m")`); len(got) != 0 {
+		t.Errorf("a comment that doesn't end: %v", got)
+	}
+	// A triple-quoted string that doesn't end: the rest is read as it is.
+	if got := ScanKeySource("x", "s = \"\"\" // x\ninvalid(\"unclosedTriple\", \"m\")"); !reflect.DeepEqual(keys(got), []string{"unclosedTriple"}) {
+		t.Errorf("a triple-quoted string that doesn't end: %v", got)
+	}
+}
+
+func TestStripComments(t *testing.T) {
+	for _, tt := range []struct{ src, want string }{
+		{"a // b\nc", "a     \nc"},
+		{"a /* b\nc */ d", "a     \n     d"},
+		{`"// x" // y`, `"// x"     `},
+		{`'/*' x /* y */`, `'/*' x        `},
+		{`"a\"//b" c`, `"a\"//b" c`},
+		{"\"open\n// x", "\"open\n    "},
+		{`""" // x """ // y`, `""" // x """     `},
+		{`''' /* x ''' /* y */`, `''' /* x '''        `},
+		{"a /* b", "a     "},
+	} {
+		if got := stripComments(tt.src); got != tt.want {
+			t.Errorf("stripComments(%q) = %q, want %q", tt.src, got, tt.want)
+		}
 	}
 }
 
 func TestCallArgs(t *testing.T) {
 	for _, tt := range []struct {
-		src  string
-		want []string
+		src     string
+		command bool
+		want    []string
 	}{
-		{`a, "b,c", f(x, y), 'd)', "e\"f", [1, 2]) rest`, []string{"a", `"b,c"`, "f(x, y)", "'d)'", `"e\"f"`, "[1, 2]"}},
-		{")", []string{""}},
-		{"a, b", []string{"a"}}, // no end: what was read
+		{`a, "b,c", f(x, y), 'd)', "e\"f", [1, 2]) rest`, false, []string{"a", `"b,c"`, "f(x, y)", "'d)'", `"e\"f"`, "[1, 2]"}},
+		{")", false, []string{""}},
+		{"a, b", false, []string{"a"}}, // no end: what was read
+		{" \"k\", f(x,\ny), \"m\"\nnext", true, []string{`"k"`, "f(x,\ny)", `"m"`}},
+		{` "k", "m"`, true, []string{`"k"`, `"m"`}},
 	} {
-		if got := callArgs(tt.src); !reflect.DeepEqual(got, tt.want) {
-			t.Errorf("callArgs(%q) = %q, want %q", tt.src, got, tt.want)
+		if got := callArgs(tt.src, tt.command); !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("callArgs(%q, %v) = %q, want %q", tt.src, tt.command, got, tt.want)
 		}
 	}
 }
@@ -116,8 +197,11 @@ func TestScanKeys(t *testing.T) {
 	}
 	write("bigbluebutton-web/grails-app/controllers/org/x/ApiController.groovy", controller)
 	write("bbb-common-web/src/main/java/org/bigbluebutton/api/ApiErrors.java", common)
-	write("bbb-common-web/src/main/scala/org/bigbluebutton/api2/Helper.scala", `GetRecTextTracksResultFailed(FAILED, "noCaptionsFound", "x")`)
+	write("bbb-common-web/src/main/scala/org/bigbluebutton/api2/util/Helper.scala", `GetRecTextTracksResultFailed(FAILED, "noCaptionsFound", "x")`)
 	write("bbb-common-web/src/main/java/org/bigbluebutton/api/notes.txt", `invalid("notCode", "x")`)
+	// api2's bus code builds akka-apps messages, not responses.
+	write("bbb-common-web/src/main/scala/org/bigbluebutton/api2/MsgBuilder.scala", `Body(podId = msg.podId, messageKey = "busKey")`)
+	write("bbb-common-web/src/main/scala/org/bigbluebutton/api2/bus/Sender.scala", `Body(messageKey = "busKey")`)
 	got, err := ScanKeys(root)
 	if err != nil {
 		t.Fatal(err)
@@ -126,8 +210,8 @@ func TestScanKeys(t *testing.T) {
 		t.Errorf("%d keys: %+v", len(got), got)
 	}
 	for _, s := range got {
-		if s.Key == "notCode" {
-			t.Errorf("a .txt file was scanned: %+v", s)
+		if s.Key == "notCode" || s.Key == "busKey" {
+			t.Errorf("scanned: %+v", s)
 		}
 	}
 	if err := os.RemoveAll(filepath.Join(root, "bbb-common-web")); err != nil {
@@ -151,7 +235,10 @@ target bbb-web
 /response/messageKey "checksumError"
 $.response.messageKey "noRecordings"
 /response/errors/error/key "nonUniqueVoiceBridge"
-location ${baseUrl}?errors=[{"message":"m","key":"missingParamFullName"},{"key":"fullNameTooLong"}]
+location ${baseUrl}?errors=[{"message":"m & n","key":"missingParamFullName"},{"key":"fullNameTooLong"}]&m=x
+location ${baseUrl}?note=[{"key":"notInErrors"}]&m=x
+location ${baseUrl}?xerrors=[{"key":"notErrorsEither"}]
+location ${baseUrl}?errors=notAList
 /response/messageKey ""
 /response/messageKey "a"b"
 /response/message "messageKey"
@@ -162,7 +249,20 @@ location ${baseUrl}?errors=[{"message":"m","key":"missingParamFullName"},{"key":
 	if err := os.WriteFile(filepath.Join(dir, "create", "create.keys.txt"), []byte(rec), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cases := []*spec.Case{{ID: "create.keys", Endpoint: "create"}, {ID: "create.none", Endpoint: "create"}}
+	stale := strings.ReplaceAll(strings.ReplaceAll(rec, "create.keys", "create.stale"), "call join (document)", "call end (document)")
+	if err := os.WriteFile(filepath.Join(dir, "create", "create.stale.txt"), []byte(stale), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	call := func(name, golden string) spec.Step {
+		return spec.Step{Kind: spec.KindCall, Golden: golden, Call: &spec.CallStep{Call: name, HasCall: true, Method: "GET"}}
+	}
+	steps := []spec.Step{call("create", ""), call("join", "document")}
+	cases := []*spec.Case{
+		{ID: "create.keys", Endpoint: "create", Steps: steps},
+		// Its recording was made before its second step became join.
+		{ID: "create.stale", Endpoint: "create", Steps: steps},
+		{ID: "create.none", Endpoint: "create", Steps: steps},
+	}
 	got, err := RecordedKeys(dir, cases)
 	if err != nil {
 		t.Fatal(err)
@@ -187,9 +287,16 @@ func TestExpectedKeys(t *testing.T) {
 	e := &spec.Expect{
 		MessageKey: &spec.Matcher{Op: "eq", Arg: ""},
 		XPath: []spec.NamedMatcher{
-			{Key: "/response/messageKey", M: spec.Matcher{Op: "eq", Arg: "notThisWay"}},
+			{Key: "/response/messageKey", M: spec.Matcher{Op: "eq", Arg: "byXPath"}},
+			{Key: "/response/messageKey", M: spec.Matcher{Op: "regex", Arg: "c|d"}},
+			{Key: "/response/message", M: spec.Matcher{Op: "eq", Arg: "notAKey"}},
 			{Key: "/response/errors/error/key", M: spec.Matcher{Op: "regex", Arg: "a|b"}},
 			{Key: "/response/errors/error/key", M: spec.Matcher{Op: "eq", Arg: "nonUniqueVoiceBridge"}},
+		},
+		JSONPath: []spec.NamedMatcher{
+			{Key: "$.response.messageKey", M: spec.Matcher{Op: "eq", Arg: "byJSONPath"}},
+			{Key: "$.response.messageKey", M: spec.Matcher{Op: "regex", Arg: "e|f"}},
+			{Key: "$.response.messageKey", M: spec.Matcher{Op: "eq", Arg: ""}},
 		},
 		Redirect: &spec.RedirectExpect{Query: []spec.NamedMatcher{
 			{Key: "other", M: spec.Matcher{Op: "eq", Arg: `"key":"no"`}},
@@ -197,7 +304,7 @@ func TestExpectedKeys(t *testing.T) {
 			{Key: "errors", M: spec.Matcher{Op: "eq", Arg: `[{"message":"m","key":"checksumError"}]`}},
 		}},
 	}
-	if got, want := expectedKeys(e), []string{"nonUniqueVoiceBridge", "checksumError"}; !reflect.DeepEqual(got, want) {
+	if got, want := expectedKeys(e), []string{"byXPath", "nonUniqueVoiceBridge", "byJSONPath", "checksumError"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }

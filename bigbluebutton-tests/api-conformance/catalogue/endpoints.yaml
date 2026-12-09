@@ -794,7 +794,7 @@ keys:
     note: "ApiErrors.invalidMeetingIdError writes it, and nothing calls that"
   - key: "invalidMeetingIdentifier"
     outcome: unreachable
-    note: "join's check that the meeting exists; when it fails, so does the check that the meeting hasn't ended, and join reports meetingForciblyEnded (join.validation.meeting-id records it)"
+    note: "join's check that the meeting exists; when it fails, so does the check that the meeting hasn't ended, and join reports meetingForciblyEnded (join.validation.meeting-id records it). Only a meeting created or removed between the two checks could leave this one failing alone, a moment no case can time"
   - key: "invalidPassword"
     about: "a password is too short or too long: create's attendeePW and moderatorPW, end's password, join's password"
     cases: [create.validation.password, end.validation.password-length, join.validation.password-length]
@@ -809,7 +809,7 @@ keys:
     cases: [join.max-participants.reached]
   - key: "meetingForciblyEnded"
     outcome: gap
-    about: "join's meeting was ended"
+    about: "join's meeting was ended, or join can't find it: an unknown, missing or empty meetingID gets it too"
     ref: "https://github.com/bigbluebutton/bigbluebutton/issues/27014"
     note: "join.validation.ended-meeting and join.validation.meeting-id record it, for an ended meeting and for an unknown one; which key each should get is still to be decided (triage)"
   - key: "meetingNotFound"
