@@ -91,7 +91,7 @@ const ChatMessageAttachments: React.FC<ChatMessageAttachmentsProps> = ({
             setTimeout(() => {
               viewerTrigger?.focus();
               onViewerOpenChange?.(false);
-            });
+            }, 100);
           }}
         />
       )}
