@@ -701,6 +701,7 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
               ref={textAreaRef}
               placeholder={intl.formatMessage(messages.inputPlaceholder, { chatName: title })}
               aria-label={intl.formatMessage(messages.inputLabel, { chatName: title })}
+              aria-describedby={repliedMessageId ? 'chat-reply-intention-desc' : undefined}
               aria-invalid={hasErrors ? 'true' : 'false'}
               autoCorrect="off"
               autoComplete="off"

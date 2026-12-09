@@ -7,6 +7,24 @@ import { openSettings } from '../options/util';
 import { MultiUsers } from '../user/multiusers';
 
 test.describe.parallel('Accessible routing', { tag: '@ci' }, () => {
+  test('exposes media sharing as a named dialog for presenters and viewers', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    const session = new MultiUsers(browser, context);
+    await session.initPages(page, testInfo);
+    const { modPage, userPage } = session;
+
+    await modPage.waitAndClick(e.mediaAreaButton);
+    await expect(modPage.page.getByRole('dialog', { name: 'Media Sharing' })).toBeVisible();
+    await modPage.waitAndClick(e.managePresentations);
+    await expect(modPage.page.getByRole('heading', { level: 3, name: 'Upload/Manage presentations' })).toBeVisible();
+
+    await userPage.waitAndClick(e.mediaAreaButton);
+    await expect(userPage.page.getByRole('dialog', { name: 'Media Sharing' })).toBeVisible();
+  });
+
   test('updates the document title for active client views', async ({ browser, context, page }, testInfo) => {
     const session = new MultiUsers(browser, context);
     await session.initModPage(page, { testInfo });
