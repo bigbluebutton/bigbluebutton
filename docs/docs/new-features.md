@@ -167,7 +167,7 @@ Recordings made with BigBlueButton 4.1 identify presentation pages by their page
 - `PresentationPagesInsertedEvent` (new): recorded when pages are inserted into a presentation; its `pageIds` element lists every page of the presentation after the insert, in page order.
 - `GotoSlideEvent`: the `id` element contains the page id; it was `<presentationName>/<pageNumber>`. The `slide` element is unchanged (0-based page number).
 - `ResizeAndMoveSlideEvent`: the `id` element contains the page id; it was `<presentationName>/<pageNumber>`.
-- `PublicChatEvent`: the new `attachments` element contains a JSON array of attachment metadata objects, each with `url`, `name`, `size` and `mime` fields.
+- `PublicChatEvent`: when the message has validated attachments, the new `attachments` element contains a JSON array of attachment metadata objects, each with `url` and `name` fields.
 - Whiteboard events (`module="WHITEBOARD"`, for example `AddTldrawShapeEvent`, `DeleteTldrawShapeEvent` and `WhiteboardCursorMoveEvent`): the `whiteboardId` element contains the page id; it was `<presentationName>/<pageNumber>`. The `pageNumber` element is unchanged (0-based page number).
 
 The presentation files of a recording are named by the page id instead of the 1-based page number:
