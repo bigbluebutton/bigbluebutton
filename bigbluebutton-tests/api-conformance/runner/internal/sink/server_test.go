@@ -200,9 +200,13 @@ func TestModifiers(t *testing.T) {
 		{"/k/a?_status=500&_after=0", 400, "", "", "bad _after"},
 		{"/k/a?_after=1", 400, "", "", "none is given"},
 		{"/k/a?_stauts=500", 400, "", "", "unknown modifier _stauts"},
-		{"/k/a?_size=10", 400, "", "", "_size is for generated files"},
-		{"/k/generated/a.txt?_size=10", 400, "", "", "_size is for generated files"},
-		{"/k/fixtures/plugins/manifest.json?_size=10", 400, "", "", "_size is for generated files"},
+		{"/k/a?_size=10", 400, "", "", "_size is for fixture files"},
+		{"/k/generated/a.txt?_size=10", 400, "", "", "_size is for fixture files"},
+		{"/k/fixtures/plugins/manifest.json?_size=10", 400, "", "", "the fixture is 12 bytes, more than _size"},
+		{"/k/fixtures/plugins/manifest.json?_size=x", 400, "", "", "bad _size"},
+		{"/k/fixtures/plugins/manifest.json?_size=", 400, "", "", "bad _size"},
+		{"/k/fixtures/plugins/manifest.json?_size=12", 200, "", "application/json", `{"name":"p"}`},
+		{"/k/fixtures/plugins/manifest.json?_size=20&_status=201", 201, "", "application/json", `{"name":"p"}        `},
 		{"/k/fixtures/plugins/list.json?_expand=1", 200, "", "application/json", `[{"url":"https://127.0.0.1:`},
 		{"/fixtures/plugins/list.json?_expand=1&_status=203", 203, "", "application/json", `/k/fixtures/plugins/manifest.json"}]`},
 		{"/k/fixtures/plugins/list.json", 200, "", "", `{{origin}}`},
@@ -329,7 +333,7 @@ func TestDelay(t *testing.T) {
 }
 
 // A fixture too large to expand is refused, and closed: each such request
-// would otherwise leave a file open.
+// would otherwise leave a file open, and so would padding one.
 func TestExpandTooLargeClosesFixture(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("counts open files in /proc/self/fd")
@@ -337,7 +341,7 @@ func TestExpandTooLargeClosesFixture(t *testing.T) {
 	// No collection: it would close the leaked files behind the test's back.
 	defer debug.SetGCPercent(debug.SetGCPercent(-1))
 	w := startWorld(t)
-	write(t, filepath.Join(w.dir, "big.json"), strings.Repeat("x", maxExpand+1))
+	write(t, filepath.Join(w.dir, "big.json"), strings.Repeat("x", maxRewrite+1))
 	openFiles := func() int {
 		entries, err := os.ReadDir("/proc/self/fd")
 		if err != nil {
@@ -347,14 +351,37 @@ func TestExpandTooLargeClosesFixture(t *testing.T) {
 	}
 	w.send(t, "GET", "/k/fixtures/plugins/manifest.json", "") // the connection, open from here on
 	before := openFiles()
-	for range 20 {
-		resp, body := w.send(t, "GET", "/k/fixtures/big.json?_expand=1", "")
-		if resp.StatusCode != http.StatusInternalServerError || !strings.Contains(body, "_expand reads fixtures of up to") {
+	for i := range 20 {
+		p, want := "/k/fixtures/big.json?_expand=1", "_expand reads fixtures of up to"
+		if i%2 == 1 {
+			p, want = "/k/fixtures/big.json?_size=2000000", "_size pads fixtures of up to"
+		}
+		resp, body := w.send(t, "GET", p, "")
+		if resp.StatusCode != http.StatusInternalServerError || !strings.Contains(body, want) {
 			t.Fatalf("%d %s", resp.StatusCode, body)
 		}
 	}
 	if after := openFiles(); after-before >= 10 {
-		t.Errorf("%d files open after 20 refused expansions, %d before", after, before)
+		t.Errorf("%d files open after 20 refused rewrites, %d before", after, before)
+	}
+}
+
+// TestPad pads a fixture to exactly _size bytes, after _expand: a list of
+// plugin manifests as long as a server's limit, or a byte longer.
+func TestPad(t *testing.T) {
+	w := startWorld(t)
+	for _, method := range []string{"GET", "HEAD"} {
+		resp, body := w.send(t, method, "/k/fixtures/plugins/list.json?_expand=1&_size=300", "")
+		if resp.StatusCode != 200 || resp.ContentLength != 300 {
+			t.Fatalf("%s: %d, %d bytes", method, resp.StatusCode, resp.ContentLength)
+		}
+		if method == "HEAD" {
+			continue
+		}
+		head, rest, _ := strings.Cut(body, `/k/fixtures/plugins/manifest.json"}]`)
+		if len(body) != 300 || !strings.HasPrefix(head, `[{"url":"https://127.0.0.1:`) || strings.Trim(rest, " ") != "" {
+			t.Errorf("%d bytes: %q", len(body), body)
+		}
 	}
 }
 

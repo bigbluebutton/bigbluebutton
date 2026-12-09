@@ -19,8 +19,9 @@ runner/                  the bbb-conform Go module
   schema/case.schema.json  the case format, as JSON Schema
   testdata/cases/          worked examples of every feature
   testdata/smoke/          a quick check of a live server
-cases/<area>/<group>/    the suite's cases, e.g. cases/common/checksum/, cases/join/guest/ or
-                           cases/connection/authz/ (the nginx auth hooks)
+cases/<area>/<group>/    the suite's cases, e.g. cases/common/checksum/, cases/join/guest/,
+                           cases/connection/authz/ (the nginx auth hooks) or
+                           cases/system/keepalive/ (what bbb-web does unasked)
 fixtures/                files cases refer to or the sink serves (bodies, presentations, plugins)
 golden/<target>/         reviewed recordings of what a server answered
 catalogue/               the table of bbb-web's settings (settings.yaml)
@@ -514,7 +515,7 @@ to an end callback.
 | `_first=N` | The params above apply to the first N requests to the path that it still holds; later ones get a plain answer. `_status=500&_first=1` fails once, then succeeds. Only under a key. |
 | `_after=N` | The params above apply only after the first N requests to the path that it still holds, which get a plain answer; with `_first=M`, to the M requests after those. `_status=500&_after=1` succeeds once, then fails: a fetch whose URL is checked with one request and downloaded with another fails the download only. bbb-web fetches that way, so a case that relies on it is `compat` (`create.fetch.two-requests`); other cases allow one request or two for each URL. Only under a key. |
 | `_expand=1` | A fixture file with each `{{origin}}` replaced by the scheme and host the request reached the sink at, such as `https://sink.test:8444`: a fixture that lists other fixtures' URLs, such as a plugin manifest list, then names the sink the way the server reaches it. Not for generated files. |
-| `_size=N` | A generated file's length; only for `fixtures/generated/`. |
+| `_size=N` | A generated file's length. On another fixture, the length it is padded to with spaces at its end, after `_expand`: a JSON or XML fixture exactly as long as a server's limit, or a byte longer; a fixture already longer than N is a 400. Only for `fixtures/`. |
 
 `_expand` and `_redirect=self` build URLs from the scheme, host and path the
 sink itself sees, so the server must reach the sink directly, not through a

@@ -81,4 +81,9 @@ profiles:
   leftover-page-token-keys: {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" leftover-page-token-keys'}
   clamav-scan-unreachable: {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" clamav-scan-unreachable'}
   pod-limit:             {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" pod-limit'}
+  short-rate-windows:    {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" short-rate-windows'}
+  short-keepalive:       {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" short-keepalive'}
+  short-sessions-cleanup: {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" short-sessions-cleanup'}
+  plugin-manifest-refresh: {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" plugin-manifest-refresh'}
+  server-documents:      {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" server-documents'}
   default:               {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" default'}

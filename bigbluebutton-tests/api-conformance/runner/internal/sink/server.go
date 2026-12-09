@@ -7,7 +7,7 @@
 // The first segment of a path is its key:
 //
 //	/<key>[/...]                      recorded; 200 with no body
-//	/<key>/fixtures/<path>            recorded; a file from the fixtures directory
+//	/<key>/fixtures/<path>            recorded; a file from the fixtures directory, padded with spaces to _size bytes if given
 //	/<key>/fixtures/generated/<name>  recorded; a generated file of _size bytes
 //	/<key>/conversion/<id>            recorded; a presentation conversion suite fixture
 //	/fixtures/<path>                  the same files, not recorded
@@ -208,7 +208,8 @@ type modifiers struct {
 	first    int           // _first: how many requests to the path the others apply to
 	after    int           // _after: how many requests to the path come before those they apply to
 	expand   bool          // _expand: a fixture's {{origin}} becomes the sink's address as requested
-	// _size, a generated file's length, is read where the file is made.
+	// _size, a generated file's length or the length a fixture is padded
+	// to, is read where the file is opened.
 }
 
 // changesAnswer says whether m asks for anything but a plain answer.
@@ -292,8 +293,8 @@ func (s *Server) prepare(r *http.Request, rest string, recorded bool) (answering
 	id, isConversion := strings.CutPrefix(rest, conversionDir+"/")
 	switch {
 	case err != nil:
-	case r.URL.Query().Has("_size") && !(isFixture && strings.HasPrefix(name, generatedDir+"/")):
-		err = errors.New("_size is for generated files: fixtures/generated/<name>")
+	case r.URL.Query().Has("_size") && !isFixture:
+		err = errors.New("_size is for fixture files: fixtures/<path>")
 	case m.expand && (!isFixture || strings.HasPrefix(name, generatedDir+"/")):
 		err = errors.New("_expand is for fixture files: fixtures/<path>")
 	case (m.first > 0 || m.after > 0) && !recorded:
@@ -320,6 +321,12 @@ func (s *Server) prepare(r *http.Request, rest string, recorded bool) (answering
 				// answer closes the files it sends; this one goes no further.
 				f.close()
 				return answering{}, http.StatusInternalServerError, err
+			}
+		}
+		if r.URL.Query().Has("_size") && !strings.HasPrefix(name, generatedDir+"/") {
+			if status, err := f.pad(r.URL.Query().Get("_size")); err != nil {
+				f.close()
+				return answering{}, status, err
 			}
 		}
 		a.f = f
@@ -402,22 +409,46 @@ func origin(r *http.Request) string {
 	return scheme + "://" + r.Host
 }
 
-// maxExpand is the largest fixture _expand reads into memory.
-const maxExpand = 1 << 20
+// maxRewrite is the largest fixture _expand or _size reads into memory.
+const maxRewrite = 1 << 20
 
 // expand replaces {{origin}} in the file with o: a fixture that lists URLs
 // of other fixtures, such as a plugin manifest list, names the sink the
 // way the server reached it.
 func (f *file) expand(o string) error {
-	b, err := io.ReadAll(io.LimitReader(f.content, maxExpand+1))
+	b, err := io.ReadAll(io.LimitReader(f.content, maxRewrite+1))
 	if err != nil {
 		return err
 	}
-	if len(b) > maxExpand {
-		return fmt.Errorf("_expand reads fixtures of up to %d bytes", maxExpand)
+	if len(b) > maxRewrite {
+		return fmt.Errorf("_expand reads fixtures of up to %d bytes", maxRewrite)
 	}
 	f.content = bytes.NewReader(bytes.ReplaceAll(b, []byte("{{origin}}"), []byte(o)))
 	return nil
+}
+
+// pad adds spaces at the end of the file until it is size bytes long, so
+// that a JSON or XML fixture, which trailing spaces don't change, can be
+// made exactly as long as a server's limit, or one byte longer. It
+// returns the status to answer when it can't.
+func (f *file) pad(size string) (int, error) {
+	n, err := strconv.Atoi(size)
+	if err != nil || n < 0 || n > MaxGenerated {
+		return http.StatusBadRequest, fmt.Errorf("bad _size %q: a number of bytes up to %d", size, MaxGenerated)
+	}
+	b, err := io.ReadAll(io.LimitReader(f.content, maxRewrite+1))
+	if err != nil {
+		return http.StatusInternalServerError, err
+	}
+	switch {
+	case len(b) > maxRewrite:
+		return http.StatusInternalServerError, fmt.Errorf("_size pads fixtures of up to %d bytes", maxRewrite)
+	case len(b) > n:
+		return http.StatusBadRequest, fmt.Errorf("the fixture is %d bytes, more than _size", len(b))
+	}
+	ps := parts{literal(b), repeat(' ', n-len(b))}
+	f.content = io.NewSectionReader(ps, 0, ps.size())
+	return 0, nil
 }
 
 // open finds the fixture at p, or generates it, with the status to answer
