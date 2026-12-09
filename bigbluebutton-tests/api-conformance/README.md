@@ -24,7 +24,8 @@ cases/<area>/<group>/    the suite's cases, e.g. cases/common/checksum/, cases/j
                            cases/system/keepalive/ (what bbb-web does unasked)
 fixtures/                files cases refer to or the sink serves (bodies, presentations, plugins)
 golden/<target>/         reviewed recordings of what a server answered
-catalogue/               the table of bbb-web's settings (settings.yaml)
+catalogue/               the tables of bbb-web's settings (settings.yaml) and of its routes and
+                           documented params (endpoints.yaml)
 masks.yaml               extra normalization rules for diff and recordings
 masks.d/                 more of them, for a server that answers more than the suite records
 env/                     the Tier 1 stack (make -C env up) and config profiles
@@ -1383,8 +1384,9 @@ How much of bbb-web's code the suite reaches, measured while the suite runs
 unchanged: bbb-web runs with [JaCoCo](https://www.jacoco.org/)'s agent, and
 the report is built from the class files of the build that ran. The suite
 adds no unit tests for this; it is the coverage of these black-box cases.
-Which settings the cases check is in [Settings](#settings-settings):
-coverage can't show it.
+Which settings the cases check is in [Settings](#settings-settings), and
+which routes and params in [Endpoints](#endpoints-endpoints): coverage
+can't show either.
 
 ```sh
 make -C env up COVERAGE=1     # bbb-web with the agent
@@ -1595,6 +1597,105 @@ must fit. The check fails on:
 reads it, what a client would see change, and the cases that check that;
 or give it an outcome. Like everything public here, a row describes
 behaviour, never a weakness (see [Public-repo rule](#public-repo-rule)).
+
+## Endpoints: `endpoints`
+
+`catalogue/endpoints.yaml` lists what a client can ask bbb-web for: a row
+for each route of
+`bigbluebutton-web/grails-app/controllers/org/bigbluebutton/web/UrlMappings.groovy`,
+and a row for each param the API docs' tables list
+(`docs/docs/data/<call>.tsx`), with the cases that check what it does.
+`bbb-conform endpoints` checks the table against both and the suite:
+
+```sh
+cd runner
+go run ./cmd/bbb-conform endpoints --md ../out/endpoints.md
+```
+
+It prints the rows counted by kind, and `--md` writes them, the problems and
+the gap rows as Markdown. It exits 1 when the table doesn't fit
+UrlMappings.groovy, the docs or the suite. The runner's CI runs it
+(`TestSuiteEndpoints`), also for a PR that only changes UrlMappings.groovy
+or the docs' tables: a PR that adds a route or a documented param updates
+the table too.
+
+A route row:
+
+```yaml
+- path: "/bigbluebutton/api/getMeetingInfo"
+  controller: api
+  methods: {GET: getMeetingInfo, POST: getMeetingInfo}
+  about: "the getMeetingInfo call"
+```
+
+| Field | Meaning |
+|---|---|
+| `path` | The mapping's path, as UrlMappings.groovy writes it. The rows follow its order; after them come the paths that only its catch-all mapping (`/bigbluebutton/$controller/$action?/$id?`) reaches and that the suite relies on, such as the API prefix itself. |
+| `via` | Only on those: `catch-all`. |
+| `controller` | The controller the mapping names, or, for a `via` row, the one the path names. |
+| `methods` | Each method the mapping takes, and the action it goes to; for a `via` row, the methods the suite relies on, each to the action the path names (`index` when it names none). |
+| `about` | What the route is for. |
+| `cases` | Only for a method no case sends to the path: cases that send it to a URL they capture, such as a slide's address from a conversion event, which the check can't follow. |
+| `outcome` | Instead of cases, for a method no case sends: `gap` (give the issue for its cases as `ref`) or `held` (see below). |
+
+The check finds the cases that reach a route by itself: a call step names
+an API path, a `route:` step a path of `targets/bbb-web.yaml`, and a `url:`
+step that starts with `${baseUrl}` its own path. A route row doesn't list
+them.
+
+A param row:
+
+```yaml
+- call: getRecordings
+  name: "state"
+  effect: "lists the recordings in these states; published and unpublished without it"
+  cases: [getRecordings.filters.state]
+```
+
+| Field | Meaning |
+|---|---|
+| `call`, `name` | The docs' table (its file name) and the param's name there. The rows follow the tables, a table at a time, in file name order, and each param in its table's order. |
+| `pattern` | What the cases send for it, when that isn't its name: `meta_*` for `meta`, which stands for the `meta_<name>` params. A name with a `*`, such as `userdata-*`, is its own pattern. |
+| `effect` | What it changes that a client can see. |
+| `cases` | Cases that check that, each of which sends the param (its pattern) to the call: in the query, the raw query, a form or multipart body, an inline XML body's `<module name=...>`, or, for `join`, a presence step's join params. |
+| `outcome` | Instead of cases: `gap` (an effect no case checks yet: give `effect`, and the issue for its cases as `ref`), `no-effect` (it changes nothing: give `ref`) or `held` (see below). |
+| `ref`, `note` | As above. They fit any row but a held one. |
+
+**`held`** marks a row the suite doesn't cover in public for now. A held
+row has no `effect`, `ref` or `note`, and the summary doesn't list it: the
+table says no more about it.
+
+A case is named by its ID and variant, as `getRecordings.filters.state-any`,
+or by its ID alone, which names its variants: then at least one of them
+must send the param. The check fails on:
+- a route or documented param with no row, a row for a path UrlMappings.groovy
+  doesn't map (without `via`) or a param the docs don't list, two rows for
+  one, or a row out of its source's order;
+- a route row whose `controller` or `methods` aren't the mapping's; a `via`
+  row for a path the file maps, or one the catch-all can't reach, or whose
+  `controller` or actions aren't the path's;
+- a route row without `about`; a method that no case sends, without `cases`
+  or an outcome; `cases` or an outcome where the check finds cases for every
+  method; a `cases` entry without a `url:` step of that method to a URL
+  the case captured (one that doesn't start with `${baseUrl}`, `${sinkUrl}`
+  or another URL the target gives);
+- a param row whose call has no route row; a row with both cases and an
+  outcome, or with neither (the problem lists cases that send the param);
+  cases without `effect`; a case the suite doesn't have, or one that doesn't
+  send the param to the call; an outcome without what it needs (above);
+- a `ref` with a slash that names a file the suite doesn't have, or a
+  heading the file doesn't have, as for the settings table.
+
+It stops, exiting 2, at what it can't read rather than miss a route or a
+param: in UrlMappings.groovy, a line that starts with a quoted path but
+isn't `"path"(controller: "name") {` (a `//` comment after it is fine), or
+a catch-all other than `/bigbluebutton/$controller/$action?/$id?(.${format})?`;
+in a docs table, an entry whose `name` isn't on a line of its own.
+
+**A new route or documented param** gets its row in its source's order:
+say what it does, and name the cases that check it, or give it an outcome.
+A row describes behaviour, never a weakness (see
+[Public-repo rule](#public-repo-rule)).
 
 ## Public-repo rule
 

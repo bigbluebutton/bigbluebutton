@@ -43,6 +43,8 @@ routes:
   # Like the routes below, it assumes bbb-web under /bigbluebutton/, so it
   # matches the API prefix BBB_URL gives only when BBB_URL ends there.
   api-root:                  {path: "/bigbluebutton/api/"}
+  # bbb-web's root, which UrlMappings.groovy maps to the version response.
+  root:                      {path: "/bigbluebutton/"}
   presentation-upload:       {path: "/bigbluebutton/presentation/{authzToken}/upload"}
   presentation-test-convert: {path: "/bigbluebutton/presentation/test-convert"}
   presentation-slides:       {path: "/bigbluebutton/presentation/{conference}/{room}/{presentationName}/slides"}
