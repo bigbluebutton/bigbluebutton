@@ -1314,16 +1314,26 @@ export class WhiteboardImagePaste extends MultiUsers {
 
     await this.modPage.page.keyboard.press('ControlOrMeta+c');
     await this.modPage.page.evaluate(() => {
+      let deniedClipboardReadCount = 0;
       Object.defineProperty(navigator.clipboard, 'read', {
         configurable: true,
         value: async () => {
+          deniedClipboardReadCount += 1;
           throw new Error('clipboard denied');
         },
       });
+      (window as unknown as { deniedClipboardReadCount?: () => number }).deniedClipboardReadCount = () =>
+        deniedClipboardReadCount;
     });
     await this.modPage.page.keyboard.press('ControlOrMeta+v');
     await expectLoadedImages(this.modPage, 3);
     await expectLoadedImages(this.userPage, 3);
+    expect(
+      await this.modPage.page.evaluate(
+        () => (window as unknown as { deniedClipboardReadCount?: () => number }).deniedClipboardReadCount?.() ?? -1,
+      ),
+      'local whiteboard content must be pasted before reading the browser clipboard',
+    ).toBe(0);
 
     await restoreClipboardRead(this.modPage);
     await this.modPage.closeAllToastNotifications();
