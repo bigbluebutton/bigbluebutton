@@ -62,7 +62,7 @@ const typeName = (value) => {
 const warnedSettings = new Set();
 
 // once per parameter, and without the value: it is sent by the integration
-const warnIgnored = (setting, value, expectedType) => {
+export const warnIgnored = (setting, value, expectedType) => {
   if (warnedSettings.has(setting)) return;
   warnedSettings.add(setting);
   logger.warn({
