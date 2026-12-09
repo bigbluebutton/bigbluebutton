@@ -274,7 +274,7 @@ class WhiteboardModelSpec extends AnyFlatSpec {
 
   private val meetingId = "meeting-abc"
   private val validImageFileId = "0f8fad5b-d9cb-469f-a165-70867728950e"
-  private val validImageAssetId = s"asset:$validImageFileId"
+  private val validImageAssetId = s"asset:upload-$validImageFileId"
   private val validImageUrl =
     s"/bigbluebutton/fileUpload/$meetingId/$validImageFileId.png"
 
@@ -348,10 +348,12 @@ class WhiteboardModelSpec extends AnyFlatSpec {
 
   it should "bind the asset id to the uploaded file id" in {
     val validProps = imageShape()("props").asInstanceOf[Map[String, Any]]
+    val unprefixedValidAsset = s"asset:$validImageFileId"
     val pageIdAsset = "asset:1f8fad5b-d9cb-469f-a165-70867728950e"
-    val anotherFileAsset = "asset:2f8fad5b-d9cb-469f-a165-70867728950e"
+    val anotherFileAsset = "asset:upload-2f8fad5b-d9cb-469f-a165-70867728950e"
 
     assert(imageAllowed(imageShape(props = validProps.updated("assetId", validImageAssetId))))
+    assert(!imageAllowed(imageShape(props = validProps.updated("assetId", unprefixedValidAsset))))
     assert(!imageAllowed(imageShape(props = validProps.updated("assetId", pageIdAsset))))
     assert(!imageAllowed(imageShape(props = validProps.updated("assetId", anotherFileAsset))))
   }
@@ -371,15 +373,21 @@ class WhiteboardModelSpec extends AnyFlatSpec {
       "meta",
       stored("meta").asInstanceOf[Map[String, Any]].updated("bbbImageSrc", "data:image/png;base64,AAAA")
     )
+    val unprefixedAsset = stored.updated(
+      "props",
+      stored("props").asInstanceOf[Map[String, Any]]
+        .updated("assetId", s"asset:$validImageFileId")
+    )
     val swappedAsset = stored.updated(
       "props",
       stored("props").asInstanceOf[Map[String, Any]]
-        .updated("assetId", "asset:2f8fad5b-d9cb-469f-a165-70867728950e")
+        .updated("assetId", "asset:upload-2f8fad5b-d9cb-469f-a165-70867728950e")
     )
 
     assert(imageAllowed(moved))
     assert(imageAllowed(resized))
     assert(!imageAllowed(swappedSource))
+    assert(!imageAllowed(unprefixedAsset))
     assert(!imageAllowed(swappedAsset))
   }
 }

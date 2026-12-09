@@ -138,7 +138,7 @@ object WhiteboardModel {
     } else if (!props.exists(_.get("assetId").exists {
       case value: String =>
         ImageAssetId.pattern.matcher(value).matches() &&
-          source.flatMap(FileUploadUrl.fileId).exists(id => value == s"asset:$id")
+          source.flatMap(FileUploadUrl.fileId).exists(id => value == s"asset:upload-$id")
       case _             => false
     })) {
       Some("invalid asset id")

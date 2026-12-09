@@ -18,7 +18,7 @@ const isImageFile = (file) => IMAGE_MIME_TYPES.has(file?.type);
 const imageAssetId = (source) => {
   if (!isFileUploadUrl(source, IMAGE_EXTENSIONS)) return null;
   const filename = source.slice(source.lastIndexOf('/') + 1);
-  return AssetRecordType.createId(filename.slice(0, filename.lastIndexOf('.')));
+  return AssetRecordType.createId(`upload-${filename.slice(0, filename.lastIndexOf('.'))}`);
 };
 
 const getImageDimensions = (file) => new Promise((resolve, reject) => {
