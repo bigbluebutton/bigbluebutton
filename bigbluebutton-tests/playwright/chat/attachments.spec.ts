@@ -588,9 +588,10 @@ test.describe('Chat image attachments @ci', () => {
     await expect(seedImage).toHaveAttribute('src', /fileUpload/);
     const rows = await readRows<{
       message: string;
-      metadata: { attachments: { url: string; name: string; size: number; mime: string }[] };
-    }>(moderator, 'subscription { chat_message_public { message metadata } }', 'chat_message_public');
-    const valid = rows.find(({ message }) => message === 'valid seed')!.metadata.attachments[0];
+      messageMetadata: string;
+    }>(moderator, 'subscription { chat_message_public { message messageMetadata } }', 'chat_message_public');
+    const metadata = JSON.parse(rows.find(({ message }) => message === 'valid seed')!.messageMetadata);
+    const valid = metadata.attachments[0];
     await sendMutation(moderator, CHAT_SEND, 'chatSendMessage', {
       chatId: 'MAIN-PUBLIC-GROUP-CHAT',
       chatMessageInMarkdownFormat: 'valid control',
