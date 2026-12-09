@@ -26,6 +26,13 @@ func TestNotInMeetingAllowlistHasRoomModeGuestPolicy(t *testing.T) {
 	}
 }
 
+// The pre-flight camera setup starts getPreFlightRoomConfig before the join.
+func TestNotInMeetingAllowlistHasPreFlightRoomConfig(t *testing.T) {
+	if !slices.Contains(AllowedSubscriptionsForNotInMeetingUsers, "getPreFlightRoomConfig") {
+		t.Fatal("getPreFlightRoomConfig is not in the not-in-meeting allowlist")
+	}
+}
+
 func TestValidateSubscriptionListsRejectsOverlap(t *testing.T) {
 	// Restored rather than shadowed: the check reads the package-level lists, which is the point of
 	// it, so the overlap has to be introduced there.
