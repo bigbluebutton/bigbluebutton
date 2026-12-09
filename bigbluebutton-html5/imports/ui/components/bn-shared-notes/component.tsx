@@ -4,12 +4,10 @@ import { createPortal } from 'react-dom';
 import { BlockNoteView } from '@blocknote/mantine';
 import * as BlockNoteLocales from '@blocknote/core/locales';
 import {
-  blockEdgeSelection,
   BlockNoteSchema,
   combineByGroup,
   defaultBlockSpecs,
   defaultInlineContentSpecs,
-  getBlockInfoAt,
   getBlockInfoFromSelection,
 } from '@blocknote/core';
 import { FilePanelExtension, filterSuggestionItems } from '@blocknote/core/extensions';
@@ -714,88 +712,6 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
     [floatingUiElement],
   );
 
-  // Keep the editor's focus/selection when tapping a toolbar button by
-  // cancelling the default focus move on mousedown. The toolbar mounts with
-  // BlockNoteView, so the effect re-runs once floatingUiElement exists.
-  const toolbarRef = React.useRef<HTMLDivElement>(null);
-  React.useEffect(() => {
-    const el = toolbarRef.current;
-    if (!el) return undefined;
-    const handler = (e: MouseEvent) => e.preventDefault();
-    el.addEventListener('mousedown', handler);
-    return () => el.removeEventListener('mousedown', handler);
-  }, [editable, floatingUiElement]);
-
-  // A repeated native click on an already selected image can collapse its
-  // node selection. Preserve that live selection during pointer-down, then
-  // select the image identified by the click after BlockNote has handled it.
-  // BlockNote portals the editor outside this React tree and can replace its
-  // DOM after collaboration sync, so listen on the stable document and filter
-  // against the current editor DOM. The target still comes from each native
-  // event instead of retained component state.
-  React.useEffect(() => {
-    if (!floatingUiElement) return undefined;
-    const imageBlockIdFromEvent = (event: Event) => {
-      const target = event.target as HTMLElement | null;
-      if (!target || !editor.prosemirrorView.dom.contains(target)) return undefined;
-      return target
-        .closest('img')
-        ?.closest<HTMLElement>('[data-node-type="blockContainer"][data-id]')
-        ?.dataset.id;
-    };
-    const keepSelectedImage = (event: Event) => {
-      const blockId = imageBlockIdFromEvent(event);
-      if (!blockId) return;
-      const selectedImage = getSelectedImageBlock(editor);
-      if (selectedImage?.id === blockId) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
-    };
-    const selectClickedImage = (event: Event) => {
-      const blockId = imageBlockIdFromEvent(event);
-      if (!blockId) return;
-
-      const applySelection = () => {
-        const clickedBlock = editor.getBlock(blockId);
-        if (clickedBlock?.type !== 'image' || !clickedBlock.props.url) return;
-        const { state } = editor.prosemirrorView;
-        let blockPosition: number | undefined;
-        state.doc.descendants((node, position) => {
-          if (blockPosition !== undefined) return false;
-          if (node.attrs.id === blockId) {
-            blockPosition = position;
-            return false;
-          }
-          return true;
-        });
-        if (blockPosition !== undefined) {
-          editor.prosemirrorView.dispatch(
-            state.tr.setSelection(
-              blockEdgeSelection(state.doc, getBlockInfoAt(state.doc, blockPosition), 'start'),
-            ),
-          );
-        }
-      };
-      applySelection();
-      requestAnimationFrame(applySelection);
-    };
-    document.addEventListener('pointerdown', keepSelectedImage, true);
-    document.addEventListener('mousedown', keepSelectedImage, true);
-    document.addEventListener('click', keepSelectedImage, true);
-    document.addEventListener('dblclick', keepSelectedImage, true);
-    document.addEventListener('click', selectClickedImage);
-    document.addEventListener('dblclick', selectClickedImage);
-    return () => {
-      document.removeEventListener('pointerdown', keepSelectedImage, true);
-      document.removeEventListener('mousedown', keepSelectedImage, true);
-      document.removeEventListener('click', keepSelectedImage, true);
-      document.removeEventListener('dblclick', keepSelectedImage, true);
-      document.removeEventListener('click', selectClickedImage);
-      document.removeEventListener('dblclick', selectClickedImage);
-    };
-  }, [editor, floatingUiElement]);
-
   // Keep editor focus when clicking SideMenu/DragHandleMenu items.
   // Skip native editable controls and BlockNote form popovers so their focus is preserved.
   // Also skip draggable="true" elements — preventDefault on mousedown prevents drag.
@@ -1026,10 +942,11 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
           {STATIC_FORMATTING_TOOLBAR_ENABLED && editable && staticToolbarElement && createPortal(
             <ToolbarWithAccessibleMenus>
               <div
-                ref={toolbarRef}
                 role="toolbar"
                 className="bn-toolbar-row"
                 data-test="blockNoteToolbar"
+                onPointerDownCapture={(e) => e.preventDefault()}
+                onMouseDownCapture={(e) => e.preventDefault()}
                 onKeyDown={(e) => { if (e.key === 'Escape') editor.focus(); }}
               >
                 <FormattingToolbar>
