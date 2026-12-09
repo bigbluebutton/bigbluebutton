@@ -893,6 +893,19 @@ With the room mode panel on, as in "Room mode panel for moderators":
 
     - The create should fail with `validationError`
 
+### Pre-flight and room modes turned off at create [(Automated)](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/bigbluebutton-tests/playwright/pre-flight/roomModePanel.spec.ts)
+
+1. Create a new session with `disabledFeatures=roomModes` and join it as a moderator with `userdata-bbb_pre_flight=true&userdata-bbb_pre_flight_room_modes=true`
+
+    - The pre-flight screen should come up with no room mode panel
+    - Click "Join session" and open the settings: there should be no "Room modes" tab
+
+2. Create a new session with `disabledFeatures=preFlight` and join it with `userdata-bbb_pre_flight=true`
+
+    - You should join straight into the meeting, with the audio modal, as when the pre-flight is off
+
+The server refusing a room mode in a room created with `disabledFeatures=roomModes` has no step here, since no screen asks for one: `roomModeReport.spec.ts` checks it.
+
 ### Room mode settings summary [(Automated)](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/bigbluebutton-tests/playwright/pre-flight/roomModeSummary.spec.ts)
 
 Same settings as the room mode panel. Nothing here reaches the room before "Start room" is clicked: what is applied after the join is in "Room mode applied after the join" below.

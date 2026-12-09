@@ -646,6 +646,12 @@ const createEndpointTableData = [
             <li>
               <code className="language-plaintext highlighter-rouge">lockSettings</code> - <b>Lock settings (added in BigBlueButton 4.0.5)</b> - no viewer restriction applies in the meeting or in its breakout rooms. The <code className="language-plaintext highlighter-rouge">lockSettings*</code> create parameters, <code className="language-plaintext highlighter-rouge">webcamsOnlyForModerator</code> and their server defaults are ignored (<code className="language-plaintext highlighter-rouge">lockSettingsPresenterPolicy</code> stays at <code className="language-plaintext highlighter-rouge">requireApproval</code>), and moderators cannot lock viewers during the meeting: the "Permissions and Policies" dialog keeps only its "Guest Policy" tab. Locking the public chat for a single user from the user list is still possible
             </li>
+            <li>
+              <code className="language-plaintext highlighter-rouge">preFlight</code> - <b>Pre-flight screen (added in BigBlueButton 4.1)</b> - nobody gets the screen to set up devices before joining, whatever <code className="language-plaintext highlighter-rouge">userdata-bbb_pre_flight</code> or <code className="language-plaintext highlighter-rouge">public.app.preFlight.enabled</code> say
+            </li>
+            <li>
+              <code className="language-plaintext highlighter-rouge">roomModes</code> - <b>Room modes (added in BigBlueButton 4.1)</b> - moderators get neither the room mode panel nor the Room modes tab, whatever <code className="language-plaintext highlighter-rouge">userdata-bbb_pre_flight_room_modes</code> says. The server refuses to set a room mode, and removes the user who tries when akka-apps has <code className="language-plaintext highlighter-rouge">ejectOnViolation</code> on
+            </li>
           </ul>
         </>
     ),
