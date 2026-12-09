@@ -703,12 +703,9 @@ test.describe('Chat image attachments @ci', () => {
     await expect(third).toBeFocused();
 
     await galleryMessage.focus();
-    await expect
-      .poll(async () => {
-        await page.keyboard.press('Tab');
-        return page.locator(':focus').getAttribute('data-test');
-      })
-      .toBe('chatAttachmentImage');
+    await expect(galleryMessage).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.locator(':focus')).toHaveAttribute('data-test', 'chatAttachmentImage');
     const keyboardThumbnailAlt = await page.locator(':focus img').getAttribute('alt');
     expect(keyboardThumbnailAlt).toBeTruthy();
     const keyboardThumbnail = page
