@@ -211,6 +211,14 @@ Leftovers that leave no method to list:
   nothing reads it;
 - the setting `redisKeyExpiry` is used only by `recordAndExpire`, which
   bbb-web never calls;
+- the settings `appLogLevel`, read only by `application.groovy`'s log4j
+  block, which is commented out (`logback.xml` sets bbb-web's log levels),
+  and `configDir`, which nothing reads;
+- the settings `beans.presentationService.presentationBaseUrl`,
+  `beans.presentationService.presentationDir` and
+  `beans.presentationService.testConferenceMock`: `resources.xml` gives
+  `presentationService` those values itself, from `presentationBaseURL`,
+  `presentationDir` and `testConferenceMock`;
 - the conversion settings `bigPdfSize` (set, never read),
   `presOfficeConversionTimeout` (never read; the converter's timeout is
   `officeToPdfConversionTimeout`) and `pdfPageDownscaleExecTimeoutInMs`

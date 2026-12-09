@@ -23,6 +23,7 @@ cases/<area>/<group>/    the suite's cases, e.g. cases/common/checksum/, cases/j
                            cases/connection/authz/ (the nginx auth hooks)
 fixtures/                files cases refer to or the sink serves (bodies, presentations, plugins)
 golden/<target>/         reviewed recordings of what a server answered
+catalogue/               the table of bbb-web's settings (settings.yaml)
 masks.yaml               extra normalization rules for diff and recordings
 masks.d/                 more of them, for a server that answers more than the suite records
 env/                     the Tier 1 stack (make -C env up) and config profiles
@@ -1369,6 +1370,8 @@ How much of bbb-web's code the suite reaches, measured while the suite runs
 unchanged: bbb-web runs with [JaCoCo](https://www.jacoco.org/)'s agent, and
 the report is built from the class files of the build that ran. The suite
 adds no unit tests for this; it is the coverage of these black-box cases.
+Which settings the cases check is in [Settings](#settings-settings):
+coverage can't show it.
 
 ```sh
 make -C env up COVERAGE=1     # bbb-web with the agent
@@ -1509,6 +1512,76 @@ note describes behaviour, never a weakness (see
 the scope, and per package (and in total) the covered and missed methods,
 lines and branches, and the methods reached, as `--write-baseline` writes
 them.
+
+## Settings: `settings`
+
+Coverage can't show whether a setting is tested: a setting that bbb-web
+only passes on to akka-apps runs the same code whatever its value.
+`catalogue/settings.yaml` has a row for each key of
+`bigbluebutton-web/grails-app/conf/bigbluebutton.properties`, in the file's
+order, with the cases that check what it changes, or why none does.
+`bbb-conform settings` checks the table against the file and the suite:
+
+```sh
+cd runner
+go run ./cmd/bbb-conform settings --md ../out/settings.md
+```
+
+It prints the rows counted by kind, and `--md` writes them, the problems and
+the gap rows as Markdown. It exits 1 when the table doesn't fit the file or
+the suite. The runner's CI runs it (`TestSuiteSettings`), also for a PR that
+only changes `bigbluebutton.properties`: a PR that adds a setting, removes
+one or changes its value updates the table too.
+
+A row:
+
+```yaml
+- key: defaultMaxUsers
+  default: "0"
+  reader: paramsProcessorUtil.defaultMaxUsers
+  effect: the participant limit when create has no valid maxParticipants (usersProp.maxUsers)
+  shipped: [create.response.defaults-shipped]
+  other: [create.response.defaults-alt-defaults]
+```
+
+| Field | Meaning |
+|---|---|
+| `key` | The key. |
+| `default` | Its value in the properties file, as Java reads it; quote it, so the text is exact. When the file's value changes, the check fails until the row is updated, so that what the new value changes gets looked at. |
+| `reader` | The bean property the Spring XML (`grails-app/conf/spring/`) sets from it, as `bean.property`, or the code that reads it. |
+| `effect` | What it changes that a client can see. |
+| `shipped` | Cases that check the effect of the shipped value, so they run under no profile that sets the key. |
+| `noShipped` | Instead of `shipped`: why no case does, such as a timeout too long to wait for. |
+| `other` | Cases that run under a profile (`env/bbb-web/profiles/`) that sets another value. |
+| `noOther` | Instead of `other`: why no case does. |
+| `tier1` | Only, and always, for the keys `env/bbb-web/tier1.properties.in` sets: why Tier 1 runs its own value. Their `shipped` cases run under Tier 1's value, and their `other` cases under neither that nor the shipped one. |
+| `outcome` | Instead of cases: `plumbing` (a directory, a connection, a thread pool, a test mock: give `reason`), `no-effect` (nothing reads it, or what reads it changes nothing: give `ref`, such as a section of `coverage/leftovers.md`), `conversion-suite` (the presentation conversion suite, `bigbluebutton-tests/presentation-conversion`, has a profile and a fixture that trip it: give `note`) or `gap` (an effect no case checks yet: give `effect`, and the issue for its cases as `ref`). |
+| `reason`, `ref`, `note` | As above. `ref` and `note` fit any row, e.g. the issue for a missing kind of case. |
+
+A case is named by its ID and variant, as `create.response.defaults-shipped`,
+or by its ID alone, which names its variants: then at least one of them
+must fit. The check fails on:
+- a key with no row, a row for a key the file doesn't have, two rows for one
+  key, or a row out of the file's order;
+- a row without `default` or `reader`, or one whose `default` isn't the
+  file's value; `tier1` missing on a key Tier 1 sets, or given on another;
+- a row with both cases and an outcome, or with neither; an outcome without
+  what it needs (above);
+- a row with cases but without `effect`; with only `noShipped` and
+  `noOther`; with neither `shipped` nor `noShipped`, or both; with neither
+  `other` nor `noOther`, or both;
+- a case the suite doesn't have; a `shipped` case under a profile that sets
+  the key; an `other` case under no profile, under one that doesn't set the
+  key, or under one that sets the shipped value (or Tier 1's). Values are
+  compared as written: `${...}` in them isn't filled in;
+- a `ref` with a slash that names a file the suite doesn't have, or a
+  heading the file doesn't have, as for the coverage triage's refs. The
+  path is from the suite directory, the one `catalogue/` is in.
+
+**A new setting** gets its row where the key is in the file: find what
+reads it, what a client would see change, and the cases that check that;
+or give it an outcome. Like everything public here, a row describes
+behaviour, never a weakness (see [Public-repo rule](#public-repo-rule)).
 
 ## Public-repo rule
 

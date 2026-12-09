@@ -4,6 +4,9 @@ on:
     types: [opened, synchronize, reopened]
     paths:
       - "bigbluebutton-tests/api-conformance/**"
+      # The table of bbb-web's settings (catalogue/settings.yaml) has a row
+      # for each of its keys, with its value: TestSuiteSettings checks it.
+      - "bigbluebutton-web/grails-app/conf/bigbluebutton.properties"
       - ".github/workflows/api-conformance-runner.yml"
 permissions:
   contents: read
@@ -15,7 +18,8 @@ jobs:
   runner:
     # The runner's own tests run against in-process fakes (bbb-web, redis,
     # the GraphQL side), so they need no BigBlueButton server. They also load
-    # the suite's cases and recordings, from the commit as checked out.
+    # the suite's cases and recordings, and check the settings table against
+    # bigbluebutton.properties, from the commit as checked out.
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 30
     defaults:

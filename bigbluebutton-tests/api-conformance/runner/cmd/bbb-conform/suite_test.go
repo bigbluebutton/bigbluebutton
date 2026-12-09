@@ -53,3 +53,27 @@ func TestSuiteCases(t *testing.T) {
 		t.Error("targets/bbb-web.yaml lists profiles but no default, so nothing restores the server")
 	}
 }
+
+// The settings table must fit bigbluebutton.properties, and the cases and
+// profiles it names (README, "Settings"): a setting added upstream fails
+// here until it has a row.
+func TestSuiteSettings(t *testing.T) {
+	root := filepath.Join("..", "..", "..")
+	props := filepath.Join(root, "..", "..", "bigbluebutton-web", "grails-app", "conf", "bigbluebutton.properties")
+	if _, err := os.Stat(props); err != nil {
+		if os.Getenv("BBB_CONFORM_SUITE") == "1" {
+			t.Fatalf("BBB_CONFORM_SUITE is set, but %s is missing: %v", props, err)
+		}
+		t.Skip("no bigbluebutton.properties")
+	}
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"settings",
+		"--table", filepath.Join(root, "catalogue", "settings.yaml"),
+		"--properties", props,
+		"--cases", filepath.Join(root, "cases"),
+		"--profiles", filepath.Join(root, "env", "bbb-web", "profiles"),
+		"--tier1", filepath.Join(root, "env", "bbb-web", "tier1.properties.in"),
+	}, &stdout, &stderr); code != exitOK {
+		t.Fatalf("settings: exit %d\n%s%s", code, stdout.String(), stderr.String())
+	}
+}
