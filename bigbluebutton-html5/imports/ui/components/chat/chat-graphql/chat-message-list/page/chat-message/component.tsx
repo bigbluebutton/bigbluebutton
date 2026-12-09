@@ -11,7 +11,6 @@ import { defineMessages, FormattedTime, useIntl } from 'react-intl';
 import FocusTrap from 'focus-trap-react';
 import classNames from 'classnames';
 import { useMutation } from '@apollo/client';
-import { Popover } from '@mui/material';
 import ChatMessageHeader from './message-header/component';
 import { PollHeaderAction } from './message-header/styles';
 import ChatMessageTextContent from './message-content/text-content/component';
@@ -51,6 +50,7 @@ import KEYS from '/imports/utils/keys';
 import ConfirmationModal from '/imports/ui/components/common/modal/confirmation/component';
 import logger from '/imports/startup/client/logger';
 import { CHAT_DELETE_MESSAGE_MUTATION, CHAT_SET_PINNED_MUTATION } from './mutations';
+import { Popover } from '@mui/material';
 import { EmojiPicker, EmojiPickerWrapper } from './message-toolbar/styles';
 import { isMobile } from '/imports/utils/deviceInfo';
 import { layoutSelect } from '/imports/ui/components/layout/context';
@@ -1207,7 +1207,6 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
             paused={isToolbarReactionPopoverOpen}
             focusTrapOptions={{
               returnFocusOnDeactivate: false,
-              delayInitialFocus: false,
               clickOutsideDeactivates: true,
               onPostActivate() {
                 afterAttachmentViewerClose.current?.();
