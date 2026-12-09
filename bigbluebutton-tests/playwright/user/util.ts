@@ -60,7 +60,7 @@ export function audioOnlyTilesLocator(testPage: Page): Locator {
 }
 
 // a row of the participants list, by the whole user name
-export const userListRowOf = (userName: string) => `${e.userListItem}[aria-label="${userName}"]`;
+export const userListRowOf = (userName: string) => `${e.userListItem}[data-user-name="${userName}"]`;
 // the private chat option of that row
 export const privateChatOptionOf = (userName: string) => `${userListRowOf(userName)} ${e.startPrivateChat}`;
 
@@ -144,7 +144,7 @@ export function awayIndicatorLocator(testPage: Page, userName: string): Locator 
 export async function userListRowNames(testPage: Page): Promise<string[]> {
   return testPage.page
     .locator(`${e.userListItem}, ${e.currentUser}`)
-    .evaluateAll((rows) => rows.map((row) => row.getAttribute('aria-label') ?? ''));
+    .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-user-name') ?? ''));
 }
 
 // The title of the raised hands section, which carries the number of hands listed.
