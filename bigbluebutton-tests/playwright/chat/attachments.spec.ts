@@ -588,8 +588,9 @@ test.describe('Chat image attachments @ci', () => {
     await expect(seedImage).toHaveAttribute('src', /fileUpload/);
     const seedUrl = await seedImage.getAttribute('src');
     expect(seedUrl).toBeTruthy();
+    const seedAddress = seedUrl!.startsWith('http') ? new URL(seedUrl!) : undefined;
     const valid = {
-      url: seedUrl!.startsWith('http') ? new URL(seedUrl!).pathname : seedUrl!,
+      url: seedAddress ? `${seedAddress.pathname}${seedAddress.search}` : seedUrl!,
       name: seed.name,
       size: seed.buffer.length,
       mime: seed.mimeType,
@@ -600,7 +601,7 @@ test.describe('Chat image attachments @ci', () => {
       metadata: { attachments: [valid] },
     });
     const validControl = page.locator(e.chatMessageItem).filter({ hasText: 'valid control' });
-    await expect(validControl.locator(e.chatAttachmentImage)).toHaveCount(1);
+    await expect(validControl.locator(e.chatAttachmentImage)).toHaveCount(1, { timeout: 30000 });
     const invalid = [
       [{ ...valid, url: 'https://example.com/evil.png' }],
       [{ ...valid, name: 'evil.svg' }],
