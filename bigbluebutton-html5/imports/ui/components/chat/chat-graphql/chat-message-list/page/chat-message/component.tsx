@@ -258,6 +258,7 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
   const chatMessageContentWrapperRef = React.useRef<HTMLDivElement>(null);
   const [isToolbarReactionPopoverOpen, setIsToolbarReactionPopoverOpen] = React.useState(false);
   const [isAttachmentViewerOpen, setIsAttachmentViewerOpen] = React.useState(false);
+  const attachmentViewerOpenRef = React.useRef(false);
   const afterAttachmentViewerClose = React.useRef<(() => void) | null>(null);
   const [keyboardFocused, setKeyboardFocused] = React.useState(false);
   const [isTryingToDelete, setIsTryingToDelete] = React.useState(false);
@@ -786,6 +787,7 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
                 messageMetadata={message.messageMetadata}
                 onViewerOpenChange={(open, afterResume) => {
                   afterAttachmentViewerClose.current = afterResume ?? null;
+                  attachmentViewerOpenRef.current = open;
                   setIsAttachmentViewerOpen(open);
                 }}
               />
@@ -1212,7 +1214,7 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
                 afterAttachmentViewerClose.current = null;
               },
               onDeactivate() {
-                if (isAttachmentViewerOpen) return;
+                if (attachmentViewerOpenRef.current) return;
                 setKeyboardFocused(false);
                 containerRef.current?.focus?.();
                 onFocusTrapDeactivation.current?.();
