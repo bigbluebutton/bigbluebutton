@@ -53,6 +53,13 @@ interface PresentationName {
 }
 // Converting the captured whiteboard and notes back in the parent meeting takes a while
 const CAPTURED_FILES_WAIT_TIME = 90000;
+// A short countdown before an ended room's tab closes, and the settings that keep the OK button
+// from relying on a logout URL: without the breakout fallback this tab would have no button at all
+const SHORT_TAB_CLOSE_DELAY = 5000;
+export const ENDED_ROOM_WITHOUT_LOGOUT_URL_OVERRIDE = {
+  public: { app: { timeoutBeforeRedirectOnMeetingEnd: SHORT_TAB_CLOSE_DELAY, allowDefaultLogoutUrl: false } },
+};
+const CLOSE_TAB_COUNTDOWN_MESSAGE = /This tab will close in (one second|[1-9]\d* seconds)\./;
 
 interface RoomPrivateChat {
   disabledFeatures: string[];
@@ -424,6 +431,48 @@ export class Join extends Create {
     }, 'should display create breakout rooms button after ending all breakout rooms').toPass({
       timeout: ELEMENT_WAIT_EXTRA_LONG_TIME,
     });
+  }
+
+  // run with ENDED_ROOM_WITHOUT_LOGOUT_URL_OVERRIDE on the context
+  async stayInEndedRoom() {
+    const breakoutUserPage = await this.joinRoom();
+    await this.modPage.waitAndClick(e.finishBreakoutButton);
+    await breakoutUserPage.hasText(
+      e.meetingEndedModal,
+      e.breakoutEndedByModeratorLabel,
+      'should tell the attendee that the moderator ended the breakout room',
+      ELEMENT_WAIT_LONGER_TIME,
+    );
+    await breakoutUserPage.hasText(
+      e.meetingEndedCountdown,
+      CLOSE_TAB_COUNTDOWN_MESSAGE,
+      'should show the countdown to the tab closing',
+    );
+
+    await breakoutUserPage.waitAndClick(e.stayOnMeetingEndedPage);
+    await breakoutUserPage.wasRemoved(e.meetingEndedCountdown, 'should remove the countdown once stopped');
+    await expect(
+      breakoutUserPage.page.locator(e.redirectButton),
+      'should move the focus to the OK button, offered in a breakout even without a logout URL',
+    ).toBeFocused();
+    // longer than the countdown it stopped
+    await breakoutUserPage.page.waitForTimeout(SHORT_TAB_CLOSE_DELAY + 2000);
+    expect(breakoutUserPage.page.isClosed(), 'should keep the ended room tab open').toBe(false);
+    await breakoutUserPage.hasText(
+      e.meetingEndedModal,
+      e.breakoutEndedByModeratorLabel,
+      'should keep telling the attendee that the room ended',
+    );
+    await breakoutUserPage.hasText(
+      e.meetingEndedModal,
+      e.breakoutEndedCloseTabMessage,
+      'should tell the attendee that the button closes the tab',
+    );
+    await expect(
+      breakoutUserPage.page.locator(e.meetingEndedModal),
+      'should not send the attendee of an ended room to a home screen',
+    ).not.toContainText('continue to the home screen');
+    await confirmRedirectClosesBreakout(breakoutUserPage);
   }
 
   async endingRoomsReturnsAudioToMain() {

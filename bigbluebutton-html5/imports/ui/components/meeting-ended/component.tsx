@@ -3,6 +3,8 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
+  useState,
 } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 import { isEmpty } from 'radash';
@@ -24,6 +26,8 @@ import logger from '/imports/startup/client/logger';
 import apolloContextHolder from '/imports/ui/core/graphql/apolloContextHolder/apolloContextHolder';
 import useMeeting from '../../core/hooks/useMeeting';
 import useCurrentUser from '../../core/hooks/useCurrentUser';
+import useRedirectCountdown from '../../core/hooks/useRedirectCountdown';
+import VisuallyHiddenStyles from '../common/visually-hidden/styles';
 
 const intlMessage = defineMessages({
   410: {
@@ -46,6 +50,10 @@ const intlMessage = defineMessages({
     id: 'app.meeting.endedMessage',
     description: 'message saying to go back to home screen',
   },
+  messageEndedBreakout: {
+    id: 'app.meeting.endedBreakoutMessage',
+    description: 'message saying that the button closes the ended breakout room tab',
+  },
   messageEndedByUser: {
     id: 'app.meeting.endedByUserMessage',
     description: 'message informing who ended the meeting',
@@ -65,6 +73,30 @@ const intlMessage = defineMessages({
   confirmDesc: {
     id: 'app.leaveConfirmation.confirmDesc',
     description: 'adds context to confim option',
+  },
+  redirectCountdownSingular: {
+    id: 'app.meeting.redirectCountdownSingular',
+    description: 'countdown before the automatic redirect to the home screen, one second left',
+  },
+  redirectCountdownPlural: {
+    id: 'app.meeting.redirectCountdownPlural',
+    description: 'countdown before the automatic redirect to the home screen',
+  },
+  closeTabCountdownSingular: {
+    id: 'app.meeting.closeTabCountdownSingular',
+    description: 'countdown before an ended breakout room tab closes, one second left',
+  },
+  closeTabCountdownPlural: {
+    id: 'app.meeting.closeTabCountdownPlural',
+    description: 'countdown before an ended breakout room tab closes',
+  },
+  stayOnPage: {
+    id: 'app.meeting.stayOnPage',
+    description: 'label of the button that stops the automatic redirect',
+  },
+  countdownStopped: {
+    id: 'app.meeting.countdownStopped',
+    description: 'announced to screen readers after the automatic redirect is stopped',
   },
   [JoinErrorCodeTable.DUPLICATE_USER]: {
     id: 'app.meeting.logout.duplicateUserEjectReason',
@@ -168,6 +200,13 @@ interface MeetingEndedProps {
   allowRedirect: boolean;
 }
 
+const TITLE_ID = 'meetingEndedTitle';
+const COUNTDOWN_ID = 'meetingEndedCountdown';
+const STAY_BUTTON_ID = 'meetingEndedStayButton';
+const REDIRECT_BUTTON_ID = 'meetingEndedRedirectButton';
+// the countdown is announced again to screen readers once it gets to this many seconds left or fewer
+const COUNTDOWN_REMINDER_SECONDS = 10;
+
 const MeetingEnded: React.FC<MeetingEndedProps> = ({
   endedBy,
   joinErrorCode,
@@ -211,6 +250,13 @@ const MeetingEnded: React.FC<MeetingEndedProps> = ({
     }
   };
 
+  // The automatic redirect only runs when it leads somewhere: to the logout URL, or closing a breakout tab
+  const { timeoutBeforeRedirectOnMeetingEnd } = window.meetingClientSettings.public.app;
+  const countdown = useRedirectCountdown(
+    !skipMeetingEnded && (allowRedirect || isBreakout) ? timeoutBeforeRedirectOnMeetingEnd : null,
+    () => confirmRedirect(isBreakout, allowRedirect),
+  );
+
   const logoutButton = useMemo(() => {
     const { locale } = intl;
 
@@ -234,7 +280,8 @@ const MeetingEnded: React.FC<MeetingEndedProps> = ({
                       authToken,
                       learningDashboardBase,
                       locale)}
-                    aria-details={intl.formatMessage(intlMessage.open_activity_report_btn)}
+                    aria-label={intl.formatMessage(intlMessage.open_activity_report_btn)}
+                    data-test="openLearningDashboardButton"
                   >
                     <Icon
                       iconName="multi_whiteboard"
@@ -244,31 +291,56 @@ const MeetingEnded: React.FC<MeetingEndedProps> = ({
               ) : null
           }
           <Styled.Text>
-            {intl.formatMessage(intlMessage.messageEnded)}
+            {intl.formatMessage(isBreakout ? intlMessage.messageEndedBreakout : intlMessage.messageEnded)}
           </Styled.Text>
-          {
-            isURL(logoutUrl, {
-              // This option is merged with isFQDN
-              // so it's not a valid ts error /validator/lib/isURL.js line 153
-              // @ts-ignore
-              allow_numeric_tld: true,
-            }) ? (
+          <Styled.Actions>
+            {countdown.active ? (
               <Styled.MeetingEndedButton
-                color="primary"
-                onClick={() => confirmRedirect(isBreakout, allowRedirect)}
-                /* @eslint-disable-next-line */
-                aria-details={intl.formatMessage(intlMessage.confirmDesc)}
-                data-test="redirectButton"
+                id={STAY_BUTTON_ID}
+                color="default"
+                onClick={countdown.stop}
+                aria-describedby={COUNTDOWN_ID}
+                data-test="stayOnMeetingEndedPage"
               >
-                {intl.formatMessage(intlMessage.buttonOkay)}
+                {intl.formatMessage(intlMessage.stayOnPage)}
               </Styled.MeetingEndedButton>
-              ) : null
-          }
-
+            ) : null}
+            {
+              // in a breakout the button closes the tab, so it is offered even without a logout URL
+              isBreakout || isURL(logoutUrl, {
+                // This option is merged with isFQDN
+                // so it's not a valid ts error /validator/lib/isURL.js line 153
+                // @ts-ignore
+                allow_numeric_tld: true,
+              }) ? (
+                <Styled.MeetingEndedButton
+                  id={REDIRECT_BUTTON_ID}
+                  color="primary"
+                  onClick={() => confirmRedirect(isBreakout, allowRedirect)}
+                  /* @eslint-disable-next-line */
+                  aria-details={intl.formatMessage(intlMessage.confirmDesc)}
+                  data-test="redirectButton"
+                >
+                  {intl.formatMessage(intlMessage.buttonOkay)}
+                </Styled.MeetingEndedButton>
+                ) : null
+            }
+          </Styled.Actions>
         </Styled.Wrapper>
       )
     );
-  }, [learningDashboardAccessToken, isModerator, meetingId, authToken, learningDashboardBase, logoutUrl]);
+  }, [
+    learningDashboardAccessToken,
+    isModerator,
+    meetingId,
+    authToken,
+    learningDashboardBase,
+    logoutUrl,
+    isBreakout,
+    allowRedirect,
+    countdown.active,
+    countdown.stop,
+  ]);
 
   useEffect(() => {
     // Sets Loading to falsed and removes loading splash screen
@@ -306,14 +378,45 @@ const MeetingEnded: React.FC<MeetingEndedProps> = ({
     }
   }, []);
 
-  useEffect(() => {
-    const { timeoutBeforeRedirectOnMeetingEnd } = window.meetingClientSettings.public.app;
-    if (typeof timeoutBeforeRedirectOnMeetingEnd === 'number' && !skipMeetingEnded) {
-      setTimeout(() => {
-        confirmRedirect(isBreakout, allowRedirect);
-      }, timeoutBeforeRedirectOnMeetingEnd);
+  const [announcement, setAnnouncement] = useState('');
+
+  const countdownMessage = (secondsLeft: number) => {
+    if (isBreakout) {
+      return secondsLeft === 1
+        ? intl.formatMessage(intlMessage.closeTabCountdownSingular)
+        : intl.formatMessage(intlMessage.closeTabCountdownPlural, { secondsLeft });
     }
+    return secondsLeft === 1
+      ? intl.formatMessage(intlMessage.redirectCountdownSingular)
+      : intl.formatMessage(intlMessage.redirectCountdownPlural, { secondsLeft });
+  };
+
+  useEffect(() => {
+    // the stay button is described by the countdown, so focusing it reads both
+    if (countdown.active) document.getElementById(STAY_BUTTON_ID)?.focus();
   }, []);
+
+  // the reminder goes out once per countdown, on its first tick at or below COUNTDOWN_REMINDER_SECONDS, with
+  // the time actually left: also when the countdown starts there or a late timer skips the exact second
+  const reminderAnnouncedRef = useRef(false);
+  useEffect(() => {
+    if (!countdown.active) {
+      reminderAnnouncedRef.current = false;
+      return;
+    }
+    if (countdown.secondsLeft <= COUNTDOWN_REMINDER_SECONDS && !reminderAnnouncedRef.current) {
+      reminderAnnouncedRef.current = true;
+      setAnnouncement(countdownMessage(countdown.secondsLeft));
+    }
+  }, [countdown.active, countdown.secondsLeft]);
+
+  useEffect(() => {
+    if (!countdown.stopped) return;
+    setAnnouncement(intl.formatMessage(intlMessage.countdownStopped));
+    // the stay button is gone: move focus to what is left to do, never to the page body
+    const target = document.getElementById(REDIRECT_BUTTON_ID) || document.getElementById(TITLE_ID);
+    target?.focus();
+  }, [countdown.stopped]);
 
   if (skipMeetingEnded) {
     confirmRedirect(isBreakout, allowRedirect);
@@ -324,10 +427,18 @@ const MeetingEnded: React.FC<MeetingEndedProps> = ({
     <Styled.Parent>
       <Styled.Modal data-test="meetingEndedModal">
         <Styled.Content>
-          <Styled.Title>
+          <Styled.Title id={TITLE_ID} tabIndex={-1}>
             {generateEndMessage(endMessageCode, endedBy)}
           </Styled.Title>
-          {allowRedirect ? logoutButton : null}
+          {countdown.active ? (
+            <Styled.CountdownText id={COUNTDOWN_ID} data-test="meetingEndedCountdown">
+              {countdownMessage(countdown.secondsLeft)}
+            </Styled.CountdownText>
+          ) : null}
+          <VisuallyHiddenStyles.VisuallyHidden role="status" data-test="meetingEndedAnnouncement">
+            {announcement}
+          </VisuallyHiddenStyles.VisuallyHidden>
+          {allowRedirect || isBreakout ? logoutButton : null}
         </Styled.Content>
       </Styled.Modal>
     </Styled.Parent>

@@ -53,6 +53,20 @@ const MessageText = styled.p`
   margin: 0;
 `;
 
+const DeniedActions = styled.div`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  margin-top: 8px;
+`;
+
+const Countdown = styled.p`
+  font-size: 0.8em;
+  font-weight: normal;
+  margin: 0;
+`;
+
 const pulse = keyframes`
   0%, 100% {
     opacity: 0.6;
@@ -128,6 +142,8 @@ export default {
   MessageText,
   WaitingIndicator,
   WaitingDot,
+  DeniedActions,
+  Countdown,
   Bounce,
   Bounce1,
   Bounce2,
