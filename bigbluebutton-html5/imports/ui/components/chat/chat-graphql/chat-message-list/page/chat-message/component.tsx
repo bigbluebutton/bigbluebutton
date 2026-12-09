@@ -11,12 +11,15 @@ import { defineMessages, FormattedTime, useIntl } from 'react-intl';
 import FocusTrap from 'focus-trap-react';
 import classNames from 'classnames';
 import { useMutation } from '@apollo/client';
-import { Popover } from '@mui/material';
+import { isChatUploadInFlight } from '../../../chat-message-form/component';
 import ChatMessageHeader from './message-header/component';
 import { PollHeaderAction } from './message-header/styles';
 import ChatMessageTextContent from './message-content/text-content/component';
 import ChatPollContent, { ChatPollContentHandle } from './message-content/poll-content/component';
 import ChatMessagePresentationContent from './message-content/presentation-content/component';
+import ChatMessageAttachments from './message-content/attachments/component';
+import { MessageWithAttachments } from './message-content/attachments/styles';
+import { parseAttachments } from './message-content/attachments/service';
 import {
   ChatWrapper,
   ChatMessageContentWrapper,
@@ -51,16 +54,13 @@ import KEYS from '/imports/utils/keys';
 import ConfirmationModal from '/imports/ui/components/common/modal/confirmation/component';
 import logger from '/imports/startup/client/logger';
 import { CHAT_DELETE_MESSAGE_MUTATION, CHAT_SET_PINNED_MUTATION } from './mutations';
+import { Popover } from '@mui/material';
 import { EmojiPicker, EmojiPickerWrapper } from './message-toolbar/styles';
 import { isMobile } from '/imports/utils/deviceInfo';
 import { layoutSelect } from '/imports/ui/components/layout/context';
 import { Layout } from '/imports/ui/components/layout/layoutTypes';
 import { useModalRegistration } from '/imports/ui/core/singletons/modalController';
 import useChat from '/imports/ui/core/hooks/useChat';
-import ChatMessageAttachments from './message-content/attachments/component';
-import { MessageWithAttachments } from './message-content/attachments/styles';
-import { parseAttachments } from './message-content/attachments/service';
-import { isChatUploadInFlight } from '../../../chat-message-form/component';
 
 interface ChatMessageProps {
   message: Message;
@@ -258,6 +258,8 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
   const chatMessageContentWrapperRef = React.useRef<HTMLDivElement>(null);
   const [isToolbarReactionPopoverOpen, setIsToolbarReactionPopoverOpen] = React.useState(false);
   const [isAttachmentViewerOpen, setIsAttachmentViewerOpen] = React.useState(false);
+  const attachmentViewerOpenRef = React.useRef(false);
+  const afterAttachmentViewerClose = React.useRef<(() => void) | null>(null);
   const [keyboardFocused, setKeyboardFocused] = React.useState(false);
   const [isTryingToDelete, setIsTryingToDelete] = React.useState(false);
   const [isTryingToPin, setIsTryingToPin] = React.useState(false);
@@ -273,6 +275,12 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
   const animationInitialBgColor = React.useRef('');
   const animationScrollDirection = React.useRef<'up' | 'down'>('up');
   const onFocusTrapDeactivation = React.useRef<(() => void) | null>(null);
+
+  React.useLayoutEffect(() => {
+    if (isAttachmentViewerOpen || !afterAttachmentViewerClose.current) return;
+    afterAttachmentViewerClose.current();
+    afterAttachmentViewerClose.current = null;
+  }, [isAttachmentViewerOpen]);
 
   const { data: chatData } = useChat(
     (chat) => ({ chatId: chat.chatId, pinnedMessageId: chat.pinnedMessageId }),
@@ -777,7 +785,11 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
             <MessageWithAttachments>
               <ChatMessageAttachments
                 messageMetadata={message.messageMetadata}
-                onViewerOpenChange={setIsAttachmentViewerOpen}
+                onViewerOpenChange={(open, afterResume) => {
+                  afterAttachmentViewerClose.current = afterResume ?? null;
+                  attachmentViewerOpenRef.current = open;
+                  setIsAttachmentViewerOpen(open);
+                }}
               />
               <ChatMessageTextContent
                 text={message.messageAsHtml}
@@ -1191,11 +1203,17 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
         }
         {keyboardFocused ? (
           <FocusTrap
-            paused={isToolbarReactionPopoverOpen || isAttachmentViewerOpen}
+            active={!isAttachmentViewerOpen}
+            paused={isToolbarReactionPopoverOpen}
             focusTrapOptions={{
               returnFocusOnDeactivate: false,
               clickOutsideDeactivates: true,
+              onPostActivate() {
+                afterAttachmentViewerClose.current?.();
+                afterAttachmentViewerClose.current = null;
+              },
               onDeactivate() {
+                if (attachmentViewerOpenRef.current) return;
                 setKeyboardFocused(false);
                 containerRef.current?.focus?.();
                 onFocusTrapDeactivation.current?.();

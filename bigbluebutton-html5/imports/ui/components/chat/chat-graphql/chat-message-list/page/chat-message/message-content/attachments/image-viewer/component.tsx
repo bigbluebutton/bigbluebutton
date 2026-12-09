@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import GenericModal from '/imports/ui/components/common/modal/generic/component';
 import type { UploadedFile } from '/imports/ui/services/file-upload';
 import { IMAGE_EXTENSIONS, useSignedFileUrl } from '/imports/ui/services/file-upload';
@@ -12,6 +12,11 @@ interface ImageViewerProps {
 const ImageViewer: React.FC<ImageViewerProps> = ({ attachment, onClose }) => {
   const { name, url } = attachment;
   const src = useSignedFileUrl(url, IMAGE_EXTENSIONS);
+  const viewerRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    viewerRef.current?.focus();
+  }, []);
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -25,7 +30,6 @@ const ImageViewer: React.FC<ImageViewerProps> = ({ attachment, onClose }) => {
     <GenericModal
       isOpen
       onRequestClose={onClose}
-      onAfterOpen={() => document.querySelector<HTMLElement>('[data-test="chatImageViewerModal"]')?.focus()}
       title={name}
       contentLabel={name}
       shouldCloseOnEsc
@@ -43,7 +47,12 @@ const ImageViewer: React.FC<ImageViewerProps> = ({ attachment, onClose }) => {
       }}
       overlayStyle={{ padding: 0 }}
     >
-      <Styled.Viewer className="bbb-chat-image-viewer" data-test="chatImageViewer">
+      <Styled.Viewer
+        ref={viewerRef}
+        className="bbb-chat-image-viewer"
+        data-test="chatImageViewer"
+        tabIndex={-1}
+      >
         {src && <Styled.Image src={src} alt={name} />}
       </Styled.Viewer>
     </GenericModal>
