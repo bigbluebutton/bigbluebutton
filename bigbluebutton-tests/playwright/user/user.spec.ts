@@ -349,6 +349,12 @@ test.describe.parallel('User', { tag: '@ci' }, () => {
             await guestPolicy.messageToSpecificUser();
           });
 
+          test('Message reaches only that user', async ({ browser, context, page }, testInfo) => {
+            const guestPolicy = new GuestPolicy(browser, context);
+            await guestPolicy.initModPage(page, { testInfo });
+            await guestPolicy.messageReachesOnlyThatUser();
+          });
+
           test('Accept', async ({ browser, context, page }, testInfo) => {
             const guestPolicy = new GuestPolicy(browser, context);
             await guestPolicy.initModPage(page, { testInfo });

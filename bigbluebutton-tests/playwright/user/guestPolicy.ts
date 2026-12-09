@@ -224,6 +224,56 @@ export class GuestPolicy extends MultiUsers {
     );
   }
 
+  async messageReachesOnlyThatUser() {
+    const privateMessage = 'privateprobe';
+    await setGuestPolicyOption(this.modPage, e.askModerator);
+    await this.modPage.page.waitForTimeout(500);
+    await this.initUserPage(this.context, { shouldCloseAudioModal: false, shouldCheckAllInitialSteps: false });
+    await this.userPage.hasText(e.positionInWaitingQueue, /first/, 'should place the first user first in the queue');
+    await this.initUserPage2(this.context, { shouldCloseAudioModal: false, shouldCheckAllInitialSteps: false });
+    await this.userPage2.hasText(e.positionInWaitingQueue, /2/, 'should place the second user second in the queue');
+    await this.modPage.waitAndClick(e.authenticatedWaitingUsers);
+    await expect(
+      this.modPage.page.locator(e.waitingUserName),
+      'should list both waiting users in order of arrival',
+    ).toHaveText([`[1] ${this.userPage.username}`, `[2] ${this.userPage2.username}`], {
+      timeout: ELEMENT_WAIT_LONGER_TIME,
+    });
+
+    // remember whether the message ever shows on the second user's lobby page, however briefly
+    await this.userPage2.page.evaluate((text) => {
+      const lobby = window as unknown as { sawPrivateMessage: boolean };
+      lobby.sawPrivateMessage = (document.body.textContent ?? '').includes(text);
+      new MutationObserver(() => {
+        if ((document.body.textContent ?? '').includes(text)) lobby.sawPrivateMessage = true;
+      }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    }, privateMessage);
+
+    await this.modPage.getLocatorByIndex(e.privateMessageGuest, 0).click();
+    await this.modPage.getLocatorByIndex(e.inputPrivateLobbyMessage, 0).fill(privateMessage);
+    await this.modPage.getLocatorByIndex(e.sendPrivateLobbyMessage, 0).click();
+    await this.userPage.hasText(
+      e.guestMessage,
+      privateMessage,
+      'should show the private message to the user it was sent to',
+      ELEMENT_WAIT_LONGER_TIME,
+    );
+
+    // admitting the first user moves the second one up, and that update reaches the second user
+    // after the message would have
+    await this.modPage.getLocatorByIndex(e.acceptGuest, 0).click();
+    await this.userPage2.hasText(
+      e.positionInWaitingQueue,
+      /first/,
+      'should move the second user to the front of the queue',
+      ELEMENT_WAIT_LONGER_TIME,
+    );
+    const sawPrivateMessage = await this.userPage2.page.evaluate(
+      () => (window as unknown as { sawPrivateMessage: boolean }).sawPrivateMessage,
+    );
+    expect(sawPrivateMessage, 'should never show the private message to the other waiting user').toBe(false);
+  }
+
   async acceptSpecificUser() {
     await setGuestPolicyOption(this.modPage, e.askModerator);
     await this.modPage.page.waitForTimeout(500);
