@@ -28,9 +28,9 @@
     "@emotion/styled": "^11.10.5",
     "@mui/material": "^5.10.13",
     "@mui/x-data-grid": "^5.17.10",
-    "react": "^17.0.2",
-    "react-dom": "^17.0.2",
-    "react-intl": "^5.20.6",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-intl": "^12.2.3",
     "react-markdown": "^8.0.7",
     "recharts": "^2.15.4"
   },

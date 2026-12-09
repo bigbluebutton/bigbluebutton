@@ -1,5 +1,5 @@
 import React from 'react';
-import { FormattedMessage, injectIntl } from 'react-intl';
+import { FormattedMessage } from 'react-intl';
 import { getUserReactionsSummary } from '../services/ReactionService';
 import {
   getActivityScore, getSumOfTime, tsToHHmmss, isUserOnline,
@@ -605,4 +605,4 @@ class UsersTable extends React.Component {
 
 UsersTable.contextType = UserDetailsContext;
 
-export default injectIntl(UsersTable);
+export default UsersTable;

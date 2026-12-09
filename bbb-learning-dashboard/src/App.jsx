@@ -8,7 +8,7 @@ import TabsUnstyled from '@mui/base/TabsUnstyled';
 import { Stack } from '@mui/material';
 import './App.css';
 import {
-  FormattedMessage, injectIntl,
+  FormattedMessage, useIntl,
 } from 'react-intl';
 import CardBody from './components/Card';
 import UsersTable from './components/UsersTable';
@@ -665,6 +665,7 @@ class App extends React.Component {
             <div className="w-full overflow-hidden rounded-md shadow-xs border-2 border-gray-100">
               <div className="w-full overflow-x-auto">
                 <UsersTable
+                  intl={intl}
                   allUsers={activitiesJson.users}
                   totalOfActivityTime={this.totalOfActivity()}
                   totalOfPolls={Object.values(activitiesJson.polls || {}).length}
@@ -680,6 +681,7 @@ class App extends React.Component {
             <div className="w-full overflow-hidden rounded-md shadow-xs border-2 border-gray-100">
               <div className="w-full overflow-x-auto">
                 <UsersTable
+                  intl={intl}
                   allUsers={activitiesJson.users}
                   totalOfActivityTime={this.totalOfActivity()}
                   totalOfPolls={Object.values(activitiesJson.polls || {}).length}
@@ -695,6 +697,7 @@ class App extends React.Component {
             <div className="w-full overflow-hidden rounded-md shadow-xs border-2 border-gray-100">
               <div className="w-full overflow-x-auto">
                 <StatusTable
+                  intl={intl}
                   allUsers={activitiesJson.users}
                   slides={activitiesJson.presentationSlides}
                   meetingId={activitiesJson.intId}
@@ -862,4 +865,7 @@ class App extends React.Component {
 
 App.contextType = UserDetailsContext;
 
-export default injectIntl(App);
+// App is a class component, so it can't call useIntl itself.
+const AppWithIntl = (props) => <App {...props} intl={useIntl()} />;
+
+export default AppWithIntl;

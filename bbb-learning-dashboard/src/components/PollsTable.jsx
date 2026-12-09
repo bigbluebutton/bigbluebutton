@@ -1,5 +1,5 @@
 import React from 'react';
-import { FormattedMessage, injectIntl } from 'react-intl';
+import { FormattedMessage, useIntl } from 'react-intl';
 import { DataGrid } from '@mui/x-data-grid';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
@@ -19,8 +19,9 @@ const CREATED_ON_FORMAT = {
 
 const PollsTable = (props) => {
   const {
-    allUsers, polls, intl,
+    allUsers, polls,
   } = props;
+  const intl = useIntl();
 
   if (typeof polls === 'object' && Object.values(polls).length === 0) {
     return (
@@ -460,4 +461,4 @@ const PollsTable = (props) => {
   );
 };
 
-export default injectIntl(PollsTable);
+export default PollsTable;

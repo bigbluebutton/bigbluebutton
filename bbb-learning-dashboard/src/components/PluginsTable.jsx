@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { injectIntl } from 'react-intl';
 import { DataGrid } from '@mui/x-data-grid';
 import ReactMarkdown from 'react-markdown';
+import { useIntl } from 'react-intl';
 import UserAvatar from './UserAvatar';
 
 // Type of pluginUserData is of the form: {
@@ -11,8 +11,9 @@ import UserAvatar from './UserAvatar';
 const PluginsTable = (props) => {
   const {
     pluginUserDataColumnTitleList,
-    allUsers, intl, pluginUserDataCardTitle,
+    allUsers, pluginUserDataCardTitle,
   } = props;
+  const intl = useIntl();
 
   const [allUserPluginInformation, setAllUserPluginInformation] = useState({});
 
@@ -192,4 +193,4 @@ const PluginsTable = (props) => {
   );
 };
 
-export default injectIntl(PluginsTable);
+export default PluginsTable;
