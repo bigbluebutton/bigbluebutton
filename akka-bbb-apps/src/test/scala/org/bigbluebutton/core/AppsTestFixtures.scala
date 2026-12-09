@@ -56,10 +56,10 @@ trait AppsTestFixtures {
   val captureSlidesFilename = s"Room 0${sequence} (Whiteboard)"
 
   val metadata: collection.immutable.Map[String, String] = Map("foo" -> "bar", "bar" -> "baz", "baz" -> "foo")
-  val breakoutProps = BreakoutProps(parentId = parentMeetingId, sequence = sequence, 
-                                    freeJoin = false, captureNotes = false, captureSlides = false,
-                                    breakoutRooms = Vector(), captureNotesFilename = captureNotesFilename,
-                                    captureSlidesFilename = captureSlidesFilename)
+  val breakoutProps = BreakoutProps(parentId = parentMeetingId, sequence = sequence,
+    freeJoin = false, captureNotes = false, captureSlides = false,
+    breakoutRooms = Vector(), captureNotesFilename = captureNotesFilename,
+    captureSlidesFilename = captureSlidesFilename)
 
   val meetingProp = MeetingProp(name = meetingName, extId = externalMeetingId, intId = meetingId,
     meetingCameraCap = meetingCameraCap,
@@ -73,7 +73,7 @@ trait AppsTestFixtures {
     userInactivityInspectTimerInMinutes = userInactivityInspectTimerInMinutes, userInactivityThresholdInMinutes = userInactivityInspectTimerInMinutes, userActivitySignResponseDelayInMinutes = userActivitySignResponseDelayInMinutes)
   val password = PasswordProp(moderatorPass = moderatorPassword, viewerPass = viewerPassword, learningDashboardAccessToken = learningDashboardAccessToken)
   val recordProp = RecordProp(record = record, autoStartRecording = autoStartRecording,
-    allowStartStopRecording = allowStartStopRecording, keepEvents = keepEvents )
+    allowStartStopRecording = allowStartStopRecording, keepEvents = keepEvents)
   val welcomeProp = WelcomeProp(welcomeMsg = welcomeMsg, welcomeMsgForModerators = welcomeMsgForModerators)
   val voiceProp = VoiceProp(telVoice = voiceConfId, voiceConf = voiceConfId, dialNumber = dialNumber, muteOnStart = muteOnStart)
   val usersProp = UsersProp(maxUsers = maxUsers, webcamsOnlyForModerator = webcamsOnlyForModerator,
@@ -89,7 +89,6 @@ trait AppsTestFixtures {
 
   val chatModel = new ChatModel()
   val layouts = new Layouts()
-  val wbModel = new WhiteboardModel()
   val presModel = new PresentationModel()
   val breakoutRooms = new BreakoutRooms()
   val registeredUsers = new RegisteredUsers
@@ -104,7 +103,6 @@ trait AppsTestFixtures {
   def newLiveMeeting(): LiveMeeting = {
     val chatModel = new ChatModel()
     val layouts = new Layouts()
-    val wbModel = new WhiteboardModel()
     val presModel = new PresentationModel()
     val registeredUsers = new RegisteredUsers
     val meetingStatux2x = new MeetingStatus2x
@@ -118,6 +116,6 @@ trait AppsTestFixtures {
     // We extract the meeting handlers into this class so it is
     // easy to test.
     new LiveMeeting(defaultProps, meetingStatux2x, deskshareModel, chatModel, layouts,
-      registeredUsers, polls2x, wbModel, presModel, webcams, voiceUsers, users2x, guestsWaiting)
+      registeredUsers, polls2x, presModel, webcams, voiceUsers, users2x, guestsWaiting)
   }
 }

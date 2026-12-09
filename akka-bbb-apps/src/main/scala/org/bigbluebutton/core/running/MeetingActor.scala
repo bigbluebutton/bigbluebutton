@@ -7,6 +7,7 @@ import org.bigbluebutton.core.apps.groupchats.GroupChatHdlrs
 import org.bigbluebutton.core.apps.presentationpod._
 import org.bigbluebutton.core.apps.users._
 import org.bigbluebutton.core.apps.whiteboard.ClientToServerLatencyTracerMsgHdlr
+import org.bigbluebutton.core.apps.whiteboard.WhiteboardAccessSnapshotReqMsgHdlr
 import org.bigbluebutton.core.domain._
 import org.bigbluebutton.core.util.TimeUtil
 import org.bigbluebutton.common2.domain.{ DefaultProps, LockSettingsProps }
@@ -104,6 +105,7 @@ class MeetingActor(
   with DestroyMeetingSysCmdMsgHdlr
   with ChangeLockSettingsInMeetingCmdMsgHdlr
   with ClientToServerLatencyTracerMsgHdlr
+  with WhiteboardAccessSnapshotReqMsgHdlr
   with UserActivitySignCmdMsgHdlr {
 
   object CheckVoiceRecordingInternalMsg
@@ -460,9 +462,24 @@ class MeetingActor(
   private def handleBbbCommonEnvCoreMsg(msg: BbbCommonEnvCoreMsg): Unit = {
     msg.core match {
       case m: ClientToServerLatencyTracerMsg => handleClientToServerLatencyTracerMsg(m)
+      case m: WhiteboardAccessSnapshotReqMsg => handleWhiteboardAccessSnapshotReqMsg(m)
+      case m: WhiteboardElementsCommittedEvtMsg => handleWhiteboardElementsCommittedEvtMsg(m)
       case m: CheckRunningAndRecordingVoiceConfEvtMsg => handleCheckRunningAndRecordingVoiceConfEvtMsg(m)
       case _ => handleMessageThatAffectsInactivity(msg)
     }
+  }
+
+  // A commit of bbb-whiteboard-server: kept in the board's element count, and recorded with the
+  // presentation and position its page has now (page ids are opaque).
+  private def handleWhiteboardElementsCommittedEvtMsg(m: WhiteboardElementsCommittedEvtMsg): Unit = {
+    liveMeeting.excalidrawBoard.applyCommit(m.body.pageId, m.body.elements)
+
+    val routing = collection.immutable.HashMap("sender" -> "bbb-apps-akka")
+    val envelope = BbbCoreEnvelope(WhiteboardElementsCommittedRecordMsg.NAME, routing)
+    val header = BbbCoreHeaderWithMeetingId(WhiteboardElementsCommittedRecordMsg.NAME, m.header.meetingId)
+    val body = WhiteboardElementsCommittedRecordMsgBody(m.body.pageId, m.body.userId, m.body.elements,
+      PresentationPodsApp.pageRefsFor(state, Seq(m.body.pageId)))
+    outGW.recordOnly(BbbCommonEnvCoreMsg(envelope, WhiteboardElementsCommittedRecordMsg(header, body)))
   }
 
   private def handleMessageThatAffectsInactivity(msg: BbbCommonEnvCoreMsg): Unit = {
@@ -535,13 +552,6 @@ class MeetingActor(
       case m: SendCursorPositionPubMsg =>
         wbApp.handle(m, state, liveMeeting, msgBus)
         updateUserLastActivity(m.header.userId)
-      case m: DeleteWhiteboardAnnotationsPubMsg =>
-        wbApp.handle(m, state, liveMeeting, msgBus) // passing state but not modifying it
-        updateUserLastActivity(m.header.userId)
-      case m: SendWhiteboardAnnotationsPubMsg =>
-        wbApp.handle(m, state, liveMeeting, msgBus) // passing state but not modifying it
-        updateUserLastActivity(m.header.userId)
-      case m: GetWhiteboardAnnotationsReqMsg => wbApp.handle(m, liveMeeting, msgBus)
 
       // Poll
       case m: StartPollReqMsg =>

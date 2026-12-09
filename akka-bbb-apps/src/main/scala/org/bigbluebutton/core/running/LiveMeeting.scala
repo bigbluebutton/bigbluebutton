@@ -20,7 +20,6 @@ class LiveMeeting(
     val pads:                  Pads,
     val registeredUsers:       RegisteredUsers,
     val polls:                 Polls, // 2x
-    val wbModel:               WhiteboardModel,
     val presModel:             PresentationModel,
     val webcams:               Webcams,
     val voiceUsers:            VoiceUsers,
@@ -34,4 +33,5 @@ class LiveMeeting(
 ) {
   val audioFloorManager = new AudioFloorManager(props.meetingProp.intId)
   val voiceUserReconciler = new VoiceUserReconciler(props.meetingProp.intId)
+  val excalidrawBoard = new ExcalidrawBoard()
 }

@@ -4,7 +4,12 @@ import { elements as e } from '../core/elements';
 import { DrawShape } from './drawShape';
 import { snapshotComparison } from './util';
 
-const referenceDrawnShape = `${e.wbDrawnShape} svg path`;
+const referenceDrawnShape = () => `${e.wbDrawnShape} svg path`;
+
+// The style the whiteboard applies for the buttons the tests click: "fill" is the light red
+// background swatch; the largest stroke is 4px ("extra bold").
+const filledColor = 'rgb(255, 201, 201)';
+const largeStroke = '4px';
 
 export class ChangeStyles extends DrawShape {
   async changingColor() {
@@ -16,11 +21,11 @@ export class ChangeStyles extends DrawShape {
     await this.modPage.press('Escape');
     // check for the new shape color
     await expect(
-      await this.modPage.page.$eval(referenceDrawnShape, (element) => getComputedStyle(element).stroke),
+      await this.modPage.page.$eval(referenceDrawnShape(), (element) => getComputedStyle(element).stroke),
       'should the color of the shape be red',
     ).toBe('rgb(224, 49, 49)');
     await expect(
-      this.userPage.page.locator(referenceDrawnShape).first(),
+      this.userPage.page.locator(referenceDrawnShape()).first(),
       'should the color of the shape be red for the viewer',
     ).toHaveCSS('stroke', 'rgb(224, 49, 49)');
     await snapshotComparison(this.modPage, this.userPage, 'change-color');
@@ -35,13 +40,13 @@ export class ChangeStyles extends DrawShape {
     await this.modPage.press('Escape');
     // check for the filled shaped
     await expect(
-      await this.modPage.page.$eval(referenceDrawnShape, (element) => getComputedStyle(element).fill),
-      'should the inner color of the shape be gray',
-    ).toBe('rgb(232, 232, 232)');
+      await this.modPage.page.$eval(referenceDrawnShape(), (element) => getComputedStyle(element).fill),
+      'should the inner color of the shape be light red',
+    ).toBe(filledColor);
     await expect(
-      this.userPage.page.locator(referenceDrawnShape).first(),
-      'should the inner color of the shape be gray for the viewer',
-    ).toHaveCSS('fill', 'rgb(232, 232, 232)');
+      this.userPage.page.locator(referenceDrawnShape()).first(),
+      'should the inner color of the shape be light red for the viewer',
+    ).toHaveCSS('fill', filledColor);
     await snapshotComparison(this.modPage, this.userPage, 'fill-drawing');
   }
 
@@ -54,11 +59,11 @@ export class ChangeStyles extends DrawShape {
     await this.modPage.press('Escape');
     // check for the dashed shape
     await expect(
-      await this.modPage.page.$eval(referenceDrawnShape, (element) => getComputedStyle(element).strokeDasharray),
+      await this.modPage.page.$eval(referenceDrawnShape(), (element) => getComputedStyle(element).strokeDasharray),
       'should the shape be dashed',
     ).not.toBe('none');
     await expect(
-      this.userPage.page.locator(referenceDrawnShape).first(),
+      this.userPage.page.locator(referenceDrawnShape()).first(),
       'should the shape be dashed for the viewer',
     ).not.toHaveCSS('stroke-dasharray', 'none');
     await snapshotComparison(this.modPage, this.userPage, 'dash-drawing');
@@ -73,13 +78,13 @@ export class ChangeStyles extends DrawShape {
     await this.modPage.press('Escape');
     // check for the larger shape
     await expect(
-      await this.modPage.page.$eval(referenceDrawnShape, (element) => getComputedStyle(element).strokeWidth),
+      await this.modPage.page.$eval(referenceDrawnShape(), (element) => getComputedStyle(element).strokeWidth),
       'should the shape be with a larger stroke',
-    ).toBe('5px');
+    ).toBe(largeStroke);
     await expect(
-      this.userPage.page.locator(referenceDrawnShape).first(),
+      this.userPage.page.locator(referenceDrawnShape()).first(),
       'should the shape be with a larger stroke for the viewer',
-    ).toHaveCSS('stroke-width', '5px');
+    ).toHaveCSS('stroke-width', largeStroke);
     await snapshotComparison(this.modPage, this.userPage, 'size-drawing');
   }
 }

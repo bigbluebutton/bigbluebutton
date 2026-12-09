@@ -1,0 +1,44 @@
+# Element sync of the Excalidraw whiteboard (bbb-whiteboard-server, the Go server on 127.0.0.1:8788).
+# The session token is checked by bbb-web (same endpoint as GraphQL and /hocuspocus); the server
+# refuses an upgrade without Meeting-Id, User-Id and User-Currently-Online: true (401) and only
+# trusts the identity headers set here.
+location /whiteboard/ws {
+  set $wb_session_token $arg_sessionToken;
+  auth_request /bigbluebutton/connection/checkWhiteboardAuthorization;
+  auth_request_set $wb_meeting_id $sent_http_meeting_id;
+  auth_request_set $wb_user_id $sent_http_user_id;
+  auth_request_set $wb_user_name $sent_http_user_name;
+  auth_request_set $wb_user_is_moderator $sent_http_user_is_moderator;
+  auth_request_set $wb_user_is_presenter $sent_http_user_is_presenter;
+  auth_request_set $wb_user_currently_online $sent_http_user_currently_online;
+
+  proxy_pass http://127.0.0.1:8788/ws$is_args$args;
+  proxy_http_version 1.1;
+  proxy_set_header Upgrade $http_upgrade;
+  proxy_set_header Connection "Upgrade";
+  proxy_set_header Host $host;
+  proxy_read_timeout 120s;
+
+  proxy_set_header Meeting-Id $wb_meeting_id;
+  proxy_set_header User-Id $wb_user_id;
+  proxy_set_header User-Name $wb_user_name;
+  proxy_set_header User-Is-Moderator $wb_user_is_moderator;
+  proxy_set_header User-Is-Presenter $wb_user_is_presenter;
+  proxy_set_header User-Currently-Online $wb_user_currently_online;
+}
+
+location = /bigbluebutton/connection/checkWhiteboardAuthorization {
+  internal;
+  proxy_pass               http://127.0.0.1:8090/bigbluebutton/connection/checkGraphqlAuthorization;
+  proxy_pass_request_body  off;
+  proxy_set_header         Content-Length "";
+  proxy_set_header         X-Original-URI $request_uri;
+  proxy_set_header         X-Original-Method $request_method;
+  proxy_set_header         X-session-token $wb_session_token;
+  proxy_set_header         Cookie $http_cookie;
+}
+
+# Export, recording, health and the metrics are for local services only.
+location /whiteboard/ {
+  return 404;
+}

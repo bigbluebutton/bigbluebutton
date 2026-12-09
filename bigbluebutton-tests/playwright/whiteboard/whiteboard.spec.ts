@@ -8,6 +8,7 @@ import { DrawShape } from './drawShape';
 import { EditedShapeRemoved } from './editedShapeRemoved';
 import { MenuArrowKeys } from './menuArrowKeys';
 import { MultiUserWhiteboard } from './multiUserWhiteboard';
+import { NavigationLimits } from './navigationLimits';
 import { PageIdentity } from './pageIdentity';
 import { ShapeOptions } from './shapeOptions';
 import { ShapeTools } from './shapeTools';
@@ -413,14 +414,11 @@ test.describe.parallel('Whiteboard tools', { tag: '@ci' }, () => {
       await touchPinchZoom.twoFingerPanReachesViewer();
     });
 
-    test('Viewer touch gestures move no camera and keep the two-finger undo', async ({
-      browser,
-      context,
-    }, testInfo) => {
+    test('Viewer pinch moves no camera', async ({ browser, context }, testInfo) => {
       linkIssue(26079);
       const touchPinchZoom = new TouchPinchZoom(browser, context);
       await touchPinchZoom.initTouchPages(testInfo, { touch: 'viewer' });
-      await touchPinchZoom.viewerTouchGestures();
+      await touchPinchZoom.viewerPinchMovesNoCamera();
     });
   });
 });
@@ -467,6 +465,68 @@ test.describe.parallel('Clear annotations', { tag: '@ci' }, () => {
     const whiteboard = new MultiUserWhiteboard(browser, context);
     await whiteboard.initPages(page, testInfo);
     await whiteboard.cancelClearAnnotations();
+  });
+});
+
+// What each user may do with their view of the whiteboard when it is not infinite.
+test.describe.parallel('Whiteboard navigation limits', { tag: '@ci' }, () => {
+  test('Presenter cannot move or shrink the slide at 100% zoom', async ({ browser, context, page }, testInfo) => {
+    const navigation = new NavigationLimits(browser, context);
+    await navigation.initModPage(page, { testInfo });
+    await navigation.presenterCannotMoveSlideAtFitZoom();
+  });
+
+  test('Viewer and non-presenter moderator cannot interact with the whiteboard when multi-user is off', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    const navigation = new NavigationLimits(browser, context);
+    await navigation.initModPage(page, { testInfo });
+    await navigation.initModPage2(context, { testInfo });
+    await navigation.initUserPage(context, { testInfo });
+    await navigation.nonWritersCannotInteract();
+  });
+
+  test('Viewer with whiteboard access changes a style on a small window', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    const navigation = new NavigationLimits(browser, context);
+    await navigation.initModPage(page, { testInfo });
+    await navigation.initUserPage(context, { testInfo });
+    await navigation.writerChangesStyleInSmallWindow();
+  });
+
+  test('Presenter wheel zooms at the pointer in 25% steps', async ({ browser, context, page }, testInfo) => {
+    const navigation = new NavigationLimits(browser, context);
+    await navigation.initModPage(page, { testInfo });
+    await navigation.wheelZoomsAtPointer();
+  });
+
+  test('Viewer with whiteboard access cannot move a zoomed slide', async ({ browser, context, page }, testInfo) => {
+    const navigation = new NavigationLimits(browser, context);
+    await navigation.initModPage(page, { testInfo });
+    await navigation.initUserPage(context, { testInfo });
+    await navigation.writerCannotMoveZoomedSlide();
+  });
+
+  test('Presenter wheel on a zoomed slide', async ({ browser, context, page }, testInfo) => {
+    const navigation = new NavigationLimits(browser, context);
+    await navigation.initModPage(page, { testInfo });
+    await navigation.presenterWheelOnZoomedSlide();
+  });
+
+  test('Viewer with whiteboard access moves own shapes on a small window', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    const navigation = new NavigationLimits(browser, context);
+    await navigation.initModPage(page, { testInfo });
+    await navigation.initUserPage(context, { testInfo });
+    await navigation.writerMovesOwnShapesInSmallWindow();
   });
 });
 

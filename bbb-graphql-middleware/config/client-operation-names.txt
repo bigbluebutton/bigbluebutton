@@ -22,11 +22,12 @@ ChatSubscription
 ClearAllUsersReaction
 ConnStatusReport
 ConnStatusWithTraceLog
-CurrentPageAnnotationsQuery
 CurrentPresentationPagesSubscription
 CurrentUserConnStatus
 EjectFromMeeting
 EjectFromVoice
+ExcalidrawCursorUsersSubscription
+ExcalidrawWritersSubscription
 ExternalVideoStart
 ExternalVideoStop
 ExternalVideoUpdate
@@ -49,6 +50,8 @@ Patched_ConnStatusReport
 Patched_ConnStatusWithTraceLog
 Patched_CurrentPresentationPagesSubscription
 Patched_CurrentUserConnStatus
+Patched_ExcalidrawCursorUsersSubscription
+Patched_ExcalidrawWritersSubscription
 Patched_FetchPluginDataChannelEntry
 Patched_FetchPluginDataChannelPublicEntry
 Patched_GetAudioCaptionsCount
@@ -70,7 +73,6 @@ Patched_UsersBasicInfo
 Patched_UsersCount
 Patched_VideoStreams
 Patched_activeCaptions
-Patched_annotationHistoryStream
 Patched_chatMessages
 Patched_currentPresentationSubscription
 Patched_getBreakoutData
@@ -91,7 +93,6 @@ Patched_pinnedChatMessage
 Patched_presenterRequestSubscription
 Patched_userCurrentSubscription
 Patched_userIsInvited
-Patched_whiteboardCursorAccessSubscription
 Patched_whiteboardWriteAccessSubscription
 PluginConfigurationQuery
 PluginDataChannelDeleteEntry
@@ -108,8 +109,6 @@ PollPublishResult
 PollResults
 PollSubmitTypedVote
 PollSubmitVote
-PresAnnotationDelete
-PresAnnotationSubmit
 PresentationExport
 PresentationInsertBlankPage
 PresentationPublishCursor
@@ -169,7 +168,6 @@ UsersBasicInfo
 UsersCount
 VideoStreams
 activeCaptions
-annotationHistoryStream
 chatMessages
 currentPresentationSubscription
 getBreakouts
@@ -214,5 +212,4 @@ userLastSentPrivateChatMessage
 userLastSentPublicChatMessage
 userSetPresenterRequest
 userUnmuteRequestAnswer
-whiteboardCursorAccessSubscription
 whiteboardWriteAccessSubscription

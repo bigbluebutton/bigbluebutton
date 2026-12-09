@@ -486,6 +486,10 @@ display_bigbluebutton_status () {
         units="$units bbb-shared-notes-server"
     fi
 
+    if [ -f /usr/lib/systemd/system/bbb-whiteboard-server.service ]; then
+        units="$units bbb-whiteboard-server"
+    fi
+
     line='—————————————————————————————►'
     for unit in $units; do
         status=$(systemctl is-active "$unit")
@@ -1317,6 +1321,33 @@ check_state() {
         if ! ss -ant | grep '8888' > /dev/null; then
             echo "# Warning: There is no application server listening to port 8888."
             echo
+        fi
+    fi
+
+    if [ -f /usr/lib/systemd/system/bbb-whiteboard-server.service ]; then
+        if ! timeout 3s curl -sf http://127.0.0.1:8788/health > /dev/null; then
+            echo "# Warning: bbb-whiteboard-server does not report healthy on http://127.0.0.1:8788/health"
+            echo "#          (the service is down, or it cannot reach Postgres or Redis)"
+            echo
+        fi
+
+        # The server's limits.maxElementsPerPage and the client's public.whiteboard.maxNumberOfAnnotations
+        # must be equal: otherwise the server rejects with page-full what the client drew, or the reverse.
+        WB_MAX_ELEMENTS=""
+        if [ -f /etc/bigbluebutton/bbb-whiteboard-server.yml ]; then
+            WB_MAX_ELEMENTS=$(yq-go e '.limits.maxElementsPerPage' /etc/bigbluebutton/bbb-whiteboard-server.yml 2> /dev/null)
+        fi
+        if [ -z "$WB_MAX_ELEMENTS" ] || [ "$WB_MAX_ELEMENTS" = "null" ]; then
+            WB_MAX_ELEMENTS=$(yq-go e '.limits.maxElementsPerPage' /usr/share/bbb-whiteboard-server/default.yml 2> /dev/null)
+        fi
+        if [ -n "$HTML5_CONFIG" ]; then
+            HTML5_MAX_ANNOTATIONS=$(echo "$HTML5_CONFIG" | yq-go e '.public.whiteboard.maxNumberOfAnnotations' -)
+            if [ -n "$WB_MAX_ELEMENTS" ] && [ "$WB_MAX_ELEMENTS" != "null" ] && [ "$WB_MAX_ELEMENTS" != "$HTML5_MAX_ANNOTATIONS" ]; then
+                echo "# Warning: bbb-whiteboard-server limits.maxElementsPerPage ($WB_MAX_ELEMENTS) differs from"
+                echo "#          public.whiteboard.maxNumberOfAnnotations ($HTML5_MAX_ANNOTATIONS) of the HTML5 client"
+                echo "#          (/etc/bigbluebutton/bbb-whiteboard-server.yml, /etc/bigbluebutton/bbb-html5.yml)"
+                echo
+            fi
         fi
     fi
 

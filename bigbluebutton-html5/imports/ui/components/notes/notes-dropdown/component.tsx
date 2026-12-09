@@ -9,7 +9,7 @@ import {
   Presentation,
   PRESENTATIONS_SUBSCRIPTION,
   PresentationsSubscriptionResponse,
-} from '/imports/ui/components/whiteboard/queries';
+} from '/imports/ui/components/presentation/queries';
 import Service from './service';
 import useDeduplicatedSubscription from '/imports/ui/core/hooks/useDeduplicatedSubscription';
 import { useIsPresentationEnabled } from '/imports/ui/services/features';

@@ -5,7 +5,7 @@ import * as path from 'path';
 import { ELEMENT_WAIT_LONGER_TIME, ELEMENT_WAIT_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
 import { DrawShape } from './drawShape';
-import { getTldrawEditor } from './util';
+import { getWhiteboardEditor } from './util';
 
 // Read the zoom percentage text from the toolbar's resetZoomButton (e.g. "150%").
 // customIcon renders the stateZoomPct string directly as text inside the button;
@@ -18,14 +18,11 @@ async function getToolbarZoomText(page: Page): Promise<string | null> {
   });
 }
 
-// Read camera.z from the tldraw shapes layer inline style transform.
-// tldraw applies the transform imperatively via:
-//   el.style.setProperty("transform", `scale(${z}) translate(${x}px, ${y}px)`)
-// on the element with classes .tl-html-layer and .tl-shapes.
-// Note: the [data-testid="layer"] attribute does NOT exist in this tldraw build.
+// Read camera.z from the inline style transform of the whiteboard camera layer
+// (e.wbCameraLayer): `scale(${z}) translate(${x}px, ${y}px)`.
 async function getCameraZoom(page: Page): Promise<number | null> {
-  return page.evaluate(() => {
-    const layer = document.querySelector('.tl-html-layer.tl-shapes') as HTMLElement | null;
+  return page.evaluate((selector) => {
+    const layer = document.querySelector(selector) as HTMLElement | null;
     if (!layer) return null;
     const t = layer.style.transform;
     if (t && t !== 'none') {
@@ -36,7 +33,7 @@ async function getCameraZoom(page: Page): Promise<number | null> {
     const computed = getComputedStyle(layer).transform;
     if (!computed || computed === 'none') return null;
     return new DOMMatrix(computed).m11; // m11 = scaleX = camera.z
-  });
+  }, e.wbCameraLayer);
 }
 
 // Read #presentationInnerWrapper offsetWidth — this equals svgWidth (the slide's
@@ -53,7 +50,7 @@ async function getWrapperWidth(page: Page): Promise<number> {
 async function getSlideScale(page: Page): Promise<number> {
   return page.evaluate(() => {
     const wrapper = document.getElementById('presentationInnerWrapper');
-    const slide = document.querySelector('#whiteboard-element .tl-image');
+    const slide = document.querySelector('#whiteboard-element [data-test="wbSlideImage"]');
     return wrapper?.offsetWidth && slide ? slide.getBoundingClientRect().width / wrapper.offsetWidth : 0;
   });
 }
@@ -65,7 +62,7 @@ async function waitForSlideScale(page: Page, scale: number, previousWidth?: numb
     .waitForFunction(
       ([expectedScale, widthBefore]) => {
         const wrapper = document.getElementById('presentationInnerWrapper');
-        const slide = document.querySelector('#whiteboard-element .tl-image');
+        const slide = document.querySelector('#whiteboard-element [data-test="wbSlideImage"]');
         if (!wrapper?.offsetWidth || !slide || wrapper.offsetWidth === widthBefore) return false;
         const current = slide.getBoundingClientRect().width / wrapper.offsetWidth;
         return Math.abs(current - expectedScale) < 0.01 * expectedScale;
@@ -127,8 +124,8 @@ export class WhiteboardResize extends DrawShape {
     await this.userPage.waitForSelector(e.whiteboard);
     await this.modPage.waitForSelector(e.resetZoomButton);
 
-    const modSlideImg = this.modPage.page.locator('#whiteboard-element .tl-image').first();
-    const userSlideImg = this.userPage.page.locator('#whiteboard-element .tl-image').first();
+    const modSlideImg = this.modPage.page.locator(e.currentSlideImg).first();
+    const userSlideImg = this.userPage.page.locator(e.currentSlideImg).first();
 
     await modSlideImg.waitFor({ state: 'visible', timeout: ELEMENT_WAIT_LONGER_TIME });
     await userSlideImg.waitFor({ state: 'visible', timeout: ELEMENT_WAIT_LONGER_TIME });
@@ -262,8 +259,8 @@ export class WhiteboardResize extends DrawShape {
     await this.userPage.waitForSelector(e.whiteboard);
     await this.modPage.waitForSelector(e.resetZoomButton);
 
-    const modSlideImg = this.modPage.page.locator('#whiteboard-element .tl-image').first();
-    const userSlideImg = this.userPage.page.locator('#whiteboard-element .tl-image').first();
+    const modSlideImg = this.modPage.page.locator(e.currentSlideImg).first();
+    const userSlideImg = this.userPage.page.locator(e.currentSlideImg).first();
 
     await modSlideImg.waitFor({ state: 'visible', timeout: ELEMENT_WAIT_LONGER_TIME });
     await userSlideImg.waitFor({ state: 'visible', timeout: ELEMENT_WAIT_LONGER_TIME });
@@ -274,12 +271,11 @@ export class WhiteboardResize extends DrawShape {
     await waitForPresentationLayout(this.userPage.page);
     const fitScale = await getSlideScale(this.modPage.page);
 
-    // ── 2. Zoom in 2× via direct tldraw editor access (no server round-trip) ────
+    // ── 2. Zoom in 2× via the whiteboard test handle (bbbWhiteboardEditor) ─────
     // Ctrl++ goes through zoomChanger → server → syncCamera, making the final
     // camera state timing-dependent and non-deterministic across runs.
-    // Instead, access the editor via React fiber and call setCamera directly.
-    // This sets storedZoomRatio > 1 via the store listener without a server call.
-    const editor = await getTldrawEditor(this.modPage.page);
+    // Instead, set the camera directly, as a user zoom of the presenter.
+    const editor = await getWhiteboardEditor(this.modPage.page);
     const zoomed = await editor.evaluate((value) => {
       const cam = value.getCamera();
       const vb = value.getViewportScreenBounds();
@@ -296,7 +292,7 @@ export class WhiteboardResize extends DrawShape {
     });
     await editor.dispose();
 
-    expect(zoomed, 'tldraw editor must be accessible via React fiber for direct camera zoom').toBe(true);
+    expect(zoomed, 'the whiteboard test handle must be available for a direct camera zoom').toBe(true);
 
     // Let the zoomed camera settle.
     await waitForSlideScale(this.modPage.page, 2 * fitScale);
@@ -355,7 +351,7 @@ export class WhiteboardResize extends DrawShape {
     await this.userPage.waitForSelector(e.whiteboard);
     await this.modPage.waitForSelector(e.resetZoomButton);
 
-    const modSlideImg = this.modPage.page.locator('#whiteboard-element .tl-image').first();
+    const modSlideImg = this.modPage.page.locator(e.currentSlideImg).first();
 
     await modSlideImg.waitFor({ state: 'visible', timeout: ELEMENT_WAIT_LONGER_TIME });
 
@@ -449,8 +445,8 @@ export class WhiteboardResize extends DrawShape {
     await this.userPage.waitForSelector(e.whiteboard);
     await this.modPage.waitForSelector(e.resetZoomButton);
 
-    const modSlideImg = this.modPage.page.locator('#whiteboard-element .tl-image').first();
-    const userSlideImg = this.userPage.page.locator('#whiteboard-element .tl-image').first();
+    const modSlideImg = this.modPage.page.locator(e.currentSlideImg).first();
+    const userSlideImg = this.userPage.page.locator(e.currentSlideImg).first();
 
     await modSlideImg.waitFor({ state: 'visible', timeout: ELEMENT_WAIT_LONGER_TIME });
     await userSlideImg.waitFor({ state: 'visible', timeout: ELEMENT_WAIT_LONGER_TIME });

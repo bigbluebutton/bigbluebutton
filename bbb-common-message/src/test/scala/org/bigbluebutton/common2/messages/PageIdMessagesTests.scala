@@ -60,38 +60,8 @@ class PageIdMessagesTests extends UnitSpec2 {
     }
   }
 
-  "SendWhiteboardAnnotationsEvtMsgBody" should "carry one PageRef per page of the batch" in {
-    val other = "8a7b6c5d-4e3f-4a1b-8c9d-0e1f2a3b4c5d"
-    val annotations = Array(AnnotationVO("shape:a", Map("x" -> 1), pageId, "u1"), AnnotationVO("shape:b", Map("x" -> 2), other, "u1"))
-    val refs = Map(pageId -> PageRef(presId, 1), other -> PageRef(presId, 5))
-    val json = JsonUtil.toJson(SendWhiteboardAnnotationsEvtMsgBody(pageId, annotations, refs))
-    JsonUtil.fromJson[SendWhiteboardAnnotationsEvtMsgBody](json) match {
-      case Success(body) =>
-        assert(body.whiteboardId == pageId)
-        assert(body.annotations.map(a => (a.id, a.wbId)).toList == List(("shape:a", pageId), ("shape:b", other)))
-        assert(body.pageRefs == refs)
-      case Failure(ex) => fail(ex)
-    }
-  }
-
-  it should "refuse a body without pageRefs" in {
-    assert(JsonUtil.fromJson[SendWhiteboardAnnotationsEvtMsgBody](s"""{"whiteboardId":"$pageId","annotations":[]}""").isFailure)
-  }
-
-  "DeleteWhiteboardAnnotationsEvtMsgBody" should "carry pageRefs" in {
-    val refs = Map(pageId -> PageRef(presId, 3))
-    JsonUtil.fromJson[DeleteWhiteboardAnnotationsEvtMsgBody](
-      JsonUtil.toJson(DeleteWhiteboardAnnotationsEvtMsgBody(pageId, Array("shape:a"), refs))
-    ) match {
-      case Success(body) =>
-        assert(body.annotationsIds.toList == List("shape:a"))
-        assert(body.pageRefs == refs)
-      case Failure(ex) => fail(ex)
-    }
-  }
-
   "PresentationPageForExport" should "carry the pageId next to the position" in {
-    val stored = StoredAnnotations("job", presId, List(PresentationPageForExport(2, 1440, 1080, Array.empty, pageId)))
+    val stored = StoredAnnotations("job", presId, List(PresentationPageForExport(2, 1440, 1080, pageId)))
     JsonUtil.fromJson[StoredAnnotations](JsonUtil.toJson(stored)) match {
       case Success(s) =>
         assert(s.pages.map(p => (p.page, p.pageId)) == List((2, pageId)))

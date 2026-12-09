@@ -396,6 +396,22 @@ def build_tldraw_shape(image_shapes, slide, shape)
   image_shapes.push(tldraw_shape)
 end
 
+# An Excalidraw element state for excalidraw.json: shown from `timestamp` until the
+# next state of the same element, or until `undo` when it was deleted.
+def build_excalidraw_element(image_elements, slide, shape)
+  return if shape[:in] == shape[:out]
+  return if shape[:in] >= slide[:out]
+  return if !shape[:out].nil? && shape[:out] <= slide[:in]
+  return if !shape[:undo].nil? && shape[:undo] <= slide[:in]
+
+  image_elements.push(
+    id: shape[:id],
+    timestamp: shape[:in],
+    undo: (shape[:undo].nil? ? -1 : shape[:undo]),
+    element: shape[:element]
+  )
+end
+
 def svg_render_shape(canvas, slide, shape, image_id)
   shape_in = shape[:in]
   shape_out = shape[:out]
@@ -440,7 +456,7 @@ def svg_render_shape(canvas, slide, shape, image_id)
 end
 
 @svg_image_id = 1
-def svg_render_image(svg, slide, shapes, tldraw, tldraw_shapes)
+def svg_render_image(svg, slide, shapes, tldraw, tldraw_shapes, excalidraw_scenes = nil)
   slide_number = slide[:slide]
   presentation = slide[:presentation]
   slide_in = slide[:in]
@@ -472,7 +488,13 @@ def svg_render_image(svg, slide, shapes, tldraw, tldraw_shapes)
 
   shapes = shapes[presentation][slide_number]
 
-  if !tldraw
+  if excalidraw_scenes
+    image_elements = []
+    shapes.each do |shape|
+      build_excalidraw_element(image_elements, slide, shape)
+    end
+    excalidraw_scenes[image_id] = { timestamp: slide_in, elements: image_elements }
+  elsif !tldraw
     canvas = doc.create_element('g',
                                 class: 'canvas', id: "canvas#{image_id}",
                                 image: "image#{image_id}", display: 'none')
@@ -640,6 +662,33 @@ def events_parse_tldraw_shape(shapes, event, current_presentation, current_slide
   end
 
   shapes << shape
+end
+
+# ExcalidrawElementEvent: the full element as the whiteboard server accepted it. The
+# previous state of the same element ends here; a deleted element ends its last state.
+def events_parse_excalidraw_element(shapes, event, current_presentation, current_slide, timestamp)
+  presentation = determine_presentation(event.at_xpath('presentation'), current_presentation)
+  slide = determine_slide_key(event, current_slide)
+  shapes[presentation] ||= {}
+  shapes[presentation][slide] ||= []
+  shapes = shapes[presentation][slide]
+
+  element_id = event.at_xpath('elementId').text
+  prev_pos = shapes.rindex { |s| s[:id] == element_id }
+  prev_shape = prev_pos ? shapes[prev_pos] : nil
+  prev_shape[:out] = timestamp if prev_shape && prev_shape[:out].nil?
+
+  if event.at_xpath('isDeleted')&.text == 'true'
+    # Every earlier state ends here too: players show the latest state that is not undone.
+    set_undo_helper(shapes, :id, element_id, timestamp)
+    return
+  end
+
+  shapes << {
+    id: element_id,
+    in: timestamp,
+    element: JSON.parse(event.at_xpath('elementData').text),
+  }
 end
 
 def events_parse_shape(shapes, event, current_presentation, current_slide, timestamp)
@@ -925,6 +974,12 @@ def process_presentation(package_dir)
   shapes = {}
   tldraw = @version_atleast_2_6_0
   tldraw_shapes = {'bbb_version': BigBlueButton::Events.bbb_version(@doc)}
+  # Excalidraw recordings use the tldraw coordinates for slides, pan/zoom and cursors,
+  # and write their elements to excalidraw.json instead of tldraw.json.
+  excalidraw = BigBlueButton::Events.whiteboard_engine(@doc) == 'excalidraw'
+  excalidraw_scenes = if excalidraw
+                        { bbb_version: BigBlueButton::Events.bbb_version(@doc), format: 'excalidraw', formatVersion: 1 }
+                      end
 
   # Iterate through the events.xml and store the events, building the
   # xml files as we go
@@ -1001,6 +1056,9 @@ def process_presentation(package_dir)
     when 'AddTldrawShapeEvent'
       events_parse_tldraw_shape(shapes, event, current_presentation, current_slide, timestamp)
 
+    when 'ExcalidrawElementEvent'
+      events_parse_excalidraw_element(shapes, event, current_presentation, current_slide, timestamp) if excalidraw
+
     when 'UndoShapeEvent', 'UndoAnnotationEvent', 'DeleteTldrawShapeEvent'
       events_parse_undo(shapes, event, current_presentation, current_slide, timestamp)
 
@@ -1040,7 +1098,7 @@ def process_presentation(package_dir)
       else
         if slide
           slide[:out] = timestamp
-          svg_render_image(svg, slide, shapes, tldraw, tldraw_shapes)
+          svg_render_image(svg, slide, shapes, tldraw, tldraw_shapes, excalidraw_scenes)
         end
 
         BigBlueButton.logger.info("Presentation #{current_presentation} Slide #{current_slide} Deskshare #{deskshare}")
@@ -1133,7 +1191,7 @@ def process_presentation(package_dir)
   # Add the last slide, panzoom, and cursor
   slide = slides.last
   slide[:out] = last_timestamp
-  svg_render_image(svg, slide, shapes, tldraw, tldraw_shapes)
+  svg_render_image(svg, slide, shapes, tldraw, tldraw_shapes, excalidraw_scenes)
   panzoom = panzooms.last
   panzoom[:out] = last_timestamp
   panzooms_emit_event(panzooms_rec, panzoom, tldraw)
@@ -1143,17 +1201,19 @@ def process_presentation(package_dir)
 
   cursors_doc = Builder::XmlMarkup.new(indent: 2)
   cursors_doc.instruct!
-  cursors_doc.recording(id: 'cursor_events', tldraw: tldraw) { |xml| xml << cursors_rec.target! }
+  whiteboard = excalidraw ? { whiteboard: 'excalidraw' } : {}
+  cursors_doc.recording(id: 'cursor_events', tldraw: tldraw, **whiteboard) { |xml| xml << cursors_rec.target! }
 
   panzooms_doc = Builder::XmlMarkup.new(indent: 2)
   panzooms_doc.instruct!
-  panzooms_doc.recording(id: 'panzoom_events', tldraw: tldraw) { |xml| xml << panzooms_rec.target! }
+  panzooms_doc.recording(id: 'panzoom_events', tldraw: tldraw, **whiteboard) { |xml| xml << panzooms_rec.target! }
 
   # And save the result
   File.write("#{package_dir}/#{@shapes_svg_filename}", shapes_doc.to_xml)
   File.write("#{package_dir}/#{@panzooms_xml_filename}", panzooms_doc.target!)
   File.write("#{package_dir}/#{@cursor_xml_filename}", cursors_doc.target!)
-  generate_json_file(package_dir, @tldraw_shapes_filename, tldraw_shapes) if tldraw
+  generate_json_file(package_dir, @tldraw_shapes_filename, tldraw_shapes) if tldraw && !excalidraw
+  generate_json_file(package_dir, @excalidraw_scenes_filename, excalidraw_scenes) if excalidraw
 end
 
 def process_chat_messages(events, bbb_props)
@@ -1379,6 +1439,7 @@ end
 @cursor_xml_filename = 'cursor.xml'
 @deskshare_xml_filename = 'deskshare.xml'
 @tldraw_shapes_filename = 'tldraw.json'
+@excalidraw_scenes_filename = 'excalidraw.json'
 @layout_xml_filename = 'layout.xml'
 @svg_shape_id = 1
 @svg_shape_unique_id = 1

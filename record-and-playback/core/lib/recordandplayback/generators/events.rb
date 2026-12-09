@@ -653,7 +653,8 @@ module BigBlueButton
         # The following events are considered to indicate that the presentation
         # area was actively used during the session.
         when 'AddShapeEvent', 'ModifyTextEvent', 'UndoShapeEvent',
-            'ClearPageEvent', 'AddTldrawShapeEvent', 'DeleteTldrawShapeEvent'
+            'ClearPageEvent', 'AddTldrawShapeEvent', 'DeleteTldrawShapeEvent',
+            'ExcalidrawElementEvent'
           BigBlueButton.logger.debug("Seen a #{event['eventname']} event, presentation area used.")
           presentation_used = true
         when 'SharePresentationEvent'
@@ -1288,7 +1289,8 @@ module BigBlueButton
         # The following events are considered to indicate that the presentation
         # area was actively used during the session.
         when 'AddShapeEvent', 'ModifyTextEvent', 'UndoShapeEvent',
-            'ClearPageEvent', 'AddTldrawShapeEvent', 'DeleteTldrawShapeEvent'
+            'ClearPageEvent', 'AddTldrawShapeEvent', 'DeleteTldrawShapeEvent',
+            'ExcalidrawElementEvent'
         BigBlueButton.logger.debug("Seen a #{event['eventname']} event, presentation area used.")
           return true
         # We ignore the first SharePresentationEvent, since it's the default
@@ -1356,6 +1358,13 @@ module BigBlueButton
     end
 
     # Version of the bbb server where it was recorded
+    # The whiteboard the meeting drew on: 'excalidraw' when the recording has a
+    # WhiteboardEngineEvent saying so, 'tldraw' otherwise (every older recording).
+    def self.whiteboard_engine(events)
+      engine = events.at_xpath("/recording/event[@eventname='WhiteboardEngineEvent']/engine")
+      engine&.text == 'excalidraw' ? 'excalidraw' : 'tldraw'
+    end
+
     def self.bbb_version(events)
       recording = events.at_xpath('/recording')
       recording['bbb_version']

@@ -184,7 +184,7 @@ class LearningDashboardActor(
       case m: BNSharedNotesUpdatedEvtMsg => handleBNSharedNotesUpdatedEvtMsg(m)
 
       // Whiteboard
-      case m: SendWhiteboardAnnotationsEvtMsg       => handleSendWhiteboardAnnotationsEvtMsg(m)
+      case m: WhiteboardElementsCommittedEvtMsg     => handleWhiteboardElementsCommittedEvtMsg(m)
 
       // Presentation
       case m: PresentationConversionCompletedEvtMsg => handlePresentationConversionCompletedEvtMsg(m)
@@ -284,17 +284,21 @@ class LearningDashboardActor(
     }
   }
 
-  private def handleSendWhiteboardAnnotationsEvtMsg(msg: SendWhiteboardAnnotationsEvtMsg) {
+  // A commit of bbb-whiteboard-server: the elements one user added, changed or deleted on a page.
+  // Commits that only delete elements are not counted.
+  private def handleWhiteboardElementsCommittedEvtMsg(msg: WhiteboardElementsCommittedEvtMsg) {
+    val drawsSomething = msg.body.elements.exists(el => !el.get("isDeleted").contains(true))
     for {
       meeting <- meetings.values.find(m => m.intId == msg.header.meetingId)
-      user <- findUserByIntId(meeting, msg.header.userId)
+      if drawsSomething
+      user <- findUserByIntId(meeting, msg.body.userId)
     } yield {
       val updatedUser = user.copy(totalOfWhiteboardAnnotations = user.totalOfWhiteboardAnnotations + 1)
       val updatedMeeting = meeting.copy(users = meeting.users + (updatedUser.userKey -> updatedUser))
 
       meetings += (updatedMeeting.intId -> updatedMeeting)
 
-      UserActivityDAO.insert(msg.header.meetingId, msg.header.userId, "whiteboard-annotation")
+      UserActivityDAO.insert(msg.header.meetingId, msg.body.userId, "whiteboard-annotation")
     }
   }
 

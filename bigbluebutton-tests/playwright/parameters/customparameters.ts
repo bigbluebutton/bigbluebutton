@@ -8,6 +8,7 @@ import {
   VIDEO_LOADING_WAIT_TIME,
 } from '../core/constants';
 import { elements as e } from '../core/elements';
+import { Page } from '../core/page';
 import { PAGE_COUNT, PAGE_NUMBER_STRIPES_PDF, pageStripes } from '../core/pageNumberStripes';
 import { checkScreenshots } from '../layouts/util';
 import {
@@ -24,6 +25,18 @@ import * as utilScreenShare from '../screenshare/util';
 import { MultiUsers } from '../user/multiusers';
 import { constants as c, LOGOUT_URL, LONG_GROUP_NAMES } from './constants';
 import * as util from './util';
+
+// The tool buttons of the whiteboard toolbar, in order. The toolbar also always has the styles button
+// (and, when allowed, the delete and actions buttons), which are not tools.
+async function expectToolbarTools(testPage: Page, tools: string[], description: string) {
+  const toolButtons = testPage.page.locator(`${e.wbToolbar} ${e.wbToolButton}`);
+  await expect(toolButtons, description).toHaveCount(tools.length, { timeout: ELEMENT_WAIT_TIME });
+  await expect
+    .poll(() => toolButtons.evaluateAll((buttons) => buttons.map((b) => b.getAttribute('data-test'))), {
+      message: description,
+    })
+    .toEqual(tools.map((tool) => `wbTool-${tool}`));
+}
 
 export class CustomParameters extends MultiUsers {
   async showPublicChatOnLogin() {
@@ -717,15 +730,15 @@ export class CustomParameters extends MultiUsers {
   async multiUserPenOnly() {
     await this.modPage.waitAndClick(e.multiUsersWhiteboardOn);
     await this.userPage.hasElement(e.wbToolbar, 'should display the whiteboard toolbar');
-    await this.userPage.hasElementCount(`${e.wbToolbar} button`, 1, 'should display only 1 tool (pen)');
+    await expectToolbarTools(this.userPage, ['draw'], 'should display only 1 tool (pen)');
   }
 
   async presenterTools() {
     await this.modPage.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
     await this.modPage.hasElement(e.wbToolbar, 'should display the whiteboard toolbar');
-    await this.modPage.hasElementCount(
-      `${e.wbToolbar} button`,
-      3,
+    await expectToolbarTools(
+      this.modPage,
+      ['select', 'draw', 'arrow'],
       'should display only the 3 elements passed in the parameter (select, draw and arrow)',
     );
   }
@@ -733,9 +746,9 @@ export class CustomParameters extends MultiUsers {
   async multiUserTools() {
     await this.modPage.waitAndClick(e.multiUsersWhiteboardOn);
     await this.userPage.hasElement(e.wbToolbar, 'should display the whiteboard toolbar');
-    await this.userPage.hasElementCount(
-      `${e.wbToolbar} button`,
-      2,
+    await expectToolbarTools(
+      this.userPage,
+      ['arrow', 'text'],
       'should display only the 2 elements passed in the parameter (arrow and text)',
     );
   }

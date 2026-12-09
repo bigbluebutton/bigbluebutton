@@ -27,9 +27,7 @@ trait EndBreakoutRoomInternalMsgHdlr extends HandlerHelpers {
 
       val hasAnnotations = allPods.exists { pod =>
         pod.presentations.values.exists { pres =>
-          pres.pages.values.exists { page =>
-            liveMeeting.wbModel.getWhiteboard(page.id).annotationsMap.nonEmpty
-          }
+          pres.pages.values.exists(page => liveMeeting.excalidrawBoard.elementCount(page.id) > 0)
         }
       }
 

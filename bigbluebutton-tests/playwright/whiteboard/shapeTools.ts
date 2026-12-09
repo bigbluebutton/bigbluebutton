@@ -14,7 +14,6 @@ export class ShapeTools extends DrawShape {
     // skip slide (blank slide)
     await skipSlide(this.modPage);
     // draw line
-    await this.modPage.waitAndClick(e.wbShapesButton);
     await this.modPage.waitAndClick(e.wbLineShape);
     await this.drawShapeMiddleSlide();
     // check if the line was drawn
@@ -48,7 +47,6 @@ export class ShapeTools extends DrawShape {
     await this.modPage.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
     await this.userPage.waitForSelector(e.whiteboard);
     // draw a line
-    await this.modPage.waitAndClick(e.wbShapesButton);
     await this.modPage.waitAndClick(e.wbLineShape);
     await this.drawShapeMiddleSlide();
     // erase the line

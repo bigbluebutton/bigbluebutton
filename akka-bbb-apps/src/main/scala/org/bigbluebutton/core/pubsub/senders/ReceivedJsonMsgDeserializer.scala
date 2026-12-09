@@ -39,6 +39,14 @@ trait ReceivedJsonMsgDeserializer extends SystemConfiguration {
     }
   }
 
+  def routeWhiteboardServerMsg[B <: WhiteboardServerStandardMsg](envelope: BbbCoreEnvelope, jsonNode: JsonNode)(implicit tag: TypeTag[B]): Unit = {
+    for {
+      m <- deserialize[B](jsonNode)
+    } yield {
+      send(m.header.meetingId, envelope, m)
+    }
+  }
+
   def routePadMsg[B <: PadStandardMsg](envelope: BbbCoreEnvelope, jsonNode: JsonNode)(implicit tag: TypeTag[B]): Unit = {
     for {
       m <- deserialize[B](jsonNode)

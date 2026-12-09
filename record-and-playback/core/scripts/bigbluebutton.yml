@@ -10,6 +10,8 @@ raw_deskshare_src: /var/bigbluebutton/deskshare
 raw_presentation_src: /var/bigbluebutton
 # BN_NOTES_ENDPOINT wins over this and recording.yml
 bn_notes_endpoint: http://127.0.0.1:8787/loopback/api/documents
+# bbb-whiteboard-server (Excalidraw whiteboard), for the final scene archived with the events
+whiteboard_endpoint: http://127.0.0.1:8788/loopback
 # Specify the notes formats we archive. The shared notes server exports
 # html, pdf, txt, md, json and yjs.
 notes_formats:

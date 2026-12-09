@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { defineMessages, injectIntl } from 'react-intl';
-import { toPng, toSvg } from 'html-to-image';
 import { toast } from 'react-toastify';
 import { UI_DATA_GETTER_SUBSCRIBED } from 'bigbluebutton-html-plugin-sdk/dist/cjs/ui-data/getters/consts';
 import * as PluginSdk from 'bigbluebutton-html-plugin-sdk';
@@ -113,9 +112,10 @@ const propTypes = {
   currentGroup: PropTypes.string,
   layoutContextDispatch: PropTypes.func.isRequired,
   isRTL: PropTypes.bool,
-  tldrawAPI: PropTypes.shape({
-    getSvg: PropTypes.func.isRequired,
-    getCurrentPageShapes: PropTypes.func.isRequired,
+  // The whiteboard's engine handle (DESIGN.md 4.3)
+  engineHandle: PropTypes.shape({
+    clearPage: PropTypes.func.isRequired,
+    exportSnapshotPng: PropTypes.func.isRequired,
   }),
   presentationDropdownItems: PropTypes.arrayOf(PropTypes.shape({
     id: PropTypes.string,
@@ -134,7 +134,7 @@ const PresentationMenu = (props) => {
     currentElement = '',
     currentGroup = '',
     fullscreenRef = null,
-    tldrawAPI = null,
+    engineHandle = null,
     handleToggleFullscreen,
     layoutContextDispatch,
     meetingName = '',
@@ -146,7 +146,6 @@ const PresentationMenu = (props) => {
     presentationDropdownItems,
     currentUser,
     whiteboardId,
-    persistShape,
     hasWBAccess,
   } = props;
 
@@ -155,88 +154,10 @@ const PresentationMenu = (props) => {
     loading: false,
   });
 
+  // The whiteboard renders the slide and the drawings itself.
   const extractSlideContentToImage = async () => {
-    const { isIos } = deviceInfo;
-    const { isSafari } = browserInfo;
-    const backgroundShape = tldrawAPI.getCurrentPageShapes().find((s) => s.id === `shape:BG-${whiteboardId}`);
-    const shapes = tldrawAPI.getCurrentPageShapes();
-    const pollShape = shapes.find((shape) => shape.type === 'poll');
-    const svgElem = await tldrawAPI.getSvg(
-      shapes
-        .filter((shape) => shape.type !== 'poll')
-        .map((shape) => shape.id),
-    );
-    svgElem.setAttribute('width', backgroundShape.props.w);
-    svgElem.setAttribute('height', backgroundShape.props.h);
-    svgElem.setAttribute('viewBox', `1 1 ${backgroundShape.props.w} ${backgroundShape.props.h}`);
-    if (pollShape) {
-      const pollShapeElement = document.getElementById(pollShape.id);
-      const pollShapeSvg = await toSvg(pollShapeElement);
-      const pollShapeImage = document.createElementNS('http://www.w3.org/2000/svg', 'image');
-      pollShapeImage.setAttribute('href', pollShapeSvg);
-      pollShapeImage.setAttribute('width', pollShape.props.w);
-      pollShapeImage.setAttribute('height', pollShape.props.h);
-      pollShapeImage.setAttribute('x', pollShape.x);
-      pollShapeImage.setAttribute('y', pollShape.y);
-      svgElem.appendChild(pollShapeImage);
-    }
-
-    // Embed the slide background as a credentialed data URL before rasterizing.
-    // tldraw's getSvg fetches image assets WITHOUT credentials, so under a
-    // cluster-proxy (client on the proxy origin, slide served by the BBB node
-    // origin) the slide request is answered with 401 and tldraw inlines the
-    // error page instead of the slide - the exported snapshot then shows a
-    // broken image. We re-fetch the slide from its asset src WITH credentials
-    // and replace the broken reference so the export matches what is on screen,
-    // on same-origin and cluster-proxy setups alike.
-    try {
-      const bgAssetId = backgroundShape?.props?.assetId;
-      const asset = bgAssetId
-        ? (tldrawAPI.getAsset?.(bgAssetId) || tldrawAPI.store?.get?.(bgAssetId))
-        : null;
-      const slideSrc = asset?.props?.src;
-      if (slideSrc) {
-        const response = await fetch(slideSrc, { credentials: 'include' });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const blob = await response.blob();
-        const slideDataUrl = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onloadend = () => resolve(reader.result);
-          reader.onerror = reject;
-          reader.readAsDataURL(blob);
-        });
-        svgElem.querySelectorAll('image').forEach((imageEl) => {
-          const href = imageEl.getAttribute('href') || imageEl.getAttribute('xlink:href');
-          // Annotations and polls are already valid data:image URIs; only the
-          // slide background fails to inline, so replace anything that is not.
-          if (!href || !href.startsWith('data:image')) {
-            imageEl.removeAttribute('xlink:href');
-            imageEl.setAttribute('href', slideDataUrl);
-          }
-        });
-      }
-    } catch (error) {
-      logger.warn({
-        logCode: 'presentation_snapshot_inline_image_error',
-        extraInfo: { error: error?.message || String(error) },
-      }, `Snapshot: failed to embed slide image for export: ${error?.message || error}`);
-    }
-
-    if (isIos || isSafari) {
-      const svgString = new XMLSerializer().serializeToString(svgElem);
-      const blob = new Blob([svgString], { type: 'image/svg+xml' });
-
-      return URL.createObjectURL(blob);
-    }
-    const width = svgElem?.width?.baseVal?.value ?? window.screen.width;
-    const height = svgElem?.height?.baseVal?.value ?? window.screen.height;
-
-    return toPng(svgElem, {
-      width,
-      height,
-      backgroundColor: '#FFF',
-      skipFonts: true,
-    });
+    if (!engineHandle) throw new Error('The whiteboard is not ready');
+    return engineHandle.exportSnapshotPng();
   };
 
   useEffect(() => {
@@ -271,7 +192,7 @@ const PresentationMenu = (props) => {
         updateUiDataHookPCurrentWhiteboardSVGWithAnnotationsForPlugin,
       );
     };
-  }, [tldrawAPI, whiteboardId]);
+  }, [engineHandle, whiteboardId]);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const toastId = useRef('presentation-menu-toast');
   const dropdownRef = useRef(null);
@@ -303,74 +224,6 @@ const PresentationMenu = (props) => {
     : intl.formatMessage(intlMessages.showToolsDesc)
   );
 
-  const extractShapes = (savedState) => {
-    let data;
-
-    // Check if savedState is a string (JSON) or an object
-    if (typeof savedState === 'string') {
-      try {
-        data = JSON.parse(savedState);
-      } catch (e) {
-        console.error('Error parsing JSON:', e);
-        return {};
-      }
-    } else if (typeof savedState === 'object' && savedState !== null) {
-      data = savedState;
-    } else {
-      console.error('Invalid savedState type:', typeof savedState);
-      return {};
-    }
-
-    // Check if 'records' key exists and extract shapes into an object keyed by shape ID
-    if (data && data.records) {
-      return data.records.reduce((acc, record) => {
-        if (record.typeName === 'shape') {
-          acc[record.id] = record;
-        }
-        return acc;
-      }, {});
-    }
-
-    return {};
-  };
-
-  const handleFileInput = (event) => {
-    const fileInput = event.target;
-    const file = fileInput.files[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const fileContent = e.target.result;
-        const dataObj = extractShapes(JSON.parse(fileContent));
-        const dataArray = Object.values(dataObj);
-        dataArray.forEach((originalShape) => {
-          const shape = {
-            ...originalShape,
-            parentId: `page:${whiteboardId}`,
-            meta: {
-              ...originalShape.meta,
-              createdBy: currentUser.userId,
-            },
-          };
-          persistShape(shape, whiteboardId, currentUser.isModerator);
-        });
-      };
-      reader.readAsText(file);
-
-      // Reset the file input
-      fileInput.value = '';
-    }
-  };
-
-  // const handleFileClick = () => {
-  //   const fileInput = document.getElementById('hiddenFileInput');
-  //   if (fileInput) {
-  //     fileInput.click();
-  //   } else {
-  //     console.error('File input not found');
-  //   }
-  // };
-
   function renderToastContent() {
     const { loading, hasError } = state;
 
@@ -399,8 +252,6 @@ const PresentationMenu = (props) => {
   }
 
   function getAvailableOptions() {
-    // if any item is changed, please verify the function handleMouseLeave in whiteboard/hooks.js
-    // to make sure the menu is closed when clicking on the options
     const menuItems = [];
 
     if (!isIphone) {
@@ -513,16 +364,6 @@ const PresentationMenu = (props) => {
       );
     }
 
-    // if (props.amIPresenter) {
-    //   menuItems.push({
-    //     key: 'list-item-load-shapes',
-    //     dataTest: 'loadShapes',
-    //     label: 'Load .tldr Data',
-    //     icon: 'pen_tool',
-    //     onClick: handleFileClick,
-    //   });
-    // }
-
     presentationDropdownItems.forEach((item, index) => {
       switch (item.type) {
         case PresentationDropdownItemType.OPTION:
@@ -568,17 +409,7 @@ const PresentationMenu = (props) => {
 
   const options = getAvailableOptions();
 
-  if (options.length === 0) {
-    const undoCtrls = document.getElementById('TD-Styles')?.nextSibling;
-    if (undoCtrls?.style) {
-      undoCtrls.style = 'padding:0px';
-    }
-    const styleTool = document.getElementById('TD-Styles')?.parentNode;
-    if (styleTool?.style) {
-      styleTool.style = 'right:0px';
-    }
-    return null;
-  }
+  if (options.length === 0) return null;
 
   return (
     <>
@@ -612,12 +443,6 @@ const PresentationMenu = (props) => {
           }}
           actions={options}
         />
-        <input
-          type="file"
-          id="hiddenFileInput"
-          style={{ display: 'none' }}
-          onChange={handleFileInput}
-        />
       </Styled.Right>
 
       <ConfirmationModal
@@ -625,15 +450,8 @@ const PresentationMenu = (props) => {
         isOpen={isClearModalOpen}
         onRequestClose={() => setIsClearModalOpen(false)}
         onConfirm={() => {
-          tldrawAPI?.deleteShapes(tldrawAPI?.getCurrentPageShapes().map((shape) => {
-            if (currentUser?.presenter
-              || currentUser.isModerator
-              || (shape?.meta?.createdBy === currentUser?.userId)
-            ) {
-              return shape?.id;
-            }
-            return '';
-          })?.filter((s) => s?.length > 0));
+          // The whiteboard server deletes what this user may delete (DESIGN.md 6.2, clearPage).
+          engineHandle?.clearPage();
           setIsClearModalOpen(false);
         }}
         priority="0"

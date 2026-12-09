@@ -77,6 +77,20 @@ The presenter can insert pages into the open presentation: a blank page, or the 
 - Each stage of an insert has a deadline in bbb-apps-akka; see [the configuration](/administration/customize#limit-the-time-an-insert-of-pages-may-take).
 - The PDF of each page of a presentation made from a PDF or an office document is kept, as `pages/page-<pageId>.pdf` in the directory of the presentation, and the conversion cache stores it. The annotated export and a breakout room with the current slide read the page from it; for a big page that is the downscaled version made at conversion.
 
+### Whiteboard
+
+#### Excalidraw is the whiteboard
+
+BigBlueButton 4.1 has one whiteboard, built on [Excalidraw](https://excalidraw.com/). The tldraw whiteboard is gone from the client and the server, together with the `whiteboardEngine` choice of 4.0. Drawings sync through `bbb-whiteboard-server`, which is now a required package. Recordings made with the tldraw whiteboard keep playing, and can still be reprocessed.
+
+#### The whiteboard server is written in Go
+
+`bbb-whiteboard-server` is a Go service. It keeps the names, port, socket path and configuration file of the earlier Node service, and runs by default with the options its load tests used: a server tick, receiver tiers, shared compression and the protocol capabilities the client asks for (batched frames, incremental previews, per-receiver views, compressed frames).
+
+#### Toolbar and behaviour
+
+The whiteboard toolbar is placed as in BigBlueButton 4.0: a column at the right of the board when there is room for it, a row at the bottom otherwise, with a "more" button for the tools that do not fit. A page surface is drawn under the slide, so slides with a transparent background stay readable. Keyboard shortcuts of the actions the whiteboard does not offer (lock, flip, copy as PNG, view modes and similar) are ignored.
+
 ### Installation
 
 #### Docker Compose
@@ -125,7 +139,7 @@ Recordings made with BigBlueButton 4.1 identify presentation pages by their page
 - `PresentationPagesInsertedEvent` (new): recorded when pages are inserted into a presentation; its `pageIds` element lists every page of the presentation after the insert, in page order.
 - `GotoSlideEvent`: the `id` element contains the page id; it was `<presentationName>/<pageNumber>`. The `slide` element is unchanged (0-based page number).
 - `ResizeAndMoveSlideEvent`: the `id` element contains the page id; it was `<presentationName>/<pageNumber>`.
-- Whiteboard events (`module="WHITEBOARD"`, for example `AddTldrawShapeEvent`, `DeleteTldrawShapeEvent` and `WhiteboardCursorMoveEvent`): the `whiteboardId` element contains the page id; it was `<presentationName>/<pageNumber>`. The `pageNumber` element is unchanged (0-based page number).
+- Whiteboard events (`module="WHITEBOARD"`, for example `ExcalidrawElementEvent` and `WhiteboardCursorMoveEvent`): the `whiteboardId` element contains the page id; it was `<presentationName>/<pageNumber>`. The `pageNumber` element is unchanged (0-based page number).
 
 The presentation files of a recording are named by the page id instead of the 1-based page number:
 
@@ -148,6 +162,10 @@ The keys of `presentation_text.json` follow the text file names (`slide-{pageId}
 - `allowModsToRequestCameraShare` added (default `false`). When `true`, moderators may ask a participant to share their webcam; the participant accepts or declines.
 - `defaultHideUsersWithoutCamera` added (default `false`). When `true`, meetings start with participants without a camera hidden from the webcam grid; per meeting it is the `hideUsersWithoutCamera` create parameter. See [Hide participants without camera](#hide-participants-without-camera).
 
+#### Removed
+
+- `defaultWhiteboardEngine` and `allowedWhiteboardEngines`: there is no whiteboard engine to choose.
+
 ### bbb-apps-akka settings changes
 
 - `apps.presentationInsertRequestTimeoutSec`, `apps.presentationInsertTransferTimeoutSec` and `apps.presentationInsertIdleTimeoutSec` added (default `30`, `300` and `180` seconds). The deadlines of the three stages of an insert of pages: from the upload token to the start of the file upload, from the start of the upload to the file accepted, and during the conversion without any progress. See [Limit the time an insert of pages may take](/administration/customize#limit-the-time-an-insert-of-pages-may-take).
@@ -162,6 +180,14 @@ These changes apply to the client configuration file (`/etc/bigbluebutton/bbb-ht
 - `public.chat.mentions.pickerLimit` (default `5`), `public.chat.mentions.pickerDebounceMs` (default `500`) and `public.chat.mentions.maxWords` (default `3`) - the mention list in the chat: how many participants it shows, the delay before a refined name is looked up, and how many words after the `@` still count as a name. See [Mention participants in the chat](#mention-participants-in-the-chat).
 - `public.layout.layoutViewEnabled` (default `true`) - whether moderators and the presenter get the Layout view button to hide participants without camera. Per meeting: `disabledFeatures=layoutView`. See [Hide participants without camera](#hide-participants-without-camera).
 - `public.presentation.insertPagesEnabled` (default `true`; absent counts as `false`) - allows the presenter to insert pages into the open presentation; bbb-apps-akka checks it on every request. See [Insert pages into a presentation](#insert-pages-into-a-presentation).
+
+#### Removed
+
+- Under `public.whiteboard`, the keys only the tldraw whiteboard read: `annotationsQueueProcessInterval`, `pointerDiameter`, `maxStickyNoteLength`, `maxHistoryStackSize`, `lockToolbarTools`, `annotations`, `styles`, `toolbar` and `locales`. The whiteboard toolbar is configured under `public.excalidrawWhiteboard.toolbar`; the keys shared with it (`cursorInterval`, the infinite whiteboard keys, `maxNumberOfAnnotations`, `maxNumberOfActiveUsers`, `slideSwapDecodeTimeoutMs`, `wheelZoomRequiresCtrl`) stay under `public.whiteboard`.
+
+### API changes
+
+- **create**: the `whiteboardEngine` parameter is removed. A `create` call that still sends it works as before and the parameter is ignored.
 
 ### Override file location changes
 

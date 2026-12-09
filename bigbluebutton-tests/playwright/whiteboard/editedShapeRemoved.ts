@@ -3,6 +3,7 @@ import { BrowserContext, expect, TestInfo } from '@playwright/test';
 import { ELEMENT_WAIT_LONGER_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
 import { Page } from '../core/page';
+import { WHITEBOARD_SOCKET_PATH } from '../excalidraw-whiteboard/sync';
 import { MultiUsers } from '../user/multiusers';
 
 export class EditedShapeRemoved extends MultiUsers {
@@ -10,28 +11,35 @@ export class EditedShapeRemoved extends MultiUsers {
 
   viewerSubmitDelayMs = 0;
 
-  // Joins the viewer through a proxy of its GraphQL socket that holds its annotation
-  // submits back for `viewerSubmitDelayMs`, as on a slow connection: the viewer's new
-  // shape then exists locally before the server has it.
+  // Joins the viewer through a proxy of its whiteboard socket that holds its commits
+  // back for `viewerSubmitDelayMs`, as on a slow connection: the viewer's new
+  // element then exists locally before the server has it.
   async initUserPageWithSlowSubmits(context: BrowserContext, testInfo: TestInfo, submitDelayMs: number) {
     this.viewerSubmitDelayMs = submitDelayMs;
     const page = await context.newPage();
-    await page.routeWebSocket('**/graphql', (pageSide) => {
-      const serverSide = pageSide.connectToServer();
-      pageSide.onMessage((message) => {
-        if (typeof message === 'string' && message.includes('PresAnnotationSubmit')) {
-          setTimeout(() => {
-            try {
-              serverSide.send(message);
-            } catch {
-              // the socket closed while the message was held
-            }
-          }, this.viewerSubmitDelayMs);
-          return;
-        }
-        serverSide.send(message);
-      });
-    });
+    await page.routeWebSocket(
+      (url) => url.pathname === WHITEBOARD_SOCKET_PATH,
+      (pageSide) => {
+        const serverSide = pageSide.connectToServer();
+        serverSide.onMessage((message) => pageSide.send(message));
+        pageSide.onClose((code, reason) => serverSide.close({ code, reason }));
+        serverSide.onClose((code, reason) => pageSide.close({ code, reason }));
+        pageSide.onMessage((message) => {
+          const text = typeof message === 'string' ? message : message.toString('utf8');
+          if (text.includes('"t":"commit"')) {
+            setTimeout(() => {
+              try {
+                serverSide.send(message);
+              } catch {
+                // the socket closed while the message was held
+              }
+            }, this.viewerSubmitDelayMs);
+            return;
+          }
+          serverSide.send(message);
+        });
+      },
+    );
     this.userPage = new Page(this.browser, page, testInfo);
     await this.userPage.init(false, { fullName: 'Attendee', meetingId: this.modPage.meetingId, testInfo });
   }
@@ -46,7 +54,7 @@ export class EditedShapeRemoved extends MultiUsers {
     await this.userPage.hasElement(e.whiteboard, 'should display the whiteboard for the viewer');
   }
 
-  // Leaves the viewer in the middle of editing a new text shape.
+  // Leaves the viewer in the middle of editing a new text element.
   private async viewerStartsTyping() {
     await this.userPage.waitAndClick(e.wbTextShape);
     const wbBox = await this.userPage.getElementBoundingBox(e.whiteboard);
@@ -82,8 +90,21 @@ export class EditedShapeRemoved extends MultiUsers {
     await this.modPage.waitAndClick(e.multiUsersWhiteboardOn);
     await this.viewerStartsTyping();
     await this.modPage.hasElement(e.wbTextTrue, 'presenter should see the text the viewer is typing');
+    // A new text reaches the server when its first edit ends (others only see a preview of it
+    // meanwhile), so the viewer finishes it and edits it again: Escape leaves the text
+    // selected and Enter opens it.
+    await this.userPage.press('Escape');
+    await this.userPage.wasRemoved(e.wbEditingTextArea, 'viewer should have finished the text');
+    await this.modPage.hasElement(e.wbTextTrue, 'presenter should have the text the viewer finished');
+    await this.userPage.press('Enter');
+    await this.userPage.hasElement(e.wbEditingTextArea, 'viewer should be editing the text again');
+    await this.userPage.page.keyboard.type(' again');
 
     await this.modPage.waitAndClick(e.wbSelectTool);
+    // Keyboard shortcuts reach the whiteboard only once its canvas has the focus.
+    const wbBox = await this.modPage.getElementBoundingBox(e.whiteboard);
+    if (!wbBox) throw new Error('whiteboard boundingBox is null');
+    await this.modPage.page.mouse.click(wbBox.x + 0.1 * wbBox.width, wbBox.y + 0.15 * wbBox.height);
     await this.modPage.press('ControlOrMeta+a');
     await this.modPage.press('Delete');
     await this.modPage.wasRemoved(e.wbTextTrue, 'presenter should have deleted the text');

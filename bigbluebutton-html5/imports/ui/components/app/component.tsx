@@ -170,7 +170,6 @@ const App: React.FC<AppProps> = ({
           />
           {shouldShowPresentation ? (
             <PresentationContainer
-              darkTheme={darkTheme}
               presentationIsOpen={presentationIsOpen}
             />
           ) : null}
@@ -228,7 +227,6 @@ const App: React.FC<AppProps> = ({
         <ConnectionStatusContainer />
         <ScreenReaderAlertContainer />
         <PresentationContainer
-          darkTheme={darkTheme}
           presentationIsOpen={presentationIsOpen}
         />
       </Styled.Layout>

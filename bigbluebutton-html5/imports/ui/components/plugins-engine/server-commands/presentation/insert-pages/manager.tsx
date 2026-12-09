@@ -12,7 +12,7 @@ import useDeduplicatedSubscription from '/imports/ui/core/hooks/useDeduplicatedS
 import {
   CURRENT_PRESENTATION_PAGE_SUBSCRIPTION,
   CurrentPresentationPageSubscriptionResponse,
-} from '/imports/ui/components/whiteboard/queries';
+} from '/imports/ui/components/presentation/queries';
 import {
   insertBlankPage,
   insertPages,

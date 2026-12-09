@@ -74,14 +74,8 @@ class FromAkkaAppsMsgSenderActor(msgSender: MessageSender)
       // flood other applications (e.g. bbb-web) with unnecessary messages
 
       // Whiteboard
-      case SendWhiteboardAnnotationsEvtMsg.NAME =>
-        msgSender.send("from-akka-apps-frontend-redis-channel", json)
       case SendCursorPositionEvtMsg.NAME =>
         msgSender.send(fromAkkaAppsRedisChannel, json)
-      case ClearWhiteboardEvtMsg.NAME =>
-        msgSender.send("from-akka-apps-frontend-redis-channel", json)
-      case DeleteWhiteboardAnnotationsEvtMsg.NAME =>
-        msgSender.send("from-akka-apps-frontend-redis-channel", json)
 
       // Chat
       case SendPublicMessageEvtMsg.NAME =>

@@ -4,7 +4,7 @@
   "description": "BigBlueButton's Presentation Annotation Exporter",
   "scripts": {
     "start": "node master.js",
-    "test": "node --test test/*.test.mjs",
+    "test": "node --test 'lib/**/*.test.js' 'test/*.test.mjs'",
     "lint:fix": "eslint --fix '**/*.js' --ignore-pattern 'node_modules/'",
     "lint": "eslint '**/*.js' --ignore-pattern 'node_modules/'"
   },
@@ -15,7 +15,9 @@
     "form-data": "^4.0.4",
     "harfbuzzjs": "^1.6.3",
     "perfect-freehand": "^1.2.2",
+    "points-on-curve": "1.0.1",
     "redis": "^4.7.0",
+    "roughjs": "4.6.4",
     "sanitize-filename": "^1.6.3",
     "svgdom": "^0.1.26",
     "wawoff2": "^2.0.1"

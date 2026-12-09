@@ -102,7 +102,7 @@ export async function getCurrentPresentationHeight(locator: Locator) {
   return locator.evaluate((element) => window.getComputedStyle(element).getPropertyValue('height'));
 }
 
-// The URL of the current slide image, absolute, from the computed background of the whiteboard's tl-image; null
+// The URL of the current slide image, absolute, from the computed background of the whiteboard's slide image; null
 // while the whiteboard shows none.
 export async function slideImageUrl(testPage: Page): Promise<string | null> {
   return testPage.page.evaluate(
@@ -116,7 +116,7 @@ export async function slideImageUrl(testPage: Page): Promise<string | null> {
 }
 
 // Returns the content of the current slide image: the server-generated SVG referenced
-// by the tl-image background, fetched through the authenticated browser context.
+// by the slide image background, fetched through the authenticated browser context.
 export async function getCurrentSlideSvg(testPage: Page): Promise<string> {
   await testPage.waitForSelector(e.currentSlideImg);
   const slideUrl = await slideImageUrl(testPage);
@@ -168,7 +168,7 @@ export async function getCurrentSlideDarkPixelRatio(testPage: Page): Promise<num
   }, svg);
 }
 
-// The rendered slide image (a tldraw shape) keeps the aspect ratio of the source page,
+// The rendered slide image keeps the aspect ratio of the source page,
 // independent of the current zoom. Reading it lets a test assert that bbb-web sized the
 // slide from the SVG's real dimensions instead of silently falling back to the 1440x1080
 // (4:3) default. Returns null while the slide image has not laid out yet.

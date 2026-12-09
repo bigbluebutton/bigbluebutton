@@ -4,7 +4,7 @@ import { elements as e } from '../core/elements';
 import { test } from '../core/setup/fixtures';
 import { MultiUsers } from '../user/multiusers';
 import { touchPinch } from '../whiteboard/touchPinchZoom';
-import { getTldrawCamera, getTldrawEditor } from '../whiteboard/util';
+import { getWhiteboardCamera } from '../whiteboard/util';
 
 type Point = { x: number; y: number };
 type PinchTarget = 'offPresentation' | 'whiteboard';
@@ -67,8 +67,8 @@ test.describe('Touch drawing with browser zoom enabled', { tag: '@ci' }, () => {
     if (!box) throw new Error('whiteboard has no bounding box');
 
     await page.locator(e.wbPencilShape).click();
-    const editor = await getTldrawEditor(page);
-    const before = await editor.evaluate((value) => value.getCurrentPageShapes().length);
+    const strokes = page.locator(e.wbDraw);
+    const before = await strokes.count();
     const start = { x: box.x + 0.3 * box.width, y: box.y + 0.7 * box.height };
     const end = { x: box.x + 0.6 * box.width, y: box.y + 0.8 * box.height };
     await cdp.send('Input.dispatchTouchEvent', {
@@ -89,7 +89,7 @@ test.describe('Touch drawing with browser zoom enabled', { tag: '@ci' }, () => {
       });
     }
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await expect.poll(() => editor.evaluate((value) => value.getCurrentPageShapes().length)).toBeGreaterThan(before);
+    await expect.poll(() => strokes.count()).toBeGreaterThan(before);
 
     // Off the presentation, a two-finger pinch zooms the page.
     await expect.poll(() => pageScale(page)).toBe(1);
@@ -101,11 +101,11 @@ test.describe('Touch drawing with browser zoom enabled', { tag: '@ci' }, () => {
     await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
     await expect.poll(() => pageScale(page)).toBe(1);
     const onWhiteboard = await findPinchCenter(page, 'whiteboard', 150);
-    const cameraBefore = await getTldrawCamera(page);
-    if (!cameraBefore) throw new Error('tldraw camera not available');
+    const cameraBefore = await getWhiteboardCamera(page);
+    if (!cameraBefore) throw new Error('whiteboard camera not available');
     await touchPinch(page, cdp, onWhiteboard, 50, 150);
     await expect
-      .poll(async () => (await getTldrawCamera(page))?.z, { message: 'the slide camera should zoom' })
+      .poll(async () => (await getWhiteboardCamera(page))?.z, { message: 'the slide camera should zoom' })
       .toBeGreaterThan(cameraBefore.z * 1.05);
     expect(await pageScale(page)).toBe(1);
   });

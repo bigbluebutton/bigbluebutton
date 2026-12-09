@@ -29,6 +29,7 @@ export interface Public {
   user: User
   userList: UserList
   whiteboard: Whiteboard
+  excalidrawWhiteboard: ExcalidrawWhiteboard
   clientLog: ClientLog
   virtualBackgrounds: VirtualBackgrounds
 }
@@ -814,46 +815,26 @@ export interface Label {
 }
 
 export interface Whiteboard {
-  annotationsQueueProcessInterval: number
   cursorInterval: number
-  pointerDiameter: number
-  maxStickyNoteLength: number
   maxNumberOfAnnotations: number
   maxNumberOfActiveUsers: number
-  maxHistoryStackSize: number
   slideSwapDecodeTimeoutMs: number
   wheelZoomRequiresCtrl: boolean
-  lockToolbarTools: boolean
-  annotations: Annotations
   allowInfiniteWhiteboard: boolean
   allowInfiniteWhiteboardInBreakouts: boolean
   allowInfiniteWhiteboardPanForViewers: boolean
-  locales: string[]
-  styles: Styles
+}
+
+export interface ExcalidrawWhiteboard {
+  socketPath: string
+  previewIntervalMs: number
+  previewTimeoutMs: number
+  reconnectInitialDelayMs: number
+  reconnectMaxDelayMs: number
+  features: string[]
+  freedrawSimplifyTolerance: number
+  diagnostics: boolean
   toolbar: Toolbar
-}
-
-export interface Annotations {
-  status: Status
-}
-
-export interface Status {
-  start: string
-  update: string
-  end: string
-}
-
-export interface Styles {
-  colorStyle: string
-  dashStyle: string
-  fillStyle: string
-  fontStyle: string
-  sizeStyle: string
-  text: Text
-}
-
-export interface Text {
-  family: string
 }
 
 export interface Toolbar {

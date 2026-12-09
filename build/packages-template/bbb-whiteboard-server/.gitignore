@@ -1,0 +1,2 @@
+# The binary CI builds on the runner (automated-tests.yml) before build/setup.sh runs.
+/prebuilt/

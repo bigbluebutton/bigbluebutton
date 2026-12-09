@@ -4,7 +4,6 @@ import {
   type CDPSession,
   devices,
   expect,
-  type JSHandle,
   type Page as PlaywrightPage,
   test,
   type TestInfo,
@@ -13,18 +12,10 @@ import {
 import { ELEMENT_WAIT_LONGER_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
 import { MultiUsers } from '../user/multiusers';
-import { dragAcrossWhiteboard, getTldrawCamera, getTldrawEditor, type TldrawCamera, type TldrawEditor } from './util';
+import { getWhiteboardCamera, type WhiteboardCamera } from './util';
 
 type Point = { x: number; y: number };
-
-// A tldraw instance_presence record, as BBB creates one per published cursor.
-type PresenceRecord = { typeName: string; userName?: string; cursor: Point };
-
-type TouchTestEditor = TldrawEditor & {
-  getCurrentToolId: () => string;
-  screenToPage: (point: Point) => Point;
-  store: { allRecords: () => PresenceRecord[] };
-};
+type Box = Point & { width: number; height: number };
 
 interface PinchOptions {
   steps?: number;
@@ -73,31 +64,19 @@ export async function touchPinch(
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 }
 
-async function twoFingerTap(page: PlaywrightPage, cdp: CDPSession, center: Point) {
-  await cdp.send('Input.dispatchTouchEvent', {
-    type: 'touchStart',
-    touchPoints: [
-      { id: 0, x: center.x, y: center.y - 50 },
-      { id: 1, x: center.x, y: center.y + 50 },
-    ],
-  });
-  await page.waitForTimeout(80);
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-}
-
-async function readCamera(page: PlaywrightPage): Promise<TldrawCamera> {
-  const camera = await getTldrawCamera(page);
-  if (!camera) throw new Error('tldraw camera not available');
+async function readCamera(page: PlaywrightPage): Promise<WhiteboardCamera> {
+  const camera = await getWhiteboardCamera(page);
+  if (!camera) throw new Error('whiteboard camera not available');
   return camera;
 }
 
-async function waitForSettledCamera(page: PlaywrightPage, label: string): Promise<TldrawCamera> {
+async function waitForSettledCamera(page: PlaywrightPage, label: string): Promise<WhiteboardCamera> {
   await expect
     .poll(
       async () => {
-        const before = await getTldrawCamera(page);
+        const before = await getWhiteboardCamera(page);
         await page.waitForTimeout(600);
-        const after = await getTldrawCamera(page);
+        const after = await getWhiteboardCamera(page);
         return JSON.stringify(before) === JSON.stringify(after);
       },
       { message: label, timeout: ELEMENT_WAIT_LONGER_TIME },
@@ -106,29 +85,32 @@ async function waitForSettledCamera(page: PlaywrightPage, label: string): Promis
   return readCamera(page);
 }
 
-async function withEditor<T>(page: PlaywrightPage, read: (editor: JSHandle<TouchTestEditor>) => Promise<T>) {
-  const editor = (await getTldrawEditor(page)) as unknown as JSHandle<TouchTestEditor>;
-  try {
-    return await read(editor);
-  } finally {
-    await editor.dispose();
-  }
+async function slideBox(page: PlaywrightPage): Promise<Box> {
+  const box = await page.locator(e.currentSlideImg).first().boundingBox();
+  if (!box) throw new Error('slide bounding box not available');
+  return box;
 }
 
-// The camera zoom of every animation frame, read from the transform tldraw puts on its html layer.
+// Where a screen point falls on the slide, as fractions of the slide's width and height.
+const onSlide = (box: Box, at: Point): Point => ({
+  x: (at.x - box.x) / box.width,
+  y: (at.y - box.y) / box.height,
+});
+
+// The camera zoom of every animation frame, read from the transform of the whiteboard camera layer.
 async function startZoomSampler(page: PlaywrightPage) {
-  await page.evaluate(() => {
+  await page.evaluate((cameraLayer) => {
     const state = window as unknown as { pinchZoomSamples: number[]; pinchZoomSampling: boolean };
     state.pinchZoomSamples = [];
     state.pinchZoomSampling = true;
     const sample = () => {
-      const layer = document.querySelector('.tl-html-layer') as HTMLElement | null;
+      const layer = document.querySelector(cameraLayer) as HTMLElement | null;
       const scale = /scale\(([-\d.e]+)\)/.exec(layer?.style.transform ?? '');
       if (scale) state.pinchZoomSamples.push(Number(scale[1]));
       if (state.pinchZoomSampling) requestAnimationFrame(sample);
     };
     requestAnimationFrame(sample);
-  });
+  }, e.wbCameraLayer);
 }
 
 async function stopZoomSampler(page: PlaywrightPage): Promise<number[]> {
@@ -176,7 +158,7 @@ export class TouchPinchZoom extends MultiUsers {
       await expect
         .poll(
           async () => {
-            const slide = await page.page.locator('#whiteboard-element .tl-image').first().boundingBox();
+            const slide = await page.page.locator(e.currentSlideImg).first().boundingBox();
             const whiteboard = await page.page.locator(e.whiteboard).boundingBox();
             if (!slide || !whiteboard) return Infinity;
             return Math.max(Math.abs(slide.width - whiteboard.width), Math.abs(slide.height - whiteboard.height));
@@ -197,11 +179,11 @@ export class TouchPinchZoom extends MultiUsers {
     this.center = { x: box.x + box.width / 2 - 60, y: box.y + box.height / 2 };
   }
 
-  private presenterPercent(camera: TldrawCamera) {
+  private presenterPercent(camera: WhiteboardCamera) {
     return (camera.z / this.presenterZoom100) * 100;
   }
 
-  private viewerPercent(camera: TldrawCamera) {
+  private viewerPercent(camera: WhiteboardCamera) {
     return (camera.z / this.viewerZoom100) * 100;
   }
 
@@ -240,7 +222,7 @@ export class TouchPinchZoom extends MultiUsers {
 
   // Waits for the presenter camera to settle and for the viewer to show the same part of the
   // slide: same zoom percentage, same page offset.
-  private async expectViewerOnPresenterView(label: string): Promise<TldrawCamera> {
+  private async expectViewerOnPresenterView(label: string): Promise<WhiteboardCamera> {
     const presenter = await waitForSettledCamera(this.modPage.page, `${label}: presenter camera settles`);
     const presenterPercent = this.presenterPercent(presenter);
     await expect
@@ -300,24 +282,30 @@ export class TouchPinchZoom extends MultiUsers {
   }
 
   async slowPinchReachesViewer() {
-    const pageUnderFingers = () =>
-      withEditor(this.modPage.page, (editor) =>
-        editor.evaluate((value, point) => value.screenToPage(point), this.center),
-      );
-    const before = await pageUnderFingers();
+    // The point of the slide under the fingers, as fractions of the slide, and the slide on screen.
+    const slideUnderFingers = async () => {
+      const box = await slideBox(this.modPage.page);
+      return { box, at: onSlide(box, this.center) };
+    };
+    const before = await slideUnderFingers();
     await this.pinch(150, 450, SLOW_PINCH);
     const presenter = await this.expectViewerOnPresenterView('slow pinch out');
     expect(this.presenterPercent(presenter), 'presenter should have zoomed in').toBeGreaterThan(200);
-    const after = await pageUnderFingers();
-    const driftInPixels = Math.hypot(after.x - before.x, after.y - before.y) * presenter.z;
+    const after = await slideUnderFingers();
+    const driftInPixels = Math.hypot(
+      (after.at.x - before.at.x) * after.box.width,
+      (after.at.y - before.at.y) * after.box.height,
+    );
     expect(driftInPixels, 'the slide point between the fingers should stay between them').toBeLessThan(3);
     // The cursor the viewer sees sits between the fingers, as the zoom centre does, not on the
-    // first finger (half the finger distance away).
+    // first finger (half the finger distance away). Measured in presenter screen pixels.
     await expect
       .poll(
         async () => {
           const cursor = await this.presenterCursorOnViewer();
-          return cursor ? Math.hypot(cursor.x - after.x, cursor.y - after.y) * presenter.z : Number.POSITIVE_INFINITY;
+          return cursor
+            ? Math.hypot((cursor.x - after.at.x) * after.box.width, (cursor.y - after.at.y) * after.box.height)
+            : Number.POSITIVE_INFINITY;
         },
         {
           message: 'the presenter cursor on the viewer should sit between the fingers',
@@ -328,17 +316,16 @@ export class TouchPinchZoom extends MultiUsers {
     await this.expectNoStrokeLeftByTheFingers();
   }
 
-  // The presenter's cursor as the viewer renders it: the presence record BBB creates from the
-  // published cursor position (page space).
-  private presenterCursorOnViewer(): Promise<Point | null> {
-    return withEditor(this.userPage.page, (editor) =>
-      editor.evaluate((value, userName) => {
-        const presence = value.store
-          .allRecords()
-          .find((record) => record.typeName === 'instance_presence' && record.userName === userName);
-        return presence ? { x: presence.cursor.x, y: presence.cursor.y } : null;
-      }, this.modPage.username),
-    );
+  // The presenter's cursor as the viewer renders it (its tip is the top left corner of the
+  // remote cursor element), as fractions of the viewer's slide.
+  private async presenterCursorOnViewer(): Promise<Point | null> {
+    const cursor = this.userPage.page
+      .locator(e.whiteboardCursorIndicator)
+      .filter({ has: this.userPage.page.getByText(this.modPage.username, { exact: true }) })
+      .first();
+    const box = await cursor.boundingBox({ timeout: 1000 }).catch(() => null);
+    if (!box) return null;
+    return onSlide(await slideBox(this.userPage.page), { x: box.x, y: box.y });
   }
 
   async pinchZoomsInOneDirection() {
@@ -375,65 +362,29 @@ export class TouchPinchZoom extends MultiUsers {
     expect(zoomed.y - panned.y, 'the slide should not move further than the fingers').toBeLessThan(1.05 * fullPan);
   }
 
-  async viewerTouchGestures() {
-    await test.step('a viewer pinch moves no camera', async () => {
-      const [presenterBefore, viewerBefore] = await Promise.all([
-        readCamera(this.modPage.page),
-        readCamera(this.userPage.page),
-      ]);
-      await this.pinch(150, 450);
-      await this.userPage.page.waitForTimeout(2000);
-      const [presenterAfter, viewerAfter] = await Promise.all([
-        readCamera(this.modPage.page),
-        readCamera(this.userPage.page),
-      ]);
-      expect(viewerAfter, 'viewer camera should not move').toMatchObject({
-        x: expect.closeTo(viewerBefore.x, 1),
-        y: expect.closeTo(viewerBefore.y, 1),
-        z: expect.closeTo(viewerBefore.z, 3),
-      });
-      expect(presenterAfter, 'presenter camera should not move').toMatchObject({
-        x: expect.closeTo(presenterBefore.x, 1),
-        y: expect.closeTo(presenterBefore.y, 1),
-        z: expect.closeTo(presenterBefore.z, 3),
-      });
+  // A viewer's pinch moves neither its own camera nor the presenter's. (The two-finger tap undo of
+  // the tldraw whiteboard was BBB's own touch handler around tldraw; the Excalidraw whiteboard has
+  // no such gesture.)
+  async viewerPinchMovesNoCamera() {
+    const [presenterBefore, viewerBefore] = await Promise.all([
+      readCamera(this.modPage.page),
+      readCamera(this.userPage.page),
+    ]);
+    await this.pinch(150, 450);
+    await this.userPage.page.waitForTimeout(2000);
+    const [presenterAfter, viewerAfter] = await Promise.all([
+      readCamera(this.modPage.page),
+      readCamera(this.userPage.page),
+    ]);
+    expect(viewerAfter, 'viewer camera should not move').toMatchObject({
+      x: expect.closeTo(viewerBefore.x, 1),
+      y: expect.closeTo(viewerBefore.y, 1),
+      z: expect.closeTo(viewerBefore.z, 3),
     });
-
-    await test.step('a two-finger tap undoes the last action of a whiteboard user and keeps the pencil', async () => {
-      await this.modPage.waitAndClick(e.multiUsersWhiteboardOn);
-      await this.userPage.hasElement(e.wbToolbar, 'should display the whiteboard toolbar for the viewer');
-      await this.userPage.waitAndClick(e.wbArrowShape);
-      await dragAcrossWhiteboard(this.userPage, 0.3, 0.4);
-      await this.modPage.hasElement(e.wbDrawnArrow, 'should display the arrow drawn by the viewer');
-      const arrowWidth = async (page: PlaywrightPage) =>
-        (
-          await page
-            .locator(e.wbDrawnArrow)
-            .first()
-            .boundingBox({ timeout: 1000 })
-            .catch(() => null)
-        )?.width ?? 0;
-      const drawnWidth = await arrowWidth(this.modPage.page);
-      expect(drawnWidth, 'the arrow should span the drag').toBeGreaterThan(100);
-      await this.userPage.waitAndClick(e.wbPencilShape);
-      await twoFingerTap(this.touchPage, this.cdp, this.center);
-      // Undo takes the arrow back to where it was created (or removes it), not the
-      // stroke the first finger started.
-      for (const [role, page] of [
-        ['viewer', this.userPage.page],
-        ['presenter', this.modPage.page],
-      ] as const) {
-        await expect
-          .poll(() => arrowWidth(page), {
-            message: `${role}: the two-finger tap should undo the arrow`,
-            timeout: ELEMENT_WAIT_LONGER_TIME,
-          })
-          .toBeLessThan(drawnWidth / 4);
-      }
-      const tool = await withEditor(this.userPage.page, (editor) =>
-        editor.evaluate((value) => value.getCurrentToolId()),
-      );
-      expect(tool, 'the pencil should stay selected').toBe('draw');
+    expect(presenterAfter, 'presenter camera should not move').toMatchObject({
+      x: expect.closeTo(presenterBefore.x, 1),
+      y: expect.closeTo(presenterBefore.y, 1),
+      z: expect.closeTo(presenterBefore.z, 3),
     });
   }
 }

@@ -16,7 +16,7 @@ const TARGET = 9;
 const NET_DELAY_MS = 600;
 
 // Decode-gate timeout the test forces at runtime (via window.meetingClientSettings, exactly
-// where the component reads it - see whiteboard/component.jsx). We raise it well above the
+// where the whiteboard reads it - see excalidraw-whiteboard/container.tsx). We raise it well above the
 // shipped default so the deliberate NET_DELAY_MS response reliably loses to the decode
 // rather than to the fallback timer, keeping the gate assertions deterministic regardless of
 // the server's configured value. Overriding it here also exercises the runtime-read wiring:
@@ -25,15 +25,15 @@ const FORCED_DECODE_TIMEOUT_MS = 5000;
 
 // Slide URLs name a page by its page id (`/svg/<pageId>`), read from pres_page on the presenter's
 // page before navigating. The anchored `/svg/<pageId>(?:\?|["')]|$)` regex used throughout matches a
-// `.tl-image` background-image URL for that page (the URL is followed by `?` for the sessionToken
-// query, or the closing quote/paren of the CSS url()). It is inlined inside each
+// slide image (wbSlideImage) background-image URL for that page (the URL is followed by `?` for the
+// sessionToken query, or the closing quote/paren of the CSS url()). It is inlined inside each
 // page.evaluate/waitForFunction because those callbacks run in the browser and cannot close over a
 // Node-scope helper.
 
 // Regression tests for issue 25397 (blank presentation area on slide change).
 //
-// Before the fix, the [curPageId] effect in whiteboard/component.jsx swapped the
-// visible tldraw page (cleanupStore + background + setCurrentPage) synchronously,
+// Before the fix, the slide-change effect of the former whiteboard component swapped the
+// visible page (cleanupStore + background + setCurrentPage) synchronously,
 // mounting the new slide's background image-shape before its SVG had been
 // fetched/decoded. On a cold cache (or a slow link) the presentation area went white
 // until the asset arrived. The fix defers the visible swap behind an Image.decode()
@@ -67,7 +67,7 @@ export class SlideChangeBlank extends MultiUsers {
     // sleep, so the initial paint is settled but we do not burn a flat 3s per test.
     await this.modPage.page.waitForFunction(
       () => {
-        const imgs = document.querySelectorAll('.tl-image');
+        const imgs = document.querySelectorAll('[data-test="wbSlideImage"]');
         return Array.from(imgs).some((el) => {
           const bg = (el as HTMLElement).style?.backgroundImage || '';
           return bg.includes('/svg/');
@@ -82,7 +82,7 @@ export class SlideChangeBlank extends MultiUsers {
 
   // No white flash: the new slide's background must not become visible in the DOM
   // before its image has been delivered/decoded. We hold back the target SVG's
-  // network response, and assert the tldraw page swap (a `.tl-image` whose
+  // network response, and assert the page swap (a slide image whose
   // background-image references `/svg/<target>`) never happens before that response.
   async noBlankOnSlideChange() {
     const { page } = this.modPage;
@@ -105,7 +105,7 @@ export class SlideChangeBlank extends MultiUsers {
           clearInterval(iv);
           return;
         }
-        const imgs = document.querySelectorAll('.tl-image');
+        const imgs = document.querySelectorAll('[data-test="wbSlideImage"]');
         for (const el of Array.from(imgs)) {
           const bg = (el as HTMLElement).style?.backgroundImage || '';
           if (svgMatches(bg)) {
@@ -117,8 +117,8 @@ export class SlideChangeBlank extends MultiUsers {
       }, 10);
     }, target);
 
-    // Hold back the FIRST request for the target slide's background SVG (the fix and
-    // tldraw both fetch it), then stamp the delivery time (page clock) right before
+    // Hold back the FIRST request for the target slide's background SVG (the decode gate
+    // and the slide image both fetch it), then stamp the delivery time (page clock) right before
     // letting it through. Later duplicate requests continue immediately so no long
     // delay is left in flight at teardown; the page.evaluate is guarded because a late
     // callback can fire after the page starts closing.
@@ -200,12 +200,12 @@ export class SlideChangeBlank extends MultiUsers {
       await this.modPage.selectSlide(`Slide ${TARGET}`);
 
       // Navigation must still complete: the swap runs even though the asset is broken (there
-      // is simply nothing to paint), so the `.tl-image` for the target page mounts. We assert
+      // is simply nothing to paint), so the slide image for the target page mounts. We assert
       // the outcome (swap happens, no error), not the timing: measuring elapsed from after
       // selectSlide would include the akka/Hasura round-trip and flake on a loaded box.
       await page.waitForFunction(
         (tgt) => {
-          const imgs = document.querySelectorAll('.tl-image');
+          const imgs = document.querySelectorAll('[data-test="wbSlideImage"]');
           return Array.from(imgs).some((el) =>
             new RegExp(`/svg/${tgt}(?:\\?|["')]|$)`).test((el as HTMLElement).style?.backgroundImage || ''),
           );
@@ -225,7 +225,7 @@ export class SlideChangeBlank extends MultiUsers {
       await this.modPage.selectSlide('Slide 2');
       await page.waitForFunction(
         (two) => {
-          const imgs = document.querySelectorAll('.tl-image');
+          const imgs = document.querySelectorAll('[data-test="wbSlideImage"]');
           return Array.from(imgs).some((el) =>
             new RegExp(`/svg/${two}(?:\\?|["')]|$)`).test((el as HTMLElement).style?.backgroundImage || ''),
           );
@@ -283,7 +283,7 @@ export class SlideChangeBlank extends MultiUsers {
     // generous wait still fails on unfixed code (the viewer stays on slide 1).
     await this.userPage.page.waitForFunction(
       (tgt) => {
-        const imgs = document.querySelectorAll('.tl-image');
+        const imgs = document.querySelectorAll('[data-test="wbSlideImage"]');
         return Array.from(imgs).some((el) =>
           new RegExp(`/svg/${tgt}(?:\\?|["')]|$)`).test((el as HTMLElement).style?.backgroundImage || ''),
         );
@@ -297,7 +297,7 @@ export class SlideChangeBlank extends MultiUsers {
 
     // Confirm it is actually the target slide (not merely still slide 1).
     const onTarget = await this.userPage.page.evaluate((tgt) => {
-      const imgs = document.querySelectorAll('.tl-image');
+      const imgs = document.querySelectorAll('[data-test="wbSlideImage"]');
       return Array.from(imgs).some((el) =>
         new RegExp(`/svg/${tgt}(?:\\?|["')]|$)`).test((el as HTMLElement).style?.backgroundImage || ''),
       );

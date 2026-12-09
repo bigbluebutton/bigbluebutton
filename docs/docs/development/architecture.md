@@ -133,7 +133,7 @@ The HTML5 client is a single page, responsive web application that is built upon
 
 - [React.js](https://facebook.github.io/react/) for rendering the user interface in an efficient manner
 - [WebRTC](https://webrtc.org/) for sending/receiving audio and video
-- [tl;draw](https://www.tldraw.com/) for the whiteboard
+- [Excalidraw](https://excalidraw.com/) for the whiteboard
 - [Apollo](https://www.apollographql.com/) graphql client
 - [TypeScript](https://www.typescriptlang.org/) most of the client is written in TypeScript
 

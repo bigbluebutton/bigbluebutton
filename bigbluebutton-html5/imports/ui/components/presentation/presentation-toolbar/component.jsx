@@ -215,10 +215,10 @@ class PresentationToolbar extends PureComponent {
 
   disableInfiniteWhiteboard() {
     const {
-      tldrawAPI, resetSlide, zoomChanger, setPresentationPageInfiniteWhiteboard,
+      engineHandle, resetSlide, zoomChanger, setPresentationPageInfiniteWhiteboard,
     } = this.props;
 
-    tldrawAPI?.setCamera({ x: 0, y: 0 });
+    engineHandle?.resetCamera();
     resetSlide();
     zoomChanger(100);
     setPresentationPageInfiniteWhiteboard(false);
@@ -267,9 +267,8 @@ class PresentationToolbar extends PureComponent {
   switchSlide(event) {
     const { target, key } = event;
     const isBody = target.nodeName === 'BODY';
-    const isWhiteboard = target.classList.contains('tl-container');
 
-    if (key === KEYS.ENTER && (isWhiteboard || isBody)) {
+    if (key === KEYS.ENTER && isBody) {
       this.fullscreenToggleHandler();
       return;
     }
@@ -653,6 +652,10 @@ PresentationToolbar.propTypes = {
     formatMessage: PropTypes.func.isRequired,
   }).isRequired,
   zoomChanger: PropTypes.func.isRequired,
+  // The whiteboard's engine handle: undo, redo, clearPage, resetCamera, exportSnapshotPng
+  engineHandle: PropTypes.shape({
+    resetCamera: PropTypes.func.isRequired,
+  }),
   fitToWidthHandler: PropTypes.func.isRequired,
   fitToWidth: PropTypes.bool.isRequired,
   zoom: PropTypes.number.isRequired,

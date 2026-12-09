@@ -9,7 +9,7 @@ import {
   getMeetingGroup,
   getMeetingGroupResponse,
 } from '../queries';
-import { PRESENTATIONS_SUBSCRIPTION, PresentationsSubscriptionResponse } from '/imports/ui/components/whiteboard/queries';
+import { PRESENTATIONS_SUBSCRIPTION, PresentationsSubscriptionResponse } from '/imports/ui/components/presentation/queries';
 import { Presentation, BreakoutUser } from '../room-managment-state/types';
 import { notify } from '/imports/ui/services/notification';
 import logger from '/imports/startup/client/logger';

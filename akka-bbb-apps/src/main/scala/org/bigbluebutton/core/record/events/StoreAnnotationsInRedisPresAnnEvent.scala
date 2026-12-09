@@ -19,7 +19,7 @@
 
 package org.bigbluebutton.core.record.events
 
-import org.bigbluebutton.common2.msgs.{ AnnotationVO, ExportJob, StoredAnnotations, PresentationPageForExport }
+import org.bigbluebutton.common2.msgs.PresentationPageForExport
 import org.bigbluebutton.common2.util.JsonUtil
 
 class StoreAnnotationsInRedisPresAnnEvent extends AbstractPresentationWithAnnotations {

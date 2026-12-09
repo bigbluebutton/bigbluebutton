@@ -6,10 +6,12 @@ import { Page } from '../core/page';
 import { startSharedNotesBlockNote } from '../sharednotes/blocknote/util';
 import { MultiUsers } from '../user/multiusers';
 import { drawArrow, privateChatOptionOf, userListRowOf } from '../user/util';
+import { dragAcrossWhiteboard } from '../whiteboard/util';
 
+// The pointer the whiteboard draws for another user, with that user's name.
 function remoteCursor(testPage: Page, userName: string): Locator {
   return testPage.page
-    .locator(e.wbCollaboratorCursor)
+    .locator(e.whiteboardCursorIndicator)
     .filter({ has: testPage.page.getByText(userName, { exact: true }) });
 }
 
@@ -86,7 +88,8 @@ export class LockSettingsParameters extends MultiUsers {
     await this.userPage2.hasElement(e.whiteboard, 'should display the whiteboard for the second attendee');
 
     await this.userPage.waitAndClick(e.wbRectangleShape);
-    await this.userPage.waitAndClick(e.whiteboard);
+    // A click alone draws nothing on this whiteboard: a shape needs a drag to get a size.
+    await dragAcrossWhiteboard(this.userPage, 0.2, 0.3);
     await this.userPage.hasElementCount(e.wbDrawnShape, 1, 'should display the rectangle for the attendee who drew it');
     await this.modPage.hasElementCount(e.wbDrawnShape, 1, 'should display the attendee rectangle for the moderator');
     // The moderator's arrow is drawn after the rectangle: once it reaches the second attendee, the rectangle has too.

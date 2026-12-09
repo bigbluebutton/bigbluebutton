@@ -1,8 +1,7 @@
 package org.bigbluebutton.core.models
 
 import org.bigbluebutton.common2.domain._
-import org.bigbluebutton.common2.msgs.{ AnnotationVO, BbbClientMsgHeader, BbbCommonEnvCoreMsg, BbbCoreEnvelope, MessageTypes, Routing, SendWhiteboardAnnotationsEvtMsg, SendWhiteboardAnnotationsEvtMsgBody, StartCustomPollReqMsg, StartPollReqMsg }
-import org.bigbluebutton.core.apps.presentationpod.PresentationPodsApp
+import org.bigbluebutton.common2.msgs.{ BbbCommonEnvCoreMsg, BbbCoreEnvelope, BbbCoreHeaderWithMeetingId, PollResultForWhiteboardAnswerVO, PollResultForWhiteboardEvtMsg, PollResultForWhiteboardEvtMsgBody, StartCustomPollReqMsg, StartPollReqMsg }
 import org.bigbluebutton.core.bus.MessageBus
 import org.bigbluebutton.core.db.{ PollDAO, PollResponseDAO }
 import org.bigbluebutton.core.domain.MeetingState2x
@@ -104,7 +103,9 @@ object Polls {
     }
   }
 
-  def handleShowPollResultReqMsgForAnnotation(
+  // The poll result is drawn by bbb-whiteboard-server from an engine-neutral message; a poll over
+  // a screen share is not drawn on a board.
+  def handleShowPollResultReqMsgForWhiteboard(
       state:       MeetingState2x,
       requesterId: String,
       pollId:      String,
@@ -113,43 +114,37 @@ object Polls {
       result:      SimplePollResultOutVO,
       bus:         MessageBus
   ): Unit = {
-    def send(poll: SimplePollResultOutVO, shape: scala.collection.immutable.Map[String, Object]): Option[AnnotationVO] = {
-      for {
-        pod <- state.presentationPodManager.getDefaultPod()
-        pres <- pod.getCurrentPresentation()
-        page <- PresentationInPod.getCurrentPage(pres)
-      } yield {
-        val pageId = if (poll.id.contains("deskshare")) "deskshare" else page.id
-        val updatedShape = shape + ("whiteboardId" -> pageId)
-        val annotation = new AnnotationVO(s"shape:poll-result-${poll.id}", updatedShape, pageId, requesterId)
-        annotation
-      }
-    }
-
     for {
-      poll <- Polls.getPoll(pollId, lm.polls)
+      _ <- Polls.getPoll(pollId, lm.polls)
       pod <- state.presentationPodManager.getDefaultPod()
       pres <- pod.getCurrentPresentation()
       page <- PresentationInPod.getCurrentPage(pres)
-      shape = pollResultToWhiteboardShape(result, page, pres.id, poll.questions(0).quiz, showAnswer)
-      annot <- send(result, shape)
     } yield {
-      val storedAnnotations = lm.wbModel.addAnnotations(annot.wbId, lm.props.meetingProp.intId, requesterId, Array[AnnotationVO](annot), isPresenter = false, isModerator = false)
       showPollResult(pollId, lm.polls, showAnswer)
-      // Send annotations with the result to recordings
-      if (storedAnnotations.nonEmpty) {
-        val annotationRouting = Routing.addMsgToClientRouting(MessageTypes.BROADCAST_TO_MEETING, lm.props.meetingProp.intId, requesterId)
-        val annotationEnvelope = BbbCoreEnvelope(SendWhiteboardAnnotationsEvtMsg.NAME, annotationRouting)
-        val annotationHeader = BbbClientMsgHeader(SendWhiteboardAnnotationsEvtMsg.NAME, lm.props.meetingProp.intId, requesterId)
-
-        val pageRefs = PresentationPodsApp.pageRefsFor(state, Seq(annot.wbId))
-        val annotMsgBody = SendWhiteboardAnnotationsEvtMsgBody(annot.wbId, storedAnnotations, pageRefs)
-        val annotationEvent = SendWhiteboardAnnotationsEvtMsg(annotationHeader, annotMsgBody)
-        val annotationMsgEvent = BbbCommonEnvCoreMsg(annotationEnvelope, annotationEvent)
-        bus.outGW.send(annotationMsgEvent)
+      if (!result.id.contains("deskshare")) {
+        val (x, y, width, height) = pollShapeGeometry(result, page)
+        val routing = collection.immutable.HashMap("sender" -> "bbb-apps-akka")
+        val envelope = BbbCoreEnvelope(PollResultForWhiteboardEvtMsg.NAME, routing)
+        val header = BbbCoreHeaderWithMeetingId(PollResultForWhiteboardEvtMsg.NAME, lm.props.meetingProp.intId)
+        val body = PollResultForWhiteboardEvtMsgBody(
+          pageId = page.id,
+          pollId = result.id,
+          requesterId = requesterId,
+          questionText = result.questionText.getOrElse(""),
+          questionType = result.questionType,
+          answers = result.answers.toVector.map { a =>
+            PollResultForWhiteboardAnswerVO(a.id, a.key, a.numVotes, showAnswer && a.isCorrectAnswer)
+          },
+          numRespondents = result.numRespondents,
+          numResponders = result.numResponders,
+          x = x,
+          y = y,
+          width = width,
+          height = height
+        )
+        bus.outGW.send(BbbCommonEnvCoreMsg(envelope, PollResultForWhiteboardEvtMsg(header, body)))
       }
     }
-
   }
 
   def handleGetCurrentPollReqMsg(state: MeetingState2x, requesterId: String, lm: LiveMeeting): Option[PollVO] = {
@@ -296,15 +291,11 @@ object Polls {
     }
   }
 
-  // The poll result shape of a page: its parent is the page itself (page:<pageId>), and the
-  // presentation of the page travels in meta.
-  def pollResultToWhiteboardShape(
-      result:         SimplePollResultOutVO,
-      page:           PresentationPage,
-      presentationId: String,
-      quiz:           Boolean,
-      showAnswer:     Boolean
-  ): scala.collection.immutable.Map[String, Object] = {
+  /**
+   * Where a poll result goes on the page and its size, in page units: the bottom right corner, sized
+   * by the question length and the number of answers.
+   */
+  private def pollShapeGeometry(result: SimplePollResultOutVO, page: PresentationPage): (Double, Double, Int, Int) = {
     val maxImageWidth = 1440
     val maxImageHeight = 1080
 
@@ -349,50 +340,7 @@ object Polls {
 
     val x: Double = scaledWidth - pollWidth
     val y: Double = scaledHeight - pollHeight
-
-    val shape = new scala.collection.mutable.HashMap[String, Object]()
-    val props = new scala.collection.mutable.HashMap[String, Object]()
-    val meta = new scala.collection.mutable.HashMap[String, Object]()
-
-    props += "answers" -> {
-      for {
-        answer <- result.answers
-      } yield {
-        Map(
-          "id" -> answer.id,
-          "key" -> answer.key,
-          "numVotes" -> answer.numVotes,
-          "isCorrectAnswer" -> (showAnswer && answer.isCorrectAnswer)
-        )
-      }
-    }
-
-    props += "numRespondents" -> Integer.valueOf(result.numRespondents)
-    props += "numResponders" -> Integer.valueOf(result.numResponders)
-    props += "questionText" -> result.questionText.getOrElse("")
-    props += "questionType" -> result.questionType
-    props += "w" -> Integer.valueOf(pollWidth)
-    props += "h" -> Integer.valueOf(pollHeight)
-    props += "fill" -> "black"
-    props += "color" -> "black"
-    props += "question" -> result.questionText.getOrElse("")
-
-    shape += "x" -> java.lang.Double.valueOf(x)
-    shape += "y" -> java.lang.Double.valueOf(y)
-    shape += "isLocked" -> java.lang.Boolean.valueOf(false)
-    shape += "index" -> "a1"
-    shape += "rotation" -> Integer.valueOf(0)
-    shape += "parentId" -> s"page:${page.id}"
-    shape += "typeName" -> "shape"
-    shape += "opacity" -> Integer.valueOf(1)
-    shape += "id" -> s"shape:poll-result-${result.id}"
-    meta += "presentationId" -> presentationId
-    shape += "meta" -> meta.toMap
-    shape += "type" -> "poll"
-
-    shape += "props" -> props.toMap
-
-    shape.toMap
+    (x, y, pollWidth, pollHeight)
   }
 
   def getRunningPoll(polls: Polls): Option[PollVO] = {

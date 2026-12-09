@@ -19,6 +19,23 @@ const exportJob = JSON.parse(job);
 const jobType = exportJob.jobType;
 
 /**
+ * Fetches the elements of an Excalidraw whiteboard page from
+ * bbb-whiteboard-server's loopback API.
+ * @param {string} pageId - The page id (the whiteboard id of the page).
+ * @return {Promise<Array<Object>>} The page's elements.
+ */
+async function fetchExcalidrawElements(pageId) {
+  const encodedPageId = encodeURIComponent(pageId);
+  const meetingId = encodeURIComponent(exportJob.boardMeetingId);
+  const url = `${config.whiteboardServer}/loopback/meetings/${meetingId}` +
+    `/pages/${encodedPageId}/elements`;
+  const response = await fetch(url, {signal: AbortSignal.timeout(30000)});
+  if (!response.ok) throw new Error(`${url} answered ${response.status}`);
+  const {elements} = await response.json();
+  return elements;
+}
+
+/**
  * Asynchronously collects annotations from Redis, processes them,
  * and handles the collection of presentation page files. It removes
  * the annotations from Redis after collection, writes them to a file,
@@ -49,10 +66,26 @@ async function collectAnnotationsFromRedis() {
   // Remove annotations from Redis
   await client.del(jobId);
 
-  const annotations = JSON.stringify(presAnn);
+  const pages = JSON.parse(presAnn.pages);
 
-  const whiteboard = JSON.parse(annotations);
-  const pages = JSON.parse(whiteboard.pages);
+  // Message to display conversion progress toast
+  const statusUpdate = new PresAnnStatusMsg(exportJob);
+
+  // The drawings are in bbb-whiteboard-server; the pages akka stored carry
+  // only their positions, sizes and page ids.
+  for (const p of pages) {
+    try {
+      p.annotations = await fetchExcalidrawElements(p.pageId);
+    } catch (error) {
+      logger.error(`Failed collecting the drawings of page ${p.page} ` +
+        `in job ${jobId}: ${error.message}`);
+      p.annotations = [];
+      statusUpdate.setError();
+    }
+  }
+
+  const annotations = JSON.stringify(
+      {...presAnn, pages: JSON.stringify(pages)});
 
   fs.writeFile(path.join(dropbox, 'whiteboard'), annotations, function(err) {
     if (err) {
@@ -66,9 +99,6 @@ async function collectAnnotationsFromRedis() {
   // Presentations converted from a PDF (or an office document) keep the PDF
   // of each page in pages/; image presentations do not have it.
   const pagesDir = path.join(exportJob.presLocation, 'pages');
-
-  // Message to display conversion progress toast
-  const statusUpdate = new PresAnnStatusMsg(exportJob);
 
   if (fs.existsSync(pagesDir)) {
     // If there are page PDFs, we leverage the existing converted SVG slides

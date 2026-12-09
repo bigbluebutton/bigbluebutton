@@ -419,12 +419,12 @@ export class Presentation extends MultiUsers {
       'should not display any toast message for the moderator after closing all',
     );
 
-    const imageURLFirstPresentation = await this.modPage.page.evaluate(() => {
-      const element = document.querySelector('div[id="whiteboard-element"] div[class="tl-image"]');
+    const imageURLFirstPresentation = await this.modPage.page.evaluate((selector) => {
+      const element = document.querySelector(selector);
       const style = element?.getAttribute('style');
       const urlMatch = style?.match(/background-image: url\("([^"]+)"\)/);
       return urlMatch ? urlMatch[1] : null;
-    });
+    }, e.currentSlideImg);
 
     await uploadSinglePresentation(this.modPage, e.uploadPresentationFileName, UPLOAD_PDF_WAIT_TIME);
 
@@ -440,12 +440,12 @@ export class Presentation extends MultiUsers {
         maxDiffPixels: 1000,
       });
     }
-    const imageURLSecondPresentation = await this.modPage.page.evaluate(() => {
-      const element = document.querySelector('div[id="whiteboard-element"] div[class="tl-image"]');
+    const imageURLSecondPresentation = await this.modPage.page.evaluate((selector) => {
+      const element = document.querySelector(selector);
       const style = element?.getAttribute('style');
       const urlMatch = style?.match(/background-image: url\("([^"]+)"\)/);
       return urlMatch ? urlMatch[1] : null;
-    });
+    }, e.currentSlideImg);
 
     await this.userPage.reloadPage();
     await this.userPage.closeAudioModal();
@@ -476,9 +476,9 @@ export class Presentation extends MultiUsers {
     // secondary check: the uploaded slide is visibly present
     await this.modPage.hasElement(e.currentSlideImg, 'should display the uploaded slide as the current slide image');
 
-    // 4.0 renders slides as tldraw image assets, so a visual snapshot cannot tell a rasterized
-    // (embedded-PNG) slide apart from a vector slide of the same content. Inspect the served
-    // slide SVG file instead, deriving its URL from the current tl-image asset.
+    // The whiteboard renders slides as background images, so a visual snapshot cannot tell a
+    // rasterized (embedded-PNG) slide apart from a vector slide of the same content. Inspect the
+    // served slide SVG file instead, deriving its URL from the current slide image.
     const slideSvgUrl = await slideImageUrl(this.modPage);
     // the asset URL carries pageToken/sessionToken query params, e.g. .../svg/<pageId>?pageToken=...
     expect(slideSvgUrl, 'should resolve the served slide SVG url from the current slide asset').toMatch(
@@ -508,12 +508,12 @@ export class Presentation extends MultiUsers {
       'should not display any toast message for the moderator after closing all',
     );
 
-    const imageURLFirstPresentation = await this.modPage.page.evaluate(() => {
-      const element = document.querySelector('div[id="whiteboard-element"] div[class="tl-image"]');
+    const imageURLFirstPresentation = await this.modPage.page.evaluate((selector) => {
+      const element = document.querySelector(selector);
       const style = element?.getAttribute('style');
       const urlMatch = style?.match(/background-image: url\("([^"]+)"\)/);
       return urlMatch ? urlMatch[1] : null;
-    });
+    }, e.currentSlideImg);
 
     await uploadSinglePresentation(this.modPage, e.uploadPresentationFileName, UPLOAD_PDF_WAIT_TIME);
     await this.modPage.closeAllToastNotifications();
@@ -522,12 +522,12 @@ export class Presentation extends MultiUsers {
     const modWhiteboardLocator = this.modPage.page.locator(e.whiteboard);
     const userWhiteboardLocator = this.userPage.page.locator(e.whiteboard);
 
-    const imageURLSecondPresentation = await this.modPage.page.evaluate(() => {
-      const element = document.querySelector('div[id="whiteboard-element"] div[class="tl-image"]');
+    const imageURLSecondPresentation = await this.modPage.page.evaluate((selector) => {
+      const element = document.querySelector(selector);
       const style = element?.getAttribute('style');
       const urlMatch = style?.match(/background-image: url\("([^"]+)"\)/);
       return urlMatch ? urlMatch[1] : null;
-    });
+    }, e.currentSlideImg);
 
     await expect(imageURLFirstPresentation).not.toBe(imageURLSecondPresentation);
 
@@ -544,12 +544,12 @@ export class Presentation extends MultiUsers {
     await uploadSinglePresentation(this.modPage, e.presentationPPTX, UPLOAD_PDF_WAIT_TIME);
     await this.modPage.closeAllToastNotifications();
     await this.userPage.closeAllToastNotifications();
-    const imageURLThirdPresentation = await this.modPage.page.evaluate(() => {
-      const element = document.querySelector('div[id="whiteboard-element"] div[class="tl-image"]');
+    const imageURLThirdPresentation = await this.modPage.page.evaluate((selector) => {
+      const element = document.querySelector(selector);
       const style = element?.getAttribute('style');
       const urlMatch = style?.match(/background-image: url\("([^"]+)"\)/);
       return urlMatch ? urlMatch[1] : null;
-    });
+    }, e.currentSlideImg);
 
     await expect(imageURLSecondPresentation).not.toBe(imageURLThirdPresentation);
 
@@ -567,12 +567,12 @@ export class Presentation extends MultiUsers {
     await this.modPage.closeAllToastNotifications();
     await this.userPage.closeAllToastNotifications();
 
-    const imageURLForthPresentation = await this.modPage.page.evaluate(() => {
-      const element = document.querySelector('div[id="whiteboard-element"] div[class="tl-image"]');
+    const imageURLForthPresentation = await this.modPage.page.evaluate((selector) => {
+      const element = document.querySelector(selector);
       const style = element?.getAttribute('style');
       const urlMatch = style?.match(/background-image: url\("([^"]+)"\)/);
       return urlMatch ? urlMatch[1] : null;
-    });
+    }, e.currentSlideImg);
 
     await expect(imageURLThirdPresentation).not.toBe(imageURLForthPresentation);
 

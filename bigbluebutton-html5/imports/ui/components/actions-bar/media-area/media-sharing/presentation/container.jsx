@@ -14,7 +14,7 @@ import {
 } from '/imports/ui/services/features';
 import {
   PRESENTATIONS_SUBSCRIPTION,
-} from '/imports/ui/components/whiteboard/queries';
+} from '/imports/ui/components/presentation/queries';
 import {
   PRESENTATION_SET_DOWNLOADABLE,
   PRESENTATION_EXPORT,

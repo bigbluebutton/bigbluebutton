@@ -82,6 +82,18 @@ def archive_notes(meeting_id, notes_endpoint, notes_formats, raw_archive_dir)
   end
 end
 
+# The final scene of every page of an Excalidraw whiteboard, from bbb-whiteboard-server.
+# Playback replays the recorded events; this file is a debugging aid, like the notes.
+def archive_excalidraw(meeting_id, whiteboard_endpoint, raw_archive_dir)
+  events = Nokogiri::XML(File.read("#{raw_archive_dir}/#{meeting_id}/events.xml"))
+  return unless BigBlueButton::Events.whiteboard_engine(events) == 'excalidraw'
+
+  BigBlueButton.logger.info("Archiving the Excalidraw whiteboard for #{meeting_id}")
+  target = "#{raw_archive_dir}/#{meeting_id}/excalidraw-final.json"
+  BigBlueButton.try_download("#{whiteboard_endpoint}/meetings/#{CGI.escape meeting_id}/elements", target)
+  BigBlueButton.logger.warn("Failed to archive the Excalidraw whiteboard for #{meeting_id}") unless File.exist?(target)
+end
+
 def archive_audio(meeting_id, audio_dir, raw_archive_dir)
   BigBlueButton.logger.info("Archiving audio #{audio_dir}/#{meeting_id}-*.*")
   audio_dest_dir = File.join(raw_archive_dir, meeting_id, 'audio')
@@ -223,6 +235,7 @@ webrtc_recorder_screenshare_dir = props['webrtc_recorder_screenshare_src']
 webrtc_recorder_audio_dir = props['webrtc_recorder_audio_src']
 log_dir = props['log_dir']
 bn_notes_endpoint = props['bn_notes_endpoint']
+whiteboard_endpoint = props['whiteboard_endpoint'] || 'http://127.0.0.1:8788/loopback'
 notes_formats = props['notes_formats']
 
 # Determine the filenames for the done and fail files
@@ -243,6 +256,8 @@ archive_events(meeting_id, redis_host, redis_port, redis_password, raw_archive_d
 archive_audio(meeting_id, audio_dir, raw_archive_dir)
 # Shared notes
 archive_notes(meeting_id, bn_notes_endpoint, notes_formats, raw_archive_dir)
+# Excalidraw whiteboard
+archive_excalidraw(meeting_id, whiteboard_endpoint, raw_archive_dir)
 # Presentation files
 archive_directory("#{presentation_dir}/#{meeting_id}/#{meeting_id}", "#{target_dir}/presentation")
 # Learning Analytics Dashboard JSON file

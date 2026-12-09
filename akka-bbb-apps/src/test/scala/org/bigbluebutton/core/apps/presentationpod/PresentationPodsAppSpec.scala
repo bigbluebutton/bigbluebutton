@@ -81,8 +81,7 @@ class PresentationPodsAppSpec extends AnyFlatSpec {
   }
 
   it should "reject the deskshare pseudo page, which is not a presentation page" in {
-    // Poll results published over screenshare use this id, and they reach
-    // WhiteboardModel directly rather than through the gated handlers.
+    // Poll results published over screenshare use this id.
     assert(!PresentationPodsApp.pageBelongsToMeeting(stateWith(defaultPod), "deskshare"))
   }
 

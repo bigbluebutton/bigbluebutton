@@ -134,6 +134,7 @@ Updated in 3.0:
 Updated in 4.0:
 
 - **create**
+  - **Added parameter:** `whiteboardEngine` (`tldraw` or `excalidraw`, case-insensitive) selects the meeting's whiteboard. It defaults to the new `defaultWhiteboardEngine` property (`tldraw`); an unknown value, or an engine not listed in the new `allowedWhiteboardEngines` property (default `tldraw`), is ignored with a warning and the default is used. Fixed for the meeting's lifetime; breakout rooms use their parent's engine.
   - **Added parameters:** `requireUserConsentBeforeUnmuting` (only relevant when `allowModsToUnmuteUsers=true`; when `true`, the user is shown a consent dialog before a moderator can unmute them), `lockSettingsPresenterPolicy` (controls the "Request to Present" policy; one of `moderatorOnly`, `requireApproval` (default), `freeForAll`), `notifyRecordingAppend` (appends optional plain text to the recording notification dialog when `notifyRecordingIsOn=true`).
   - **Added options:** Parameter `disabledFeatures` supports new options: `multiFunctionalMode` (the auxiliary/dual sidebar panel), `pinChatMessage`, `webcamGrid`, and `lockSettings` (added in 4.0.5; no viewer restriction applies, and the `lockSettings*` and `webcamsOnlyForModerator` parameters are ignored).
   - **Removed parameter:** `lockSettingsDisableNote` (singular); use `lockSettingsDisableNotes` (plural) instead.
@@ -166,6 +167,7 @@ Updated in 4.1:
 
 - **create**
   - **Added parameters:** `allowModsToRequestCameraShare` (when `true`, moderators may ask a participant to share their webcam and the participant accepts or declines) and `hideUsersWithoutCamera` (when `true`, the meeting starts with participants without a camera hidden from the webcam grid).
+  - **Removed parameter:** `whiteboardEngine`, with the `defaultWhiteboardEngine` and `allowedWhiteboardEngines` properties. Every meeting uses the Excalidraw whiteboard; a call that still sends the parameter is not rejected, the parameter is ignored.
   - **Added options:** Parameter `disabledFeatures` supports the new option `layoutView` (hides the "Layout view" button, so the hide-participants-without-camera option keeps its initial value).
 
 ## API Data Types
@@ -879,10 +881,10 @@ Tools for experimenting:
 
 | Parameter | Description | Default |
 | --- | --- | --- |
-| `userdata-bbb_multi_user_pen_only` | If `true`, a user who is neither moderator nor presenter only gets the pen tool (plus the hand tool when viewers may pan) when the whiteboard is in multi-user mode. | `false` (`public.whiteboard.toolbar.multiUserPenOnly`) |
-| `userdata-bbb_presenter_tools` | JSON array of the toolbar items available to the user while they are presenter. The ids are the ones listed under `public.whiteboard.toolbar.presenterTools`: `select`, `hand`, `draw`, `eraser`, `arrow`, `text`, `note`, `rectangle`, `ellipse`, `diamond`, `triangle`, `trapezoid`, `rhombus`, `hexagon`, `cloud`, `star`, `oval`, `x-box`, `check-box`, `arrow-left`, `arrow-up`, `arrow-down`, `arrow-right`, `line`, `frame`, `highlight`, `delete-selected-items`, `more` and `actions`. | all (`public.whiteboard.toolbar.presenterTools`) |
-| `userdata-bbb_multi_user_tools` | Same as `bbb_presenter_tools`, for a user who is neither moderator nor presenter while the whiteboard is in multi-user mode. | all (`public.whiteboard.toolbar.multiUserTools`) |
-| `userdata-bbb_initial_selected_tool` | Id of the tool selected when the user's whiteboard first loads. Accepts the tool and geometric shape ids listed under `bbb_presenter_tools`, except `more`, `actions` and `delete-selected-items`. Invalid or unavailable values use the configured initial tool, then `draw`, then the first available selectable tool. If none is available, no drawing tool is selected. Tool restrictions still apply. A valid saved selection takes priority on reload; the user can pick another tool at any time. Added in 3.0. | `draw` (`public.whiteboard.toolbar.initialSelectedTool`) |
+| `userdata-bbb_multi_user_pen_only` | If `true`, a user who is neither moderator nor presenter only gets the pen tool (plus the hand tool when viewers may pan) when the whiteboard is in multi-user mode. | `false` (`public.excalidrawWhiteboard.toolbar.multiUserPenOnly`) |
+| `userdata-bbb_presenter_tools` | JSON array of the toolbar items available to the user while they are presenter. The ids are the ones listed under `public.excalidrawWhiteboard.toolbar.presenterTools`: `select`, `hand`, `draw`, `highlight`, `eraser`, `rectangle`, `ellipse`, `diamond`, `triangle`, `line`, `arrow`, `text`, `note`, `frame`, `laser`, `delete-selected-items` and `actions`. | all (`public.excalidrawWhiteboard.toolbar.presenterTools`) |
+| `userdata-bbb_multi_user_tools` | Same as `bbb_presenter_tools`, for a user who is neither moderator nor presenter while the whiteboard is in multi-user mode. | all (`public.excalidrawWhiteboard.toolbar.multiUserTools`) |
+| `userdata-bbb_initial_selected_tool` | Id of the tool selected when the user's whiteboard first loads. Accepts the tool ids listed under `bbb_presenter_tools`, except `actions` and `delete-selected-items`. An invalid or unavailable value selects the first available tool of the toolbar. Tool restrictions still apply; the user can pick another tool at any time. Added in 3.0. | `draw` (`public.excalidrawWhiteboard.toolbar.initialSelectedTool`) |
 
 ##### Theming and styling parameters
 

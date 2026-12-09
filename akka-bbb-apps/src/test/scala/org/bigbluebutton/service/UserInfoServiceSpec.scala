@@ -12,7 +12,7 @@ import org.bigbluebutton.core.api.UserInfosApiMsg
 // NOTE: extends AnyFlatSpec directly rather than the shared UnitSpec, which
 // currently does not compile against the resolved ScalaTest (UnitSpec still
 // imports the pre-3.2 org.scalatest.FlatSpec / Matchers packages). Same choice
-// PollHdlrHelpersSpec and WhiteboardModelSpec made.
+// PollHdlrHelpersSpec made.
 class UserInfoServiceSpec extends AnyFlatSpec {
 
   private val meetingId = "meeting-1"

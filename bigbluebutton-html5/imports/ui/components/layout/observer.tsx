@@ -25,7 +25,7 @@ import useDeduplicatedSubscription from '/imports/ui/core/hooks/useDeduplicatedS
 import {
   CURRENT_PRESENTATION_PAGE_SUBSCRIPTION,
   CurrentPresentationPageSubscriptionResponse,
-} from '/imports/ui/components/whiteboard/queries';
+} from '/imports/ui/components/presentation/queries';
 
 const MOBILE_MEDIA = 'only screen and (max-width: 40em)';
 const ORIENTATION_MEDIA = '(orientation: portrait)';
