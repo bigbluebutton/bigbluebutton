@@ -260,4 +260,49 @@ export class BreakoutLocks extends Join {
       "should show the other attendee one webcam, the viewer's, in the room",
     );
   }
+
+  // With the user list hidden, a viewer the moderator leaves out of the rooms gets no trace of them: no
+  // invitation, no room in its data, and neither the room name nor the name of the viewer sent to it on
+  // its page. It only learns that rooms are running and that it is not part of one.
+  async unassignedViewerGetsNoTraceOfTheRooms() {
+    const BREAKOUT_ROOMS = 'subscription { breakoutRoom { breakoutRoomMeetingId name } }';
+    const traces = ['Room 1', this.userPage.username];
+    // remember whether a trace ever shows on the left-out viewer's page, however briefly
+    await this.userPage2.page.evaluate((texts) => {
+      const page = window as unknown as { roomTraces: string[] };
+      page.roomTraces = [];
+      const check = () => {
+        const text = document.body.textContent ?? '';
+        texts.forEach((trace) => {
+          if (text.includes(trace) && !page.roomTraces.includes(trace)) page.roomTraces.push(trace);
+        });
+      };
+      check();
+      new MutationObserver(check).observe(document.body, { childList: true, subtree: true, characterData: true });
+    }, traces);
+
+    await this.createRoomsWith([this.userPage]);
+    await this.userPage.hasElement(e.modalConfirmButton, 'should invite the assigned viewer to its room');
+    expect(
+      await readRows(this.userPage, BREAKOUT_ROOMS, 'breakoutRoom'),
+      'should give the assigned viewer its room',
+    ).toHaveLength(1);
+
+    // the rooms exist now, so a room of the left-out viewer would be in its data too
+    expect(
+      await readRows(this.userPage2, BREAKOUT_ROOMS, 'breakoutRoom'),
+      'should give the left-out viewer no room',
+    ).toHaveLength(0);
+    await this.userPage2.waitAndClick(e.breakoutRoomSidebarButton, ELEMENT_WAIT_LONGER_TIME);
+    await this.userPage2.hasElement(
+      e.breakoutNotAssigned,
+      'should tell the left-out viewer it is not part of a room',
+      ELEMENT_WAIT_LONGER_TIME,
+    );
+    await this.userPage2.hasElementCount(e.modalConfirmButton, 0, 'should not invite the left-out viewer to a room');
+    const roomTraces = await this.userPage2.page.evaluate(
+      () => (window as unknown as { roomTraces: string[] }).roomTraces,
+    );
+    expect(roomTraces, 'should never show the left-out viewer the room or who was sent to it').toEqual([]);
+  }
 }
