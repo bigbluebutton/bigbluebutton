@@ -117,6 +117,10 @@ On a package install, the daily cleanup (`/etc/cron.daily/bigbluebutton`) remove
 
 The unit `bbb-graphql-server@.service` now sets `HASURA_GRAPHQL_BBB_DATABASE_URL`, the database of the BigBlueButton source in Hasura's metadata. If you keep a copy of the unit in `/etc/systemd/system`, it hides the packaged one and the metadata is inconsistent after the upgrade: remove the copy, or set the variable in `/etc/bigbluebutton/bbb-graphql-server.env`. `bbb-conf --check` warns about it.
 
+#### Layout data
+
+The camera dock size is now a fraction of the area the dock sits in, instead of a rate of the window. The GraphQL `layout` fields `cameraDockAspectRatio` and `cameraDockIsResizing` are removed and `cameraDockSize` is added. A plugin subscription that names a removed field fails validation as a whole, so remove those fields from it. The action `meetingLayoutSetProps` takes `cameraDockSize: Float!` instead of `presentationVideoRate` and `isResizing`. Client and server must be the same release: an old client cannot push to, or follow, a server with this schema. See [Changes to events.xml](#changes-to-eventsxml) for the recording event.
+
 ### Changes to events.xml
 
 Recordings made with BigBlueButton 4.1 identify presentation pages by their page id. They are marked with `bbb_version="4.1.0"` on the `<recording>` element. The recording processing scripts read both forms, so recordings made with earlier versions are processed as before.
@@ -126,6 +130,7 @@ Recordings made with BigBlueButton 4.1 identify presentation pages by their page
 - `GotoSlideEvent`: the `id` element contains the page id; it was `<presentationName>/<pageNumber>`. The `slide` element is unchanged (0-based page number).
 - `ResizeAndMoveSlideEvent`: the `id` element contains the page id; it was `<presentationName>/<pageNumber>`.
 - Whiteboard events (`module="WHITEBOARD"`, for example `AddTldrawShapeEvent`, `DeleteTldrawShapeEvent` and `WhiteboardCursorMoveEvent`): the `whiteboardId` element contains the page id; it was `<presentationName>/<pageNumber>`. The `pageNumber` element is unchanged (0-based page number).
+- `LayoutBroadcastedEvent`: `presentationVideoRate` and `isResizing` are no longer written. The new `cameraDockSize` element is the camera dock size as a fraction (0 to 1) of the area the dock sits in, along its axis (0 when not set). The recording processing scripts read only `presentationIsOpen` from this event, so recordings made before and after this change are processed the same way.
 
 The presentation files of a recording are named by the page id instead of the 1-based page number:
 
