@@ -1587,7 +1587,9 @@ must fit. The check fails on:
   `other` nor `noOther`, or both;
 - a case the suite doesn't have; a `shipped` case under a profile that sets
   the key; an `other` case under no profile, under one that doesn't set the
-  key, or under one that sets the shipped value (or Tier 1's). Values are
+  key, or under one that sets the shipped value (or Tier 1's); a `shipped`
+  or `other` case under a profile with no `<name>.properties`, which Tier 1
+  can't switch to (`default`, the server's own file, needs none). Values are
   compared as written: `${...}` in them isn't filled in;
 - a `ref` with a slash that names a file the suite doesn't have, or a
   heading the file doesn't have, as for the coverage triage's refs. The
@@ -1632,18 +1634,22 @@ A route row:
 
 | Field | Meaning |
 |---|---|
-| `path` | The mapping's path, as UrlMappings.groovy writes it. The rows follow its order; after them come the paths that only its catch-all mapping (`/bigbluebutton/$controller/$action?/$id?`) reaches and that the suite relies on, such as the API prefix itself. |
+| `path` | The mapping's path, as UrlMappings.groovy writes it. The rows follow its order; after them come the paths that only its catch-all mapping (`/bigbluebutton/$controller/$action?/$id?`) reaches and that cases reach, such as the API prefix itself. |
 | `via` | Only on those: `catch-all`. |
 | `controller` | The controller the mapping names, or, for a `via` row, the one the path names. |
 | `methods` | Each method the mapping takes, and the action it goes to; for a `via` row, the methods the suite relies on, each to the action the path names (`index` when it names none). |
 | `about` | What the route is for. |
-| `cases` | Only for a method no case sends to the path: cases that send it to a URL they capture, such as a slide's address from a conversion event, which the check can't follow. |
-| `outcome` | Instead of cases, for a method no case sends: `gap` (give the issue for its cases as `ref`) or `held` (see below). |
+| `outcome` | For a method no case sends: `gap` (give the issue for its cases as `ref`) or `held` (see below). |
 
 The check finds the cases that reach a route by itself: a call step names
 an API path, a `route:` step a path of `targets/bbb-web.yaml`, and a `url:`
 step that starts with `${baseUrl}` its own path. A route row doesn't list
-them.
+them. A URL a case captures, such as a slide's address from a conversion
+event, can point anywhere, so it doesn't count: a case that relies on one
+adds a `route:` step to the route. Each path under `/bigbluebutton/` that
+a case reaches needs a row, but those of the cases in
+`cases/common/removed`, which check that a removed call or route stays
+gone.
 
 A param row:
 
@@ -1657,9 +1663,9 @@ A param row:
 | Field | Meaning |
 |---|---|
 | `call`, `name` | The docs' table (its file name) and the param's name there. The rows follow the tables, a table at a time, in file name order, and each param in its table's order. |
-| `pattern` | What the cases send for it, when that isn't its name: `meta_*` for `meta`, which stands for the `meta_<name>` params. A name with a `*`, such as `userdata-*`, is its own pattern. |
+| `pattern` | What the cases send for it, when that isn't its name: `meta_*` for `meta`, which stands for the `meta_<name>` params. It can only be the name followed by `_*`. A name with a `*`, such as `userdata-*`, is its own pattern. |
 | `effect` | What it changes that a client can see. |
-| `cases` | Cases that check that, each of which sends the param (its pattern) to the call: in the query, the raw query, a form or multipart body, an inline XML body's `<module name=...>`, or, for `join`, a presence step's join params. |
+| `cases` | Cases that check that, each of which sends the param (its pattern) to the call: in the query, the raw query, a form or multipart body, an inline XML body's `<module name=...>`, or, for `join`, a presence step's join params. A `url:` step to `${baseUrl}/bigbluebutton/api/<call>` sends them too, and those in the URL's own query. |
 | `outcome` | Instead of cases: `gap` (an effect no case checks yet: give `effect`, and the issue for its cases as `ref`), `no-effect` (it changes nothing: give `ref`) or `held` (see below). |
 | `ref`, `note` | As above. They fit any row but a held one. |
 
@@ -1716,12 +1722,12 @@ must send the param, or check the key. The check fails on:
 - a route row whose `controller` or `methods` aren't the mapping's; a `via`
   row for a path the file maps, or one the catch-all can't reach, or whose
   `controller` or actions aren't the path's;
-- a route row without `about`; a method that no case sends, without `cases`
-  or an outcome; `cases` or an outcome where the check finds cases for every
-  method; a `cases` entry without a `url:` step of that method to a URL
-  the case captured (one that doesn't start with `${baseUrl}`, `${sinkUrl}`
-  or another URL the target gives);
-- a param row whose call has no route row; a row with both cases and an
+- a route row without `about`; a method that no case sends, without an
+  outcome; an outcome where the check finds cases for every method;
+- a path under `/bigbluebutton/` that cases reach but no row covers (the
+  problem lists them), such as a controller only the catch-all reaches;
+- a param row whose call has no route row; a `pattern` other than its
+  name followed by `_*`; a row with both cases and an
   outcome, or with neither (the problem lists cases that send the param);
   cases without `effect`; a case the suite doesn't have, or one that doesn't
   send the param to the call; an outcome without what it needs (above);
@@ -1735,12 +1741,16 @@ must send the param, or check the key. The check fails on:
   heading the file doesn't have, as for the settings table.
 
 It stops, exiting 2, at what it can't read rather than miss a route, a
-param or a key: in UrlMappings.groovy, a line that starts with a quoted
-path but isn't `"path"(controller: "name") {` (a `//` comment after it is
-fine), or a catch-all other than
+param or a key: in UrlMappings.groovy, a line that holds a quoted string
+starting with `/` but isn't `"path"(controller: "name") {` (such as
+`get "/x"(...)`, `'/x'(...)`, `name x: "/x"(...)` or a `group`), a
+mapping's path that is neither a literal starting with `/` nor a status
+code, or a catch-all other than
 `/bigbluebutton/$controller/$action?/$id?(.${format})?`; in a docs table,
 an entry whose `name` isn't on a line of its own; a directory of code it
-scans for keys that isn't there, or no key in any of them.
+scans for keys that isn't there, or no key in any of them. Comments, `//`
+and `/* */`, are left out of UrlMappings.groovy and the docs' tables: a
+mapping or an entry in one isn't read.
 
 **A new route, documented param or key** gets its row in its source's
 order: say what it does, and name the cases that check it, or give it an

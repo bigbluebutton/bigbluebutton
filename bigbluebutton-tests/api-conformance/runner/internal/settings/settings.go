@@ -88,7 +88,9 @@ func ParseProperties(r io.Reader) (*Properties, error) {
 		if strings.ContainsRune(line, '\r') {
 			return nil, fmt.Errorf("line %d: a carriage return inside the line, which ends a line for Java, isn't read here", n)
 		}
-		trimmed := strings.TrimSpace(line)
+		// Java's blanks are space, tab and form feed: a line that starts
+		// with another, a vertical tab say, holds a key for Java.
+		trimmed := strings.TrimLeft(line, " \t\f")
 		if trimmed == "" || trimmed[0] == '#' || trimmed[0] == '!' {
 			continue
 		}
@@ -198,6 +200,11 @@ func LoadProperties(name string) (*Properties, error) {
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}
 	return p, nil
+}
+
+// noProfileFile says that a case names a profile with no file.
+func noProfileFile(c *spec.Case) string {
+	return fmt.Sprintf("%s names profile %s, which has no %s.properties to run it under", c.ID, c.Profile, c.Profile)
 }
 
 // LoadProfiles reads each NAME.properties in dir as profile NAME's settings.
@@ -421,14 +428,20 @@ func checkRow(r Row, in Inputs, idx caseIndex, refs *docref.Checker) []string {
 		add("give other cases or noOther, not both")
 	}
 	// A shipped-value case must run without a profile that sets the key,
-	// and an other-value case under one that sets it to another value.
-	sets := func(c *spec.Case) (string, bool) {
-		p, ok := in.Profiles[c.Profile]
-		if c.Profile == "" || !ok {
-			return "", false
+	// and an other-value case under one that sets it to another value. A
+	// case that names a profile with no file (NAME.properties) runs under
+	// neither: Tier 1 can't switch to it. The built-in default, the
+	// server's own file, sets nothing.
+	sets := func(c *spec.Case) (v string, ok, noFile bool) {
+		if c.Profile == "" || c.Profile == "default" {
+			return "", false, false
 		}
-		v, ok := p.Values[r.Key]
-		return v, ok
+		p, found := in.Profiles[c.Profile]
+		if !found {
+			return "", false, true
+		}
+		v, ok = p.Values[r.Key]
+		return v, ok, false
 	}
 	for _, id := range r.Shipped {
 		cases, whole := idx.resolve(id)
@@ -438,7 +451,10 @@ func checkRow(r Row, in Inputs, idx caseIndex, refs *docref.Checker) []string {
 		}
 		var bad []string
 		for _, c := range cases {
-			if _, ok := sets(c); ok {
+			switch _, ok, noFile := sets(c); {
+			case noFile:
+				add("shipped: %s", noProfileFile(c))
+			case ok:
 				bad = append(bad, c.ID+" (profile "+c.Profile+")")
 			}
 		}
@@ -454,8 +470,10 @@ func checkRow(r Row, in Inputs, idx caseIndex, refs *docref.Checker) []string {
 		}
 		var bad []string
 		for _, c := range cases {
-			v, ok := sets(c)
+			v, ok, noFile := sets(c)
 			switch {
+			case noFile:
+				add("other: %s", noProfileFile(c))
 			case !ok && c.Profile == "":
 				bad = append(bad, c.ID+" (no profile)")
 			case !ok:
