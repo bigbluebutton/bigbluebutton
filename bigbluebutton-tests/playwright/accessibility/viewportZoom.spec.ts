@@ -54,33 +54,43 @@ test.describe('Field font size on touch screens', { tag: '@ci' }, () => {
       expect(chatSize).toBeGreaterThanOrEqual(16);
 
       // Stand-ins with the markup that matters for the rule: a text editor textarea inside a 24px
-      // wrapper (it inherits its size), a number input sized like the timer digits (2rem), and a
-      // select and a textarea set to 12px (inline, so they do not inherit the wrapper size), which
-      // the rule must raise to 16px. The chat field alone would not prove the rule, because on a
-      // narrow phone the root size is already 16px.
+      // wrapper (it inherits its size), a number input sized by a class like the timer digits
+      // (2rem), a select and a textarea set to 12px (inline, so they do not inherit the wrapper
+      // size), and a number input with no size of its own inside a 12px wrapper like the
+      // transcription field. The rule must raise the last three to 16px. The chat field alone would
+      // not prove the rule, because on a narrow phone the root size is already 16px.
       const sizes = await page.evaluate(() => {
         const wrapper = document.body.appendChild(document.createElement('div'));
         wrapper.style.fontSize = '24px';
         const textEditor = wrapper.appendChild(document.createElement('textarea'));
         textEditor.className = 'tl-text tl-text-input';
         textEditor.style.fontSize = 'inherit';
+        const timerStyle = document.head.appendChild(document.createElement('style'));
+        timerStyle.textContent = '.stand-in-timer-digits { font-size: 2rem; }';
         const digits = wrapper.appendChild(document.createElement('input'));
         digits.type = 'number';
-        digits.style.fontSize = '2rem';
+        digits.className = 'stand-in-timer-digits';
         const select = wrapper.appendChild(document.createElement('select'));
         select.style.fontSize = '12px';
         const smallTextarea = wrapper.appendChild(document.createElement('textarea'));
         smallTextarea.style.fontSize = '12px';
+        const smallWrapper = document.body.appendChild(document.createElement('div'));
+        smallWrapper.style.fontSize = '12px';
+        const bareNumber = smallWrapper.appendChild(document.createElement('input'));
+        bareNumber.type = 'number';
         const result = {
           textEditor: parseFloat(getComputedStyle(textEditor).fontSize),
           digits: parseFloat(getComputedStyle(digits).fontSize),
           select: parseFloat(getComputedStyle(select).fontSize),
           smallTextarea: parseFloat(getComputedStyle(smallTextarea).fontSize),
+          bareNumber: parseFloat(getComputedStyle(bareNumber).fontSize),
         };
         wrapper.remove();
+        smallWrapper.remove();
+        timerStyle.remove();
         return result;
       });
-      expect(sizes).toEqual({ textEditor: 24, digits: 32, select: 16, smallTextarea: 16 });
+      expect(sizes).toEqual({ textEditor: 24, digits: 32, select: 16, smallTextarea: 16, bareNumber: 16 });
     } finally {
       await context.close();
     }
