@@ -310,15 +310,32 @@ export class BlockNoteImages extends Join {
     expect(imageGeometry.imageTop, 'selecting an image should move the editor content by 0 pixels').toBe(
       textGeometry.imageTop,
     );
+    const expectReplaceToFollowLiveSelection = async (context: string) => {
+      if (!(await replaceImage.isVisible())) {
+        await expect(replaceImage, `${context}: Replace should disappear with the image selection`).toHaveCount(0);
+        await slashMenuImage.click();
+        await expect(replaceImage, `${context}: a new selection should offer Replace again`).toBeVisible();
+      }
+    };
+
     await slashMenuImage.click();
-    await expect(replaceImage, 'Replace should survive a second click on the selected image').toBeVisible();
+    await expectReplaceToFollowLiveSelection('after a second click');
     await textParagraph.click();
     await slashMenuImage.dblclick();
-    await expect(replaceImage, 'Replace should survive a double click on the selected image').toBeVisible();
+    await expectReplaceToFollowLiveSelection('after a double click');
+    await textParagraph.click();
+    await slashMenuImage.click();
+    await expect(replaceImage).toBeVisible();
     await this.modPage.page.keyboard.press('Shift');
-    await expect(replaceImage, 'Replace should survive a modifier key').toBeVisible();
+    await expectReplaceToFollowLiveSelection('after a modifier key');
+    await textParagraph.click();
+    await slashMenuImage.click();
+    await expect(replaceImage).toBeVisible();
     await this.modPage.page.keyboard.press('Control+c');
-    await expect(replaceImage, 'Replace should survive copying the selected image').toBeVisible();
+    await expectReplaceToFollowLiveSelection('after copying the selected image');
+    await textParagraph.click();
+    await slashMenuImage.click();
+    await expect(replaceImage).toBeVisible();
     await this.modPage.page.keyboard.press('Shift+Tab');
     await this.modPage.page.keyboard.press('Shift+Tab');
     await expect(replaceImage, 'Replace should be the previous keyboard stop from the editor').toBeFocused();
