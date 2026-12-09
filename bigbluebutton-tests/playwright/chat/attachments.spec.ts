@@ -137,6 +137,7 @@ test.describe('Chat image attachments @ci', () => {
         await chatBox.fill('emoji ');
         await page.locator(e.emojiPickerButton).click();
         await page.getByLabel(e.thumbsUpEmoji).click();
+        await expect(chatBox).toHaveValue('emoji 👍');
       }
       if (source === 'paste') {
         await page.evaluate(() => navigator.clipboard.writeText('pasted text'));
