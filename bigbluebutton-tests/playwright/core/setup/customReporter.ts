@@ -62,8 +62,9 @@ export default class CustomReporter implements Reporter {
     const summaryFile = process.env.GITHUB_STEP_SUMMARY;
     if (!summaryFile || this.passedOnRetry.length === 0) return;
     const shard = this.config?.shard;
+    const shardLabel = shard ? `${shard.current}/${shard.total}` : process.env.shard;
     const lines = [
-      `### Passed only on retry: ${this.passedOnRetry.length}${shard ? ` (shard ${shard.current}/${shard.total})` : ''}`,
+      `### Passed only on retry: ${this.passedOnRetry.length}${shardLabel ? ` (shard ${shardLabel})` : ''}`,
       '',
       'These tests failed their first attempt and passed the retry, so the job stays green.',
       'A test that is new to this list may be flakiness brought in by the change under test.',

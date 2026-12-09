@@ -557,6 +557,9 @@ jobs:
     env:
       shard: ${{ matrix.shard }}/8
       MATRIX_SHARD_UNDERSCORED: ${{ matrix.shard }}_8
+      # Without Playwright's built-in --shard flag, the blob reporter defaults to report.zip on every
+      # shard, which would collide when publish-report merges all blob-report-* artifacts.
+      PLAYWRIGHT_BLOB_OUTPUT_NAME: report-${{ matrix.shard }}.zip
     steps:
       - name: Checkout PR's source merged into its target branch
         if: github.event_name == 'pull_request'
@@ -605,7 +608,10 @@ jobs:
           BBB_URL: https://bbb-ci.test/bigbluebutton/
           BBB_SECRET: bbbci
           PLUGIN_STUB_MANIFEST_URL: https://bbb-ci.test/plugins/E2eStubPlugin.json
-        run: npm run test-chromium-ci -- --shard=${{ env.shard }}
+        run: |
+          balanced_shard_output=$(node core/scripts/selectBalancedPlaywrightShardSpecs.js "${{ env.shard }}")
+          mapfile -t balanced_shard_spec_patterns <<< "$balanced_shard_output"
+          npm run test-chromium-ci -- "${balanced_shard_spec_patterns[@]}"
       - name: Run Firefox tests
         working-directory: ./bigbluebutton-tests/playwright
         if: |
@@ -621,7 +627,9 @@ jobs:
           npx playwright install-deps firefox
           npx playwright install firefox
           find $HOME/.cache/ms-playwright -name libnssckbi.so -exec rm {} \; -exec ln -s /usr/lib/x86_64-linux-gnu/pkcs11/p11-kit-trust.so {} \;
-          npm run test-firefox-ci -- --shard=${{ env.shard }}
+          balanced_shard_output=$(node core/scripts/selectBalancedPlaywrightShardSpecs.js "${{ env.shard }}")
+          mapfile -t balanced_shard_spec_patterns <<< "$balanced_shard_output"
+          npm run test-firefox-ci -- "${balanced_shard_spec_patterns[@]}"
       - if: failure()
         name: Upload blob report to GitHub Actions Artifacts
         uses: actions/upload-artifact@v6
