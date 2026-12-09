@@ -62,6 +62,7 @@ class App extends React.Component {
       learningDashboardAccessToken: '',
       ldAccessTokenCopied: false,
       sessionToken: '',
+      hasDataFetchUrl: false,
       dataFetchUrl: '',
       lastUpdated: null,
       modalOpen: false,
@@ -131,10 +132,21 @@ class App extends React.Component {
     let learningDashboardAccessToken = '';
     let meetingId = '';
     let sessionToken = '';
-    let dataFetchUrl = '';
 
     const urlSearchParams = new URLSearchParams(window.location.search);
     const params = Object.fromEntries(urlSearchParams.entries());
+
+    // dataFetchUrl replaces the token modes even when it is invalid, so a bad link shows
+    // an error instead of the report of a cookie's meeting
+    if (typeof params.dataFetchUrl !== 'undefined') {
+      this.setState({
+        hasDataFetchUrl: true,
+        dataFetchUrl: toSafeUrl(params.dataFetchUrl, DATA_URL_PROTOCOLS),
+      }, () => {
+        if (typeof callback === 'function') callback();
+      });
+      return;
+    }
 
     if (typeof params.meeting !== 'undefined') {
       meetingId = params.meeting;
@@ -142,10 +154,6 @@ class App extends React.Component {
 
     if (typeof params.sessionToken !== 'undefined') {
       sessionToken = params.sessionToken;
-    }
-
-    if (typeof params.dataFetchUrl !== 'undefined') {
-      dataFetchUrl = toSafeUrl(params.dataFetchUrl, DATA_URL_PROTOCOLS);
     }
 
     if (typeof params.report !== 'undefined') {
@@ -171,9 +179,7 @@ class App extends React.Component {
       }
     }
 
-    this.setState({
-      learningDashboardAccessToken, meetingId, sessionToken, dataFetchUrl,
-    }, () => {
+    this.setState({ learningDashboardAccessToken, meetingId, sessionToken }, () => {
       if (typeof callback === 'function') callback();
     });
   }
@@ -233,15 +239,21 @@ class App extends React.Component {
 
   getErrorMessage() {
     const {
-      activitiesJson, learningDashboardAccessToken, sessionToken, dataFetchUrl,
+      activitiesJson, learningDashboardAccessToken, sessionToken, hasDataFetchUrl,
     } = this.state;
     const { intl } = this.props;
+    const hasData = Object.keys(activitiesJson).length > 0 && typeof activitiesJson.name !== 'undefined';
+
+    if (hasDataFetchUrl) {
+      return hasData ? '' : intl.formatMessage({ id: 'app.learningDashboard.errors.dataFetchFailed', defaultMessage: 'Could not load the data from the provided URL' });
+    }
+
     if (process.env.REACT_APP_STANDALONE_MODE !== 'true'
-        && learningDashboardAccessToken === '' && sessionToken === '' && dataFetchUrl === '') {
+        && learningDashboardAccessToken === '' && sessionToken === '') {
       return intl.formatMessage({ id: 'app.learningDashboard.errors.invalidToken', defaultMessage: 'Invalid session token' });
     }
 
-    if (Object.keys(activitiesJson).length === 0 || typeof activitiesJson.name === 'undefined') {
+    if (!hasData) {
       return intl.formatMessage({ id: 'app.learningDashboard.errors.dataUnavailable', defaultMessage: 'Data is no longer available' });
     }
 
@@ -290,7 +302,8 @@ class App extends React.Component {
 
   fetchActivitiesJson() {
     const {
-      learningDashboardAccessToken, meetingId, sessionToken, invalidSessionCount, dataFetchUrl,
+      learningDashboardAccessToken, meetingId, sessionToken, invalidSessionCount,
+      hasDataFetchUrl, dataFetchUrl,
     } = this.state;
 
     // adjust user sessions to be compatible with old json
@@ -325,9 +338,12 @@ class App extends React.Component {
 
     const isStandaloneMode = process.env.REACT_APP_STANDALONE_MODE === 'true';
     // A file that won't change: the bundled one in standalone mode, or the dataFetchUrl param
+    const isStaticData = isStandaloneMode || hasDataFetchUrl;
     const staticDataUrl = isStandaloneMode ? 'learning_dashboard_data.json' : dataFetchUrl;
 
-    if (staticDataUrl !== '') {
+    if (isStaticData && staticDataUrl === '') {
+      handleFailure();
+    } else if (isStaticData) {
       fetch(staticDataUrl)
         .then((response) => {
           if (!response.ok) throw new Error('not found');
@@ -359,7 +375,7 @@ class App extends React.Component {
       handleFailure();
     }
 
-    if (staticDataUrl === '') {
+    if (!isStaticData) {
       setTimeout(() => {
         this.fetchActivitiesJson();
       }, 10000 * (2 ** invalidSessionCount));
