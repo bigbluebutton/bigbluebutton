@@ -6,6 +6,7 @@ import { useMutation } from '@apollo/client';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import MenuItem from '@mui/material/MenuItem';
 import { Input } from '/imports/ui/components/layout/layoutTypes';
+import { BBBToggle } from '@bigbluebutton/bbb-ui-components-react/Toggle';
 import Styled from './styles';
 import { layoutSelectInput } from '/imports/ui/components/layout/context';
 import { PANELS } from '/imports/ui/components/layout/enums';
@@ -800,31 +801,18 @@ const ProfileSettings: React.FC<ProfileSettingsProps> = () => {
       sectionIndex, type, name, customParams,
     );
 
-    const switchTitle = (
-      <Styled.SwitchTitle
-        sx={{ margin: 0 }}
-        control={(
-          <Styled.MaterialSwitch
-            sx={{ marginRight: '1rem' }}
-            checked={section.virtualBackgroundChecked}
-            onChange={(_, checked) => handleVirtualBgChange(sectionIndex, checked)}
-            disabled={!isVirtualBackgroundsEnabled || !isVirtualBackgroundSupported() || isCameraLoading}
-            inputProps={{ 'data-test': 'virtualBackgroundToggle' } as React.InputHTMLAttributes<HTMLInputElement>}
-          />
-        )}
-        label={formatMessage(intlMessages.webcamVirtualBackgroundTitle)}
-      />
-    );
-
     return (
       <>
-        {!isVirtualBackgroundSupported() ? (
-          <Tooltip title={formatMessage(intlMessages.webcamVirtualBackgroundDisabledLabel)}>
-            {switchTitle}
-          </Tooltip>
-        ) : (
-          switchTitle
-        )}
+        <BBBToggle
+          checked={section.virtualBackgroundChecked}
+          onChange={(_, checked) => handleVirtualBgChange(sectionIndex, checked)}
+          disabled={!isVirtualBackgroundsEnabled || !isVirtualBackgroundSupported() || isCameraLoading}
+          slotProps={{ input: { 'data-test': 'virtualBackgroundToggle' } as React.InputHTMLAttributes<HTMLInputElement> }}
+          label={formatMessage(intlMessages.webcamVirtualBackgroundTitle)}
+          tooltipLabel={!isVirtualBackgroundSupported()
+            ? formatMessage(intlMessages.webcamVirtualBackgroundDisabledLabel)
+            : undefined}
+        />
         {section.virtualBackgroundChecked
           && (
             <Styled.VirtualBgSelectorBorder>

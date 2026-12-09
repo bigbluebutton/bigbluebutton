@@ -115,11 +115,7 @@ export class GuestPolicy extends MultiUsers {
     await this.initUserPage(this.context, { shouldCloseAudioModal: false, shouldCheckAllInitialSteps: false });
     await openLockViewers(this.modPage);
     await this.modPage.waitAndClick(e.guestPolicyTab);
-    await this.modPage.page
-      .getByText("Message to the guests' lobby", { exact: true })
-      .locator('..')
-      .getByRole('checkbox')
-      .click();
+    await this.modPage.page.getByRole('switch', { name: "Message to the guests' lobby", exact: true }).click();
     await this.modPage.fill(e.waitingUsersLobbyMessage, 'test');
     await this.modPage.waitAndClick(e.sendLobbyMessage);
     await this.userPage.hasText(
