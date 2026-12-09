@@ -97,7 +97,7 @@ export class ChatAttachmentsRecording extends RecordedPlayback {
     const { recordId, recording } = await waitForPublishedRecording(this.modPage.page, this.modPage.meetingId, [
       'video',
     ]);
-    assertSafeImageTraffic(network);
+    await assertSafeImageTraffic(network, this.modPage.page, this.userPage.page);
     return {
       meetingId: this.modPage.meetingId,
       internalMeetingId: internalMeetingId!,
@@ -125,7 +125,7 @@ export function expectPrivateAttachmentAbsentFromRaw(recorded: RecordedChatAttac
 
 export function playbackNetwork(page: import('@playwright/test').Page) {
   const network = watchNetwork(page);
-  return () => assertSafeImageTraffic(network);
+  return () => assertSafeImageTraffic(network, page);
 }
 
 export { enabled };
