@@ -297,7 +297,7 @@ class Caption:
             while j < len(lines) and lines[j].start_time <= start_time:
                 j += 1
             if j - i > 2:
-                pages = [lines[k:k + 2] for k in range(i, j, 2)]
+                pages = [lines[k:min(k + 2, j)] for k in range(i, j, 2)]
                 durations = [
                     display_duration("\n".join(line.text for line in page))
                     for page in pages

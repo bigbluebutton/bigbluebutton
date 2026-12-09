@@ -66,13 +66,34 @@ class TestGenWebvtt < Minitest::Test
 
   def test_text_that_arrived_at_once_is_spread_until_the_next_speech
     # the speech that follows the burst starts 8.9 s after it; the pages of the burst use
-    # that time (about 3 s each), they are not squeezed and not held past it
+    # that time (about 3 s each), they are not squeezed and not held past it. This holds
+    # for this fixture, which leaves enough room; tight gaps are a known limitation.
     first_of_burst = cue_with('today please raise')
     last_of_burst = cue_with('continue with the')
     later_speech = cue_with('the bottom of the player')
     assert_operator(last_of_burst[:start] - first_of_burst[:start], :>=, 2 * MIN_DISPLAY_MS)
     assert_operator(last_of_burst[:end], :<=, later_speech[:start])
     assert_operator(last_of_burst[:end] - last_of_burst[:start], :<=, 4 * MIN_DISPLAY_MS)
+  end
+
+  # A burst with an odd number of lines (3) followed, much later, by another update: the
+  # page slice must stay inside the burst, so the later speech keeps its own time.
+  def test_speech_after_an_odd_sized_burst_starts_when_it_arrived
+    dir = Dir.mktmpdir('webvtt-odd')
+    fixture = File.join(CORE, 'test', 'gen_webvtt', 'fixtures', 'legacy-odd-burst-then-speech')
+    output, status = Open3.capture2e('python3', File.join(CORE, 'scripts', 'utils', 'gen_webvtt'),
+                                     '-i', fixture, '-o', dir)
+    assert(status.success?, "gen_webvtt failed:\n#{output}")
+    cues = parse_cues(File.read(File.join(dir, 'caption_en-US.vtt')))
+    # the burst arrives at 10 s (3 lines), the later update 60 s after it, at 70 s
+    later = cues.find { |cue| cue[:text].include?('speaker starts here') }
+    last_of_burst = cues.find { |cue| cue[:text].include?('recording features and how') }
+    assert(later && last_of_burst, "cues not found: #{cues}")
+    refute_equal(last_of_burst, later)
+    assert_equal(70_000, later[:start])
+    assert_operator(last_of_burst[:end], :<=, later[:start])
+  ensure
+    FileUtils.rm_rf(dir)
   end
 
   def test_text_at_the_end_of_the_recording_is_shown_a_page_at_a_time
