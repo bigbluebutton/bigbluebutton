@@ -1,4 +1,4 @@
-import { expect, Request, Response } from '@playwright/test';
+import { expect, Locator, Request, Response } from '@playwright/test';
 import fs from 'fs';
 import path from 'path';
 
@@ -298,11 +298,32 @@ export class BlockNoteImages extends Join {
           imageTop: image?.getBoundingClientRect().top,
         };
       });
+    const replaceImage = this.modPage.page.getByRole('button', { name: /replace/i });
+    const expectReplaceToFollowLiveSelection = async (
+      image: Locator,
+      replace: Locator,
+      testPage: Page,
+      context: string,
+    ) => {
+      if (!(await replace.isVisible())) {
+        await expect(replace, `${context}: Replace should disappear with the image selection`).toHaveCount(0);
+        await testPage.page.waitForTimeout(700);
+        await testPage.page.mouse.move(0, 0);
+        await image.hover();
+        await image.click();
+      }
+      await expect(replace, `${context}: the live image selection should offer Replace`).toBeVisible();
+    };
+
     await textParagraph.click();
     const textGeometry = await toolbarGeometry();
     await slashMenuImage.click();
-    const replaceImage = this.modPage.page.getByRole('button', { name: /replace/i });
-    await expect(replaceImage).toBeVisible();
+    await expectReplaceToFollowLiveSelection(
+      slashMenuImage,
+      replaceImage,
+      this.modPage,
+      'after selecting the image for the toolbar geometry check',
+    );
     const imageGeometry = await toolbarGeometry();
     expect(imageGeometry.rowHeight, 'selecting an image should not change the toolbar row height').toBe(
       textGeometry.rowHeight,
@@ -310,35 +331,44 @@ export class BlockNoteImages extends Join {
     expect(imageGeometry.imageTop, 'selecting an image should move the editor content by 0 pixels').toBe(
       textGeometry.imageTop,
     );
-    const expectReplaceToFollowLiveSelection = async (context: string) => {
-      if (!(await replaceImage.isVisible())) {
-        await expect(replaceImage, `${context}: Replace should disappear with the image selection`).toHaveCount(0);
-        await this.modPage.page.waitForTimeout(700);
-        await this.modPage.page.mouse.move(0, 0);
-        await slashMenuImage.hover();
-        await slashMenuImage.click();
-        await expect(replaceImage, `${context}: a new selection should offer Replace again`).toBeVisible();
-      }
-    };
-
     await slashMenuImage.click();
-    await expectReplaceToFollowLiveSelection('after a second click');
+    await expectReplaceToFollowLiveSelection(slashMenuImage, replaceImage, this.modPage, 'after a second click');
     await textParagraph.click();
     await slashMenuImage.dblclick();
-    await expectReplaceToFollowLiveSelection('after a double click');
+    await expectReplaceToFollowLiveSelection(slashMenuImage, replaceImage, this.modPage, 'after a double click');
     await textParagraph.click();
     await slashMenuImage.click();
-    await expect(replaceImage).toBeVisible();
+    await expectReplaceToFollowLiveSelection(
+      slashMenuImage,
+      replaceImage,
+      this.modPage,
+      'after selecting the image before a modifier key',
+    );
     await this.modPage.page.keyboard.press('Shift');
-    await expectReplaceToFollowLiveSelection('after a modifier key');
+    await expectReplaceToFollowLiveSelection(slashMenuImage, replaceImage, this.modPage, 'after a modifier key');
     await textParagraph.click();
     await slashMenuImage.click();
-    await expect(replaceImage).toBeVisible();
+    await expectReplaceToFollowLiveSelection(
+      slashMenuImage,
+      replaceImage,
+      this.modPage,
+      'after selecting the image before copying',
+    );
     await this.modPage.page.keyboard.press('Control+c');
-    await expectReplaceToFollowLiveSelection('after copying the selected image');
+    await expectReplaceToFollowLiveSelection(
+      slashMenuImage,
+      replaceImage,
+      this.modPage,
+      'after copying the selected image',
+    );
     await textParagraph.click();
     await slashMenuImage.click();
-    await expect(replaceImage).toBeVisible();
+    await expectReplaceToFollowLiveSelection(
+      slashMenuImage,
+      replaceImage,
+      this.modPage,
+      'after selecting the image before keyboard navigation',
+    );
     await this.modPage.page.keyboard.press('Shift+Tab');
     await this.modPage.page.keyboard.press('Shift+Tab');
     await expect(replaceImage, 'Replace should be the previous keyboard stop from the editor').toBeFocused();
@@ -347,6 +377,12 @@ export class BlockNoteImages extends Join {
     await this.modPage.page.keyboard.press('Escape');
 
     await slashMenuImage.click();
+    await expectReplaceToFollowLiveSelection(
+      slashMenuImage,
+      replaceImage,
+      this.modPage,
+      'after selecting the image following keyboard navigation',
+    );
     await replaceImage.click();
     await expectUploadOnlyPanel(this.modPage);
     await this.modPage.page.keyboard.press('Escape');
@@ -361,9 +397,14 @@ export class BlockNoteImages extends Join {
 
     const pastedImage = this.modPage.page.getByRole('img', { name: 'pasted.png' });
     await pastedImage.click();
-    await expect(replaceImage).toBeVisible();
+    await expectReplaceToFollowLiveSelection(pastedImage, replaceImage, this.modPage, 'after selecting pasted.png');
     await slashMenuImage.click();
-    await expect(replaceImage).toBeVisible();
+    await expectReplaceToFollowLiveSelection(
+      slashMenuImage,
+      replaceImage,
+      this.modPage,
+      'after selecting slash-menu.png last',
+    );
     await replaceImage.click();
     await expectUploadOnlyPanel(this.modPage);
     await uploadFromOpenPanel(this.modPage, 'selected-last.png');
@@ -414,9 +455,14 @@ export class BlockNoteImages extends Join {
     ).toBeVisible();
 
     const attendeeImage = this.userPage.page.getByRole('img', { name: 'pasted.png' });
-    await attendeeImage.click();
     const attendeeReplace = this.userPage.page.getByRole('button', { name: /replace/i });
-    await expect(attendeeReplace).toBeVisible();
+    await attendeeImage.click();
+    await expectReplaceToFollowLiveSelection(
+      attendeeImage,
+      attendeeReplace,
+      this.userPage,
+      'after the attendee selects pasted.png',
+    );
     await this.modPage.waitAndClick(e.usersListSidebarButton);
     await this.modPage.waitAndClick(e.lockViewersButton);
     await this.modPage.waitAndClick(e.participantPermissionsTab);
