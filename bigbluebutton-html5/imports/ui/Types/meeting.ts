@@ -129,6 +129,9 @@ export interface ComponentsFlags {
   isSharedNotesPinned: boolean;
 }
 
+// meeting.roomConfig, described in bbb_schema.sql. False means turned off.
+export type RoomConfig = Record<string, boolean>;
+
 export interface Meeting {
   createdTime: number;
   disabledFeatures: Array<string>;
@@ -142,6 +145,7 @@ export interface Meeting {
   screenShareBridge: string;
   audioBridge: string;
   roomMode: string;
+  roomConfig?: RoomConfig | null;
   meetingId: string;
   name: string;
   notifyRecordingIsOn: boolean;
