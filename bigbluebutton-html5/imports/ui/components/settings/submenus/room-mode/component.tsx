@@ -322,8 +322,7 @@ const RoomModeTab: React.FC<RoomModeTabProps> = ({
                       disabled
                       onChange={() => {}}
                       label={intl.formatMessage(setting.label)}
-                      textPosition="left"
-                      fullWidth
+                      textPosition="right"
                       slotProps={{
                         input: {
                           'data-test': `${PREFIX}Fixed${setting.id}`,
