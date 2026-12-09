@@ -318,7 +318,7 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
     };
     window.addEventListener(CHAT_FILES_DROPPED, handleDroppedFiles);
     return () => window.removeEventListener(CHAT_FILES_DROPPED, handleDroppedFiles);
-  }, [chatId, attachmentsEnabled, disabled, partnerIsLoggedOut, stagedFiles]);
+  }, [chatId, attachmentsEnabled, disabled, partnerIsLoggedOut, stagedFiles, uploadingFiles]);
 
   useEffect(() => {
     // load all shortcodes and aliases for emojis to exclude
@@ -359,7 +359,14 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
     const unsentMessages = Storage.getItem('unsentMessages') as Record<string, string> || {};
 
     if (prevChatId) {
-      updateUnsentMessages(prevChatId, messageRef.current);
+      const previousDraft = messageBeforeEditingRef.current ?? messageRef.current;
+      if (editingMessage.current) {
+        window.dispatchEvent(new CustomEvent(ChatEvents.CHAT_CANCEL_EDIT_REQUEST));
+      }
+      if (repliedMessageId) {
+        window.dispatchEvent(new CustomEvent(ChatEvents.CHAT_CANCEL_REPLY_INTENTION));
+      }
+      updateUnsentMessages(prevChatId, previousDraft);
     }
 
     const unsentMessage = unsentMessages[chatId] || '';
@@ -494,7 +501,7 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
       newMessage = newMessage.substring(0, maxMessageLength);
     }
     setMessage(newMessage);
-    updateUnsentMessages(chatId, newMessage);
+    if (!editingMessage.current) updateUnsentMessages(chatId, newMessage);
     setError(newError);
     throttleHandleUserTyping(newError != null);
 
@@ -649,7 +656,7 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
       const submitFiles = stagedFilesByChat.get(submitChatId) ?? [];
       const isEditing = Boolean(editingMessage.current);
 
-      if ((submitFiles.length === 0 && msg.length < minMessageLength)
+      if (((isEditing || submitFiles.length === 0) && msg.length < minMessageLength)
         || chatSendMessageLoading || chatEditMessageLoading || uploadingFiles) return;
 
       if (disabled
@@ -688,7 +695,7 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
               metadata: mentionMetadata,
             },
           });
-          if (currentChatIdRef.current === submitChatId) sendCancelEvents();
+          sendCancelEvents();
         } catch (e) {
           const editError = e instanceof Error ? e : new Error(String(e));
           logger.error({
@@ -711,7 +718,7 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
                 metadata: mentionMetadata,
               },
             });
-            if (currentChatIdRef.current === submitChatId) sendCancelEvents();
+            sendCancelEvents();
           } catch (sendError) {
             const error = sendError instanceof Error ? sendError : new Error(String(sendError));
             logger.error({
@@ -751,14 +758,16 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
               },
             });
             discardStagedFiles(uploaded, submitChatId);
-            if (currentChatIdRef.current === submitChatId) sendCancelEvents();
+            sendCancelEvents();
           } catch (uploadError) {
             const failedName = (stagedFilesByChat.get(submitChatId) ?? submitFiles)
               .find(({ result }) => !result)?.file?.name ?? submitFiles[0]?.file?.name ?? '';
             const fileError = uploadError instanceof FileUploadError
               ? uploadError : new FileUploadError('upload-failed');
-            setError(uploadErrorMessage(intl, fileError, failedName));
-            setHasErrors(true);
+            if (currentChatIdRef.current === submitChatId) {
+              setError(uploadErrorMessage(intl, fileError, failedName));
+              setHasErrors(true);
+            }
             setUploadingFiles(false);
             return;
           }

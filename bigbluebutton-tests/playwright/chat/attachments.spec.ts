@@ -236,6 +236,13 @@ test.describe('Chat image attachments @ci', () => {
     await expect(page.locator(e.chatStagedFile)).toHaveCount(3);
     await expect(page.locator(e.errorTypingIndicator)).toBeVisible();
     await expect(page.locator(e.sendButton)).toBeEnabled();
+    await drop(page, [png('drop-after-failure.png')]);
+    await expect(page.locator(e.chatStagedFile)).toHaveCount(4);
+    await page
+      .locator(e.chatStagedFile)
+      .filter({ hasText: 'drop-after-failure.png' })
+      .locator(e.chatStagedFileRemove)
+      .click();
     await page.unroute('**/bigbluebutton/fileUpload/upload?**');
     await send(page);
     await choose(page, [png('mutation-one.png'), png('mutation-two.png'), png('mutation-three.png')]);
@@ -265,8 +272,11 @@ test.describe('Chat image attachments @ci', () => {
     });
     await choose(page, [png('switch-one.png'), png('switch-two.png')]);
     await page.locator(e.chatBox).fill('sent to public while switching');
+    const uploadsBeforeSwitch = network.uploads.length;
     await page.locator(e.sendButton).click();
-    await expect.poll(() => network.uploads.length).toBeGreaterThanOrEqual(5);
+    await expect.poll(() => network.uploads.length).toBeGreaterThan(uploadsBeforeSwitch);
+    await drop(page, [png('ignored-during-upload.png')]);
+    await expect(page.locator(e.chatStagedFile)).toHaveCount(2);
     await page.locator(e.usersListSidebarButton).click();
     await page.locator(e.startPrivateChat).last().click();
     await page.locator(e.chatBox).fill('private draft stays');
@@ -292,6 +302,13 @@ test.describe('Chat image attachments @ci', () => {
     await page.locator(e.sendButton).click();
     await expect(page.locator(e.chatStagedFile)).toHaveCount(1);
     await expect(page.locator(e.chatBox)).toHaveValue('draft survives edit');
+    await editable.hover();
+    await editable.locator(e.editMessageButton).click();
+    await page.locator(e.chatBox).fill('');
+    await page.locator(e.chatBox).press('Enter');
+    await expect(page.locator(e.chatEditingWarningContainer)).toBeVisible();
+    await page.locator(e.cancelEditingButton).click();
+    await expect(page.locator(e.chatBox)).toHaveValue('draft survives edit');
     await page.locator(e.chatStagedFileRemove).click();
     await send(page, 'following text has no attachment');
     await expect((await lastMessage(page)).locator(e.chatAttachments)).toHaveCount(0);
@@ -315,6 +332,7 @@ test.describe('Chat image attachments @ci', () => {
   test('does not create a message when Enter is pressed twice during a delayed edit', async ({ browser, page }) => {
     const held = await holdGraphqlMutation(page, 'chatEditMessage');
     const moderator = await join(browser, page);
+    await joinViewer(browser, moderator.meetingId, 'Edit switch partner');
     await send(page, 'edit once');
     const messagesBefore = await readRows<{ message: string }>(moderator, PUBLIC_MESSAGES, 'chat_message_public');
     const editable = page.locator(e.chatMessageItem).filter({ hasText: 'edit once' });
@@ -325,7 +343,12 @@ test.describe('Chat image attachments @ci', () => {
     await held.waitUntilHeld();
     await page.locator(e.chatBox).press('Enter');
     expect(held.heldCount()).toBe(1);
+    await page.locator(e.usersListSidebarButton).click();
+    await page.locator(e.startPrivateChat).last().click();
     held.release();
+    await send(page, 'new chat message');
+    await expect(page.locator(e.chatUserMessageText).filter({ hasText: 'new chat message' })).toHaveCount(1);
+    await page.locator(e.publicChatButton).click();
     await expect(page.locator(e.chatMessageItem).filter({ hasText: 'edited once' })).toHaveCount(1);
     await expect
       .poll(async () => (await readRows<{ message: string }>(moderator, PUBLIC_MESSAGES, 'chat_message_public')).length)
@@ -342,6 +365,28 @@ test.describe('Chat image attachments @ci', () => {
     held.release();
     await expect(page.locator(e.chatUserMessageText).filter({ hasText: 'message being sent' })).toBeVisible();
     await expect(page.locator(e.chatBox)).toHaveValue('new text while pending');
+  });
+
+  test('does not show an upload failure in a different active chat', async ({ browser, page }) => {
+    const moderator = await join(browser, page);
+    await joinViewer(browser, moderator.meetingId, 'Failure switch partner');
+    let releaseUpload: (() => void) | undefined;
+    const heldUpload = new Promise<void>((resolve) => {
+      releaseUpload = resolve;
+    });
+    await page.route('**/bigbluebutton/fileUpload/upload?**', async (route) => {
+      await heldUpload;
+      await route.fulfill({ status: 500, body: 'failed' });
+    });
+    await choose(page, [png('public-failure.png')]);
+    await page.locator(e.sendButton).click();
+    await page.locator(e.usersListSidebarButton).click();
+    await page.locator(e.startPrivateChat).last().click();
+    await page.locator(e.chatBox).fill('private draft');
+    releaseUpload?.();
+    await expect(page.locator(e.sendButton)).toBeEnabled();
+    await expect(page.locator(e.chatBox)).toHaveValue('private draft');
+    await expect(page.locator(e.errorTypingIndicator)).toHaveCount(0);
   });
 
   test('opens the selected image in a keyboard-contained full-screen viewer', async ({ browser, page }) => {
@@ -548,6 +593,13 @@ test.describe('Chat image attachments @ci', () => {
       size: seed.buffer.length,
       mime: seed.mimeType,
     };
+    await sendMutation(moderator, CHAT_SEND, 'chatSendMessage', {
+      chatId: 'MAIN-PUBLIC-GROUP-CHAT',
+      chatMessageInMarkdownFormat: 'valid control',
+      metadata: { attachments: [valid] },
+    });
+    const validControl = page.locator(e.chatMessageItem).filter({ hasText: 'valid control' });
+    await expect(validControl.locator(e.chatAttachmentImage)).toHaveCount(1);
     const invalid = [
       [{ ...valid, url: 'https://example.com/evil.png' }],
       [{ ...valid, name: 'evil.svg' }],
@@ -568,6 +620,12 @@ test.describe('Chat image attachments @ci', () => {
     await expect(page.locator(e.chatUserMessageText).filter({ hasText: /^forged/ })).toHaveCount(invalid.length, {
       timeout: 30000,
     });
+    await expect(
+      page
+        .locator(e.chatMessageItem)
+        .filter({ hasText: /^forged/ })
+        .locator(e.chatAttachments),
+    ).toHaveCount(0);
     await sendMutation(moderator, CHAT_SEND, 'chatSendMessage', {
       chatId: 'MAIN-PUBLIC-GROUP-CHAT',
       chatMessageInMarkdownFormat: 'mixed payload',
