@@ -955,6 +955,7 @@ export const elements = {
   webcamSettingsTitle: 'span[id="webcam-settings-title"]',
   backgroundSettingsTitle: 'span[id="backgrounds-title"]',
   selectDefaultBackground: 'button[data-test="selectDefaultBackground"]',
+  selectBlurBackground: 'button[data-test="selectBlurBackground"]',
   selectCustomBackground: 'button[data-test="selectCustomBackground"]',
   removeCustomBackground: 'button[data-test="removeCustomBackground"]',
   inputBackgroundButton: 'button[data-test="inputBackgroundButton"]',
