@@ -786,7 +786,6 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
                 messageMetadata={message.messageMetadata}
                 onViewerOpenChange={(open, afterResume) => {
                   afterAttachmentViewerClose.current = afterResume ?? null;
-                  if (open) setKeyboardFocused(false);
                   setIsAttachmentViewerOpen(open);
                 }}
               />
@@ -1202,11 +1201,18 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
         }
         {keyboardFocused ? (
           <FocusTrap
-            paused={isToolbarReactionPopoverOpen || isAttachmentViewerOpen}
+            active={!isAttachmentViewerOpen}
+            paused={isToolbarReactionPopoverOpen}
             focusTrapOptions={{
               returnFocusOnDeactivate: false,
+              delayInitialFocus: false,
               clickOutsideDeactivates: true,
+              onPostActivate() {
+                afterAttachmentViewerClose.current?.();
+                afterAttachmentViewerClose.current = null;
+              },
               onDeactivate() {
+                if (isAttachmentViewerOpen) return;
                 setKeyboardFocused(false);
                 containerRef.current?.focus?.();
                 onFocusTrapDeactivation.current?.();
