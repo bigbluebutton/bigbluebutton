@@ -15,6 +15,12 @@ const IMAGE_ASSET_ID = /^asset:[A-Za-z0-9_-]+$/;
 
 const isImageFile = (file) => IMAGE_MIME_TYPES.has(file?.type);
 
+const imageAssetId = (source) => {
+  if (!isFileUploadUrl(source, IMAGE_EXTENSIONS)) return null;
+  const filename = source.slice(source.lastIndexOf('/') + 1);
+  return AssetRecordType.createId(filename.slice(0, filename.lastIndexOf('.')));
+};
+
 const getImageDimensions = (file) => new Promise((resolve, reject) => {
   const image = new Image();
   const objectUrl = URL.createObjectURL(file);
@@ -38,6 +44,7 @@ const isValidImageShape = (shape) => {
   if (shape?.type !== 'image' || shape?.typeName !== 'shape') return false;
   if (!isFileUploadUrl(shape?.meta?.bbbImageSrc, IMAGE_EXTENSIONS)) return false;
   if (!IMAGE_ASSET_ID.test(shape?.props?.assetId || '')) return false;
+  if (shape.props.assetId !== imageAssetId(shape.meta.bbbImageSrc)) return false;
   if (shape?.props?.url) return false;
   if (shape?.props?.crop) return false;
   return [shape?.props?.w, shape?.props?.h]
@@ -86,7 +93,8 @@ const createImageShape = async (editor, file, upload, point) => {
   const naturalDimensions = await getImageDimensions(file);
   const uploaded = await upload(file);
   const { width, height } = scaledImageDimensions(naturalDimensions);
-  const assetId = AssetRecordType.createId();
+  const assetId = imageAssetId(uploaded.url);
+  if (!assetId) throw new Error('upload-failed');
   const shapeId = createShapeId();
   const center = point ?? editor.getViewportPageCenter();
   const shape = {

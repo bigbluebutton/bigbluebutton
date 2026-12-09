@@ -66,6 +66,19 @@ type ImageShape = {
 
 type AnnotationRow = { annotationId: string; annotationInfo: ImageShape | string };
 
+const storedShapeState = (row: AnnotationRow | undefined) => {
+  if (!row) return undefined;
+  const shape = typeof row.annotationInfo === 'string' ? JSON.parse(row.annotationInfo) : row.annotationInfo;
+  return {
+    id: shape.id,
+    type: shape.type,
+    x: shape.x,
+    y: shape.y,
+    rotation: shape.rotation,
+    props: shape.props,
+  };
+};
+
 // The audit has per-test state and must attach before the pages open their GraphQL sockets.
 class ImageRequestAudit {
   private pages = new Set<PlaywrightPage>();
@@ -578,11 +591,14 @@ export class WhiteboardImagePaste extends MultiUsers {
     await this.modPage.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
     await this.userPage.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
     const baseline = await this.modPage.page.locator(e.wbImageShape).count();
+    await this.modPage.waitAndClick(e.wbHandButton);
+    await expect.poll(() => this.modPage.page.evaluate(() => window.editor?.getCurrentToolId())).toBe('hand');
     await pasteImage(this.modPage);
-    await expectLoadedImages(this.modPage, baseline + 1);
+    await expectLoadedImages(this.userPage, baseline + 1);
+    await expect.poll(() => this.modPage.page.evaluate(() => window.editor?.getCurrentToolId())).toBe('hand');
     await dropFiles(this.modPage, [{ name: IMAGE, type: 'image/png', bytes: fixture() }]);
-    await expectLoadedImages(this.modPage, baseline + 2);
     await expectLoadedImages(this.userPage, baseline + 2);
+    await expect.poll(() => this.modPage.page.evaluate(() => window.editor?.getCurrentToolId())).toBe('hand');
 
     await dropFiles(
       this.modPage,
@@ -636,7 +652,7 @@ export class WhiteboardImagePaste extends MultiUsers {
       ...visible,
       id: hiddenShapeId,
       index: `${visible.index}z`,
-      props: { ...visible.props, assetId: `asset:hidden-image-${Date.now()}` },
+      props: { ...visible.props },
     };
     const stored = await submitShapesWithGraphql(this.userPage, this.modPage, [hiddenShape]);
     expect(stored).toHaveProperty(hiddenShapeId);
@@ -650,6 +666,40 @@ export class WhiteboardImagePaste extends MultiUsers {
     const imageBaseline = await this.modPage.page.locator(e.wbImageShape).count();
     await drawStroke(this.modPage);
     await expect.poll(() => shapeCount(this.userPage, 'draw')).toBe(1);
+
+    await this.modPage.waitAndClick(e.wbRectangleShape);
+    const whiteboardBox = await this.modPage.page.locator(e.whiteboard).boundingBox();
+    if (!whiteboardBox) throw new Error('whiteboard boundingBox is null');
+    await this.modPage.page.mouse.move(
+      whiteboardBox.x + 0.15 * whiteboardBox.width,
+      whiteboardBox.y + 0.15 * whiteboardBox.height,
+    );
+    await this.modPage.page.mouse.down();
+    await this.modPage.page.mouse.move(
+      whiteboardBox.x + 0.25 * whiteboardBox.width,
+      whiteboardBox.y + 0.25 * whiteboardBox.height,
+    );
+    await this.modPage.page.mouse.up();
+    await expect.poll(() => shapeCount(this.userPage, 'geo')).toBe(1);
+    const geoId = await this.modPage.page.evaluate(() => {
+      const geo = window.editor?.getCurrentPageShapes().find(({ type }) => type === 'geo');
+      if (!geo) throw new Error('drawn geo shape was not found');
+      window.editor?.updateInstanceState({ isFocused: true });
+      window.editor?.setCurrentTool('select');
+      window.editor?.select(geo.id);
+      return geo.id;
+    });
+    await this.modPage.page.locator('#whiteboard-element .tl-container').focus();
+    await waitForServerToCatchUp(this.userPage);
+    const storedGeoBeforeFlip = (await annotationRows(this.modPage)).find((row) => row.annotationId === geoId);
+    expect(storedGeoBeforeFlip).toBeTruthy();
+    await this.modPage.page.keyboard.press('Shift+H');
+    await waitForServerToCatchUp(this.userPage);
+    await this.modPage.page.keyboard.press('ControlOrMeta+z');
+    await waitForServerToCatchUp(this.userPage);
+    expect(await this.modPage.page.evaluate((id) => Boolean(window.editor?.getShape(id)), geoId)).toBe(true);
+    const storedGeoAfterUndo = (await annotationRows(this.modPage)).find((row) => row.annotationId === geoId);
+    expect(storedShapeState(storedGeoAfterUndo)).toEqual(storedShapeState(storedGeoBeforeFlip));
     await pasteImage(this.modPage);
     await expectLoadedImages(this.userPage, imageBaseline + 1);
     await this.modPage.page.keyboard.press('ControlOrMeta+z');
@@ -877,7 +927,7 @@ export class WhiteboardImagePaste extends MultiUsers {
       parentId: 'page:replaced-by-helper',
       isLocked: false,
       opacity: 1,
-      props: { assetId: 'asset:breakout-main-room-image', w: 160, h: 120, url: '', crop: null },
+      props: { ...(await currentImageShape(this.modPage)).props, w: 160, h: 120 },
       meta: { bbbImageSrc: mainRoomSource },
     };
     expect(await submitShapesAndReadBack(room, [forged])).not.toHaveProperty(forgedId);
@@ -1220,7 +1270,13 @@ export class WhiteboardImagePaste extends MultiUsers {
         parentId: 'page:replaced-by-helper',
         isLocked: false,
         opacity: 1,
-        props: { assetId: `asset:disabled-${Date.now()}`, w: 100, h: 100, url: '', crop: null },
+        props: {
+          assetId: 'asset:0f8fad5b-d9cb-469f-a165-70867728950e',
+          w: 100,
+          h: 100,
+          url: '',
+          crop: null,
+        },
         meta: {
           bbbImageSrc: `/bigbluebutton/fileUpload/${this.modPage.meetingId}/0f8fad5b-d9cb-469f-a165-70867728950e.png`,
         },
@@ -1282,7 +1338,6 @@ export class WhiteboardImagePaste extends MultiUsers {
     ].map((shape, index) => ({
       ...shape,
       index: `z${index}`,
-      props: { ...shape.props, assetId: `asset:forged-${index}` },
     }));
     const stored = await submitShapesWithGraphql(this.modPage, this.userPage, variants);
     variants.forEach((shape) => expect(stored).not.toHaveProperty(shape.id));
@@ -1293,6 +1348,36 @@ export class WhiteboardImagePaste extends MultiUsers {
     };
     const afterSwap = await submitShapesWithGraphql(this.modPage, this.userPage, [swapped]);
     expect(afterSwap[accepted.id]?.meta.bbbImageSrc).toBe(accepted.meta.bbbImageSrc);
+
+    const pageId = await currentPageId(this.userPage);
+    const backgroundAssetId = `asset:${pageId}`;
+    const forgedBackgroundCollision = {
+      ...accepted,
+      id: 'shape:forged-background-asset',
+      index: 'zz',
+      props: { ...accepted.props, assetId: backgroundAssetId },
+    };
+    const afterCollision = await submitShapesWithGraphql(this.modPage, this.userPage, [forgedBackgroundCollision]);
+    expect(afterCollision).not.toHaveProperty(forgedBackgroundCollision.id);
+    await expect
+      .poll(() =>
+        this.userPage.page.evaluate((id) => Boolean(window.editor?.getShape(id)), forgedBackgroundCollision.id),
+      )
+      .toBe(false);
+    await expect
+      .poll(() =>
+        this.userPage.page.evaluate(async (assetId) => {
+          const asset = window.editor?.store.get(assetId);
+          if (asset?.type !== 'image' || typeof asset.props.src !== 'string') return false;
+          return new Promise<boolean>((resolve) => {
+            const image = new Image();
+            image.onload = () => resolve(image.naturalWidth > 0);
+            image.onerror = () => resolve(false);
+            image.src = asset.props.src;
+          });
+        }, backgroundAssetId),
+      )
+      .toBe(true);
     this.assertRequestSafety();
   }
 }

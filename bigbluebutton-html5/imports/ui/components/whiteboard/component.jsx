@@ -372,20 +372,36 @@ const Whiteboard = React.memo((props) => {
       },
       'flip-horizontal': {
         ...actions['flip-horizontal'],
-        onSelect: () => {
-          const ids = editor.getSelectedShapes()
+        onSelect: (source) => {
+          const selectedShapes = editor.getSelectedShapes();
+          if (!hasValidImageShape(editor, selectedShapes)) {
+            return actions['flip-horizontal'].onSelect(source);
+          }
+          const ids = selectedShapes
             .filter((shape) => !hasValidImageShape(editor, [shape]))
             .map(({ id }) => id);
-          if (ids.length > 0) editor.flipShapes(ids, 'horizontal');
+          if (ids.length > 0) {
+            editor.mark('flip horizontal');
+            editor.flipShapes(ids, 'horizontal');
+          }
+          return undefined;
         },
       },
       'flip-vertical': {
         ...actions['flip-vertical'],
-        onSelect: () => {
-          const ids = editor.getSelectedShapes()
+        onSelect: (source) => {
+          const selectedShapes = editor.getSelectedShapes();
+          if (!hasValidImageShape(editor, selectedShapes)) {
+            return actions['flip-vertical'].onSelect(source);
+          }
+          const ids = selectedShapes
             .filter((shape) => !hasValidImageShape(editor, [shape]))
             .map(({ id }) => id);
-          if (ids.length > 0) editor.flipShapes(ids, 'vertical');
+          if (ids.length > 0) {
+            editor.mark('flip vertical');
+            editor.flipShapes(ids, 'vertical');
+          }
+          return undefined;
         },
       },
     }),
@@ -1835,6 +1851,8 @@ const Whiteboard = React.memo((props) => {
           || path === 'select.editing_shape'
           || path === 'highlight.idle'
           || path === 'eraser.idle'
+          || path === 'hand.idle'
+          || path === 'text.idle'
         ) {
           if (Object.keys(shapeBatchRef.current).length > 0) {
             const shapesToPersist = Object.values(shapeBatchRef.current);

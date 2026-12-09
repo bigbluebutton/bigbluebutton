@@ -273,13 +273,15 @@ class WhiteboardModelSpec extends AnyFlatSpec {
   behavior of "image annotations"
 
   private val meetingId = "meeting-abc"
+  private val validImageFileId = "0f8fad5b-d9cb-469f-a165-70867728950e"
+  private val validImageAssetId = s"asset:$validImageFileId"
   private val validImageUrl =
-    s"/bigbluebutton/fileUpload/$meetingId/0f8fad5b-d9cb-469f-a165-70867728950e.png"
+    s"/bigbluebutton/fileUpload/$meetingId/$validImageFileId.png"
 
   private def imageShape(
       src:     Any = validImageUrl,
       props:   Map[String, Any] = Map(
-        "assetId" -> "asset:image_1",
+        "assetId" -> validImageAssetId,
         "w" -> 640,
         "h" -> 480,
         "crop" -> null
@@ -344,6 +346,16 @@ class WhiteboardModelSpec extends AnyFlatSpec {
     assert(imageAllowed(imageShape(props = validProps.updated("url", ""))))
   }
 
+  it should "bind the asset id to the uploaded file id" in {
+    val validProps = imageShape()("props").asInstanceOf[Map[String, Any]]
+    val pageIdAsset = "asset:1f8fad5b-d9cb-469f-a165-70867728950e"
+    val anotherFileAsset = "asset:2f8fad5b-d9cb-469f-a165-70867728950e"
+
+    assert(imageAllowed(imageShape(props = validProps.updated("assetId", validImageAssetId))))
+    assert(!imageAllowed(imageShape(props = validProps.updated("assetId", pageIdAsset))))
+    assert(!imageAllowed(imageShape(props = validProps.updated("assetId", anotherFileAsset))))
+  }
+
   it should "measure the compact JSON in UTF-8 and reject escaped payloads above 256 KiB" in {
     val escaped = "\\\"" * (MaxImageAnnotationSizeBytes / 2 - 32)
     assert(escaped.getBytes(StandardCharsets.UTF_8).length < MaxImageAnnotationSizeBytes)
@@ -359,9 +371,15 @@ class WhiteboardModelSpec extends AnyFlatSpec {
       "meta",
       stored("meta").asInstanceOf[Map[String, Any]].updated("bbbImageSrc", "data:image/png;base64,AAAA")
     )
+    val swappedAsset = stored.updated(
+      "props",
+      stored("props").asInstanceOf[Map[String, Any]]
+        .updated("assetId", "asset:2f8fad5b-d9cb-469f-a165-70867728950e")
+    )
 
     assert(imageAllowed(moved))
     assert(imageAllowed(resized))
     assert(!imageAllowed(swappedSource))
+    assert(!imageAllowed(swappedAsset))
   }
 }
