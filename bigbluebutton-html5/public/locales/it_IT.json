@@ -165,7 +165,6 @@
     "app.notes.notesDropdown.exportAsPDF": "Export notes as PDF",
     "app.notes.notesDropdown.exportAsMarkdown": "Esporta note come Markdown",
     "app.notes.notesDropdown.importFromMarkdown": "Importa da Markdown",
-    "app.notes.notesDropdown.importFromMarkdownUnavailable": "Importazione da Markdown (non disponibile: errore nell'editor delle note)",
     "app.notes.notesDropdown.pinNotes": "Fissa le note alla lavagna",
     "app.notes.notesDropdown.unpinNotes": "Togli le note dalla lavagna",
     "app.notes.notesDropdown.notesOptions": "Opzioni delle note",
