@@ -1,4 +1,6 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, {
+  useCallback, useEffect, useLayoutEffect, useRef, useState,
+} from 'react';
 import {
   IMAGE_EXTENSIONS,
   useSignedFileUrl,
@@ -19,6 +21,11 @@ interface AttachmentImageProps {
   attachment: UploadedFile;
   card: boolean;
   onOpen?: (attachment: UploadedFile, trigger: HTMLButtonElement) => void;
+}
+
+interface MessageFocusListener {
+  message: HTMLElement;
+  listener: () => void;
 }
 
 const AttachmentImage: React.FC<AttachmentImageProps> = ({ attachment, card, onOpen }) => {
@@ -59,21 +66,31 @@ const ChatMessageAttachments: React.FC<ChatMessageAttachmentsProps> = ({
     index: number;
   } | null>(null);
   const shouldRestoreFocus = useRef(false);
+  const messageFocusListener = useRef<MessageFocusListener | null>(null);
   const attachments = parseAttachments(messageMetadata)
     .filter((attachment) => attachmentRenderer(attachment, 'message') === 'image');
+
+  const restoreFocus = useCallback(() => {
+    const stored = viewerTrigger.current;
+    if (!stored) return;
+    const fallback = stored.message?.isConnected && stored.index >= 0
+      ? stored.message.querySelectorAll<HTMLButtonElement>('[data-test="chatAttachmentImage"]')[stored.index]
+      : null;
+    (stored.button.isConnected ? stored.button : fallback)?.focus();
+  }, []);
 
   useLayoutEffect(() => {
     if (viewerAttachment || !shouldRestoreFocus.current) return;
     shouldRestoreFocus.current = false;
-    queueMicrotask(() => {
-      const stored = viewerTrigger.current;
-      if (!stored) return;
-      const fallback = stored.message?.isConnected && stored.index >= 0
-        ? stored.message.querySelectorAll<HTMLButtonElement>('[data-test="chatAttachmentImage"]')[stored.index]
-        : null;
-      (stored.button.isConnected ? stored.button : fallback)?.focus();
-    });
-  }, [viewerAttachment]);
+    queueMicrotask(restoreFocus);
+  }, [restoreFocus, viewerAttachment]);
+
+  useEffect(() => () => {
+    if (messageFocusListener.current) {
+      const { message, listener } = messageFocusListener.current;
+      message.removeEventListener('focus', listener);
+    }
+  }, []);
 
   if (attachments.length === 0) return null;
 
@@ -109,6 +126,12 @@ const ChatMessageAttachments: React.FC<ChatMessageAttachmentsProps> = ({
         <ImageViewer
           attachment={viewerAttachment}
           onClose={() => {
+            const storedMessage = viewerTrigger.current?.message;
+            if (storedMessage?.classList.contains('chat-message-container-keyboard-focused')) {
+              const listener = () => queueMicrotask(restoreFocus);
+              messageFocusListener.current = { message: storedMessage, listener };
+              storedMessage.addEventListener('focus', listener, { once: true });
+            }
             shouldRestoreFocus.current = true;
             setViewerAttachment(null);
             onViewerOpenChange?.(false);
