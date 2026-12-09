@@ -52,8 +52,7 @@ const RoomModeSummary: React.FC<RoomModeSummaryProps> = ({ mode, roomValues, isJ
 
   const values = resolveRoomModeSettings(mode.preset, roomModeEdits, roomValues);
 
-  // The label hugs the switch: BBBToggle has no layout for a label at the
-  // start and the switch at the end (bbb-ui-components-react#112).
+  // Switch first and label after it, as in the client's other settings.
   const renderSwitch = (setting: SwitchSetting) => {
     const checked = values[setting.id] === true;
     const helper = setting.helper && (checked ? setting.helper.on : setting.helper.off);
@@ -72,7 +71,7 @@ const RoomModeSummary: React.FC<RoomModeSummaryProps> = ({ mode, roomValues, isJ
         }}
         label={intl.formatMessage(setting.label)}
         helperText={helper && intl.formatMessage(helper)}
-        textPosition="left"
+        textPosition="right"
         slotProps={{
           input: {
             'data-test': setting.dataTest,
