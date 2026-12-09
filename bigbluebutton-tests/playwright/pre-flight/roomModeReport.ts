@@ -42,6 +42,16 @@ const readIds = async (page: Page): Promise<Ids> => {
   return { userId: rows[0].userId, meetingId: rows[0].meeting.meetingId };
 };
 
+// The runtime switch the record carries, read the way the client reads it.
+const ROOM_CONFIG_QUERY = queryDocument([field('meeting', [field('roomConfig')])]);
+
+const readRoomConfig = async (page: Page) => {
+  const data = await runQuery(page.page, ROOM_CONFIG_QUERY);
+  const rows = data.meeting as { roomConfig: Record<string, boolean> }[];
+  if (!rows?.length) throw new Error('meeting returned no rows');
+  return rows[0].roomConfig;
+};
+
 // The settings a room mode controls, read the way the client reads them, in the shape
 // the room keeps its creation values in (meeting.roomBaseSettings).
 const readModeSettings = async (page: Page) => {
@@ -58,6 +68,7 @@ const readModeSettings = async (page: Page) => {
       multiUserWhiteboardEnabled: room.multiUserWhiteboardEnabled,
     },
     voiceSettings: { muteOnStart: room.muteOnStart },
+    roomConfig: await readRoomConfig(page),
   };
 };
 
