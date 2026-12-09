@@ -40,6 +40,7 @@ COPY --from=libreoffice-assets --chmod=755 convert-cool.sh /usr/share/bbb-libreo
 COPY --from=slides / /usr/share/bigbluebutton/blank
 # gs reads it when PdfPageDownscaler rewrites a page
 COPY --from=slides nopdfmark.ps /etc/bigbluebutton/nopdfmark.ps
+COPY --from=bigbluebutton-config bigbluebutton-release /etc/bigbluebutton/bigbluebutton-release
 COPY --from=html5-config settings.yml /usr/share/bigbluebutton/html5-client/private/config/settings.yml
 # The client build id, as the html5 image stamps it; /var/bigbluebutton is where bbb-web stores
 # presentations and heap dumps
