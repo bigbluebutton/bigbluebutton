@@ -1,0 +1,80 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# When the parent's current presentation is an image, there is no PDF of it
+# to take a page from: a breakout room starts with a copy of the image,
+# named after the page the parent is on (default-1.png), which converts as
+# an image (presentation.conversion.breakout has a PDF).
+id: presentation.conversion.breakout-image
+title: A breakout room starts with a copy of the parent's image presentation
+endpoint: presentation
+class: contract
+tags: [ci, conversion, presence]
+requires: [akka, bus, presence, callbacks, presentation-conversion]
+steps:
+  - call: create
+    method: POST
+    params: {meetingID: "${uid}", name: Breakout parent}
+    body: {xml: '<modules><module name="presentation"><document url="${sinkUrl}/${uid}-start/fixtures/presentations/image.png" filename="parent.png"/></module></modules>'}
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  - bus: {name: PresentationConversionCompletedEvtMsg, meetingId: "${intId}", within: 180s}
+    golden: off
+    expect:
+      jsonpath: {$.core.body.presentation.name: parent.png}
+  - presence: {action: join, as: ann, args: {meetingID: "${uid}", fullName: Ann, role: MODERATOR}}
+    golden: off
+  # Two rooms, as the client asks for them: akka-apps wants at least two.
+  - graphql:
+      as: ann
+      query: >-
+        mutation CreateBreakouts($record: Boolean!, $notes: Boolean!, $slides: Boolean!, $duration: Int!,
+        $invite: Boolean!, $lock: Boolean!, $rooms: [BreakoutRoom]!) {
+        breakoutRoomCreate(record: $record, captureNotes: $notes, captureSlides: $slides, durationInSeconds: $duration,
+        sendInviteToModerators: $invite, inheritLockSettings: $lock, rooms: $rooms) }
+      variables:
+        record: false
+        notes: false
+        slides: false
+        duration: 600
+        invite: false
+        lock: false
+        rooms:
+          - name: Room 1
+            shortName: Room 1
+            sequence: 1
+            isDefaultName: true
+            freeJoin: false
+            users: []
+            captureNotesFilename: ""
+            captureSlidesFilename: ""
+            allPages: false
+            presId: ""
+          - name: Room 2
+            shortName: Room 2
+            sequence: 2
+            isDefaultName: true
+            freeJoin: false
+            users: []
+            captureNotesFilename: ""
+            captureSlidesFilename: ""
+            allPages: false
+            presId: ""
+    golden: off
+  - bus: {name: BreakoutRoomStartedEvtMsg, meetingId: "${intId}", within: 15s}
+    golden: off
+    expect:
+      jsonpath: {$.core.body.breakout.sequence: "1"}
+    capture: {roomInt: $.core.body.breakout.breakoutId}
+  - bus: {name: PresentationConversionCompletedEvtMsg, meetingId: "${roomInt}", within: 180s}
+    select:
+      - $.core.body.presentation.name
+      - $.core.body.presentation.current
+      - $.core.body.presentation.defaultPresentation
+    expect:
+      jsonpath:
+        $.core.body.presentation.name: default-1.png
+        "$.core.body.presentation.pages[*]": {count: 1}
+teardown:
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true

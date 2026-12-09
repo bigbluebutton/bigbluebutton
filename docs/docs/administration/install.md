@@ -259,6 +259,7 @@ bbb-webrtc-recorder ——————————► [✔ - active]
 bbb-web ——————————————————————► [✔ - active]
 bbb-export-annotations ———————► [✔ - active]
 bbb-rap-caption-inbox ————————► [✔ - active]
+bbb-rap-archive-worker ———————► [✔ - active]
 bbb-rap-resque-worker ————————► [✔ - active]
 bbb-rap-starter ——————————————► [✔ - active]
 livekit-server ———————————————► [✔ - active]
@@ -328,6 +329,17 @@ You can upgrade by re-running the `bbb-install.sh` script again -- it will downl
 ### Upgrading from BigBlueButton 4.0
 
 BigBlueButton 4.0 and 4.1 both run on Ubuntu 24.04, so you can upgrade in place by re-running `bbb-install.sh` with the 4.1 version keyword.
+
+:::warning[The upgrade from 4.0 can stop in the nginx reloads]
+In the 4.1 pre-releases, the package upgrade from 4.0 can stop with `E: Sub-process /usr/bin/dpkg returned an error code (1)` and nginx errors such as `host not found in upstream`, leaving packages unconfigured. The 4.1 nginx files proxy to upstreams defined in `/etc/nginx/conf.d/bbb-upstreams.conf`, which is put in place only when `bbb-config` is configured, after the packages that reload nginx. Do not restart nginx or reboot before the repair: `nginx -t` fails until then. To finish the upgrade:
+
+```bash
+sudo cp -p /etc/nginx/conf.d/bbb-upstreams.conf.dpkg-new /etc/nginx/conf.d/bbb-upstreams.conf
+sudo dpkg --configure -a
+```
+
+Then run `bbb-install.sh` again. See [pull request 26803](https://github.com/bigbluebutton/bigbluebutton/pull/26803).
+:::
 
 ### Upgrading from BigBlueButton 3.0
 

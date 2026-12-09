@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Accept: application/xml gets the same XML answers as any other Accept: a
+# join with redirect=false and the two role errors (join.role.rejected).
+id: join.format.accept-xml
+title: join answers XML to Accept application/xml
+endpoint: join
+class: contract
+tags: [ci]
+requires: [akka]
+steps:
+  - call: create
+    params: {meetingID: "${uid}", name: Accept XML, moderatorPW: mp, attendeePW: ap}
+    golden: off
+    expect: {returncode: SUCCESS}
+  - call: join
+    params: {meetingID: "${uid}", fullName: Ann, role: moderator, redirect: "false"}
+    headers: {Accept: application/xml}
+    expect: {format: xml, returncode: SUCCESS, messageKey: successfullyJoined}
+  - call: join
+    params: {meetingID: "${uid}", fullName: Bob, password: wrong}
+    headers: {Accept: application/xml}
+    expect: {format: xml, returncode: FAILED, messageKey: Params required, message: You must enter a valid password}
+  - call: join
+    params: {meetingID: "${uid}", fullName: Bob}
+    headers: {Accept: application/xml}
+    expect:
+      format: xml
+      returncode: FAILED
+      messageKey: Params required
+      message: You must either send the valid role of the user, or the password, should the meeting have one.
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

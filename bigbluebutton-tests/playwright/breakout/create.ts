@@ -3,6 +3,7 @@ import { expect, Page as PlaywrightPage } from '@playwright/test';
 import { ELEMENT_WAIT_EXTRA_LONG_TIME, ELEMENT_WAIT_LONGER_TIME, ELEMENT_WAIT_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
 import { Page } from '../core/page';
+import { getDefaultLocaleValue } from '../core/util';
 import { uploadOversizedPresentation, uploadSinglePresentation } from '../presentation/util';
 import { MultiUsers } from '../user/multiusers';
 
@@ -300,6 +301,56 @@ export class Create extends MultiUsers {
       e.inheritLockSettingsCheckbox,
       'should not offer the "Propagate the current lock settings" checkbox in a meeting without lock settings',
     );
+    await this.modPage.waitAndClick(e.breakoutRoomSidebarButton);
+  }
+
+  async collapsedMoreOptionsAreHiddenFromKeyboard() {
+    if (!this?.modPage) throw new Error('modPage not initialized');
+    const { page } = this.modPage;
+    const moreOptionsSwitches = [
+      e.allowChoiceRoom,
+      e.captureBreakoutWhiteboard,
+      e.captureBreakoutSharedNotes,
+      e.sendInvitationToModeratorsCheckbox,
+      e.inheritLockSettingsCheckbox,
+    ];
+    const gotItButton = page.getByRole('button', {
+      name: getDefaultLocaleValue('app.createBreakoutRoom.infoBannerGotIt'),
+      exact: true,
+    });
+
+    await this.modPage.waitAndClick(e.breakoutRoomSidebarButton);
+    const moreOptionsToggle = page.locator(e.moreOptionsToggle);
+    await expect(moreOptionsToggle, 'more options should start collapsed').toHaveAttribute('aria-expanded', 'false');
+    for (const selector of moreOptionsSwitches) {
+      await expect(page.locator(selector), `${selector} should be hidden while more options is collapsed`).toBeHidden();
+    }
+
+    // keyboard: the collapsed options are skipped, and the tip's close button has its own name
+    await moreOptionsToggle.focus();
+    await page.keyboard.press('Tab');
+    await expect(gotItButton, 'Tab from the collapsed more options should reach the tip').toBeFocused();
+    await page.keyboard.press('Tab');
+    const closeTipButton = page.getByRole('button', {
+      name: getDefaultLocaleValue('app.createBreakoutRoom.infoBannerClose'),
+      exact: true,
+    });
+    await expect(closeTipButton, 'the tip close button should be named after the tip').toBeFocused();
+
+    await this.modPage.waitAndClick(e.moreOptionsToggle);
+    await expect(moreOptionsToggle, 'more options should expand').toHaveAttribute('aria-expanded', 'true');
+    for (const selector of moreOptionsSwitches) {
+      await expect(page.locator(selector), `${selector} should be visible once more options is expanded`).toBeVisible();
+    }
+    await moreOptionsToggle.focus();
+    await page.keyboard.press('Tab');
+    await expect(
+      page.locator(e.allowChoiceRoom),
+      'Tab from the expanded more options should reach the first option',
+    ).toBeFocused();
+
+    await this.modPage.waitAndClick(e.moreOptionsToggle);
+    await expect(page.locator(e.allowChoiceRoom), 'options should hide again once collapsed').toBeHidden();
     await this.modPage.waitAndClick(e.breakoutRoomSidebarButton);
   }
 

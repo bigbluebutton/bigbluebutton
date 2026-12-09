@@ -12,18 +12,14 @@ val compileSettings = Seq(
     "-Ywarn-dead-code",
     "-language:_",
     "-release:21",
-    "-encoding", "UTF-8"
+    "-encoding", "UTF-8",
+    "-Ybackend-parallelism", "4"
   ),
   javacOptions ++= List(
     "-Xlint:unchecked",
     "-Xlint:deprecation"
   )
 )
-
-// We want to have our jar files in lib_managed dir.
-// This way we'll have the right path when we import
-// into eclipse.
-retrieveManaged := true
 
 // The ScalaTest HTML reporter (-h) needs com.vladsch.flexmark, which is not on the test
 // classpath, so it fails with NoClassDefFoundError. -oD reports to stdout with durations.
@@ -47,9 +43,13 @@ lazy val commonWeb = (project in file(".")).settings(name := "bbb-common-web", l
 
 // See https://github.com/scala-ide/scalariform
 // Config file is in ./.scalariform.conf
-scalariformAutoformat := true
+scalariformAutoformat := false
 
 scalaVersion := "2.13.18"
+
+// scala.reflect.runtime.universe is used directly; don't rely on getting
+// scala-reflect only through bbb-common-message.
+libraryDependencies += "org.scala-lang" % "scala-reflect" % scalaVersion.value
 //-----------
 // Packaging
 //
@@ -110,10 +110,14 @@ licenses := Seq("LGPL-3.0" -> url("https://opensource.org/licenses/LGPL-3.0"))
 
 homepage := Some(url("https://www.bigbluebutton.org"))
 
+// Skip building and publishing the scaladoc jar: generating it is the slow
+// part of publishLocal. The sources jar is cheap and IDEs use it, so keep it.
+Compile / packageDoc / publishArtifact := false
+
 libraryDependencies ++= Seq(
   // Jakarta EE 11 / Spring Framework 7 levels (aligned with Spring Boot 4.1 dependency management)
   "jakarta.validation" % "jakarta.validation-api" % "3.1.1",
-  "org.springframework.data" % "spring-data-commons" % "4.1.1",
+  "org.springframework.data" % "spring-data-commons" % "4.1.3",
   "org.hibernate.validator" % "hibernate-validator" % "9.1.5.Final",
   "org.apache.httpcomponents" % "httpclient" % "4.5.13",
   "commons-validator" % "commons-validator" % "1.10.0",
@@ -136,3 +140,7 @@ dependencyOverrides ++= Seq(
   "org.bouncycastle" % "bcutil-jdk18on" % "1.86",
   "org.bouncycastle" % "bcjmail-jdk18on" % "1.86"
 )
+// commons-codec is reached via tika-parsers-standard-package, poi, httpclient and the AWS SDK, which ask for at most 1.22.0.
+dependencyOverrides += "commons-codec" % "commons-codec" % "1.23.0"
+// asm is reached only via tika-parsers-standard-package > tika-parser-code-module; tika-parent 3.3.2 manages it at 9.10.1.
+dependencyOverrides += "org.ow2.asm" % "asm" % "9.11.1"

@@ -24,7 +24,8 @@ export const localeCandidates = (language: string): string[] => {
 
 const fetchLocale = async (locale: string, signal?: AbortSignal): Promise<LocaleMessages | null> => {
   try {
-    const response = await fetch(`locales/${locale}.json`, { signal });
+    // The build version: html5ClientBuild comes with the settings this screen has none of
+    const response = await fetch(`locales/${locale}.json?v=${import.meta.env.VITE_CLIENT_BUILD}`, { signal });
 
     return response.ok ? await response.json() : null;
   } catch {

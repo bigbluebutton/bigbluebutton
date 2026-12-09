@@ -9,9 +9,18 @@ import org.springframework.core.env.StandardEnvironment
 
 class Application extends GrailsAutoConfiguration {
     static void main(String[] args) {
-        GrailsApp app = new GrailsApp(Application)
-        app.addInitializers(new SystemPropertiesFirst())
-        app.run(args)
+        try {
+            GrailsApp app = new GrailsApp(Application)
+            app.addInitializers(new SystemPropertiesFirst())
+            app.run(args)
+        } catch (Throwable t) {
+            // Spring has logged why the start failed, unless it failed before Spring could log
+            // (a missing class, for example). Exit, so that the failure shows and systemd
+            // starts bbb-web again: threads that some services start are not daemon threads, and
+            // they would keep the JVM running with nothing listening.
+            System.err.println("bbb-web did not start: ${t}")
+            System.exit(1)
+        }
     }
 
     // grails.config.locations adds the properties files above everything else. Put system

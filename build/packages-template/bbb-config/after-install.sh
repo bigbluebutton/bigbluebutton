@@ -75,25 +75,6 @@ else
   echo "Warning: BigBlueButton not installed"
 fi
 
-if [ -f /usr/share/bbb-apps-akka/conf/application.conf ]; then
-  if [ "$(cat /usr/share/bbb-apps-akka/conf/application.conf | sed -n '/sharedSecret.*/{s/[^"]*"//;s/".*//;p}')" == "changeme" ]; then
-    SECRET=$(cat $SERVLET_DIR/WEB-INF/classes/bigbluebutton.properties | grep -v '#' | tr -d '\r' | sed -n '/^securitySalt[ ]*=/{s/^securitySalt[ ]*=//;p}')
-    sed -i "s/sharedSecret[ ]*=[ ]*\"[^\"]*\"/sharedSecret=\"$SECRET\"/g" \
-       /usr/share/bbb-apps-akka/conf/application.conf
-
-    HOST=$(cat $SERVLET_DIR/WEB-INF/classes/bigbluebutton.properties | grep -v '#' | sed -n '/^bigbluebutton.web.serverURL/{s/.*\///;p}')
-    sed -i  "s/bbbWebAPI[ ]*=[ ]*\"[^\"]*\"/bbbWebAPI=\"http:\/\/$HOST\/bigbluebutton\/api\"/g" \
-       /usr/share/bbb-apps-akka/conf/application.conf
-    sed -i "s/bbbWebHost[ ]*=[ ]*\"[^\"]*\"/bbbWebHost=\"$HOST\"/g" \
-       /usr/share/bbb-apps-akka/conf/application.conf
-    sed -i "s/deskshareip[ ]*=[ ]*\"[^\"]*\"/deskshareip=\"$HOST\"/g" \
-       /usr/share/bbb-apps-akka/conf/application.conf
-    sed -i "s/defaultPresentationURL[ ]*=[ ]*\"[^\"]*\"/defaultPresentationURL=\"http:\/\/$HOST\/default.pdf\"/g" \
-       /usr/share/bbb-apps-akka/conf/application.conf
-
-  fi
-fi
-
 #
 # Added to enable bbb-record-core to move files #8901
 #
@@ -248,7 +229,7 @@ cleanupEtherpadResidue() {
   fi
   # apt may already have removed the /pad location (notes.nginx) with bbb-etherpad,
   # leaving nothing for this function to delete, so reload whenever nginx is running
-  if systemctl -q is-active nginx 2> /dev/null && nginx -t > /dev/null 2>&1; then
+  if systemctl -q is-active nginx 2> /dev/null && nginxConfigIsValid; then
     systemctl reload nginx || echo "nginx could not be reloaded"
   fi
 }

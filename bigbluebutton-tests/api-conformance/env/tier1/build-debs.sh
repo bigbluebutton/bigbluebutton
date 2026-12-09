@@ -22,7 +22,7 @@ SOURCES="build/setup-inside-docker.sh build/package-names.inc.sh build/opts-glob
 	build/packages-template/bbb-graphql-server build/packages-template/bbb-graphql-middleware
 	build/packages-template/bbb-graphql-actions bigbluebutton-config/bigbluebutton-release
 	bigbluebutton-web bbb-common-web bbb-common-message akka-bbb-apps bbb-graphql-server
-	bbb-graphql-middleware bbb-graphql-actions"
+	bbb-graphql-middleware bbb-graphql-actions hasura-graphql-engine.placeholder.sh"
 here=$(cd "$(dirname "$0")" && pwd)
 env_dir=$(dirname "$here")
 repo=$(git -C "$here" rev-parse --show-toplevel)
@@ -76,6 +76,11 @@ for d in gradle grails ivy2 m2 sbt cache go npm; do
 done
 # The mount points inside the snapshot, made here so they aren't root's.
 mkdir -p "$src/cache/.gradle" "$src/cache/.grails" "$src/cache/.ivy2" "$src/cache/.m2"
+# bbb-graphql-server packages the Hasura engine and CLI its placeholder
+# downloads and checks, as build/get_external_dependencies.sh does in CI.
+case " $packages " in
+*" bbb-graphql-server "*) (cd "$src" && sh ./hasura-graphql-engine.placeholder.sh) ;;
+esac
 
 uid=$(id -u)
 gid=$(id -g)

@@ -102,10 +102,13 @@ target "graphql-middleware" {
   context  = "./bbb-graphql-middleware"
 }
 
+# The Hasura engine and CLI come from hasura-graphql-engine.placeholder.sh, as for the external
+# components below
 target "graphql-server" {
   inherits = ["_image"]
   tags     = tags("graphql-server")
   context  = "./bbb-graphql-server"
+  contexts = { placeholders = "." }
 }
 
 target "export-annotations" {

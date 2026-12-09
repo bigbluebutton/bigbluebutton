@@ -110,6 +110,7 @@ const AudioCaptionsLiveContainer: React.FC = () => {
       as="section"
       aria-label={intl.formatMessage(messages.captions)}
       data-layout-region="captions"
+      data-test="liveCaptions"
     >
       <AudioCaptionsLive
         captions={AudioCaptionsLiveData.caption.map((c) => {

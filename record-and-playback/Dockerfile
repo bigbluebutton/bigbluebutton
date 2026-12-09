@@ -5,7 +5,7 @@
 #   /usr/local/bigbluebutton/core/scripts/rap-starter.rb
 #   /usr/local/bigbluebutton/core/scripts/rap-caption-inbox.rb
 #   /etc/cron.daily/bigbluebutton   (the daily cleanup of bbb-config; schedule it from outside)
-FROM ubuntu:24.04@sha256:fe81560990fae86dc4743202b2cb4d3df98d0bcf949173cecef15ce1127ef852 AS build
+FROM ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b AS build
 
 ARG MKCLEAN_VERSION=0.9.0
 
@@ -42,7 +42,7 @@ RUN bundle config set --local deployment true \
     && rm -r vendor/bundle/ruby/*/cache \
     && find vendor/bundle -name '*.o' -delete
 
-FROM ubuntu:24.04@sha256:fe81560990fae86dc4743202b2cb4d3df98d0bcf949173cecef15ce1127ef852
+FROM ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b
 
 # The user of bbb-record-core's before-install with the packages' UID 998, created first:
 # systemd, pulled in by the GTK dependencies, would take 998 otherwise.
@@ -89,7 +89,7 @@ RUN mkdir -p /var/bigbluebutton/basic_stats /var/bigbluebutton/captions/inbox /v
 
 # Ruby reads events.xml and the yml files with the locale's encoding.
 ENV LANG=C.UTF-8
-# From bbb-rap-resque-worker.service
+# Every queue of bbb-rap-resque-worker.service and bbb-rap-archive-worker.service
 ENV QUEUE=rap:archive,rap:publish,rap:process,rap:sanity,rap:captions,rap:events COUNT=1
 
 USER 998:998

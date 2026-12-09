@@ -387,7 +387,7 @@ Start with the plugin template provided by the BigBlueButton organization, avail
 
 [https://github.com/bigbluebutton/plugin-template](https://github.com/bigbluebutton/plugin-template)
 
-While it's possible to build a plugin from scratch, doing so requires specific configurations in files like `package.json` and `webpack.config.js` (if you're using Webpack), which can be tricky to get right. The official template saves time by providing all the necessary boilerplate so you can focus on writing your plugin logic.
+While it's possible to build a plugin from scratch, doing so requires specific configurations in files like `package.json` and `webpack.config.js` (if you're using Webpack) or an equivalent Vite config, which can be tricky to get right. The official template currently ships Webpack boilerplate; a Vite-based template is planned as the HTML5 client itself now builds with Vite 8 (Rolldown / Oxc). Until that lands, follow the template's Webpack instructions.
 
 To get started:
 
@@ -411,7 +411,7 @@ Clone your new repository locally and begin making the necessary modifications. 
 Replace all `<plugin-name>` placeholders in the following files:
 
 - `package.json`
-- `webpack.config.js` (use PascalCase)
+- `webpack.config.js` (use PascalCase; or `vite.config` if using a Vite plugin template)
 - `manifest.json` (use PascalCase)
 
 **Check SDK Version Compatibility**
@@ -1255,7 +1255,8 @@ For a complete working example, see the [sample-generic-content-sidekick-plugin]
     - addLocale: this function sends a locale to be added to the available options
   
   - presentation:
-    - upload: uploads a new presentation to BigBlueButton;
+    - upload: uploads a new presentation to BigBlueButton. The command is ignored when the user is not the presenter, or in a breakout room when `public.app.breakouts.allowPresentationManagementInBreakouts` is `false`;
+    - insertPages: inserts pages into the current presentation, at a 1-based position: `insertPages(position, content?, mimeType?, filename?)`. With `content` `null` or absent it inserts one blank page; otherwise it inserts the pages of the file (`mimeType` defaults to `application/pdf`; an image cannot be inserted). The server adjusts the position: 0 or less inserts at the beginning, more than the number of pages inserts at the end; a position that is not an integer, or does not fit in a 32-bit integer, is ignored. The command is ignored when the user is not the presenter, when there is no current presentation, or in a breakout room when `public.app.breakouts.allowPresentationManagementInBreakouts` is `false`; it does not change the current slide. A plugin can send several commands in a row without waiting for anything between them: they are applied in the order they were sent. The position refers to the presentation as the client shows it when the command is sent: inserts still in progress do not count, and the server accounts for them. The command returns nothing to the plugin; the user is notified of the outcome. Each command counts against the user's limit of presentation upload requests, so a plugin that sends commands in a loop can use it up;
 
 As these commands can change state in the back-end, "permission control" is available based on role for some of the Commands (in the manifest), those are:
   - chat:

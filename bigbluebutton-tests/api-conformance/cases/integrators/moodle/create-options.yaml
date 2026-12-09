@@ -1,0 +1,92 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Moodle's BigBlueButton activity, with every optional setting on, adds
+# params to its create (moodle/moodle@7e0fe78324,
+# public/mod/bigbluebuttonbn/classes/meeting.php:385-429, classes/instance.php:
+# 776-783): autoStartRecording, allowStartStopRecording=false, a voiceBridge
+# of 70000 plus the activity's four digits, maxParticipants, muteOnStart,
+# guestPolicy=ASK_MODERATOR, and the locks, with lockSettingsLockOnJoin
+# added where the first lock that is on comes. The settings take effect in
+# akka-apps' props. The voiceBridge is fixed, and must be unique on the
+# server, so the case runs alone.
+id: create.moodle.options
+title: Moodle's create with every option on sets each of them
+endpoint: create
+class: contract
+tags: [ci, serial]
+requires: [akka, bus]
+steps:
+  - call: create
+    sign: sha256
+    params:
+      meetingID: "${uid}-2-6[0]"
+      name: Recorded seminar
+      attendeePW: Vp3kQ8sW2mRt
+      moderatorPW: Mx7nB4cZ9hLd
+      logoutURL: https://moodle.test/mod/bigbluebuttonbn/bbb_view.php?action=logout&id=13&courseid=2
+      record: "true"
+      autoStartRecording: "true"
+      allowStartStopRecording: "false"
+      welcome: Welcome to %%CONFNAME%%.<br><br>This session is being recorded from the start.
+      voiceBridge: "70005"
+      maxParticipants: "25"
+      muteOnStart: "true"
+      guestPolicy: ASK_MODERATOR
+      lockSettingsDisableCam: "true"
+      lockSettingsLockOnJoin: "true"
+      lockSettingsDisableMic: "false"
+      lockSettingsDisablePrivateChat: "true"
+      lockSettingsDisablePublicChat: "false"
+      lockSettingsDisableNotes: "false"
+      lockSettingsHideUserList: "true"
+      meta_bbb-origin: Moodle
+      meta_bbb-origin-version: "5.2dev (Build: 20261124)"
+      meta_bbb-origin-server-name: moodle.test
+      meta_bbb-origin-server-common-name: ""
+      meta_bbb-origin-tag: moodle-mod_bigbluebuttonbn (2026100500)
+      meta_bbb-context: Introduction to Testing
+      meta_bbb-context-id: "2"
+      meta_bbb-context-name: Introduction to Testing
+      meta_bbb-context-label: TEST101
+      meta_bbb-recording-name: Recorded seminar
+      meta_bbb-recording-description: ""
+      meta_bbb-recording-tags: week1,lecture
+    expect:
+      returncode: SUCCESS
+      xpath:
+        /response/meetingID: "${uid}-2-6[0]"
+        /response/internalMeetingID: {exists: true}
+        /response/attendeePW: Vp3kQ8sW2mRt
+        /response/moderatorPW: Mx7nB4cZ9hLd
+        /response/hasBeenForciblyEnded: "false"
+        /response/voiceBridge: "70005"
+    capture: {intId: /response/internalMeetingID}
+  - bus: {name: MeetingCreatedEvtMsg, meetingId: "${intId}", within: 5s}
+    select:
+      - $.core.body.props.recordProp
+      - $.core.body.props.voiceProp.muteOnStart
+      - $.core.body.props.voiceProp.voiceConf
+      - $.core.body.props.usersProp.guestPolicy
+      - $.core.body.props.usersProp.maxUsers
+      - $.core.body.props.lockSettingsProps
+    expect:
+      jsonpath:
+        $.core.body.props.recordProp.record: "true"
+        $.core.body.props.recordProp.autoStartRecording: "true"
+        $.core.body.props.recordProp.allowStartStopRecording: "false"
+        $.core.body.props.voiceProp.muteOnStart: "true"
+        $.core.body.props.voiceProp.voiceConf: "70005"
+        $.core.body.props.usersProp.guestPolicy: ASK_MODERATOR
+        $.core.body.props.usersProp.maxUsers: "25"
+        $.core.body.props.lockSettingsProps.disableCam: "true"
+        $.core.body.props.lockSettingsProps.disableMic: "false"
+        $.core.body.props.lockSettingsProps.disablePrivateChat: "true"
+        $.core.body.props.lockSettingsProps.hideUserList: "true"
+        $.core.body.props.lockSettingsProps.lockOnJoin: "true"
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    sign: sha256
+    params: {meetingID: "${uid}-2-6[0]"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}
