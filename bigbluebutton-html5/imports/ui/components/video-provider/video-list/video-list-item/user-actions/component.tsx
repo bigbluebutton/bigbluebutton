@@ -13,12 +13,12 @@ import { PluginsContext } from '/imports/ui/components/components-data/plugin-co
 import { notify } from '/imports/ui/services/notification';
 import { SET_CAMERA_PINNED } from '/imports/ui/core/graphql/mutations/userMutations';
 import { VideoItem } from '/imports/ui/components/video-provider/types';
-import { ACTIONS } from '/imports/ui/components/layout/enums';
+import { ACTIONS, LAYOUT_ELEMENTS } from '/imports/ui/components/layout/enums';
 import { useIsVideoPinEnabledForCurrentUser } from '/imports/ui/components/video-provider/hooks';
 import { VIDEO_TYPES } from '/imports/ui/components/video-provider/enums';
 import useSettings from '/imports/ui/services/settings/hooks/useSettings';
 import { SETTINGS } from '/imports/ui/services/settings/enums';
-import { isFocusedCameraPropagated } from '/imports/ui/components/layout/utils';
+import { isLayoutElementPropagated } from '/imports/ui/components/layout/utils';
 
 const intlMessages = defineMessages({
   focusLabel: {
@@ -145,7 +145,8 @@ const UserActions: React.FC<UserActionProps> = (props) => {
   const pinEnabledForCurrentUser = useIsVideoPinEnabledForCurrentUser(amIModerator);
   const { selectedLayout } = useSettings(SETTINGS.LAYOUT) as { selectedLayout: string };
   // The presenter's focus is synced to the other participants (see pushLayoutEngine).
-  const focusIsForEveryone = amIPresenter && isFocusedCameraPropagated(selectedLayout);
+  const focusIsForEveryone = amIPresenter
+    && isLayoutElementPropagated(selectedLayout, LAYOUT_ELEMENTS.FOCUSED_CAMERA);
 
   const isLocalStream = stream.userId === Auth.userID;
   const displayName = isLocalStream

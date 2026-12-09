@@ -12,7 +12,8 @@ import JoinVideoOptionsContainer from '../video-provider/video-button/container'
 import PresentationOptionsContainer from './presentation-options/component';
 import SwapPresentationButton from './swap-presentation/component';
 import Button from '/imports/ui/components/common/button/component';
-import { LAYOUT_TYPE } from '../layout/enums';
+import { LAYOUT_TYPE, LAYOUT_ELEMENTS } from '../layout/enums';
+import { isLayoutElementPropagated } from '../layout/utils';
 import ReactionsButtonContainer from '/imports/ui/components/actions-bar/reactions-button/container';
 import RaiseHandButtonContainer from '/imports/ui/components/actions-bar/raise-hand-button/container';
 import Selector from '/imports/ui/components/common/selector/component';
@@ -242,6 +243,11 @@ class ActionsBar extends PureComponent {
                     hasGenericContent={hasGenericContent}
                     hasCameraAsContent={hasCameraAsContent}
                     isDarkThemeEnabled={isDarkThemeEnabled}
+                    // The presenter's presentation state is synced to the other participants
+                    appliesToEveryone={!!amIPresenter && isLayoutElementPropagated(
+                      selectedLayout,
+                      LAYOUT_ELEMENTS.PRESENTATION_STATE,
+                    )}
                   />
                 )}
               {((amIPresenter || amIModerator)
