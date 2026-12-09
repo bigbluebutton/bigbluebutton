@@ -28,13 +28,16 @@ test.describe('Gesture events on the whiteboard only', { tag: '@ci' }, () => {
           const canvas = document.querySelector(whiteboard);
           if (!canvas || !canvas.closest('#presentationInnerWrapper')) throw new Error('whiteboard not found');
           const text = document.body.appendChild(document.createTextNode('outside'));
+          const insideText = canvas.appendChild(document.createTextNode('inside'));
           const result: Record<string, boolean> = {};
           for (const type of ['gesturestart', 'gesturechange']) {
             result[`${type} whiteboard`] = dispatch(canvas, type);
             result[`${type} body`] = dispatch(document.body, type);
             result[`${type} text node`] = dispatch(text, type);
+            result[`${type} text node on the whiteboard`] = dispatch(insideText, type);
           }
           text.remove();
+          insideText.remove();
           return result;
         },
         { whiteboard: e.whiteboard },
@@ -44,9 +47,11 @@ test.describe('Gesture events on the whiteboard only', { tag: '@ci' }, () => {
         'gesturestart whiteboard': true,
         'gesturestart body': false,
         'gesturestart text node': false,
+        'gesturestart text node on the whiteboard': true,
         'gesturechange whiteboard': true,
         'gesturechange body': false,
         'gesturechange text node': false,
+        'gesturechange text node on the whiteboard': true,
       });
     } finally {
       await context.close();

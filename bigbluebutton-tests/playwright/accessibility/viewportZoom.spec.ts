@@ -54,7 +54,10 @@ test.describe('Field font size on touch screens', { tag: '@ci' }, () => {
       expect(chatSize).toBeGreaterThanOrEqual(16);
 
       // Stand-ins with the markup that matters for the rule: a text editor textarea inside a 24px
-      // wrapper (it inherits its size) and a number input sized like the timer digits (2rem).
+      // wrapper (it inherits its size), a number input sized like the timer digits (2rem), and a
+      // select and a textarea set to 12px (inline, so they do not inherit the wrapper size), which
+      // the rule must raise to 16px. The chat field alone would not prove the rule, because on a
+      // narrow phone the root size is already 16px.
       const sizes = await page.evaluate(() => {
         const wrapper = document.body.appendChild(document.createElement('div'));
         wrapper.style.fontSize = '24px';
@@ -64,14 +67,20 @@ test.describe('Field font size on touch screens', { tag: '@ci' }, () => {
         const digits = wrapper.appendChild(document.createElement('input'));
         digits.type = 'number';
         digits.style.fontSize = '2rem';
+        const select = wrapper.appendChild(document.createElement('select'));
+        select.style.fontSize = '12px';
+        const smallTextarea = wrapper.appendChild(document.createElement('textarea'));
+        smallTextarea.style.fontSize = '12px';
         const result = {
           textEditor: parseFloat(getComputedStyle(textEditor).fontSize),
           digits: parseFloat(getComputedStyle(digits).fontSize),
+          select: parseFloat(getComputedStyle(select).fontSize),
+          smallTextarea: parseFloat(getComputedStyle(smallTextarea).fontSize),
         };
         wrapper.remove();
         return result;
       });
-      expect(sizes).toEqual({ textEditor: 24, digits: 32 });
+      expect(sizes).toEqual({ textEditor: 24, digits: 32, select: 16, smallTextarea: 16 });
     } finally {
       await context.close();
     }
