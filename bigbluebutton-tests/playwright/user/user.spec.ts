@@ -584,6 +584,16 @@ test.describe.parallel('User', { tag: '@ci' }, () => {
         await lockViewers.hideUserListModeratorVoiceStateVisibleToLockedViewer();
       });
 
+      test('Hide user list keeps other viewers out of the GraphQL data of a locked viewer', async ({
+        browser,
+        context,
+        page,
+      }, testInfo) => {
+        const lockViewers = new LockViewers(browser, context);
+        await lockViewers.initModPage(page, { testInfo });
+        await lockViewers.hideUserListKeepsOtherViewersOutOfLockedViewerData();
+      });
+
       test(
         'Hide user list voice state follows a role change',
         { tag: '@nightly' },
