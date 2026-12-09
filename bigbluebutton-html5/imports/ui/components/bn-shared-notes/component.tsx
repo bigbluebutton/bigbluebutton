@@ -53,7 +53,7 @@ import { Menu as MantineMenu } from '@mantine/core';
 import { RiImageAddLine, RiImageEditFill } from 'react-icons/ri';
 
 import {
-  Plugin, PluginKey, TextSelection, Transaction,
+  NodeSelection, Plugin, PluginKey, TextSelection, Transaction,
 } from '@tiptap/pm/state';
 import { Extension } from '@tiptap/core';
 import { defineMessages, useIntl } from 'react-intl';
@@ -122,6 +122,48 @@ const escapeBlurExtension = Extension.create({
         return true;
       },
     };
+  },
+});
+
+const clearRemoteRemappedNodeSelectionExtension = Extension.create({
+  name: 'bbbClearRemoteRemappedNodeSelection',
+  addProseMirrorPlugins() {
+    const selectedBlockId = (selection: NodeSelection) => {
+      const { depth: selectionDepth } = selection.$from;
+      for (let depth = selectionDepth; depth >= 0; depth -= 1) {
+        const { id } = selection.$from.node(depth).attrs as { id?: string };
+        if (id) return id;
+      }
+      return undefined;
+    };
+
+    return [
+      new Plugin({
+        appendTransaction(transactions, oldState, newState) {
+          if (!transactions.some((transaction) => transaction.getMeta('y-sync$'))) return null;
+          if (!(oldState.selection instanceof NodeSelection)) return null;
+
+          const oldBlockId = selectedBlockId(oldState.selection);
+          const newBlockId = newState.selection instanceof NodeSelection
+            ? selectedBlockId(newState.selection)
+            : undefined;
+          if (oldBlockId && oldBlockId === newBlockId) return null;
+
+          let textPosition: number | undefined;
+          newState.doc.descendants((node, position) => {
+            if (textPosition !== undefined) return false;
+            if (node.isTextblock) {
+              textPosition = position + 1;
+              return false;
+            }
+            return true;
+          });
+          return textPosition === undefined
+            ? null
+            : newState.tr.setSelection(TextSelection.create(newState.doc, textPosition));
+        },
+      }),
+    ];
   },
 });
 
@@ -308,7 +350,7 @@ function ReplaceImageButton() {
   const Components = useComponentsContext()!;
   const dictionary = useDictionary();
   const editor = useBlockNoteEditor();
-  const selectedBlock = useEditorState({
+  const block = useEditorState({
     editor,
     selector: ({ editor: currentEditor }) => {
       if (!currentEditor.isEditable) return undefined;
@@ -318,31 +360,37 @@ function ReplaceImageButton() {
       return blocks[0];
     },
   });
-  const [block, setBlock] = React.useState(selectedBlock);
-
-  React.useEffect(() => {
-    if (selectedBlock) setBlock(selectedBlock);
-  }, [selectedBlock]);
-
-  React.useEffect(() => {
-    const editorElement = editor.prosemirrorView.dom;
-    const clearBlock = () => setBlock(undefined);
-    editorElement.addEventListener('pointerdown', clearBlock);
-    editorElement.addEventListener('keydown', clearBlock);
-    return () => {
-      editorElement.removeEventListener('pointerdown', clearBlock);
-      editorElement.removeEventListener('keydown', clearBlock);
-    };
-  }, [editor]);
-
-  if (!block) return null;
 
   const label = dictionary.formatting_toolbar.file_replace.tooltip.image;
+  type ReplaceButtonProps = {
+    className?: string;
+    'data-test'?: string;
+    onClick?: () => void;
+    isDisabled?: boolean;
+    'aria-hidden'?: boolean;
+    tabIndex?: number;
+    style?: React.CSSProperties;
+    label: string;
+    mainTooltip?: string;
+    icon?: React.ReactNode;
+  };
+  const ReplaceButton = Components.FormattingToolbar.Button as unknown as React.ComponentType<ReplaceButtonProps>;
+  const replaceImage = () => {
+    const blocks = editor.getSelection()?.blocks
+      ?? [editor.getTextCursorPosition().block];
+    if (blocks.length === 1 && blocks[0].type === 'image' && blocks[0].props.url) {
+      editor.getExtension(FilePanelExtension)?.showMenu(blocks[0].id);
+    }
+  };
   return (
-    <Components.FormattingToolbar.Button
+    <ReplaceButton
       className="bn-button"
       data-test="sharedNotesReplaceImage"
-      onClick={() => editor.getExtension(FilePanelExtension)?.showMenu(block.id)}
+      onClick={replaceImage}
+      isDisabled={!block}
+      aria-hidden={!block}
+      tabIndex={block ? 0 : -1}
+      style={{ visibility: block ? 'visible' : 'hidden' }}
       label={label}
       mainTooltip={label}
       icon={<RiImageEditFill />}
@@ -542,7 +590,11 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
       diagram: diagramLocales[blockNoteLocale as keyof typeof diagramLocales] ?? diagramLocales.en,
     },
     _tiptapOptions: {
-      extensions: [maxDocumentCharsExtension, escapeBlurExtension],
+      extensions: [
+        maxDocumentCharsExtension,
+        escapeBlurExtension,
+        clearRemoteRemappedNodeSelectionExtension,
+      ],
     },
     pasteHandler: ({ event, editor: currentEditor, defaultPasteHandler }) => {
       try {
@@ -801,13 +853,13 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
             padding-block: 4px;
             flex-shrink: 0;
             border-bottom: 1px solid #d4d9df;
+            min-height: 66px;
+            box-sizing: border-box;
           }
           .bn-toolbar-row .bn-formatting-toolbar {
             box-shadow: none;
             border: none;
             padding: 0;
-            /* Keep the row stable when node-specific controls replace text controls. */
-            min-height: 26px;
           }
           .bn-toolbar-row [data-test="colors"] .bn-color-icon {
             font-weight: 700;

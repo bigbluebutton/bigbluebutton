@@ -288,13 +288,48 @@ export class BlockNoteImages extends Join {
     await expectImageRendered(this.modPage, 4, 'the slash-menu upload should render');
 
     const slashMenuImage = this.modPage.page.getByRole('img', { name: 'slash-menu.png' });
+    const textParagraph = editor.locator('p').filter({ hasText: 'keep this text' });
+    const toolbarGeometry = () =>
+      this.modPage.page.evaluate(() => {
+        const row = document.querySelector('.bn-toolbar-row');
+        const image = document.querySelector('#bn-notes-scroll-container img[alt="slash-menu.png"]');
+        return {
+          rowHeight: row?.getBoundingClientRect().height,
+          imageTop: image?.getBoundingClientRect().top,
+        };
+      });
+    await textParagraph.click();
+    const textGeometry = await toolbarGeometry();
     await slashMenuImage.click();
     const replaceImage = this.modPage.page.getByRole('button', { name: /replace/i });
     await expect(replaceImage).toBeVisible();
+    const imageGeometry = await toolbarGeometry();
+    expect(imageGeometry.rowHeight, 'selecting an image should not change the toolbar row height').toBe(
+      textGeometry.rowHeight,
+    );
+    expect(imageGeometry.imageTop, 'selecting an image should move the editor content by 0 pixels').toBe(
+      textGeometry.imageTop,
+    );
+    await slashMenuImage.click();
+    await expect(replaceImage, 'Replace should survive a second click on the selected image').toBeVisible();
+    await slashMenuImage.dblclick();
+    await expect(replaceImage, 'Replace should survive a double click on the selected image').toBeVisible();
+    await this.modPage.page.keyboard.press('Shift');
+    await expect(replaceImage, 'Replace should survive a modifier key').toBeVisible();
+    await this.modPage.page.keyboard.press('Control+c');
+    await expect(replaceImage, 'Replace should survive copying the selected image').toBeVisible();
+    await this.modPage.page.keyboard.press('Shift+Tab');
+    await this.modPage.page.keyboard.press('Shift+Tab');
+    await expect(replaceImage, 'Replace should be the previous keyboard stop from the editor').toBeFocused();
+    await this.modPage.page.keyboard.press('Enter');
+    await expectUploadOnlyPanel(this.modPage);
+    await this.modPage.page.keyboard.press('Escape');
+
+    await slashMenuImage.click();
     await replaceImage.click();
     await expectUploadOnlyPanel(this.modPage);
     await this.modPage.page.keyboard.press('Escape');
-    await editor.locator('p').filter({ hasText: 'keep this text' }).click();
+    await textParagraph.click();
     await expect(replaceImage, 'Replace should disappear after selecting text').toHaveCount(0);
 
     await expectImageRendered(this.userPage, 4, 'all insertion methods should sync to the attendee');
@@ -302,6 +337,75 @@ export class BlockNoteImages extends Join {
     await this.initUserPage2(this.context);
     await startSharedNotesBlockNote(this.userPage2);
     await expectImageRendered(this.userPage2, 4, 'a participant joining later should receive every image');
+
+    const pastedImage = this.modPage.page.getByRole('img', { name: 'pasted.png' });
+    await pastedImage.click();
+    await expect(replaceImage).toBeVisible();
+    await slashMenuImage.click();
+    await expect(replaceImage).toBeVisible();
+    await replaceImage.click();
+    await expectUploadOnlyPanel(this.modPage);
+    await uploadFromOpenPanel(this.modPage, 'selected-last.png');
+    await expect(this.modPage.page.getByRole('img', { name: 'selected-last.png' })).toBeVisible();
+    await expect(pastedImage, 'Replace should act on the image selected last').toBeVisible();
+
+    const toolbarImage = this.modPage.page.getByRole('img', { name: 'toolbar.png' });
+    await toolbarImage.click();
+    await this.userPage.page.getByRole('img', { name: 'toolbar.png' }).click();
+    await this.userPage.page.keyboard.press('Control+Shift+ArrowUp');
+    await expect
+      .poll(
+        () =>
+          this.modPage.page
+            .locator(e.blockNoteImage)
+            .evaluateAll((images: HTMLImageElement[]) => images.map((image) => image.alt)),
+        { message: 'the attendee should move toolbar.png before pasted.png' },
+      )
+      .toEqual(['selected-last.png', 'dropped.png', 'toolbar.png', 'pasted.png']);
+    await expect(replaceImage, 'a remote move must not retarget Replace to the neighboring image').toHaveCount(0);
+    await expect(toolbarImage).toBeVisible();
+    await expect(pastedImage).toBeVisible();
+
+    const droppedImage = this.modPage.page.getByRole('img', { name: 'dropped.png' });
+    await droppedImage.click();
+    await this.userPage.page.getByRole('img', { name: 'dropped.png' }).click();
+    await this.userPage.page.keyboard.press('Backspace');
+    await expect(droppedImage, 'the remotely deleted image should disappear for the moderator').toHaveCount(0);
+    await expect(
+      replaceImage,
+      'Replace should disappear when the locally selected block is deleted remotely',
+    ).toHaveCount(0);
+
+    const selectedLastImage = this.modPage.page.getByRole('img', { name: 'selected-last.png' });
+    await selectedLastImage.click();
+    await selectedLastImage.hover();
+    await this.modPage.page.locator(`${e.blockNoteSideMenu} button`).last().click();
+    await this.modPage.page.getByRole('menuitem', { name: /^delete$/i }).click();
+    await expect(selectedLastImage, 'the drag handle should delete the selected image').toHaveCount(0);
+    await expect(replaceImage, 'Replace should not retain a block deleted through the drag handle').toHaveCount(0);
+
+    await toolbarImage.click();
+    await this.modPage.page.keyboard.press('Backspace');
+    await expect(toolbarImage, 'Backspace should delete the selected image').toHaveCount(0);
+    await expect(
+      replaceImage,
+      'Replace should follow the valid image selected after a local keyboard deletion',
+    ).toBeVisible();
+
+    const attendeeImage = this.userPage.page.getByRole('img', { name: 'pasted.png' });
+    await attendeeImage.click();
+    const attendeeReplace = this.userPage.page.getByRole('button', { name: /replace/i });
+    await expect(attendeeReplace).toBeVisible();
+    await this.modPage.waitAndClick(e.usersListSidebarButton);
+    await this.modPage.waitAndClick(e.lockViewersButton);
+    await this.modPage.waitAndClick(e.participantPermissionsTab);
+    await this.modPage.waitAndClickElement(e.lockEditSharedNotes);
+    await this.modPage.waitAndClick(e.applyLockSettings);
+    await expect(
+      this.userPage.page.locator(e.blockNoteReadOnly),
+      'the attendee editor should become read-only',
+    ).toBeVisible();
+    await expect(attendeeReplace, 'a read-only editor should not offer Replace').toHaveCount(0);
   }
 
   async storedAndReadUrlsAreSigned(): Promise<void> {
