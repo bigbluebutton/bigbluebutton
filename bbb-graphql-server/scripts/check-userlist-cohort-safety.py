@@ -15,10 +15,13 @@ its relationships at any depth (`user { cameras { voice } }`), and of every
 table referenced inside those filters (relationship paths and `_exists`), and
 fails if any filter uses a session variable outside MEETING_SCOPED_VARS.
 
+It reads the same files Hasura does: the ones `tables.yaml` includes, whatever
+their names. A reachable table without metadata fails the check, because its
+permission cannot be read.
+
 Own-row data ("the current user can always see their own X") must be served
 through `user_current` and its dedicated `v_user_current_*` views instead.
 """
-import glob
 import os
 import sys
 
@@ -51,15 +54,46 @@ NOT_FOLLOWED_RELATIONSHIPS = {
 
 here = os.path.dirname(os.path.abspath(__file__))
 tables_dir = os.path.join(here, "..", "metadata", "databases", "BigBlueButton", "tables")
+INCLUDE_PREFIX = "!include "
+
+
+class MetadataError(Exception):
+    pass
+
+
+def included_files():
+    """The table files Hasura loads: the `!include` entries of tables.yaml, in order."""
+    index = os.path.join(tables_dir, "tables.yaml")
+    try:
+        with open(index) as f:
+            entries = yaml.safe_load(f)
+    except OSError as e:
+        raise MetadataError(f"cannot read {index}: {e}")
+    if not isinstance(entries, list) or not entries:
+        raise MetadataError(f"{index} is not a list of !include entries")
+    files = []
+    for entry in entries:
+        if not isinstance(entry, str) or not entry.startswith(INCLUDE_PREFIX):
+            raise MetadataError(f"{index}: unsupported entry {entry!r} (expected \"!include <file>\")")
+        files.append(entry[len(INCLUDE_PREFIX):].strip())
+    return files
 
 
 def load_tables():
     tables = {}
-    for path in glob.glob(os.path.join(tables_dir, "public_*.yaml")):
-        with open(path) as f:
-            doc = yaml.safe_load(f)
-        if not isinstance(doc, dict) or "table" not in doc:
-            continue
+    for fname in included_files():
+        path = os.path.join(tables_dir, fname)
+        try:
+            with open(path) as f:
+                doc = yaml.safe_load(f)
+        except OSError as e:
+            raise MetadataError(f"cannot read {fname}, included by tables.yaml: {e}")
+        if not isinstance(doc, dict) or not isinstance(doc.get("table"), dict) or "name" not in doc["table"]:
+            raise MetadataError(f"{fname}, included by tables.yaml, does not declare a table")
+        if doc["table"]["name"] in tables:
+            raise MetadataError(
+                f"table {doc['table']['name']} is declared twice: {tables[doc['table']['name']]['file']} and {fname}"
+            )
         rels = {}
         for kind in ("object_relationships", "array_relationships"):
             for rel in doc.get(kind) or []:
@@ -74,7 +108,7 @@ def load_tables():
         for perm in doc.get("select_permissions") or []:
             if perm.get("role") == ROLE:
                 filt = perm.get("permission", {}).get("filter", {})
-        tables[doc["table"]["name"]] = {"file": os.path.basename(path), "rels": rels, "filter": filt}
+        tables[doc["table"]["name"]] = {"file": fname, "rels": rels, "filter": filt}
     return tables
 
 
@@ -113,22 +147,30 @@ def scan_filter(node, table, tables, out_vars, out_tables, out_unresolved):
 
 
 def main():
-    tables = load_tables()
+    try:
+        tables = load_tables()
+    except MetadataError as e:
+        print(f"ERROR: {e}")
+        return 2
     if ROOT_TABLE not in tables:
-        print(f"ERROR: {ROOT_TABLE} metadata not found in {tables_dir}")
+        print(f"ERROR: {ROOT_TABLE} is not among the tables included by tables.yaml in {tables_dir}")
         return 2
 
     # (table, follow): follow=True for tables that can be selected (v_user and everything
     # below its relationships, at any depth), so their relationships are walked too.
     # Tables only referenced inside a filter are checked, but nothing is selected from them.
     pending = [(ROOT_TABLE, True)]
-    seen, followed, violations, unresolved = set(), set(), [], set()
+    seen, followed, violations, unresolved, missing = set(), set(), [], set(), set()
     while pending:
         name, follow = pending.pop()
         info = tables.get(name)
+        if info is None:
+            # reachable, but none of the included files declares it: its permission is unknown
+            missing.add(name)
+            continue
         if name not in seen:
             seen.add(name)
-            if info is not None and info["filter"] is not None:
+            if info["filter"] is not None:
                 found_vars, ref_tables = set(), set()
                 scan_filter(info["filter"], name, tables, found_vars, ref_tables, unresolved)
                 bad = sorted(v for v in found_vars if v.lower() not in MEETING_SCOPED_VARS)
@@ -136,7 +178,7 @@ def main():
                     violations.append((name, info["file"], bad))
                 pending.extend((ref, False) for ref in ref_tables)
         # a table without a permission for ROLE cannot be selected: nothing below it either
-        if not follow or name in followed or info is None or info["filter"] is None:
+        if not follow or name in followed or info["filter"] is None:
             continue
         followed.add(name)
         for rel, remote in info["rels"].items():
@@ -152,15 +194,23 @@ def main():
     for (table, rel), why in NOT_FOLLOWED_RELATIONSHIPS.items():
         print(f"NOTE: relationships below {table}.{rel} are not checked ({why}); never select them in a user-root subscription.")
     print(f"Checked {len(seen)} tables reachable from {ROOT_TABLE} ({ROLE}): {', '.join(sorted(seen))}")
+    failed = False
+    if missing:
+        failed = True
+        print()
+        print("ERROR: tables reachable from the user list have no metadata among the files included")
+        print("by tables.yaml, so their permission cannot be checked.")
+        for name in sorted(missing):
+            print(f"  - {name}")
     if unresolved:
+        failed = True
         print()
         print("ERROR: cannot resolve the target table of relationships reachable from the user list.")
         print("Declare them with manual_configuration so their permission can be checked.")
         for table, rel, fname in sorted(unresolved):
             print(f"  - {table}.{rel} ({fname})")
-        if not violations:
-            return 1
     if violations:
+        failed = True
         print()
         print("ERROR: per-user session variables found in permissions reachable from the user list.")
         print("Every connected user becomes a separate Hasura cohort and the user list query is")
@@ -168,6 +218,7 @@ def main():
         print("(v_user_current_* views) instead.")
         for name, fname, bad in violations:
             print(f"  - {name} ({fname}): {', '.join(bad)}")
+    if failed:
         return 1
     print("OK: the user list stays multiplexed per meeting.")
     return 0
