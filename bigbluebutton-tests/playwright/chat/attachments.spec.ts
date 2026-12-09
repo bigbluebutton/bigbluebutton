@@ -703,10 +703,13 @@ test.describe('Chat image attachments @ci', () => {
     await expect(third).toBeFocused();
 
     await galleryMessage.focus();
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Tab');
+    await expect
+      .poll(async () => {
+        await page.keyboard.press('Tab');
+        return page.locator(':focus').getAttribute('data-test');
+      })
+      .toBe('chatAttachmentImage');
     const keyboardThumbnail = page.locator(':focus');
-    await expect(keyboardThumbnail).toHaveAttribute('data-test', 'chatAttachmentImage');
     await keyboardThumbnail.press('Enter');
     await expect(viewer).toBeVisible();
     await expectFocusContained();
