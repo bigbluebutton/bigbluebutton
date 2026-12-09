@@ -301,6 +301,7 @@ const Whiteboard = React.memo((props) => {
   const initialZoomRef = useRef(null);
   const isMouseDownRef = useRef(false);
   const shapeBatchRef = useRef({});
+  const insertedImageIdsRef = useRef(new Set());
   const isMountedRef = useRef(false);
   const isWheelZoomRef = useRef(false);
   const isTouchZoomRef = useRef(false);
@@ -807,6 +808,8 @@ const Whiteboard = React.memo((props) => {
 
   const insertImageFiles = useCallback(async (editor, files, point) => {
     await Promise.all(files.map(async (file) => {
+      let insertedImageId;
+      let creationFailed = true;
       try {
         if (!isImageFile(file)) throw new FileUploadError('unsupported-type');
         const fileType = FILE_TYPES.find(({ mime }) => mime === file.type);
@@ -824,9 +827,18 @@ const Whiteboard = React.memo((props) => {
           imageFile,
           (image) => uploadImage(image, 'whiteboard'),
           point,
+          (shapeId) => {
+            insertedImageId = shapeId;
+            insertedImageIdsRef.current.add(shapeId);
+          },
         );
+        creationFailed = false;
       } catch (error) {
         showImageUploadError(error, file.name);
+      } finally {
+        if (creationFailed && insertedImageId) {
+          insertedImageIdsRef.current.delete(insertedImageId);
+        }
       }
     }));
   }, [showImageUploadError]);
@@ -1688,6 +1700,7 @@ const Whiteboard = React.memo((props) => {
         });
 
         if (addedCount > 0 && (shapeNumberExceeded || invalidShapeType)) {
+          Object.keys(added).forEach((id) => insertedImageIdsRef.current.delete(id));
           // notify and undo last command without persisting
           // to not generate the onUndo/onRedo callback
           if (shapeNumberExceeded) {
@@ -1713,7 +1726,15 @@ const Whiteboard = React.memo((props) => {
                 presentationId: presentationIdRef.current,
               },
             };
-            shapeBatchRef.current[updatedRecord.id] = updatedRecord;
+            if (insertedImageIdsRef.current.delete(updatedRecord.id)) {
+              persistShapeWrapper(
+                updatedRecord,
+                whiteboardIdRef.current,
+                isModeratorRef.current,
+              );
+            } else {
+              shapeBatchRef.current[updatedRecord.id] = updatedRecord;
+            }
           });
         }
 

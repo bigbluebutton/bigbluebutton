@@ -89,7 +89,7 @@ const ensureImageAssets = async (editor, shapes) => {
   );
 };
 
-const createImageShape = async (editor, file, upload, point) => {
+const createImageShape = async (editor, file, upload, point, onCreate) => {
   const naturalDimensions = await getImageDimensions(file);
   const uploaded = await upload(file);
   const { width, height } = scaledImageDimensions(naturalDimensions);
@@ -113,7 +113,9 @@ const createImageShape = async (editor, file, upload, point) => {
   };
   await ensureImageAsset(editor, { ...shape, typeName: 'shape' });
   editor.mark('paste');
+  onCreate(shapeId);
   editor.createShapes([shape]).select(shapeId);
+  return shapeId;
 };
 
 const blobToDataUrl = (blob) => new Promise((resolve, reject) => {

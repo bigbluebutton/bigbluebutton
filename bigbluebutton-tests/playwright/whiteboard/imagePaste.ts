@@ -621,6 +621,54 @@ export class WhiteboardImagePaste extends MultiUsers {
       )
       .toBe('hand');
 
+    const laserBaseline = await this.userPage.page.locator(e.wbImageShape).count();
+    const existingImageIds = await this.modPage.page.evaluate(() => {
+      const { editor } = window as unknown as {
+        editor?: {
+          getCurrentPageShapes(): { id: string; type: string }[];
+          updateInstanceState(state: { isFocused: boolean }): void;
+        };
+      };
+      editor?.updateInstanceState({ isFocused: true });
+      return (
+        editor
+          ?.getCurrentPageShapes()
+          .filter(({ type }) => type === 'image')
+          .map(({ id }) => id) ?? []
+      );
+    });
+    await this.modPage.page.locator('#whiteboard-element .tl-container').focus();
+    await this.modPage.page.keyboard.press('k');
+    await expect
+      .poll(() =>
+        this.modPage.page.evaluate(() => {
+          const { editor } = window as unknown as { editor?: { getCurrentToolId(): string } };
+          return editor?.getCurrentToolId();
+        }),
+      )
+      .toBe('laser');
+    await pasteImage(this.modPage);
+    await expectLoadedImages(this.userPage, laserBaseline + 1);
+    await expect
+      .poll(() =>
+        this.modPage.page.evaluate(() => {
+          const { editor } = window as unknown as { editor?: { getCurrentToolId(): string } };
+          return editor?.getCurrentToolId();
+        }),
+      )
+      .toBe('laser');
+    const laserImageId = await this.modPage.page.evaluate((ids) => {
+      const { editor } = window as unknown as {
+        editor?: { getCurrentPageShapes(): { id: string; type: string }[] };
+      };
+      const image = editor?.getCurrentPageShapes().find(({ id, type }) => type === 'image' && !ids.includes(id));
+      if (!image) throw new Error('laser image shape was not found');
+      return image.id;
+    }, existingImageIds);
+    await expect
+      .poll(async () => (await annotationRows(this.modPage)).filter((row) => row.annotationId === laserImageId).length)
+      .toBe(1);
+
     await dropFiles(
       this.modPage,
       Array.from({ length: 3 }, (_, index) => ({
@@ -629,16 +677,16 @@ export class WhiteboardImagePaste extends MultiUsers {
         bytes: fixture(),
       })),
     );
-    await expectLoadedImages(this.userPage, baseline + 5);
+    await expectLoadedImages(this.userPage, baseline + 6);
     expect(
       this.requestAudit.maxUploadsInFlight,
       'three dropped files must use at most two concurrent uploads',
     ).toBeLessThanOrEqual(2);
     await this.initUserPage2(this.context, { testInfo: this.modPage.testInfo });
     await this.userPage2.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
-    await expectLoadedImages(this.userPage2, baseline + 5);
+    await expectLoadedImages(this.userPage2, baseline + 6);
     await this.userPage.page.reload();
-    await expectLoadedImages(this.userPage, baseline + 5);
+    await expectLoadedImages(this.userPage, baseline + 6);
     this.assertRequestSafety();
   }
 
