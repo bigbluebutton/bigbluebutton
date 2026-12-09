@@ -1457,4 +1457,52 @@ export class LockViewers extends MultiUsers {
       'Locked viewer must not get the later voice state of a demoted user',
     ).toHaveCount(0);
   }
+
+  /**
+   * With hideUserList active a raised hand follows the user list: moderators see every raised
+   * hand, a locked viewer only those of moderators.
+   *
+   * Flow:
+   *   1. Mod enables lockUserList; Viewer1 and Viewer2 join (automatically locked).
+   *   2. Viewer2 raises a hand: the moderator sees it.
+   *   3. The moderator raises a hand: Viewer1 sees it, so the raised hands Viewer1 holds are
+   *      up to date, and must not include Viewer2's.
+   */
+  async hideUserListHidesRaisedHandOfOtherViewer() {
+    await applyUserListLock(this.modPage);
+    await this.initUserPage();
+    await this.initUserPage2();
+    const viewer2Name = this.userPage2.username;
+    const modName = this.modPage.username;
+
+    // applyUserListLock leaves the moderator's user list open
+    await this.userPage.waitAndClick(e.usersListSidebarButton);
+    await recordToasts(this.userPage);
+
+    await this.userPage2.waitAndClick(e.raiseHandBtn);
+    await this.userPage2.hasElement(e.lowerHandBtn, 'Viewer2 should have the hand raised');
+    await expect(
+      this.modPage.page.locator(`${e.raisedHandsListItem}[aria-label="${viewer2Name}"]`),
+      'Moderator must see the raised hand of a viewer (hideUserList active)',
+    ).toBeVisible({ timeout: ELEMENT_WAIT_LONGER_TIME });
+
+    await this.modPage.waitAndClick(e.raiseHandBtn);
+    await expect(
+      this.userPage.page.locator(`${e.raisedHandsListItem}[aria-label="${modName}"]`),
+      'Locked viewer must see the raised hand of a moderator (hideUserList active)',
+    ).toBeVisible({ timeout: ELEMENT_WAIT_LONGER_TIME });
+    await expect(
+      this.userPage.page.locator(e.raisedHandsListItem),
+      'Locked viewer must see no raised hand but the moderator one (hideUserList active)',
+    ).toHaveCount(1);
+    await expect(
+      this.userPage.page.locator('body'),
+      'Locked viewer must not see the name of the viewer who raised a hand (hideUserList active)',
+    ).not.toContainText(viewer2Name);
+    await hasNoRecordedToast(
+      this.userPage,
+      viewer2Name,
+      'Locked viewer must get no toast about the raised hand of a viewer (hideUserList active)',
+    );
+  }
 }
