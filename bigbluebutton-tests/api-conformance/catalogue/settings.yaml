@@ -1,0 +1,1033 @@
+# bbb-web's settings: one row per key of
+# bigbluebutton-web/grails-app/conf/bigbluebutton.properties, in its order.
+# See README.md, "Settings", for the fields; bbb-conform settings checks
+# the table against the file and the suite.
+settings:
+  - key: appLogLevel
+    default: "DEBUG"
+    reader: application.groovy's log4j block, which is commented out
+    outcome: no-effect
+    ref: coverage/leftovers.md#not-methods
+  - key: presentationDir
+    default: "/var/bigbluebutton"
+    reader: rejectedPresentationRegistry.presentationDir, presDownloadService.presentationDir, recordingService.presentationBaseDir, presentationService.presentationDir
+    effect: "where converted documents go: <presentationDir>/<internal ID>/<internal ID>/<presentation ID>/"
+    shipped: [presentation.conversion.files]
+    noOther: "a directory: another one only moves the files"
+  - key: imageMagickDir
+    default: "/usr/bin"
+    reader: thumbCreator.imageMagickDir
+    outcome: plumbing
+    reason: where ImageMagick is
+  - key: presCheckExec
+    default: "/usr/share/prescheck/prescheck.sh"
+    reader: officeDocumentValidator.presCheckExec
+    effect: the script that pre-checks an Office document when skipOfficePrecheck is off
+    shipped: [presentation.conversion.office-precheck]
+    noOther: a script's path
+  - key: skipOfficePrecheck
+    default: "true"
+    reader: officeToPdfConversionService.skipOfficePrecheck
+    effect: whether an Office document skips the pre-check; with it off, a deck with no visible slide is refused (OFFICE_DOC_CONVERSION_INVALID), not failed by LibreOffice (OFFICE_DOC_CONVERSION_FAILED)
+    shipped: [presentation.conversion.office-precheck-skipped]
+    other: [presentation.conversion.office-precheck]
+  - key: presOfficeConversionExec
+    default: "/usr/share/bbb-libreoffice-conversion/convert.sh"
+    reader: officeToPdfConversionService.presOfficeConversionExec
+    outcome: plumbing
+    reason: the script that runs LibreOffice
+  - key: BLANK_PRESENTATION
+    default: "/usr/share/bigbluebutton/blank/blank-presentation.pdf"
+    reader: presDownloadService.blankPresentation
+    outcome: plumbing
+    reason: a placeholder file's path
+  - key: BLANK_THUMBNAIL
+    default: "/usr/share/bigbluebutton/blank/blank-thumb.png"
+    reader: thumbCreator.blankThumbnail
+    outcome: plumbing
+    reason: a placeholder file's path
+  - key: BLANK_PNG
+    default: "/usr/share/bigbluebutton/blank/blank-png.png"
+    reader: pngCreator.blankPng
+    outcome: plumbing
+    reason: a placeholder file's path
+  - key: BLANK_SVG
+    default: "/usr/share/bigbluebutton/blank/blank-svg.svg"
+    reader: svgImageCreator.blankSvg
+    outcome: plumbing
+    reason: a placeholder file's path
+  - key: maxPageConversionTime
+    default: "60"
+    reader: rejectedPresentationRegistry.maxPageConversionTime, documentConversionService.maxPageConversionTime
+    effect: "the most time a page's conversion may take: the conversion's maxDuration (60 s a page), and when a refused document's files go"
+    shipped: [presentation.conversion.sequence]
+    other: [presentation.conversion.pod-full]
+  - key: maxNumPages
+    default: "200"
+    reader: paramsProcessorUtil.maxNumPages
+    effect: "the most pages a document may have when create has no maxNumPages: a longer one is refused (PAGE_COUNT_EXCEEDED)"
+    shipped: [presentation.conversion.page-count-default]
+    noOther: create's maxNumPages sets another limit (presentation.conversion.page-count-param); the conversion suite's tight-limits profile sets 5
+  - key: maxFileSizeUpload
+    default: "30000000"
+    reader: paramsProcessorUtil.maxPresentationFileUpload
+    effect: "the largest document bbb-web takes: a larger one is refused (FILE_TOO_LARGE; an upload gets 413)"
+    shipped: [presentation.conversion.too-large, presentation.conversion.too-large-create, presentation.upload.too-large]
+    noOther: the conversion suite's tight-limits profile (400000) drops a 500 KB PDF
+  - key: presentationUploadStartTimeout
+    default: "300"
+    reader: meetingService.presentationUploadStartTimeout
+    effect: how long an upload token waits for its upload; then bbb-web drops it and tells akka-apps PRESENTATION_UPLOAD_FAILED
+    noShipped: the shipped 300 s would hold a case for five minutes; the 5 s profile shows the token dropped
+    other: [presentation.upload.expiry]
+  - key: maxPresentationsPerRequest
+    default: "10"
+    reader: paramsProcessorUtil.maxPresentationsPerRequest
+    effect: "the most documents one create or insertDocument takes: the rest are dropped (documentsDropped)"
+    shipped: [create.presentation.documents-dropped, insertDocument.success.documents-dropped]
+    noOther: no profile sets another limit
+  - key: insertDocumentMaxRequests
+    default: "30"
+    reader: insertDocumentRateLimiter.maxRequests
+    effect: "how many insertDocument requests a meeting may send in the window: the next is refused (rateLimitExceeded)"
+    shipped: [insertDocument.errors.rate-limit]
+    noOther: no profile sets another limit
+  - key: insertDocumentRateWindowSec
+    default: "60"
+    reader: insertDocumentRateLimiter.windowSec
+    effect: how long a meeting's insertDocument request counts toward the limit, after it came
+    shipped: [insertDocument.errors.rate-window-shipped, insertDocument.errors.rate-limit]
+    other: [insertDocument.errors.rate-window-short]
+  - key: presentationConversionMaxRequests
+    default: "20"
+    reader: presentationConversionRateLimiter.maxRequests
+    effect: "how many documents a meeting may convert in the window: the next is refused (CONVERSION_RATE_LIMIT_EXCEEDED)"
+    shipped: [presentation.conversion.rate-limit]
+    other: [presentation.conversion.rate-window-short]
+  - key: presentationConversionRateWindowSec
+    default: "60"
+    reader: presentationConversionRateLimiter.windowSec
+    effect: how long a meeting's conversion counts toward the limit, after it started
+    shipped: [presentation.conversion.rate-window-shipped, presentation.conversion.rate-limit]
+    other: [presentation.conversion.rate-window-short]
+  - key: placementsThreshold
+    default: "800"
+    reader: svgImageCreator.pathsThreshold
+    outcome: conversion-suite
+    note: "its low-thresholds profile sets 100: pdf-path-threshold-2p's first page (700 paths), a vector page at the shipped 800, is rasterized; its second (850) is rasterized under both"
+  - key: imageTagThreshold
+    default: "800"
+    reader: svgImageCreator.imageTagThreshold
+    outcome: conversion-suite
+    note: "its low-thresholds profile sets 5: pdf-image-tags-2p's first page (10 images), a vector page at the shipped 800, is rasterized; its second (820) is rasterized under both"
+  - key: useTagThreshold
+    default: "10000"
+    reader: svgImageCreator.useTagThreshold
+    outcome: conversion-suite
+    note: "its low-thresholds profile sets 500: pdf-use-tags-2p's first page (about 2000 glyphs), a vector page at the shipped 10000, is rasterized; its second (over 10100) is rasterized under both"
+  - key: maskTagThreshold
+    default: "0"
+    reader: svgImageCreator.maskTagThreshold
+    outcome: conversion-suite
+    note: "its low-thresholds profile sets 1: pdf-scanned-2p and pdf-smask-luminosity, vector pages at the shipped 0, are rasterized"
+  - key: filterTagThreshold
+    default: "1"
+    reader: svgImageCreator.filterTagThreshold
+    effect: how many filter tags make bbb-web compare a page's cairo and splash renders, and rasterize the page when they differ; 0 turns the comparison off
+    outcome: gap
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
+    note: the conversion suite's low-thresholds profile sets 0, but its maskTagThreshold of 1 rasterizes those pages first
+  - key: numConversionThreads
+    default: "5"
+    reader: pdfSlidesGenerationService (constructor)
+    outcome: plumbing
+    reason: "a thread pool's size: how many conversions run at once, not what any of them gets"
+  - key: numFileProcessorThreads
+    default: "2"
+    reader: presentationFileProcessor (constructor)
+    outcome: plumbing
+    reason: "a thread pool's size: how many documents are processed at once, not what any of them gets"
+  - key: numPluginManifestsFetchingThreads
+    default: "5"
+    reader: meetingService.numPluginManifestsFetchingThreads
+    outcome: plumbing
+    reason: "a thread pool's size: how many manifests are fetched at once, not what any create gets"
+  - key: numPresentationDownloadThreads
+    default: "5"
+    reader: presentationService.numDownloadThreads
+    outcome: plumbing
+    reason: "a thread pool's size: how many documents are downloaded at once, not what any of them gets"
+  - key: pluginManifestFetchTimeout
+    default: "15"
+    reader: meetingService.pluginManifestFetchTimeout, pluginUtils.pluginManifestFetchTimeoutSeconds
+    effect: "how long bbb-web waits for a plugin manifest: one that comes later is a load failure"
+    shipped: [create.plugins.load-failure-timeout-shipped, create.plugins.in-time]
+    other: [create.plugins.load-failure-timeout-short]
+  - key: pluginManifestsFetchUrlResponseTimeout
+    default: "15"
+    reader: paramsProcessorUtil.pluginManifestsFetchUrlResponseTimeout
+    effect: "how long bbb-web waits for the manifest list at create's pluginManifestsFetchUrl: after that, it loads none of its manifests"
+    shipped: [create.plugins.fetch-url-timeout-shipped, create.plugins.fetch-url-timeout-in-time]
+    other: [create.plugins.fetch-url-timeout-short]
+  - key: maxPluginManifestsFetchUrlPayloadSize
+    default: "1024"
+    reader: pluginUtils.maxPluginManifestPayloadSizeKib, paramsProcessorUtil.maxPluginManifestsFetchUrlPayloadSize
+    effect: "the largest plugin manifest, or manifest list, bbb-web reads (KiB): a larger manifest is a load failure, and a larger list loads none of its manifests"
+    shipped: [create.plugins.load-failure-at-limit, create.plugins.load-failure-too-large, create.plugins.fetch-url-size]
+    noOther: no profile sets another size
+    note: the manifest as long as the limit is read, and fails only because it has no name
+  - key: clientSettingsOverrideJsonUrlResponseTimeout
+    default: "15"
+    reader: paramsProcessorUtil.clientSettingsOverrideJsonUrlResponseTimeout
+    effect: "how long bbb-web waits for a client settings override: one that comes later leaves the meeting without one"
+    shipped: [create.fetch.timeout-in-time, create.fetch.timeout-shipped]
+    other: [create.fetch.timeout-short]
+  - key: maxClientSettingsOverrideJsonUrlPayloadSize
+    default: "1024"
+    reader: paramsProcessorUtil.maxClientSettingsOverrideJsonUrlPayloadSize
+    effect: "the largest client settings override bbb-web reads (KiB): a larger one leaves the meeting without one"
+    shipped: [create.fetch.payload, create.client-settings.failed-too-large]
+    noOther: no profile sets another size
+  - key: maxSharedNotesInitialContentUrlPayloadSize
+    default: "1024"
+    reader: meetingService.maxSharedNotesInitialContentUrlPayloadSize
+    effect: "the largest initial shared-notes content bbb-web reads from a URL, JSON or markdown (KiB): a larger one leaves the notes empty; the case sends a markdown one"
+    shipped: [create.shared-notes.failed-not-array]
+    noOther: no profile sets another size
+  - key: svgConversionTimeout
+    default: "60"
+    reader: svgImageCreator.convPdfToSvgTimeout
+    effect: how long a page's SVG conversion may take
+    outcome: gap
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
+    note: the conversion suite's tight-limits profile sets 3; no fixture trips it yet
+  - key: pdfFontsTimeout
+    default: "3"
+    reader: svgImageCreator.pdfFontsTimeout
+    effect: how long pdffonts may look at a page
+    outcome: gap
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
+    note: the conversion suite's tight-limits profile sets 1; no fixture trips it yet
+  - key: maxNumberOfAttemptsForPdfFonts
+    default: "3"
+    reader: svgImageCreator.maxNumberOfAttempts, slidesGenerationProgressNotifier.maxNumberOfAttempts
+    effect: how many times bbb-web runs pdffonts on a page before it gives up
+    outcome: gap
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
+  - key: svgPresentationResolutionPpi
+    default: "300"
+    reader: svgImageCreator.svgResolutionPpi
+    effect: the resolution pdftocairo and pdftoppm render a page at, for its SVG and for a rasterized page's image
+    outcome: gap
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
+    note: "#26139 lists it as not testable black-box: no observable difference in the output"
+  - key: forceRasterizeSlides
+    default: "false"
+    reader: svgImageCreator.forceRasterizeSlides
+    outcome: conversion-suite
+    note: "its rasterize-all profile sets true: every page of its fixtures becomes a raster image"
+  - key: pngWidthRasterizedSlides
+    default: "2048"
+    reader: svgImageCreator.pngWidthRasterizedSlides
+    effect: the width of the image in a rasterized page's SVG
+    outcome: gap
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
+  - key: officeToPdfConversionTimeout
+    default: "60"
+    reader: officeToPdfConversionService.presOfficeConversionTimeout
+    effect: how long LibreOffice may take to convert an Office document
+    outcome: gap
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
+    note: the conversion suite's tight-limits profile sets 5; no fixture trips it yet
+  - key: officeToPdfMaxConcurrentConversions
+    default: "4"
+    reader: officeToPdfConversionService.presOfficeConversionMaxConcurrents
+    outcome: plumbing
+    reason: how many LibreOffice conversions run at once, not what any of them gets
+  - key: extractTimeoutInMs
+    default: "10000"
+    reader: pageExtractor.extractTimeoutInMs
+    effect: how long cutting a page out of a PDF may take
+    outcome: gap
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
+    note: the conversion suite's tight-limits profile sets 2000; no fixture trips it yet
+  - key: pdfPageDownscaleExecTimeoutInMs
+    default: "10000"
+    reader: pdfPageDownscaler.execTimeout
+    outcome: no-effect
+    ref: coverage/leftovers.md#not-methods
+  - key: officeDocumentValidationExecTimeoutInMs
+    default: "25000"
+    reader: officeDocumentValidator.execTimeout
+    effect: how long the Office pre-check script may run
+    outcome: gap
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
+  - key: presDownloadReadTimeoutInMs
+    default: "60000"
+    reader: presDownloadService.presDownloadReadTimeoutInMs
+    effect: how long bbb-web waits for a document it downloads to send data
+    outcome: gap
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
+    note: the conversion suite's tight-limits profile sets 3000; no fixture trips it yet
+  - key: pngCreationExecTimeout
+    default: "10"
+    reader: pngCreator.execTimeout
+    effect: how long making a page's PNG may take, with generatePngs
+    outcome: gap
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
+  - key: pngCreationConversionTimeout
+    default: "7"
+    reader: pngCreator.convTimeout
+    effect: how long converting a page to PNG may take, with generatePngs
+    outcome: gap
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
+  - key: imageResizeWait
+    default: "7"
+    reader: imageResizer.wait
+    effect: how long shrinking an image may take
+    outcome: gap
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
+    note: the conversion suite's tight-limits profile sets 2; no fixture trips it yet
+  - key: officeDocumentValidationTimeout
+    default: "20"
+    reader: officeDocumentValidator.presCheckTimeout
+    effect: how long the Office pre-check may take
+    outcome: gap
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
+  - key: presOfficeConversionTimeout
+    default: "60"
+    reader: "none: the converter's timeout is officeToPdfConversionTimeout"
+    outcome: no-effect
+    ref: coverage/leftovers.md#not-methods
+  - key: pdfPageCountWait
+    default: "5"
+    reader: pageCounter.wait
+    effect: how long counting a PDF's pages may take
+    outcome: gap
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
+  - key: detectImageDimensionsTimeout
+    default: "20"
+    reader: imageResolutionService.wait
+    effect: how long reading an image's size may take
+    outcome: gap
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
+  - key: thumbnailCreationExecTimeout
+    default: "10"
+    reader: thumbCreator.execTimeout
+    effect: how long making a page's thumbnail may take
+    outcome: gap
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
+    note: the conversion suite's tight-limits profile sets 2; no fixture trips it yet
+  - key: textFileCreationExecTimeout
+    default: "60"
+    reader: textFileCreator.execTimeout
+    effect: how long extracting a page's text may take
+    outcome: gap
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
+    note: the conversion suite's tight-limits profile sets 2; no fixture trips it yet
+  - key: generatePngs
+    default: "false"
+    reader: presentationFileProcessor.generatePngs, imageSlidesGenerationService.generatePngs
+    effect: whether bbb-web also makes a PNG of each page (pngs/slide-N.png)
+    shipped: [presentation.conversion.files]
+    other: [presentation.conversion.pngs, presentation.slides.leftover-page-token-keys]
+  - key: pngSlideWidth
+    default: "1200"
+    reader: pngCreator.slideWidth
+    effect: the width of each page's PNG, with generatePngs
+    outcome: gap
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
+  - key: defaultNumDigitsForTelVoice
+    default: "5"
+    reader: paramsProcessorUtil.defaultNumDigitsForTelVoice
+    effect: the length of the voiceBridge create makes up when it isn't given (5 digits, 7 under alt-defaults)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: maxImageWidth
+    default: "2048"
+    reader: imageSlidesGenerationService.maxImageWidth
+    effect: "the widest image bbb-web converts as it is: a wider one is shrunk to fit, keeping its aspect"
+    shipped: [presentation.conversion.resize-width-shipped]
+    other: [presentation.conversion.resize-width-tight]
+  - key: maxImageHeight
+    default: "1536"
+    reader: imageSlidesGenerationService.maxImageHeight
+    effect: "the tallest image bbb-web converts as it is: a taller one is shrunk to fit, keeping its aspect"
+    shipped: [presentation.conversion.resize]
+    noOther: the conversion suite's tight-limits profile (640 x 480) shrinks a 4000 x 3000 PNG
+  - key: bigPdfSize
+    default: "14000000"
+    reader: presentationFileProcessor.bigPdfSize
+    outcome: no-effect
+    ref: coverage/leftovers.md#not-methods
+  - key: maxBigPdfPageSize
+    default: "2000000"
+    reader: presentationFileProcessor.maxBigPdfPageSize
+    effect: the size over which a page cut out of a PDF is rewritten with Ghostscript before its slide is made
+    outcome: gap
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
+    note: presentation.conversion.big-page, under tight-limits (50000), shows such a page still converts, with its text, but not that it was rewritten
+  - key: maxBigSvgSize
+    default: "20000000"
+    reader: svgImageCreator.maxBigSvgSize
+    effect: the size over which a page's SVG is replaced by a blank page
+    noShipped: no fixture in either suite makes an SVG that large
+    other: [presentation.conversion.blank-page]
+  - key: presentationConversionCacheEnabled
+    default: "false"
+    reader: paramsProcessorUtil.presentationConversionCacheEnabled
+    effect: whether conversions use the S3 conversion cache when create doesn't say; with no bucket set, as shipped, there is no cache (presentation.conversion.cache-unconfigured)
+    outcome: gap
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
+  - key: defaultDialAccessNumber
+    default: "613-555-1234"
+    reader: paramsProcessorUtil.defaultDialAccessNumber
+    effect: create's dialNumber, in its answer and in the meeting props (voiceProp.dialNumber)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: defaultGuestPolicy
+    default: "ALWAYS_ACCEPT"
+    reader: paramsProcessorUtil.defaultGuestPolicy
+    effect: the meeting's guest policy when create has no guestPolicy (usersProp.guestPolicy)
+    shipped: [create.response.defaults-shipped, join.guest.policy-default]
+    other: [create.response.defaults-alt-defaults]
+  - key: authenticatedGuest
+    default: "true"
+    reader: paramsProcessorUtil.authenticatedGuest
+    effect: "whom the guest policy applies to: on, never to moderators, and to viewers who join as guests or as authenticated; off, to whoever joins with guest=true, moderators too (usersProp.authenticatedGuest)"
+    shipped: [create.response.defaults-shipped, join.guest.ask-moderator-guest-moderator]
+    other: [create.response.defaults-alt-defaults, join.guest.unauthenticated-ask-moderator-guest-moderator]
+  - key: defaultAllowPromoteGuestToModerator
+    default: "false"
+    reader: paramsProcessorUtil.defaultAllowPromoteGuestToModerator
+    effect: whether a guest may be promoted to moderator (usersProp.allowPromoteGuestToModerator)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: defaultMeetingLayout
+    default: "UNIFIED_LAYOUT"
+    reader: paramsProcessorUtil.defaultMeetingLayout
+    effect: the meeting's layout when create has no meetingLayout (usersProp.meetingLayout)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: defaultWelcomeMessage
+    default: "Welcome to <b>%%CONFNAME%%</b>!<br><br>For help on using BigBlueButton see these (short) <a href=\"https://bigbluebutton.org/teachers/tutorials/\"><u>tutorial videos</u></a>.<br><br>To join the audio bridge click the speaker button.  Use a headset to avoid causing background noise for others."
+    reader: paramsProcessorUtil.defaultWelcomeMessage
+    effect: the welcome message when create has no welcome, with %%CONFNAME%% and %%DIALNUM%% filled in (welcomeProp.welcomeMsg)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: defaultWelcomeMessageFooter
+    default: "This server is running <a href=\"https://bigbluebutton.org/\" target=\"_blank\"><u>BigBlueButton</u></a>."
+    reader: paramsProcessorUtil.defaultWelcomeMessageFooter
+    effect: the footer added to every welcome message, the meeting's own too; empty adds none (welcomeProp.welcomeMsg)
+    shipped: [create.response.defaults-shipped, create.welcome.footer-shipped]
+    other: [create.response.defaults-alt-defaults, create.welcome.footer-alt-defaults]
+  - key: defaultMaxUsers
+    default: "0"
+    reader: paramsProcessorUtil.defaultMaxUsers
+    effect: the participant limit when create has no valid maxParticipants (usersProp.maxUsers)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults, create.numeric.max-participants-letters-alt-defaults]
+  - key: maxUserConcurrentAccesses
+    default: "3"
+    reader: paramsProcessorUtil.maxUserConcurrentAccesses
+    effect: how many sessions one userID may have at once (usersProp.maxUserConcurrentAccesses)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: defaultMeetingDuration
+    default: "0"
+    reader: paramsProcessorUtil.defaultMeetingDuration
+    effect: "the meeting's duration when create has no valid duration: create's answer and durationProps.duration"
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults, create.numeric.duration-letters-alt-defaults]
+  - key: meetingExpireIfNoUserJoinedInMinutes
+    default: "5"
+    reader: paramsProcessorUtil.meetingExpireIfNoUserJoinedInMinutes
+    effect: how long a meeting nobody joins lasts (durationProps.meetingExpireIfNoUserJoinedInMinutes)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: meetingExpireWhenLastUserLeftInMinutes
+    default: "1"
+    reader: paramsProcessorUtil.meetingExpireWhenLastUserLeftInMinutes
+    effect: how long a meeting lasts after its last user leaves (durationProps.meetingExpireWhenLastUserLeftInMinutes)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: userInactivityInspectTimerInMinutes
+    default: "0"
+    reader: paramsProcessorUtil.userInactivityInspectTimerInMinutes
+    effect: how often akka-apps checks for inactive users; 0 is off (durationProps.userInactivityInspectTimerInMinutes)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: userInactivityThresholdInMinutes
+    default: "30"
+    reader: paramsProcessorUtil.userInactivityThresholdInMinutes
+    effect: after how long a user counts as inactive (durationProps.userInactivityThresholdInMinutes)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: userActivitySignResponseDelayInMinutes
+    default: "5"
+    reader: paramsProcessorUtil.userActivitySignResponseDelayInMinutes
+    effect: how long an inactive user has to answer (durationProps.userActivitySignResponseDelayInMinutes)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: disableRecordingDefault
+    default: "false"
+    reader: paramsProcessorUtil.disableRecordingDefault
+    effect: with it on, no meeting is recorded, whatever create's record says (getMeetingInfo's recording)
+    shipped: [create.validation.record-accepted-true]
+    other: [create.validation.record-accepted-recording-disabled, end.markers.ended-alt-defaults]
+  - key: autoStartRecording
+    default: "false"
+    reader: paramsProcessorUtil.autoStartRecording
+    effect: whether recording starts on its own when create has no autoStartRecording (recordProp.autoStartRecording)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: allowStartStopRecording
+    default: "true"
+    reader: paramsProcessorUtil.allowStartStopRecording
+    effect: whether users may start and stop the recording when create has no allowStartStopRecording (recordProp.allowStartStopRecording)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: recordFullDurationMedia
+    default: "false"
+    reader: paramsProcessorUtil.recordFullDurationMedia
+    effect: whether media is recorded for the whole meeting when create has no recordFullDurationMedia (recordProp.recordFullDurationMedia)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: learningDashboardCleanupDelayInMinutes
+    default: "2"
+    reader: paramsProcessorUtil.learningDashboardCleanupDelayInMinutes
+    effect: when an ended meeting's learning-dashboard data is removed, when create doesn't say
+    shipped: [end.dashboard.cleanup-shipped]
+    noOther: create's learningDashboardCleanupDelayInMinutes sets other delays (end.dashboard.cleanup-param, end.dashboard.kept-delay-0); no profile changes the setting
+  - key: webcamsOnlyForModerator
+    default: "false"
+    reader: paramsProcessorUtil.webcamsOnlyForModerator
+    effect: whether only moderators see viewers' webcams when create has no webcamsOnlyForModerator (usersProp.webcamsOnlyForModerator)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: meetingCameraCap
+    default: "0"
+    reader: paramsProcessorUtil.defaultMeetingCameraCap
+    effect: the meeting's camera cap when create has no valid meetingCameraCap (meetingProp.meetingCameraCap)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults, create.numeric.meeting-camera-cap-letters-alt-defaults, create.numeric.meeting-camera-cap-negative-alt-defaults]
+  - key: userCameraCap
+    default: "3"
+    reader: paramsProcessorUtil.defaultUserCameraCap
+    effect: a user's camera cap when create has no userCameraCap (usersProp.userCameraCap)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: maxPinnedCameras
+    default: "3"
+    reader: paramsProcessorUtil.defaultMaxPinnedCameras
+    effect: how many cameras may be pinned when create has no maxPinnedCameras (meetingProp.maxPinnedCameras)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: muteOnStart
+    default: "true"
+    reader: paramsProcessorUtil.muteOnStart
+    effect: whether users join muted when create has no muteOnStart (voiceProp.muteOnStart)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: cameraBridge
+    default: "livekit"
+    reader: paramsProcessorUtil.cameraBridge
+    effect: the camera media bridge when create has no cameraBridge (meetingProp.cameraBridge)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: screenShareBridge
+    default: "livekit"
+    reader: paramsProcessorUtil.screenShareBridge
+    effect: the screen share media bridge when create has no screenShareBridge (meetingProp.screenShareBridge)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: audioBridge
+    default: "livekit"
+    reader: paramsProcessorUtil.audioBridge
+    effect: the audio media bridge when create has no audioBridge (meetingProp.audioBridge)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: allowModsToUnmuteUsers
+    default: "false"
+    reader: paramsProcessorUtil.allowModsToUnmuteUsers
+    effect: whether moderators may unmute users when create has no allowModsToUnmuteUsers (usersProp.allowModsToUnmuteUsers)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: requireUserConsentBeforeUnmuting
+    default: "false"
+    reader: paramsProcessorUtil.requireUserConsentBeforeUnmuting
+    effect: whether a user is asked before a moderator unmutes them (usersProp.requireUserConsentBeforeUnmuting)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: allowModsToEjectCameras
+    default: "false"
+    reader: paramsProcessorUtil.allowModsToEjectCameras
+    effect: whether moderators may close users' webcams when create has no allowModsToEjectCameras (usersProp.allowModsToEjectCameras)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: defaultKeepEvents
+    default: "false"
+    reader: paramsProcessorUtil.defaultKeepEvents
+    effect: "whether a meeting keeps its events when create has no meetingKeepEvents: recordProp.keepEvents, meeting:info in redis, and the ended marker"
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults, create.redis.info-alt-defaults, end.markers.ended-alt-defaults]
+  - key: usersTimeout
+    default: "60000"
+    reader: meetingService.usersTimeout
+    effect: "how long bbb-web remembers a user who left: until then they hold their maxParticipants seat"
+    shipped: [join.max-participants.left-user]
+    other: [join.max-participants.left-user-short-timeout, connection.graphql-authz.purged]
+  - key: waitingGuestUsersTimeout
+    default: "30000"
+    reader: paramsProcessorUtil.waitingGuestUsersTimeout
+    effect: how long a waiting guest who stops asking stays in the guest list (usersProp.waitingGuestUsersTimeout)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: bigbluebutton.web.serverURL
+    default: "http://bigbluebutton.example.com"
+    reader: pluginRedirectValidator.localPluginUrlPrefix, recordingService.defaultServerUrl, paramsProcessorUtil.defaultServerUrl
+    effect: "the base of the URLs bbb-web hands out: join's client URL, the default logout URL, the GraphQL URLs"
+    shipped: [join.response.xml, version.fields.xml, create.response.defaults-shipped]
+    noOther: Tier 1 runs one server
+    tier1: "Tier 1's server is https://localhost:8443, which the recordings write as ${baseUrl}: its cases check the setting's effect at that value"
+  - key: bigbluebutton.web.logoutURL
+    default: "default"
+    reader: paramsProcessorUtil.defaultLogoutUrl
+    effect: where a user goes on logout when create has no logoutURL; default means the server URL (systemProps.logoutUrl)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: defaultHTML5ClientUrl
+    default: "${bigbluebutton.web.serverURL}/html5client/"
+    reader: paramsProcessorUtil.defaultHTML5ClientUrl
+    effect: "where join sends a user: the client URL in join's answer or redirect"
+    shipped: [join.response.xml, join.response.redirect]
+    noOther: no profile sets another URL
+  - key: graphqlWebsocketUrl
+    default: "${bigbluebutton.web.serverURL}/graphql"
+    reader: paramsProcessorUtil.graphqlWebsocketUrl
+    effect: the GraphQL websocket URL the version endpoint gives
+    shipped: [version.fields.xml]
+    noOther: no profile sets another URL
+  - key: graphqlApiUrl
+    default: "${bigbluebutton.web.serverURL}/api/rest"
+    reader: paramsProcessorUtil.graphqlApiUrl
+    effect: the GraphQL API URL the version endpoint gives
+    shipped: [version.fields.xml]
+    noOther: no profile sets another URL
+  - key: sessionsCleanupDelayInMinutes
+    default: "60"
+    reader: meetingService.sessionsCleanupDelayInMinutes
+    effect: how long an ended meeting's user sessions are kept, so that their users can learn the meeting has ended
+    shipped: [connection.graphql-authz.after-end]
+    other: [connection.graphql-authz.after-end-cleanup]
+    note: "the shipped case checks the sessions right after the end: no case waits the shipped hour"
+  - key: useDefaultLogo
+    default: "false"
+    reader: paramsProcessorUtil.useDefaultLogo
+    effect: whether a meeting without logo gets defaultLogoURL (systemProps.customLogoURL)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: useDefaultDarkLogo
+    default: "false"
+    reader: paramsProcessorUtil.useDefaultDarkLogo
+    effect: whether a meeting without darklogo gets defaultDarkLogoURL (systemProps.customDarkLogoURL)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: defaultLogoURL
+    default: "${bigbluebutton.web.serverURL}/images/logo.png"
+    reader: paramsProcessorUtil.defaultLogoURL
+    effect: the logo a meeting without logo gets when useDefaultLogo is on (systemProps.customLogoURL)
+    shipped: [create.response.defaults-alt-defaults]
+    noOther: no profile sets another URL; bbb-web passes the URL on as it is
+  - key: defaultDarkLogoURL
+    default: "${bigbluebutton.web.serverURL}/images/darklogo.png"
+    reader: paramsProcessorUtil.defaultDarkLogoURL
+    effect: the dark logo a meeting without darklogo gets when useDefaultDarkLogo is on (systemProps.customDarkLogoURL)
+    shipped: [create.response.defaults-alt-defaults]
+    noOther: no profile sets another URL; bbb-web passes the URL on as it is
+  - key: allowRequestsWithoutSession
+    default: "false"
+    reader: validationService.allowRequestsWithoutSession, paramsProcessorUtil.allowRequestsWithoutSession
+    effect: whether a session token works without the join's HTTP session when create has no allowRequestsWithoutSession
+    shipped: [connection.authz.session-none]
+    other: [connection.authz.without-session-allowed-by-default, connection.graphql-authz.without-session-allowed-by-default]
+  - key: defaultHttpSessionTimeout
+    default: "14400"
+    reader: paramsProcessorUtil.defaultHttpSessionTimeout
+    effect: "how long a join's HTTP session lasts without a request: after it, its cookie no longer vouches for the session token"
+    noShipped: the shipped four hours would hold a case that long; the 60 s profile shows the session time out
+    other: [getJoinUrl.session.http-timeout]
+  - key: useDefaultAvatar
+    default: "false"
+    reader: paramsProcessorUtil.useDefaultAvatar
+    effect: whether a user who joins without avatarURL gets defaultAvatarURL
+    shipped: [join.user-state.defaults-shipped]
+    other: [join.user-state.defaults-alt-defaults]
+  - key: defaultAvatarURL
+    default: "${bigbluebutton.web.serverURL}/html5client/resources/images/avatar.png"
+    reader: paramsProcessorUtil.defaultAvatarURL
+    effect: the avatar of a user who joins without avatarURL, when useDefaultAvatar is on
+    shipped: [join.user-state.defaults-alt-defaults]
+    noOther: no profile sets another URL; bbb-web passes it on as it is
+  - key: defaultBotAvatarURL
+    default: "${bigbluebutton.web.serverURL}/html5client/resources/images/bot-avatar.png"
+    reader: paramsProcessorUtil.defaultBotAvatarURL
+    effect: the avatar of a bot that joins without avatarURL
+    shipped: [join.user-state.defaults-bot]
+    noOther: no profile sets another URL; bbb-web passes it on as it is
+  - key: useDefaultWebcamBackground
+    default: "false"
+    reader: paramsProcessorUtil.useDefaultWebcamBackground
+    effect: whether a user who joins without webcamBackgroundURL gets defaultWebcamBackgroundURL
+    shipped: [join.user-state.defaults-shipped]
+    other: [join.user-state.defaults-alt-defaults]
+  - key: defaultWebcamBackgroundURL
+    default: "${bigbluebutton.web.serverURL}/html5client/resources/images/virtual-backgrounds/board.jpg"
+    reader: paramsProcessorUtil.defaultWebcamBackgroundURL
+    effect: the webcam background of a user who joins without webcamBackgroundURL, when useDefaultWebcamBackground is on
+    shipped: [join.user-state.defaults-alt-defaults]
+    noOther: no profile sets another URL; bbb-web passes it on as it is
+  - key: apiVersion
+    default: "2.0"
+    reader: paramsProcessorUtil.apiVersion
+    effect: the version and apiVersion the version endpoint gives
+    shipped: [version.fields.xml]
+    noOther: no profile sets another version
+  - key: securitySalt
+    default: "CHANGE_ME_API_SECRET"
+    reader: validationService.securitySalt, paramsProcessorUtil.securitySalt, BootStrap (refuses to start with the placeholder)
+    tier1: Tier 1 makes a secret for each stack
+    outcome: plumbing
+    reason: "the shared secret every checksum is made with: every case signs its calls with Tier 1's. bbb-web won't start with the shipped value, a placeholder"
+  - key: supportedChecksumAlgorithms
+    default: "sha1,sha256,sha384,sha512"
+    reader: validationService.supportedChecksumAlgorithms, paramsProcessorUtil.supportedChecksumAlgorithms
+    effect: the checksum algorithms bbb-web accepts, and the one getJoinUrl signs with (the strongest)
+    shipped: [create.checksum.accepted, getJoinUrl.signed-url.parameters]
+    other: [getMeetings.checksum.disabled-alg, getRecordings.checksum.disabled-alg, getJoinUrl.signed-url.algorithm]
+  - key: recordStatusDir
+    default: "/var/bigbluebutton/recording/status/recorded"
+    reader: recordingService.recordingStatusDir, learningDashboardService.recordStatusDir
+    effect: where bbb-web leaves a recorded meeting's marker when it ends
+    shipped: [end.markers.recorded]
+    noOther: "a directory: another one only moves the markers"
+  - key: redisHost
+    default: "127.0.0.1"
+    reader: redisStorageService.host, bbbWebApiGWApp (constructor)
+    outcome: plumbing
+    reason: the redis connection
+  - key: redisPort
+    default: "6379"
+    reader: redisStorageService.port, bbbWebApiGWApp (constructor)
+    outcome: plumbing
+    reason: the redis connection
+  - key: redisPassword
+    default: ""
+    reader: redisStorageService.password, bbbWebApiGWApp (constructor)
+    outcome: plumbing
+    reason: the redis connection
+  - key: redisKeyExpiry
+    default: "1209600"
+    reader: bbbWebApiGWApp (constructor)
+    outcome: no-effect
+    ref: coverage/leftovers.md#not-methods
+  - key: publishedDir
+    default: "/var/bigbluebutton/published"
+    reader: recordingService.publishedDir
+    effect: where bbb-web looks for published recordings
+    shipped: [getRecordings.all.fetch-all]
+    noOther: "a directory: the tap puts the fixture recordings in the shipped one"
+  - key: unpublishedDir
+    default: "/var/bigbluebutton/unpublished"
+    reader: recordingService.unpublishedDir
+    effect: where bbb-web looks for unpublished recordings
+    shipped: [getRecordings.all.fetch-all]
+    noOther: "a directory: the tap puts the fixture recordings in the shipped one"
+  - key: captionsDir
+    default: "/var/bigbluebutton/captions"
+    reader: recordingService.captionsDir
+    effect: "where caption tracks are kept: getRecordingTextTracks reads them there, and an uploaded track goes to its inbox"
+    shipped: [getRecordingTextTracks.tracks.list, putRecordingTextTrack.upload.success]
+    noOther: "a directory: another one only moves the files"
+  - key: allowFetchAllRecordings
+    default: "true"
+    reader: recordingService.allowFetchAllRecordings
+    effect: whether getRecordings without meetingID or recordID lists every recording
+    shipped: [getRecordings.all.fetch-all]
+    other: [getRecordings.all.fetch-all-off]
+  - key: configDir
+    default: "/var/bigbluebutton/configs"
+    reader: none
+    outcome: no-effect
+    ref: coverage/leftovers.md#not-methods
+  - key: allowOverrideClientSettingsOnCreateCall
+    default: "false"
+    reader: paramsProcessorUtil.allowOverrideClientSettingsOnCreateCall
+    effect: whether create takes a client settings override from its body
+    shipped: [create.client-settings.body-ignored]
+    other: [create.client-settings.body, create.client-settings.body-and-url, create.client-settings.body-strict]
+  - key: clientSettingsOverrideStrictValidation
+    default: "false"
+    reader: paramsProcessorUtil.clientSettingsOverrideStrictValidation
+    effect: whether create refuses an override that names a setting the client doesn't have (clientSettingsOverrideValidationError)
+    shipped: [create.client-settings.unknown]
+    other: [create.client-settings.strict, create.client-settings.body-strict]
+  - key: clientSettingsFilePath
+    default: "/usr/share/bigbluebutton/html5-client/private/config/settings.yml"
+    reader: paramsProcessorUtil.clientSettingsFilePath
+    effect: the client settings catalog the strict validation checks an override against
+    shipped: [create.client-settings.strict]
+    noOther: a file's path
+  - key: learningDashboardFilesDir
+    default: "/var/bigbluebutton/learning-dashboard"
+    reader: learningDashboardService.learningDashboardFilesDir
+    effect: where a meeting's learning-dashboard data is written
+    shipped: [end.dashboard.cleanup]
+    noOther: "a directory: another one only moves the files"
+  - key: testVoiceBridge
+    default: "99999"
+    reader: paramsProcessorUtil.testVoiceBridge
+    effect: a meeting created on this voiceBridge is taken for a test meeting, and gets an internal ID no call finds
+    outcome: gap
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26748
+    note: "also #21613"
+  - key: testConferenceMock
+    default: "conference-mock-default"
+    reader: paramsProcessorUtil.testConferenceMock, presentationService.testConferenceMock
+    outcome: plumbing
+    reason: "a name the conversion test's mock document is looked for under (the properties file: used to test the conversion process)"
+  - key: beans.presentationService.testConferenceMock
+    default: "${testConferenceMock}"
+    reader: none in the Spring XML, which gives presentationService its testConferenceMock itself
+    outcome: no-effect
+    ref: coverage/leftovers.md#not-methods
+  - key: beans.presentationService.testRoomMock
+    default: "conference-mock-default"
+    reader: presentationService.testRoomMock
+    outcome: plumbing
+    reason: "a name the conversion test's mock document is looked for under (the properties file: used to test the conversion process)"
+  - key: beans.presentationService.testPresentationName
+    default: "appkonference"
+    reader: presentationService.testPresentationName
+    outcome: plumbing
+    reason: "a name the conversion test's mock document is looked for under (the properties file: used to test the conversion process)"
+  - key: beans.presentationService.testUploadedPresentation
+    default: "appkonference.txt"
+    reader: presentationService.testUploadedPresentation
+    outcome: plumbing
+    reason: "a name the conversion test's mock document is looked for under (the properties file: used to test the conversion process)"
+  - key: beans.presentationService.defaultUploadedPresentation
+    default: "${bigbluebutton.web.serverURL}/default.pdf"
+    reader: presRedirectValidator.defaultUploadedPresentation, presentationService.defaultUploadedPresentation
+    effect: the document a meeting created without documents starts with
+    shipped: [create.default-presentation.none]
+    other: [create.default-presentation.configured]
+  - key: beans.presentationService.preUploadedPresentationOverrideDefault
+    default: "true"
+    reader: presentationService.preUploadedPresentationOverrideDefault
+    effect: whether documents in create's body replace the default presentation when create doesn't say
+    shipped: [create.default-presentation.param-and-body]
+    noOther: create's preUploadedPresentationOverrideDefault sets either value (create.default-presentation.override-true and override-false); no profile changes the setting
+  - key: presentationBaseURL
+    default: "${bigbluebutton.web.serverURL}/bigbluebutton/presentation"
+    reader: presDownloadService.presentationBaseURL, presentationService.presentationBaseUrl
+    effect: the base of a converted page's URLs (svgUri, thumbUri, txtUri), which the cases fetch from the server
+    shipped: [presentation.slides.served]
+    noOther: a URL bbb-web passes on as it is
+  - key: fetchUrlSupportedProtocols
+    default: "https"
+    reader: sharedNotesRedirectValidator.fetchUrlSupportedProtocols, callbackRedirectValidator.fetchUrlSupportedProtocols, pluginRedirectValidator.fetchUrlSupportedProtocols, clientSettingsOverrideUrlValidator.fetchUrlSupportedProtocols, presRedirectValidator.fetchUrlSupportedProtocols
+    effect: "the URL schemes bbb-web fetches from and calls back to: an http URL is refused as shipped"
+    shipped: [create.fetch.scheme-refused, end.callbacks.http-refused, create.plugins.dropped-http]
+    other: [create.fetch.scheme-allowed, end.callbacks.http-allowed, insertDocument.success.http-allowed]
+  - key: fetchUrlBlockedExternalHosts
+    default: ""
+    reader: sharedNotesRedirectValidator.fetchUrlBlockedExternalHosts, callbackRedirectValidator.fetchUrlBlockedExternalHosts, pluginRedirectValidator.fetchUrlBlockedExternalHosts, clientSettingsOverrideUrlValidator.fetchUrlBlockedExternalHosts, presRedirectValidator.fetchUrlBlockedExternalHosts
+    effect: the hosts bbb-web won't fetch from, even ones fetchUrlAllowedLocalHosts lists
+    shipped: [create.client-settings.url]
+    other: [create.fetch.blocked-host]
+  - key: fetchUrlAllowedLocalHosts
+    default: ""
+    reader: sharedNotesRedirectValidator.fetchUrlAllowedLocalHosts, callbackRedirectValidator.fetchUrlAllowedLocalHosts, pluginRedirectValidator.fetchUrlAllowedLocalHosts, clientSettingsOverrideUrlValidator.fetchUrlAllowedLocalHosts, presRedirectValidator.fetchUrlAllowedLocalHosts
+    effect: "the host names bbb-web fetches from at a local address: another name for a local address is refused"
+    shipped: [create.fetch.local-host, create.fetch.redirect-to-local, create.plugins.dropped-local, insertDocument.success.refused-local]
+    noOther: "Tier 1's own value, sink.test, is another: every case that fetches from the sink runs under it"
+    tier1: "the suite's sink is at a local address: Tier 1 lists its name, sink.test"
+  - key: scanUploadedPresentationFiles
+    default: "false"
+    reader: presentationService.scanUploadedPresentationFiles
+    effect: "whether ClamAV scans each document before it is converted: one it flags is refused (FILE_VIRUS)"
+    shipped: [presentation.conversion.virus-unscanned]
+    other: [presentation.conversion.virus-insert, presentation.conversion.virus-upload, presentation.conversion.scan-failed-stored]
+  - key: beans.presentationService.presentationBaseUrl
+    default: "${presentationBaseURL}"
+    reader: none in the Spring XML, which gives presentationService its presentationBaseUrl itself
+    outcome: no-effect
+    ref: coverage/leftovers.md#not-methods
+  - key: beans.presentationService.presentationDir
+    default: "${presentationDir}"
+    reader: none in the Spring XML, which gives presentationService its presentationDir itself
+    outcome: no-effect
+    ref: coverage/leftovers.md#not-methods
+  - key: checkBBBServerEvery
+    default: "10"
+    reader: keepAliveService.runEvery
+    effect: how often bbb-web pings akka-apps on the bus (CheckAlivePingSysMsg)
+    shipped: [system.keepalive.interval-shipped]
+    other: [system.keepalive.interval-short]
+  - key: breakoutRoomsRecord
+    default: "false"
+    reader: paramsProcessorUtil.breakoutRoomsRecord
+    effect: whether breakout rooms are recorded when create has no breakoutRoomsRecord (breakoutProps.record)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: breakoutRoomsPrivateChatEnabled
+    default: "true"
+    reader: paramsProcessorUtil.breakoutRoomsPrivateChatEnabled
+    effect: whether breakout rooms have private chat when create has no breakoutRoomsPrivateChatEnabled (breakoutProps.privateChatEnabled)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: breakoutRoomsMultiUserWhiteboardDefaultOn
+    default: "true"
+    reader: paramsProcessorUtil.breakoutRoomsMultiUserWhiteboardDefaultOn
+    effect: whether a breakout room's whiteboard starts multi-user (the room's usersProp.multiUserWhiteboardEnabled)
+    shipped: [create.breakout-rooms.props-shipped]
+    other: [create.breakout-rooms.props-alt-defaults]
+  - key: lockSettingsDisableCam
+    default: "false"
+    reader: paramsProcessorUtil.lockSettingsDisableCam
+    effect: the lock setting when create has no lockSettingsDisableCam (lockSettingsProps.disableCam)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: lockSettingsDisableMic
+    default: "false"
+    reader: paramsProcessorUtil.lockSettingsDisableMic
+    effect: the lock setting when create has no lockSettingsDisableMic (lockSettingsProps.disableMic)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: lockSettingsDisablePrivateChat
+    default: "false"
+    reader: paramsProcessorUtil.lockSettingsDisablePrivateChat
+    effect: the lock setting when create has no lockSettingsDisablePrivateChat (lockSettingsProps.disablePrivateChat)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: lockSettingsDisablePublicChat
+    default: "false"
+    reader: paramsProcessorUtil.lockSettingsDisablePublicChat
+    effect: the lock setting when create has no lockSettingsDisablePublicChat (lockSettingsProps.disablePublicChat)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: lockSettingsDisableNotes
+    default: "false"
+    reader: paramsProcessorUtil.lockSettingsDisableNotes
+    effect: the lock setting when create has no lockSettingsDisableNotes (lockSettingsProps.disableNotes)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: lockSettingsHideUserList
+    default: "false"
+    reader: paramsProcessorUtil.lockSettingsHideUserList
+    effect: the lock setting when create has no lockSettingsHideUserList (lockSettingsProps.hideUserList)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: lockSettingsLockOnJoin
+    default: "true"
+    reader: paramsProcessorUtil.lockSettingsLockOnJoin
+    effect: the lock setting when create has no lockSettingsLockOnJoin (lockSettingsProps.lockOnJoin)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: lockSettingsLockOnJoinConfigurable
+    default: "false"
+    reader: paramsProcessorUtil.lockSettingsLockOnJoinConfigurable
+    effect: the lock setting when create has no lockSettingsLockOnJoinConfigurable (lockSettingsProps.lockOnJoinConfigurable)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: lockSettingsHideViewersCursor
+    default: "false"
+    reader: paramsProcessorUtil.lockSettingsHideViewersCursor
+    effect: the lock setting when create has no lockSettingsHideViewersCursor (lockSettingsProps.hideViewersCursor)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: lockSettingsHideViewersAnnotation
+    default: "false"
+    reader: paramsProcessorUtil.lockSettingsHideViewersAnnotation
+    effect: the lock setting when create has no lockSettingsHideViewersAnnotation (lockSettingsProps.hideViewersAnnotation)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: lockSettingsPresenterPolicy
+    default: "requireApproval"
+    reader: paramsProcessorUtil.lockSettingsPresenterPolicy
+    effect: the presenter policy when create has no lockSettingsPresenterPolicy (lockSettingsProps.presenterPolicy)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: defaultTextTrackUrl
+    default: "${bigbluebutton.web.serverURL}/bigbluebutton"
+    reader: recordingService.defaultTextTrackUrl
+    effect: the base of a text track's href in getRecordingTextTracks
+    shipped: [getRecordingTextTracks.tracks.list]
+    noOther: a URL bbb-web passes on as it is
+  - key: endWhenNoModerator
+    default: "false"
+    reader: paramsProcessorUtil.endWhenNoModerator
+    effect: whether a meeting ends when no moderator is left when create has no endWhenNoModerator (durationProps.endWhenNoModerator)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: endWhenNoModeratorDelayInMinutes
+    default: "1"
+    reader: paramsProcessorUtil.endWhenNoModeratorDelayInMinutes
+    effect: how long a meeting waits for a moderator to come back (durationProps.endWhenNoModeratorDelayInMinutes)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: disabledFeatures
+    default: ""
+    reader: paramsProcessorUtil.disabledFeatures
+    effect: the features a meeting has off, merged with create's disabledFeatures (meetingProp.disabledFeatures)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults, create.features.disabled-features-merged, create.features.disabled-features-exclude-setting]
+  - key: notifyRecordingIsOn
+    default: "false"
+    reader: paramsProcessorUtil.notifyRecordingIsOn
+    effect: whether users are told the recording is on when create has no notifyRecordingIsOn (meetingProp.notifyRecordingIsOn)
+    shipped: [create.response.defaults-shipped]
+    other: [create.response.defaults-alt-defaults]
+  - key: allowRevealOfBBBVersion
+    default: "false"
+    reader: paramsProcessorUtil.allowRevealOfBBBVersion
+    effect: whether the version endpoint gives the release (bbbVersion)
+    shipped: [version.fields.xml]
+    other: [version.fields.reveal]
+  - key: pluginManifests
+    default: ""
+    reader: paramsProcessorUtil.pluginManifests
+    effect: the plugin manifests every meeting gets besides create's (the meeting props' pluginProp)
+    shipped: [create.response.defaults-shipped]
+    other: [create.plugins.server-wide]
+  - key: pluginManifestCacheEnabled
+    default: "false"
+    reader: pluginUtils.pluginManifestCacheEnabled
+    effect: whether bbb-web keeps a manifest it fetched and serves the next create from it
+    shipped: [create.plugins.cache-off]
+    other: [create.plugins.cache-on]
+  - key: pluginManifestCacheDirectory
+    default: "/var/bigbluebutton/plugin-manifests-cache/"
+    reader: pluginUtils.pluginManifestCacheDirectory
+    outcome: plumbing
+    reason: a directory for the cached manifests
+  - key: pluginManifestCacheRefreshIntervalMinutes
+    default: "60"
+    reader: pluginUtils.pluginManifestCacheRefreshIntervalMinutes
+    effect: how often bbb-web fetches the cached manifests again, and drops the ones idle for a week
+    noShipped: the shipped hour is too long for a case to wait
+    other: [create.plugins.refresh]
+    note: no case waits the week after which an idle manifest is dropped
+  - key: getJoinUrlUserdataBlocklist
+    default: "bbb_record_permission,bbb_record_video,bbb_transparent_listen_only,bbb_multi_user_pen_only,bbb_presenter_tools,bbb_multi_user_tools"
+    reader: paramsProcessorUtil.getJoinUrlUserdataBlocklist
+    effect: the userdata params getJoinUrl drops from a viewer's join URL
+    shipped: [getJoinUrl.userdata.gate]
+    other: [getJoinUrl.userdata.blocklist-all, getJoinUrl.userdata.blocklist-padded]
+  - key: html5PluginSdkVersion
+    default: "1.0.0-beta.3"
+    reader: pluginUtils.html5PluginSdkVersion, paramsProcessorUtil.html5PluginSdkVersion
+    effect: the plugin SDK version the version endpoint and the meeting props give, the one plugin URLs' SDK placeholders take; the recordings mask its value, which this table's default pins
+    shipped: [version.fields.xml, create.plugins.url-placeholders]
+    noOther: no profile sets another version

@@ -1,0 +1,41 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# With skipOfficePrecheck (shipped true), bbb-web hands a .pptx to
+# LibreOffice without its pre-check. A deck whose every slide is hidden,
+# which the pre-check refuses with OFFICE_DOC_CONVERSION_INVALID
+# (presentation.conversion.office-precheck), then fails in LibreOffice
+# instead, which exports no slide: OFFICE_DOC_CONVERSION_FAILED.
+id: presentation.conversion.office-precheck-skipped
+title: Without the Office pre-check, a deck with no visible slide fails in LibreOffice
+endpoint: presentation
+class: contract
+tags: [ci, conversion]
+requires: [akka, bus, callbacks, presentation-conversion]
+steps:
+  # A one-page image instead of the 15-page default presentation, so that
+  # the suite's conversions stay short.
+  - call: create
+    method: POST
+    params: {meetingID: "${uid}", name: Conversion}
+    body: {xml: '<modules><module name="presentation"><document url="${sinkUrl}/${uid}-start/fixtures/presentations/image.png" filename="start.png"/></module></modules>'}
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  - bus: {name: MeetingCreatedEvtMsg, meetingId: "${intId}", within: 5s}
+    golden: off
+  - call: insertDocument
+    method: POST
+    params: {meetingID: "${uid}"}
+    body: {xml: '<modules><module name="presentation"><document url="${sinkUrl}/${uid}/fixtures/presentations/hidden-slides.pptx" filename="hidden.pptx"/></module></modules>'}
+    golden: off
+    expect: {returncode: SUCCESS}
+  # LibreOffice is tried three times before bbb-web gives up.
+  - bus: {name: PresentationConversionFailedErrorSysPubMsg, meetingId: "${intId}", within: 180s}
+    select: [$.core.body.messageKey, $.core.body.presName, $.core.body.errorDetail]
+    expect:
+      jsonpath:
+        $.core.body.presName: hidden.pptx
+        $.core.body.messageKey: OFFICE_DOC_CONVERSION_FAILED
+teardown:
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true

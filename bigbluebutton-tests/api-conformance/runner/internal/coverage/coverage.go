@@ -16,14 +16,14 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
-	"unicode"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/bigbluebutton/bigbluebutton/bigbluebutton-tests/api-conformance/runner/internal/docref"
 )
 
 // Counter is a JaCoCo counter: how many items were covered and missed.
@@ -535,113 +535,14 @@ func LoadConfig(name string) (*Config, error) {
 // are left alone.
 func CheckRefs(cfg *Config, root string) []string {
 	var probs []string
-	anchors := map[string]map[string]bool{}
+	refs := docref.New(root)
 	for i, e := range cfg.Methods {
 		ref := strings.TrimSpace(e.Ref)
-		if strings.Contains(ref, "://") || !strings.Contains(ref, "/") {
-			continue
-		}
-		where := fmt.Sprintf("methods[%d] (%s): ref %s", i, e.id(), ref)
-		file, frag, _ := strings.Cut(ref, "#")
-		path := filepath.Join(root, filepath.FromSlash(file))
-		if _, err := os.Stat(path); err != nil {
-			probs = append(probs, where+": no such file in the suite")
-			continue
-		}
-		if frag == "" || !strings.HasSuffix(file, ".md") {
-			continue
-		}
-		if anchors[file] == nil {
-			a, err := markdownAnchors(path)
-			if err != nil {
-				probs = append(probs, fmt.Sprintf("%s: %v", where, err))
-				continue
-			}
-			anchors[file] = a
-		}
-		if !anchors[file][frag] {
-			probs = append(probs, where+": no such heading")
+		if p := refs.Check(ref); p != "" {
+			probs = append(probs, fmt.Sprintf("methods[%d] (%s): ref %s: %s", i, e.id(), ref, p))
 		}
 	}
 	return probs
-}
-
-// markdownAnchors returns the anchors GitHub gives a Markdown file's ATX
-// headings (# to ######, up to three spaces in, a closing run of # left
-// out), outside ``` and ~~~ fences: lower case, without punctuation,
-// spaces as hyphens, and -1, -2 and so on after a repeat (one no other
-// heading has). It takes a heading's text as written, so a link, inline
-// HTML or _emphasis_ in it gives another anchor than GitHub's, and it
-// doesn't see a heading underlined with === or ---.
-func markdownAnchors(path string) (map[string]bool, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, err
-	}
-	anchors := map[string]bool{}
-	seen := map[string]int{} // how many repeats of an anchor so far
-	fence := ""              // the open fence's run of ` or ~
-	for _, line := range strings.Split(string(data), "\n") {
-		line = strings.TrimSuffix(line, "\r")
-		if indent := len(line) - len(strings.TrimLeft(line, " ")); indent > 3 {
-			continue
-		}
-		line = strings.TrimLeft(line, " ")
-		run := fenceRun(line)
-		if fence != "" {
-			// Only a run of the same mark, at least as long, with nothing
-			// after it, closes a fence.
-			if len(run) >= len(fence) && run[0] == fence[0] && strings.TrimSpace(line[len(run):]) == "" {
-				fence = ""
-			}
-			continue
-		}
-		// A ``` run with a ` after it starts no fence.
-		if run != "" && (run[0] == '~' || !strings.Contains(line[len(run):], "`")) {
-			fence = run
-			continue
-		}
-		text := strings.TrimLeft(line, "#")
-		level := len(line) - len(text)
-		if level == 0 || level > 6 || (text != "" && text[0] != ' ' && text[0] != '\t') {
-			continue
-		}
-		text = strings.TrimSpace(text)
-		if t := strings.TrimRight(text, "#"); t != text && (t == "" || strings.HasSuffix(t, " ")) {
-			text = strings.TrimSpace(t) // a closing run of #
-		}
-		var b strings.Builder
-		for _, r := range strings.ToLower(text) {
-			switch {
-			case r == ' ':
-				b.WriteRune('-')
-			case r == '-' || r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r):
-				b.WriteRune(r)
-			}
-		}
-		// A repeat gets the next -n no earlier heading has, as on GitHub:
-		// # A, # A and # A-1 are a, a-1 and a-1-1.
-		a := b.String()
-		for base := a; anchors[a]; {
-			seen[base]++
-			a = fmt.Sprintf("%s-%d", base, seen[base])
-		}
-		anchors[a] = true
-	}
-	return anchors, nil
-}
-
-// fenceRun returns the run of three or more ` or ~ a line starts with, or
-// "".
-func fenceRun(line string) string {
-	if line == "" || (line[0] != '`' && line[0] != '~') {
-		return ""
-	}
-	n := len(line) - len(strings.TrimLeft(line, line[:1]))
-	if n < 3 {
-		return ""
-	}
-	return line[:n]
 }
 
 // globRegexp turns a class glob into an anchored regular expression.

@@ -15,6 +15,7 @@ const propTypes = {
   }),
   isCritical: PropTypes.bool,
   captureGlobalLogs: PropTypes.bool,
+  onError: PropTypes.func,
 };
 
 const defaultProps = {
@@ -26,6 +27,7 @@ const defaultProps = {
   },
   isCritical: false,
   captureGlobalLogs: false,
+  onError: null,
 };
 
 class ErrorBoundary extends Component {
@@ -132,10 +134,11 @@ class ErrorBoundary extends Component {
     }
   }
 
-  componentDidUpdate() {
+  componentDidUpdate(prevProps, prevState) {
     const { error, errorInfo } = this.state;
     const { logMetadata: { logCode, logMessage } } = this.props;
-    if (error || errorInfo) {
+    const isNewError = error !== prevState.error || errorInfo !== prevState.errorInfo;
+    if ((error || errorInfo) && isNewError) {
       // eslint-disable-next-line no-console
       console.log('%cErrorBoundary caught an error: ', 'color: red', error);
       // eslint-disable-next-line no-console
@@ -156,7 +159,7 @@ class ErrorBoundary extends Component {
   }
 
   componentDidCatch(error, errorInfo) {
-    const { isCritical } = this.props;
+    const { isCritical, onError } = this.props;
 
     if (isCritical) {
       window.dispatchEvent(new Event('StopAudioTracks'));
@@ -185,6 +188,7 @@ class ErrorBoundary extends Component {
     }
 
     this.setState({ error, errorInfo });
+    if (onError) onError(error, errorInfo);
   }
 
   componentWillUnmount() {

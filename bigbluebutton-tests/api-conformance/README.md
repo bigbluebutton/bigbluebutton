@@ -19,11 +19,14 @@ runner/                  the bbb-conform Go module
   schema/case.schema.json  the case format, as JSON Schema
   testdata/cases/          worked examples of every feature
   testdata/smoke/          a quick check of a live server
-cases/<area>/<group>/    the suite's cases, e.g. cases/common/checksum/, cases/join/guest/ or
-                           cases/connection/authz/ (the nginx auth hooks)
+cases/<area>/<group>/    the suite's cases, e.g. cases/common/checksum/, cases/join/guest/,
+                           cases/connection/authz/ (the nginx auth hooks) or
+                           cases/system/keepalive/ (what bbb-web does unasked)
 fixtures/                files cases refer to or the sink serves (bodies, presentations, plugins),
                            and the response schemas (fixtures/schemas/)
 golden/<target>/         reviewed recordings of what a server answered
+catalogue/               the tables of bbb-web's settings (settings.yaml) and of its routes and
+                           documented params (endpoints.yaml)
 masks.yaml               extra normalization rules for diff and recordings
 masks.d/                 more of them, for a server that answers more than the suite records
 env/                     the Tier 1 stack (make -C env up) and config profiles
@@ -108,6 +111,17 @@ server that doesn't give it: `targets/bbb-web.yaml` has the `turn`
 capability, for the stuns cases that check TURN credentials, while
 `TURN_SECRET` holds the TURN servers' shared secret. Listing the capability
 without the var's value is an error.
+
+Two of its vars say how the server differs from a full install, and only
+Tier 1 sets them. `BBB_SHIPPED_SETTINGS` grants `shipped-settings`: bbb-web
+runs the shipped value of each setting no profile switches, apart from the
+host, the salt and `fetchUrlAllowedLocalHosts`. A full install made for
+testing may change a few; `.github/actions/install-bbb` turns
+`allowOverrideClientSettingsOnCreateCall` on for the Playwright suite. A
+case that checks the shipped value of such a setting requires
+`shipped-settings`. `BBB_RECORDINGS_UNPROCESSED` grants
+`recordings-unprocessed`: nothing archives a recorded meeting. Leave both
+unset on a full install, and those cases are skipped there.
 
 `sinkLocalUrl` is for the cases that check the server won't fetch from a
 local address its settings don't list (`fetchUrlAllowedLocalHosts`). Set
@@ -252,7 +266,7 @@ go run ./cmd/bbb-conform run --target ../targets/bbb-web.yaml --cases ../cases -
 |---|---|
 | `debs` | Builds the five packages the stack runs (bbb-web, bbb-apps-akka, bbb-graphql-server, bbb-graphql-middleware, bbb-graphql-actions) with their own build scripts, in the image CI builds them in. `PKGS=bbb-web` builds one. About 20 minutes cold. |
 | `up` | Renders the configuration, builds what changed and starts the stack, then waits until every service is healthy (about a minute). `CLAMAV=1` adds a ClamAV daemon. `COVERAGE=1` starts bbb-web with JaCoCo's agent (see [Coverage](#coverage-coverage)). |
-| `env` | Prints the variables the runner reads: `BBB_URL`, `BBB_SECRET`, `BBB_TAP_URL`, `BBB_TAP_TOKEN`, `BBB_SINK_URL`, `BBB_SINK_READ_URL`, `BBB_SINK_HTTP_URL`, `BBB_SINK_LOCAL_URL`, `BBB_SINK_TOKEN`, `BBB_FIXTURE_URL`, `BBB_WEB_DIRECT_URL`, `TURN_SECRET` (read from `env/bbb-web/turn-stun-servers.xml`), `BBB_PROFILE_CMD` and `SSL_CERT_FILE`. The tokens are made once, in `env/.state/tokens.env`. |
+| `env` | Prints the variables the runner reads: `BBB_URL`, `BBB_SECRET`, `BBB_TAP_URL`, `BBB_TAP_TOKEN`, `BBB_SINK_URL`, `BBB_SINK_READ_URL`, `BBB_SINK_HTTP_URL`, `BBB_SINK_LOCAL_URL`, `BBB_SINK_TOKEN`, `BBB_FIXTURE_URL`, `BBB_WEB_DIRECT_URL`, `TURN_SECRET` (read from `env/bbb-web/turn-stun-servers.xml`), `BBB_PROFILE_CMD`, `BBB_SHIPPED_SETTINGS`, `BBB_RECORDINGS_UNPROCESSED` and `SSL_CERT_FILE`. The tokens are made once, in `env/.state/tokens.env`. |
 | `profile` | `NAME=reveal-version` switches bbb-web to a profile in `env/bbb-web/profiles/`, `NAME=default` back; without `NAME`, prints the one in force. Cases use it through `BBB_PROFILE_CMD`. |
 | `reset` | Starts again from nothing: no meetings, an empty data directory, the default profile. A profile switch waits until it is done. |
 | `check-copies` | Warns about the package files Tier 1 mirrors by hand that changed since it last followed them (see below). |
@@ -294,7 +308,8 @@ access for the first build.
   and a TURN server (`env/bbb-web/turn-stun-servers.xml`). Timeouts are the
   stock ones. One setting is the suite's: `fetchUrlAllowedLocalHosts`
   lists `sink.test`, since bbb-web fetches from and calls back to a private
-  address only for a host listed there.
+  address only for a host listed there. Every other setting has its
+  shipped value, so `make env` sets `BBB_SHIPPED_SETTINGS`.
 - **Where it differs from a packaged server:**
   - converters run without systemd's memory limit and sandbox, and
     LibreOffice (the build the packages use) runs in bbb-web's container,
@@ -304,7 +319,7 @@ access for the first build.
   - nginx terminates TLS itself, on port 8443;
   - there is no FreeSWITCH, LiveKit, shared notes or recording processing:
     messages for them go unanswered, and recording markers stay where
-    bbb-web writes them;
+    bbb-web writes them, so `make env` sets `BBB_RECORDINGS_UNPROCESSED`;
   - bbb-api isn't part of it yet.
 - **What it mirrors by hand.** Parts of the packages are copied rather
   than run: bbb-web's Depends and the edits its install script makes,
@@ -514,7 +529,7 @@ to an end callback.
 | `_first=N` | The params above apply to the first N requests to the path that it still holds; later ones get a plain answer. `_status=500&_first=1` fails once, then succeeds. Only under a key. |
 | `_after=N` | The params above apply only after the first N requests to the path that it still holds, which get a plain answer; with `_first=M`, to the M requests after those. `_status=500&_after=1` succeeds once, then fails: a fetch whose URL is checked with one request and downloaded with another fails the download only. bbb-web fetches that way, so a case that relies on it is `compat` (`create.fetch.two-requests`); other cases allow one request or two for each URL. Only under a key. |
 | `_expand=1` | A fixture file with each `{{origin}}` replaced by the scheme and host the request reached the sink at, such as `https://sink.test:8444`: a fixture that lists other fixtures' URLs, such as a plugin manifest list, then names the sink the way the server reaches it. Not for generated files. |
-| `_size=N` | A generated file's length; only for `fixtures/generated/`. |
+| `_size=N` | A generated file's length. On another fixture, the length it is padded to with spaces at its end, after `_expand`: a JSON or XML fixture exactly as long as a server's limit, or a byte longer; a fixture already longer than N is a 400. Only for `fixtures/`. |
 
 `_expand` and `_redirect=self` build URLs from the scheme, host and path the
 sink itself sees, so the server must reach the sink directly, not through a
@@ -899,7 +914,7 @@ after 2s with a warning.
 | `endpoint` | The endpoint the case is about. |
 | `class` | `contract` (documented or relied-on behaviour), `compat` (a bbb-web quirk clients may depend on) or `defect` (asserts the *correct* behaviour that bbb-web gets wrong). |
 | `tags` | Any of `ci`, `slow`, `disruptive`, `full-stack`, `presence`, `conversion`, `serial`, `triage`. `triage` marks behaviour still to be classified as contract, compat or defect: until then each of its steps (outside teardown) must say `golden: document` or `off`, which `validate` checks. |
-| `requires` | Capabilities the target must declare, or the case is skipped: `akka`, `presence`, `recordings-fs`, `callbacks`, `presentation-conversion`, `bus`, `fs`, `redis`, `clamav`, `full-stack`, `turn`. A target var can grant one while it has a value, as `turnSecret` grants `turn` and `clamav` (`BBB_CLAMAV`) grants `clamav`. Step types add their own: `presence` and `graphql` add `presence`; `bus`, `fs` and `redis` add themselves; `sink` adds `callbacks`; `restore` adds `recordings-fs`, which a target also has when its tap has [fixture recordings](#fixture-recordings). |
+| `requires` | Capabilities the target must declare, or the case is skipped: `akka`, `presence`, `recordings-fs`, `callbacks`, `presentation-conversion`, `bus`, `fs`, `redis`, `clamav`, `full-stack`, `turn`, `shipped-settings`, `recordings-unprocessed`. A target var can grant one while it has a value, as `turnSecret` grants `turn`, `clamav` (`BBB_CLAMAV`) grants `clamav`, `shippedSettings` (`BBB_SHIPPED_SETTINGS`) grants `shipped-settings` and `recordingsUnprocessed` (`BBB_RECORDINGS_UNPROCESSED`) grants `recordings-unprocessed`. Step types add their own: `presence` and `graphql` add `presence`; `bus`, `fs` and `redis` add themselves; `sink` adds `callbacks`; `restore` adds `recordings-fs`, which a target also has when its tap has [fixture recordings](#fixture-recordings). |
 | `profile` | A named config overlay the target must run with, e.g. one with short timeouts. |
 | `variants` | See below. |
 | `defs` | Ignored. A place to define YAML anchors. |
@@ -1429,6 +1444,9 @@ How much of bbb-web's code the suite reaches, measured while the suite runs
 unchanged: bbb-web runs with [JaCoCo](https://www.jacoco.org/)'s agent, and
 the report is built from the class files of the build that ran. The suite
 adds no unit tests for this; it is the coverage of these black-box cases.
+Which settings the cases check is in [Settings](#settings-settings), and
+which routes and params in [Endpoints](#endpoints-endpoints): coverage
+can't show either.
 
 ```sh
 make -C env up COVERAGE=1     # bbb-web with the agent
@@ -1486,11 +1504,17 @@ go run ./cmd/bbb-conform coverage --report ../out/coverage/jacoco.xml \
   the run with `coverage/baseline.json` and fails when it reaches fewer of
   the baseline's methods than the allowance lets go. A triage file that
   doesn't fit the report, and a report that can't be made, are only
-  warnings. It names the methods. For each, add a case that reaches it,
-  or, if the change made it unreachable, give it a triage entry and write
-  a new baseline (`--write-baseline`, from a run of CI's selection with
-  the change). A change that reaches more needs nothing: the baseline is a
-  floor, and moving it up is for whoever wants to.
+  warnings. The job summary names the methods, and any such loss, even
+  within the allowance, is an annotation on the run. For each method, add
+  a case that reaches it, or, if the change made it unreachable, give it a
+  triage entry and commit the run's own baseline: the job writes it with
+  `--write-baseline` whenever the triage file fits the report, as
+  `coverage/baseline.json` in the `api-conformance-bbb-web` artifact.
+  Take it only from a run whose list holds just the methods the change
+  meant to leave: the new baseline also drops any method that run missed
+  by chance. A change that reaches more needs nothing: the baseline is a
+  floor, and moving it up is for whoever wants to (the artifact has a
+  baseline to take).
 - **Methods, branches and lines.** The triage file and the baseline
   comparison work on methods. Methods and branches leave out the methods an
   ignore rule names (a branch belongs to one method). Lines are JaCoCo's
@@ -1563,6 +1587,175 @@ note describes behaviour, never a weakness (see
 the scope, and per package (and in total) the covered and missed methods,
 lines and branches, and the methods reached, as `--write-baseline` writes
 them.
+
+## Settings: `settings`
+
+Coverage can't show whether a setting is tested: a setting that bbb-web
+only passes on to akka-apps runs the same code whatever its value.
+`catalogue/settings.yaml` has a row for each key of
+`bigbluebutton-web/grails-app/conf/bigbluebutton.properties`, in the file's
+order, with the cases that check what it changes, or why none does.
+`bbb-conform settings` checks the table against the file and the suite:
+
+```sh
+cd runner
+go run ./cmd/bbb-conform settings --md ../out/settings.md
+```
+
+It prints the rows counted by kind, and `--md` writes them, the problems and
+the gap rows as Markdown. It exits 1 when the table doesn't fit the file or
+the suite. The runner's CI runs it (`TestSuiteSettings`), also for a PR that
+only changes `bigbluebutton.properties`: a PR that adds a setting, removes
+one or changes its value updates the table too.
+
+A row:
+
+```yaml
+- key: defaultMaxUsers
+  default: "0"
+  reader: paramsProcessorUtil.defaultMaxUsers
+  effect: the participant limit when create has no valid maxParticipants (usersProp.maxUsers)
+  shipped: [create.response.defaults-shipped]
+  other: [create.response.defaults-alt-defaults]
+```
+
+| Field | Meaning |
+|---|---|
+| `key` | The key. |
+| `default` | Its value in the properties file, as Java reads it; quote it, so the text is exact. When the file's value changes, the check fails until the row is updated, so that what the new value changes gets looked at. |
+| `reader` | The bean property the Spring XML (`grails-app/conf/spring/`) sets from it, as `bean.property`, or the code that reads it. |
+| `effect` | What it changes that a client can see. |
+| `shipped` | Cases that check the effect of the shipped value, so they run under no profile that sets the key. |
+| `noShipped` | Instead of `shipped`: why no case does, such as a timeout too long to wait for. |
+| `other` | Cases that run under a profile (`env/bbb-web/profiles/`) that sets another value. |
+| `noOther` | Instead of `other`: why no case does. |
+| `tier1` | Only, and always, for the keys `env/bbb-web/tier1.properties.in` sets: why Tier 1 runs its own value. Their `shipped` cases run under Tier 1's value, and their `other` cases under neither that nor the shipped one. |
+| `outcome` | Instead of cases: `plumbing` (a directory, a connection, a thread pool, a test mock: give `reason`), `no-effect` (nothing reads it, or what reads it changes nothing: give `ref`, such as a section of `coverage/leftovers.md`), `conversion-suite` (the presentation conversion suite, `bigbluebutton-tests/presentation-conversion`, has a profile and a fixture that trip it: give `note`) or `gap` (an effect no case checks yet: give `effect`, and the issue for its cases as `ref`). |
+| `reason`, `ref`, `note` | As above. `ref` and `note` fit any row, e.g. the issue for a missing kind of case. |
+
+A case is named by its ID and variant, as `create.response.defaults-shipped`,
+or by its ID alone, which names its variants: then at least one of them
+must fit. The check fails on:
+- a key with no row, a row for a key the file doesn't have, two rows for one
+  key, or a row out of the file's order;
+- a row without `default` or `reader`, or one whose `default` isn't the
+  file's value; `tier1` missing on a key Tier 1 sets, or given on another;
+- a row with both cases and an outcome, or with neither; an outcome without
+  what it needs (above);
+- a row with cases but without `effect`; with only `noShipped` and
+  `noOther`; with neither `shipped` nor `noShipped`, or both; with neither
+  `other` nor `noOther`, or both;
+- a case the suite doesn't have; a `shipped` case under a profile that sets
+  the key; an `other` case under no profile, under one that doesn't set the
+  key, or under one that sets the shipped value (or Tier 1's). Values are
+  compared as written: `${...}` in them isn't filled in;
+- a `ref` with a slash that names a file the suite doesn't have, or a
+  heading the file doesn't have, as for the coverage triage's refs. The
+  path is from the suite directory, the one `catalogue/` is in.
+
+**A new setting** gets its row where the key is in the file: find what
+reads it, what a client would see change, and the cases that check that;
+or give it an outcome. Like everything public here, a row describes
+behaviour, never a weakness (see [Public-repo rule](#public-repo-rule)).
+
+## Endpoints: `endpoints`
+
+`catalogue/endpoints.yaml` lists what a client can ask bbb-web for: a row
+for each route of
+`bigbluebutton-web/grails-app/controllers/org/bigbluebutton/web/UrlMappings.groovy`,
+and a row for each param the API docs' tables list
+(`docs/docs/data/<call>.tsx`), with the cases that check what it does.
+`bbb-conform endpoints` checks the table against both and the suite:
+
+```sh
+cd runner
+go run ./cmd/bbb-conform endpoints --md ../out/endpoints.md
+```
+
+It prints the rows counted by kind, and `--md` writes them, the problems and
+the gap rows as Markdown. It exits 1 when the table doesn't fit
+UrlMappings.groovy, the docs or the suite. The runner's CI runs it
+(`TestSuiteEndpoints`), also for a PR that only changes UrlMappings.groovy
+or the docs' tables: a PR that adds a route or a documented param updates
+the table too.
+
+A route row:
+
+```yaml
+- path: "/bigbluebutton/api/getMeetingInfo"
+  controller: api
+  methods: {GET: getMeetingInfo, POST: getMeetingInfo}
+  about: "the getMeetingInfo call"
+```
+
+| Field | Meaning |
+|---|---|
+| `path` | The mapping's path, as UrlMappings.groovy writes it. The rows follow its order; after them come the paths that only its catch-all mapping (`/bigbluebutton/$controller/$action?/$id?`) reaches and that the suite relies on, such as the API prefix itself. |
+| `via` | Only on those: `catch-all`. |
+| `controller` | The controller the mapping names, or, for a `via` row, the one the path names. |
+| `methods` | Each method the mapping takes, and the action it goes to; for a `via` row, the methods the suite relies on, each to the action the path names (`index` when it names none). |
+| `about` | What the route is for. |
+| `cases` | Only for a method no case sends to the path: cases that send it to a URL they capture, such as a slide's address from a conversion event, which the check can't follow. |
+| `outcome` | Instead of cases, for a method no case sends: `gap` (give the issue for its cases as `ref`) or `held` (see below). |
+
+The check finds the cases that reach a route by itself: a call step names
+an API path, a `route:` step a path of `targets/bbb-web.yaml`, and a `url:`
+step that starts with `${baseUrl}` its own path. A route row doesn't list
+them.
+
+A param row:
+
+```yaml
+- call: getRecordings
+  name: "state"
+  effect: "lists the recordings in these states; published and unpublished without it"
+  cases: [getRecordings.filters.state]
+```
+
+| Field | Meaning |
+|---|---|
+| `call`, `name` | The docs' table (its file name) and the param's name there. The rows follow the tables, a table at a time, in file name order, and each param in its table's order. |
+| `pattern` | What the cases send for it, when that isn't its name: `meta_*` for `meta`, which stands for the `meta_<name>` params. A name with a `*`, such as `userdata-*`, is its own pattern. |
+| `effect` | What it changes that a client can see. |
+| `cases` | Cases that check that, each of which sends the param (its pattern) to the call: in the query, the raw query, a form or multipart body, an inline XML body's `<module name=...>`, or, for `join`, a presence step's join params. |
+| `outcome` | Instead of cases: `gap` (an effect no case checks yet: give `effect`, and the issue for its cases as `ref`), `no-effect` (it changes nothing: give `ref`) or `held` (see below). |
+| `ref`, `note` | As above. They fit any row but a held one. |
+
+**`held`** marks a row the suite doesn't cover in public for now. A held
+row has no `effect`, `ref` or `note`, and the summary doesn't list it: the
+table says no more about it.
+
+A case is named by its ID and variant, as `getRecordings.filters.state-any`,
+or by its ID alone, which names its variants: then at least one of them
+must send the param. The check fails on:
+- a route or documented param with no row, a row for a path UrlMappings.groovy
+  doesn't map (without `via`) or a param the docs don't list, two rows for
+  one, or a row out of its source's order;
+- a route row whose `controller` or `methods` aren't the mapping's; a `via`
+  row for a path the file maps, or one the catch-all can't reach, or whose
+  `controller` or actions aren't the path's;
+- a route row without `about`; a method that no case sends, without `cases`
+  or an outcome; `cases` or an outcome where the check finds cases for every
+  method; a `cases` entry without a `url:` step of that method to a URL
+  the case captured (one that doesn't start with `${baseUrl}`, `${sinkUrl}`
+  or another URL the target gives);
+- a param row whose call has no route row; a row with both cases and an
+  outcome, or with neither (the problem lists cases that send the param);
+  cases without `effect`; a case the suite doesn't have, or one that doesn't
+  send the param to the call; an outcome without what it needs (above);
+- a `ref` with a slash that names a file the suite doesn't have, or a
+  heading the file doesn't have, as for the settings table.
+
+It stops, exiting 2, at what it can't read rather than miss a route or a
+param: in UrlMappings.groovy, a line that starts with a quoted path but
+isn't `"path"(controller: "name") {` (a `//` comment after it is fine), or
+a catch-all other than `/bigbluebutton/$controller/$action?/$id?(.${format})?`;
+in a docs table, an entry whose `name` isn't on a line of its own.
+
+**A new route or documented param** gets its row in its source's order:
+say what it does, and name the cases that check it, or give it an outcome.
+A row describes behaviour, never a weakness (see
+[Public-repo rule](#public-repo-rule)).
 
 ## Public-repo rule
 

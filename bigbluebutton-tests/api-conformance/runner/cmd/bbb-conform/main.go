@@ -68,6 +68,8 @@ const (
   bbb-conform schemas --golden DIR [options]            write the response schemas from the recordings in DIR
   bbb-conform coverage --report FILE --triage FILE [options]
                                                         summarise bbb-web's coverage (make -C env coverage)
+  bbb-conform settings [options]                        check the table of bbb-web's settings (catalogue/settings.yaml)
+  bbb-conform endpoints [options]                       check the table of bbb-web's routes and params (catalogue/endpoints.yaml)
   bbb-conform tap [options]                             serve a server's bus, redis and files to the runner
   bbb-conform sink [options]                            record a server's callbacks and fetches, serve fixtures
   bbb-conform version                                   print the version
@@ -102,6 +104,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return cmdSchemas(args[1:], stdout, stderr)
 	case "coverage":
 		return cmdCoverage(args[1:], stdout, stderr)
+	case "endpoints":
+		return cmdEndpoints(args[1:], stdout, stderr)
+	case "settings":
+		return cmdSettings(args[1:], stdout, stderr)
 	case "tap":
 		return cmdTap(args[1:], stdout, stderr)
 	case "sink":
