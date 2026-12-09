@@ -2,7 +2,7 @@ package org.bigbluebutton.core.apps.users
 
 import org.bigbluebutton.ClientSettings.{ getConfigPropertyValueByPath, getConfigPropertyValueByPathAsIntOrElse }
 import org.bigbluebutton.common2.msgs._
-import org.bigbluebutton.core.apps.{ PermissionCheck, RightsManagementTrait }
+import org.bigbluebutton.core.apps.{ FeatureCheck, RightsManagementTrait }
 import org.bigbluebutton.core.models.{ UserState, Users2x }
 import org.bigbluebutton.core.running.{ LiveMeeting, OutMsgRouter }
 
@@ -30,12 +30,8 @@ trait ChangeUserReactionEmojiReqMsgHdlr extends RightsManagementTrait {
       outGW.send(msgEventChange)
     }
 
-    val userReactionsIsDisabled = liveMeeting.props.meetingProp.disabledFeatures.contains("userReactions")
-
-    if (userReactionsIsDisabled) {
-      val meetingId = liveMeeting.props.meetingProp.intId
-      val reason = "No permission to change reaction."
-      PermissionCheck.ejectUserForFailedPermission(meetingId, msg.header.userId, reason, outGW, liveMeeting)
+    if (FeatureCheck.refuseIfOff(liveMeeting, "userReactions", msg.header.userId, "No permission to change reaction.", outGW)) {
+      log.info("Reaction refused: user reactions are off. meetingId={} userId={}", liveMeeting.props.meetingProp.intId, msg.header.userId)
     } else {
       //Get durationInSeconds from Client config
       val userReactionExpire = getConfigPropertyValueByPathAsIntOrElse(liveMeeting.clientSettings, "public.userReaction.expire", 30)
