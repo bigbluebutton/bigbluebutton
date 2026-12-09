@@ -52,11 +52,12 @@ module BigBlueButton
       end
     end
 
-    def self.tldraw_image_names(tldraw_pages)
+    def self.tldraw_image_names(tldraw_pages, recording_end = nil)
       tldraw_pages.values.flat_map do |page|
         next [] unless page.is_a?(Hash)
 
         page.fetch(:shapes, []).filter_map do |entry|
+          next if recording_end && entry[:timestamp] >= recording_end
           next unless entry[:undo] == -1 || entry[:undo] > [entry[:timestamp], page.fetch(:timestamp, 0)].max
 
           shape = entry[:shape_data]

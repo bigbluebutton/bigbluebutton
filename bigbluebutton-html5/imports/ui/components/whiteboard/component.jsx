@@ -344,10 +344,22 @@ const Whiteboard = React.memo((props) => {
       return {};
     }
   });
+  const [imageSelected, setImageSelected] = useState(false);
 
   const customUiOverrides = React.useMemo(() => ({
     actions: (editor, actions) => ({
       ...actions,
+      'edit-link': {
+        ...actions['edit-link'],
+        onSelect: (source) => {
+          const selectedShapes = editor.getSelectedShapes();
+          if (
+            hasValidImageShape(editor, selectedShapes)
+            || selectedShapes.some((shape) => shape.type === 'image')
+          ) return undefined;
+          return actions['edit-link'].onSelect(source);
+        },
+      },
       'copy-as-svg': {
         ...actions['copy-as-svg'],
         onSelect: (source) => {
@@ -2081,6 +2093,13 @@ const Whiteboard = React.memo((props) => {
 
       // eslint-disable-next-line no-param-reassign
       editor.store.onAfterChange = (prev, next) => {
+        if (next.selectedShapeIds) {
+          const selectedShapes = editor.getSelectedShapes();
+          setImageSelected(
+            hasValidImageShape(editor, selectedShapes)
+            || selectedShapes.some((shape) => shape.type === 'image'),
+          );
+        }
         if (next.selectedShapeIds && next.selectedShapeIds?.some((id) => id.includes('shape:BG'))) {
           bgSelectedRef.current = true;
         } else if ((next.selectedShapeIds && !next.selectedShapeIds?.some((id) => id.includes('shape:BG')))) {
@@ -2927,6 +2946,7 @@ const Whiteboard = React.memo((props) => {
         {...{
           hasWBAccess,
           bgSelected: bgSelectedRef.current,
+          imageSelected,
           isPresenter,
           isRTL,
           isMultiUserActive,

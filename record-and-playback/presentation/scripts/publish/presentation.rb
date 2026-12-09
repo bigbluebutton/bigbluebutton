@@ -1161,7 +1161,7 @@ def process_presentation(package_dir)
     BigBlueButton::FileUploads.copy_referenced(
       "#{@process_dir}/file-uploads",
       "#{package_dir}/file-uploads",
-      BigBlueButton::FileUploads.tldraw_image_names(tldraw_shapes)
+      BigBlueButton::FileUploads.tldraw_image_names(tldraw_shapes, @recording_time / 1000.0)
     )
   end
 end

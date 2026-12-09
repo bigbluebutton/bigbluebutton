@@ -203,6 +203,29 @@ class TestFileUploads < Minitest::Test
 
     assert_equal [NAME, '1f8fad5b-d9cb-469f-a165-70867728950e.png'],
                  BigBlueButton::FileUploads.tldraw_image_names(tldraw)
+
+    before_recording_end = {
+      timestamp: 79.9,
+      undo: -1,
+      shape_data: {
+        'type' => 'image',
+        'meta' => {'bbbImageSrc' => '/presentation/id/file-uploads/4f8fad5b-d9cb-469f-a165-70867728950e.png'}
+      }
+    }
+    at_recording_end = {
+      timestamp: 80,
+      undo: -1,
+      shape_data: {
+        'type' => 'image',
+        'meta' => {'bbbImageSrc' => '/presentation/id/file-uploads/5f8fad5b-d9cb-469f-a165-70867728950e.png'}
+      }
+    }
+
+    assert_equal ['4f8fad5b-d9cb-469f-a165-70867728950e.png'],
+                 BigBlueButton::FileUploads.tldraw_image_names(
+                   {8 => {shapes: [before_recording_end, at_recording_end]}},
+                   80
+                 )
   end
 
   private

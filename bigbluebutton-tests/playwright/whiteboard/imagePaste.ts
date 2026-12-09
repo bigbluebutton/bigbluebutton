@@ -981,11 +981,71 @@ export class WhiteboardImagePaste extends MultiUsers {
       return menuItem;
     };
     const copyMenuItem = await openImageContextMenu('copy');
+    const editLinkMenuItem = this.modPage.page.locator('[data-testid="menu-item.edit-link"]');
+    await expect(editLinkMenuItem, 'uploaded images must not offer Edit link').toBeHidden();
     await copyMenuItem.click();
     await expect(copyMenuItem).toBeHidden();
     await expect(visibleContextMenus).toHaveCount(0);
     await expect(contextMenuTrigger).toHaveAttribute('data-state', 'closed');
     await assertClipboardSafe();
+
+    await this.modPage.waitAndClick(e.wbRectangleShape);
+    const whiteboardBox = await this.modPage.page.locator(e.whiteboard).boundingBox();
+    if (!whiteboardBox) throw new Error('whiteboard boundingBox is null');
+    await this.modPage.page.mouse.move(
+      whiteboardBox.x + 0.1 * whiteboardBox.width,
+      whiteboardBox.y + 0.1 * whiteboardBox.height,
+    );
+    await this.modPage.page.mouse.down();
+    await this.modPage.page.mouse.move(
+      whiteboardBox.x + 0.2 * whiteboardBox.width,
+      whiteboardBox.y + 0.2 * whiteboardBox.height,
+    );
+    await this.modPage.page.mouse.up();
+    const geoShape = this.modPage.page.locator(e.wbDrawnShape).last();
+    await expect(geoShape).toBeVisible();
+    await this.modPage.waitAndClick(e.wbSelectTool);
+    const geoTarget = geoShape.locator('svg path').last();
+    const geoBox = await geoTarget.boundingBox();
+    if (!geoBox) throw new Error('geo shape must have a visible context-menu target');
+    const geoCenter = { x: geoBox.x + geoBox.width / 2, y: geoBox.y + geoBox.height / 2 };
+    const geoId = await this.modPage.page.evaluate(() => {
+      const { editor } = window as unknown as {
+        editor?: {
+          getCurrentPageShapes(): Array<{ id: string; type?: string }>;
+          select(id: string): void;
+        };
+      };
+      const geo = editor?.getCurrentPageShapes().find(({ type }) => type === 'geo');
+      if (!geo) throw new Error('drawn geo shape was not found');
+      editor?.select(geo.id);
+      return geo.id;
+    });
+    await expect
+      .poll(() =>
+        this.modPage.page.evaluate(() => {
+          const { editor } = window as unknown as {
+            editor?: { getSelectedShapes(): Array<{ type?: string }> };
+          };
+          return editor?.getSelectedShapes().map(({ type }) => type) ?? [];
+        }),
+      )
+      .toContain('geo');
+    await geoTarget.dispatchEvent('contextmenu', {
+      button: 2,
+      clientX: geoCenter.x,
+      clientY: geoCenter.y,
+    });
+    await expect(editLinkMenuItem, 'geo shapes must keep offering Edit link').toBeVisible();
+    await this.modPage.page.keyboard.press('Escape');
+    await this.modPage.page.evaluate((id) => {
+      const { editor } = window as unknown as {
+        editor?: { deleteShapes(ids: string[]): void };
+      };
+      editor?.deleteShapes([id]);
+    }, geoId);
+    await expect(this.modPage.page.locator(e.wbDrawnShape)).toHaveCount(0);
+
     const cutMenuItem = await openImageContextMenu('cut');
     await cutMenuItem.click();
     await expect(this.modPage.page.locator(e.wbImageShape)).toHaveCount(1);
