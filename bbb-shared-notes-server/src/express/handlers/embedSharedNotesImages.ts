@@ -22,7 +22,7 @@ interface InlineOptions {
   endpoint: string;
   fetchImpl?: FetchLike;
   fetchTimeoutMs?: number;
-  logger?: Pick<Logger, 'warn'>;
+  logger?: Pick<Logger, 'info' | 'error'>;
 }
 
 interface EmbeddedImage {
@@ -147,7 +147,7 @@ class ImageInliner {
   private reachLimit(): void {
     if (this.limitReached) return;
     this.limitReached = true;
-    this.options.logger?.warn('Shared notes image export limit reached', {
+    this.options.logger?.info('Shared notes image export limit reached', {
       documentName: this.documentName,
       embeddedOccurrences: this.embeddedOccurrences,
       embeddedBytes: this.embeddedBytes,
@@ -171,7 +171,7 @@ class ImageInliner {
         bytes: body.length,
       };
     } catch (error) {
-      this.options.logger?.warn('Failed to embed a shared notes image', {
+      this.options.logger?.error('Failed to embed a shared notes image', {
         documentName: this.documentName,
         fileName,
         error: error instanceof Error ? error.message : String(error),

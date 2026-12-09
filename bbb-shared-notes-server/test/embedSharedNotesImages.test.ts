@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { embedImagesInBlocks, embedImagesInHtml } from '../src/express/handlers/embedSharedNotesImages.ts';
 import { createServerEditor } from '../src/blocknote/editor.ts';
+import { Logger } from '../src/common/logger.ts';
+import config from '../src/config/index.ts';
 
 const uuid = '0f8fad5b-d9cb-469f-a165-70867728950e';
 const meetingId = 'meeting-1';
@@ -158,6 +160,38 @@ test('the occurrence cap counts duplicate images while fetching each file once',
   assert.equal((result.html.match(/<img/g) ?? []).length, 50);
 });
 
+test('image fetch failures and export limits are logged at the default log level', async (t) => {
+  assert.equal(config.log.level, 'info');
+  const logs = t.mock.method(console, 'log', () => {});
+  const options = { endpoint: 'http://files/files', logger: new Logger('export') };
+  const image = `<img src="${imageUrl}">`;
+
+  const failed = await embedImagesInHtml(`<p>before${image}after</p>`, documentName, 'html', {
+    ...options,
+    fetchImpl: async () => response(Buffer.from('missing'), 'image/png', 404),
+  });
+  assert.equal(failed.html, '<p>beforeafter</p>');
+
+  const capped = await embedImagesInHtml(image.repeat(51), documentName, 'html', {
+    ...options,
+    fetchImpl: async () => response(Buffer.from('x')),
+  });
+  assert.equal(capped.html, '<img src="data:image/png;base64,eA==">'.repeat(50));
+
+  assert.deepEqual(logs.mock.calls.map(({ arguments: args }) => args.slice(1)), [
+    ['ERROR\t', '[export]', 'Failed to embed a shared notes image', JSON.stringify({
+      documentName,
+      fileName: `${uuid}.png`,
+      error: 'HTTP 404, content-type image/png',
+    })],
+    ['INFO\t', '[export]', 'Shared notes image export limit reached', JSON.stringify({
+      documentName,
+      embeddedOccurrences: 50,
+      embeddedBytes: 50,
+    })],
+  ]);
+});
+
 test('failed image attempts stop at the occurrence cap and fetch at most four files concurrently', async () => {
   let active = 0;
   let maxActive = 0;
@@ -221,7 +255,7 @@ test('the byte cap counts each occurrence and stops after the first one that doe
 
 test('distinct images stop fetching once the byte cap is settled in document order', async () => {
   let fetches = 0;
-  const warnings: string[] = [];
+  const messages: string[] = [];
   const body = Buffer.alloc(5 * 1024 * 1024, 1);
   const html = Array.from({ length: 20 }, (_, index) => {
     const fileName = `${String(index).padStart(8, '0')}-d9cb-469f-a165-70867728950e.png`;
@@ -234,14 +268,15 @@ test('distinct images stop fetching once the byte cap is settled in document ord
       return response(body);
     },
     logger: {
-      warn: (message) => warnings.push(message),
+      info: (message) => messages.push(message),
+      error: (message) => assert.fail(String(message)),
     },
   });
 
   assert.equal(result.stats.embeddedOccurrences, 4);
   assert.equal((result.html.match(/<img/g) ?? []).length, 4);
   assert.ok(fetches <= 8, `expected at most 8 fetches, received ${fetches}`);
-  assert.equal(warnings.filter((message) => message === 'Shared notes image export limit reached').length, 1);
+  assert.deepEqual(messages, ['Shared notes image export limit reached']);
 });
 
 test('a timed-out image request is removed without exposing its bytes', async () => {
