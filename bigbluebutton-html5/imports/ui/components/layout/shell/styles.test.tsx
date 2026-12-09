@@ -34,4 +34,21 @@ describe('LayoutShellStyles', () => {
       sheet.seal();
     }
   });
+
+  it('hides every region while an enforced layout is loading (waitLayout)', () => {
+    const sheet = new ServerStyleSheet();
+    try {
+      renderToString(sheet.collectStyles(<LayoutShellStyles />));
+      const css = sheet.getStyleTags().replace(/\s+/g, ' ');
+      // after the general region rules, so that it wins over any of them
+      const pendingRule = css.indexOf('#layout[data-layout-pending] [data-layout-region]');
+      expect(pendingRule).toBeGreaterThan(-1);
+      expect(css.slice(pendingRule)).toMatch(
+        /^#layout\[data-layout-pending\] \[data-layout-region\] ?\{ ?display: ?none !important;? ?\}/,
+      );
+      expect(pendingRule).toBeGreaterThan(css.lastIndexOf('[data-layout-region="captions"]'));
+    } finally {
+      sheet.seal();
+    }
+  });
 });

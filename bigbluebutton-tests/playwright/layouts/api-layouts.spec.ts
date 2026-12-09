@@ -140,17 +140,35 @@ test.describe('API layouts: enforceLayout on join', { tag: '@layout' }, () => {
     // record every data-layout value #layout ever carries, from the first frame
     await context.addInitScript(() => {
       const seen: string[] = [];
+      const drawnWhilePending: string[] = [];
       (window as unknown as { layoutValuesSeen: string[] }).layoutValuesSeen = seen;
+      (window as unknown as { drawnWhilePending: string[] }).drawnWhilePending = drawnWhilePending;
+      const regions = ['navbar', 'actionbar', 'sidebar-navigation', 'sidebar-content', 'presentation'];
       const record = () => {
-        const value = document.querySelector('#layout')?.getAttribute('data-layout');
+        const layout = document.querySelector('#layout');
+        const value = layout?.getAttribute('data-layout');
         if (value && seen[seen.length - 1] !== value) seen.push(value);
+        // a region with a visible box while the layout type is not there yet is drawn in the wrong layout
+        if (layout && !value) {
+          regions.forEach((region) => {
+            const box = layout.querySelector(`[data-layout-region="${region}"]`)?.getBoundingClientRect();
+            if (box && box.width > 0 && box.height > 0 && !drawnWhilePending.includes(region)) {
+              drawnWhilePending.push(region);
+            }
+          });
+        }
       };
+      // the observer callback runs after the DOM change and before the next frame is drawn
       new MutationObserver(record).observe(document, {
         subtree: true,
         childList: true,
         attributes: true,
-        attributeFilter: ['data-layout'],
       });
+      const poll = () => {
+        record();
+        requestAnimationFrame(poll);
+      };
+      requestAnimationFrame(poll);
     });
     const mod = await openClient(browser, testInfo, {
       context,
@@ -161,5 +179,9 @@ test.describe('API layouts: enforceLayout on join', { tag: '@layout' }, () => {
     await expect(mod.page.locator('#layout')).toHaveAttribute('data-layout', 'camerasOnly');
     const seen = await mod.page.evaluate(() => (window as unknown as { layoutValuesSeen: string[] }).layoutValuesSeen);
     expect(seen, 'data-layout values in order').toEqual(['camerasOnly']);
+    const drawn = await mod.page.evaluate(
+      () => (window as unknown as { drawnWhilePending: string[] }).drawnWhilePending,
+    );
+    expect(drawn, 'regions with a visible box before the enforced layout arrived').toEqual([]);
   });
 });

@@ -69,7 +69,8 @@ export const shellState = (s: ShellState): ShellOutput => {
   };
   const attributes: Record<string, string> = {};
   // the contract tests and plugins read; absent while an enforced layout loads (waitLayout)
-  if (!s.layoutPending) attributes['data-layout'] = renderedLayoutType(s.layoutType);
+  if (s.layoutPending) attributes['data-layout-pending'] = '';
+  else attributes['data-layout'] = renderedLayoutType(s.layoutType);
   attributes['data-device'] = s.deviceType;
   attributes['data-navbar'] = navBarVariant(s);
   attributes['data-actionbar'] = s.hasActionBar ? 'shown' : 'hidden';

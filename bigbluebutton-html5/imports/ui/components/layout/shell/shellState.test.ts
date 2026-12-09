@@ -67,6 +67,11 @@ describe('shellState', () => {
     expect(at({ layoutPending: true }).attributes['data-layout']).toBeUndefined();
   });
 
+  it('flags the wait, so the stylesheet can keep the regions hidden until the enforced layout is there', () => {
+    expect(at({ layoutPending: true }).attributes['data-layout-pending']).toBe('');
+    expect(at({ layoutPending: false }).attributes['data-layout-pending']).toBeUndefined();
+  });
+
   it('flags phones, RTL, banners and the bar variants', () => {
     const { attributes } = at({
       deviceType: DEVICE_TYPE.MOBILE,

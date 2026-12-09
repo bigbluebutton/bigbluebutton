@@ -625,6 +625,11 @@ const LayoutShellStyles = createGlobalStyle`
     visibility: hidden;
     pointer-events: none;
   }
+
+  /* waitLayout: an enforced layout is loading, so no layout type is known yet. The regions render from
+     the initial input (every bar and panel open); the former engine returned null in that interval and
+     drew nothing. Last in the sheet, so it wins over every region rule above. */
+  #layout[data-layout-pending] [data-layout-region] { display: none !important; }
 `;
 
 export default LayoutShellStyles;
