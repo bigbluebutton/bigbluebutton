@@ -21,6 +21,8 @@ const Container = styled.div`
 const List = styled.div`
   display: grid;
   gap: .375rem;
+  max-height: calc(4 * 3rem + 3 * .375rem);
+  overflow-y: auto;
 `;
 
 const File = styled.div`

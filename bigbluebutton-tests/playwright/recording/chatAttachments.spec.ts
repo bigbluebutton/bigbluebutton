@@ -57,7 +57,7 @@ test.describe('Recorded chat attachments', { tag: '@nightly' }, () => {
         expect(size.maxWidth, `${format} should constrain images hidden by its playback timeline`).toBe('100%');
       }
     }
-    assertSafeTraffic();
+    await assertSafeTraffic();
   });
 
   test('keeps two images in order and places text below them', async ({ browser, context, page }) => {
@@ -74,7 +74,7 @@ test.describe('Recorded chat attachments', { tag: '@nightly' }, () => {
     await expect(content.locator('img').nth(0)).toHaveAttribute('alt', attachmentNames.first);
     await expect(content.locator('img').nth(1)).toHaveAttribute('alt', attachmentNames.second);
     expect(children[children.length - 1]).toEqual({ tag: 'P', text: 'two attachments' });
-    assertSafeTraffic();
+    await assertSafeTraffic();
   });
 
   test('leaves deleted and private images out of published packages', async ({ browser, context, page }) => {
@@ -94,27 +94,34 @@ test.describe('Recorded chat attachments', { tag: '@nightly' }, () => {
         expect(response.status(), `${storedName} should be absent from the ${format} package`).toBe(404);
       }
     }
-    assertSafeTraffic();
+    await assertSafeTraffic();
   });
 
   test('does not archive the private chat image in raw recording files', async () => {
     expectPrivateAttachmentAbsentFromRaw(recorded);
   });
 
-  test('shows a pre-clear image only before the clear event', async ({ browser, context, page }) => {
+  test('keeps a pre-clear image available until the clear event', async ({ browser, context, page }) => {
     const recording = new ChatAttachmentsRecording(browser, context);
     recording.playbackPage = new Page(browser, page);
     const assertSafeTraffic = playbackNetwork(page);
-    await recording.openFormat(recorded, 'presentation');
-    const image = page.locator(`#chat img[alt="${attachmentNames.beforeClear}"]`);
-    await expect(image, 'the image should be included in the playback before the clear event').toBeVisible();
-    const source = new URL((await image.getAttribute('src'))!, page.url());
-    source.hostname = new URL(process.env.BBB_URL!).hostname;
+    let presentationSource: URL | undefined;
+    for (const format of ['presentation', 'video'] as const) {
+      await recording.openFormat(recorded, format);
+      const image = page.locator(`#chat img[alt="${attachmentNames.beforeClear}"]`);
+      await expect(image, `${format} should include the image before the clear event`).toHaveCount(1);
+      const source = new URL((await image.getAttribute('src'))!, page.url());
+      source.hostname = new URL(process.env.BBB_URL!).hostname;
+      const response = await page.request.get(source.href);
+      expect(response.status(), `${format} should publish the pre-clear attachment`).toBe(200);
+      if (format === 'presentation') presentationSource = source;
+    }
+    const source = presentationSource!;
     source.pathname = source.pathname.replace(/file-uploads\/[^/]+$/, 'slides_new.xml');
     const slides = await (await page.request.get(source.href)).text();
     const event = slides.match(/<chattimeline in="([^"]+)"[^>]+recorded-before-clear\.png[^>]+out="([^"]+)"/);
     expect(event, 'the pre-clear message should have a bounded playback interval').toBeTruthy();
     expect(Number(event![2]), 'the message should remain until the clear event').toBeGreaterThan(Number(event![1]));
-    assertSafeTraffic();
+    await assertSafeTraffic();
   });
 });
