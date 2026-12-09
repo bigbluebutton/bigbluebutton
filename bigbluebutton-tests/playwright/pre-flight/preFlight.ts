@@ -1,4 +1,4 @@
-import { expect, Page as PlaywrightPage, TestInfo, WebSocketRoute } from '@playwright/test';
+import { expect, Page as PlaywrightPage, test, TestInfo, WebSocketRoute } from '@playwright/test';
 
 import {
   ELEMENT_WAIT_EXTRA_LONG_TIME,
@@ -18,7 +18,9 @@ import {
   NO_LISTEN_ONLY_JOIN_PARAMETER,
   NO_PRE_FLIGHT_INIT_OPTIONS,
   PRE_FLIGHT_CREATE_PARAMETER,
+  PRE_FLIGHT_DISABLED_CREATE_PARAMETER,
   PRE_FLIGHT_INIT_OPTIONS,
+  PRE_FLIGHT_ON_JOIN_PARAMETER,
   refuseDevices,
 } from './util';
 
@@ -743,5 +745,33 @@ export class PreFlight extends MultiUsers {
       'should not display the pre-flight screen when the setting is off',
     ).toBeFalsy();
     await this.userPage.hasElement(e.layoutContainer, 'should join the meeting without any confirmation');
+  }
+
+  // disabledFeatures=preFlight on the create keeps the previous flow, even for an
+  // attendee whose join and client settings turn the pre-flight on.
+  async skipsWhenCreateDisablesIt(testInfo: TestInfo | null) {
+    await test.step('A room created without it shows the pre-flight (positive control)', async () => {
+      await this.createMeetingWithoutModerator({ testInfo });
+      await this.initUserPageWithPreFlight(undefined, { joinParameter: PRE_FLIGHT_ON_JOIN_PARAMETER });
+      await this.closeAttendee();
+    });
+
+    await test.step('A room created with it disabled joins without it', async () => {
+      await this.createMeetingWithoutModerator({ testInfo, createParameter: PRE_FLIGHT_DISABLED_CREATE_PARAMETER });
+      this.userPage = new Page(this.browser, await this.context.newPage(), this.attendeeTestInfo);
+      await this.userPage.init(false, {
+        fullName: 'Attendee',
+        meetingId: this.attendeeMeetingId,
+        ...PRE_FLIGHT_INIT_OPTIONS,
+        joinParameter: PRE_FLIGHT_ON_JOIN_PARAMETER,
+      });
+      const preFlight = this.userPage.page.locator(e.preFlight);
+      await expect(
+        this.userPage.page.locator(e.layoutContainer).or(preFlight).first(),
+        'should land in the meeting or on the pre-flight',
+      ).toBeVisible({ timeout: ELEMENT_WAIT_EXTRA_LONG_TIME });
+      await expect(preFlight, 'should not display the pre-flight in a room created with it disabled').toBeHidden();
+      await this.userPage.hasElement(e.layoutContainer, 'should join the meeting without any confirmation');
+    });
   }
 }

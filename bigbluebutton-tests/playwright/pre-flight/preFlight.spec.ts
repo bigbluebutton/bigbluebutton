@@ -86,6 +86,11 @@ test.describe.parallel('Pre-flight', { tag: '@ci' }, () => {
     await preFlight.createMeetingWithoutModerator({ testInfo });
     await preFlight.disabledByDefault();
   });
+
+  test('Skipped in a room created with it disabled', async ({ browser, context }, testInfo) => {
+    const preFlight = new PreFlight(browser, context);
+    await preFlight.skipsWhenCreateDisablesIt(testInfo);
+  });
 });
 
 // Fault injection, races and edge cases: out of the per-PR gates, run by `npm run test-nightly`.
