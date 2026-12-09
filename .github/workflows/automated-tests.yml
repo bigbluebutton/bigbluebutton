@@ -120,7 +120,7 @@ jobs:
       - name: Handle cache
         if: matrix.cache-files-list != ''
         id: cache-action
-        uses: actions/cache@v5
+        uses: actions/cache/restore@v5
         with:
           path: artifacts/
           key: ${{ runner.os }}-${{ matrix.package }}-${{ env.BIGBLUEBUTTON_RELEASE }}-commits-${{ env.CACHE_KEY_FILES }}-urls-${{ env.CACHE_KEY_URLS }}
@@ -171,6 +171,14 @@ jobs:
         with:
           name: artifacts_${{ matrix.package }}
           path: artifacts/
+      # Pull requests only read the cache: entries written under refs/pull/N/merge
+      # can only be reused by that same PR and push the branch entries out of the quota.
+      - name: Save cache (not on pull requests)
+        if: success() && github.event_name != 'pull_request' && matrix.cache-files-list != '' && steps.cache-action.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: artifacts/
+          key: ${{ steps.cache-action.outputs.cache-primary-key }}
   bbb-libreoffice-image:
     runs-on: ${{ vars.CI_HEAVY_RUNNER || 'ubuntu-24.04' }}
     steps:
@@ -189,7 +197,7 @@ jobs:
           echo "BBB_LIBREOFFICE_IMAGE_NAME=$(head -n 1 bbb-libreoffice/docker/Dockerfile | cut -d ' ' -f 2)" >> $GITHUB_ENV
       - name: LIBREOFFICE CACHE - Restore docker image from cache
         id: libreoffice-cache
-        uses: actions/cache@v5
+        uses: actions/cache/restore@v5
         with:
           path: bbb-libreoffice.tar
           key: ${{ env.BBB_LIBREOFFICE_IMAGE_NAME }}
@@ -198,6 +206,12 @@ jobs:
         run: |
           docker pull docker.io/${{ env.BBB_LIBREOFFICE_IMAGE_NAME }}
           docker save docker.io/${{ env.BBB_LIBREOFFICE_IMAGE_NAME }} -o bbb-libreoffice.tar
+      - name: LIBREOFFICE CACHE - Save docker image (not on pull requests)
+        if: success() && github.event_name != 'pull_request' && steps.libreoffice-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: bbb-libreoffice.tar
+          key: ${{ steps.libreoffice-cache.outputs.cache-primary-key }}
   # Whether the change touches what the API conformance suite tests: a PR's
   # merge commit against its target branch, a push against the commit
   # before it. That is anything that goes into the five debs Tier 1 runs,
@@ -579,7 +593,7 @@ jobs:
           cache-dependency-path: bigbluebutton-tests/playwright/package-lock.json
       - name: PLAYWRIGHT CACHE - Restore Playwright binaries from cache
         id: cache
-        uses: actions/cache@v5
+        uses: actions/cache/restore@v5
         with:
           path: ~/.cache/ms-playwright/
           key: ${{ runner.os }}-playwright-chromium-bins-${{ hashFiles('bigbluebutton-tests/playwright/package-lock.json') }}
@@ -684,6 +698,12 @@ jobs:
         with:
           path: /var/cache/apt/archives
           key: ${{ runner.os }}-apt-${{ hashFiles('bigbluebutton-config/bigbluebutton-release') }}-${{ steps.apt-manifest.outputs.hash }}
+      - name: PLAYWRIGHT CACHE - Save Playwright binaries (not on pull requests)
+        if: success() && github.event_name != 'pull_request' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ~/.cache/ms-playwright/
+          key: ${{ steps.cache.outputs.cache-primary-key }}
   push-debs-to-package-repo:
     needs: unify-artifacts
     if: github.event_name == 'push'
@@ -794,7 +814,7 @@ jobs:
             bigbluebutton-tests/bigbluebutton-html-plugin-sdk/samples/**/package-lock.json
       - name: PLAYWRIGHT CACHE - Restore Playwright binaries from cache
         id: cache
-        uses: actions/cache@v5
+        uses: actions/cache/restore@v5
         with:
           path: ~/.cache/ms-playwright/
           key: ${{ runner.os }}-playwright-chromium-bins-${{ hashFiles('bigbluebutton-tests/bigbluebutton-html-plugin-sdk/package-lock.json') }}
@@ -1147,6 +1167,12 @@ jobs:
         with:
           name: bbb-logs-plugins
           path: ./bbb-logs.tar.gz
+      - name: PLAYWRIGHT CACHE - Save Playwright binaries (not on pull requests)
+        if: success() && github.event_name != 'pull_request' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ~/.cache/ms-playwright/
+          key: ${{ steps.cache.outputs.cache-primary-key }}
   detect-presentation-conversion-changes:
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
     outputs:
