@@ -709,7 +709,11 @@ test.describe('Chat image attachments @ci', () => {
         return page.locator(':focus').getAttribute('data-test');
       })
       .toBe('chatAttachmentImage');
-    const keyboardThumbnail = page.locator(':focus');
+    const keyboardThumbnailAlt = await page.locator(':focus img').getAttribute('alt');
+    expect(keyboardThumbnailAlt).toBeTruthy();
+    const keyboardThumbnail = page
+      .locator(e.chatAttachmentImage)
+      .filter({ has: page.locator(`img[alt="${keyboardThumbnailAlt}"]`) });
     await keyboardThumbnail.press('Enter');
     await expect(viewer).toBeVisible();
     await expectFocusContained();
