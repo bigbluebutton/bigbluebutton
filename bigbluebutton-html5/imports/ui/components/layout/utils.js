@@ -197,6 +197,11 @@ const getSupportedLayouts = (deviceType) => suportedLayouts.filter(
 
 const isValidSynchronizationLayout = (layout) => layout && LAYOUTS_SYNC[layout] != null;
 
+// Whether the presenter's focused camera is pushed to the meeting in this layout,
+// so focusing a webcam changes it for every follower too.
+const isFocusedCameraPropagated = (layout) => !!LAYOUTS_SYNC[layout]?.[SYNC.PROPAGATE_ELEMENTS]
+  ?.includes(LAYOUT_ELEMENTS.FOCUSED_CAMERA);
+
 const layoutAllowedInSettings = (layout) => layout !== LAYOUT_TYPE.CAMERAS_ONLY
   && layout !== LAYOUT_TYPE.PRESENTATION_ONLY
   && layout !== LAYOUT_TYPE.PARTICIPANTS_AND_CHAT_ONLY
@@ -225,5 +230,5 @@ const isPhoneLandscape = (browser) => deviceInfo.isPhone
 export {
   suportedLayouts, LAYOUTS_SYNC, getSupportedLayouts, isLayoutSupported, layoutAllowedInSettings,
   getWaitLayout, getDeviceType, getInitialSidebarContentPanel,
-  isValidSynchronizationLayout, isPhoneLandscape,
+  isValidSynchronizationLayout, isFocusedCameraPropagated, isPhoneLandscape,
 };

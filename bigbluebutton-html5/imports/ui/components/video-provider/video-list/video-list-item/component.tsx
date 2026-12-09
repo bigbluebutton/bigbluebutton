@@ -390,6 +390,7 @@ const VideoListItem: React.FC<VideoListItemProps> = (props) => {
       onHandleDisableCam={() => setIsSelfViewDisabled((value) => !value)}
       isSelfViewDisabled={isSelfViewDisabled}
       amIModerator={amIModerator}
+      amIPresenter={!!currentUser?.presenter}
       isFullscreenContext={isFullscreenContext}
       layoutContextDispatch={layoutContextDispatch}
     />
@@ -456,6 +457,7 @@ const VideoListItem: React.FC<VideoListItemProps> = (props) => {
           onHandleDisableCam={() => setIsSelfViewDisabled((value) => !value)}
           isSelfViewDisabled={isSelfViewDisabled}
           amIModerator={amIModerator}
+          amIPresenter={!!currentUser?.presenter}
           videoContainer={videoContainer}
           isFullscreenContext={isFullscreenContext}
           layoutContextDispatch={layoutContextDispatch}
