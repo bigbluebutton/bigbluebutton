@@ -127,6 +127,8 @@ FileUtils.cp("#{process_dir}/metadata.xml", "#{publish_dir}/metadata.xml")
 
 # Get raw size of presentation files
 raw_dir = "#{recording_dir}/raw/#{meeting_id}"
+# Include attachments before measuring the published playback size.
+FileUtils.cp_r("#{process_dir}/file-uploads", publish_dir) if File.directory?("#{process_dir}/file-uploads")
 # After all the processing we'll add the published format and raw sizes to the metadata file
 BigBlueButton.add_raw_size_to_metadata(publish_dir, raw_dir)
 BigBlueButton.add_playback_size_to_metadata(publish_dir)
@@ -135,7 +137,6 @@ BigBlueButton.add_playback_size_to_metadata(publish_dir)
 FileUtils.cp_r("#{process_dir}/css", publish_dir)
 FileUtils.cp_r("#{process_dir}/js", publish_dir)
 FileUtils.cp_r("#{process_dir}/video-js", publish_dir)
-FileUtils.cp_r("#{process_dir}/file-uploads", publish_dir) if File.directory?("#{process_dir}/file-uploads")
 logger.info 'Cleaning up processed files'
 FileUtils.rm_r(Dir.glob("#{process_dir}/*"))
 
