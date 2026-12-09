@@ -313,6 +313,9 @@ export class BlockNoteImages extends Join {
     const expectReplaceToFollowLiveSelection = async (context: string) => {
       if (!(await replaceImage.isVisible())) {
         await expect(replaceImage, `${context}: Replace should disappear with the image selection`).toHaveCount(0);
+        await this.modPage.page.waitForTimeout(700);
+        await this.modPage.page.mouse.move(0, 0);
+        await slashMenuImage.hover();
         await slashMenuImage.click();
         await expect(replaceImage, `${context}: a new selection should offer Replace again`).toBeVisible();
       }
