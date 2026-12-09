@@ -22,6 +22,9 @@ export const elements = {
   modalConfirmButton: 'button[data-test="modalConfirmButton"]',
   screenshareConnecting: 'div[data-test="screenshareConnecting"]',
   screenShareVideo: 'video[id="screenshareVideo"]',
+  screenshareHoverToolbar: 'div[data-test="screenshareHoverToolbar"]',
+  volumeSlider: 'input[data-test="volumeSlider"]',
+  volumeSliderToggle: 'span[data-test="volumeSliderToggle"]',
   simpleModal: 'div[id="simpleModal"]',
   sessionDetailsModal: 'div[data-testid="sessionDetailsModal"]',
   // the meeting title in the navigation bar opens the session details
