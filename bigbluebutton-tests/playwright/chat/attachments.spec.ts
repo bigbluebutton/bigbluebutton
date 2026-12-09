@@ -44,6 +44,31 @@ async function expectAttachmentToast(page: PlaywrightPage, filename: string, tit
   await expect(toast).toContainText(`[Attached file] ${filename}`);
 }
 
+async function holdGraphqlMutation(page: PlaywrightPage, marker: string) {
+  let releaseMutation: (() => void) | undefined;
+  let heldCount = 0;
+  const released = new Promise<void>((resolve) => {
+    releaseMutation = resolve;
+  });
+
+  await page.routeWebSocket('**/graphql', (browserSocket) => {
+    const serverSocket = browserSocket.connectToServer();
+    browserSocket.onMessage(async (message) => {
+      if (typeof message === 'string' && message.includes(marker)) {
+        heldCount += 1;
+        await released;
+      }
+      serverSocket.send(message);
+    });
+  });
+
+  return {
+    release: () => releaseMutation?.(),
+    waitUntilHeld: () => expect.poll(() => heldCount).toBeGreaterThan(0),
+    heldCount: () => heldCount,
+  };
+}
+
 test.describe.configure({ mode: 'serial' });
 
 test.describe('Chat image attachments @ci', () => {
@@ -253,6 +278,7 @@ test.describe('Chat image attachments @ci', () => {
     await page.unroute('**/bigbluebutton/fileUpload/upload?**');
     await page.locator(e.publicChatButton).click();
     await send(page, 'message to edit');
+    await page.locator(e.chatBox).fill('draft survives edit');
     await choose(page, [png('waiting-during-edit.png')]);
     const editable = page.locator(e.chatMessageItem).filter({ hasText: 'message to edit' });
     await expect(editable).toBeVisible();
@@ -264,7 +290,9 @@ test.describe('Chat image attachments @ci', () => {
     await expect(page.locator(e.chatStagedFile)).toHaveCount(1);
     await page.locator(e.chatBox).fill('edited without attachment');
     await page.locator(e.sendButton).click();
-    await expect(page.locator(e.chatStagedFile)).toHaveCount(0);
+    await expect(page.locator(e.chatStagedFile)).toHaveCount(1);
+    await expect(page.locator(e.chatBox)).toHaveValue('draft survives edit');
+    await page.locator(e.chatStagedFileRemove).click();
     await send(page, 'following text has no attachment');
     await expect((await lastMessage(page)).locator(e.chatAttachments)).toHaveCount(0);
     await page.locator(e.chatBox).fill('text clears before response');
@@ -282,6 +310,38 @@ test.describe('Chat image attachments @ci', () => {
     await expect(page.locator(e.chatBox)).toHaveValue('draft text');
     await expect(page.locator(e.chatStagedFile)).toHaveCount(0);
     await assertSafeImageTraffic(network, page, partner.page.page);
+  });
+
+  test('does not create a message when Enter is pressed twice during a delayed edit', async ({ browser, page }) => {
+    const held = await holdGraphqlMutation(page, 'chatEditMessage');
+    const moderator = await join(browser, page);
+    await send(page, 'edit once');
+    const messagesBefore = await readRows<{ message: string }>(moderator, PUBLIC_MESSAGES, 'chat_message_public');
+    const editable = page.locator(e.chatMessageItem).filter({ hasText: 'edit once' });
+    await editable.hover();
+    await editable.locator(e.editMessageButton).click();
+    await page.locator(e.chatBox).fill('edited once');
+    await page.locator(e.chatBox).press('Enter');
+    await held.waitUntilHeld();
+    await page.locator(e.chatBox).press('Enter');
+    expect(held.heldCount()).toBe(1);
+    held.release();
+    await expect(page.locator(e.chatMessageItem).filter({ hasText: 'edited once' })).toHaveCount(1);
+    await expect
+      .poll(async () => (await readRows<{ message: string }>(moderator, PUBLIC_MESSAGES, 'chat_message_public')).length)
+      .toBe(messagesBefore.length);
+  });
+
+  test('preserves text typed while a text-only send is pending', async ({ browser, page }) => {
+    const held = await holdGraphqlMutation(page, 'ChatSendMessage');
+    await join(browser, page);
+    await page.locator(e.chatBox).fill('message being sent');
+    await page.locator(e.chatBox).press('Enter');
+    await held.waitUntilHeld();
+    await page.locator(e.chatBox).fill('new text while pending');
+    held.release();
+    await expect(page.locator(e.chatUserMessageText).filter({ hasText: 'message being sent' })).toBeVisible();
+    await expect(page.locator(e.chatBox)).toHaveValue('new text while pending');
   });
 
   test('opens the selected image in a keyboard-contained full-screen viewer', async ({ browser, page }) => {

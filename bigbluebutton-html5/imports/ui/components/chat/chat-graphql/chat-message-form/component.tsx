@@ -647,9 +647,10 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
       const msg = message;
       const submitChatId = chatId;
       const submitFiles = stagedFilesByChat.get(submitChatId) ?? [];
+      const isEditing = Boolean(editingMessage.current);
 
       if ((submitFiles.length === 0 && msg.length < minMessageLength)
-        || chatSendMessageLoading || uploadingFiles) return;
+        || chatSendMessageLoading || chatEditMessageLoading || uploadingFiles) return;
 
       if (disabled
         || msg.length > maxMessageLength) {
@@ -677,7 +678,7 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
         .map(({ userId, name }) => ({ userId, name }));
       const mentionMetadata = pickedMentions.length > 0 ? { mentions: pickedMentions } : null;
 
-      if (editingMessage.current && !chatEditMessageLoading) {
+      if (isEditing && editingMessage.current) {
         try {
           await chatEditMessage({
             variables: {
@@ -687,7 +688,6 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
               metadata: mentionMetadata,
             },
           });
-          discardStagedFiles(submitFiles, submitChatId);
           if (currentChatIdRef.current === submitChatId) sendCancelEvents();
         } catch (e) {
           const editError = e instanceof Error ? e : new Error(String(e));
@@ -765,6 +765,11 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
           setUploadingFiles(false);
         }
       }
+
+      // Saving an edit restores the draft that was present before editing. Staged files are
+      // independent from edits as well, so the regular post-send cleanup must not touch either.
+      if (isEditing) return;
+
       const currentClosedChats = Storage.getItem(CLOSED_CHAT_LIST_KEY) as string[];
 
       // Remove the chat that user send messages from the session.
@@ -772,8 +777,8 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
         Storage.setItem(CLOSED_CHAT_LIST_KEY, without(currentClosedChats, submitChatId));
       }
 
-      updateUnsentMessages(submitChatId, '');
-      if (currentChatIdRef.current === submitChatId) {
+      if (messageRef.current === msg) updateUnsentMessages(submitChatId, '');
+      if (currentChatIdRef.current === submitChatId && messageRef.current === msg) {
         setMessage('');
         resetMentionState();
         setError(null);
