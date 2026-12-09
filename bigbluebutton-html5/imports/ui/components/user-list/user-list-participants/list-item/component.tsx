@@ -105,6 +105,7 @@ interface UserItemRowProps {
   children: React.ReactNode;
 }
 
+// Keep the mute subscription in this wrapper so label updates can reuse the children from UserListItem.
 const UserItemRow: React.FC<UserItemRowProps> = ({ user, index, children }) => {
   const intl = useIntl();
   const { data: isUnmuted } = useWhoIsUnmuted(user.userId);
