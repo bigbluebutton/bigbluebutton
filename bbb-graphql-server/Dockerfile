@@ -1,37 +1,21 @@
-# Hasura engine, CLI and migration entrypoint from the BigBlueButton fork release, checked by SHA-256
+# Hasura engine, CLI, license file and migration entrypoint from the BigBlueButton fork release, downloaded
+# and checked by hasura-graphql-engine.placeholder.sh, the script the package build runs
 FROM ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b AS engine
 
 ARG TARGETARCH
-ARG HASURA_BBB_TAG=v2.50.7-bbb.5
-ARG HASURA_BBB_BASE_URL=https://github.com/bigbluebutton/hasura-graphql-engine/releases/download
-ARG HASURA_BBB_SOURCE_BASE_URL=https://raw.githubusercontent.com/bigbluebutton/hasura-graphql-engine
-ARG HASURA_BBB_SHA256_AMD64=895f88558bf4e7be8c9a81b01268a18300dfab5097d356ea6c96982ca4e138bb
-ARG HASURA_BBB_SHA256_ARM64=e632387c0eeae3c59e4cd4485df3f17277376beab82017fc2e6efbcd9713f118
-ARG HASURA_CLI_SHA256_AMD64=51c92a598ad6be6c2dc93d17953593cabcbecc795648d6b246b392357fd0d769
-ARG HASURA_CLI_SHA256_ARM64=11815d12e860dd5c032c84c54478f68dd6062f401ef3e486d51c3ab35979c049
-ARG HASURA_ENTRYPOINT_SHA256=821e6f75413264609335d80614d45aea640d5c4a4d4af1c2e4677581b1593776
 
-RUN apt-get update \
+# The placeholder rejects an unsupported architecture before it downloads anything, and creates
+# /hasura-graphql-engine only once every file passed its check
+WORKDIR /
+RUN --mount=type=bind,from=placeholders,source=hasura-graphql-engine.placeholder.sh,target=/placeholder.sh \
+    apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl \
  && rm -rf /var/lib/apt/lists/* \
- && case "$TARGETARCH" in \
-      amd64) engine_sha256="$HASURA_BBB_SHA256_AMD64"; cli_sha256="$HASURA_CLI_SHA256_AMD64" ;; \
-      arm64) engine_sha256="$HASURA_BBB_SHA256_ARM64"; cli_sha256="$HASURA_CLI_SHA256_ARM64" ;; \
-      *) echo "Unsupported architecture: $TARGETARCH" >&2; exit 1 ;; \
-    esac \
- && curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors \
-      -o /graphql-engine \
-      "$HASURA_BBB_BASE_URL/$HASURA_BBB_TAG/hasura-graphql-engine-noble-$TARGETARCH" \
- && curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors \
-      -o /hasura-cli \
-      "$HASURA_BBB_BASE_URL/$HASURA_BBB_TAG/hasura-cli-linux-$TARGETARCH" \
- && curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors \
-      -o /docker-entrypoint.sh \
-      "$HASURA_BBB_SOURCE_BASE_URL/$HASURA_BBB_TAG/packaging/cli-migrations/v3/docker-entrypoint.sh" \
- && echo "$engine_sha256  /graphql-engine" | sha256sum -c - \
- && echo "$cli_sha256  /hasura-cli" | sha256sum -c - \
- && echo "$HASURA_ENTRYPOINT_SHA256  /docker-entrypoint.sh" | sha256sum -c - \
- && chmod 0755 /graphql-engine /hasura-cli /docker-entrypoint.sh
+ && sh /placeholder.sh "$TARGETARCH" \
+ && cp "/hasura-graphql-engine/hasura-graphql-engine-noble-$TARGETARCH" /graphql-engine \
+ && cp "/hasura-graphql-engine/hasura-cli-linux-$TARGETARCH" /hasura-cli \
+ && cp /hasura-graphql-engine/docker-entrypoint.sh /hasura-graphql-engine/hasura-licenses.txt / \
+ && rm -rf /hasura-graphql-engine
 
 FROM ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b
 
@@ -44,6 +28,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libpq5 libkrb5-
 
 # Hasura's entrypoint applies the metadata before it starts the engine
 COPY --from=engine /graphql-engine /hasura-cli /docker-entrypoint.sh /usr/bin/
+COPY --from=engine /hasura-licenses.txt /usr/share/bbb-graphql-server/
 COPY bbb_schema.sql /usr/share/bbb-graphql-server/
 COPY metadata /usr/share/bbb-graphql-server/metadata
 
