@@ -34,7 +34,7 @@ const PluginsTable = (props) => {
   const gridCols = [
     {
       ...commonUserProps,
-      valueGetter: (params) => params?.row?.User?.name,
+      valueGetter: (value, row) => row?.User?.name,
       renderCell: (params) => (
         <>
           <div className="relative hidden w-8 h-8 rounded-full md:block">
@@ -87,8 +87,8 @@ const PluginsTable = (props) => {
 
   gridCols.push({
     ...commonCountProps,
-    valueGetter: (params) => [...(new Set(Object.keys(
-      params?.row?.User?.pluginUserData?.[pluginUserDataCardTitle],
+    valueGetter: (value, row) => [...(new Set(Object.keys(
+      row?.User?.pluginUserData?.[pluginUserDataCardTitle],
     )))].length || 0,
     renderCell: (params) => params?.value,
   });
@@ -101,9 +101,7 @@ const PluginsTable = (props) => {
     };
     gridCols.push({
       ...commonColProps,
-      valueGetter: (
-        params,
-      ) => params?.row?.[pluginColumnTitle],
+      valueGetter: (value, row) => row?.[pluginColumnTitle],
       renderCell: (params) => params?.value,
     });
     return pluginColumnTitle;
@@ -160,7 +158,8 @@ const PluginsTable = (props) => {
     hideFooter: true,
     disableColumnMenu: true,
     disableColumnSelector: true,
-    disableSelectionOnClick: true,
+    disableRowSelectionOnClick: true,
+    columnHeaderHeight: 40.5,
     rowHeight: 125,
   };
   return (
@@ -171,17 +170,15 @@ const PluginsTable = (props) => {
         columns={gridCols}
         sortingOrder={['asc', 'desc']}
         sx={{
-          '& .MuiDataGrid-columnHeaders': {
+          '& .MuiDataGrid-columnHeaders, & .MuiDataGrid-columnHeader': {
             backgroundColor: 'rgb(243 244 246/var(--tw-bg-opacity))',
             color: 'rgb(55 65 81/1)',
             textTransform: 'uppercase',
             letterSpacing: '.025em',
-            minHeight: '40.5px !important',
-            maxHeight: '40.5px !important',
-            height: '40.5px !important',
           },
-          '& .MuiDataGrid-virtualScroller': {
-            marginTop: '40.5px !important',
+          '& .MuiDataGrid-cell': {
+            display: 'flex',
+            alignItems: 'center',
           },
           '& .MuiDataGrid-columnHeaderTitle': {
             fontWeight: '600',
