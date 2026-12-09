@@ -359,13 +359,74 @@ test.describe('Chat image attachments @ci', () => {
   test('preserves text typed while a text-only send is pending', async ({ browser, page }) => {
     const held = await holdGraphqlMutation(page, 'ChatSendMessage');
     await join(browser, page);
-    await page.locator(e.chatBox).fill('message being sent');
-    await page.locator(e.chatBox).press('Enter');
+    const chatBox = page.locator(e.chatBox);
+    await chatBox.fill('message being sent');
+    await chatBox.press('Enter');
+    await expect(chatBox).toHaveValue('');
     await held.waitUntilHeld();
-    await page.locator(e.chatBox).fill('new text while pending');
+    await chatBox.pressSequentially('new text while pending');
     held.release();
-    await expect(page.locator(e.chatUserMessageText).filter({ hasText: 'message being sent' })).toBeVisible();
-    await expect(page.locator(e.chatBox)).toHaveValue('new text while pending');
+    await expect(page.locator(e.chatUserMessageText).filter({ hasText: 'message being sent' })).toHaveCount(1);
+    await expect(chatBox).toHaveValue('new text while pending');
+  });
+
+  test('keeps an attachment send locked across a chat panel remount', async ({ browser, page }) => {
+    await join(browser, page);
+    let releaseUpload: (() => void) | undefined;
+    const uploadReleased = new Promise<void>((resolve) => { releaseUpload = resolve; });
+    let uploadRequests = 0;
+    await page.route('**/bigbluebutton/fileUpload/upload?**', async (route) => {
+      uploadRequests += 1;
+      await uploadReleased;
+      await route.continue();
+    });
+    await choose(page, [png('remount.png')]);
+    await page.locator(e.chatBox).fill('one message after remount');
+    await page.locator(e.sendButton).click();
+    await expect.poll(() => uploadRequests).toBe(1);
+    await page.locator(e.usersListSidebarButton).click();
+    await page.locator(e.messagesSidebarButton).click();
+    await expect(page.locator(e.sendButton)).toBeDisabled();
+    releaseUpload?.();
+    await expect(page.locator(e.chatUserMessageText).filter({ hasText: 'one message after remount' })).toHaveCount(1);
+    await expect(page.locator(e.chatBox)).toHaveValue('');
+    await expect(page.locator(e.chatStagedFile)).toHaveCount(0);
+    expect(uploadRequests).toBe(1);
+  });
+
+  test('clears the origin draft after switching chats during an attachment send', async ({ browser, page }) => {
+    const moderator = await join(browser, page);
+    const receiver = await joinViewerWithChatPopup(browser, moderator.meetingId);
+    const receiverPage = receiver.page.page;
+    await page.locator(e.usersListSidebarButton).click();
+    await page.locator(e.startPrivateChat).last().click();
+    await send(page, 'open private chat from toast');
+    const toast = receiverPage.locator(e.toastContainer).filter({ hasText: 'open private chat from toast' });
+    await expect(toast).toBeVisible({ timeout: 15000 });
+    await toast.locator('div[role="button"]').first().click();
+
+    let releaseUpload: (() => void) | undefined;
+    const uploadReleased = new Promise<void>((resolve) => { releaseUpload = resolve; });
+    let uploadRequests = 0;
+    await receiverPage.route('**/bigbluebutton/fileUpload/upload?**', async (route) => {
+      uploadRequests += 1;
+      await uploadReleased;
+      await route.continue();
+    });
+    await choose(receiverPage, [png('switch-chat.png')]);
+    await receiverPage.locator(e.chatBox).fill('private attachment send');
+    await receiverPage.locator(e.sendButton).click();
+    await expect.poll(() => uploadRequests).toBe(1);
+    await receiverPage.locator(e.publicChatButton).click();
+    releaseUpload?.();
+    await expect(page.locator(e.chatUserMessageText).filter({ hasText: 'private attachment send' }))
+      .toHaveCount(1);
+    await receiverPage.locator(e.privateChatButton).click();
+    if (await receiverPage.locator(e.privateChatItem).first().isVisible().catch(() => false)) {
+      await receiverPage.locator(e.privateChatItem).first().click();
+    }
+    await expect(receiverPage.locator(e.chatBox)).toHaveValue('');
+    await expect(receiverPage.locator(e.chatStagedFile)).toHaveCount(0);
   });
 
   test('does not show an upload failure in a different active chat', async ({ browser, page }) => {

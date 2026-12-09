@@ -258,7 +258,6 @@ const ChatMessageList: React.FC<ChatListProps> = ({
     CHAT_EDIT_ENABLED,
     CHAT_DELETE_ENABLED,
     CHAT_PIN_ENABLED,
-    window.meetingClientSettings.public.chat.imageAttachments.enabled,
   ].some((config) => config);
 
   const [chatSendReaction] = useMutation(CHAT_SEND_REACTION_MUTATION);
