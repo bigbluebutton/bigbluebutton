@@ -288,14 +288,11 @@ export class BlockNoteImages extends Join {
     await expectImageRendered(this.modPage, 4, 'the slash-menu upload should render');
 
     const slashMenuImage = this.modPage.page.getByRole('img', { name: 'slash-menu.png' });
-    // BlockNote can replace the image node selection while updating its resize handles.
-    await expect(async () => {
-      await slashMenuImage.click();
-      const replaceImage = this.modPage.page.getByRole('button', { name: /replace/i });
-      await expect(replaceImage).toBeVisible();
-      await replaceImage.evaluate((button: HTMLButtonElement) => button.click());
-      await expectUploadOnlyPanel(this.modPage);
-    }).toPass({ timeout: 30_000 });
+    await slashMenuImage.click();
+    const replaceImage = this.modPage.page.getByRole('button', { name: /replace/i });
+    await expect(replaceImage).toBeVisible();
+    await replaceImage.click();
+    await expectUploadOnlyPanel(this.modPage);
     await this.modPage.page.keyboard.press('Escape');
 
     await expectImageRendered(this.userPage, 4, 'all insertion methods should sync to the attendee');

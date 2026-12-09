@@ -789,6 +789,8 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
             box-shadow: none;
             border: none;
             padding: 0;
+            /* Keep the row stable when node-specific controls replace text controls. */
+            min-height: 26px;
           }
           .bn-toolbar-row [data-test="colors"] .bn-color-icon {
             font-weight: 700;
