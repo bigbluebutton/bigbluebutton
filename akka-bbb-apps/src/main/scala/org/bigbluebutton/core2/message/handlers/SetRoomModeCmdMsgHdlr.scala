@@ -40,7 +40,8 @@ object SetRoomModeCmdMsgHdlr {
         GuestsWaiting.getGuestPolicy(liveMeeting.guestsWaiting).policy,
         MeetingStatus2x.multiUserWhiteboardEnabled(status)
       ),
-      RoomModeVoiceSettings(MeetingStatus2x.isMeetingMuted(status))
+      RoomModeVoiceSettings(MeetingStatus2x.isMeetingMuted(status)),
+      MeetingStatus2x.roomConfig(status)
     )
   }
 }
