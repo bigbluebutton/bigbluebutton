@@ -110,6 +110,17 @@ capability, for the stuns cases that check TURN credentials, while
 `TURN_SECRET` holds the TURN servers' shared secret. Listing the capability
 without the var's value is an error.
 
+Two of its vars say how the server differs from a full install, and only
+Tier 1 sets them. `BBB_SHIPPED_SETTINGS` grants `shipped-settings`: bbb-web
+runs the shipped value of each setting no profile switches, apart from the
+host, the salt and `fetchUrlAllowedLocalHosts`. A full install made for
+testing may change a few; `.github/actions/install-bbb` turns
+`allowOverrideClientSettingsOnCreateCall` on for the Playwright suite. A
+case that checks the shipped value of such a setting requires
+`shipped-settings`. `BBB_RECORDINGS_UNPROCESSED` grants
+`recordings-unprocessed`: nothing archives a recorded meeting. Leave both
+unset on a full install, and those cases are skipped there.
+
 `sinkLocalUrl` is for the cases that check the server won't fetch from a
 local address its settings don't list (`fetchUrlAllowedLocalHosts`). Set
 it only where the server reaches the sink at that address and the
@@ -253,7 +264,7 @@ go run ./cmd/bbb-conform run --target ../targets/bbb-web.yaml --cases ../cases -
 |---|---|
 | `debs` | Builds the five packages the stack runs (bbb-web, bbb-apps-akka, bbb-graphql-server, bbb-graphql-middleware, bbb-graphql-actions) with their own build scripts, in the image CI builds them in. `PKGS=bbb-web` builds one. About 20 minutes cold. |
 | `up` | Renders the configuration, builds what changed and starts the stack, then waits until every service is healthy (about a minute). `CLAMAV=1` adds a ClamAV daemon. `COVERAGE=1` starts bbb-web with JaCoCo's agent (see [Coverage](#coverage-coverage)). |
-| `env` | Prints the variables the runner reads: `BBB_URL`, `BBB_SECRET`, `BBB_TAP_URL`, `BBB_TAP_TOKEN`, `BBB_SINK_URL`, `BBB_SINK_READ_URL`, `BBB_SINK_HTTP_URL`, `BBB_SINK_LOCAL_URL`, `BBB_SINK_TOKEN`, `BBB_FIXTURE_URL`, `BBB_WEB_DIRECT_URL`, `TURN_SECRET` (read from `env/bbb-web/turn-stun-servers.xml`), `BBB_PROFILE_CMD` and `SSL_CERT_FILE`. The tokens are made once, in `env/.state/tokens.env`. |
+| `env` | Prints the variables the runner reads: `BBB_URL`, `BBB_SECRET`, `BBB_TAP_URL`, `BBB_TAP_TOKEN`, `BBB_SINK_URL`, `BBB_SINK_READ_URL`, `BBB_SINK_HTTP_URL`, `BBB_SINK_LOCAL_URL`, `BBB_SINK_TOKEN`, `BBB_FIXTURE_URL`, `BBB_WEB_DIRECT_URL`, `TURN_SECRET` (read from `env/bbb-web/turn-stun-servers.xml`), `BBB_PROFILE_CMD`, `BBB_SHIPPED_SETTINGS`, `BBB_RECORDINGS_UNPROCESSED` and `SSL_CERT_FILE`. The tokens are made once, in `env/.state/tokens.env`. |
 | `profile` | `NAME=reveal-version` switches bbb-web to a profile in `env/bbb-web/profiles/`, `NAME=default` back; without `NAME`, prints the one in force. Cases use it through `BBB_PROFILE_CMD`. |
 | `reset` | Starts again from nothing: no meetings, an empty data directory, the default profile. A profile switch waits until it is done. |
 | `check-copies` | Warns about the package files Tier 1 mirrors by hand that changed since it last followed them (see below). |
@@ -295,7 +306,8 @@ access for the first build.
   and a TURN server (`env/bbb-web/turn-stun-servers.xml`). Timeouts are the
   stock ones. One setting is the suite's: `fetchUrlAllowedLocalHosts`
   lists `sink.test`, since bbb-web fetches from and calls back to a private
-  address only for a host listed there.
+  address only for a host listed there. Every other setting has its
+  shipped value, so `make env` sets `BBB_SHIPPED_SETTINGS`.
 - **Where it differs from a packaged server:**
   - converters run without systemd's memory limit and sandbox, and
     LibreOffice (the build the packages use) runs in bbb-web's container,
@@ -305,7 +317,7 @@ access for the first build.
   - nginx terminates TLS itself, on port 8443;
   - there is no FreeSWITCH, LiveKit, shared notes or recording processing:
     messages for them go unanswered, and recording markers stay where
-    bbb-web writes them;
+    bbb-web writes them, so `make env` sets `BBB_RECORDINGS_UNPROCESSED`;
   - bbb-api isn't part of it yet.
 - **What it mirrors by hand.** Parts of the packages are copied rather
   than run: bbb-web's Depends and the edits its install script makes,
@@ -841,7 +853,7 @@ after 2s with a warning.
 | `endpoint` | The endpoint the case is about. |
 | `class` | `contract` (documented or relied-on behaviour), `compat` (a bbb-web quirk clients may depend on) or `defect` (asserts the *correct* behaviour that bbb-web gets wrong). |
 | `tags` | Any of `ci`, `slow`, `disruptive`, `full-stack`, `presence`, `conversion`, `serial`, `triage`. `triage` marks behaviour still to be classified as contract, compat or defect: until then each of its steps (outside teardown) must say `golden: document` or `off`, which `validate` checks. |
-| `requires` | Capabilities the target must declare, or the case is skipped: `akka`, `presence`, `recordings-fs`, `callbacks`, `presentation-conversion`, `bus`, `fs`, `redis`, `clamav`, `full-stack`, `turn`. A target var can grant one while it has a value, as `turnSecret` grants `turn` and `clamav` (`BBB_CLAMAV`) grants `clamav`. Step types add their own: `presence` and `graphql` add `presence`; `bus`, `fs` and `redis` add themselves; `sink` adds `callbacks`; `restore` adds `recordings-fs`, which a target also has when its tap has [fixture recordings](#fixture-recordings). |
+| `requires` | Capabilities the target must declare, or the case is skipped: `akka`, `presence`, `recordings-fs`, `callbacks`, `presentation-conversion`, `bus`, `fs`, `redis`, `clamav`, `full-stack`, `turn`, `shipped-settings`, `recordings-unprocessed`. A target var can grant one while it has a value, as `turnSecret` grants `turn`, `clamav` (`BBB_CLAMAV`) grants `clamav`, `shippedSettings` (`BBB_SHIPPED_SETTINGS`) grants `shipped-settings` and `recordingsUnprocessed` (`BBB_RECORDINGS_UNPROCESSED`) grants `recordings-unprocessed`. Step types add their own: `presence` and `graphql` add `presence`; `bus`, `fs` and `redis` add themselves; `sink` adds `callbacks`; `restore` adds `recordings-fs`, which a target also has when its tap has [fixture recordings](#fixture-recordings). |
 | `profile` | A named config overlay the target must run with, e.g. one with short timeouts. |
 | `variants` | See below. |
 | `defs` | Ignored. A place to define YAML anchors. |

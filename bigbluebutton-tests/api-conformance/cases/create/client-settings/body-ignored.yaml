@@ -2,13 +2,15 @@
 # create's body can carry a client settings override (a
 # clientSettingsOverride module), but bbb-web uses it only while
 # allowOverrideClientSettingsOnCreateCall is true. Shipped false: the
-# module is ignored, and the meeting has no override.
+# module is ignored, and the meeting has no override. A full install made
+# for testing may turn it on (.github/actions/install-bbb does), so the
+# case needs a server that runs the shipped value (shipped-settings).
 id: create.client-settings.body-ignored
 title: create ignores a client settings override in its body by default
 endpoint: create
 class: contract
 tags: [ci]
-requires: [akka, bus]
+requires: [akka, bus, shipped-settings]
 steps:
   - call: create
     method: POST
