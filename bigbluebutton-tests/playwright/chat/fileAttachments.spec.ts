@@ -40,6 +40,123 @@ async function expectFileAttachmentToast(page: PlaywrightPage, filename: string,
 test.describe.configure({ mode: 'serial' });
 
 test.describe('Chat file attachments @ci', () => {
+  test('clears a file send only after it succeeds and keeps the cleared draft after remount and reload', async ({
+    browser,
+    page,
+  }) => {
+    await join(browser, page, fileAttachmentsEnabled);
+    let releaseUpload: (() => void) | undefined;
+    const uploadReleased = new Promise<void>((resolve) => {
+      releaseUpload = resolve;
+    });
+    let uploadRequests = 0;
+    await page.route('**/bigbluebutton/fileUpload/upload?**', async (route) => {
+      uploadRequests += 1;
+      await uploadReleased;
+      await route.continue();
+    });
+
+    await choose(page, [{ ...fileAttachments[0], name: 'cleared-after-send.pdf' }]);
+    await page.locator(e.chatBox).fill('file send clears after success');
+    await page.locator(e.sendButton).click();
+    await expect.poll(() => uploadRequests).toBe(1);
+    await expect(page.locator(e.chatBox)).toBeDisabled();
+    await expect(page.locator(e.sendButton)).toBeDisabled();
+    await expect(page.locator(e.chatStagedFile)).toContainText('cleared-after-send.pdf');
+
+    releaseUpload?.();
+    const sent = page.locator(e.chatUserMessageText).filter({ hasText: 'file send clears after success' });
+    await expect(sent).toHaveCount(1);
+    await expect(page.locator(e.chatBox)).toHaveValue('');
+    await expect(page.locator(e.chatStagedFile)).toHaveCount(0);
+    expect(uploadRequests).toBe(1);
+
+    await page.locator(e.usersListSidebarButton).click();
+    await page.locator(e.messagesSidebarButton).click();
+    await expect(page.locator(e.chatBox)).toHaveValue('');
+    await page.reload();
+    await expect(page.locator(e.chatBox)).toHaveValue('');
+    await expect(page.locator(e.chatStagedFile)).toHaveCount(0);
+  });
+
+  test('keeps a file send locked when the chat panel is closed and reopened', async ({ browser, page }) => {
+    await join(browser, page, fileAttachmentsEnabled);
+    let releaseUpload: (() => void) | undefined;
+    const uploadReleased = new Promise<void>((resolve) => {
+      releaseUpload = resolve;
+    });
+    let uploadRequests = 0;
+    await page.route('**/bigbluebutton/fileUpload/upload?**', async (route) => {
+      uploadRequests += 1;
+      await uploadReleased;
+      await route.continue();
+    });
+
+    await choose(page, [{ ...fileAttachments[0], name: 'panel-remount.pdf' }]);
+    await page.locator(e.chatBox).fill('one file message after remount');
+    await page.locator(e.sendButton).click();
+    await expect.poll(() => uploadRequests).toBe(1);
+    await page.locator(e.usersListSidebarButton).click();
+    await page.locator(e.messagesSidebarButton).click();
+    await expect(page.locator(e.chatBox)).toBeDisabled();
+    await expect(page.locator(e.sendButton)).toBeDisabled();
+    await expect(page.locator(e.chatStagedFile)).toContainText('panel-remount.pdf');
+
+    releaseUpload?.();
+    await expect(page.locator(e.chatUserMessageText).filter({ hasText: 'one file message after remount' })).toHaveCount(
+      1,
+    );
+    await expect(page.locator(e.chatBox)).toHaveValue('');
+    await expect(page.locator(e.chatStagedFile)).toHaveCount(0);
+    expect(uploadRequests).toBe(1);
+  });
+
+  test('clears the origin file draft after switching away during its upload', async ({ browser, page }) => {
+    const moderator = await join(browser, page, fileAttachmentsEnabled);
+    const viewer = await joinViewerWithChatPopup(browser, moderator.meetingId);
+    const viewerPage = viewer.page.page;
+    await page.locator(e.usersListSidebarButton).click();
+    await page.locator(e.startPrivateChat).last().click();
+    await send(page, 'open file chat from toast');
+    const toast = viewerPage.locator(e.toastContainer).filter({ hasText: 'open file chat from toast' });
+    await expect(toast).toBeVisible({ timeout: 15000 });
+    await toast.locator('div[role="button"]').first().click();
+
+    let releaseUpload: (() => void) | undefined;
+    const uploadReleased = new Promise<void>((resolve) => {
+      releaseUpload = resolve;
+    });
+    let uploadRequests = 0;
+    await viewerPage.route('**/bigbluebutton/fileUpload/upload?**', async (route) => {
+      uploadRequests += 1;
+      await uploadReleased;
+      await route.continue();
+    });
+    await choose(viewerPage, [{ ...fileAttachments[0], name: 'switch-chat.pdf' }]);
+    await viewerPage.locator(e.chatBox).fill('private file send');
+    await viewerPage.locator(e.sendButton).click();
+    await expect.poll(() => uploadRequests).toBe(1);
+    await viewerPage.locator(e.publicChatButton).click();
+
+    releaseUpload?.();
+    await expect(page.locator(e.chatUserMessageText).filter({ hasText: 'private file send' })).toHaveCount(1);
+    await viewerPage.locator(e.privateChatButton).click();
+    if (
+      await viewerPage
+        .locator(e.privateChatItem)
+        .first()
+        .isVisible()
+        .catch(() => false)
+    ) {
+      await viewerPage.locator(e.privateChatItem).first().click();
+    }
+    await expect(viewerPage.locator(e.chatBox)).toHaveValue('');
+    await expect(viewerPage.locator(e.chatStagedFile)).toHaveCount(0);
+    await expect(viewerPage.locator(e.chatUserMessageText).filter({ hasText: 'private file send' })).toHaveCount(1);
+    expect(uploadRequests).toBe(1);
+    await viewer.context.close();
+  });
+
   test('shows every file type and label to the sender and a second participant', async ({ browser, page }) => {
     const network = watchNetwork(page);
     const moderator = await join(browser, page, allChatAttachmentsEnabled);
