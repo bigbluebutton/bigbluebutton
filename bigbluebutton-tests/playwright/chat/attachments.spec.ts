@@ -302,8 +302,9 @@ test.describe('Chat image attachments @ci', () => {
     await page.locator(e.sendButton).click();
     await expect(page.locator(e.chatStagedFile)).toHaveCount(1);
     await expect(page.locator(e.chatBox)).toHaveValue('draft survives edit');
-    await editable.hover();
-    await editable.locator(e.editMessageButton).click();
+    const edited = page.locator(e.chatMessageItem).filter({ hasText: 'edited without attachment' });
+    await edited.hover();
+    await edited.locator(e.editMessageButton).click();
     await page.locator(e.chatBox).fill('');
     await page.locator(e.chatBox).press('Enter');
     await expect(page.locator(e.chatEditingWarningContainer)).toBeVisible();
