@@ -324,10 +324,13 @@ jobs:
       # Only after a passing suite, since a failed case reaches less. The
       # step fails when the run leaves unreached more of the methods the
       # baseline reached than the allowance lets go (runs differ by a few,
-      # which wait on timing). A triage file that doesn't fit the report
-      # (an entry for a method a change removed, say) is a warning, listed
-      # in the summary, and so is a report that can't be made: the suite's
-      # result stands apart.
+      # which wait on timing). Any such loss, even within the allowance, is
+      # an annotation on the run, so it shows on the PR's checks. A
+      # triage file that doesn't fit the report (an entry for a method a
+      # change removed, say) is a warning, listed in the summary, and so is
+      # a report that can't be made: the suite's result stands apart. The
+      # run's own baseline goes in out/coverage, for a change that leaves
+      # methods unreached on purpose (README, "When CI fails on a drop").
       - name: Measure bbb-web's coverage
         if: ${{ !cancelled() && steps.suite.outcome == 'success' }}
         run: |
@@ -342,12 +345,25 @@ jobs:
           for d in grails-app/controllers grails-app/services grails-app/init src/main/groovy; do
             set -- "$@" --sources "../../../bigbluebutton-web/$d"
           done
+          allowance=2
           if [ -f ../coverage/baseline.json ]; then
-            set -- "$@" --baseline ../coverage/baseline.json --fail-on-drop --drop-allowance 2
+            set -- "$@" --baseline ../coverage/baseline.json --fail-on-drop --drop-allowance "$allowance"
           fi
+          # Written only when the triage file fits the report, and before the
+          # tool exits on a drop, so a run that fails on one has a baseline too.
+          set -- "$@" --write-baseline ../out/coverage/baseline.json
           # The table goes in the summary whatever the comparison says.
           rc=0
-          go run ./cmd/bbb-conform coverage "$@" || rc=$?
+          go run ./cmd/bbb-conform coverage "$@" > ../out/coverage/coverage.txt || rc=$?
+          cat ../out/coverage/coverage.txt
+          n=$(sed -n "s/^warning: \([0-9]*\) method(s) the baseline reached aren't reached now.*/\1/p" ../out/coverage/coverage.txt)
+          if [ -n "$n" ]; then
+            level=warning
+            if [ "$n" -gt "$allowance" ]; then
+              level=error
+            fi
+            echo "::$level title=bbb-web coverage::$n method(s) the baseline reached aren't reached now (the allowance is $allowance); the job summary names them"
+          fi
           if [ -f ../out/coverage/summary.md ]; then
             cat ../out/coverage/summary.md >> "$GITHUB_STEP_SUMMARY"
           fi

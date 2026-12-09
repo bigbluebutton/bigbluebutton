@@ -266,7 +266,29 @@ methods:
     methods: "withEndWhenNoModerator|withEndWhenNoModeratorDelayInMinutes"
     outcome: leftover
     ref: coverage/leftovers.md#unread-members
-  - classes: "org.bigbluebutton.api.domain.{Group,RegisteredUser,UserSession,UserSessionBasicData,PluginManifest}"
+  - classes: "org.bigbluebutton.api.domain.Group"
+    methods: "setGroupId|setName|setUsersExtId"
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-members
+  - classes: "org.bigbluebutton.api.domain.RegisteredUser"
+    methods: "getEnforceLayout|getExcludeFromDashboard|getGuestStatus|getLogoutUrl|setEnforceLayout|setExcludeFromDashboard|setLogoutUrl"
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-members
+  - classes: "org.bigbluebutton.api.domain.UserSession"
+    methods: "getConference|getDefaultLayout|getMode|getRecord|getRoom|getWelcome|incrementConnectionNum|toString"
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-members
+  - classes: "org.bigbluebutton.api.domain.UserSessionBasicData"
+    methods: "toString"
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-members
+  - classes: "org.bigbluebutton.api.domain.PluginManifest"
+    methods: "setUrl|setValidatedUrl"
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-members
+  - class: org.bigbluebutton.api.domain.PluginManifest
+    method: <init>
+    desc: (Ljava/lang/String;Ljava/lang/String;)V
     outcome: leftover
     ref: coverage/leftovers.md#unread-members
   - classes: "org.bigbluebutton.api.domain.User"
@@ -280,7 +302,8 @@ methods:
   - classes: "org.bigbluebutton.api.model.{request.*,shared.*}"
     outcome: leftover
     ref: coverage/leftovers.md#request-accessors
-  - classes: "org.bigbluebutton.api.service.{SessionService,ValidatedUrl,ValidationService,ValidationService$ApiCall,impl.PluginRedirectValidatorService}"
+  - classes: "org.bigbluebutton.api.service.{SessionService,ValidatedUrl,ValidationService,ValidationService$ApiCall}"
+    methods: "getSessionToken|getRequestType|getAllowRequestsWithoutSession|effectivePort|isHttps|primaryAddress|primaryIpAddress|mapToString|buildQueryStringFromParamsMap"
     outcome: leftover
     ref: coverage/leftovers.md#unread-members
   - classes: "org.bigbluebutton.api.service.impl.BaseUrlRedirectValidator"
