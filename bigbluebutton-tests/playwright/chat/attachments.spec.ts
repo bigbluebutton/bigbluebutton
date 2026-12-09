@@ -702,7 +702,10 @@ test.describe('Chat image attachments @ci', () => {
     await expect(viewer).toHaveCount(0);
     await expect(third).toBeFocused();
 
-    await galleryMessage.press('Tab');
+    await galleryMessage.focus();
+    await expect(galleryMessage).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(galleryMessage).toHaveClass(/chat-message-container-keyboard-focused/);
     await expect(page.locator(':focus')).toHaveAttribute('data-test', 'chatAttachmentImage');
     const keyboardThumbnailAlt = await page.locator(':focus img').getAttribute('alt');
     expect(keyboardThumbnailAlt).toBeTruthy();
