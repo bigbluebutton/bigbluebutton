@@ -720,6 +720,63 @@ test.describe('Chat image attachments @ci', () => {
     await page.keyboard.press('Escape');
     await expect(viewer).toHaveCount(0);
     await expect(keyboardThumbnail).toBeFocused();
+
+    await test.step('returns focus to the exact same-name thumbnail without scrolling', async () => {
+      const context = await browser.newContext();
+      const sameNamePage = await context.newPage();
+      try {
+        await join(browser, sameNamePage);
+        await paste(sameNamePage, [png('image.png', 400, 300)]);
+        await send(sameNamePage, 'old pasted image');
+        for (let index = 0; index < 18; index += 1) {
+          await send(sameNamePage, `scroll filler ${index}`);
+        }
+        await paste(sameNamePage, [png('image.png', 400, 300)]);
+        await send(sameNamePage, 'new pasted image');
+        const thumbs = sameNamePage.locator(`${e.chatAttachmentImage}:has(img[alt="image.png"])`);
+        await expect(thumbs).toHaveCount(2);
+        const newestMessage = sameNamePage.locator(e.chatMessageItem).filter({ hasText: 'new pasted image' });
+        const chatList = sameNamePage.locator('#chat-list');
+
+        for (const open of ['click', 'enter'] as const) {
+          if (open === 'click') await thumbs.nth(1).click();
+          else {
+            await thumbs.nth(1).focus();
+            await thumbs.nth(1).press('Enter');
+          }
+          await expect(sameNamePage.locator(e.chatImageViewer)).toBeVisible();
+          await sameNamePage.keyboard.press('Escape');
+          await expect(sameNamePage.locator(e.chatImageViewer)).toHaveCount(0);
+          await expect(thumbs.nth(1)).toBeFocused();
+          await expect(thumbs.nth(0)).not.toBeFocused();
+          const [messageBox, listBox] = await Promise.all([newestMessage.boundingBox(), chatList.boundingBox()]);
+          expect(messageBox!.y + messageBox!.height).toBeGreaterThan(listBox!.y);
+          expect(messageBox!.y).toBeLessThan(listBox!.y + listBox!.height);
+        }
+      } finally {
+        await context.close();
+      }
+    });
+
+    await test.step('returns focus to the second same-name thumbnail in one message', async () => {
+      const context = await browser.newContext();
+      const sameMessagePage = await context.newPage();
+      try {
+        await join(browser, sameMessagePage);
+        await paste(sameMessagePage, [png('image.png', 400, 300), png('image.png', 400, 300)]);
+        await send(sameMessagePage, 'same message images');
+        const thumbs = sameMessagePage.locator(e.chatAttachmentImage);
+        await expect(thumbs).toHaveCount(2);
+        await thumbs.nth(1).click();
+        await expect(sameMessagePage.locator(e.chatImageViewer)).toBeVisible();
+        await sameMessagePage.keyboard.press('Escape');
+        await expect(sameMessagePage.locator(e.chatImageViewer)).toHaveCount(0);
+        await expect(thumbs.nth(1)).toBeFocused();
+        await expect(thumbs.nth(0)).not.toBeFocused();
+      } finally {
+        await context.close();
+      }
+    });
     await assertSafeImageTraffic(network, page);
   });
 
