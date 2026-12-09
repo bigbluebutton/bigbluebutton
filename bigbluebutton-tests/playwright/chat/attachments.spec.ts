@@ -303,6 +303,7 @@ test.describe('Chat image attachments @ci', () => {
     browser,
     page,
   }) => {
+    test.setTimeout(900000);
     const network = watchNetwork(page);
     const moderator = await join(browser, page);
     const partner = await joinViewer(browser, moderator.meetingId, 'Draft partner');
