@@ -1,4 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   IMAGE_EXTENSIONS,
   useSignedFileUrl,
@@ -104,7 +105,7 @@ const ChatMessageAttachments: React.FC<ChatMessageAttachmentsProps> = ({
         <ImageViewer
           attachment={viewerAttachment}
           onClose={() => {
-            setViewerAttachment(null);
+            flushSync(() => setViewerAttachment(null));
             onViewerOpenChange?.(false, restoreFocus);
           }}
         />
