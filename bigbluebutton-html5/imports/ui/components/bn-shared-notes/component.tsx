@@ -717,6 +717,37 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
     return () => el.removeEventListener('mousedown', handler);
   }, [editable, floatingUiElement]);
 
+  // A repeated native click on an already selected image can collapse its
+  // node selection. Keep that same live selection; first clicks and clicks on
+  // another block still go through BlockNote normally.
+  React.useEffect(() => {
+    if (!floatingUiElement) return undefined;
+    const editorElement = editor.prosemirrorView.dom;
+    const keepSelectedImage = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target?.closest('img')) return;
+      const blockElement = target.closest<HTMLElement>('[data-node-type="blockContainer"][data-id]');
+      if (!blockElement) return;
+      const blocks = editor.getSelection()?.blocks;
+      if (blocks?.length === 1
+        && blocks[0].type === 'image'
+        && blocks[0].id === blockElement.dataset.id) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    editorElement.addEventListener('pointerdown', keepSelectedImage, true);
+    editorElement.addEventListener('mousedown', keepSelectedImage, true);
+    editorElement.addEventListener('click', keepSelectedImage, true);
+    editorElement.addEventListener('dblclick', keepSelectedImage, true);
+    return () => {
+      editorElement.removeEventListener('pointerdown', keepSelectedImage, true);
+      editorElement.removeEventListener('mousedown', keepSelectedImage, true);
+      editorElement.removeEventListener('click', keepSelectedImage, true);
+      editorElement.removeEventListener('dblclick', keepSelectedImage, true);
+    };
+  }, [editor, floatingUiElement]);
+
   // Keep editor focus when clicking SideMenu/DragHandleMenu items.
   // Skip native editable controls and BlockNote form popovers so their focus is preserved.
   // Also skip draggable="true" elements — preventDefault on mousedown prevents drag.
