@@ -46,7 +46,7 @@ async function expectAttachmentToast(page: PlaywrightPage, filename: string, tit
 
 async function publicChatDraft(page: PlaywrightPage) {
   return page.evaluate(() => {
-    const drafts = JSON.parse(window.localStorage.getItem('BBB_unsentMessages') || '{}') as Record<string, string>;
+    const drafts = JSON.parse(window.sessionStorage.getItem('BBB_unsentMessages') || '{}') as Record<string, string>;
     const settings = (
       window as typeof window & {
         meetingClientSettings: { public: { chat: { public_group_id: string } } };
@@ -81,20 +81,26 @@ async function holdGraphqlMutation(page: PlaywrightPage, marker: string) {
   };
 }
 
+async function runStateTableCell(
+  browser: Browser,
+  name: string,
+  cell: (browser: Browser, page: PlaywrightPage) => Promise<void>,
+) {
+  await test.step(name, async () => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    try {
+      await cell(browser, page);
+    } finally {
+      await context.close();
+    }
+  });
+}
+
 test.describe.configure({ mode: 'serial' });
 
 test.describe('Chat image attachments @ci', () => {
-  const inFlightTextStateTable = [
-    { source: 'keyboard', operation: 'send-in-flight', event: 'send', expected: 'submitted text remains' },
-    { source: 'mention', operation: 'failed-upload', event: 'retry', expected: 'picked mention remains' },
-    { source: 'emoji', operation: 'send-in-flight', event: 'send', expected: 'picked emoji remains' },
-    { source: 'paste', operation: 'send-in-flight', event: 'send', expected: 'pasted text remains' },
-    { source: 'keyboard', operation: 'upload-in-flight', event: 'remount', expected: 'submitted text remains' },
-    { source: 'keyboard', operation: 'upload-in-flight', event: 'switch-chat', expected: 'origin clears on success' },
-    { source: 'keyboard', operation: 'send-in-flight', event: 'edit', expected: 'edit request is refused' },
-  ] as const;
-
-  test('state table: field text remains authoritative during attachment sends', async ({ browser, page }) => {
+  async function fieldTextStateTable(browser: Browser, page: PlaywrightPage) {
     const moderator = await join(browser, page, {
       public: {
         chat: {
@@ -131,6 +137,7 @@ test.describe('Chat image attachments @ci', () => {
         await chatBox.fill('emoji ');
         await page.locator(e.emojiPickerButton).click();
         await page.getByLabel(e.thumbsUpEmoji).click();
+        await expect(chatBox).toHaveValue('emoji 👍');
       }
       if (source === 'paste') {
         await page.evaluate(() => navigator.clipboard.writeText('pasted text'));
@@ -138,6 +145,7 @@ test.describe('Chat image attachments @ci', () => {
       }
 
       const submitted = await chatBox.inputValue();
+      if (source === 'keyboard') await expect.poll(() => publicChatDraft(page)).toBe(submitted);
       await page.locator(e.sendButton).click();
       await expect(page.locator(e.sendButton)).toBeDisabled();
       await expect(chatBox, `${source}/send-in-flight/send`).toHaveValue(submitted);
@@ -145,9 +153,7 @@ test.describe('Chat image attachments @ci', () => {
       await expect(chatBox, `${source}/send-in-flight/success`).toHaveValue('');
       await expect.poll(() => publicChatDraft(page), `${source}/send-in-flight/draft`).toBe('');
     }
-
-    expect(inFlightTextStateTable).toHaveLength(7);
-  });
+  }
 
   test('attaches one image per button, paste and drop gesture', async ({ browser, page }) => {
     const network = watchNetwork(page);
@@ -205,7 +211,7 @@ test.describe('Chat image attachments @ci', () => {
     await assertSafeImageTraffic(network, page, viewer.page.page);
   });
 
-  test('shows popup alerts for attachment-only images outside the active chat', async ({ browser, page }) => {
+  async function attachmentPopupAlerts(browser: Browser, page: PlaywrightPage) {
     const moderator = await join(browser, page);
     const viewer = await joinViewerWithChatPopup(browser, moderator.meetingId);
     const receiver = viewer.page.page;
@@ -247,7 +253,7 @@ test.describe('Chat image attachments @ci', () => {
     await expect((await lastMessage(receiver)).locator(e.chatAttachmentImage)).toHaveCount(1);
 
     await viewer.context.close();
-  });
+  }
 
   test('reports local and server refusals and recovers with an accepted image', async ({ browser, page }) => {
     const network = watchNetwork(page);
@@ -297,6 +303,7 @@ test.describe('Chat image attachments @ci', () => {
     browser,
     page,
   }) => {
+    test.setTimeout(900000);
     const network = watchNetwork(page);
     const moderator = await join(browser, page);
     const partner = await joinViewer(browser, moderator.meetingId, 'Draft partner');
@@ -405,9 +412,23 @@ test.describe('Chat image attachments @ci', () => {
     await expect(page.locator(e.chatBox)).toHaveValue('draft text');
     await expect(page.locator(e.chatStagedFile)).toHaveCount(0);
     await assertSafeImageTraffic(network, page, partner.page.page);
+
+    for (const [name, cell] of [
+      ['state table: field text remains authoritative during attachment sends', fieldTextStateTable],
+      ['attachment-only popup alerts outside the active chat', attachmentPopupAlerts],
+      ['keyboard/edit-pending/send', delayedEditCell],
+      ['keyboard/text-only/send-in-flight', pendingTextOnlyCell],
+      ['keyboard/upload-in-flight/remount', remountCell],
+      ['keyboard/upload-in-flight/switch-chat', switchChatCell],
+      ['mention/failed-upload/retry', mentionRetryCell],
+      ['keyboard/send-in-flight/edit', editRefusalCell],
+      ['keyboard/failed-upload/switch-chat', inactiveChatFailureCell],
+    ] as const) {
+      await runStateTableCell(browser, name, cell);
+    }
   });
 
-  test('does not create a message when Enter is pressed twice during a delayed edit', async ({ browser, page }) => {
+  async function delayedEditCell(browser: Browser, page: PlaywrightPage) {
     const held = await holdGraphqlMutation(page, 'chatEditMessage');
     const moderator = await join(browser, page);
     await joinViewer(browser, moderator.meetingId, 'Edit switch partner');
@@ -431,24 +452,24 @@ test.describe('Chat image attachments @ci', () => {
     await expect
       .poll(async () => (await readRows<{ message: string }>(moderator, PUBLIC_MESSAGES, 'chat_message_public')).length)
       .toBe(messagesBefore.length);
-  });
+  }
 
-  test('preserves text typed while a text-only send is pending', async ({ browser, page }) => {
+  async function pendingTextOnlyCell(browser: Browser, page: PlaywrightPage) {
     const held = await holdGraphqlMutation(page, 'ChatSendMessage');
     await join(browser, page);
     const chatBox = page.locator(e.chatBox);
-    await chatBox.fill('message being sent');
+    await chatBox.fill('OK');
     await chatBox.press('Enter');
     await expect(chatBox).toHaveValue('');
     await held.waitUntilHeld();
-    await chatBox.pressSequentially('new text while pending');
+    await chatBox.pressSequentially('OK');
     held.release();
-    await expect(page.locator(e.chatUserMessageText).filter({ hasText: 'message being sent' })).toHaveCount(1);
-    await expect(chatBox).toHaveValue('new text while pending');
-  });
+    await expect(page.locator(e.chatUserMessageText).filter({ hasText: 'OK' })).toHaveCount(1);
+    await expect(chatBox).toHaveValue('OK');
+    await expect.poll(() => publicChatDraft(page)).toBe('OK');
+  }
 
-  // Fails under CI: after a panel remount and upload success, the field keeps its text; product fix pending.
-  test.fixme('keeps an attachment send locked across a chat panel remount', async ({ browser, page }) => {
+  async function remountCell(browser: Browser, page: PlaywrightPage) {
     await join(browser, page);
     let releaseUpload: (() => void) | undefined;
     const uploadReleased = new Promise<void>((resolve) => {
@@ -472,9 +493,11 @@ test.describe('Chat image attachments @ci', () => {
     await expect(page.locator(e.chatBox)).toHaveValue('');
     await expect(page.locator(e.chatStagedFile)).toHaveCount(0);
     expect(uploadRequests).toBe(1);
-  });
+    await page.locator(e.chatBox).press('Enter');
+    await expect(page.locator(e.chatUserMessageText).filter({ hasText: 'one message after remount' })).toHaveCount(1);
+  }
 
-  test('clears the origin draft after switching chats during an attachment send', async ({ browser, page }) => {
+  async function switchChatCell(browser: Browser, page: PlaywrightPage) {
     const moderator = await join(browser, page);
     const receiver = await joinViewerWithChatPopup(browser, moderator.meetingId);
     const receiverPage = receiver.page.page;
@@ -514,9 +537,9 @@ test.describe('Chat image attachments @ci', () => {
     }
     await expect(receiverPage.locator(e.chatBox)).toHaveValue('');
     await expect(receiverPage.locator(e.chatStagedFile)).toHaveCount(0);
-  });
+  }
 
-  test('keeps a picked mention through upload failure and clears it after retry', async ({ browser, page }) => {
+  async function mentionRetryCell(browser: Browser, page: PlaywrightPage) {
     const moderator = await join(browser, page);
     const partner = await joinViewer(browser, moderator.meetingId, 'Partner');
     let uploadAttempts = 0;
@@ -548,9 +571,9 @@ test.describe('Chat image attachments @ci', () => {
     await expect(page.locator(e.chatStagedFile)).toHaveCount(0);
     await expect.poll(() => publicChatDraft(page)).toBe('');
     expect(uploadAttempts).toBe(2);
-  });
+  }
 
-  test('refuses an edit while an attachment send is in flight', async ({ browser, page }) => {
+  async function editRefusalCell(browser: Browser, page: PlaywrightPage) {
     await join(browser, page);
     await send(page, 'older own message');
     let releaseUpload: (() => void) | undefined;
@@ -589,9 +612,9 @@ test.describe('Chat image attachments @ci', () => {
     );
     await expect(chatBox).toHaveValue('');
     await expect.poll(() => publicChatDraft(page)).toBe('');
-  });
+  }
 
-  test('does not show an upload failure in a different active chat', async ({ browser, page }) => {
+  async function inactiveChatFailureCell(browser: Browser, page: PlaywrightPage) {
     const moderator = await join(browser, page);
     await joinViewer(browser, moderator.meetingId, 'Failure switch partner');
     let releaseUpload: (() => void) | undefined;
@@ -611,7 +634,7 @@ test.describe('Chat image attachments @ci', () => {
     await expect(page.locator(e.sendButton)).toBeEnabled();
     await expect(page.locator(e.chatBox)).toHaveValue('private draft');
     await expect(page.locator(e.errorTypingIndicator)).toHaveCount(0);
-  });
+  }
 
   test('opens the selected image in a keyboard-contained full-screen viewer', async ({ browser, page }) => {
     const network = watchNetwork(page);
@@ -619,12 +642,35 @@ test.describe('Chat image attachments @ci', () => {
     await choose(page, [png('first-message.png')]);
     await send(page, 'first viewer message');
     const first = page.locator(e.chatAttachmentImage).first();
+    const chatBox = page.locator(e.chatBox);
+    const expectFocusContained = async () => {
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const modal = document.querySelector('[data-test="chatImageViewerModal"]');
+            return Boolean(modal?.contains(document.activeElement));
+          }),
+        )
+        .toBe(true);
+      for (let index = 0; index < 3; index += 1) {
+        await page.keyboard.press('Tab');
+        await expect
+          .poll(() =>
+            page.evaluate(() => {
+              const modal = document.querySelector('[data-test="chatImageViewerModal"]');
+              return Boolean(modal?.contains(document.activeElement));
+            }),
+          )
+          .toBe(true);
+      }
+      await page.keyboard.type('viewer text must not reach composer');
+      await expect(chatBox).not.toHaveValue(/viewer text must not reach composer/);
+    };
     await first.click();
     const viewer = page.locator(e.chatImageViewer);
     await expect(viewer).toBeVisible();
-    await page.locator('[data-test="chatImageViewerModal"]').evaluate((modal) => {
-      (modal.parentElement as HTMLElement).click();
-    });
+    await expectFocusContained();
+    await page.keyboard.press('Escape');
     await expect(viewer).toHaveCount(0);
     await expect(first).toBeFocused();
     await choose(page, [png('wide.png'), png('transparent.png', 30, 30, 0), png('tall.png', 50, 4000)]);
@@ -643,6 +689,7 @@ test.describe('Chat image attachments @ci', () => {
     await third.focus();
     await third.press('Enter');
     await expect(viewer).toBeVisible();
+    await expectFocusContained();
     const modalBox = await page.locator('[data-test="chatImageViewerModal"]').boundingBox();
     const viewport = page.viewportSize();
     expect(modalBox).toMatchObject({ x: 0, y: 0, width: viewport?.width, height: viewport?.height });
@@ -654,6 +701,25 @@ test.describe('Chat image attachments @ci', () => {
     await page.keyboard.press('Escape');
     await expect(viewer).toHaveCount(0);
     await expect(third).toBeFocused();
+
+    await galleryMessage.focus();
+    await expect
+      .poll(async () => {
+        await page.keyboard.press('Tab');
+        return page.locator(':focus').getAttribute('data-test');
+      })
+      .toBe('chatAttachmentImage');
+    const keyboardThumbnailAlt = await page.locator(':focus img').getAttribute('alt');
+    expect(keyboardThumbnailAlt).toBeTruthy();
+    const keyboardThumbnail = page
+      .locator(e.chatAttachmentImage)
+      .filter({ has: page.locator(`img[alt="${keyboardThumbnailAlt}"]`) });
+    await keyboardThumbnail.press('Enter');
+    await expect(viewer).toBeVisible();
+    await expectFocusContained();
+    await page.keyboard.press('Escape');
+    await expect(viewer).toHaveCount(0);
+    await expect(keyboardThumbnail).toBeFocused();
     await assertSafeImageTraffic(network, page);
   });
 

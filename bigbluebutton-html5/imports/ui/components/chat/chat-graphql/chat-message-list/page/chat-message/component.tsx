@@ -257,6 +257,7 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
   const intl = useIntl();
   const chatMessageContentWrapperRef = React.useRef<HTMLDivElement>(null);
   const [isToolbarReactionPopoverOpen, setIsToolbarReactionPopoverOpen] = React.useState(false);
+  const [isAttachmentViewerOpen, setIsAttachmentViewerOpen] = React.useState(false);
   const [keyboardFocused, setKeyboardFocused] = React.useState(false);
   const [isTryingToDelete, setIsTryingToDelete] = React.useState(false);
   const [isTryingToPin, setIsTryingToPin] = React.useState(false);
@@ -774,7 +775,10 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
           showToolbar: true,
           component: (
             <MessageWithAttachments>
-              <ChatMessageAttachments messageMetadata={message.messageMetadata} />
+              <ChatMessageAttachments
+                messageMetadata={message.messageMetadata}
+                onViewerOpenChange={setIsAttachmentViewerOpen}
+              />
               <ChatMessageTextContent
                 text={message.messageAsHtml}
               />
@@ -1187,7 +1191,7 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
         }
         {keyboardFocused ? (
           <FocusTrap
-            paused={isToolbarReactionPopoverOpen}
+            paused={isToolbarReactionPopoverOpen || isAttachmentViewerOpen}
             focusTrapOptions={{
               returnFocusOnDeactivate: false,
               clickOutsideDeactivates: true,

@@ -79,12 +79,13 @@ const START_TYPING_THROTTLE_INTERVAL = 1000;
 const MENTIONS_FALLBACK = meetingClientSettingsInitialValues.public.chat.mentions;
 const stagedFilesByChat = new Map<string, StagedFile[]>();
 const uploadsInFlightByChat = new Set<string>();
-const uploadStateListenersByChat = new Map<string, Set<(error: string | null) => void>>();
+type UploadStateListener = (error: string | null, syncDraft?: boolean, submittedText?: string) => void;
+const uploadStateListenersByChat = new Map<string, Set<UploadStateListener>>();
 
 export const isChatUploadInFlight = (chatId: string) => uploadsInFlightByChat.has(chatId);
 
-const notifyUploadState = (chatId: string, error: string | null = null) => {
-  uploadStateListenersByChat.get(chatId)?.forEach((listener) => listener(error));
+const notifyUploadState = (chatId: string, error: string | null = null, submittedText?: string) => {
+  uploadStateListenersByChat.get(chatId)?.forEach((listener) => listener(error, false, submittedText));
 };
 
 interface ChatMessageFormProps {
@@ -215,13 +216,21 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
   };
 
   useEffect(() => {
-    const listener = (uploadError: string | null, syncDraft = false) => {
+    const listener: UploadStateListener = (uploadError, syncDraft = false, submittedText) => {
       const uploadInFlight = uploadsInFlightByChat.has(chatId);
       setUploadingFiles(uploadInFlight);
       setStagedFiles(stagedFilesByChat.get(chatId) ?? []);
       if (syncDraft) {
         const unsentMessages = Storage.getItem('unsentMessages') as Record<string, string> || {};
         setMessage(unsentMessages[chatId] || '');
+      }
+      if (submittedText !== undefined && messageRef.current === submittedText) {
+        setMessage('');
+        resetMentionState();
+        setError(null);
+        setHasErrors(false);
+        setShowEmojiPicker(false);
+        window.dispatchEvent(new CustomEvent(ChatEvents.SENT_MESSAGE));
       }
       if (!uploadInFlight && uploadError && currentChatIdRef.current === chatId) {
         setError(uploadError);
@@ -838,20 +847,11 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
         Storage.setItem(CLOSED_CHAT_LIST_KEY, without(currentClosedChats, submitChatId));
       }
 
-      const unsentMessages = Storage.getItem('unsentMessages') as Record<string, string> || {};
-      if ((unsentMessages[submitChatId] || '') === msg) updateUnsentMessages(submitChatId, '');
-      if (currentChatIdRef.current === submitChatId && messageRef.current === msg) {
-        setMessage('');
-        resetMentionState();
-        setError(null);
-        setHasErrors(false);
-        setShowEmojiPicker(false);
-        const sentMessageEvent = new CustomEvent(ChatEvents.SENT_MESSAGE);
-        window.dispatchEvent(sentMessageEvent);
-      }
       if (submitFiles.length > 0) {
+        const unsentMessages = Storage.getItem('unsentMessages') as Record<string, string> || {};
+        if ((unsentMessages[submitChatId] || '') === msg) updateUnsentMessages(submitChatId, '');
         uploadsInFlightByChat.delete(submitChatId);
-        notifyUploadState(submitChatId);
+        notifyUploadState(submitChatId, null, msg);
       }
     };
 

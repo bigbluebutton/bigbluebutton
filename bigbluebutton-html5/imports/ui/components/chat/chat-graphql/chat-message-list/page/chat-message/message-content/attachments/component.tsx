@@ -20,6 +20,7 @@ import Styled from './styles';
 interface ChatMessageAttachmentsProps {
   messageMetadata: string;
   onOpen?: (attachment: UploadedFile) => void;
+  onViewerOpenChange?: (open: boolean) => void;
 }
 
 interface AttachmentImageProps {
@@ -46,7 +47,10 @@ const AttachmentImage: React.FC<AttachmentImageProps> = ({ attachment, card, onO
       type="button"
       className={`bbb-chat-attachment${card ? ' bbb-chat-attachment--card' : ''}`}
       data-test="chatAttachmentImage"
-      onClick={(event) => onOpen?.(attachment, event.currentTarget)}
+      onClick={(event) => {
+        event.stopPropagation();
+        onOpen?.(attachment, event.currentTarget);
+      }}
       $card={card}
     >
       <Styled.Image
@@ -112,6 +116,7 @@ const AttachmentFile: React.FC<AttachmentFileProps> = ({ attachment }) => {
 const ChatMessageAttachments: React.FC<ChatMessageAttachmentsProps> = ({
   messageMetadata,
   onOpen,
+  onViewerOpenChange,
 }) => {
   const [viewerAttachment, setViewerAttachment] = useState<UploadedFile | null>(null);
   const [viewerTrigger, setViewerTrigger] = useState<HTMLButtonElement | null>(null);
@@ -132,6 +137,7 @@ const ChatMessageAttachments: React.FC<ChatMessageAttachmentsProps> = ({
       onOpen={(selected, trigger) => {
         setViewerAttachment(selected);
         setViewerTrigger(trigger);
+        onViewerOpenChange?.(true);
         onOpen?.(selected);
       }}
     />
@@ -157,8 +163,14 @@ const ChatMessageAttachments: React.FC<ChatMessageAttachmentsProps> = ({
         <ImageViewer
           attachment={viewerAttachment}
           onClose={() => {
+            const triggerName = viewerAttachment.name;
             setViewerAttachment(null);
-            requestAnimationFrame(() => viewerTrigger?.focus());
+            onViewerOpenChange?.(false);
+            setTimeout(() => {
+              const currentTrigger = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-test="chatAttachmentImage"]'))
+                .find((button) => button.querySelector('img')?.alt === triggerName);
+              (currentTrigger ?? viewerTrigger)?.focus();
+            }, 500);
           }}
         />
       )}
