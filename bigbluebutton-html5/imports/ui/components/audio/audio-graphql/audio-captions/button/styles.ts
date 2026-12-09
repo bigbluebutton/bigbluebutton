@@ -1,6 +1,5 @@
 import styled from 'styled-components';
 import Button from '/imports/ui/components/common/button/component';
-import Toggle from '/imports/ui/components/common/switch/component';
 import {
   colorDangerDark,
   colorOffWhite,
@@ -29,12 +28,6 @@ const SpanButtonWrapper = styled.span`
   }
 `;
 
-const TranscriptionToggle = styled(Toggle)`
-  display: flex;
-  justify-content: flex-start;
-  padding-left: 1em;
-`;
-
 const TitleLabel = {
   fontWeight: 'bold',
   opacity: 1,
@@ -56,7 +49,6 @@ const SelectedLabel = {
 export default {
   ClosedCaptionToggleButton,
   SpanButtonWrapper,
-  TranscriptionToggle,
   TitleLabel,
   EnableTrascription,
   DisableTrascription,

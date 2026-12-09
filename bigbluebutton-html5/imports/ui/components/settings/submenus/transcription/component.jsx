@@ -1,6 +1,6 @@
 import React from 'react';
-import Toggle from '/imports/ui/components/common/switch/component';
 import { defineMessages, injectIntl } from 'react-intl';
+import { BBBToggle } from '@bigbluebutton/bbb-ui-components-react';
 import BaseMenu from '../base/component';
 import Styled from './styles';
 import { SETTINGS } from '/imports/ui/services/settings/enums';
@@ -31,7 +31,7 @@ class Transcription extends BaseMenu {
   }
 
   render() {
-    const { intl, showToggleLabel, displaySettingsStatus } = this.props;
+    const { intl, displaySettingsStatus } = this.props;
 
     const { partialUtterances, minUtteranceLength } = this.state.settings;
 
@@ -57,15 +57,12 @@ class Transcription extends BaseMenu {
             </Styled.Col>
             <Styled.Col>
               <Styled.FormElementRight>
-                <Toggle
-                  icons={false}
-                  defaultChecked={partialUtterances}
+                <BBBToggle
+                  checked={partialUtterances}
                   onChange={() => this.handleToggle('partialUtterances')}
-                  ariaLabelledBy="partialUtterances"
                   ariaLabel={`${intl.formatMessage(
                     intlMessages.partialUtterancesLabel,
                   )} - ${displaySettingsStatus(partialUtterances, true)}`}
-                  showToggleLabel={showToggleLabel}
                 />
               </Styled.FormElementRight>
             </Styled.Col>
