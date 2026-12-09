@@ -1018,6 +1018,26 @@ export class WhiteboardImagePaste extends MultiUsers {
     await expect(contextMenuTrigger).toHaveAttribute('data-state', 'closed');
     await restoreClipboardRead(this.modPage);
 
+    const readCopiedSvg = async () => {
+      let copiedSvg = '';
+      await expect
+        .poll(async () => {
+          await assertClipboardSafe();
+          copiedSvg = (await clipboard()).map(({ content }) => content).join('\n');
+          return copiedSvg;
+        })
+        .toContain('<svg');
+      return copiedSvg;
+    };
+    const assertUploadedImagesEmbedded = (copiedSvg: string, expectedImageCount: number) => {
+      const imageHrefs = [...copiedSvg.matchAll(/<image\b[^>]+(?:\w+:)?href=["']([^"']+)["']/g)].map(
+        (match) => match[1],
+      );
+      expect(imageHrefs).toHaveLength(expectedImageCount);
+      imageHrefs.forEach((href) => expect(href).toMatch(/^data:image\//));
+      expect(copiedSvg).not.toContain('/fileUpload/');
+    };
+
     await this.modPage.page.locator('#whiteboard-element .tl-container').focus();
     await this.modPage.page.keyboard.press('Control+a');
     const selectionForeground = this.modPage.page.locator('[data-testid="selection-foreground"]');
@@ -1053,17 +1073,42 @@ export class WhiteboardImagePaste extends MultiUsers {
         }),
       )
       .toBe('group');
-    await this.modPage.page.keyboard.press('Control+Shift+c');
-    let copiedSvg = '';
+    const groupedImageCount = await this.modPage.page.evaluate(() => {
+      const { editor } = window as unknown as {
+        editor?: {
+          getSelectedShapeIds(): string[];
+          getShapeAndDescendantIds(ids: string[]): Set<string>;
+          getShape(id: string): { type?: string } | undefined;
+        };
+      };
+      if (!editor) return 0;
+      return [...editor.getShapeAndDescendantIds(editor.getSelectedShapeIds())]
+        .map((id) => editor.getShape(id))
+        .filter((shape) => shape?.type === 'image').length;
+    });
+    await this.modPage.page.keyboard.press('Control+Shift+C');
+    assertUploadedImagesEmbedded(await readCopiedSvg(), groupedImageCount);
+
+    await this.modPage.page.keyboard.press('Escape');
     await expect
-      .poll(async () => {
-        await assertClipboardSafe();
-        copiedSvg = (await clipboard()).map(({ content }) => content).join('\n');
-        return copiedSvg;
-      })
-      .toContain('<svg');
-    expect(copiedSvg).toMatch(/<image[^>]+(?:\w+:)?href=["']data:image\//);
-    expect(copiedSvg).not.toContain('/fileUpload/');
+      .poll(() =>
+        this.modPage.page.evaluate(() => {
+          const { editor } = window as unknown as {
+            editor?: { getSelectedShapeIds(): string[] };
+          };
+          return editor?.getSelectedShapeIds().length ?? 0;
+        }),
+      )
+      .toBe(0);
+    const pageImageCount = await this.modPage.page.evaluate(() => {
+      const { editor } = window as unknown as {
+        editor?: { getCurrentPageShapes(): Array<{ type?: string }> };
+      };
+      return editor?.getCurrentPageShapes().filter((shape) => shape.type === 'image').length ?? 0;
+    });
+    await this.modPage.page.evaluate(() => navigator.clipboard.writeText('empty-selection-svg-sentinel'));
+    await this.modPage.page.keyboard.press('Control+Shift+C');
+    assertUploadedImagesEmbedded(await readCopiedSvg(), pageImageCount);
 
     const submitted = this.requestAudit.presAnnotationSubmitFrames();
     expect(submitted.length, 'copy, cut and paste-back must submit shapes').toBeGreaterThan(0);

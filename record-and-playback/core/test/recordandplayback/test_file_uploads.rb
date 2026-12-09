@@ -185,11 +185,20 @@ class TestFileUploads < Minitest::Test
         'meta' => {'bbbImageSrc' => '/presentation/id/file-uploads/2f8fad5b-d9cb-469f-a165-70867728950e.png'}
       }
     }
+    hidden_before_page_image = {
+      timestamp: 50,
+      undo: 60,
+      shape_data: {
+        'type' => 'image',
+        'meta' => {'bbbImageSrc' => '/presentation/id/file-uploads/3f8fad5b-d9cb-469f-a165-70867728950e.png'}
+      }
+    }
     text = {timestamp: 10, undo: -1, shape_data: {'type' => 'text', 'meta' => {}}}
     tldraw = {
       bbb_version: '4.1.0',
       5 => {shapes: [text, immediately_undone_image, visible_image]},
-      6 => {shapes: [visible_then_undone_image, visible_image]}
+      6 => {shapes: [visible_then_undone_image, visible_image]},
+      7 => {timestamp: 70, shapes: [hidden_before_page_image]}
     }
 
     assert_equal [NAME, '1f8fad5b-d9cb-469f-a165-70867728950e.png'],

@@ -54,15 +54,17 @@ module BigBlueButton
 
     def self.tldraw_image_names(tldraw_pages)
       tldraw_pages.values.flat_map do |page|
-        page.is_a?(Hash) ? page.fetch(:shapes, []) : []
-      end.filter_map do |entry|
-        next unless entry[:undo] == -1 || entry[:undo] > entry[:timestamp]
+        next [] unless page.is_a?(Hash)
 
-        shape = entry[:shape_data]
-        next unless shape&.dig('type') == 'image'
+        page.fetch(:shapes, []).filter_map do |entry|
+          next unless entry[:undo] == -1 || entry[:undo] > [entry[:timestamp], page.fetch(:timestamp, 0)].max
 
-        name = File.basename(shape.dig('meta', 'bbbImageSrc').to_s)
-        name if FILE_NAME_REGEX.match?(name)
+          shape = entry[:shape_data]
+          next unless shape&.dig('type') == 'image'
+
+          name = File.basename(shape.dig('meta', 'bbbImageSrc').to_s)
+          name if FILE_NAME_REGEX.match?(name)
+        end
       end.uniq
     end
 

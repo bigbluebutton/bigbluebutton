@@ -193,11 +193,15 @@ const focusStyleGridButton = (event) => {
   return true;
 };
 
-const copySelectionAsSvg = async (editor) => {
-  const selectedShapes = editor.getSelectedShapes();
-  const copySelected = () => copyAs(editor, selectedShapes.map(({ id }) => id), 'svg');
+const getCopyAsSvgShapes = (editor) => {
+  const selectedShapes = editor?.getSelectedShapes() ?? [];
+  return selectedShapes.length > 0 ? selectedShapes : editor?.getCurrentPageShapes() ?? [];
+};
+
+const copySelectionAsSvg = async (editor, shapes = getCopyAsSvgShapes(editor)) => {
+  const copySelected = () => copyAs(editor, shapes.map(({ id }) => id), 'svg');
   try {
-    await withEmbeddedImageAssets(editor, selectedShapes, copySelected);
+    await withEmbeddedImageAssets(editor, shapes, copySelected);
   } catch (error) {
     logger.warn({ logCode: 'whiteboard_copy_image_as_svg_error' }, error?.message || error);
   }
@@ -347,11 +351,11 @@ const Whiteboard = React.memo((props) => {
       'copy-as-svg': {
         ...actions['copy-as-svg'],
         onSelect: (source) => {
-          const selectedShapes = editor.getSelectedShapes();
-          if (!hasValidImageShape(editor, selectedShapes)) {
+          const copyShapes = getCopyAsSvgShapes(editor);
+          if (!hasValidImageShape(editor, copyShapes)) {
             return actions['copy-as-svg'].onSelect(source);
           }
-          return copySelectionAsSvg(editor);
+          return copySelectionAsSvg(editor, copyShapes);
         },
       },
       'flip-horizontal': {
@@ -1052,16 +1056,14 @@ const Whiteboard = React.memo((props) => {
         return;
       }
 
-      if (
-        event.shiftKey
-        && key.toLowerCase() === 'c'
-        && insertImagesEnabledRef.current
-        && hasValidImageShape(tlEditorRef.current, tlEditorRef.current?.getSelectedShapes())
-      ) {
-        event.preventDefault();
-        event.stopPropagation();
-        copySelectionAsSvg(tlEditorRef.current);
-        return;
+      if (event.shiftKey && key.toLowerCase() === 'c' && insertImagesEnabledRef.current) {
+        const copyShapes = getCopyAsSvgShapes(tlEditorRef.current);
+        if (hasValidImageShape(tlEditorRef.current, copyShapes)) {
+          event.preventDefault();
+          event.stopPropagation();
+          copySelectionAsSvg(tlEditorRef.current, copyShapes);
+          return;
+        }
       }
 
       const ctrlKeyMap = {
