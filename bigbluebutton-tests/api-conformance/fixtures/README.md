@@ -19,10 +19,12 @@ is the same file, with the request recorded under `<key>`.
     hidden): a deck bbb-web's Office pre-check refuses, since it shows no
     slide;
 
-  and three that suite has no counterpart for:
+  and four that suite has no counterpart for:
   - `empty.pdf`: an empty file;
   - `large-image.png`: a 2100×1600 image of one colour, over bbb-web's
     largest image (2048×1536), which bbb-web shrinks before converting;
+  - `wide-image.png`: a 2400×1000 image of two colours, wider than that
+    largest image but not taller;
   - `no-content.docx`: an Office package holding only its
     `[Content_Types].xml`, which bbb-web takes for a Word document and
     LibreOffice can't convert.

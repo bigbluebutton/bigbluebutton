@@ -1,8 +1,8 @@
 # Recorded by bbb-conform record. Review it with bbb-conform review before committing.
-case create.plugins.cache
+case create.plugins.server-wide
 target bbb-web
 
-== step 6: bus MeetingCreatedEvtMsg select $.core.body.props.pluginProp
+== step 2: bus MeetingCreatedEvtMsg select $.core.body.props.pluginProp
 $.core.body.props.pluginProp.ConformBasic.manifest.content.javascriptEntrypointUrl "ConformBasic.js"
 $.core.body.props.pluginProp.ConformBasic.manifest.content.name "ConformBasic"
 $.core.body.props.pluginProp.ConformBasic.manifest.content.requiredSdkVersion "~0.1.0"

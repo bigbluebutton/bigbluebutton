@@ -19,8 +19,9 @@ runner/                  the bbb-conform Go module
   schema/case.schema.json  the case format, as JSON Schema
   testdata/cases/          worked examples of every feature
   testdata/smoke/          a quick check of a live server
-cases/<area>/<group>/    the suite's cases, e.g. cases/common/checksum/, cases/join/guest/ or
-                           cases/connection/authz/ (the nginx auth hooks)
+cases/<area>/<group>/    the suite's cases, e.g. cases/common/checksum/, cases/join/guest/,
+                           cases/connection/authz/ (the nginx auth hooks) or
+                           cases/system/keepalive/ (what bbb-web does unasked)
 fixtures/                files cases refer to or the sink serves (bodies, presentations, plugins)
 golden/<target>/         reviewed recordings of what a server answered
 catalogue/               the tables of bbb-web's settings (settings.yaml) and of its routes,
@@ -109,6 +110,17 @@ server that doesn't give it: `targets/bbb-web.yaml` has the `turn`
 capability, for the stuns cases that check TURN credentials, while
 `TURN_SECRET` holds the TURN servers' shared secret. Listing the capability
 without the var's value is an error.
+
+Two of its vars say how the server differs from a full install, and only
+Tier 1 sets them. `BBB_SHIPPED_SETTINGS` grants `shipped-settings`: bbb-web
+runs the shipped value of each setting no profile switches, apart from the
+host, the salt and `fetchUrlAllowedLocalHosts`. A full install made for
+testing may change a few; `.github/actions/install-bbb` turns
+`allowOverrideClientSettingsOnCreateCall` on for the Playwright suite. A
+case that checks the shipped value of such a setting requires
+`shipped-settings`. `BBB_RECORDINGS_UNPROCESSED` grants
+`recordings-unprocessed`: nothing archives a recorded meeting. Leave both
+unset on a full install, and those cases are skipped there.
 
 `sinkLocalUrl` is for the cases that check the server won't fetch from a
 local address its settings don't list (`fetchUrlAllowedLocalHosts`). Set
@@ -253,7 +265,7 @@ go run ./cmd/bbb-conform run --target ../targets/bbb-web.yaml --cases ../cases -
 |---|---|
 | `debs` | Builds the five packages the stack runs (bbb-web, bbb-apps-akka, bbb-graphql-server, bbb-graphql-middleware, bbb-graphql-actions) with their own build scripts, in the image CI builds them in. `PKGS=bbb-web` builds one. About 20 minutes cold. |
 | `up` | Renders the configuration, builds what changed and starts the stack, then waits until every service is healthy (about a minute). `CLAMAV=1` adds a ClamAV daemon. `COVERAGE=1` starts bbb-web with JaCoCo's agent (see [Coverage](#coverage-coverage)). |
-| `env` | Prints the variables the runner reads: `BBB_URL`, `BBB_SECRET`, `BBB_TAP_URL`, `BBB_TAP_TOKEN`, `BBB_SINK_URL`, `BBB_SINK_READ_URL`, `BBB_SINK_HTTP_URL`, `BBB_SINK_LOCAL_URL`, `BBB_SINK_TOKEN`, `BBB_FIXTURE_URL`, `BBB_WEB_DIRECT_URL`, `TURN_SECRET` (read from `env/bbb-web/turn-stun-servers.xml`), `BBB_PROFILE_CMD` and `SSL_CERT_FILE`. The tokens are made once, in `env/.state/tokens.env`. |
+| `env` | Prints the variables the runner reads: `BBB_URL`, `BBB_SECRET`, `BBB_TAP_URL`, `BBB_TAP_TOKEN`, `BBB_SINK_URL`, `BBB_SINK_READ_URL`, `BBB_SINK_HTTP_URL`, `BBB_SINK_LOCAL_URL`, `BBB_SINK_TOKEN`, `BBB_FIXTURE_URL`, `BBB_WEB_DIRECT_URL`, `TURN_SECRET` (read from `env/bbb-web/turn-stun-servers.xml`), `BBB_PROFILE_CMD`, `BBB_SHIPPED_SETTINGS`, `BBB_RECORDINGS_UNPROCESSED` and `SSL_CERT_FILE`. The tokens are made once, in `env/.state/tokens.env`. |
 | `profile` | `NAME=reveal-version` switches bbb-web to a profile in `env/bbb-web/profiles/`, `NAME=default` back; without `NAME`, prints the one in force. Cases use it through `BBB_PROFILE_CMD`. |
 | `reset` | Starts again from nothing: no meetings, an empty data directory, the default profile. A profile switch waits until it is done. |
 | `check-copies` | Warns about the package files Tier 1 mirrors by hand that changed since it last followed them (see below). |
@@ -295,7 +307,8 @@ access for the first build.
   and a TURN server (`env/bbb-web/turn-stun-servers.xml`). Timeouts are the
   stock ones. One setting is the suite's: `fetchUrlAllowedLocalHosts`
   lists `sink.test`, since bbb-web fetches from and calls back to a private
-  address only for a host listed there.
+  address only for a host listed there. Every other setting has its
+  shipped value, so `make env` sets `BBB_SHIPPED_SETTINGS`.
 - **Where it differs from a packaged server:**
   - converters run without systemd's memory limit and sandbox, and
     LibreOffice (the build the packages use) runs in bbb-web's container,
@@ -305,7 +318,7 @@ access for the first build.
   - nginx terminates TLS itself, on port 8443;
   - there is no FreeSWITCH, LiveKit, shared notes or recording processing:
     messages for them go unanswered, and recording markers stay where
-    bbb-web writes them;
+    bbb-web writes them, so `make env` sets `BBB_RECORDINGS_UNPROCESSED`;
   - bbb-api isn't part of it yet.
 - **What it mirrors by hand.** Parts of the packages are copied rather
   than run: bbb-web's Depends and the edits its install script makes,
@@ -515,7 +528,7 @@ to an end callback.
 | `_first=N` | The params above apply to the first N requests to the path that it still holds; later ones get a plain answer. `_status=500&_first=1` fails once, then succeeds. Only under a key. |
 | `_after=N` | The params above apply only after the first N requests to the path that it still holds, which get a plain answer; with `_first=M`, to the M requests after those. `_status=500&_after=1` succeeds once, then fails: a fetch whose URL is checked with one request and downloaded with another fails the download only. bbb-web fetches that way, so a case that relies on it is `compat` (`create.fetch.two-requests`); other cases allow one request or two for each URL. Only under a key. |
 | `_expand=1` | A fixture file with each `{{origin}}` replaced by the scheme and host the request reached the sink at, such as `https://sink.test:8444`: a fixture that lists other fixtures' URLs, such as a plugin manifest list, then names the sink the way the server reaches it. Not for generated files. |
-| `_size=N` | A generated file's length; only for `fixtures/generated/`. |
+| `_size=N` | A generated file's length. On another fixture, the length it is padded to with spaces at its end, after `_expand`: a JSON or XML fixture exactly as long as a server's limit, or a byte longer; a fixture already longer than N is a 400. Only for `fixtures/`. |
 
 `_expand` and `_redirect=self` build URLs from the scheme, host and path the
 sink itself sees, so the server must reach the sink directly, not through a
@@ -841,7 +854,7 @@ after 2s with a warning.
 | `endpoint` | The endpoint the case is about. |
 | `class` | `contract` (documented or relied-on behaviour), `compat` (a bbb-web quirk clients may depend on) or `defect` (asserts the *correct* behaviour that bbb-web gets wrong). |
 | `tags` | Any of `ci`, `slow`, `disruptive`, `full-stack`, `presence`, `conversion`, `serial`, `triage`. `triage` marks behaviour still to be classified as contract, compat or defect: until then each of its steps (outside teardown) must say `golden: document` or `off`, which `validate` checks. |
-| `requires` | Capabilities the target must declare, or the case is skipped: `akka`, `presence`, `recordings-fs`, `callbacks`, `presentation-conversion`, `bus`, `fs`, `redis`, `clamav`, `full-stack`, `turn`. A target var can grant one while it has a value, as `turnSecret` grants `turn` and `clamav` (`BBB_CLAMAV`) grants `clamav`. Step types add their own: `presence` and `graphql` add `presence`; `bus`, `fs` and `redis` add themselves; `sink` adds `callbacks`; `restore` adds `recordings-fs`, which a target also has when its tap has [fixture recordings](#fixture-recordings). |
+| `requires` | Capabilities the target must declare, or the case is skipped: `akka`, `presence`, `recordings-fs`, `callbacks`, `presentation-conversion`, `bus`, `fs`, `redis`, `clamav`, `full-stack`, `turn`, `shipped-settings`, `recordings-unprocessed`. A target var can grant one while it has a value, as `turnSecret` grants `turn`, `clamav` (`BBB_CLAMAV`) grants `clamav`, `shippedSettings` (`BBB_SHIPPED_SETTINGS`) grants `shipped-settings` and `recordingsUnprocessed` (`BBB_RECORDINGS_UNPROCESSED`) grants `recordings-unprocessed`. Step types add their own: `presence` and `graphql` add `presence`; `bus`, `fs` and `redis` add themselves; `sink` adds `callbacks`; `restore` adds `recordings-fs`, which a target also has when its tap has [fixture recordings](#fixture-recordings). |
 | `profile` | A named config overlay the target must run with, e.g. one with short timeouts. |
 | `variants` | See below. |
 | `defs` | Ignored. A place to define YAML anchors. |
@@ -1431,11 +1444,17 @@ go run ./cmd/bbb-conform coverage --report ../out/coverage/jacoco.xml \
   the run with `coverage/baseline.json` and fails when it reaches fewer of
   the baseline's methods than the allowance lets go. A triage file that
   doesn't fit the report, and a report that can't be made, are only
-  warnings. It names the methods. For each, add a case that reaches it,
-  or, if the change made it unreachable, give it a triage entry and write
-  a new baseline (`--write-baseline`, from a run of CI's selection with
-  the change). A change that reaches more needs nothing: the baseline is a
-  floor, and moving it up is for whoever wants to.
+  warnings. The job summary names the methods, and any such loss, even
+  within the allowance, is an annotation on the run. For each method, add
+  a case that reaches it, or, if the change made it unreachable, give it a
+  triage entry and commit the run's own baseline: the job writes it with
+  `--write-baseline` whenever the triage file fits the report, as
+  `coverage/baseline.json` in the `api-conformance-bbb-web` artifact.
+  Take it only from a run whose list holds just the methods the change
+  meant to leave: the new baseline also drops any method that run missed
+  by chance. A change that reaches more needs nothing: the baseline is a
+  floor, and moving it up is for whoever wants to (the artifact has a
+  baseline to take).
 - **Methods, branches and lines.** The triage file and the baseline
   comparison work on methods. Methods and branches leave out the methods an
   ignore rule names (a branch belongs to one method). Lines are JaCoCo's

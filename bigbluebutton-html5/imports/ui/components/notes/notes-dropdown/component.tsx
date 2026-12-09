@@ -36,6 +36,10 @@ const intlMessages = defineMessages({
     id: 'app.notes.notesDropdown.importFromMarkdown',
     description: 'Import shared notes content from Markdown',
   },
+  importFromMarkdownUnavailableLabel: {
+    id: 'app.notes.notesDropdown.importFromMarkdownUnavailable',
+    description: 'Label for the disabled Markdown import option after the notes editor crashed',
+  },
   pinNotes: {
     id: 'app.notes.notesDropdown.pinNotes',
     description: 'Label for pin shared notes button',
@@ -50,6 +54,7 @@ interface NotesDropdownContainerGraphqlProps {
   handlePinSharedNotes: (pinned: boolean) => void;
   padId: string;
   isPinned: boolean;
+  hasEditorCrashed: boolean;
 }
 
 interface NotesDropdownGraphqlProps extends NotesDropdownContainerGraphqlProps {
@@ -63,6 +68,7 @@ interface NotesDropdownGraphqlProps extends NotesDropdownContainerGraphqlProps {
 const NotesDropdownGraphql: React.FC<NotesDropdownGraphqlProps> = (props) => {
   const {
     amIPresenter, presentations, handlePinSharedNotes, isRTL, padId, presentationEnabled, isPinned,
+    hasEditorCrashed,
   } = props;
   const [converterButtonDisabled, setConverterButtonDisabled] = useState(false);
   const intl = useIntl();
@@ -87,7 +93,10 @@ const NotesDropdownGraphql: React.FC<NotesDropdownGraphqlProps> = (props) => {
             key: uniqueId('notes-option-'),
             icon: importIcon,
             dataTest: 'importNotesFromMarkdown',
-            label: intl.formatMessage(intlMessages.importFromMarkdownLabel),
+            label: intl.formatMessage(hasEditorCrashed
+              ? intlMessages.importFromMarkdownUnavailableLabel
+              : intlMessages.importFromMarkdownLabel),
+            disabled: hasEditorCrashed,
             onClick: () => openImportModal(),
           },
         );
@@ -188,7 +197,7 @@ const NotesDropdownGraphql: React.FC<NotesDropdownGraphqlProps> = (props) => {
 
 const NotesDropdownContainerGraphql: React.FC<NotesDropdownContainerGraphqlProps> = (props) => {
   const {
-    handlePinSharedNotes, padId, isPinned,
+    handlePinSharedNotes, padId, isPinned, hasEditorCrashed,
   } = props;
   const { data: currentUserData } = useCurrentUser((user) => ({
     presenter: user.presenter,
@@ -214,6 +223,7 @@ const NotesDropdownContainerGraphql: React.FC<NotesDropdownContainerGraphqlProps
       presentationEnabled={isPresentationEnabled}
       padId={padId}
       isPinned={isPinned}
+      hasEditorCrashed={hasEditorCrashed}
     />
   );
 };
