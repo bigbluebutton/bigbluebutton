@@ -11,11 +11,15 @@ import { defineMessages, FormattedTime, useIntl } from 'react-intl';
 import FocusTrap from 'focus-trap-react';
 import classNames from 'classnames';
 import { useMutation } from '@apollo/client';
+import { isChatUploadInFlight } from '../../../chat-message-form/component';
 import ChatMessageHeader from './message-header/component';
 import { PollHeaderAction } from './message-header/styles';
 import ChatMessageTextContent from './message-content/text-content/component';
 import ChatPollContent, { ChatPollContentHandle } from './message-content/poll-content/component';
 import ChatMessagePresentationContent from './message-content/presentation-content/component';
+import ChatMessageAttachments from './message-content/attachments/component';
+import { MessageWithAttachments } from './message-content/attachments/styles';
+import { parseAttachments } from './message-content/attachments/service';
 import {
   ChatWrapper,
   ChatMessageContentWrapper,
@@ -57,10 +61,6 @@ import { layoutSelect } from '/imports/ui/components/layout/context';
 import { Layout } from '/imports/ui/components/layout/layoutTypes';
 import { useModalRegistration } from '/imports/ui/core/singletons/modalController';
 import useChat from '/imports/ui/core/hooks/useChat';
-import ChatMessageAttachments from './message-content/attachments/component';
-import { MessageWithAttachments } from './message-content/attachments/styles';
-import { parseAttachments } from './message-content/attachments/service';
-import { isChatUploadInFlight } from '../../../chat-message-form/component';
 
 interface ChatMessageProps {
   message: Message;
