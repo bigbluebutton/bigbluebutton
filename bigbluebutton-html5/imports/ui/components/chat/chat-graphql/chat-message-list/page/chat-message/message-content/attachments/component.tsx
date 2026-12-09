@@ -21,6 +21,11 @@ interface AttachmentImageProps {
   onOpen?: (attachment: UploadedFile, trigger: HTMLButtonElement) => void;
 }
 
+interface MessageFocusListener {
+  message: HTMLElement;
+  listener: () => void;
+}
+
 const AttachmentImage: React.FC<AttachmentImageProps> = ({ attachment, card, onOpen }) => {
   const src = useSignedFileUrl(attachment.url, IMAGE_EXTENSIONS);
 
@@ -59,10 +64,7 @@ const ChatMessageAttachments: React.FC<ChatMessageAttachmentsProps> = ({
     index: number;
   } | null>(null);
   const focusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const messageFocusListener = useRef<{
-    message: HTMLElement;
-    listener: () => void;
-  } | null>(null);
+  const messageFocusListener = useRef<MessageFocusListener | null>(null);
   const attachments = parseAttachments(messageMetadata)
     .filter((attachment) => attachmentRenderer(attachment, 'message') === 'image');
 
