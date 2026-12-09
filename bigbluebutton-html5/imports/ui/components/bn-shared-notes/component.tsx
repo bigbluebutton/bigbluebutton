@@ -1,6 +1,5 @@
 /* eslint-disable import/extensions */
 import * as React from 'react';
-import { createPortal } from 'react-dom';
 import { BlockNoteView } from '@blocknote/mantine';
 import * as BlockNoteLocales from '@blocknote/core/locales';
 import {
@@ -8,7 +7,6 @@ import {
   combineByGroup,
   defaultBlockSpecs,
   defaultInlineContentSpecs,
-  getBlockInfoFromSelection,
 } from '@blocknote/core';
 import { FilePanelExtension, filterSuggestionItems } from '@blocknote/core/extensions';
 import {
@@ -38,7 +36,10 @@ import {
   ColorStyleButton,
   ComponentsContext,
   FilePanelController,
+  FileReplaceButton,
   FormattingToolbar,
+  FormattingToolbarController,
+  getFormattingToolbarItems,
   getDefaultReactSlashMenuItems,
   NestBlockButton,
   SuggestionMenuController,
@@ -47,15 +48,13 @@ import {
   useBlockNoteEditor,
   useComponentsContext,
   useCreateBlockNote,
-  useDictionary,
-  useEditorState,
 } from '@blocknote/react';
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { Menu as MantineMenu } from '@mantine/core';
-import { RiImageAddLine, RiImageEditFill } from 'react-icons/ri';
+import { RiImageAddLine } from 'react-icons/ri';
 
 import {
-  NodeSelection, Plugin, PluginKey, TextSelection, Transaction,
+  Plugin, PluginKey, TextSelection, Transaction,
 } from '@tiptap/pm/state';
 import { Extension } from '@tiptap/core';
 import { defineMessages, useIntl } from 'react-intl';
@@ -124,48 +123,6 @@ const escapeBlurExtension = Extension.create({
         return true;
       },
     };
-  },
-});
-
-const clearRemoteRemappedNodeSelectionExtension = Extension.create({
-  name: 'bbbClearRemoteRemappedNodeSelection',
-  addProseMirrorPlugins() {
-    const selectedBlockId = (selection: NodeSelection) => {
-      const { depth: selectionDepth } = selection.$from;
-      for (let depth = selectionDepth; depth >= 0; depth -= 1) {
-        const { id } = selection.$from.node(depth).attrs as { id?: string };
-        if (id) return id;
-      }
-      return undefined;
-    };
-
-    return [
-      new Plugin({
-        appendTransaction(transactions, oldState, newState) {
-          if (!transactions.some((transaction) => transaction.getMeta('y-sync$'))) return null;
-          if (!(oldState.selection instanceof NodeSelection)) return null;
-
-          const oldBlockId = selectedBlockId(oldState.selection);
-          const newBlockId = newState.selection instanceof NodeSelection
-            ? selectedBlockId(newState.selection)
-            : undefined;
-          if (oldBlockId && oldBlockId === newBlockId) return null;
-
-          let textPosition: number | undefined;
-          newState.doc.descendants((node, position) => {
-            if (textPosition !== undefined) return false;
-            if (node.isTextblock) {
-              textPosition = position + 1;
-              return false;
-            }
-            return true;
-          });
-          return textPosition === undefined
-            ? null
-            : newState.tr.setSelection(TextSelection.create(newState.doc, textPosition));
-        },
-      }),
-    ];
   },
 });
 
@@ -348,61 +305,11 @@ function InsertImageButton({ editor }: { editor: any }) {
   );
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function getSelectedImageBlock(editor: any) {
-  if (!editor.isEditable) return undefined;
-  if (editor.prosemirrorState.selection instanceof NodeSelection) {
-    const blockId = getBlockInfoFromSelection(editor.prosemirrorState).block.node.attrs.id;
-    const block = editor.getBlock(blockId);
-    return block?.type === 'image' && block.props.url ? block : undefined;
-  }
-  const blocks = editor.getSelection()?.blocks
-    ?? [editor.getTextCursorPosition().block];
-  return blocks.length === 1 && blocks[0].type === 'image' && blocks[0].props.url
-    ? blocks[0]
-    : undefined;
-}
-
-function ReplaceImageButton() {
-  const Components = useComponentsContext()!;
-  const dictionary = useDictionary();
-  const editor = useBlockNoteEditor();
-  const block = useEditorState({
-    editor,
-    selector: ({ editor: currentEditor }) => getSelectedImageBlock(currentEditor),
-  });
-
-  const label = dictionary.formatting_toolbar.file_replace.tooltip.image;
-  type ReplaceButtonProps = {
-    className?: string;
-    'data-test'?: string;
-    onClick?: () => void;
-    isDisabled?: boolean;
-    'aria-hidden'?: boolean;
-    tabIndex?: number;
-    style?: React.CSSProperties;
-    label: string;
-    mainTooltip?: string;
-    icon?: React.ReactNode;
-  };
-  const ReplaceButton = Components.FormattingToolbar.Button as unknown as React.ComponentType<ReplaceButtonProps>;
-  const replaceImage = () => {
-    const selectedImage = getSelectedImageBlock(editor);
-    if (selectedImage) editor.getExtension(FilePanelExtension)?.showMenu(selectedImage.id);
-  };
+function SharedNotesFloatingToolbar() {
   return (
-    <ReplaceButton
-      className="bn-button"
-      data-test="sharedNotesReplaceImage"
-      onClick={replaceImage}
-      isDisabled={!block}
-      aria-hidden={!block}
-      tabIndex={block ? 0 : -1}
-      style={{ visibility: block ? 'visible' : 'hidden' }}
-      label={label}
-      mainTooltip={label}
-      icon={<RiImageEditFill />}
-    />
+    <FormattingToolbar>
+      {getFormattingToolbarItems().filter((item) => item.type !== FileReplaceButton)}
+    </FormattingToolbar>
   );
 }
 
@@ -598,11 +505,7 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
       diagram: diagramLocales[blockNoteLocale as keyof typeof diagramLocales] ?? diagramLocales.en,
     },
     _tiptapOptions: {
-      extensions: [
-        maxDocumentCharsExtension,
-        escapeBlurExtension,
-        clearRemoteRemappedNodeSelectionExtension,
-      ],
+      extensions: [maxDocumentCharsExtension, escapeBlurExtension],
     },
     pasteHandler: ({ event, editor: currentEditor, defaultPasteHandler }) => {
       try {
@@ -706,11 +609,22 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
   // this element exists: changing its portal target after mount remounts the
   // editor view, which destroys the y-undo manager (undo dead for the session).
   const [floatingUiElement, setFloatingUiElement] = React.useState<HTMLDivElement | null>(null);
-  const [staticToolbarElement, setStaticToolbarElement] = React.useState<HTMLDivElement | null>(null);
   const portalElements = React.useMemo(
     () => (floatingUiElement ? { default: floatingUiElement } : undefined),
     [floatingUiElement],
   );
+
+  // Keep the editor's focus/selection when tapping a toolbar button by
+  // cancelling the default focus move on mousedown. The toolbar mounts with
+  // BlockNoteView, so the effect re-runs once floatingUiElement exists.
+  const toolbarRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const el = toolbarRef.current;
+    if (!el) return undefined;
+    const handler = (e: MouseEvent) => e.preventDefault();
+    el.addEventListener('mousedown', handler);
+    return () => el.removeEventListener('mousedown', handler);
+  }, [editable, floatingUiElement]);
 
   // Keep editor focus when clicking SideMenu/DragHandleMenu items.
   // Skip native editable controls and BlockNote form popovers so their focus is preserved.
@@ -832,20 +746,12 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
             max-width: 100%;
             width: auto;
           }
-          /* The static toolbar is portalled ahead of BlockNote's root so its
-             selection-driven DOM changes cannot disturb the editor selection. */
+          /* Toolbar and editor are siblings inside .bn-container. DOM order matches
+             visual order (toolbar first, editor second), so tab order is correct. */
           .bn-container {
             display: flex;
             flex-direction: column;
             height: 100%;
-          }
-          .bn-static-toolbar-host {
-            flex-shrink: 0;
-          }
-          .bn-static-toolbar-host ~ .bn-container {
-            flex: 1 1 0;
-            min-height: 0;
-            height: auto;
           }
           .bn-mantine button, .bn-mantine select {
             height: 100%;
@@ -858,8 +764,6 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
             padding-block: 4px;
             flex-shrink: 0;
             border-bottom: 1px solid #d4d9df;
-            min-height: 66px;
-            box-sizing: border-box;
           }
           .bn-toolbar-row .bn-formatting-toolbar {
             box-shadow: none;
@@ -921,32 +825,24 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
           />
         </Styled.UploadWarning>
       )}
-      {STATIC_FORMATTING_TOOLBAR_ENABLED && editable && (
-        <div
-          ref={setStaticToolbarElement}
-          className="bn-mantine bn-static-toolbar-host"
-          data-mantine-color-scheme={darkTheme ? 'dark' : 'light'}
-        />
-      )}
       {portalElements && (
         <BlockNoteView
           editable={editable}
           editor={editor}
           theme={darkTheme ? 'dark' : 'light'}
-          formattingToolbar={!STATIC_FORMATTING_TOOLBAR_ENABLED}
+          formattingToolbar={!STATIC_FORMATTING_TOOLBAR_ENABLED && !insertImagesEnabled}
           slashMenu={false}
           filePanel={!insertImagesEnabled}
           renderEditor={false}
           portalElements={portalElements}
         >
-          {STATIC_FORMATTING_TOOLBAR_ENABLED && editable && staticToolbarElement && createPortal(
+          {STATIC_FORMATTING_TOOLBAR_ENABLED && editable && (
             <ToolbarWithAccessibleMenus>
               <div
+                ref={toolbarRef}
                 role="toolbar"
                 className="bn-toolbar-row"
                 data-test="blockNoteToolbar"
-                onPointerDownCapture={(e) => e.preventDefault()}
-                onMouseDownCapture={(e) => e.preventDefault()}
                 onKeyDown={(e) => { if (e.key === 'Escape') editor.focus(); }}
               >
                 <FormattingToolbar>
@@ -968,16 +864,13 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
                   <TextAlignSelect key="textAlignSelect" />
                   <NestBlockButton key="nestBlockButton" />
                   <UnnestBlockButton key="unnestBlockButton" />
-                  {insertImagesEnabled && (
-                    <>
-                      <ReplaceImageButton />
-                      <InsertImageButton editor={editor} />
-                    </>
-                  )}
+                  {insertImagesEnabled && <InsertImageButton editor={editor} />}
                 </FormattingToolbar>
               </div>
-            </ToolbarWithAccessibleMenus>,
-            staticToolbarElement,
+            </ToolbarWithAccessibleMenus>
+          )}
+          {!STATIC_FORMATTING_TOOLBAR_ENABLED && insertImagesEnabled && (
+            <FormattingToolbarController formattingToolbar={SharedNotesFloatingToolbar} />
           )}
           <BlockNoteViewEditor>
             <SuggestionMenuController
