@@ -83,7 +83,7 @@ interface WebcamComponentProps {
 
 const RESIZE_EDGES: ResizeEdge[] = ['top', 'right', 'bottom', 'left'];
 
-const WebcamComponent: React.FC<WebcamComponentProps> = ({
+export const WebcamComponent: React.FC<WebcamComponentProps> = ({
   position,
   isDraggable,
   resizableEdge,
@@ -153,6 +153,8 @@ const WebcamComponent: React.FC<WebcamComponentProps> = ({
   useEffect(() => () => {
     if (cameraDockGridSettleTimeoutRef.current !== null) {
       clearTimeout(cameraDockGridSettleTimeoutRef.current);
+      // the settle that would have cleared the resizing flag will not run
+      layoutContextDispatch({ type: ACTIONS.SET_CAMERA_DOCK_IS_RESIZING, value: false });
     }
   }, []);
 
@@ -244,6 +246,21 @@ const WebcamComponent: React.FC<WebcamComponentProps> = ({
       storeSettledSize();
       stopCameraDockResize();
     }
+  };
+
+  // The handle was disabled or removed mid-drag, typically because the layout changed under it (the
+  // presenter closed the presentation: the dock now fills its area). The box drawn now is not the size
+  // the user dragged, so nothing is stored; the dock goes back to the size it had before the drag.
+  const onResizeLost = () => {
+    if (cameraDockGridSettleTimeoutRef.current !== null) {
+      clearTimeout(cameraDockGridSettleTimeoutRef.current);
+      cameraDockGridSettleTimeoutRef.current = null;
+    }
+    setIsResizing(false);
+    layoutContextDispatch({
+      type: ACTIONS.SET_CAMERA_DOCK_IS_RESIZING,
+      value: false,
+    });
   };
 
   const handleWebcamDragStart = () => {
@@ -346,6 +363,7 @@ const WebcamComponent: React.FC<WebcamComponentProps> = ({
                 onResizeStart={onResizeStart}
                 onResize={(delta) => onResize(edge, delta)}
                 onResizeEnd={onResizeEnd}
+                onResizeLost={onResizeLost}
               />
             ))}
           </div>

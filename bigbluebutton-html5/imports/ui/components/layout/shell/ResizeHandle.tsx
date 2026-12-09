@@ -16,6 +16,12 @@ export interface ResizeHandleProps {
   /** the growth in px since the drag started, at most once per animation frame */
   onResize?: (delta: number) => void;
   onResizeEnd?: (delta: number) => void;
+  /**
+   * Called instead of onResizeEnd when the drag ends because the handle was disabled or removed: the
+   * box may already be drawn in a new state by then, so it is not the size the user dragged. Without
+   * it, onResizeEnd is called as for any other end.
+   */
+  onResizeLost?: (delta: number) => void;
 }
 
 const DEFAULT_STYLES: Record<ResizeEdge, React.CSSProperties> = {
@@ -55,10 +61,18 @@ const ResizeHandle: React.FC<ResizeHandleProps> = ({
   onResizeStart,
   onResize,
   onResizeEnd,
+  onResizeLost,
 }) => {
   const start = useRef<{ x: number; y: number } | null>(null);
+  // the pointer that started the drag: another finger on the same handle is not part of it
+  const activePointer = useRef<number | null>(null);
   const latest = useRef(0);
   const frame = useRef<number | null>(null);
+
+  // an event of a pointer other than the one dragging (events without a pointer id count as the same)
+  const isOtherPointer = (e: React.PointerEvent<HTMLDivElement>) => (
+    e.pointerId !== undefined && activePointer.current !== null && e.pointerId !== activePointer.current
+  );
 
   const cancelFrame = () => {
     if (frame.current !== null) window.cancelAnimationFrame(frame.current);
@@ -72,6 +86,8 @@ const ResizeHandle: React.FC<ResizeHandleProps> = ({
     e.preventDefault();
     e.stopPropagation();
     if (e.currentTarget.setPointerCapture) e.currentTarget.setPointerCapture(e.pointerId);
+    if (start.current) return;
+    activePointer.current = e.pointerId ?? null;
     start.current = { x: e.clientX, y: e.clientY };
     latest.current = 0;
     onResizeStart?.();
@@ -89,6 +105,7 @@ const ResizeHandle: React.FC<ResizeHandleProps> = ({
   ) => {
     if (!start.current) return;
     start.current = null;
+    activePointer.current = null;
     cancelFrame();
     if (target && pointerId !== undefined && target.releasePointerCapture
       && target.hasPointerCapture?.(pointerId)) {
@@ -97,8 +114,9 @@ const ResizeHandle: React.FC<ResizeHandleProps> = ({
     // React cannot flush from an effect; there the box goes away or stops resizing anyway
     if (onResize && inEffect) onResize(delta);
     else if (onResize) flushSync(() => onResize(delta));
-    onResizeEnd?.(delta);
-  }, [onResize, onResizeEnd]);
+    if (inEffect && onResizeLost) onResizeLost(delta);
+    else onResizeEnd?.(delta);
+  }, [onResize, onResizeEnd, onResizeLost]);
 
   // a handle disabled or removed mid-drag hears no end: end the drag where the last move left it
   const endRef = useRef(end);
@@ -109,7 +127,7 @@ const ResizeHandle: React.FC<ResizeHandleProps> = ({
   useEffect(() => () => endRef.current(null, undefined, latest.current, { inEffect: true }), []);
 
   const onPointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-    if (!start.current) return;
+    if (!start.current || isOtherPointer(e)) return;
     // a mouse moving with no button down was released where this element did not hear it
     if (e.pointerType === 'mouse' && e.buttons === 0) {
       end(e.currentTarget, e.pointerId, latest.current);
@@ -124,11 +142,12 @@ const ResizeHandle: React.FC<ResizeHandleProps> = ({
   }, [edge, onResize, end]);
 
   const onPointerUp = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
-    if (!start.current) return;
+    if (!start.current || isOtherPointer(e)) return;
     end(e.currentTarget, e.pointerId, growth(edge, e.clientX - start.current.x, e.clientY - start.current.y));
   }, [edge, end]);
 
   const onDragLost = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (isOtherPointer(e)) return;
     end(e.currentTarget, e.pointerId, latest.current);
   }, [end]);
 

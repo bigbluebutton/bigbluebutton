@@ -167,6 +167,48 @@ describe('ResizeHandle', () => {
     expect(second.onResizeEnd).toHaveBeenCalledWith(-5);
   });
 
+  it('reports a drag lost to a disabled or removed handle to onResizeLost, not onResizeEnd', () => {
+    const onResizeEnd = vi.fn();
+    const onResizeLost = vi.fn();
+    const handleOf = (disabled: boolean) => (
+      <ResizeHandle
+        edge="right"
+        dataTest="handle"
+        disabled={disabled}
+        onResizeEnd={onResizeEnd}
+        onResizeLost={onResizeLost}
+      />
+    );
+    const { container, rerender } = render(handleOf(false));
+    const handle = container.querySelector('[data-test="handle"]') as HTMLElement;
+    fireEvent.pointerDown(handle, { button: 0, clientX: 100, clientY: 50 });
+    fireEvent.pointerMove(handle, { clientX: 112, clientY: 50 });
+    rerender(handleOf(true));
+    expect(onResizeLost).toHaveBeenCalledWith(12);
+    expect(onResizeEnd).not.toHaveBeenCalled();
+  });
+
+  it('ignores a second pointer on the handle while a drag is on', () => {
+    const {
+      handle, onResizeStart, onResize, onResizeEnd,
+    } = setup();
+    fireEvent.pointerDown(handle, {
+      button: 0, clientX: 100, clientY: 50, pointerId: 1,
+    });
+    fireEvent.pointerDown(handle, {
+      button: 0, clientX: 300, clientY: 50, pointerId: 2,
+    });
+    fireEvent.pointerMove(handle, { clientX: 340, clientY: 50, pointerId: 2 });
+    fireEvent.pointerUp(handle, { clientX: 340, clientY: 50, pointerId: 2 });
+    frame();
+    expect(onResizeStart).toHaveBeenCalledTimes(1);
+    expect(onResize).not.toHaveBeenCalled();
+    expect(onResizeEnd).not.toHaveBeenCalled();
+    fireEvent.pointerMove(handle, { clientX: 120, clientY: 50, pointerId: 1 });
+    fireEvent.pointerUp(handle, { clientX: 120, clientY: 50, pointerId: 1 });
+    expect(onResizeEnd).toHaveBeenCalledWith(20);
+  });
+
   it('ignores moves and ends without a drag', () => {
     const { handle, onResize, onResizeEnd } = setup();
     fireEvent.pointerMove(handle, { clientX: 5, clientY: 0 });
