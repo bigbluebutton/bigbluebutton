@@ -33,7 +33,7 @@ const SearchContainer = styled.div`
   box-shadow: none;
   cursor: text;
 
-  &:has(:focus-visible) {
+  &:focus-within {
     outline: ${borderSize} solid ${focusRingColor};
     outline-offset: ${borderSizeSmall};
   }

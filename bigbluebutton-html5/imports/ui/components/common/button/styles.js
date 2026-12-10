@@ -198,6 +198,14 @@ const ButtonWrapper = styled(BaseButton)`
     box-shadow: none;
   }
 
+  &[aria-disabled="true"]:focus-visible > span {
+    opacity: 1;
+
+    & > * {
+      opacity: .65;
+    }
+  }
+
   & > span {
     display: block;
     text-align: center;

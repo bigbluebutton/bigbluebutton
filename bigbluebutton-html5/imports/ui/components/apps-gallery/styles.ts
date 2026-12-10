@@ -191,7 +191,7 @@ const SearchWrapper = styled.div`
   border-radius: ${lgBorderRadius};
   background-color: ${colorWhite};
 
-  &:has(:focus-visible) {
+  &:focus-within {
     outline: ${borderSize} solid ${focusRingColor};
     outline-offset: ${borderSizeSmall};
   }
