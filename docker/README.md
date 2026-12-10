@@ -18,10 +18,11 @@ BBB_IMAGE_REGISTRY=registry.example.com/bbb BBB_IMAGE_TAG=dev docker buildx bake
 
 Images are named `${BBB_IMAGE_REGISTRY}/bbb-<target>:${BBB_IMAGE_TAG}` (defaults
 `ghcr.io/bigbluebutton/bigbluebutton` and `latest`). `CLIENT_BUILD` sets the build id of the
-HTML5 client. `bbb-webrtc-sfu`, `bbb-webrtc-recorder`, `bbb-webhooks`, `bbb-playback` and
-`bbb-presentation-video` (in `bbb-record-and-playback`) are fetched by running their
-`*.placeholder.sh` at the repository root, the same scripts the package build runs, so the images
-and the packages build the version pinned in one place.
+HTML5 client. `bbb-webrtc-sfu`, `bbb-webrtc-recorder`, `bbb-webhooks`, `bbb-playback`,
+`bbb-presentation-video` (in `bbb-record-and-playback`) and the Hasura engine, CLI and entrypoint
+(`hasura-graphql-engine`, in `bbb-graphql-server`) are fetched by running their `*.placeholder.sh`
+at the repository root, the same scripts the package build runs, so the images and the packages
+build the version pinned in one place.
 
 CI (`.github/workflows/build-all-images.yml`) builds every image for amd64 on pull requests. On
 pushes to the develop and release branches and on tags, it builds amd64 and arm64 and pushes
@@ -198,5 +199,5 @@ is described in [Install with Docker Compose](../docs/docs/administration/docker
 page of the administration documentation.
 
 To run it on your own machine and replace an image with your own build (and the HTML5 client
-with the webpack dev server), see "Develop with Docker Compose" in the
+with the Vite dev server), see "Develop with Docker Compose" in the
 [development guide](../docs/docs/development/dev-guide.md).
