@@ -4,11 +4,13 @@ import { layoutSelectInput, layoutDispatch } from '/imports/ui/components/layout
 import { Input } from '/imports/ui/components/layout/layoutTypes';
 
 const SidebarContentAuxiliaryContainer = () => {
-  const sidebarContentAuxiliaryInput = layoutSelectInput((i: Input) => i.sidebarContentAuxiliary);
+  const isOpen = layoutSelectInput((i: Input) => i.sidebarContentAuxiliary.isOpen);
+  const sidebarContentPanel = layoutSelectInput(
+    (i: Input) => i.sidebarContentAuxiliary.sidebarContentPanel,
+  );
   const layoutContextDispatch = layoutDispatch();
-  const { sidebarContentPanel } = sidebarContentAuxiliaryInput;
 
-  if (!sidebarContentAuxiliaryInput.isOpen) return null;
+  if (!isOpen) return null;
 
   return (
     <SidebarContentAuxiliary
@@ -19,4 +21,4 @@ const SidebarContentAuxiliaryContainer = () => {
   );
 };
 
-export default SidebarContentAuxiliaryContainer;
+export default React.memo(SidebarContentAuxiliaryContainer);

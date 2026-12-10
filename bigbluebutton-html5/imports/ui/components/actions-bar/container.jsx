@@ -1,5 +1,6 @@
 import React, {
   useContext,
+  useMemo,
   memo,
 } from 'react';
 import { useIntl } from 'react-intl';
@@ -34,12 +35,31 @@ import connectionStatus from '../../core/graphql/singletons/connectionStatus';
 import useSettings from '/imports/ui/services/settings/hooks/useSettings';
 import { SETTINGS } from '/imports/ui/services/settings/enums';
 
+const EMPTY_ARRAY = [];
+
+const projectMeetingForActionsBar = (m) => ({
+  externalVideo: m.externalVideo
+    ? { externalVideoUrl: m.externalVideo.externalVideoUrl }
+    : m.externalVideo,
+  componentsFlags: m.componentsFlags ? {
+    isSharedNotesPinned: m.componentsFlags.isSharedNotesPinned,
+    hasScreenshare: m.componentsFlags.hasScreenshare,
+    hasCameraAsContent: m.componentsFlags.hasCameraAsContent,
+    hasTimer: m.componentsFlags.hasTimer,
+  } : m.componentsFlags,
+});
+
+const projectCurrentUserForActionsBar = (user) => ({
+  presenter: user.presenter,
+  isModerator: user.isModerator,
+});
+
 const ActionsBarContainer = (props) => {
   const { presentationIsOpen } = props;
   const hasActionBar = layoutSelectInput((i) => i.actionBar.hasActionBar);
   const layoutContextDispatch = layoutDispatch();
-  const sidebarNavigation = layoutSelectInput((i) => i.sidebarNavigation);
-  const sidebarContent = layoutSelectInput((i) => i.sidebarContent);
+  const sidebarNavigationIsOpen = layoutSelectInput((i) => i.sidebarNavigation.isOpen);
+  const sidebarContentIsOpen = layoutSelectInput((i) => i.sidebarContent.isOpen);
 
   const { data: presentationPageData } = useDeduplicatedSubscription(
     CURRENT_PRESENTATION_PAGE_SUBSCRIPTION,
@@ -47,34 +67,24 @@ const ActionsBarContainer = (props) => {
   const presentationPage = presentationPageData?.pres_page_curr[0] || {};
   const isThereCurrentPresentation = !!presentationPage?.presentationId;
 
-  const genericMainContent = layoutSelectInput((i) => i.genericMainContent);
-  const isThereGenericMainContent = !!genericMainContent.genericContentId;
+  const isThereGenericMainContent = layoutSelectInput(
+    (i) => !!i.genericMainContent.genericContentId,
+  );
 
-  const { data: currentMeeting } = useMeeting((m) => ({
-    externalVideo: m.externalVideo,
-    componentsFlags: m.componentsFlags,
-  }));
+  const { data: currentMeeting } = useMeeting(projectMeetingForActionsBar);
 
   const isSharingVideo = !!currentMeeting?.externalVideo?.externalVideoUrl;
 
   const {
     pluginsExtensibleAreasAggregatedState,
   } = useContext(PluginsContext);
-  let actionBarItems = [];
-  if (pluginsExtensibleAreasAggregatedState.actionsBarItems) {
-    actionBarItems = [
-      ...pluginsExtensibleAreasAggregatedState.actionsBarItems,
-    ];
-  }
+  const actionBarItems = pluginsExtensibleAreasAggregatedState.actionsBarItems || EMPTY_ARRAY;
 
-  const { data: currentUserData } = useCurrentUser((user) => ({
-    presenter: user.presenter,
-    isModerator: user.isModerator,
-  }));
+  const { data: currentUserData } = useCurrentUser(projectCurrentUserForActionsBar);
 
-  const currentUser = {
+  const currentUser = useMemo(() => ({
     userId: Auth.userID,
-  };
+  }), []);
   const amIPresenter = currentUserData?.presenter;
   const amIModerator = currentUserData?.isModerator;
 
@@ -90,8 +100,6 @@ const ActionsBarContainer = (props) => {
   const isReactionsButtonEnabled = useIsUserReactionsEnabled();
   const layoutSettings = useSettings(SETTINGS.LAYOUT);
   const { selectedLayout } = layoutSettings;
-  const { isOpen: sidebarNavigationIsOpen } = sidebarNavigation;
-  const { isOpen: sidebarContentIsOpen } = sidebarContent;
   const ariaHidden = sidebarNavigationIsOpen
     && sidebarContentIsOpen
     && isMobile;

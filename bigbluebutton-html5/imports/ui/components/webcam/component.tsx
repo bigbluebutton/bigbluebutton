@@ -1,5 +1,5 @@
 import React, {
-  useState, useEffect, useRef, useCallback,
+  useState, useEffect, useRef, useCallback, useMemo,
 } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 import Draggable, { DraggableEvent } from 'react-draggable';
@@ -30,7 +30,6 @@ import VideoService from '/imports/ui/components/video-provider/service';
 import Storage from '/imports/ui/services/storage/session';
 import Styled from './styles';
 import { Input, Layout } from '/imports/ui/components/layout/layoutTypes';
-import { VideoItem } from '/imports/ui/components/video-provider/types';
 import { VIDEO_TYPES } from '/imports/ui/components/video-provider/enums';
 import useDeduplicatedSubscription from '/imports/ui/core/hooks/useDeduplicatedSubscription';
 import { useStorageKey } from '/imports/ui/services/storage/hooks';
@@ -73,7 +72,7 @@ interface WebcamComponentProps {
   swapLayout: boolean;
   focusedId: string;
   layoutContextDispatch: (...args: unknown[]) => void;
-  fullscreen: Layout['fullscreen'];
+  isWebcamFullscreen: boolean;
   isPresenter: boolean;
   presentationIsOpen: boolean;
   cameraOptimalGridSize: Input['cameraDock']['cameraOptimalGridSize'];
@@ -90,7 +89,7 @@ const WebcamComponent: React.FC<WebcamComponentProps> = ({
   swapLayout,
   focusedId,
   layoutContextDispatch,
-  fullscreen,
+  isWebcamFullscreen,
   isPresenter,
   presentationIsOpen,
   cameraOptimalGridSize: cameraSize,
@@ -99,7 +98,7 @@ const WebcamComponent: React.FC<WebcamComponentProps> = ({
 }) => {
   const [isResizing, setIsResizing] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-  const [isFullScreen, setIsFullScreen] = useState(false);
+  const isFullScreen = isWebcamFullscreen;
   const [draggedAtLeastOneTime, setDraggedAtLeastOneTime] = useState(false);
   const dockRef = useRef<HTMLDivElement | null>(null);
   const areaRef = useRef<HTMLDivElement | null>(null);
@@ -155,10 +154,6 @@ const WebcamComponent: React.FC<WebcamComponentProps> = ({
       clearTimeout(cameraDockGridSettleTimeoutRef.current);
     }
   }, []);
-
-  useEffect(() => {
-    setIsFullScreen(fullscreen.group === 'webcams');
-  }, [fullscreen]);
 
   useEffect(() => {
     const cams = document.getElementById('cameraDock');
@@ -356,35 +351,33 @@ const WebcamComponent: React.FC<WebcamComponentProps> = ({
   );
 };
 
+const MemoWebcamComponent = React.memo(WebcamComponent);
+
+type CurrentUserProjectionArg = Parameters<NonNullable<Parameters<typeof useCurrentUser>[0]>>[0];
+
+const projectCurrentUserForWebcam = (user: CurrentUserProjectionArg) => ({
+  presenter: user.presenter,
+});
+
 const WebcamContainer: React.FC = () => {
-  const fullscreen = layoutSelect((i: Layout) => i.fullscreen);
+  const isWebcamFullscreen = layoutSelect((i: Layout) => i.fullscreen.group === 'webcams');
   const isRTL = layoutSelect((i: Layout) => i.isRTL);
-  const cameraDockInput = layoutSelectInput((i: Input) => i.cameraDock);
-  const presentationInput = layoutSelectInput((i: Input) => i.presentation);
+  const cameraOptimalGridSize = layoutSelectInput(
+    (i: Input) => i.cameraDock.cameraOptimalGridSize,
+  );
+  const focusedId = layoutSelectInput((i: Input) => i.cameraDock.focusedId);
+  const presentationIsOpen = layoutSelectInput((i: Input) => i.presentation.isOpen);
   const shell = useShellState();
   const layoutContextDispatch = layoutDispatch();
   const { data: presentationPageData } = useDeduplicatedSubscription<
     CurrentPresentationPageSubscriptionResponse>(CURRENT_PRESENTATION_PAGE_SUBSCRIPTION);
   const presentationPage = presentationPageData?.pres_page_curr[0];
   const hasPresentation = !!presentationPage?.presentationId;
-  const { isOpen: presentationIsOpen } = presentationInput;
   const isLayoutSwapped = !presentationIsOpen;
 
   const swapLayout = !hasPresentation || isLayoutSwapped;
 
-  let floatingOverlay = false;
-  let hideOverlay = false;
-
-  if (swapLayout) {
-    floatingOverlay = true;
-    hideOverlay = true;
-  }
-
-  const { cameraOptimalGridSize, focusedId } = cameraDockInput;
-
-  const { data: currentUserData } = useCurrentUser((user) => ({
-    presenter: user.presenter,
-  }));
+  const { data: currentUserData } = useCurrentUser(projectCurrentUserForWebcam);
   const { selectedLayout } = useSettings(SETTINGS.LAYOUT) as { selectedLayout: string };
   const isUnifiedLayout = selectedLayout === LAYOUT_TYPE.UNIFIED_LAYOUT;
   const snapToCameraGrid = isUnifiedLayout;
@@ -407,44 +400,43 @@ const WebcamContainer: React.FC = () => {
     });
   }, [numCamerasValue]);
 
-  let usersVideo: VideoItem[];
-  if (gridUsers.length > 0) {
-    usersVideo = [
-      ...videoUsers,
-      ...gridUsers,
-    ];
-  } else {
-    usersVideo = videoUsers;
-  }
+  const hasAnyVideo = videoUsers.length > 0 || gridUsers.length > 0;
 
   const audioModalIsOpen = useStorageKey('audioModalIsOpen');
+
+  // The selector builds a new object each call: keep one per set of edges, or the
+  // memoized dock would re-render on every shell update.
+  const edges = shell ? resizableCameraDockEdges(shell) : undefined;
+  const {
+    top = false, right = false, bottom = false, left = false,
+  } = edges ?? {};
+  const resizableEdge = useMemo(() => ({
+    top, right, bottom, left,
+  }), [top, right, bottom, left]);
 
   if (!shell) return null;
   const position = cameraDockPosition(shell) ?? '';
 
-  return isCameraDockShown(shell) && !audioModalIsOpen && (usersVideo.length > 0 || isGridEnabled)
+  return isCameraDockShown(shell) && !audioModalIsOpen && (hasAnyVideo || isGridEnabled)
     ? (
-      <WebcamComponent
+      <MemoWebcamComponent
         {...{
           position,
           isDraggable: isCameraDockDraggable(shell),
-          resizableEdge: resizableCameraDockEdges(shell),
+          resizableEdge,
           swapLayout,
-          usersVideo,
           focusedId,
           cameraOptimalGridSize,
           snapToCameraGrid,
           layoutContextDispatch,
-          fullscreen,
+          isWebcamFullscreen,
           isPresenter: currentUserData?.presenter ?? false,
           presentationIsOpen,
           isRTL,
-          floatingOverlay,
-          hideOverlay,
         }}
       />
     )
     : null;
 };
 
-export default WebcamContainer;
+export default React.memo(WebcamContainer);

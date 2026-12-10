@@ -120,6 +120,8 @@ interface VideoListState {
 class VideoList extends Component<VideoListProps, VideoListState> {
   private ticking: boolean;
 
+  private resizeRafId: number | null;
+
   private grid: HTMLDivElement | null;
 
   private canvas: HTMLDivElement | null;
@@ -147,6 +149,7 @@ class VideoList extends Component<VideoListProps, VideoListState> {
     };
 
     this.ticking = false;
+    this.resizeRafId = null;
     this.grid = null;
     this.canvas = null;
     this.failedMediaElements = [];
@@ -211,6 +214,12 @@ class VideoList extends Component<VideoListProps, VideoListState> {
   componentWillUnmount() {
     window.removeEventListener('resize', this.handleCanvasResize, false);
     window.removeEventListener('videoPlayFailed', this.handlePlayElementFailed);
+    if (this.resizeRafId !== null) {
+      window.cancelAnimationFrame(this.resizeRafId);
+      this.resizeRafId = null;
+    }
+    this.ticking = false;
+    (this.handleCanvasResize as { cancel?: () => void }).cancel?.();
   }
 
   handleAllowAutoplay() {
@@ -342,7 +351,8 @@ class VideoList extends Component<VideoListProps, VideoListState> {
 
   handleCanvasResize() {
     if (!this.ticking) {
-      window.requestAnimationFrame(() => {
+      this.resizeRafId = window.requestAnimationFrame(() => {
+        this.resizeRafId = null;
         this.ticking = false;
         this.setOptimalGrid();
       });
@@ -416,6 +426,14 @@ class VideoList extends Component<VideoListProps, VideoListState> {
         height: optimalGrid.height,
       },
     });
+    const { optimalGrid: prevOptimalGrid } = this.state;
+    if (prevOptimalGrid.columns === optimalGrid.columns
+      && prevOptimalGrid.rows === optimalGrid.rows
+      && prevOptimalGrid.width === optimalGrid.width
+      && prevOptimalGrid.height === optimalGrid.height
+      && prevOptimalGrid.filledArea === optimalGrid.filledArea) {
+      return;
+    }
     this.setState({
       optimalGrid,
     });

@@ -5,9 +5,11 @@ import { Input } from '/imports/ui/components/layout/layoutTypes';
 import { SidebarContentContanerProps } from './types';
 
 const SidebarContentContainer = ({ isSharedNotesPinned }: SidebarContentContanerProps) => {
-  const sidebarContentInput = layoutSelectInput((i: Input) => i.sidebarContent);
+  const isOpen = layoutSelectInput((i: Input) => i.sidebarContent.isOpen);
+  const sidebarContentPanel = layoutSelectInput(
+    (i: Input) => i.sidebarContent.sidebarContentPanel,
+  );
   const layoutContextDispatch = layoutDispatch();
-  const { sidebarContentPanel, isOpen } = sidebarContentInput;
 
   if (!isOpen) return null;
 
@@ -20,4 +22,4 @@ const SidebarContentContainer = ({ isSharedNotesPinned }: SidebarContentContaner
   );
 };
 
-export default SidebarContentContainer;
+export default React.memo(SidebarContentContainer);

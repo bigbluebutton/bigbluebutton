@@ -16,15 +16,15 @@ import { ACTIONS, DEVICE_TYPE, PANELS } from '/imports/ui/components/layout/enum
 import useHasUnreadNotes from '/imports/ui/components/notes/hooks/useHasUnreadNotes';
 import useHasUnreadChatMessages from '/imports/ui/components/chat/hooks/useHasUnreadChatMessages';
 import { useIsPollingEnabled, useIsTimerFeatureEnabled } from '/imports/ui/services/features';
-import useIsPanelOpened from './hooks/useIsPanelOpened';
+import useIsSpecificPanelOpened from './hooks/useIsSpecificPanelOpened';
+
+const projectCurrentUserForSidebarNav = (u: Partial<User>) => ({
+  presenter: u?.presenter,
+  isModerator: u?.isModerator,
+});
 
 const SidebarNavigationContainer = () => {
-  const { data: currentUser } = useCurrentUser((u: Partial<User>) => (
-    {
-      presenter: u?.presenter,
-      isModerator: u?.isModerator,
-    }
-  ));
+  const { data: currentUser } = useCurrentUser(projectCurrentUserForSidebarNav);
   const isPresenter = currentUser?.presenter || false;
   const isModerator = currentUser?.isModerator || false;
 
@@ -33,8 +33,7 @@ const SidebarNavigationContainer = () => {
   } = useTimer();
   const intl = useIntl();
   const sidebarNavigationInput = layoutSelectInput((i: Input) => i.sidebarNavigation);
-  const deviceType = layoutSelect((i: Layout) => i.deviceType);
-  const isMobile = deviceType === DEVICE_TYPE.MOBILE;
+  const isMobile = layoutSelect((i: Layout) => i.deviceType === DEVICE_TYPE.MOBILE);
   const layoutContextDispatch = layoutDispatch();
   const isPollingEnabled = useIsPollingEnabled();
   const isTimerFeatureEnabled = useIsTimerFeatureEnabled();
@@ -46,15 +45,16 @@ const SidebarNavigationContainer = () => {
   const timerIsRegistered = useMemo(() => (
     Object.keys(registeredApps).includes(TIMER_APP_KEY)), [registeredApps]);
 
-  const isPanelOpened = useIsPanelOpened();
+  const isNotesPanelOpened = useIsSpecificPanelOpened(PANELS.SHARED_NOTES);
+  const isChatPanelOpened = useIsSpecificPanelOpened(PANELS.CHAT);
   const hasUnreadNotes = useHasUnreadNotes({
-    isNotesPanelOpened: isPanelOpened(PANELS.SHARED_NOTES),
+    isNotesPanelOpened,
     skip: !isMobile,
   });
   const {
     hasUnreadMessages,
   } = useHasUnreadChatMessages({
-    isChatPanelOpened: isPanelOpened(PANELS.CHAT),
+    isChatPanelOpened,
     skip: !isMobile,
   });
 
@@ -132,4 +132,4 @@ const SidebarNavigationContainer = () => {
   );
 };
 
-export default SidebarNavigationContainer;
+export default React.memo(SidebarNavigationContainer);

@@ -1,5 +1,4 @@
-import React, { useContext } from 'react';
-import { defineMessages, useIntl } from 'react-intl';
+import React, { memo, useContext } from 'react';
 import { useReactiveVar } from '@apollo/client';
 import Auth from '/imports/ui/services/auth';
 import getFromUserSettings from '/imports/ui/services/users-settings';
@@ -8,28 +7,28 @@ import { layoutDispatch, layoutSelectInput } from '../layout/context';
 import { PluginsContext } from '/imports/ui/components/components-data/plugin-context/context';
 import useCurrentUser from '/imports/ui/core/hooks/useCurrentUser';
 import useMeeting from '../../core/hooks/useMeeting';
-import { registerTitleView } from '/imports/utils/dom-utils';
 import connectionStatus from '../../core/graphql/singletons/connectionStatus';
 
-const intlMessages = defineMessages({
-  defaultViewLabel: {
-    id: 'app.title.defaultViewLabel',
-    description: 'view name appended to document title',
-  },
+const EMPTY_ARRAY = [];
+
+const projectCurrentUserForNavBar = (user) => ({
+  isModerator: user.isModerator,
+});
+
+const projectMeetingForNavBar = (m) => ({
+  name: m.name,
+  meetingId: m.meetingId,
 });
 
 const NavBarContainer = (props) => {
   const { pluginsExtensibleAreasAggregatedState } = useContext(PluginsContext);
-  const intl = useIntl();
 
   const hasNavBar = layoutSelectInput((i) => i.navBar.hasNavBar);
   // the top row is hidden by bbb_hide_controls (layout/observer.tsx)
   const hideTopRow = getFromUserSettings('bbb_hide_controls', false);
   const layoutContextDispatch = layoutDispatch();
 
-  const { data: currentUserData } = useCurrentUser((user) => ({
-    isModerator: user.isModerator,
-  }));
+  const { data: currentUserData } = useCurrentUser(projectCurrentUserForNavBar);
   const amIModerator = currentUserData?.isModerator;
 
   const hideNavBar = getFromUserSettings('bbb_hide_nav_bar', false);
@@ -47,10 +46,7 @@ const NavBarContainer = (props) => {
   let meetingTitle;
   const connected = useReactiveVar(connectionStatus.getConnectedStatusVar());
 
-  const { data: meeting } = useMeeting((m) => ({
-    name: m.name,
-    meetingId: m.meetingId,
-  }));
+  const { data: meeting } = useMeeting(projectMeetingForNavBar);
 
   if (meeting) {
     meetingTitle = meeting.name;
@@ -58,12 +54,7 @@ const NavBarContainer = (props) => {
 
   if (hideNavBar || hasNavBar === false) return null;
 
-  let pluginNavBarItems = [];
-  if (pluginsExtensibleAreasAggregatedState.navBarItems) {
-    pluginNavBarItems = [
-      ...pluginsExtensibleAreasAggregatedState.navBarItems,
-    ];
-  }
+  const pluginNavBarItems = pluginsExtensibleAreasAggregatedState.navBarItems || EMPTY_ARRAY;
 
   return (
     <NavBar
@@ -85,4 +76,4 @@ const NavBarContainer = (props) => {
   );
 };
 
-export default NavBarContainer;
+export default memo(NavBarContainer);

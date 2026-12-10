@@ -29,6 +29,12 @@ interface VideoListItemContainerProps {
   raisedHandPosition: number;
 }
 
+type CurrentUserProjectionArg = Parameters<NonNullable<Parameters<typeof useCurrentUser>[0]>>[0];
+
+const projectCurrentUserForVideoListItem = (user: CurrentUserProjectionArg) => ({
+  isModerator: user.isModerator,
+});
+
 // One array for every tile while the key is unset, so the item memo holds.
 const NO_DISABLED_CAMS: string[] = [];
 
@@ -49,17 +55,13 @@ const VideoListItemContainer: React.FC<VideoListItemContainerProps> = (props) =>
     raisedHandPosition,
   } = props;
 
-  const fullscreen = layoutSelect((i: Layout) => i.fullscreen);
-  const { element } = fullscreen;
-  const isFullscreenContext = (element === cameraId);
+  const isFullscreenContext = layoutSelect((i: Layout) => i.fullscreen.element === cameraId);
   const layoutContextDispatch = layoutDispatch();
   const isRTL = layoutSelect((i: Layout) => i.isRTL);
   // @ts-ignore Untyped object
   const { selfViewDisable: settingsSelfViewDisable } = useSettings(SETTINGS.APPLICATION);
 
-  const { data: currentUserData } = useCurrentUser((user) => ({
-    isModerator: user.isModerator,
-  }));
+  const { data: currentUserData } = useCurrentUser(projectCurrentUserForVideoListItem);
 
   const amIModerator = currentUserData?.isModerator;
 
@@ -74,7 +76,9 @@ const VideoListItemContainer: React.FC<VideoListItemContainerProps> = (props) =>
     [onVirtualBgDrop, cameraId],
   );
 
-  const { hideNotificationToasts } = layoutSelectInput((i: Input) => i.notificationsBar);
+  const hideNotificationToasts = layoutSelectInput(
+    (i: Input) => i.notificationsBar.hideNotificationToasts,
+  );
   const hideNotifications = hideNotificationToasts
     || getFromUserSettings('bbb_hide_notifications', false);
 

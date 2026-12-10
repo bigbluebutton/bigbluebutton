@@ -33,8 +33,7 @@ const SidebarContent = (props: SidebarContentProps) => {
   } = props;
 
   const isRTL = layoutSelect((i: Layout) => i.isRTL);
-  const deviceType = layoutSelect((i: Layout) => i.deviceType);
-  const isMobile = deviceType === DEVICE_TYPE.MOBILE;
+  const isMobile = layoutSelect((i: Layout) => i.deviceType === DEVICE_TYPE.MOBILE);
   const {
     setBackdrop, onResizeStart, onResize, onResizeEnd,
   } = useSidebarResize(ACTIONS.SET_SIDEBAR_CONTENT_SIZE, contextDispatch, measureSidebarContent);
@@ -106,4 +105,4 @@ const SidebarContent = (props: SidebarContentProps) => {
   );
 };
 
-export default SidebarContent;
+export default React.memo(SidebarContent);
