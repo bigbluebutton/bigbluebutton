@@ -39,7 +39,7 @@ class TarGzManagerTest extends AnyFlatSpec {
     Files.writeString(Files.createDirectories(dir.resolve("speakernotes")).resolve("slide-1.txt"), "notes")
     Files.writeString(dir.resolve("page-1.pdf"), "pdf")
 
-    val names = entryNames(TarGzManager.compress(dir.toString, "cache-test", 1))
+    val names = entryNames(TarGzManager.compress(dir.toString, "cache-test", 1, java.util.Collections.singletonMap(Int.box(1), "3f2b8c1e-5d4a-4f6b-9c7d-0e1a2b3c4d5e")))
     assert(names.exists(_.startsWith("textfiles")))
     assert(!names.exists(_.startsWith("speakernotes")))
   }
