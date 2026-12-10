@@ -216,8 +216,9 @@ func ScanKeySource(name, src string) []KeySource {
 
 // stripComments blanks src's comments, // to the line's end and /* to */,
 // with spaces, keeping its newlines, so offsets and lines stay. Strings in
-// double, single or triple quotes are read past, so // or /* in one isn't
-// a comment; a string in one quote ends at its line's end at the latest.
+// double, single or triple quotes, and TypeScript's template literals in
+// backquotes, are read past, so // or /* in one isn't a comment; a string
+// in one quote ends at its line's end at the latest.
 func stripComments(src string) string {
 	b := []byte(src)
 	blank := func(from, to int) {
@@ -251,6 +252,12 @@ func stripComments(src string) string {
 				return string(b)
 			}
 			i += end + 5
+		case c == '`':
+			end := strings.IndexByte(src[i+1:], '`')
+			if end < 0 {
+				return string(b)
+			}
+			i += end + 1
 		case c == '"' || c == '\'':
 			for i++; i < len(b) && b[i] != c && b[i] != '\n'; i++ {
 				if b[i] == '\\' {

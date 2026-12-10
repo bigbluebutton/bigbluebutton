@@ -95,8 +95,18 @@ func TestParseURLMappings(t *testing.T) {
 	if err != nil || len(got) != 2 || got[0].Path != "/a" || got[0].Methods["GET"] != "a" || got[1].Path != "/b://c" {
 		t.Errorf("comments: %+v, %v", got, err)
 	}
-	if got := stripLineComment(`"a\"//b" // c`); got != `"a\"//b" ` {
-		t.Errorf("stripLineComment: %q", got)
+	// A mapping in a /* */ comment isn't read, and the lines after it keep
+	// their numbers. A status code's mapping may name a view's path.
+	got, err = ParseURLMappings(strings.NewReader(`/* "/old"(controller: "x") {
+  action = [GET: 'old']
+} */
+"/a"(controller: "x") {
+  action = [GET: 'a'] /* GET: 'b' */
+}
+"404"(view: '/notFound')
+`))
+	if err != nil || len(got) != 1 || got[0].Path != "/a" || got[0].Line != 4 || len(got[0].Methods) != 1 {
+		t.Errorf("a block comment: %+v, %v", got, err)
 	}
 
 	for _, tt := range []struct{ in, want string }{
@@ -128,6 +138,27 @@ func TestParseURLMappings(t *testing.T) {
   action = [GET: 'a']
 `, "the block doesn't end"},
 		{`"/a"(controller: "x") { action = [GET: 'a'] }`, `line 1: can't read "/a"(controller: "x") { action = [GET: 'a'] }`},
+		// Other forms of mapping, which would otherwise pass unseen.
+		{`get "/a"(controller: "x", action: "a")`, `line 1: can't read get "/a"`},
+		{`'/a'(controller: 'x') {
+  action = [GET: 'a']
+}`, `line 1: can't read '/a'`},
+		{`name a: "/a"(controller: "x") {
+  action = [GET: 'a']
+}`, `line 1: can't read name a: "/a"`},
+		{`group "/v2", {
+  "/a"(controller: "x") {
+    action = [GET: 'a']
+  }
+}`, `line 1: can't read group "/v2", {`},
+		{`"/a"(controller: "x") {
+  "/b"(controller: "y") {
+    action = [GET: 'b']
+  }
+}`, "line 2: /a: a path inside its block"},
+		{`"${prefix}/a"(controller: "x") {
+  action = [GET: 'a']
+}`, "line 1: ${prefix}/a: a path the check can't read"},
 		{`"/a/$controller/$action?" {
 }`, "/a/$controller/$action?: the check reads only the catch-all /bigbluebutton/$controller/$action?/$id?(.${format})?"},
 	} {
@@ -157,6 +188,25 @@ func TestParseDocsTable(t *testing.T) {
 	}
 	if want := []DocParam{{"create", "name"}, {"create", "userdata-*"}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v", got)
+	}
+	// An entry in a comment isn't read; a string that holds // or /* isn't
+	// a comment.
+	in = `const t = [
+    /* {
+        name: "oldParam",
+    }, */
+    // name: "oldToo",
+    {
+        name: "kept",
+        description: (<>{` + "`a=1 // and /* not a comment`" + `}, "b // c"</>)
+    },
+    {
+        name: "kept2",
+    },
+];`
+	got, err = ParseDocsTable("create", strings.NewReader(in))
+	if want := []DocParam{{"create", "kept"}, {"create", "kept2"}}; err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("comments: %v, %v", got, err)
 	}
 	if _, err := ParseDocsTable("x", strings.NewReader("  name: \"a\",\n  name: \"a\",\n")); err == nil || !strings.Contains(err.Error(), "line 2: a is listed twice") {
 		t.Errorf("a repeat: %v", err)
@@ -215,6 +265,9 @@ func TestLoaders(t *testing.T) {
 
 	if _, err := Load(write("table.yaml", "routes: []\nparams:\n  - call: create\n    name: x\n    reason: y\n")); err == nil || !strings.Contains(err.Error(), "field reason not found") {
 		t.Errorf("an unknown key: %v", err)
+	}
+	if _, err := Load(write("routecases.yaml", "routes:\n  - path: /x\n    cases: [a]\n")); err == nil || !strings.Contains(err.Error(), "field cases not found") {
+		t.Errorf("a route's cases: %v", err)
 	}
 	if tb, err := Load(write("empty.yaml", "")); err != nil || len(tb.Routes)+len(tb.Params) != 0 {
 		t.Errorf("an empty table: %+v, %v", tb, err)
@@ -277,13 +330,16 @@ func goodInputs(t *testing.T) Inputs {
 	if err != nil {
 		t.Fatal(err)
 	}
+	casesDir := filepath.Join(root, "cases")
 	upload := spec.Step{Kind: spec.KindCall, Call: &spec.CallStep{Route: "upload", Method: "post"}}
 	png := spec.Step{Kind: spec.KindCall, Call: &spec.CallStep{URL: "${baseUrl}/bigbluebutton/presentation/${id}/${id}/${pres}/png/1?x=1"}}
-	elsewhere := spec.Step{Kind: spec.KindCall, Call: &spec.CallStep{URL: "${sinkUrl}/bigbluebutton/api/join"}}
+	elsewhere := spec.Step{Kind: spec.KindCall, Call: &spec.CallStep{URL: "${sinkUrl}/bigbluebutton/api/join?avatarURL=1"}}
+	joinURL := spec.Step{Kind: spec.KindCall, Call: &spec.CallStep{URL: "${baseUrl}/bigbluebutton/api/join?redirect=false&${k}=1#x&frag=1", Params: []spec.KV{{Key: "fullName"}}}}
+	graphql := spec.Step{Kind: spec.KindCall, Call: &spec.CallStep{URL: "${baseUrl}/graphql"}}
 	root2 := spec.Step{Kind: spec.KindCall, Call: &spec.CallStep{Route: "root"}}
 	xml := call("create")
 	xml.Call.Method = "POST"
-	xml.Call.Body = &spec.Body{Kind: "xml", Text: `<modules><!-- <module name="commented"/> --><module  name = 'clientSettingsOverride'><![CDATA[{}]]></module></modules>`}
+	xml.Call.Body = &spec.Body{Kind: "xml", Text: `<modules><!-- <module name="commented"/> --><module  name = 'clientSettingsOverride'><![CDATA[{}]]></module><module data-name="no" id='a>b' name="pluginsOverride"/></modules>`}
 	raw := call("create")
 	raw.Call.RawQuery, raw.Call.HasRawQuery = "${key}=1&%6Eame=${uid}&checksum=${checksum(\"sha1\",\"x\",\"${s}\")}&a%zz=1", true
 	form := call("join")
@@ -325,27 +381,16 @@ func goodInputs(t *testing.T) Inputs {
 			{ID: "keys.variant-a", Variant: "a", Steps: []spec.Step{variant}},
 			{ID: "keys.variant-b", Variant: "b", Steps: []spec.Step{call("create")}},
 			{ID: "keys.regex", Steps: []spec.Step{regex}},
+			{ID: "join.url", Steps: []spec.Step{joinURL, graphql}},
+			{ID: "enter.removed", File: filepath.Join(casesDir, "common", "removed", "enter.yaml"), Steps: []spec.Step{call("enter")}},
 		},
-		Routes: map[string]string{"upload": "/bigbluebutton/presentation/{token}/upload", "root": "/bigbluebutton/"},
+		CasesDir: casesDir,
+		Routes:   map[string]string{"upload": "/bigbluebutton/presentation/{token}/upload", "root": "/bigbluebutton/"},
 		Keys: []KeySource{{"checksumError", "a/Api.groovy", 1}, {"gone", "a/Errors.java", 2}, {"hiddenKey", "a/Api.groovy", 3},
 			{"missingParamFullName", "a/Join.java", 4}, {"nonUniqueVoiceBridge", "a/Errors.java", 5}, {"noRecordings", "a/Rec.scala", 6},
 			{"notFound", "a/Api.groovy", 7}, {"Params required", "a/Api.groovy", 8}, {"unexpectedError", "a/Xml.java", 9}, {"notFound", "a/Rec.groovy", 10}},
 		Recorded: map[string][]string{"keys.recorded": {"noRecordings"}},
 		Root:     root,
-	}
-}
-
-func TestHasURLStep(t *testing.T) {
-	c := &spec.Case{ID: "x", Steps: []spec.Step{
-		{Kind: spec.KindCall, Call: &spec.CallStep{URL: "${baseUrl}/bigbluebutton/presentation/x"}},
-		{Kind: spec.KindCall, Call: &spec.CallStep{URL: "${fixtureUrl}/a.pdf"}},
-	}}
-	if hasURLStep(c, "GET") {
-		t.Error("target URLs count as captured")
-	}
-	c.Teardown = []spec.Step{{Kind: spec.KindCall, Call: &spec.CallStep{URL: "${slideUrl}", Method: "head"}}}
-	if !hasURLStep(c, "HEAD") || hasURLStep(c, "GET") {
-		t.Error("a captured URL, sent HEAD")
 	}
 }
 
@@ -364,7 +409,10 @@ func TestScan(t *testing.T) {
 	}{
 		{"create", "create.basic", []string{"name", "meetingID"}},
 		{"join", "create.basic", []string{"fullName"}},
-		{"create", "create.xml", []string{"clientSettingsOverride"}},
+		{"create", "create.xml", []string{"clientSettingsOverride", "pluginsOverride"}},
+		// A call by its URL on the target's base URL, not on another one.
+		{"join", "join.url", []string{"fullName", "redirect"}},
+		{"join", "presentation.upload", nil},
 		// A key the check can't know is left out; a value it can't know isn't.
 		// A key is decoded, unless it can't be.
 		{"create", "create.raw", []string{"name", "checksum", "a%zz"}},
@@ -382,7 +430,7 @@ func TestScan(t *testing.T) {
 	}{
 		{"/bigbluebutton/presentation/$authzToken/upload", "POST", []string{"presentation.upload"}},
 		{"/bigbluebutton/presentation/$conference/$room/$presentation_name/png/$id", "GET", []string{"presentation.upload"}},
-		{"/bigbluebutton/api/join", "GET", []string{"create.basic", "join.form"}}, // not the sink's URL
+		{"/bigbluebutton/api/join", "GET", []string{"create.basic", "join.form", "join.url"}}, // not the sink's URL
 		{"/bigbluebutton/api/create", "POST", []string{"create.xml"}},
 		{"/bigbluebutton/", "GET", []string{"version.root"}}, // the trailing slash counts
 		{"/bigbluebutton/api", "GET", []string{"version.root"}},
@@ -530,26 +578,21 @@ func TestCheckProblems(t *testing.T) {
 		{"an outcome for a route cases reach", func(tb *Table, in *Inputs) {
 			route(tb, join).Outcome, route(tb, join).Ref = OutcomeGap, "https://x/1"
 		}, join + ": outcome gap, but cases reach every method: drop the outcome"},
-		{"cases for a route the check finds cases for", func(tb *Table, in *Inputs) {
-			route(tb, join).Cases = []string{"presentation.upload"}
-		}, join + ": cases: the check finds a case for every method without them: drop cases"},
-		{"cases that don't exist", func(tb *Table, in *Inputs) {
-			r := route(tb, convert)
-			r.Outcome, r.Cases = "", []string{"nope"}
-		}, convert + ": cases: no case nope"},
-		{"cases without a captured URL", func(tb *Table, in *Inputs) {
-			r := route(tb, convert)
-			r.Outcome, r.Cases = "", []string{"create.basic"}
-		}, convert + ": cases: create.basic sends no GET to a URL it captures"},
-		// Its URL steps go to bbb-web's slide route and to the sink: the
-		// check knows both, and neither is the convert route.
-		{"cases whose URLs the target gives", func(tb *Table, in *Inputs) {
-			r := route(tb, convert)
-			r.Outcome, r.Cases = "", []string{"presentation.upload"}
-		}, convert + ": cases: presentation.upload sends no GET to a URL it captures"},
-		{"cases and an outcome", func(tb *Table, in *Inputs) {
-			route(tb, convert).Cases = []string{"presentation.upload"}
-		}, convert + ": give cases or an outcome, not both"},
+		// A path cases reach that no row covers, but not one a removed
+		// case reaches.
+		{"a path with no row", func(tb *Table, in *Inputs) {
+			authz := spec.Step{Kind: spec.KindCall, Call: &spec.CallStep{Route: "authz"}}
+			in.Routes["authz"] = "/bigbluebutton/connection/checkAuthorization"
+			for _, id := range []string{"c.a", "c.b", "c.c", "c.d"} {
+				in.Cases = append(in.Cases, &spec.Case{ID: id, Steps: []spec.Step{authz, authz}})
+			}
+		}, "/bigbluebutton/connection/checkAuthorization: 4 case(s) reach it (c.a, c.b, c.c, ...), but no row covers it: add one, with via: catch-all"},
+		{"a removed call outside the removed cases", func(tb *Table, in *Inputs) {
+			in.Cases = append(in.Cases, &spec.Case{ID: "enter.other", File: filepath.Join(in.CasesDir, "common", "removedx", "e.yaml"), Steps: []spec.Step{call("enter")}})
+		}, "/bigbluebutton/api/enter: 1 case(s) reach it (enter.other)"},
+		{"a URL with no row", func(tb *Table, in *Inputs) {
+			in.Cases = append(in.Cases, &spec.Case{ID: "u", Steps: []spec.Step{{Kind: spec.KindCall, Call: &spec.CallStep{URL: "${baseUrl}/bigbluebutton/x/${id}?a=1"}}}})
+		}, "/bigbluebutton/x/${...}: 1 case(s) reach it (u)"},
 		{"a held route with a ref", func(tb *Table, in *Inputs) { route(tb, convert).Ref = "https://x/1" }, convert + ": a held row takes no effect, ref or note"},
 		{"a gap route without a ref", func(tb *Table, in *Inputs) { route(tb, convert).Outcome = OutcomeGap }, convert + ": gap needs ref"},
 		{"no-effect on a route", func(tb *Table, in *Inputs) {
@@ -595,7 +638,13 @@ func TestCheckProblems(t *testing.T) {
 			param(tb, "create", "meta").Cases = []string{"create.meta-b"}
 		}, "create meta: cases: create.meta-b doesn't send meta_* to create"},
 		{"a name for its pattern", func(tb *Table, in *Inputs) { param(tb, "create", "meta").Pattern = "" }, "create meta: cases: create.meta doesn't send meta to create"},
-		{"a bad pattern", func(tb *Table, in *Inputs) { param(tb, "create", "meta").Pattern = "meta_[" }, `create meta: pattern "meta_["`},
+		{"a bad pattern", func(tb *Table, in *Inputs) {
+			param(tb, "join", "userdata-*").Name, in.Docs[7].Name = "userdata-[", "userdata-["
+		}, `join userdata-[: pattern "userdata-["`},
+		{"a pattern that isn't its name's prefix", func(tb *Table, in *Inputs) {
+			p := param(tb, "create", "freeJoin")
+			p.Pattern, p.Cases, p.Outcome, p.Ref, p.Effect = "*", []string{"create.basic"}, "", "", "x"
+		}, `create freeJoin: pattern "*": a row gives only a prefix param's pattern, freeJoin_*`},
 		{"a gap without an effect", func(tb *Table, in *Inputs) { param(tb, "create", "freeJoin").Effect = "" }, "create freeJoin: gap needs effect"},
 		{"a gap without a ref", func(tb *Table, in *Inputs) { param(tb, "create", "freeJoin").Ref = "" }, "create freeJoin: gap needs ref"},
 		{"no-effect without a ref", func(tb *Table, in *Inputs) { param(tb, "create", "record").Ref = "" }, "create record: no-effect needs ref"},

@@ -75,7 +75,7 @@ func cmdEndpoints(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "bbb-conform: %d problem(s) loading the cases in %s\n", len(res.Problems), *cases)
 		return exitUsage
 	}
-	in.Cases = res.Cases
+	in.Cases, in.CasesDir = res.Cases, *cases
 	if in.Recorded, err = endpoints.RecordedKeys(*goldenDir, in.Cases); err != nil {
 		fmt.Fprintf(stderr, "bbb-conform: %v\n", err)
 		return exitUsage

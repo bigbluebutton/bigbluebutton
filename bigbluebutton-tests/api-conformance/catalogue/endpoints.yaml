@@ -5,9 +5,8 @@
 #
 # routes: a row for each mapping of UrlMappings.groovy, in its order, with
 # the action each method goes to; then the paths only the catch-all mapping
-# reaches that the suite relies on (via: catch-all). The check finds the
-# cases that send each method; a row whose methods no case sends says why
-# (outcome).
+# reaches that cases reach (via: catch-all). The check finds the cases that
+# send each method; a row whose methods no case sends says why (outcome).
 #
 # params: a row for each param of each docs table, a table at a time in
 # file name order, with the cases that check what it does, or an outcome.
@@ -168,6 +167,16 @@ routes:
     controller: api
     methods: {GET: index}
     about: "the version response, at the API prefix with a trailing slash, as integrations that add the call name to the prefix ask for it"
+  - path: "/bigbluebutton/connection/checkAuthorization"
+    via: catch-all
+    controller: connection
+    methods: {GET: checkAuthorization}
+    about: "nginx's check of a client's session before its connection reaches a server component, such as bbb-webrtc-sfu (auth_request)"
+  - path: "/bigbluebutton/connection/checkGraphqlAuthorization"
+    via: catch-all
+    controller: connection
+    methods: {GET: checkGraphqlAuthorization}
+    about: "the check of a client's session before it reaches the GraphQL server (nginx's auth_request), which bbb-graphql-middleware also calls"
 params:
   # create
   - call: create

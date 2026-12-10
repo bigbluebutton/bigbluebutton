@@ -150,6 +150,8 @@ func TestStripComments(t *testing.T) {
 		{`""" // x """ // y`, `""" // x """     `},
 		{`''' /* x ''' /* y */`, `''' /* x '''        `},
 		{"a /* b", "a     "},
+		{"`a // b\n/* c` // d", "`a // b\n/* c`     "}, // a template literal, over lines
+		{"`open // x", "`open // x"},
 	} {
 		if got := stripComments(tt.src); got != tt.want {
 			t.Errorf("stripComments(%q) = %q, want %q", tt.src, got, tt.want)

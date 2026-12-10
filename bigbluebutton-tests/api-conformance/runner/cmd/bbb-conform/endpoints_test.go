@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -21,11 +22,26 @@ func TestEndpoints(t *testing.T) {
 		}
 		return p
 	}
+	// Each other call the test cases send has its mapping and row, and the
+	// API prefix its via row, so that every path they reach has one.
+	var calls = []struct{ name, method string }{{"end", "GET"}, {"getJoinUrl", "GET"}, {"getMeetingInfo", "GET"},
+		{"getMeetings", "GET"}, {"insertDocument", "POST"}, {"isMeetingRunning", "GET"}, {"join", "GET"},
+		{"putRecordingTextTrack", "POST"}, {"stuns", "GET"}}
+	var rows, maps strings.Builder
+	for _, c := range calls {
+		fmt.Fprintf(&rows, "  - path: \"/bigbluebutton/api/%s\"\n    controller: api\n    methods: {%s: %s}\n    about: \"the %s call\"\n", c.name, c.method, c.name, c.name)
+		fmt.Fprintf(&maps, "    \"/bigbluebutton/api/%s\"(controller: \"api\") {\n      action = [%s: '%s']\n    }\n", c.name, c.method, c.name)
+	}
 	table := write("catalogue/endpoints.yaml", `routes:
   - path: "/bigbluebutton/api/create"
     controller: api
     methods: {GET: create}
     about: "the create call"
+`+rows.String()+`  - path: "/bigbluebutton/api"
+    via: catch-all
+    controller: api
+    methods: {GET: index}
+    about: "the version"
 params:
   - call: create
     name: name
@@ -48,6 +64,8 @@ keys:
   static mappings = {
     "/bigbluebutton/api/create"(controller: "api") {
       action = [GET: 'create']
+    }
+`+maps.String()+`    "/bigbluebutton/$controller/$action?/$id?(.${format})?" {
     }
   }
 }
@@ -74,8 +92,8 @@ keys:
 		stdout string
 		stderr string
 	}{
-		{"the table fits", args("--md", md), exitOK, "endpoints: 1 routes: 1 reached by cases; 2 params: 1 with cases, 1 gap; 2 keys: 1 with cases, 1 unreachable", ""},
-		{"a param with no row", append(args(), "--docs", filepath.Join(dir, "more-docs")), exitFailed, "endpoints: 1 routes", "create record: no row"},
+		{"the table fits", args("--md", md), exitOK, "endpoints: 11 routes: 11 reached by cases; 2 params: 1 with cases, 1 gap; 2 keys: 1 with cases, 1 unreachable", ""},
+		{"a param with no row", append(args(), "--docs", filepath.Join(dir, "more-docs")), exitFailed, "endpoints: 11 routes", "create record: no row"},
 		{"a param with no row: the count", append(args(), "--docs", filepath.Join(dir, "more-docs")), exitFailed, "", "the endpoints table has 1 problem(s)"},
 		{"no table", append(args(), "--table", filepath.Join(dir, "nope.yaml")), exitUsage, "", "nope.yaml"},
 		{"mappings it can't read", append(args(), "--mappings", badMappings), exitUsage, "", "a mapping without a block"},
