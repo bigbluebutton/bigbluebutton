@@ -31,12 +31,13 @@ const SidebarNavigationButton: React.FC<SidebarNavigationButtonProps> = ({
   ariaDescribedBy,
 }) => {
   const layoutContextDispatch = layoutDispatch();
-  const sidebarContentAuxiliaryInput = layoutSelectInput((i: Input) => i.sidebarContentAuxiliary);
-  const {
-    sidebarContentPanel: sidebarContentPanelAuxiliary,
-    isOpen: isAuxiliaryOpen,
-  } = sidebarContentAuxiliaryInput;
-  const isInAuxiliaryPanel = isAuxiliaryOpen && sidebarContentPanelAuxiliary === panel;
+  const isInAuxiliaryPanel = layoutSelectInput(
+    (i: Input) => Boolean(
+      panel
+      && i.sidebarContentAuxiliary.isOpen
+      && i.sidebarContentAuxiliary.sidebarContentPanel === panel,
+    ),
+  );
   const isMultiFunctionalModeEnabled = useIsMultiFunctionalModeEnabled();
   const withShortcut = useShortcutTooltip();
 
