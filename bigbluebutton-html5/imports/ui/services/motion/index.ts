@@ -57,8 +57,10 @@ export const EASE = {
   out: 'cubic-bezier(.2, 0, 0, 1)',
   in: 'cubic-bezier(.3, 0, 1, 1)',
   inOut: 'cubic-bezier(.4, 0, .2, 1)',
-  // ~3% overshoot; browsers without linear() get `out`.
-  spring: CSS.supports('animation-timing-function', 'linear(0, 1)')
+  // ~3% overshoot; browsers without linear() get `out`. CSS.supports is read guarded: this
+  // module loads with the layout context, also where there is no CSS object (jsdom).
+  spring: typeof CSS !== 'undefined' && typeof CSS.supports === 'function'
+    && CSS.supports('animation-timing-function', 'linear(0, 1)')
     ? 'linear(0, 0.07, 0.226, 0.409, 0.583, 0.73, 0.844, 0.925, 0.979, 1.01, 1.026, 1.031, 1.03, '
       + '1.026, 1.02, 1.014, 1.01, 1.006, 1.003, 1.001, 1, 0.999, 0.999, 0.999, 0.999, 0.999, 1)'
     : 'cubic-bezier(.2, 0, 0, 1)',
