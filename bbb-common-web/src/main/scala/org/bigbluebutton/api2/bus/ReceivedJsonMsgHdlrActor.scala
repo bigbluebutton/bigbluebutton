@@ -92,6 +92,8 @@ class ReceivedJsonMsgHdlrActor(val msgFromAkkaAppsEventBus: MsgFromAkkaAppsEvent
         route[CreateBreakoutRoomSysCmdMsg](envelope, jsonNode)
       case PresentationUploadTokenSysPubMsg.NAME =>
         route[PresentationUploadTokenSysPubMsg](envelope, jsonNode)
+      case FileUploadTokenSysPubMsg.NAME =>
+        route[FileUploadTokenSysPubMsg](envelope, jsonNode)
       case PresentationConversionRejectedSysMsg.NAME =>
         route[PresentationConversionRejectedSysMsg](envelope, jsonNode)
       case PresentationInsertBlankPageSysMsg.NAME =>
