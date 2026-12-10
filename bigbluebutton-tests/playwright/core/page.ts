@@ -232,6 +232,13 @@ export class Page {
     if (clientSettingsOverrides) await this.applyClientSettingsOverrides(clientSettingsOverrides);
     const response = await this.page.goto(joinUrl);
     await expect(response!.ok()).toBeTruthy();
+    // In a cluster-proxy run the join must land on the client the proxy serves (BBB_CLIENT_URL); the
+    // node's own client means the node is not set up for the proxy
+    if (parameters.clientUrl && this.page.url().includes('/html5client')) {
+      expect(this.page.url(), 'the join should land on the client the proxy serves (BBB_CLIENT_URL)').toContain(
+        `${parameters.clientUrl}/`,
+      );
+    }
     const hasErrorLabel = await this.checkElement(e.errorMessageLabel);
     await expect(
       hasErrorLabel,

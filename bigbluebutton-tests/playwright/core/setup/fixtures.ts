@@ -1,5 +1,6 @@
-import { test as base, type Video } from '@playwright/test';
+import { expect, test as base, type Video } from '@playwright/test';
 
+import { blockedRequestsSeen, startTrackingBlockedRequests } from '../cluster';
 import { endMeetingsCreatedByTest, startTrackingCreatedMeetings } from '../helpers';
 
 interface TestFixtures {
@@ -11,6 +12,7 @@ const testWithValidation = base.extend<TestFixtures>({
     async ({ browser }, use, testInfo) => {
       // Before test
       startTrackingCreatedMeetings();
+      startTrackingBlockedRequests();
       await use();
       // After test — collect video refs before closing (videos finalize on context close)
       const contexts = browser.contexts();
@@ -34,6 +36,8 @@ const testWithValidation = base.extend<TestFixtures>({
           }
         }
       }
+      // only collected in a cluster-proxy run (BBB_CLIENT_URL), see core/cluster.ts
+      expect(blockedRequestsSeen(), 'the browser should not refuse a request of the client for CORS').toEqual([]);
     },
     { scope: 'test', auto: true },
   ],

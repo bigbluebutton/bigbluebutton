@@ -1,11 +1,12 @@
 import { expect } from '@playwright/test';
 
 import { ELEMENT_WAIT_LONGER_TIME } from './constants';
+import { getGraphqlWebsocketUrl } from './helpers';
 import { Page } from './page';
 
 // Sends GraphQL operations the way the client does, over a separate graphql-transport-ws
-// connection authenticated with the page's own session, so a test can read the server state
-// a participant sees or send the mutation a hidden control would have sent.
+// connection to the URL bbb-web advertises, authenticated with the page's own session, so a test
+// can read the server state a participant sees or send the mutation a hidden control would have sent.
 
 export interface GraphqlRequest {
   query: string;
@@ -22,7 +23,11 @@ export interface GraphqlResult {
 // Runs in the browser. Sends one operation over a separate graphql-transport-ws
 // connection authenticated with the page's own session, as the client does, and
 // resolves with the first result (for a subscription: the current rows).
-function browserGraphqlRequest({ query, variables = {} }: GraphqlRequest): Promise<GraphqlResult> {
+function browserGraphqlRequest({
+  query,
+  variables = {},
+  graphqlWebsocketUrl,
+}: GraphqlRequest & { graphqlWebsocketUrl: string }): Promise<GraphqlResult> {
   return new Promise<GraphqlResult>((resolve, reject) => {
     const sessionToken = sessionStorage.getItem('sessionToken');
     const clientSessionUUID = sessionStorage.getItem('clientSessionUUID');
@@ -30,7 +35,7 @@ function browserGraphqlRequest({ query, variables = {} }: GraphqlRequest): Promi
       reject(new Error('no session in sessionStorage'));
       return;
     }
-    const ws = new WebSocket(`wss://${window.location.host}/graphql`, 'graphql-transport-ws');
+    const ws = new WebSocket(graphqlWebsocketUrl, 'graphql-transport-ws');
     const send = (message: unknown) => ws.send(JSON.stringify(message));
     const timer = setTimeout(() => {
       ws.close();
@@ -69,8 +74,9 @@ function browserGraphqlRequest({ query, variables = {} }: GraphqlRequest): Promi
   });
 }
 
-export function graphql(page: Page, query: string, variables?: Record<string, unknown>): Promise<GraphqlResult> {
-  return page.page.evaluate(browserGraphqlRequest, { query, variables });
+export async function graphql(page: Page, query: string, variables?: Record<string, unknown>): Promise<GraphqlResult> {
+  const graphqlWebsocketUrl = await getGraphqlWebsocketUrl();
+  return page.page.evaluate(browserGraphqlRequest, { query, variables, graphqlWebsocketUrl });
 }
 
 export async function readRows<T>(page: Page, query: string, view: string): Promise<T[]> {

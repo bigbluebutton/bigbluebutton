@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 
 import { elements as e } from '../core/elements';
+import { getGraphqlWebsocketUrl } from '../core/helpers';
 import { ClientSettingsOverrides, Page } from '../core/page';
 
 // the emoji picker is disabled by default (public.chat.emojiPicker.enable)
@@ -62,15 +63,17 @@ export async function hoverLastMessage(testPage: Page) {
 function sendPublicMessagesInBrowser({
   messages,
   batchSize,
+  graphqlWebsocketUrl,
 }: {
   messages: string[];
   batchSize: number;
+  graphqlWebsocketUrl: string;
 }): Promise<void> {
   const query =
     'mutation ChatSendMessage($chatId: String!, $chatMessageInMarkdownFormat: String!) ' +
     '{ chatSendMessage(chatId: $chatId, chatMessageInMarkdownFormat: $chatMessageInMarkdownFormat) }';
   return new Promise<void>((resolve, reject) => {
-    const ws = new WebSocket(`wss://${window.location.host}/graphql`, 'graphql-transport-ws');
+    const ws = new WebSocket(graphqlWebsocketUrl, 'graphql-transport-ws');
     const send = (message: unknown) => ws.send(JSON.stringify(message));
     const timer = setTimeout(() => {
       ws.close();
@@ -128,21 +131,22 @@ function sendPublicMessagesInBrowser({
 
 // Many messages, sent as the chat form sends them but without typing each one.
 export async function sendPublicMessages(testPage: Page, messages: string[]) {
-  await testPage.page.evaluate(sendPublicMessagesInBrowser, { messages, batchSize: 1 });
+  await sendPublicMessagesInBatches(testPage, messages, 1);
 }
 
 export async function sendPublicMessagesInBatches(testPage: Page, messages: string[], batchSize: number) {
-  await testPage.page.evaluate(sendPublicMessagesInBrowser, { messages, batchSize });
+  const graphqlWebsocketUrl = await getGraphqlWebsocketUrl();
+  await testPage.page.evaluate(sendPublicMessagesInBrowser, { messages, batchSize, graphqlWebsocketUrl });
 }
 
-function countPublicMessageCreatedAtTiesInBrowser(): Promise<number> {
+function countPublicMessageCreatedAtTiesInBrowser(graphqlWebsocketUrl: string): Promise<number> {
   const query = `subscription chatMessages($limit: Int!, $offset: Int!) {
     chat_message_public(limit: $limit, offset: $offset, order_by: { createdAt: asc }) {
       createdAt
     }
   }`;
   return new Promise<number>((resolve, reject) => {
-    const ws = new WebSocket(`wss://${window.location.host}/graphql`, 'graphql-transport-ws');
+    const ws = new WebSocket(graphqlWebsocketUrl, 'graphql-transport-ws');
     const send = (message: unknown) => ws.send(JSON.stringify(message));
     const timer = setTimeout(() => {
       ws.close();
@@ -187,5 +191,5 @@ function countPublicMessageCreatedAtTiesInBrowser(): Promise<number> {
 }
 
 export async function countPublicMessageCreatedAtTies(testPage: Page) {
-  return testPage.page.evaluate(countPublicMessageCreatedAtTiesInBrowser);
+  return testPage.page.evaluate(countPublicMessageCreatedAtTiesInBrowser, await getGraphqlWebsocketUrl());
 }
