@@ -26,7 +26,7 @@ target "_image" {
 
 group "default" {
   targets = [
-    "apps-akka", "web", "html5-client", "learning-dashboard",
+    "apps-akka", "web", "html5-client", "learning-dashboard", "speaker-notes-conversion",
     "graphql-actions", "graphql-middleware", "graphql-server",
     "export-annotations", "shared-notes-server", "record-and-playback", "nginx",
     "webrtc-sfu", "webrtc-recorder", "webhooks", "playback", "init",
@@ -75,6 +75,13 @@ target "web" {
     html5-config       = "./bigbluebutton-html5/private/config"
     libreoffice-assets = "./bbb-libreoffice/assets"
   }
+}
+
+target "speaker-notes-conversion" {
+  inherits = ["_image"]
+  tags     = tags("speaker-notes-conversion")
+  context  = "./bbb-libreoffice"
+  dockerfile = "speaker-notes/Dockerfile"
 }
 
 target "html5-client" {

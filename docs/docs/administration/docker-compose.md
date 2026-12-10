@@ -83,6 +83,7 @@ then `docker compose up -d`. A variable applies to every service that runs its i
 | `apps-akka` | `BBB_APPS_AKKA_IMAGE` |
 | `init` (with the database schemas) | `BBB_INIT_IMAGE` |
 | `web` | `BBB_WEB_IMAGE` |
+| `speaker-notes-conversion` | `BBB_SPEAKER_NOTES_CONVERSION_IMAGE` |
 | `graphql-server` | `BBB_GRAPHQL_SERVER_IMAGE` |
 | `graphql-actions` | `BBB_GRAPHQL_ACTIONS_IMAGE` |
 | `graphql-middleware` | `BBB_GRAPHQL_MIDDLEWARE_IMAGE` |
@@ -147,7 +148,7 @@ Backup: `./data`, `.env` and `docker-compose.override.yml`. PostgreSQL (a volume
 
 ## Office documents
 
-bbb-web converts office documents (Word, Excel, PowerPoint, OpenDocument and similar) to PDF by calling the script in its property `presOfficeConversionExec`. The bbb-web image has the sample client for Collabora Online, `/usr/share/bbb-libreoffice-conversion/convert-cool.sh`, and the compose file selects it with the environment variable `PRESOFFICECONVERSIONEXEC`. It sends the document to the `office-conversion` service with `POST /cool/convert-to/pdf`.
+bbb-web converts office documents (Word, Excel, PowerPoint, OpenDocument and similar) to PDF by calling the script in its property `presOfficeConversionExec`. The bbb-web image has the sample client for Collabora Online, `/usr/share/bbb-libreoffice-conversion/convert-cool.sh`, and the compose file selects it with the environment variable `PRESOFFICECONVERSIONEXEC`. It sends standard conversions to the `office-conversion` service with `POST /cool/convert-to/pdf`. For presentations with speaker notes enabled, it first sends the upload to `speaker-notes-conversion` over a private Unix socket. That network-isolated service uses the package LibreOffice image to produce the PDF and the notes in one run, so the notes follow the visible slide order. If the service cannot deliver a PDF within its allotted time, the script falls back to Collabora.
 
 - `office-conversion` runs Collabora Online Development Edition (CODE, image `collabora/code`, about 500 MB to download, for amd64, arm64 and ppc64le). It converts with Collabora's LibreOffice build, not with the `bbb-libreoffice` image of a package install, so results can differ.
 - It is one long-running container for all documents. Collabora starts a process per document in a landlock jail. This jail needs landlock in the host kernel. The container has no capabilities, a read-only file system and a 2 GB memory limit.
@@ -184,7 +185,7 @@ services:
 - Media: LiveKit receives all media on one port, 7882/udp, instead of the range 16384-32768 a package install opens.
 - TURN: coturn relays only to LiveKit, inside the compose network, so its relay ports are not opened on the host.
 - There is no FreeSWITCH, so there is no dial-in.
-- Office documents are converted by Collabora Online in `office-conversion` instead of a `bbb-soffice` container per document (`bbb-libreoffice`).
+- Compose uses the `office-conversion` Collabora service for standard office conversion and the isolated `speaker-notes-conversion` service for presentations requesting notes. Package installs run a `bbb-soffice` container per document.
 - The PDF export of the shared notes runs in the `shared-notes-conversion` service instead of the systemd units `bbb-shared-notes-conversion.socket` and `bbb-shared-notes-conversion@.service`: the same wkhtmltopdf command and 30 s limit, in a container without network that shares the socket with `shared-notes-server`. In the container all conversions run as one user and share one `/tmp`; the unit gives each conversion a user and a `/tmp` of its own.
 - The domain, the IP address and the secrets are set in `.env` instead of with `bbb-conf --setip` and `bbb-conf --setsecret`. There is no `bbb-conf` and no `apply-config.sh`.
 
