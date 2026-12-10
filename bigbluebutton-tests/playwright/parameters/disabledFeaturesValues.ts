@@ -5,6 +5,7 @@ import { ELEMENT_WAIT_EXTRA_LONG_TIME, ELEMENT_WAIT_LONGER_TIME, UPLOAD_PDF_WAIT
 import { elements as e } from '../core/elements';
 import { Page } from '../core/page';
 import { getDefaultLocaleValue } from '../core/util';
+import { getCurrentSlideSvgPath } from '../presentation/util';
 import { MultiUsers } from '../user/multiusers';
 
 // the buttons of the toolbar shown when hovering a chat message
@@ -35,14 +36,14 @@ const fileDownloadOption = (fileExtension: 'txt' | 'pdf') =>
   ).replace('{fileExtension}', fileExtension)}")`;
 
 export class DisabledFeatureValues extends MultiUsers {
-  private requestedSlides: number[] = [];
+  private requestedSlides: string[] = [];
 
   // The client fetches the SVG of the next slides as soon as it shows a slide, before it even requests the image of
   // that slide (presentation/container.jsx), so the requests have to be recorded from before the join
   recordSlideRequests(page: PlaywrightPage) {
     page.on('request', (request) => {
-      const slide = request.url().match(/\/svg\/(\d+)(?:\?|$)/);
-      if (slide) this.requestedSlides.push(Number(slide[1]));
+      const slide = new URL(request.url()).pathname.match(/\/svg\/[^/]+$/);
+      if (slide) this.requestedSlides.push(slide[0]);
     });
   }
 
@@ -178,15 +179,20 @@ export class DisabledFeatureValues extends MultiUsers {
   }
 
   async slidePreloadingOff() {
-    await this.firstSlideRequested();
-    expect(this.requestedSlides, 'should not request slide 2 while slide 1 is shown').not.toContain(2);
+    const shownSlide = await this.shownSlideRequested();
+    expect(
+      this.requestedSlides.filter((slide) => slide !== shownSlide),
+      'should not request another slide while the first one is shown',
+    ).toEqual([]);
   }
 
   async slidePreloadingOn() {
-    await this.firstSlideRequested();
+    const shownSlide = await this.shownSlideRequested();
     await expect
-      .poll(() => this.requestedSlides, { message: 'should request slide 2 while slide 1 is shown' })
-      .toContain(2);
+      .poll(() => this.requestedSlides.filter((slide) => slide !== shownSlide), {
+        message: 'should request the next slides while the first one is shown',
+      })
+      .not.toEqual([]);
   }
 
   private async openTextPresentationDownloadMenu() {
@@ -218,8 +224,14 @@ export class DisabledFeatureValues extends MultiUsers {
     await this.modPage.hasElement(e.restorePresentation, 'should display the restore presentation button');
   }
 
-  private async firstSlideRequested() {
+  // the /svg/<pageId> path of the slide the whiteboard shows, once the page has requested its image
+  private async shownSlideRequested() {
     await this.modPage.hasElement(e.whiteboard, 'should display the whiteboard', ELEMENT_WAIT_LONGER_TIME);
-    await expect.poll(() => this.requestedSlides, { message: 'should request the image of slide 1' }).toContain(1);
+    const shownSlide = await getCurrentSlideSvgPath(this.modPage);
+    expect(shownSlide, 'should read the image path of the slide shown').toBeTruthy();
+    await expect
+      .poll(() => this.requestedSlides, { message: 'should request the image of the slide shown' })
+      .toContain(shownSlide);
+    return shownSlide;
   }
 }
