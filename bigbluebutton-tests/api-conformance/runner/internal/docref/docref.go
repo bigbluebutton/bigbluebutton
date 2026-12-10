@@ -1,6 +1,6 @@
 // Package docref checks the refs the suite's own files give: a path in the
 // suite such as cases/end/markers/chapter-break.yaml or
-// coverage/leftovers.md#user2-model, which must exist, with its #fragment
+// coverage/leftovers.md#<section>, which must exist, with its #fragment
 // one of a Markdown file's headings' anchors, made as GitHub makes them.
 package docref
 
