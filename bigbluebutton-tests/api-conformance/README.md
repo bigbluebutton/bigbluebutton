@@ -24,8 +24,8 @@ cases/<area>/<group>/    the suite's cases, e.g. cases/common/checksum/, cases/j
                            cases/system/keepalive/ (what bbb-web does unasked)
 fixtures/                files cases refer to or the sink serves (bodies, presentations, plugins)
 golden/<target>/         reviewed recordings of what a server answered
-catalogue/               the tables of bbb-web's settings (settings.yaml) and of its routes and
-                           documented params (endpoints.yaml)
+catalogue/               the tables of bbb-web's settings (settings.yaml) and of its routes,
+                           documented params and messageKeys (endpoints.yaml)
 masks.yaml               extra normalization rules for diff and recordings
 masks.d/                 more of them, for a server that answers more than the suite records
 env/                     the Tier 1 stack (make -C env up) and config profiles
@@ -1385,8 +1385,8 @@ unchanged: bbb-web runs with [JaCoCo](https://www.jacoco.org/)'s agent, and
 the report is built from the class files of the build that ran. The suite
 adds no unit tests for this; it is the coverage of these black-box cases.
 Which settings the cases check is in [Settings](#settings-settings), and
-which routes and params in [Endpoints](#endpoints-endpoints): coverage
-can't show either.
+which routes, params and keys in [Endpoints](#endpoints-endpoints):
+coverage can't show either.
 
 ```sh
 make -C env up COVERAGE=1     # bbb-web with the agent
@@ -1600,24 +1600,26 @@ behaviour, never a weakness (see [Public-repo rule](#public-repo-rule)).
 
 ## Endpoints: `endpoints`
 
-`catalogue/endpoints.yaml` lists what a client can ask bbb-web for: a row
-for each route of
+`catalogue/endpoints.yaml` lists what a client can ask bbb-web for, and
+the keys it can answer with: a row for each route of
 `bigbluebutton-web/grails-app/controllers/org/bigbluebutton/web/UrlMappings.groovy`,
-and a row for each param the API docs' tables list
-(`docs/docs/data/<call>.tsx`), with the cases that check what it does.
-`bbb-conform endpoints` checks the table against both and the suite:
+a row for each param the API docs' tables list
+(`docs/docs/data/<call>.tsx`), with the cases that check what it does, and
+a row for each messageKey bbb-web's code writes, with the cases that check
+a response carries it. `bbb-conform endpoints` checks the table against
+those sources and the suite:
 
 ```sh
 cd runner
 go run ./cmd/bbb-conform endpoints --md ../out/endpoints.md
 ```
 
-It prints the rows counted by kind, and `--md` writes them, the problems and
-the gap rows as Markdown. It exits 1 when the table doesn't fit
-UrlMappings.groovy, the docs or the suite. The runner's CI runs it
-(`TestSuiteEndpoints`), also for a PR that only changes UrlMappings.groovy
-or the docs' tables: a PR that adds a route or a documented param updates
-the table too.
+It prints the rows counted by kind, and `--md` writes them, the problems,
+the gap rows and the unreachable keys as Markdown. It exits 1 when the
+table doesn't fit its sources or the suite. The runner's CI runs it
+(`TestSuiteEndpoints`), also for a PR that only changes bbb-web's
+controllers, bbb-common-web's API code or the docs' tables: a PR that adds
+a route, a documented param or a key updates the table too.
 
 A route row:
 
@@ -1661,13 +1663,53 @@ A param row:
 | `outcome` | Instead of cases: `gap` (an effect no case checks yet: give `effect`, and the issue for its cases as `ref`), `no-effect` (it changes nothing: give `ref`) or `held` (see below). |
 | `ref`, `note` | As above. They fit any row but a held one. |
 
+A key row:
+
+```yaml
+- key: "duplicateWarning"
+  about: "create was called again for a meeting that exists, with the same passwords or none: SUCCESS, with the existing meeting"
+  cases: [create.duplicates.warning]
+```
+
+| Field | Meaning |
+|---|---|
+| `key` | The key, as the code writes it. The rows are in alphabetical order, case ignored. |
+| `about` | What it tells a client: which calls answer with it, and when. |
+| `cases` | Cases that check a response carries it: a step expects it as the `messageKey` (or an `xpath` to `/response/messageKey`, a `jsonpath` to `$.response.messageKey`), as `/response/errors/error/key`, or in a join redirect's `errors` (`"key":"..."`, with `eq` or `contains`), or the compared recording of one of the case's steps holds it there (for a redirect, in its `errors` parameter). A `regex` that accepts it among others doesn't count, nor does a `golden: document` recording or a stale one. |
+| `outcome` | Instead of cases: `gap` (a key bbb-web answers with that no case checks yet: give `about`, and the issue for its cases as `ref`), `unreachable` (the code writes it, but no response carries it, or only in a race no case can time: give `note`, where the code writes it and why) or `held` (see below). |
+| `ref`, `note` | As above. They fit any row but a held one. |
+
+The check finds the keys in
+`bigbluebutton-web/grails-app/controllers`,
+`bbb-common-web/src/main/java/org/bigbluebutton/api` and
+`bbb-common-web/src/main/scala/org/bigbluebutton/api2/{domain,util}`,
+written as a literal in double or single quotes:
+- a constraint's `key = "k"` or `key() default "k"`;
+- `msgKey = "k"` or `messageKey = "k"`, or a JSON builder's
+  `messageKey "k"`;
+- an errors list's entry, `.add(new String[] {"k", ...})`;
+- an inline `<messageKey>k</messageKey>`;
+- the key argument of a response helper (`invalid`, `respondWithError`,
+  `respondWithJSONError`, `buildError`, `buildMeeting`,
+  `respondWithConference` and the others the check lists), called with
+  parentheses or, at the start of a line, without (`invalid "k", "m"`):
+  a literal, or a `static final` constant of the same file.
+
+Comments, `//` and `/* */`, are left out. A key written another way isn't
+found: a new helper that takes a key, or a key that reaches a helper
+through a variable or another file's constant. Add the helper or the form
+to the check (`runner/internal/endpoints/keys.go`).
+The presentation code's keys, and those of api2's bus code
+(`MsgBuilder.scala`, `bus/`, `meeting/`), go to akka-apps over the bus,
+not in a response, and aren't scanned.
+
 **`held`** marks a row the suite doesn't cover in public for now. A held
-row has no `effect`, `ref` or `note`, and the summary doesn't list it: the
-table says no more about it.
+row has no `ref` or `note`, nor a param's `effect` or a key's `about`, and
+the summary doesn't list it: the table says no more about it.
 
 A case is named by its ID and variant, as `getRecordings.filters.state-any`,
 or by its ID alone, which names its variants: then at least one of them
-must send the param. The check fails on:
+must send the param, or check the key. The check fails on:
 - a route or documented param with no row, a row for a path UrlMappings.groovy
   doesn't map (without `via`) or a param the docs don't list, two rows for
   one, or a row out of its source's order;
@@ -1683,17 +1725,26 @@ must send the param. The check fails on:
   outcome, or with neither (the problem lists cases that send the param);
   cases without `effect`; a case the suite doesn't have, or one that doesn't
   send the param to the call; an outcome without what it needs (above);
+- a key the code writes with no row, a row for a key it doesn't write, two
+  rows for one, or a row out of order;
+- a key row with both cases and an outcome, or with neither (the problem
+  lists cases that check the key); cases without `about`; a case the suite
+  doesn't have, or one that doesn't check the key; a `gap` or `unreachable`
+  row for a key a case checks; an outcome without what it needs (above);
 - a `ref` with a slash that names a file the suite doesn't have, or a
   heading the file doesn't have, as for the settings table.
 
-It stops, exiting 2, at what it can't read rather than miss a route or a
-param: in UrlMappings.groovy, a line that starts with a quoted path but
-isn't `"path"(controller: "name") {` (a `//` comment after it is fine), or
-a catch-all other than `/bigbluebutton/$controller/$action?/$id?(.${format})?`;
-in a docs table, an entry whose `name` isn't on a line of its own.
+It stops, exiting 2, at what it can't read rather than miss a route, a
+param or a key: in UrlMappings.groovy, a line that starts with a quoted
+path but isn't `"path"(controller: "name") {` (a `//` comment after it is
+fine), or a catch-all other than
+`/bigbluebutton/$controller/$action?/$id?(.${format})?`; in a docs table,
+an entry whose `name` isn't on a line of its own; a directory of code it
+scans for keys that isn't there, or no key in any of them.
 
-**A new route or documented param** gets its row in its source's order:
-say what it does, and name the cases that check it, or give it an outcome.
+**A new route, documented param or key** gets its row in its source's
+order: say what it does, and name the cases that check it, or give it an
+outcome.
 A row describes behaviour, never a weakness (see
 [Public-repo rule](#public-repo-rule)).
 

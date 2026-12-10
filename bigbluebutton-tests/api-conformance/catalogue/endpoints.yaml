@@ -1,6 +1,7 @@
-# bbb-web's routes and the params the API docs list, with the cases that
-# check them (README, "Endpoints"). bbb-conform endpoints checks this table
-# against UrlMappings.groovy, docs/docs/data/<call>.tsx and the cases.
+# bbb-web's routes, the params the API docs list and the messageKeys its
+# responses carry, with the cases that check them (README, "Endpoints").
+# bbb-conform endpoints checks this table against UrlMappings.groovy,
+# docs/docs/data/<call>.tsx, bbb-web's code and the cases.
 #
 # routes: a row for each mapping of UrlMappings.groovy, in its order, with
 # the action each method goes to; then the paths only the catch-all mapping
@@ -10,6 +11,10 @@
 #
 # params: a row for each param of each docs table, a table at a time in
 # file name order, with the cases that check what it does, or an outcome.
+#
+# keys: a row for each messageKey bbb-web's code writes, in alphabetical
+# order (case ignored), with what it tells a client and the cases that
+# check a response carries it, or an outcome.
 routes:
   - path: "/bigbluebutton/presentation/$authzToken/upload"
     controller: presentation
@@ -736,3 +741,189 @@ params:
     pattern: "meta_*"
     effect: "meta_<name> params: set, change or, empty, remove a recording's metadata"
     cases: [updateRecordings.meta.update, updateRecordings.meta.remove, updateRecordings.meta.camel-case-key]
+keys:
+  - key: "checksumError"
+    about: "the checksum is missing, or doesn't match the request"
+    cases: [create.checksum.rejected, getRecordings.checksum.rejected, join.checksum.rejected]
+  - key: "clientSettingsOverrideValidationError"
+    about: "create refuses a client settings override that names a setting the client doesn't have, with clientSettingsOverrideStrictValidation on: no meeting is created"
+    cases: [create.client-settings.strict, create.client-settings.body-strict]
+  - key: "configNotFound"
+    outcome: unreachable
+    note: "ApiErrors.noConfigFoundForToken writes it, and nothing calls that"
+  - key: "documentsDropped"
+    about: "create or insertDocument was given more documents than maxPresentationsPerRequest: it uploads the first ones and drops the rest"
+    cases: [create.presentation.documents-dropped, insertDocument.success.documents-dropped]
+  - key: "duplicateWarning"
+    about: "create was called again for a meeting that exists, with the same passwords or none: SUCCESS, with the existing meeting"
+    cases: [create.duplicates.warning]
+  - key: "empty_uploaded_text_track"
+    about: "putRecordingTextTrack got no track file"
+    cases: [putRecordingTextTrack.errors.no-file, putRecordingTextTrack.errors.not-multipart]
+  - key: "emptyError"
+    outcome: gap
+    about: "a param that must have a value is empty: create's name"
+    ref: "https://github.com/bigbluebutton/bigbluebutton/issues/27014"
+    note: "create.validation.name-empty records it; which of the errors an empty name breaks bbb-web should report is still to be decided (triage)"
+  - key: "fullNameTooLong"
+    about: "join's fullName is longer than 255 characters"
+    cases: [join.validation.full-name-too-long]
+  - key: "guestDeniedAccess"
+    about: "the meeting's guest policy denies the user"
+    cases: [join.guest.always-deny]
+  - key: "guestDeny"
+    outcome: unreachable
+    note: "the default key of GuestPolicyConstraint, which no request applies"
+  - key: "idNotUnique"
+    about: "create was called again for a meeting that exists, with passwords that aren't its own"
+    cases: [create.duplicates.id-not-unique]
+  - key: "invalidFilename"
+    about: "insertDocument was given a document whose name has no extension: nothing is fetched"
+    cases: [insertDocument.errors.invalid-filename]
+  - key: "invalidFormat"
+    outcome: unreachable
+    note: "ParamsProcessorUtil.processRequiredCreateParams writes it, and nothing calls that"
+  - key: "invalidKind"
+    about: "putRecordingTextTrack's kind is neither subtitles nor captions"
+    cases: [putRecordingTextTrack.errors.params-bad-kind]
+  - key: "invalidLang"
+    about: "putRecordingTextTrack's lang doesn't have a locale's form"
+    cases: [putRecordingTextTrack.errors.params-digit-lang, putRecordingTextTrack.errors.params-script-lang, putRecordingTextTrack.errors.params-short-lang]
+  - key: "invalidMeetingId"
+    outcome: unreachable
+    note: "ApiErrors.invalidMeetingIdError writes it, and nothing calls that"
+  - key: "invalidMeetingIdentifier"
+    outcome: unreachable
+    note: "join's check that the meeting exists; when it fails, so does the check that the meeting hasn't ended, and join reports meetingForciblyEnded (join.validation.meeting-id records it). Only a meeting created or removed between the two checks could leave this one failing alone, a moment no case can time"
+  - key: "invalidPassword"
+    about: "a password is too short or too long: create's attendeePW and moderatorPW, end's password, join's password"
+    cases: [create.validation.password, end.validation.password-length, join.validation.password-length]
+  - key: "invalidPresentationUrl"
+    about: "a document's url in create's or insertDocument's XML body isn't a valid URL"
+    cases: [create.presentation.invalid-url, insertDocument.errors.invalid-url]
+  - key: "malformedXml"
+    about: "create's or insertDocument's body isn't well-formed XML"
+    cases: [create.presentation.malformed-xml, insertDocument.errors.malformed-xml]
+  - key: "maxParticipantsReached"
+    about: "the meeting has as many participants as its maxParticipants"
+    cases: [join.max-participants.reached]
+  - key: "meetingForciblyEnded"
+    outcome: gap
+    about: "join's meeting was ended, or join can't find it: an unknown, missing or empty meetingID gets it too"
+    ref: "https://github.com/bigbluebutton/bigbluebutton/issues/27014"
+    note: "join.validation.ended-meeting and join.validation.meeting-id record it, for an ended meeting and for an unknown one; which key each should get is still to be decided (triage)"
+  - key: "meetingNotFound"
+    about: "sendChatMessage's meeting isn't running: nobody is in it, or it doesn't exist"
+    cases: [sendChatMessage.meeting.not-running]
+  - key: "mismatchCreateTime"
+    outcome: unreachable
+    note: "join calls ApiErrors.mismatchCreateTimeParam, which writes it, only after a return: join reports mismatchCreateTimeParam"
+  - key: "mismatchCreateTimeParam"
+    about: "join's createTime isn't the meeting's"
+    cases: [join.create-time.mismatch]
+  - key: "MissingParam"
+    outcome: unreachable
+    note: "ApiErrors.missingParamError writes it: the recording calls call it only after checks that already answered, and ParamsProcessorUtil.processRequiredCreateParams, its other caller, isn't called"
+  - key: "missingParamFullName"
+    about: "join's fullName is missing or empty"
+    cases: [join.validation.full-name-empty]
+  - key: "missingParamMeetingID"
+    about: "meetingID is missing"
+    cases: [isMeetingRunning.validation.meeting-id-missing]
+  - key: "missingParamMessage"
+    about: "sendChatMessage's message is missing"
+    cases: [sendChatMessage.params.message]
+  - key: "missingParamPublish"
+    about: "publishRecordings' publish is missing"
+    cases: [publishRecordings.errors.params-missing-publish]
+  - key: "missingParamRecordID"
+    about: "a recording call's recordID is missing"
+    cases: [deleteRecordings.errors.params-missing-record-id, getRecordingTextTracks.errors.params-missing-record-id, publishRecordings.errors.params-missing-record-id, updateRecordings.errors.params-missing-record-id]
+  - key: "missingSession"
+    outcome: unreachable
+    note: "the default key of UserSessionConstraint: getJoinUrl, learningDashboard, signOut and stuns check it, and none of them puts a key in its response"
+  - key: "missingToken"
+    outcome: unreachable
+    note: "UserSessionConstraint's key for a missing sessionToken: getJoinUrl, learningDashboard, signOut and stuns check it, and none of them puts a key in its response"
+  - key: "noCaptionsFound"
+    about: "getRecordingTextTracks' recording has no text tracks"
+    cases: [getRecordingTextTracks.errors.params-no-captions]
+  - key: "noConfigFound"
+    outcome: unreachable
+    note: "ApiErrors.noConfigFound writes it, and nothing calls that"
+  - key: "noDocuments"
+    about: "insertDocument's body gives no document to insert"
+    cases: [insertDocument.errors.no-documents]
+  - key: "noMeetings"
+    about: "getMeetings: there are no meetings (SUCCESS)"
+    cases: [getMeetings.list.empty]
+  - key: "nonUniqueVoiceBridge"
+    about: "create's voiceBridge is another meeting's"
+    cases: [create.duplicates.voice-bridge]
+  - key: "noRecordings"
+    about: "no recording matches: getRecordings answers SUCCESS with it, the text-track calls FAILED"
+    cases: [getRecordings.filters.no-match, getRecordings.all.fetch-all-off, getRecordingTextTracks.errors.params, putRecordingTextTrack.errors.params]
+  - key: "noSessions"
+    about: "getSessions: there are no sessions (SUCCESS)"
+    cases: [getSessions.list.empty]
+  - key: "notFound"
+    about: "the meeting or the recordings aren't ones bbb-web knows: getMeetingInfo, end, insertDocument and the recording calls"
+    cases: [getMeetingInfo.validation.unknown, end.validation.unknown, insertDocument.format.accept-xml, deleteRecordings.state.delete, publishRecordings.format.accept-json]
+  - key: "NotUniqueMeetingID"
+    outcome: unreachable
+    note: "create calls ApiErrors.nonUniqueMeetingIdError, which writes it, only after a return: create reports idNotUnique"
+  - key: "nullError"
+    about: "a required param is missing: create's name"
+    cases: [create.validation.name]
+  - key: "paramError"
+    about: "putRecordingTextTrack's checksum, recordID, kind or lang is missing"
+    cases: [putRecordingTextTrack.checksum.rejected-missing, putRecordingTextTrack.errors.params-missing-kind, putRecordingTextTrack.errors.params-missing-lang, putRecordingTextTrack.errors.params-missing-record-id]
+  - key: "Params required"
+    about: "join's role and password don't give the user a role"
+    cases: [join.role.rejected]
+  - key: "parentMeetingDoesNotExist"
+    about: "a breakout room's parentMeetingID isn't a meeting bbb-web has, or that meeting has ended"
+    cases: [create.breakouts.parent-unknown, create.breakouts.ended-parent]
+  - key: "parentMeetingIDMissing"
+    about: "a breakout room has no parentMeetingID"
+    cases: [create.breakouts.parent-missing]
+  - key: "presentationDisabled"
+    outcome: held
+  - key: "rateLimitExceeded"
+    about: "insertDocument was called more than insertDocumentMaxRequests times for the meeting in insertDocumentRateWindowSec"
+    cases: [insertDocument.errors.rate-limit]
+  - key: "recordingNotFound"
+    outcome: unreachable
+    note: "ApiErrors.recordingNotFound writes it, and nothing calls that: the recording calls report notFound"
+  - key: "recordingStatusUnavailable"
+    outcome: gap
+    about: "getRecordingProcessingInfo couldn't read the recording processing state"
+    ref: "https://github.com/bigbluebutton/bigbluebutton/issues/27014"
+  - key: "sentEndMeetingRequest"
+    about: "end was accepted: the meeting ends (SUCCESS)"
+    cases: [end.lifecycle.ends]
+  - key: "sizeError"
+    about: "a param is shorter or longer than it may be: meetingID, create's name, sendChatMessage's message and userName"
+    cases: [create.validation.meeting-id-length, create.validation.name-length, sendChatMessage.params.user-name]
+  - key: "successfullyJoined"
+    about: "join answered instead of redirecting (redirect=false): SUCCESS, with the session"
+    cases: [join.response.xml]
+  - key: "unexpectedError"
+    outcome: gap
+    about: "getRecordings, with pagination, couldn't build its response"
+    ref: "https://github.com/bigbluebutton/bigbluebutton/issues/27014"
+  - key: "unsupportedContentType"
+    about: "the call refuses the request's body: sendChatMessage takes its params in the query only"
+    cases: [sendChatMessage.request.body]
+  - key: "upload_text_track_failed"
+    outcome: gap
+    about: "putRecordingTextTrack couldn't save the track"
+    ref: "https://github.com/bigbluebutton/bigbluebutton/issues/27014"
+  - key: "upload_text_track_success"
+    about: "putRecordingTextTrack took the track (SUCCESS)"
+    cases: [putRecordingTextTrack.upload.success]
+  - key: "userNotFound"
+    outcome: held
+  - key: "validationError"
+    about: "a param's value is malformed: a boolean or an integer that isn't one, a meetingID with a comma, a URL that isn't one"
+    cases: [create.validation.record, create.validation.meeting-id-comma, create.validation.voice-bridge-fraction, create.validation.presentation-upload-external-url, join.validation.types]

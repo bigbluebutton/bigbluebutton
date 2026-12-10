@@ -66,7 +66,7 @@ const (
   bbb-conform coverage --report FILE --triage FILE [options]
                                                         summarise bbb-web's coverage (make -C env coverage)
   bbb-conform settings [options]                        check the table of bbb-web's settings (catalogue/settings.yaml)
-  bbb-conform endpoints [options]                       check the table of bbb-web's routes and params (catalogue/endpoints.yaml)
+  bbb-conform endpoints [options]                       check the table of bbb-web's routes, params and keys (catalogue/endpoints.yaml)
   bbb-conform tap [options]                             serve a server's bus, redis and files to the runner
   bbb-conform sink [options]                            record a server's callbacks and fetches, serve fixtures
   bbb-conform version                                   print the version
