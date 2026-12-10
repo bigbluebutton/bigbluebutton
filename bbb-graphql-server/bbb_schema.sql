@@ -1487,7 +1487,8 @@ SELECT 	"user"."meetingId",
         "chat"."pinnedAt",
         last_msg."lastMessage",
         last_msg."lastMessageAt",
-        deleted_by."name" AS "lastMessageDeletedByName"
+        deleted_by."name" AS "lastMessageDeletedByName",
+        last_msg."lastMessageMetadata"
 FROM "user"
 JOIN "chat_user" cu ON cu."meetingId" = "user"."meetingId" AND cu."userId" = "user"."userId"
 --now it will always add chat_user for public chat onUserJoin
@@ -1504,7 +1505,8 @@ LEFT JOIN "chat_user" chat_with ON chat_with."meetingId" = chat."meetingId" AND
 LEFT JOIN LATERAL (
     SELECT cm."message"         AS "lastMessage",
            cm."createdAt"       AS "lastMessageAt",
-           cm."deletedByUserId" AS "lastMessageDeletedByUserId"
+           cm."deletedByUserId" AS "lastMessageDeletedByUserId",
+           cm."messageMetadata" AS "lastMessageMetadata"
     FROM "chat_message" cm
     WHERE cm."meetingId" = "user"."meetingId"
       AND cm."chatId"    = cu."chatId"
@@ -2632,6 +2634,18 @@ CREATE UNLOGGED TABLE "user_livekit_room" (
 -- No secondary index: the PK btree serves (meetingId) and
 -- (meetingId, userId) prefix lookups (Hasura per-user filter, sweeps).
 CREATE VIEW  "v_user_livekit_room" AS SELECT * FROM "user_livekit_room";
+
+CREATE UNLOGGED TABLE "user_fileUploadToken" (
+    "meetingId" varchar(100) NOT NULL,
+    "userId" varchar(50) NOT NULL,
+    "requestId" uuid NOT NULL,
+    "token" text NOT NULL DEFAULT '',
+    "errorCode" varchar(64) NOT NULL DEFAULT '',
+    "createdAt" timestamp with time zone NOT NULL DEFAULT current_timestamp,
+    CONSTRAINT "user_fileUploadToken_pkey" PRIMARY KEY ("meetingId", "userId", "requestId"),
+    FOREIGN KEY ("meetingId", "userId") REFERENCES "user"("meetingId", "userId") ON DELETE CASCADE
+);
+CREATE VIEW "v_user_fileUploadToken" AS SELECT * FROM "user_fileUploadToken";
 
 CREATE UNLOGGED TABLE "mediaGroup" (
 	"meetingId" 			varchar(100),

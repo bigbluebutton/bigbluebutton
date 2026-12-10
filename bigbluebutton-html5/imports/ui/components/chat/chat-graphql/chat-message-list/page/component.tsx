@@ -28,6 +28,7 @@ import Storage from '/imports/ui/services/storage/in-memory';
 import { getValueByPointer } from '/imports/utils/object-utils';
 import useDeduplicatedSubscription from '/imports/ui/core/hooks/useDeduplicatedSubscription';
 import ChatPageLoading from './loader/component';
+import { parseAttachments } from './chat-message/message-content/attachments/service';
 
 interface ChatListPageCommonProps {
   firstPageToLoad: number;
@@ -268,7 +269,8 @@ const ChatListPage: React.FC<ChatListPageProps> = ({
             currentUserIsLocked={currentUserIsLocked}
             currentUserIsModerator={currentUserIsModerator}
             isPublicChat={isPublicChat}
-            hasToolbar={messageToolbarIsEnabled && !!message.user}
+            hasToolbar={(messageToolbarIsEnabled || parseAttachments(message.messageMetadata).length > 0)
+              && !!message.user}
             chatDeleteEnabled={chatDeleteEnabled}
             chatEditEnabled={chatEditEnabled}
             chatReactionsEnabled={chatReactionsEnabled}

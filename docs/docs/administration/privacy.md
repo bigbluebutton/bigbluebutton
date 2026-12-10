@@ -43,6 +43,36 @@ Set `unrecorded_days` in `/etc/default/bigbluebutton-cron-config`. With `unrecor
 
 BigBlueButton stores the uploaded presentations and the slides generated from them in `/var/bigbluebutton/<meetingId>/`, also when the meeting was created with `record=false`. The daily cleanup job deletes these directories `history` (default 5) days after the meeting. For recorded meetings, the archive step also copies them into the raw recording directory.
 
+#### BigBlueButton stores files uploaded during sessions
+
+The file upload service stores accepted files in `/var/bigbluebutton/<meetingId>/file-uploads/`. Stored names are random and do not contain the participant's original filename. The daily cleanup job removes the meeting directory after the configured `history` period.
+
+For a chat attachment, the participant-provided display name is stored in the chat message metadata and,
+when the meeting is recorded, in the recorded chat event. Saved-chat exports include the display name but
+not the file URL. Deleting a chat message removes its attachment list from the live message, but does not
+immediately delete the uploaded file or remove it from the meeting's quota.
+
+Chat file attachments use the same storage, signed URLs, quotas, retention, and recording rules as chat
+image attachments. Enabling `public.chat.fileAttachments.enabled` expands the accepted content types but
+does not change how long files remain on the server. The setting is independent of
+`public.chat.imageAttachments.enabled`, so deployments can enable either separately.
+
+Recorded meetings keep attachments referenced by public chat events in the raw archive. Published
+presentation and video recordings include only images and files referenced by public chat messages
+that remain in playback. Images render in the chat and other files are available for download.
+Attachments from deleted public messages are excluded from both published packages. Private-chat
+attachments are not recorded.
+
+Clearing the public chat hides earlier messages from that point onward in playback, but does not remove
+their attachments from a published package. The files remain available for the portion of the playback
+timeline in which those messages are visible.
+
+Participants in the same meeting read files through a URL signed for that path and participant. The nginx access log contains the participant's internal id, the path-specific signature and, for an upload, its single-use token. It never contains the session token. Browsers may retain a file in their private cache for one day. If `allowRequestsWithoutSession` is enabled, possession of a signed URL is sufficient until the meeting ends.
+
+Read authorization checks the signed address and the session cookie, not current meeting membership. bbb-web keeps that session until the participant signs out or the meeting ends, so a participant who leaves or is removed, or a guest who was not admitted, can still read a file whose signed address they know until the meeting ends, as already happens with presentation slides.
+
+With Docker Compose, the cleanup job runs only with the `recording` profile. Without that profile, neither uploaded files nor presentations in the meeting directory are removed automatically.
+
 ##### Resolution
 
 Lower `history` in `/etc/default/bigbluebutton-cron-config`.
@@ -66,6 +96,14 @@ Independent of recording, a running meeting is stored in several places, each wi
 #### BigBlueButton stores full raw recording data
 
 The raw data of a recorded meeting (audio, webcam and screen sharing files, events, presentations, shared notes, Learning Dashboard data) stays in `/var/bigbluebutton/recording/raw/<meetingId>/` after the recording was processed. The events cover the parts of the session before the presenter clicked the recording button; the media does too if `recordFullDurationMedia` is set. The daily cleanup job deletes the raw directory `published_days` (default 14) after the meeting was archived (it looks at the modification time of the raw `events.xml`), provided every enabled recording format was published successfully. Unpublishing a recording through the API does not change that, since it only moves the processed files. If any format failed, the raw directory is kept until it is deleted by hand (`bbb-record --delete`).
+
+The raw recording also keeps an uploaded file when its URL appears anywhere in the meeting events,
+including outside recording marks and in a public chat message that was later deleted. A file referenced
+only by private chat is not included. Published presentation and video recordings include only uploads referenced by public chat messages
+that remain in playback. Those files remain in the published package until the recording is deleted.
+The daily recording cleanup removes raw recordings only. Uploaded files
+in raw recordings follow the raw cleanup described above, including the cleanup of meetings without
+recording marks.
 
 ##### Resolution
 

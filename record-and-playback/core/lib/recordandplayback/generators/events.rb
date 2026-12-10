@@ -1058,6 +1058,7 @@ module BigBlueButton
           chatEmphasizedText = event.at_xpath('./chatEmphasizedText')&.content
           message_id = event.at_xpath('./messageId')&.content
           replyToMessageId = event.at_xpath('./replyToMessageId')&.content
+          attachments = parse_chat_attachments(event.at_xpath('./attachments')&.content)
 
           chats << {
             id: message_id,
@@ -1069,6 +1070,7 @@ module BigBlueButton
             chatEmphasizedText: chatEmphasizedText,
             replyToMessageId: replyToMessageId,
             message: linkify(event.at_xpath('./message').content.strip),
+            attachments: attachments,
             reactions: reaction_emoji[message_id],
             date: date,
           }
@@ -1110,6 +1112,22 @@ module BigBlueButton
       end
 
       chats
+    end
+
+    def self.parse_chat_attachments(value)
+      return [] if value.nil? || value.empty?
+
+      attachments = JSON.parse(value)
+      valid = attachments.is_a?(Array) && attachments.all? do |attachment|
+        attachment.is_a?(Hash) && attachment['url'].is_a?(String) && attachment['name'].is_a?(String)
+      end
+      return attachments if valid
+
+      BigBlueButton.logger.warn('Ignoring invalid chat attachments in recording event')
+      []
+    rescue JSON::ParserError
+      BigBlueButton.logger.warn('Ignoring malformed chat attachments JSON in recording event')
+      []
     end
 
     def self.get_record_status_events(events_xml)

@@ -8,6 +8,9 @@ import {
 } from './styles';
 import Tooltip from '/imports/ui/components/common/tooltip/component';
 import { useIsPinChatMessageEnabled } from '/imports/ui/services/features';
+import { fetchFile, FILE_EXTENSIONS } from '/imports/ui/services/file-upload';
+import type { UploadedFile } from '/imports/ui/services/file-upload';
+import logger from '/imports/startup/client/logger';
 
 const intlMessages = defineMessages({
   reply: {
@@ -48,6 +51,11 @@ const intlMessages = defineMessages({
     description: '',
     defaultMessage: 'React to message',
   },
+  downloadTooltip: {
+    id: 'app.chat.toolbar.downloadAttachments',
+    description: 'Download every attachment from this chat message',
+    defaultMessage: 'Download attachments',
+  },
 });
 
 interface ChatMessageToolbarProps {
@@ -70,6 +78,7 @@ interface ChatMessageToolbarProps {
   onDelete: (e: React.MouseEvent<HTMLButtonElement, MouseEvent>) => void;
   togglePin: (e: React.MouseEvent<HTMLButtonElement, MouseEvent>) => void;
   isPublicChat: boolean;
+  attachments: UploadedFile[];
 }
 
 const ChatMessageToolbar: React.FC<ChatMessageToolbarProps> = (props) => {
@@ -77,7 +86,7 @@ const ChatMessageToolbar: React.FC<ChatMessageToolbarProps> = (props) => {
     isCustomPluginMessage, deleted, isPinned, messageSequence, own, amIModerator,
     locked, onReactionPopoverOpenChange, reactionPopoverIsOpen, hasToolbar,
     chatDeleteEnabled, chatEditEnabled, chatReactionsEnabled, chatReplyEnabled,
-    onDelete, onEdit, onReply, togglePin, isPublicChat,
+    onDelete, onEdit, onReply, togglePin, isPublicChat, attachments,
   } = props;
   const intl = useIntl();
   const chatPinEnabled = useIsPinChatMessageEnabled();
@@ -89,6 +98,29 @@ const ChatMessageToolbar: React.FC<ChatMessageToolbarProps> = (props) => {
   const showDeleteButton = chatDeleteEnabled && (own || amIModerator);
   const showPinMessageButton = chatPinEnabled && SHOW_PIN_MESSAGE_TOOL
     && amIModerator && !isCustomPluginMessage && isPublicChat;
+  const showDownloadButton = attachments.length > 0;
+
+  const downloadAttachments = async (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    await attachments.reduce(async (previousDownload, attachment) => {
+      await previousDownload;
+      try {
+        const response = await fetchFile(attachment.url, FILE_EXTENSIONS);
+        const blob = await response.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = objectUrl;
+        link.download = attachment.name;
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+      } catch (error) {
+        logger.error({
+          logCode: 'chat_attachment_download_failed',
+          extraInfo: { error, attachment: attachment.name },
+        }, 'Failed to download chat attachment');
+      }
+    }, Promise.resolve());
+  };
 
   if ([
     showReplyButton,
@@ -96,6 +128,7 @@ const ChatMessageToolbar: React.FC<ChatMessageToolbarProps> = (props) => {
     showEditButton,
     showDeleteButton,
     showPinMessageButton,
+    showDownloadButton,
   ].every((showButton) => !showButton) || !hasToolbar || locked || deleted) return null;
 
   const showDivider = (showReplyButton || showReactionsButton || showPinMessageButton)
@@ -141,6 +174,17 @@ const ChatMessageToolbar: React.FC<ChatMessageToolbarProps> = (props) => {
               data-test="pinMessageButton"
             />
           </span>
+        </Tooltip>
+      )}
+      {showDownloadButton && (
+        <Tooltip title={intl.formatMessage(intlMessages.downloadTooltip)}>
+          <EmojiButton
+            aria-label={intl.formatMessage(intlMessages.downloadTooltip)}
+            onClick={downloadAttachments}
+            icon="download"
+            color="light"
+            data-test="chatMessageDownload"
+          />
         </Tooltip>
       )}
       {showDivider && <Divider role="separator" />}

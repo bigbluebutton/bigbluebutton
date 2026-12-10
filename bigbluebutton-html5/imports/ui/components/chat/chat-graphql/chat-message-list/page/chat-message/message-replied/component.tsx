@@ -4,6 +4,7 @@ import Auth from '/imports/ui/services/auth';
 import Styled, { DeleteMessage } from './styles';
 import { ChatEvents } from '/imports/ui/core/enums/chat';
 import { getFirstVisibleLineHtml } from '/imports/ui/components/chat/chat-graphql/service';
+import AttachmentPreview from '../message-content/attachments/preview/component';
 
 const intlMessages = defineMessages({
   deleteMessage: {
@@ -16,11 +17,12 @@ interface MessageRepliedProps {
   message: string;
   sequence: number;
   deletedByUser: string | null;
+  messageMetadata?: string | null;
 }
 
 const ChatMessageReplied: React.FC<MessageRepliedProps> = (props) => {
   const {
-    message, sequence, deletedByUser,
+    message, sequence, deletedByUser, messageMetadata,
   } = props;
 
   const intl = useIntl();
@@ -44,6 +46,7 @@ const ChatMessageReplied: React.FC<MessageRepliedProps> = (props) => {
     >
       {!deletedByUser && (
         <Styled.Message>
+          <AttachmentPreview messageMetadata={messageMetadata} />
           <Styled.HtmlContent
             // eslint-disable-next-line react/no-danger
             dangerouslySetInnerHTML={{ __html: getFirstVisibleLineHtml(message) }}

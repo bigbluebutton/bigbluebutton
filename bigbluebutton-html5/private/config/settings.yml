@@ -1,4 +1,8 @@
 public:
+  fileUpload:
+    # Copies of bbb-file-upload limits.maxFileSizeKb and limits.maxConcurrentUploadsPerUser; change them together.
+    maxFileSizeKb: 5120
+    maxConcurrentUploads: 2
   app:
     mobileFontSize: 16px
     desktopFontSize: 14px
@@ -839,6 +843,14 @@ public:
     startClosed: false
     min_message_length: 1
     max_message_length: 5000
+    # Maximum number of files in one chat message. A value below 1 means 10.
+    maxAttachmentsPerMessage: 10
+    # Lets participants attach images to chat messages. Also needs public.fileUpload enabled and the chatImageAttachments feature not disabled.
+    imageAttachments:
+      enabled: false
+    # Lets participants attach files to chat messages. Also needs public.fileUpload enabled and the chatFileAttachments feature not disabled.
+    fileAttachments:
+      enabled: false
     type_system: SYSTEM_MESSAGE
     type_public: PUBLIC_ACCESS
     type_private: PRIVATE_ACCESS

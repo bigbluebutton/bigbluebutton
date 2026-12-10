@@ -36,6 +36,16 @@ export function useIsChatEnabled() {
   return useDisabledFeatures().indexOf('chat') === -1 && window.meetingClientSettings.public.chat.enabled;
 }
 
+export function useIsChatImageAttachmentsEnabled() {
+  return useDisabledFeatures().indexOf('chatImageAttachments') === -1
+    && window.meetingClientSettings.public.chat.imageAttachments.enabled;
+}
+
+export function useIsChatFileAttachmentsEnabled() {
+  return useDisabledFeatures().indexOf('chatFileAttachments') === -1
+    && window.meetingClientSettings.public.chat.fileAttachments.enabled;
+}
+
 export function useIsMultiFunctionalModeEnabled() {
   return useDisabledFeatures().indexOf('multiFunctionalMode') === -1 && window.meetingClientSettings.public.multiFunctionalMode.enabled;
 }

@@ -218,6 +218,17 @@ export const elements = {
 
   // Chat
   chatBox: 'textarea[id="message-input"]',
+  chatAttachButton: 'button[data-test="chatAttachButton"]',
+  chatStagedFile: 'div[data-test="chatStagedFile"]',
+  chatStagedFileRemove: 'button[data-test="chatStagedFileRemove"]',
+  chatFileDrop: 'div[data-test="chatFileDrop"]',
+  chatAttachments: 'div[data-test="chatAttachments"]',
+  chatAttachmentImage: 'button[data-test="chatAttachmentImage"]',
+  chatAttachmentFile: 'div[data-test="chatAttachmentFile"]',
+  chatAttachmentDownload: 'button[data-test="chatAttachmentDownload"]',
+  chatImageViewer: 'div[data-test="chatImageViewer"]',
+  chatAttachmentPreview: 'div[data-test="chatAttachmentPreview"]',
+  chatMessageDownload: 'button[data-test="chatMessageDownload"]',
   chatMessageItem: 'div[data-test="chatMessageItem"]',
   userAwayStatusMessage: 'div[data-test="chatMessageItem"][data-message-type="userAwayStatusMsg"]',
   chatMessageContent: 'div[data-test="chatMessageContent"]',

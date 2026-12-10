@@ -223,6 +223,7 @@ webrtc_recorder_screenshare_dir = props['webrtc_recorder_screenshare_src']
 webrtc_recorder_audio_dir = props['webrtc_recorder_audio_src']
 log_dir = props['log_dir']
 bn_notes_endpoint = props['bn_notes_endpoint']
+file_upload_endpoint = props['file_upload_endpoint']
 notes_formats = props['notes_formats']
 
 # Determine the filenames for the done and fail files
@@ -239,6 +240,12 @@ BigBlueButton.logger = Logger.new("#{log_dir}/archive-#{meeting_id}.log", 'daily
 target_dir = "#{raw_archive_dir}/#{meeting_id}"
 FileUtils.mkdir_p target_dir
 archive_events(meeting_id, redis_host, redis_port, redis_password, raw_archive_dir, break_timestamp)
+events_file = "#{target_dir}/events.xml"
+if File.file?(events_file)
+  cited_uploads = BigBlueButton::FileUploads.cited_names(File.read(events_file), meeting_id)
+  BigBlueButton::FileUploads.download_cited(file_upload_endpoint, meeting_id, cited_uploads,
+                                            "#{target_dir}/#{BigBlueButton::FILE_UPLOADS_DIR_NAME}")
+end
 # FreeSWITCH Audio files
 archive_audio(meeting_id, audio_dir, raw_archive_dir)
 # Shared notes

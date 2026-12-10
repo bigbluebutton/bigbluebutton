@@ -63,6 +63,17 @@ public class ParamsUtil {
     return token;
   }
 
+  public static String extractQueryParam(String url, String name) {
+    if (url == null || name == null) return null;
+    int question = url.indexOf('?');
+    if (question < 0) return null;
+    for (String parameter : url.substring(question + 1).split("&")) {
+      int equals = parameter.indexOf('=');
+      if (equals >= 0 && name.equals(parameter.substring(0, equals))) return parameter.substring(equals + 1);
+    }
+    return null;
+  }
+
   public static String sanitizeString(String inputString) {
     if(inputString == null) {
       return "";

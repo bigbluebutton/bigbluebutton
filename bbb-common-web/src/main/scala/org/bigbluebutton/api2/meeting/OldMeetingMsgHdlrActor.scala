@@ -19,6 +19,9 @@ object OldMeetingMsgHdlrActor {
       new InsertPagesIntent(msg.body.insertIntoPresentationId, msg.body.insertAtPosition, msg.body.insertSeenTotalPages,
         msg.body.insertNavigate, msg.body.insertRequestPageId))
 
+  def toFileUploadToken(msg: FileUploadTokenSysPubMsg): FileUploadToken =
+    new FileUploadToken(msg.body.token, msg.body.meetingId, msg.body.userId, msg.body.surface, msg.body.groups.asJava)
+
   def toInsertBlankPage(msg: PresentationInsertBlankPageSysMsg): InsertBlankPage =
     new InsertBlankPage(msg.header.meetingId, msg.body.podId,
       new InsertPagesIntent(msg.body.insertIntoPresentationId, msg.body.insertAtPosition, msg.body.insertSeenTotalPages,
@@ -58,6 +61,7 @@ class OldMeetingMsgHdlrActor(val olgMsgGW: OldMessageReceivedGW)
       case m: UserBroadcastCamStoppedEvtMsg     => handleUserBroadcastCamStoppedEvtMsg(m)
       case m: CreateBreakoutRoomSysCmdMsg       => handleCreateBreakoutRoomSysCmdMsg(m)
       case m: PresentationUploadTokenSysPubMsg  => handlePresentationUploadTokenSysPubMsg(m)
+      case m: FileUploadTokenSysPubMsg          => olgMsgGW.handle(OldMeetingMsgHdlrActor.toFileUploadToken(m))
       case m: PresentationConversionRejectedSysMsg => handlePresentationConversionRejectedSysMsg(m)
       case m: PresentationInsertBlankPageSysMsg => olgMsgGW.handle(OldMeetingMsgHdlrActor.toInsertBlankPage(m))
       case m: PresentationInsertPagesDiscardSysMsg => olgMsgGW.handle(OldMeetingMsgHdlrActor.toInsertPagesDiscard(m))
