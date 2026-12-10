@@ -16,8 +16,9 @@ trait UpdateRoomConfigCmdMsgHdlr extends RightsManagementTrait {
     val meetingId = liveMeeting.props.meetingProp.intId
 
     // The room config belongs to the room modes: a room created without them keeps
-    // its features as the create left them.
-    if (liveMeeting.props.meetingProp.disabledFeatures.contains("roomModes")) {
+    // its features as the create left them. preFlight takes the room modes away too.
+    val disabledFeatures = liveMeeting.props.meetingProp.disabledFeatures
+    if (disabledFeatures.contains("roomModes") || disabledFeatures.contains("preFlight")) {
       val reason = "Room modes are disabled for this meeting."
       PermissionCheck.ejectUserForFailedPermission(meetingId, msg.header.userId, reason, outGW, liveMeeting)
     } else if (permissionFailed(PermissionCheck.MOD_LEVEL, PermissionCheck.VIEWER_LEVEL, liveMeeting.users2x, msg.header.userId) || liveMeeting.props.meetingProp.isBreakout) {
