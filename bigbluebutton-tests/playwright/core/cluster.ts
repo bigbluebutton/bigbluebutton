@@ -34,7 +34,7 @@ const blockedRequests: string[] = [];
 const BLOCKED_BY_CORS = /blocked by CORS policy|Cross-Origin Request Blocked/;
 // livekit-client warms its connection up with a HEAD to the signalling URL without a trailing slash,
 // which nginx answers with a redirect that carries no CORS headers (#27074, item 4). The websocket
-// connects regardless. Drop this once that fix is in.
+// connects regardless, so the message is noise.
 const KNOWN_BLOCKED = [/ at 'https:\/\/[^']*\/livekit' /];
 
 export function startTrackingBlockedRequests(): void {
