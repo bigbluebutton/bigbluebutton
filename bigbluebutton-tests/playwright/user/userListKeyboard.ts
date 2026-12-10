@@ -3,6 +3,7 @@ import { expect, Locator } from '@playwright/test';
 import { elements as e } from '../core/elements';
 import { Page } from '../core/page';
 import { MultiUsers } from './multiusers';
+import { raisedHandsTitle } from './util';
 
 export const RTL_LOCALE_PARAMETER = 'userdata-bbb_override_default_locale=ar';
 const PARTICIPANTS_LIST = '[role="list"][tabindex="0"]';
@@ -319,6 +320,51 @@ export class UserListKeyboard extends MultiUsers {
       page.locator(`${e.userListItem}[data-id="${SECOND_ATTENDEE_EXTERNAL_ID}"]`),
       'should focus the row of the user whose hand was lowered, not the one with the same name',
     ).toBeFocused();
+  }
+
+  async focusThatLeftTheRaisedHandsIsNotPulledBack() {
+    await this.userPage.waitAndClick(e.raiseHandBtn);
+    await this.userPage2.waitAndClick(e.raiseHandBtn);
+    await this.openUsersList();
+    const { page } = this.modPage;
+    const rows = page.locator(e.raisedHandsListItem);
+    await expect(rows, 'should list both raised hands').toHaveCount(2);
+    await page.locator(RAISED_HANDS_LIST).focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(rows.first(), 'should focus the first raised hand row').toBeFocused();
+
+    // A click on empty space leaves the list without any focus event on the way in
+    await raisedHandsTitle(this.modPage).click();
+    await expect(page.locator('body'), 'should leave the focus on the page').toBeFocused();
+    await this.userPage.waitAndClick(e.lowerHandBtn);
+    await expect(rows, 'should remove the lowered hand').toHaveCount(1);
+    // the restoration, when there is one, runs right after the row goes away
+    await page.waitForTimeout(500);
+    await expect(page.locator('body'), 'should not pull the focus back into the list').toBeFocused();
+  }
+
+  async focusGoesToTheNextFilteredRowWhenLoweredBySomeoneElse() {
+    await this.userPage.waitAndClick(e.raiseHandBtn);
+    await this.userPage2.waitAndClick(e.raiseHandBtn);
+    await this.modPage.waitAndClick(e.raiseHandBtn);
+    await this.openUsersList();
+    const { page } = this.modPage;
+    const rows = page.locator(e.raisedHandsListItem);
+    await expect(rows, 'should list the three raised hands').toHaveCount(3);
+
+    await this.modPage.fill(e.userListSearch, 'attendee');
+    await expect(rows, 'should list only the hands that match the search').toHaveCount(2);
+    await page.locator(RAISED_HANDS_LIST).focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(rows.first(), 'should focus the first row of the filtered list').toBeFocused();
+
+    await this.userPage.waitAndClick(e.lowerHandBtn);
+    await expect(rows, 'should remove the lowered hand').toHaveCount(1);
+    await expect(rows.first(), 'should have the next matching user in the remaining row').toHaveAttribute(
+      'aria-label',
+      this.userPage2.username,
+    );
+    await expect(rows.first(), 'should move the focus to the next row of the filtered list').toBeFocused();
   }
 
   async arrowsFollowTheTextDirection() {

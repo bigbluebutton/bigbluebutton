@@ -97,8 +97,23 @@ const RaisedHandsContainer: React.FC<{ searchQuery?: string }> = ({ searchQuery 
       const user = listRef.current[index];
       focusedRowRef.current = user ? { index, userId: user.userId } : null;
     };
+    // Focus that goes to the page (click on empty space) fires no focusin. Removing the focused row fires
+    // a focusout too, but its target is gone by the next microtask, and the row must stay saved then.
+    const onFocusOut = (event: FocusEvent) => {
+      if (event.relatedTarget) return;
+      const target = event.target as HTMLElement;
+      queueMicrotask(() => {
+        if (target.isConnected && !document.activeElement?.closest('[id^="raised-user-"]')) {
+          focusedRowRef.current = null;
+        }
+      });
+    };
     document.addEventListener('focusin', onFocusIn);
-    return () => document.removeEventListener('focusin', onFocusIn);
+    document.addEventListener('focusout', onFocusOut);
+    return () => {
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('focusout', onFocusOut);
+    };
   }, []);
 
   useEffect(() => {
@@ -117,8 +132,9 @@ const RaisedHandsContainer: React.FC<{ searchQuery?: string }> = ({ searchQuery 
     const nextIndex = Math.min(focused.index, filteredRaisedHands.length - 1);
     const target = nextIndex >= 0
       ? document.getElementById(`raised-user-${nextIndex}`)
-      : Array.from(document.querySelectorAll<HTMLElement>('[id^="user-index-"]'))
-        .find((el) => el.dataset.userId === focused.userId)
+      : (!raisedHands.some((u) => u.userId === focused.userId)
+        && Array.from(document.querySelectorAll<HTMLElement>('[id^="user-index-"]'))
+          .find((el) => el.dataset.userId === focused.userId))
         || document.querySelector<HTMLElement>('[role="list"][tabindex="0"]');
     target?.focus();
   }, [filteredRaisedHands]);
