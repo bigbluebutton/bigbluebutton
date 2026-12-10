@@ -336,9 +336,15 @@ export class BlockNoteImages extends Join {
 
   async externalAndCrossMeetingImagesAreBlocked(): Promise<void> {
     const forbidden = ['outside.invalid', '/other-meeting/', '/fileUpload/evil.com/'];
+    const { page } = this.modPage;
+    const isForbidden = (url: string) => forbidden.some((part) => url.includes(part));
     const requests: string[] = [];
-    this.modPage.page.on('request', (request) => {
-      if (forbidden.some((part) => request.url().includes(part))) requests.push(request.url());
+    await page.route(
+      (url) => isForbidden(url.href),
+      (route) => route.abort(),
+    );
+    page.on('request', (request) => {
+      if (isForbidden(request.url())) requests.push(request.url());
     });
     await startSharedNotesBlockNote(this.modPage);
     const html = [
@@ -362,6 +368,52 @@ export class BlockNoteImages extends Join {
       )
       .toBe(true);
     expect(requests, 'forbidden image sources must not cause a browser request').toHaveLength(0);
+
+    const editor = getBlockNoteEditorLocator(this.modPage);
+    const imageBlocks = page.locator(e.blockNoteImageBlock);
+    const assertSafeTransfer = (html: string, action: string) => {
+      expect(html, `${action} should serialize an image without its source`).toMatch(/<img(?=\s|>)/);
+      expect(isForbidden(html), `${action} should omit forbidden URLs from external HTML`).toBe(false);
+      expect(html, `${action} should omit the image src attribute`).not.toMatch(/<img[^>]*\ssrc\s*=/i);
+      expect(requests, `${action} must not request a forbidden image`).toHaveLength(0);
+    };
+    await page.bringToFront();
+    await page.context().grantPermissions(['clipboard-read']);
+    const readClipboardHtml = () =>
+      page.evaluate(async () => {
+        const items = await navigator.clipboard.read();
+        const html = items.find((item) => item.types.includes('text/html'));
+        return html ? (await html.getType('text/html')).text() : '';
+      });
+
+    await expect(imageBlocks).toHaveCount(3);
+    await editor.getByText('after marker', { exact: true }).click();
+    await page.keyboard.press('Control+a');
+    await page.keyboard.press('Control+a');
+    await page.keyboard.press('Control+c');
+    const copied = await readClipboardHtml();
+    expect(copied).toContain('before marker');
+    expect(copied).toContain('after marker');
+    assertSafeTransfer(copied, 'copy');
+
+    await imageBlocks.first().click();
+    await page.keyboard.press('Control+x');
+    await expect(imageBlocks).toHaveCount(2);
+    assertSafeTransfer(await readClipboardHtml(), 'cut');
+
+    // Give the blocked previews a stable hover area even when the editor remounts them.
+    await page.addStyleTag({ content: `${e.blockNoteImageBlock} { min-height: 48px; }` });
+    await imageBlocks.first().hover({ position: { x: 16, y: 24 } });
+    const handle = page.locator(e.blockNoteSideMenu).getByRole('button', { name: 'Open block menu' });
+    await expect(handle).toBeVisible();
+    const dragged = await handle.evaluate((element) => {
+      const dataTransfer = new DataTransfer();
+      element.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer }));
+      const html = dataTransfer.getData('text/html');
+      element.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer }));
+      return html;
+    });
+    assertSafeTransfer(dragged, 'side-menu drag');
   }
 
   async refusedFilesLeaveNoBlock(): Promise<void> {

@@ -77,6 +77,7 @@ import { useIsSharedNotesInsertImagesEnabled } from '/imports/ui/services/featur
 import {
   FileUploadError,
   IMAGE_EXTENSIONS,
+  isFileUploadUrl,
   signedFileUrl,
   uploadErrorMessage,
   uploadImage,
@@ -191,6 +192,25 @@ const intlMessages = defineMessages({
 });
 
 const imageExtensions = new Set<string>(IMAGE_EXTENSIONS);
+
+const {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  audio, file, video, image, ...nonMediaBlockSpecs
+} = defaultBlockSpecs;
+
+const sharedNotesImage: typeof image = {
+  ...image,
+  implementation: {
+    ...image.implementation,
+    toExternalHTML(block, editor, context) {
+      // External HTML is built synchronously, before the URL resolver can run.
+      const { url } = block.props;
+      const safeBlock = isFileUploadUrl(url, IMAGE_EXTENSIONS)
+        ? block : { ...block, props: { ...block.props, url: '' } };
+      return image.implementation.toExternalHTML?.call(this, safeBlock, editor, context);
+    },
+  },
+};
 
 const isSupportedImageFile = (file: File) => {
   const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
@@ -373,18 +393,12 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
   const [uploadNotificationErrorMessage, setUploadNotificationErrorMessage] = React.useState<string | null>(null);
   const insertImagesEnabled = useIsSharedNotesInsertImagesEnabled();
 
-  // Media blocks remain disabled except for images when the meeting enables them.
-  const {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    audio, file, video, image, ...nonMediaBlockSpecs
-  } = defaultBlockSpecs;
-
   // Keep in sync with bbb-shared-notes-server/src/blocknote/editor.ts: a block
   // type missing there is dropped from every export and recording.
   const schema = React.useMemo(() => BlockNoteSchema.create({
     blockSpecs: {
       ...nonMediaBlockSpecs,
-      ...(insertImagesEnabled ? { image } : {}),
+      ...(insertImagesEnabled ? { image: sharedNotesImage } : {}),
       mathBlock: createReactMathBlockSpec(),
       diagram: createReactDiagramBlockSpec(),
     },
