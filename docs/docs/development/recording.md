@@ -952,20 +952,20 @@ The sections that follow cover the types of events you will encounter in `events
 | ------------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | timestampUTC | String  | UTC timestamp of the update                                                                                                                  |
 | date         | String  | Date of the update                                                                                                                           |
-| captionId    | String  | The segment this update belongs to. A speaker's next utterance starts a new segment after the final result of the previous one; every typed caption is a segment of its own |
+| captionId    | String  | The segment this update belongs to, with `userId`. A speaker's next utterance starts a new segment after the final result of the previous one; every typed caption is a segment of its own |
 | userId       | String  | Internal user ID of the speaker, or of the user who typed the caption, as in `ParticipantJoinEvent`                                          |
 | locale       | String  | Language of the segment, a BCP 47 tag such as `en-US`. Each language becomes its own caption track                                           |
 | captionType  | String  | `AUDIO_TRANSCRIPTION` for live transcription, `TYPED` for typed captions (for example from a caption plugin)                                  |
 | text         | String  | The whole text of the segment at this update, not a difference to the previous update. It can start with a space                              |
 | isFinal      | Boolean | `true` for the final result of an utterance and for typed captions, `false` for interim results                                               |
 
-Each update carries the whole text of the segment, in the recording as in the live meeting: speech recognizers revise words they already reported in later interim results, so every update a client sends holds the full current text of the utterance, and the live captions show that text. The recording keeps each update as it was sent. The text of an event therefore replaces the text of the previous event with the same `captionId`; it is never appended to it. With the browser's own transcription, a speaking user's client sends an interim update at most every 200 ms; the timestamps of the updates let the recording processing time each word of the caption cues.
+Each update carries the whole text of the segment, in the recording as in the live meeting: speech recognizers revise words they already reported in later interim results, so every update a client sends holds the full current text of the utterance, and the live captions show that text. The recording keeps each update as it was sent. The text of an event therefore replaces the text of the previous event with the same `userId` and `captionId`; it is never appended to it. With the browser's own transcription, a speaking user's client sends an interim update at most every 200 ms; the timestamps of the updates let the recording processing time each word of the caption cues.
 
 Typed captions are recorded the same way, as segments with a single event. Each caption a moderator submits becomes one segment: with the [Typed captions plugin](https://github.com/bigbluebutton/bbb-plugin-typed-captions), every message sent with Enter or the send button, and nothing of what is still being typed. Its only event has `captionType` `TYPED`, `isFinal` `true`, the whole message as `text` (which can contain line breaks) and the moderator who typed it as `userId`, so the whole caption starts at the time it was sent. A typed caption and the live transcription of the same language end up in the same caption track.
 
 To rebuild the captions of a recording from these events:
 
-1. Group the events by `captionId`, in the order they appear in `events.xml`.
+1. Group the events by `userId` and `captionId`, in the order they appear in `events.xml`. Like the live captions, a segment belongs to one user: events of another user with the same `captionId` are a segment of their own.
 2. The last event of a segment holds its text. Once an event with `isFinal` set to `true` was seen, later interim events of the same segment can be ignored.
 3. Apply the recording marks (`RecordStatusEvent`) as for the other events.
 4. Segments of different speakers in the same language can overlap in time.
