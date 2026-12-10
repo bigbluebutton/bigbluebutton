@@ -196,75 +196,58 @@ const TldrawV2GlobalStyle = createGlobalStyle`
     display: flex;
   }
 
-  ${({ presentationHeight }) => {
-    const minRange = { height: 345, top: 14 };
-    const maxRange = { height: 1200, top: 384 };
+  .tlui-layout__bottom {
+    top: var(--wb-toolbar-bottom-top) !important;
+  }
 
-    const interpolateTop = (height) => {
-      if (height <= minRange.height) return `${minRange.top}px`;
-      if (height >= maxRange.height) return `${maxRange.top}px`;
-
-      const slope = (maxRange.top - minRange.top) / (maxRange.height - minRange.height);
-      const interpolatedTop = minRange.top + slope * (height - minRange.height);
-      return `${interpolatedTop}px`;
-    };
-
-    const topValue = interpolateTop(presentationHeight);
-
-    let additionalStyles = '';
-    if (presentationHeight <= 405) {
-      additionalStyles += `
-        .tlui-layout__mobile .tlui-button__tool > .tlui-icon {
-          height: 10px !important;
-          width: 10px !important;
-        }
-
-        .tlui-toolbar__tools {
-          flex-direction: row !important;
-        }
-
-        .tlui-toolbar__inner {
-          flex-direction: row-reverse !important;
-        }
-
-        .tlui-layout__bottom {
-          grid-row: auto / auto !important;
-          position: relative !important;
-          top: 2px !important;
-          left: 0 !important;
-          right: 0 !important;
-          max-width: 100% !important;
-        }
-
-        .tlui-toolbar,
-        .tlui-toolbar__inner,
-        .tlui-toolbar__left {
-          max-width: 100% !important;
-        }
-
-        .tlui-toolbar__tools {
-          flex-wrap: wrap !important;
-          justify-content: center !important;
-        }
-
-        .tlui-toolbar__tools .tlui-button__tool {
-          width: 30px !important;
-          min-width: 30px !important;
-        }
-
-        .tlui-toolbar__tools.tlui-toolbar__tools__mobile {
-          min-height: 30px !important;
-          height: auto !important;
-        }
-
-        [data-side="top"][role="dialog"]:has(.tlui-style-panel) {
-          left: 10rem !important;
-        }
-      `;
+  ${({ isCompactToolbar }) => isCompactToolbar && `
+    .tlui-layout__mobile .tlui-button__tool > .tlui-icon {
+      height: 10px !important;
+      width: 10px !important;
     }
 
-    return `.tlui-layout__bottom { top: ${topValue} !important; }${additionalStyles}`;
-  }}
+    .tlui-toolbar__tools {
+      flex-direction: row !important;
+    }
+
+    .tlui-toolbar__inner {
+      flex-direction: row-reverse !important;
+    }
+
+    .tlui-layout__bottom {
+      grid-row: auto / auto !important;
+      position: relative !important;
+      top: 2px !important;
+      left: 0 !important;
+      right: 0 !important;
+      max-width: 100% !important;
+    }
+
+    .tlui-toolbar,
+    .tlui-toolbar__inner,
+    .tlui-toolbar__left {
+      max-width: 100% !important;
+    }
+
+    .tlui-toolbar__tools {
+      flex-wrap: wrap !important;
+      justify-content: center !important;
+    }
+
+    .tlui-toolbar__tools .tlui-button__tool {
+      width: 30px !important;
+      min-width: 30px !important;
+    }
+
+    .tlui-toolbar__tools.tlui-toolbar__tools__mobile {
+      min-height: 30px !important;
+      height: auto !important;
+    }
+
+    [data-side="top"][role="dialog"]:has(.tlui-style-panel) {
+      left: 10rem !important;
+    }
+  `}
   ${({ hiddenGeoShapes }) => hiddenGeoShapes?.length > 0 && hiddenGeoShapes.map((shape) => `
     [data-testid="style.geo.${shape}"] { display: none !important; }
   `).join('')}

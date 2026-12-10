@@ -1,4 +1,4 @@
-import React, { useContext } from 'react';
+import React, { memo, useContext } from 'react';
 import PropTypes from 'prop-types';
 import { useMutation, useReactiveVar } from '@apollo/client';
 import FullscreenService from '/imports/ui/components/common/fullscreen-button/service';
@@ -19,6 +19,8 @@ import { USER_AGGREGATE_COUNT_SUBSCRIPTION } from '/imports/ui/core/graphql/quer
 import { layoutSelect } from '/imports/ui/components/layout/context';
 import { DEVICE_TYPE } from '/imports/ui/components/layout/enums';
 import connectionStatus from '/imports/ui/core/graphql/singletons/connectionStatus';
+
+const handleToggleFullScreen = (ref) => FullscreenService.toggleFullScreen(ref);
 
 const infiniteWhiteboardIcon = (isinfiniteWhiteboard) => {
   if (isinfiniteWhiteboard) {
@@ -105,8 +107,6 @@ const PresentationToolbarContainer = (props) => {
     currentSlide,
     currentPresentationPage,
   } = props;
-
-  const handleToggleFullScreen = (ref) => FullscreenService.toggleFullScreen(ref);
 
   const [createPoll] = useMutation(POLL_CREATE);
   const [presentationSetZoom] = useMutation(PRESENTATION_SET_ZOOM);
@@ -215,7 +215,7 @@ const PresentationToolbarContainer = (props) => {
   const allowInfiniteWhiteboardInBreakouts = useIsInfiniteWhiteboardInBreakoutsEnabled();
   const { data: countData } = useDeduplicatedSubscription(USER_AGGREGATE_COUNT_SUBSCRIPTION);
   const numberOfJoinedUsers = countData?.user_aggregate?.aggregate?.count || 0;
-  const isMobile = layoutSelect((i) => i.deviceType) === DEVICE_TYPE.MOBILE;
+  const isMobile = layoutSelect((i) => i.deviceType === DEVICE_TYPE.MOBILE);
   const connected = useReactiveVar(connectionStatus.getConnectedStatusVar());
 
   if (userIsPresenter && !layoutSwapped) {
@@ -256,7 +256,7 @@ const PresentationToolbarContainer = (props) => {
   return null;
 };
 
-export default PresentationToolbarContainer;
+export default memo(PresentationToolbarContainer);
 
 PresentationToolbarContainer.propTypes = {
   // Number of current slide being displayed

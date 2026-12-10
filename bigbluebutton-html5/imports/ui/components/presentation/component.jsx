@@ -67,6 +67,11 @@ const getToolbarHeight = () => {
 
 const IGNORE_PRESENTATION_RESTORATION_TIMEOUT = 5000;
 
+const APP_CRASH_METADATA = {
+  logCode: 'whiteboard_crash',
+  logMessage: 'Possible whiteboard crash',
+};
+
 class Presentation extends PureComponent {
   constructor() {
     super();
@@ -97,8 +102,15 @@ class Presentation extends PureComponent {
     this.handlePanShortcut = this.handlePanShortcut.bind(this);
     this.renderPresentationMenu = this.renderPresentationMenu.bind(this);
 
-    this.onResize = () => setTimeout(this.handleResize.bind(this), 0);
+    this.onResizeTimeout = null;
+    this.ignorePresentationRestoringTimeout = null;
+    this.onResize = () => {
+      clearTimeout(this.onResizeTimeout);
+      this.onResizeTimeout = setTimeout(this.handleResize, 0);
+    };
     this.setPresentationRef = this.setPresentationRef.bind(this);
+    this.setPresentationInnerRef = this.setPresentationInnerRef.bind(this);
+    this.setPresentationToolbarRef = this.setPresentationToolbarRef.bind(this);
     this.attachPresentationContainer = this.attachPresentationContainer.bind(this);
     this.setTldrawIsMounting = this.setTldrawIsMounting.bind(this);
     Session.setItem('componentPresentationWillUnmount', false);
@@ -186,7 +198,7 @@ class Presentation extends PureComponent {
       });
     }
 
-    setTimeout(() => {
+    this.ignorePresentationRestoringTimeout = setTimeout(() => {
       this.setState({ ignorePresentationRestoring: false });
     }, IGNORE_PRESENTATION_RESTORATION_TIMEOUT);
   }
@@ -323,6 +335,10 @@ class Presentation extends PureComponent {
 
   componentWillUnmount() {
     Session.setItem('componentPresentationWillUnmount', true);
+    clearTimeout(this.onResizeTimeout);
+    clearTimeout(this.ignorePresentationRestoringTimeout);
+    this.handleResize.cancel?.();
+    this.zoomChanger.cancel?.();
     const { fullscreenContext, layoutContextDispatch } = this.props;
 
     window.removeEventListener('resize', this.onResize, false);
@@ -414,6 +430,14 @@ class Presentation extends PureComponent {
 
   setPresentationRef(ref) {
     this.refPresentationContainer = ref;
+  }
+
+  setPresentationInnerRef(ref) {
+    this.refPresentation = ref;
+  }
+
+  setPresentationToolbarRef(ref) {
+    this.refPresentationToolbar = ref;
   }
 
   // returns a ref to the svg element, which is required by a WhiteboardOverlay
@@ -718,10 +742,6 @@ class Presentation extends PureComponent {
     // the media box is raised to 99 in fullscreen, applied only by the fullscreen element
     const presentationZIndex = fullscreenContext ? 99 : undefined;
 
-    const APP_CRASH_METADATA = {
-      logCode: 'whiteboard_crash',
-      logMessage: 'Possible whiteboard crash',
-    };
     // unmounts while the media box has no area, as it did with a zero width or height
     if (!presentationIsOpen || mediaBoxCollapse === 'zero') return null;
 
@@ -749,9 +769,7 @@ class Presentation extends PureComponent {
           {presentationAreaSize && (
             <Styled.Presentation
               className="bbb-presentation__content"
-              ref={(ref) => {
-                this.refPresentation = ref;
-              }}
+              ref={this.setPresentationInnerRef}
             >
               <Styled.SvgContainer
                 style={{
@@ -837,9 +855,7 @@ class Presentation extends PureComponent {
                 </div>
                 {!tldrawIsMounting && presentationWidth > 0 && (
                   <Styled.PresentationToolbar
-                    ref={(ref) => {
-                      this.refPresentationToolbar = ref;
-                    }}
+                    ref={this.setPresentationToolbarRef}
                   >
                     {this.renderPresentationToolbar(toolbarWidth)}
                   </Styled.PresentationToolbar>
