@@ -159,6 +159,18 @@ func TestParseURLMappings(t *testing.T) {
 		{`"${prefix}/a"(controller: "x") {
   action = [GET: 'a']
 }`, "line 1: ${prefix}/a: a path the check can't read"},
+		// A mapping whose path doesn't start with /, on one line, or in
+		// another form.
+		{`"${prefix}/a"(controller: "x") { action = [GET: 'a'] }`, `line 1: can't read "${prefix}/a"(controller: "x") { action = [GET: 'a'] }`},
+		{`'${prefix}/a'(controller: 'x') { action = [GET: 'a'] }`, `line 1: can't read '${prefix}/a'`},
+		{`"${prefix}/a" { action = [GET: 'a'] }`, `line 1: can't read "${prefix}/a" {`},
+		{`name a: "${prefix}/a"(controller: "x") {
+  action = [GET: 'a']
+}`, `line 1: can't read name a: "${prefix}/a"`},
+		{`"/a"(controller: "x") {
+  "${prefix}/b"(controller: "y") { action = [GET: 'b'] }
+  action = [GET: 'a']
+}`, "line 2: /a: a path inside its block"},
 		{`"/a/$controller/$action?" {
 }`, "/a/$controller/$action?: the check reads only the catch-all /bigbluebutton/$controller/$action?/$id?(.${format})?"},
 	} {
@@ -263,6 +275,26 @@ func TestLoaders(t *testing.T) {
 		t.Errorf("a mapping it can't read: %v", err)
 	}
 
+	// Grails maps the routes of any class under grails-app/controllers whose
+	// name ends in UrlMappings, so another such file there stops the check.
+	// One whose name only starts that way, or one elsewhere, doesn't.
+	ok := `"/a"(controller: "x") {` + "\n  action = [GET: 'a']\n}\n"
+	real := write("grails-app/controllers/org/x/web/UrlMappings.groovy", ok)
+	write("grails-app/controllers/org/x/web/UrlMappingsHelper.groovy", ok)
+	write("grails-app/ConformUrlMappings.groovy", ok)
+	if m, err := LoadURLMappings(real); err != nil || len(m) != 1 {
+		t.Errorf("one UrlMappings: %v, %v", m, err)
+	}
+	for _, other := range []string{"grails-app/controllers/org/y/ConformUrlMappings.groovy", "grails-app/controllers/JavaUrlMappings.java"} {
+		p := write(other, ok)
+		if _, err := LoadURLMappings(real); err == nil || !strings.Contains(err.Error(), other+": Grails maps its routes too, but the check reads only UrlMappings.groovy") {
+			t.Errorf("%s: %v", other, err)
+		}
+		if err := os.Remove(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+
 	if _, err := Load(write("table.yaml", "routes: []\nparams:\n  - call: create\n    name: x\n    reason: y\n")); err == nil || !strings.Contains(err.Error(), "field reason not found") {
 		t.Errorf("an unknown key: %v", err)
 	}
@@ -355,6 +387,9 @@ func goodInputs(t *testing.T) Inputs {
 		{Key: "errors", M: spec.Matcher{Op: "contains", Arg: `"message":"x","key":"missingParamFullName"`}}}}}
 	eventually := call("create")
 	eventually.Call.Eventually = &spec.Eventually{Until: &spec.Expect{MessageKey: &spec.Matcher{Op: "eq", Arg: "notFound"}}}
+	ignored := call("create")
+	ignored.Call.IgnoreResult = true
+	ignored.Expect = &spec.Expect{MessageKey: &spec.Matcher{Op: "eq", Arg: "notFound"}}
 	variant := call("create")
 	variant.Expect = &spec.Expect{MessageKey: &spec.Matcher{Op: "eq", Arg: "Params required"}}
 	regex := call("create")
@@ -376,12 +411,17 @@ func goodInputs(t *testing.T) Inputs {
 			{ID: "version.root", Steps: []spec.Step{root2, call("")}},
 			{ID: "keys.expect", Steps: []spec.Step{expect}},
 			{ID: "keys.redirect", Steps: []spec.Step{redirect}},
-			{ID: "keys.eventually", Teardown: []spec.Step{eventually}},
+			{ID: "keys.eventually", Steps: []spec.Step{eventually}},
+			// A teardown step's or an ignored step's result only makes a
+			// warning: neither checks a key.
+			{ID: "keys.teardown", Steps: []spec.Step{call("create")}, Teardown: []spec.Step{eventually}},
+			{ID: "keys.ignored", Steps: []spec.Step{ignored}},
 			{ID: "keys.recorded", Steps: []spec.Step{call("create")}},
 			{ID: "keys.variant-a", Variant: "a", Steps: []spec.Step{variant}},
 			{ID: "keys.variant-b", Variant: "b", Steps: []spec.Step{call("create")}},
 			{ID: "keys.regex", Steps: []spec.Step{regex}},
 			{ID: "join.url", Steps: []spec.Step{joinURL, graphql}},
+			{ID: "join.fragment", Steps: []spec.Step{{Kind: spec.KindCall, Call: &spec.CallStep{URL: "${baseUrl}/bigbluebutton/api/join#note?fullName=A"}}}},
 			{ID: "enter.removed", File: filepath.Join(casesDir, "common", "removed", "enter.yaml"), Steps: []spec.Step{call("enter")}},
 		},
 		CasesDir: casesDir,
@@ -412,6 +452,9 @@ func TestScan(t *testing.T) {
 		{"create", "create.xml", []string{"clientSettingsOverride", "pluginsOverride"}},
 		// A call by its URL on the target's base URL, not on another one.
 		{"join", "join.url", []string{"fullName", "redirect"}},
+		// The runner drops the fragment first: a ? after the # starts no
+		// query.
+		{"join", "join.fragment", nil},
 		{"join", "presentation.upload", nil},
 		// A key the check can't know is left out; a value it can't know isn't.
 		// A key is decoded, unless it can't be.
@@ -430,7 +473,7 @@ func TestScan(t *testing.T) {
 	}{
 		{"/bigbluebutton/presentation/$authzToken/upload", "POST", []string{"presentation.upload"}},
 		{"/bigbluebutton/presentation/$conference/$room/$presentation_name/png/$id", "GET", []string{"presentation.upload"}},
-		{"/bigbluebutton/api/join", "GET", []string{"create.basic", "join.form", "join.url"}}, // not the sink's URL
+		{"/bigbluebutton/api/join", "GET", []string{"create.basic", "join.form", "join.fragment", "join.url"}}, // not the sink's URL
 		{"/bigbluebutton/api/create", "POST", []string{"create.xml"}},
 		{"/bigbluebutton/", "GET", []string{"version.root"}}, // the trailing slash counts
 		{"/bigbluebutton/api", "GET", []string{"version.root"}},
@@ -492,6 +535,19 @@ func TestPaths(t *testing.T) {
 	} {
 		if got, ok := basePath(tt.in); got != tt.want || ok != tt.ok {
 			t.Errorf("basePath(%q) = %q, %v", tt.in, got, ok)
+		}
+	}
+	for _, tt := range []struct {
+		in   string
+		want []string
+	}{
+		{"${baseUrl}/bigbluebutton/api/join?fullName=A#note", []string{"fullName"}},
+		{"${baseUrl}/bigbluebutton/api/join#note?fullName=A", nil},
+		{"${baseUrl}/bigbluebutton/api/join?a=1#x?b=2&c=3", []string{"a"}},
+		{"${baseUrl}/bigbluebutton/api/join", nil},
+	} {
+		if got := urlQueryParams(tt.in); !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("urlQueryParams(%q) = %q", tt.in, got)
 		}
 	}
 	if got := stripTemplates(`a${checksum("sha1","x","${s}")}c${d}`); got != "a\x00c\x00" {
@@ -701,6 +757,10 @@ func TestCheckProblems(t *testing.T) {
 			key(tb, "Params required").Cases = []string{"keys.variant-b"}
 		}, "key Params required: cases: keys.variant-b doesn't check it"},
 		{"a regex doesn't check a key", func(tb *Table, in *Inputs) { key(tb, "notFound").Cases = []string{"keys.regex"} }, "key notFound: cases: keys.regex doesn't check it"},
+		{"a teardown step doesn't check a key", func(tb *Table, in *Inputs) { key(tb, "notFound").Cases = []string{"keys.teardown"} },
+			"key notFound: cases: keys.teardown doesn't check it"},
+		{"an ignored step doesn't check a key", func(tb *Table, in *Inputs) { key(tb, "notFound").Cases = []string{"keys.ignored"} },
+			"key notFound: cases: keys.ignored doesn't check it"},
 		{"another key in the recording", func(tb *Table, in *Inputs) {
 			in.Recorded["keys.recorded"] = []string{"notFound"}
 		}, "key noRecordings: cases: keys.recorded doesn't check it"},

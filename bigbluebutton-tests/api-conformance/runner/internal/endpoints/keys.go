@@ -317,7 +317,9 @@ var recordedKey = regexp.MustCompile(`^(?:/response/messageKey|\$\.response\.mes
 // redirect's location. A case without a recording has none; a step
 // recorded as golden: document isn't compared, so its keys don't count,
 // and neither do a stale recording's, which the case no longer compares
-// as it is (validate reports it).
+// as it is (validate reports it). Nor do those of a teardown step or one
+// with ignoreResult, recorded with golden: compare: a difference there
+// only makes a warning.
 func RecordedKeys(dir string, cases []*spec.Case) (map[string][]string, error) {
 	out := map[string][]string{}
 	for _, c := range cases {
@@ -332,7 +334,7 @@ func RecordedKeys(dir string, cases []*spec.Case) (map[string][]string, error) {
 			continue
 		}
 		for _, s := range f.Sections {
-			if s.Document {
+			if s.Document || s.Phase != "steps" || s.Index >= len(c.Steps) || ignoresResult(c.Steps[s.Index]) {
 				continue
 			}
 			for _, l := range s.Lines {
@@ -416,7 +418,16 @@ func expectedKeys(e *spec.Expect) []string {
 	return out
 }
 
-// addKeys notes the keys a case's steps expect.
+// ignoresResult says whether a step's result is ignored: what it gets
+// back only makes a warning, so it checks nothing.
+func ignoresResult(s spec.Step) bool {
+	return s.Call != nil && s.Call.IgnoreResult
+}
+
+// addKeys notes the keys a case's step expects. Only a step outside
+// teardown whose result isn't ignored checks a key: the run warns, and the
+// case still passes, when a teardown step or one with ignoreResult doesn't
+// get what it expects.
 func (x *sent) addKeys(c *spec.Case, s spec.Step) {
 	ks := expectedKeys(s.Expect)
 	if s.Call != nil && s.Call.Eventually != nil {

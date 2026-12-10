@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/url"
 	"os"
 	"path"
@@ -128,19 +129,29 @@ var (
 	// quotedPath is a string that starts with /, in either quotes: a path,
 	// wherever a line holds one.
 	quotedPath = regexp.MustCompile(`["']/`)
+	// quotedCall is a quoted string followed by ( or {: a mapping, whatever
+	// its path, such as "${prefix}/x"(...) { ... } on one line.
+	quotedCall = regexp.MustCompile(`(?:"[^"\n]*"|'[^'\n]*')\s*[({]`)
 	statusCode = regexp.MustCompile(`^[0-9]{3}$`)
 )
+
+// unreadMapping says whether a line the parser doesn't read as a mapping,
+// or as part of one's block, still looks like one.
+func unreadMapping(line string) bool {
+	return quotedPath.MatchString(line) || quotedCall.MatchString(line)
+}
 
 // ParseURLMappings reads the mappings of UrlMappings.groovy: a path in
 // double quotes, its controller, and an action map by method. It refuses
 // what it doesn't read: any other line that holds a quoted string starting
-// with / (another form of mapping, such as get "/x"(...), '/x'(...),
-// name x: "/x"(...) or a group), a mapping's path that is neither a
-// literal starting with / nor a status code, an action given another way,
-// another catch-all, or a path mapped twice, so that a file that starts
-// using one is looked at rather than misread. Comments, // and /* */, are
-// left out. Mappings to a status code ("500") aren't paths, and are left
-// out.
+// with / or followed by ( or { (another form of mapping, such as
+// get "/x"(...), '/x'(...), name x: "/x"(...), a group, or a whole
+// mapping on one line, "${prefix}/x"(...) { ... }), a mapping's path that
+// is neither a literal starting with / nor a status code, an action given
+// another way, another catch-all, or a path mapped twice, so that a file
+// that starts using one is looked at rather than misread. Comments, // and
+// /* */, are left out. Mappings to a status code ("500") aren't paths, and
+// are left out.
 func ParseURLMappings(r io.Reader) ([]Mapping, error) {
 	data, err := io.ReadAll(r)
 	if err != nil {
@@ -178,7 +189,7 @@ func ParseURLMappings(r io.Reader) ([]Mapping, error) {
 					}
 					cur.Methods[p[1]] = p[2]
 				}
-			case quotedPath.MatchString(line):
+			case unreadMapping(line):
 				return nil, fmt.Errorf("line %d: %s: a path inside its block, which the check doesn't read", n, cur.Path)
 			case strings.HasSuffix(trimmed, "{"):
 				depth++ // a constraints block
@@ -189,7 +200,7 @@ func ParseURLMappings(r io.Reader) ([]Mapping, error) {
 		}
 		m := mappingLine.FindStringSubmatch(line)
 		if m == nil {
-			if quotedPath.MatchString(line) {
+			if unreadMapping(line) {
 				return nil, fmt.Errorf("line %d: can't read %s as \"path\"(controller: \"name\") {", n, trimmed)
 			}
 			continue
@@ -232,8 +243,14 @@ func ParseURLMappings(r io.Reader) ([]Mapping, error) {
 	return out, nil
 }
 
-// LoadURLMappings reads UrlMappings.groovy.
+// LoadURLMappings reads UrlMappings.groovy. Grails maps the routes of every
+// class under grails-app/controllers whose name ends in UrlMappings, so
+// when name is under such a directory, another file there named that way
+// is refused: its routes would go unread.
 func LoadURLMappings(name string) ([]Mapping, error) {
+	if err := otherURLMappings(name); err != nil {
+		return nil, err
+	}
 	f, err := os.Open(name)
 	if err != nil {
 		return nil, err
@@ -244,6 +261,41 @@ func LoadURLMappings(name string) ([]Mapping, error) {
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}
 	return m, nil
+}
+
+// otherURLMappings finds the grails-app/controllers directory name is
+// under, if it is under one, and refuses a Groovy or Java file there,
+// other than name, whose name ends in UrlMappings.
+func otherURLMappings(name string) error {
+	self, err := os.Stat(name)
+	if err != nil {
+		return err
+	}
+	abs, err := filepath.Abs(name)
+	if err != nil {
+		return err
+	}
+	dir := filepath.Dir(abs)
+	for filepath.Base(dir) != "controllers" || filepath.Base(filepath.Dir(dir)) != "grails-app" {
+		up := filepath.Dir(dir)
+		if up == dir {
+			return nil // not under grails-app/controllers
+		}
+		dir = up
+	}
+	return filepath.WalkDir(dir, func(p string, e fs.DirEntry, err error) error {
+		if err != nil || e.IsDir() {
+			return err
+		}
+		ext := filepath.Ext(p)
+		if (ext != ".groovy" && ext != ".java") || !strings.HasSuffix(strings.TrimSuffix(e.Name(), ext), "UrlMappings") {
+			return nil
+		}
+		if fi, err := os.Stat(p); err == nil && os.SameFile(fi, self) {
+			return nil
+		}
+		return fmt.Errorf("%s: Grails maps its routes too, but the check reads only %s: put them there", p, filepath.Base(name))
+	})
 }
 
 // DocParam is one entry of a docs table.
@@ -732,8 +784,10 @@ func scan(cases []*spec.Case, routes map[string]string, recorded map[string][]st
 			x.addKey(c.ID, k)
 		}
 		steps := append(append([]spec.Step{}, c.Steps...), c.Teardown...)
-		for _, s := range steps {
-			x.addKeys(c, s)
+		for i, s := range steps {
+			if i < len(c.Steps) && !ignoresResult(s) {
+				x.addKeys(c, s)
+			}
 			switch {
 			case s.Kind == spec.KindPresence && s.Presence != nil:
 				for _, kv := range s.Presence.Args {
@@ -846,13 +900,15 @@ func queryParams(q string) []string {
 	return out
 }
 
-// urlQueryParams are the param names in a URL's own query.
+// urlQueryParams are the param names in a URL's own query. The runner
+// drops a URL's fragment before it reads the query, so a ? after the #
+// starts no query.
 func urlQueryParams(u string) []string {
-	_, q, ok := strings.Cut(stripTemplates(u), "?")
+	s, _, _ := strings.Cut(stripTemplates(u), "#")
+	_, q, ok := strings.Cut(s, "?")
 	if !ok {
 		return nil
 	}
-	q, _, _ = strings.Cut(q, "#")
 	return queryParams(q)
 }
 
