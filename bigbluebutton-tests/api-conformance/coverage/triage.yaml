@@ -335,11 +335,6 @@ methods:
     method: expire
     outcome: excluded
     reason: forgets a refused document an hour after the refusal, and deletes its directory again
-  - class: org.bigbluebutton.api2.MsgBuilder$
-    method: generatePresentationPage=>
-    desc: "{4}"
-    outcome: excluded
-    reason: the fallback for a page's text file that can't be read; conversion always writes one, blank when it extracts no text
   - classes: "org.bigbluebutton.presentation.imp.S3FileManager"
     methods: "getAccessKeyId|getAccessKeySecret|getBucketName|getEndpointUrl|getRegion|isPathStyleAccess"
     outcome: leftover
