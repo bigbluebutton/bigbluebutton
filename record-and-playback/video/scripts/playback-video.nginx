@@ -18,15 +18,15 @@
 location /playback/video/ {
 	alias /var/bigbluebutton/published/video/;
 	index index.html index.htm;
-}
 
-location ~ "^/playback/video/(.+/file-uploads/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(?:png|jpg|jpeg|gif|webp))$" {
-	alias /var/bigbluebutton/published/video/$1;
-	add_header X-Content-Type-Options nosniff;
-}
+	location ~ "^/playback/video/(.+/file-uploads/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(?:png|jpg|jpeg|gif|webp))$" {
+		alias /var/bigbluebutton/published/video/$1;
+		add_header X-Content-Type-Options nosniff;
+	}
 
-location ~ "^/playback/video/(.+/file-uploads/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.[a-z0-9]{2,5})$" {
-	alias /var/bigbluebutton/published/video/$1;
-	add_header X-Content-Type-Options nosniff;
-	add_header Content-Disposition attachment;
+	location ~ "^/playback/video/(.+/file-uploads/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.[a-z0-9]{2,5})$" {
+		alias /var/bigbluebutton/published/video/$1;
+		add_header X-Content-Type-Options nosniff;
+		add_header Content-Disposition attachment;
+	}
 }

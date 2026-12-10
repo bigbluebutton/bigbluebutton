@@ -87,8 +87,8 @@ File attachments are independent of image attachments and are off by default. Se
 of attachment. A meeting can turn files off with `disabledFeatures=chatFileAttachments` while keeping
 images enabled.
 
-Recorded public-chat file attachments are published as downloads in presentation and video playback.
-Private-chat attachments are not published.
+Files attached to public chat messages that remain in playback are available for download in presentation
+and video recordings. Private-chat attachments are not published.
 
 #### Mention participants in the chat
 
@@ -124,8 +124,9 @@ bbb-graphql-middleware, bbb-shared-notes-server, bbb-export-annotations and the 
 ### Uploaded files in recordings
 
 The archive step copies meeting uploads referenced anywhere in `events.xml` into the raw recording's
-`file-uploads/` directory. Presentation processing carries that directory forward so each surface can
-publish only the files its output references. The shared client settings
+`file-uploads/` directory. Presentation processing copies that directory into its process directory.
+Presentation and video recordings include images and downloadable files attached to public chat
+messages that remain in playback. The shared client settings
 `public.fileUpload.maxFileSizeKb` and `public.fileUpload.maxConcurrentUploads` control the per-file size
 shown by the client and the number of simultaneous browser uploads.
 

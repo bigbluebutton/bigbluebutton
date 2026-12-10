@@ -50,12 +50,16 @@ log_dir = props['log_dir']
 target_dir = "#{recording_dir}/process/presentation/#{meeting_id}"
 
 # Generate captions.json for API
-def create_api_captions_file(captions_meeting_dir)
+def create_api_captions_file(captions_meeting_dir, uploads)
   BigBlueButton.logger.info("Generating closed captions for API")
 
   captions = JSON.parse(File.read("#{captions_meeting_dir}/captions_playback.json"))
   captions_json = []
   captions.each do |track|
+    if uploads.any? { |upload| upload['kind'] == 'captions' && upload['lang'] == track['locale'] }
+      BigBlueButton.logger.info("Keeping the uploaded captions track for #{track['locale']}")
+      next
+    end
     caption = {}
     caption[:kind] = :captions
     caption[:label] = track['localeName']
@@ -64,7 +68,7 @@ def create_api_captions_file(captions_meeting_dir)
     captions_json << caption
   end
 
-  File.write("#{captions_meeting_dir}/captions.json", captions_json.to_json)
+  File.write("#{captions_meeting_dir}/captions.json", (captions_json + uploads).to_json)
 end
 
 if not FileTest.directory?(target_dir)
@@ -80,13 +84,15 @@ if not FileTest.directory?(target_dir)
   begin
     BigBlueButton.logger.info("Generating closed captions")
     FileUtils.mkdir_p captions_meeting_dir
+    # gen_webvtt writes its own captions.json over the API index: read the uploads first
+    uploads = BigBlueButton.read_caption_index(captions_meeting_dir).select { |track| track['source'] == 'upload' }
     ret = BigBlueButton.exec_ret('utils/gen_webvtt', '-i', raw_archive_dir, '-o', captions_meeting_dir)
     if ret != 0
       raise "Generating closed caption files failed"
     end
 
     FileUtils.cp("#{captions_meeting_dir}/captions.json", "#{captions_meeting_dir}/captions_playback.json")
-    create_api_captions_file(captions_meeting_dir)
+    create_api_captions_file(captions_meeting_dir, uploads)
     FileUtils.rm "#{captions_meeting_dir}/captions_playback.json"
 
   rescue Exception => e

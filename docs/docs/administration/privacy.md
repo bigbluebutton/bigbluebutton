@@ -55,11 +55,12 @@ immediately delete the uploaded file or remove it from the meeting's quota.
 Chat file attachments use the same storage, signed URLs, quotas, retention, and recording rules as chat
 image attachments. Enabling `public.chat.fileAttachments.enabled` expands the accepted content types but
 does not change how long files remain on the server. The setting is independent of
-`public.chat.imageAttachments.enabled`, so deployments can enable either surface separately.
+`public.chat.imageAttachments.enabled`, so deployments can enable either separately.
 
-Recorded meetings keep files referenced by public chat events in the raw archive. Each playback format
-publishes only the files referenced by messages that remain in that format, so an attachment from a
-deleted public message is not included in the published presentation or video package. Private-chat
+Recorded meetings keep attachments referenced by public chat events in the raw archive. Published
+presentation and video recordings include only images and files referenced by public chat messages
+that remain in playback. Images render in the chat and other files are available for download.
+Attachments from deleted public messages are excluded from both published packages. Private-chat
 attachments are not recorded.
 
 Clearing the public chat hides earlier messages from that point onward in playback, but does not remove
@@ -98,10 +99,11 @@ The raw data of a recorded meeting (audio, webcam and screen sharing files, even
 
 The raw recording also keeps an uploaded file when its URL appears anywhere in the meeting events,
 including outside recording marks and in a public chat message that was later deleted. A file referenced
-only by private chat is not included. Published playback packages contain only files referenced by the
-content that each format publishes. Uploaded files in raw recordings follow the raw cleanup described
-above, including the cleanup of meetings without recording marks; files copied into a published package
-remain until that recording is deleted because the daily cleanup does not delete published recordings.
+only by private chat is not included. Published presentation and video recordings include only uploads referenced by public chat messages
+that remain in playback. Those files remain in the published package until the recording is deleted.
+The daily recording cleanup removes raw recordings only. Uploaded files
+in raw recordings follow the raw cleanup described above, including the cleanup of meetings without
+recording marks.
 
 ##### Resolution
 
