@@ -1,5 +1,7 @@
 package org.bigbluebutton.core.apps
 
+import java.nio.charset.StandardCharsets
+
 import scala.collection.immutable.HashMap
 import scala.jdk.CollectionConverters._
 import scala.util.{ Failure, Success, Try }
@@ -7,7 +9,8 @@ import com.typesafe.config.{ Config, ConfigFactory, ConfigRenderOptions, ConfigV
 import org.bigbluebutton.common2.msgs.AnnotationVO
 import org.bigbluebutton.core.apps.whiteboard.Whiteboard
 import org.bigbluebutton.SystemConfiguration
-import org.bigbluebutton.core.db.{ PresAnnotationDAO, PresAnnotationHistoryDAO }
+import org.bigbluebutton.core.db.{ JsonUtils, PresAnnotationDAO, PresAnnotationHistoryDAO }
+import org.bigbluebutton.core.util.FileUploadUrl
 import org.slf4j.LoggerFactory
 
 object WhiteboardModel {
@@ -22,6 +25,12 @@ object WhiteboardModel {
 
   val ForbiddenAnnotationTypes: Set[String] =
     Set("embed", "bookmark", "image", "video")
+
+  val MaxImageAnnotationSizeBytes: Int = 256 * 1024
+
+  private val ImageExtensions = Set("png", "jpg", "jpeg", "gif", "webp")
+  private val ImageAssetId = "^asset:[A-Za-z0-9_-]+$".r
+  private val MaxImageDimension = 100000d
 
   private val AllowedUrlPrefixes = Set("http://", "https://")
 
@@ -98,6 +107,72 @@ object WhiteboardModel {
     }
   }
 
+  def imageAnnotationRejectionReason(annotationInfo: Map[String, _], meetingId: String): Option[String] = {
+    val source = annotationInfo.get("meta") match {
+      case Some(meta: Map[String, _] @unchecked) => meta.get("bbbImageSrc") match {
+        case Some(value: String) => Some(value)
+        case _                   => None
+      }
+      case _ => None
+    }
+
+    val props = annotationInfo.get("props") match {
+      case Some(value: Map[String, _] @unchecked) => Some(value)
+      case _                                      => None
+    }
+
+    def finitePositiveDimension(value: Any): Boolean = value match {
+      case number: java.lang.Number =>
+        val dimension = number.doubleValue()
+        java.lang.Double.isFinite(dimension) && dimension > 0 && dimension <= MaxImageDimension
+      case _ => false
+    }
+
+    if (!source.exists(FileUploadUrl.matches(_, meetingId, ImageExtensions))) {
+      Some("invalid file upload source")
+    } else if (!props.exists(_.get("url").forall {
+      case value: String => value.isEmpty
+      case _             => false
+    })) {
+      Some("external image url")
+    } else if (!props.exists(_.get("assetId").exists {
+      case value: String =>
+        ImageAssetId.pattern.matcher(value).matches() &&
+          source.flatMap(FileUploadUrl.fileId).exists(id => value == s"asset:upload-$id")
+      case _             => false
+    })) {
+      Some("invalid asset id")
+    } else if (!props.exists(value => value.get("w").exists(finitePositiveDimension) && value.get("h").exists(finitePositiveDimension))) {
+      Some("invalid dimensions")
+    } else if (!props.exists(_.get("crop").forall(_ == null))) {
+      Some("cropped image")
+    } else if (JsonUtils.mapToJson(annotationInfo).compactPrint.getBytes(StandardCharsets.UTF_8).length > MaxImageAnnotationSizeBytes) {
+      Some("annotation exceeds 256 KiB")
+    } else {
+      None
+    }
+  }
+
+  def annotationRejectionReason(
+      annotationInfo:     Map[String, _],
+      allowedTypes:       Set[String],
+      meetingId:          String,
+      insertImagesEnabled: Boolean
+  ): Option[String] = annotationInfo.get("type") match {
+    case Some("image") if !insertImagesEnabled => Some("image insertion disabled")
+    case Some("image")                         => imageAnnotationRejectionReason(annotationInfo, meetingId)
+    case _ if !isAllowedAnnotationType(annotationInfo, allowedTypes) => Some("disallowed type")
+    case _ if !hasSafeAnnotationUrl(annotationInfo)                  => Some("disallowed url")
+    case _                                                           => None
+  }
+
+  def isAllowedAnnotation(
+      annotationInfo:     Map[String, _],
+      allowedTypes:       Set[String],
+      meetingId:          String,
+      insertImagesEnabled: Boolean
+  ): Boolean = annotationRejectionReason(annotationInfo, allowedTypes, meetingId, insertImagesEnabled).isEmpty
+
   private def isSafeAnnotationUrl(url: String): Boolean = {
     val normalized = url.filterNot(c => c <= ' ' || c == Delete).toLowerCase
     normalized.isEmpty || AllowedUrlPrefixes.exists(normalized.startsWith)
@@ -138,7 +213,7 @@ object WhiteboardModel {
 }
 
 class WhiteboardModel extends SystemConfiguration {
-  import WhiteboardModel.{ bindAnnotationAuthor, bindAnnotationCreator, hasSafeAnnotationUrl, isAllowedAnnotationType, logger, preserveAnnotationCreator }
+  import WhiteboardModel.{ annotationRejectionReason, bindAnnotationAuthor, bindAnnotationCreator, logger, preserveAnnotationCreator }
 
   private val allowedAnnotationTypes = WhiteboardModel.allowedAnnotationTypes
 
@@ -178,7 +253,7 @@ class WhiteboardModel extends SystemConfiguration {
       k -> newValue
     }).toMap
 
-  def addAnnotations(wbId: String, meetingId: String, userId: String, annotations: Array[AnnotationVO], isPresenter: Boolean, isModerator: Boolean): Array[AnnotationVO] = {
+  def addAnnotations(wbId: String, meetingId: String, userId: String, annotations: Array[AnnotationVO], isPresenter: Boolean, isModerator: Boolean, insertImagesEnabled: Boolean = false): Array[AnnotationVO] = {
 
     val wb = getWhiteboard(wbId)
 
@@ -204,31 +279,29 @@ class WhiteboardModel extends SystemConfiguration {
           }
           val finalAnnotationInfo = preserveAnnotationCreator(oldAnnotation.get, cleanedAnnotationInfo)
 
-          if (!isAllowedAnnotationType(finalAnnotationInfo, allowedAnnotationTypes)) {
-            logger.warn("Rejected update of annotation {} with disallowed type on page [{}], ignoring...", annotation.id, wb.id)
-          } else if (!hasSafeAnnotationUrl(finalAnnotationInfo)) {
-            logger.warn("Rejected update of annotation {} with disallowed url on page [{}], ignoring...", annotation.id, wb.id)
-          } else {
-            val newAnnotation = oldAnnotation.get.copy(annotationInfo = finalAnnotationInfo)
-            newAnnotationsMap += (annotation.id -> newAnnotation)
-            annotationsAdded :+= newAnnotation
-            annotationsDiffAdded :+= annotation.copy(annotationInfo = preserveAnnotationCreator(oldAnnotation.get, annotation.annotationInfo))
-            println(s"Updated annotation on page [${wb.id}]. After numAnnotations=[${newAnnotationsMap.size}].")
+          annotationRejectionReason(finalAnnotationInfo, allowedAnnotationTypes, meetingId, insertImagesEnabled) match {
+            case Some(reason) =>
+              logger.warn("Rejected update of annotation {} on page [{}]: {}.", annotation.id, wb.id, reason)
+            case None =>
+              val newAnnotation = oldAnnotation.get.copy(annotationInfo = finalAnnotationInfo)
+              newAnnotationsMap += (annotation.id -> newAnnotation)
+              annotationsAdded :+= newAnnotation
+              annotationsDiffAdded :+= annotation.copy(annotationInfo = preserveAnnotationCreator(oldAnnotation.get, annotation.annotationInfo))
+              println(s"Updated annotation on page [${wb.id}]. After numAnnotations=[${newAnnotationsMap.size}].")
           }
         } else {
           println(s"User $userId doesn't have permission to edit annotation ${annotation.id}, ignoring...")
         }
       } else if (annotation.annotationInfo.contains("type")) {
-        if (!isAllowedAnnotationType(annotation.annotationInfo, allowedAnnotationTypes)) {
-          logger.warn("Rejected annotation {} with disallowed type on page [{}], ignoring...", annotation.id, wb.id)
-        } else if (!hasSafeAnnotationUrl(annotation.annotationInfo)) {
-          logger.warn("Rejected annotation {} with disallowed url on page [{}], ignoring...", annotation.id, wb.id)
-        } else {
-          val newAnnotation = annotation.copy(annotationInfo = bindAnnotationCreator(annotation.annotationInfo, userId))
-          newAnnotationsMap += (annotation.id -> newAnnotation)
-          annotationsAdded :+= newAnnotation
-          annotationsDiffAdded :+= newAnnotation
-          println(s"Adding annotation to page [${wb.id}]. After numAnnotations=[${newAnnotationsMap.size}].")
+        annotationRejectionReason(annotation.annotationInfo, allowedAnnotationTypes, meetingId, insertImagesEnabled) match {
+          case Some(reason) =>
+            logger.warn("Rejected annotation {} on page [{}]: {}.", annotation.id, wb.id, reason)
+          case None =>
+            val newAnnotation = annotation.copy(annotationInfo = bindAnnotationCreator(annotation.annotationInfo, userId))
+            newAnnotationsMap += (annotation.id -> newAnnotation)
+            annotationsAdded :+= newAnnotation
+            annotationsDiffAdded :+= newAnnotation
+            println(s"Adding annotation to page [${wb.id}]. After numAnnotations=[${newAnnotationsMap.size}].")
         }
       } else {
         println(s"New annotation [${annotation.id}] with no type, ignoring...")

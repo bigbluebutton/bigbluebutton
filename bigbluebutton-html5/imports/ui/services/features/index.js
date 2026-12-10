@@ -112,6 +112,13 @@ export function useIsInfiniteWhiteboardEnabled() {
   );
 }
 
+export function useIsWhiteboardInsertImagesEnabled() {
+  return (
+    useDisabledFeatures().indexOf('whiteboardInsertImages') === -1
+    && window.meetingClientSettings.public.whiteboard.insertImagesEnabled
+  );
+}
+
 export function useIsInfiniteWhiteboardInBreakoutsEnabled() {
   return (
     useDisabledFeatures().indexOf('infiniteWhiteboard') === -1

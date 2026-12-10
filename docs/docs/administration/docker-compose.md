@@ -37,6 +37,8 @@ The images come from the registry (`docker compose pull`, or the first `up`); no
 
 `COMPOSE_PROFILES` in `.env` selects the optional parts: `recording` (on by default, as in a bare-metal install: the recorder, the processing and the player) and `webhooks`. Without `recording`, meetings are not recorded, even when they are created with `record=true`. To turn a profile off, remove it from `COMPOSE_PROFILES` and remove its containers, which `up -d` leaves running, e.g. for webhooks `docker compose rm -sf webhooks`, for recording `docker compose rm -sf webrtc-recorder recording-workers recording-archive-worker recording-starter recording-caption-inbox recording-cleanup playback`.
 
+The `file-upload` service mounts `./data/bigbluebutton` and stores files below each meeting directory. It publishes no host port. Without the `recording` profile, `recording-cleanup` does not run, so Docker Compose does not automatically remove meeting files or presentations from that directory.
+
 ### What happens on the first start
 
 - `init` creates the directories under `./data` that the packages create on install, and the databases and roles, as the packages' after-install scripts do. It runs again on every `up`, and recreates `bbb_graphql` or `blocknote_app` only when its schema in the image changed.
@@ -71,6 +73,7 @@ A newer `docker-compose.yml` can need a new value in `.env`; compose then stops 
 BBB_WEB_IMAGE=ghcr.io/bigbluebutton/bigbluebutton/bbb-web:pr-12345
 # a local build (docker buildx bake, see the development guide)
 BBB_SHARED_NOTES_SERVER_IMAGE=localhost/bbb-shared-notes-server:dev
+BBB_FILE_UPLOAD_IMAGE=localhost/bbb-file-upload:dev
 # a fixed image by digest
 BBB_HTML5_CLIENT_IMAGE=ghcr.io/bigbluebutton/bigbluebutton/bbb-html5-client@sha256:<digest>
 ```
@@ -87,6 +90,7 @@ then `docker compose up -d`. A variable applies to every service that runs its i
 | `graphql-actions` | `BBB_GRAPHQL_ACTIONS_IMAGE` |
 | `graphql-middleware` | `BBB_GRAPHQL_MIDDLEWARE_IMAGE` |
 | `shared-notes-server`, `shared-notes-conversion` | `BBB_SHARED_NOTES_SERVER_IMAGE` |
+| `file-upload` | `BBB_FILE_UPLOAD_IMAGE` |
 | `export-annotations` | `BBB_EXPORT_ANNOTATIONS_IMAGE` |
 | `webrtc-sfu` | `BBB_WEBRTC_SFU_IMAGE` |
 | `html5-client` | `BBB_HTML5_CLIENT_IMAGE` |
@@ -115,6 +119,7 @@ Backup: `./data`, `.env` and `docker-compose.override.yml`. PostgreSQL (a volume
 - Local changes go in `docker-compose.override.yml` next to `docker-compose.yml` (compose reads it automatically), not in `docker-compose.yml` or `docker/compose/`: `install.sh` replaces those on an upgrade and never touches the override.
 - bbb-web and bbb-apps-akka get their settings from environment variables in `docker-compose.yml` (see [Environment variables](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/docker/README.md#environment-variables)); bbb-web takes any key of `bigbluebutton.properties` this way.
 - bbb-graphql-middleware, bbb-shared-notes-server and bbb-export-annotations get the addresses of the other services (and the notes' database password) from environment variables as well.
+- The recording workers get the upload service address from `FILE_UPLOAD_ENDPOINT`; the supplied Compose file sets it to the internal `file-upload` service.
 - Other bare-metal settings are in the inline `livekit.yaml` and in `docker/compose/`. To change one, use your own version in `docker-compose.override.yml`: mount your file at the same path as a file of `docker/compose/` (further files can be mounted there at their bare-metal paths, see [Images](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/docker/README.md#images), e.g. `/etc/bigbluebutton/bbb-apps-akka.conf` or `/etc/bigbluebutton/recording/recording.yml`), or replace an inline file, which needs `!override` (without it compose merges both definitions and rejects `content` and `file` together):
 
   ```yaml
@@ -142,6 +147,7 @@ Backup: `./data`, `.env` and `docker-compose.override.yml`. PostgreSQL (a volume
   Then `docker compose up -d --force-recreate recording-workers recording-starter recording-caption-inbox recording-cleanup`. New recordings get the extra formats; `getRecordings` lists them and nginx serves them. An override written for the earlier inline file (`configs:` with `recording.yml: !override`) is no longer read, and compose does not report it: move its `steps` to a mounted file as above, or recordings go back to `presentation` only.
 - To customize bbb-graphql-middleware, bbb-shared-notes-server or bbb-export-annotations, mount your file at the bare-metal path (`/etc/bigbluebutton/bbb-graphql-middleware.yml`, `/etc/bigbluebutton/bbb-shared-notes-server.yml`, `/etc/bigbluebutton/bbb-export-annotations/production.json`) in `docker-compose.override.yml`. Put only your changes in it: the addresses of the other services come from the environment and win over the file.
 - nginx uses the image's location files and upstreams, which use the default service names. The compose file mounts only its site (port 80 and haproxy's 8081) and `playback.nginx`, because `playback` runs only with the `recording` profile.
+- `export-annotations` reads uploaded whiteboard images from `http://file-upload:8094/files`, set by `BBB_EXPORT_ANNOTATIONS_FILE_UPLOAD_ENDPOINT` in the Compose service. Keep that internal address when overriding the exporter configuration.
 - More Hasura instances: `docker compose up -d --scale graphql-server=2`. nginx balances them as on bare metal and looks up the instances every 30 s, so it follows scaling up and down within about 30 s, without a reload.
 - Logs: `docker compose logs <service>`; the logs per recording are in the `recording-logs` volume. The compose file sets the `local` logging driver, which rotates the logs; it overrides the host's Docker default (`daemon.json`). Remove it from `x-bbb` to use that default.
 

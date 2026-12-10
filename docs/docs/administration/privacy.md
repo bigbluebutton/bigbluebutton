@@ -43,6 +43,18 @@ Set `unrecorded_days` in `/etc/default/bigbluebutton-cron-config`. With `unrecor
 
 BigBlueButton stores the uploaded presentations and the slides generated from them in `/var/bigbluebutton/<meetingId>/`, also when the meeting was created with `record=false`. The daily cleanup job deletes these directories `history` (default 5) days after the meeting. For recorded meetings, the archive step also copies them into the raw recording directory.
 
+#### BigBlueButton stores files uploaded during sessions
+
+The file upload service stores accepted files in `/var/bigbluebutton/<meetingId>/file-uploads/`. Stored names are random and do not contain the participant's original filename. The daily cleanup job removes the meeting directory after the configured `history` period.
+
+Participants in the same meeting read files through a URL signed for that path and participant. The nginx access log contains the participant's internal id, the path-specific signature and, for an upload, its single-use token. It never contains the session token. Browsers may retain a file in their private cache for one day. If `allowRequestsWithoutSession` is enabled, possession of a signed URL is sufficient until the meeting ends.
+
+Read authorization checks the signed address and the session cookie, not current meeting membership. bbb-web keeps that session until the participant signs out or the meeting ends, so a participant who leaves or is removed, or a guest who was not admitted, can still read a file whose signed address they know until the meeting ends, as already happens with presentation slides.
+
+A whiteboard image upload outlives the image figure: deleting the figure does not delete its stored file, and a recording keeps the file when the recorded whiteboard references it. Copying an image figure puts its signed address on the clipboard. When `allowRequestsWithoutSession` is enabled, that address alone opens the file until the meeting ends. Copy as SVG instead puts the image data itself on the clipboard.
+
+With Docker Compose, the cleanup job runs only with the `recording` profile. Without that profile, neither uploaded files nor presentations in the meeting directory are removed automatically.
+
 ##### Resolution
 
 Lower `history` in `/etc/default/bigbluebutton-cron-config`.
@@ -65,7 +77,16 @@ Independent of recording, a running meeting is stored in several places, each wi
 
 #### BigBlueButton stores full raw recording data
 
-The raw data of a recorded meeting (audio, webcam and screen sharing files, events, presentations, shared notes, Learning Dashboard data) stays in `/var/bigbluebutton/recording/raw/<meetingId>/` after the recording was processed. The events cover the parts of the session before the presenter clicked the recording button; the media does too if `recordFullDurationMedia` is set. The daily cleanup job deletes the raw directory `published_days` (default 14) after the meeting was archived (it looks at the modification time of the raw `events.xml`), provided every enabled recording format was published successfully. Unpublishing a recording through the API does not change that, since it only moves the processed files. If any format failed, the raw directory is kept until it is deleted by hand (`bbb-record --delete`).
+The raw data of a recorded meeting (audio, webcam and screen sharing files, events, presentations, shared notes, uploaded files referenced by recorded content, Learning Dashboard data) stays in `/var/bigbluebutton/recording/raw/<meetingId>/` after the recording was processed. The events cover the parts of the session before the presenter clicked the recording button; the media does too if `recordFullDurationMedia` is set. The daily cleanup job deletes the raw directory `published_days` (default 14) after the meeting was archived (it looks at the modification time of the raw `events.xml`), provided every enabled recording format was published successfully. Unpublishing a recording through the API does not change that, since it only moves the processed files. If any format failed, the raw directory is kept until it is deleted by hand (`bbb-record --delete`).
+
+The raw recording also keeps an uploaded file when its URL appears anywhere in the meeting events,
+including outside recording marks and in a public chat message that was later deleted. A file referenced
+only by private chat is not included. Published packages include only uploaded files referenced by
+their published content. Currently, only the presentation format includes such files, when referenced
+by a published whiteboard shape. By default, the public `/presentation` route serves that copy without
+authentication. The daily cleanup job skips the packaged copy, which is retained until the recording
+is deleted. All raw copies follow the cleanup described above, including the cleanup of meetings
+without recording marks.
 
 ##### Resolution
 

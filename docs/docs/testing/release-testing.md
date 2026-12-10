@@ -1118,6 +1118,13 @@ Automatic transcription is disabled by default: enable it with `public.app.audio
     - It should also be triggered by pressing CTRL+Z
     - The last drawn shape should be removed to all users
 
+### Paste and drop images on the whiteboard [(Automated)](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/bigbluebutton-tests/playwright/whiteboard/whiteboard.spec.ts)
+
+1. Enable `public.whiteboard.insertImagesEnabled`, create a new meeting and paste a PNG on the whiteboard.
+2. Drop JPEG, GIF and WebP files on the whiteboard.
+3. Confirm a second participant and a late joiner see each image, then download a slide snapshot and a presentation with annotations.
+4. Confirm both downloads contain the images. Disable the feature with `disabledFeatures=whiteboardInsertImages` and confirm paste and drop no longer upload or add a shape.
+
 ### Multi-user whiteboard [(Partially automated)](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/bigbluebutton-tests/playwright/presentation/presentation.spec.ts)
 
 1. Join meeting with two or more users.
