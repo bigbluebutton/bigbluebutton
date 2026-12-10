@@ -108,7 +108,7 @@ jobs:
         run: |
           BUILD_DIRS="$(echo '${{ matrix.build-list || matrix.package }}' | sed 's/[^ ]\+/build\/packages-template\/&/g')"
           echo "Including build dirs: $BUILD_DIRS"
-          LIST="${{ matrix.cache-files-list }} $BUILD_DIRS .gitlab-ci.yml build/deb-helper.sh build/setup.sh build/setup-inside-docker.sh build/package-names.inc.sh build/opts-global.sh build/get_external_dependencies.sh"
+          LIST="${{ matrix.cache-files-list }} $BUILD_DIRS .gitlab-ci.yml build/deb-helper.sh build/setup.sh build/setup-inside-docker.sh build/package-names.inc.sh build/opts-global.sh build/get_external_dependencies.sh build/sbt-repositories"
           TREE_HASHES=$(echo $LIST | tr ' ' '\n' | xargs -I {} git rev-parse HEAD:{} 2>/dev/null)
           CACHE_DIGEST=$(printf "%s" "$TREE_HASHES" | (sha256sum 2>/dev/null || shasum -a 256) | awk '{print $1}')
           echo "CACHE_KEY_FILES=$CACHE_DIGEST" >> $GITHUB_ENV
@@ -249,7 +249,7 @@ jobs:
             echo "run=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if printf '%s\n' "$files" | grep -qE '^(bigbluebutton-tests/api-conformance/|bigbluebutton-tests/presentation-conversion/(fixtures|profiles)/|bigbluebutton-tests/playwright/core/media/|bigbluebutton-web/|bbb-common-web/|bbb-common-message/|akka-bbb-apps/|bbb-graphql-server/|bbb-graphql-middleware/|bbb-graphql-actions/|bigbluebutton-config/|bigbluebutton-html5/private/config/settings\.yml$|bbb-libreoffice/(docker|assets)/|build/(setup|setup-inside-docker|package-names\.inc|opts-global|deb-helper|get_external_dependencies)\.sh$|build/packages-template/(bbb-web|bbb-apps-akka|bbb-graphql-server|bbb-graphql-middleware|bbb-graphql-actions|bbb-config)/|hasura-graphql-engine\.placeholder\.sh$|\.gitlab-ci\.yml$|\.github/workflows/automated-tests\.yml$)'; then
+          if printf '%s\n' "$files" | grep -qE '^(bigbluebutton-tests/api-conformance/|bigbluebutton-tests/presentation-conversion/(fixtures|profiles)/|bigbluebutton-tests/playwright/core/media/|bigbluebutton-web/|bbb-common-web/|bbb-common-message/|akka-bbb-apps/|bbb-graphql-server/|bbb-graphql-middleware/|bbb-graphql-actions/|bigbluebutton-config/|bigbluebutton-html5/private/config/settings\.yml$|bbb-libreoffice/(docker|assets)/|build/(setup|setup-inside-docker|package-names\.inc|opts-global|deb-helper|get_external_dependencies)\.sh$|build/sbt-repositories$|build/packages-template/(bbb-web|bbb-apps-akka|bbb-graphql-server|bbb-graphql-middleware|bbb-graphql-actions|bbb-config)/|hasura-graphql-engine\.placeholder\.sh$|\.gitlab-ci\.yml$|\.github/workflows/automated-tests\.yml$)'; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
