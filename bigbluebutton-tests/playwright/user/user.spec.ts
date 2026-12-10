@@ -8,6 +8,7 @@ import { MultiUsers } from './multiusers';
 import { PresenterRequest } from './presenterRequest';
 import { RaisedHands } from './raisedHands';
 import { Timer } from './timer';
+import { RTL_LOCALE_PARAMETER, UserListKeyboard } from './userListKeyboard';
 import { UserListSearch } from './userListSearch';
 import {
   AUDIO_ONLY_TILE_SETTINGS_OVERRIDE,
@@ -93,6 +94,48 @@ test.describe.parallel('User', { tag: '@ci' }, () => {
       await raisedHands.initPages(page, testInfo);
       await raisedHands.initUserPage2(context, { testInfo });
       await raisedHands.reRankedWhenFirstHandIsLowered();
+    });
+
+    test('User list actions are buttons named after the user', async ({ browser, context, page }, testInfo) => {
+      const userListKeyboard = new UserListKeyboard(browser, context);
+      await userListKeyboard.initPages(page, testInfo);
+      await userListKeyboard.actionsAreNamedButtons();
+    });
+
+    test('Start a private chat from the user list with the keyboard', async ({ browser, context, page }, testInfo) => {
+      const userListKeyboard = new UserListKeyboard(browser, context);
+      await userListKeyboard.initPages(page, testInfo);
+      await userListKeyboard.privateChatByKeyboard();
+    });
+
+    test('Use the more options menu of a user with the keyboard', async ({ browser, context, page }, testInfo) => {
+      const userListKeyboard = new UserListKeyboard(browser, context);
+      await userListKeyboard.initPages(page, testInfo);
+      await userListKeyboard.moreOptionsByKeyboard();
+    });
+
+    test('Muting a user from the keyboard keeps the focus in the user list', async ({
+      browser,
+      context,
+      page,
+    }, testInfo) => {
+      const userListKeyboard = new UserListKeyboard(browser, context);
+      await userListKeyboard.initModPage(page, { createParameter: 'allowModsToUnmuteUsers=false', testInfo });
+      await userListKeyboard.initUserPage(context, { testInfo });
+      await userListKeyboard.muteMovesFocusBackToRow();
+    });
+
+    test('Raised hands actions work with the keyboard', async ({ browser, context, page }, testInfo) => {
+      const userListKeyboard = new UserListKeyboard(browser, context);
+      await userListKeyboard.initPages(page, testInfo);
+      await userListKeyboard.raisedHandsByKeyboard();
+    });
+
+    test('User list arrows follow the text direction', async ({ browser, context, page }, testInfo) => {
+      const userListKeyboard = new UserListKeyboard(browser, context);
+      await userListKeyboard.initModPage(page, { joinParameter: RTL_LOCALE_PARAMETER, testInfo });
+      await userListKeyboard.initUserPage(context, { testInfo });
+      await userListKeyboard.arrowsFollowTheTextDirection();
     });
 
     test('Raise hand indicator on audio-only tile', async ({ browser, context, page }, testInfo) => {

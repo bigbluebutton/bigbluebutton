@@ -1,0 +1,193 @@
+import { expect, Locator } from '@playwright/test';
+
+import { elements as e } from '../core/elements';
+import { Page } from '../core/page';
+import { MultiUsers } from './multiusers';
+
+export const RTL_LOCALE_PARAMETER = 'userdata-bbb_override_default_locale=ar';
+const PARTICIPANTS_LIST = '[role="list"][tabindex="0"]';
+const RAISED_HANDS_LIST = '[role="tabpanel"][tabindex="0"]';
+const MAX_STEPS = 10;
+
+const pressUntilFocused = async (page: Page, key: string, target: Locator, description: string) => {
+  for (let step = 0; step < MAX_STEPS; step += 1) {
+    if (await target.evaluate((el) => el === document.activeElement).catch(() => false)) return;
+    await page.page.keyboard.press(key);
+  }
+  await expect(target, description).toBeFocused();
+};
+
+export class UserListKeyboard extends MultiUsers {
+  private get row() {
+    return this.modPage.page.locator(e.userListItem, { hasText: this.userPage.username });
+  }
+
+  private get raisedHandRow() {
+    return this.modPage.page.locator(e.raisedHandsListItem, { hasText: this.userPage.username });
+  }
+
+  // Walks the list with the arrow keys, as a keyboard user would, until the row of the attendee is focused
+  private async focusAttendeeRow() {
+    const { page } = this.modPage;
+    await page.locator(PARTICIPANTS_LIST).focus();
+    for (let step = 0; step < MAX_STEPS; step += 1) {
+      await page.keyboard.press('ArrowDown');
+      if (await this.row.evaluate((row) => row === document.activeElement)) return;
+    }
+    await expect(this.row, 'should reach the attendee row with the arrow keys').toBeFocused();
+  }
+
+  async openUsersList() {
+    await this.modPage.waitAndClick(e.usersListSidebarButton);
+    await this.modPage.hasElement(e.userListItem, 'should display the users list');
+  }
+
+  async actionsAreNamedButtons() {
+    await this.openUsersList();
+    const { username } = this.userPage;
+    const { row } = this;
+    await expect(
+      row.getByRole('button', { name: `Start a private chat with ${username}` }),
+      'should expose the private chat action as a button named after the user',
+    ).toBeVisible();
+    await expect(
+      row.getByRole('button', { name: `Give whiteboard access to ${username}` }),
+      'should expose the whiteboard action as a button named after the user',
+    ).toBeVisible();
+    const moreOptions = row.getByRole('button', { name: `More options for ${username}` });
+    await expect(moreOptions, 'should expose more options as a button named after the user').toBeVisible();
+    await expect(moreOptions, 'should announce that more options opens a menu').toHaveAttribute(
+      'aria-haspopup',
+      'menu',
+    );
+    await expect(moreOptions, 'should announce the menu as closed').toHaveAttribute('aria-expanded', 'false');
+  }
+
+  async privateChatByKeyboard() {
+    await this.openUsersList();
+    const { page } = this.modPage;
+    await this.focusAttendeeRow();
+    await page.keyboard.press('Enter');
+    await expect(this.row, 'Enter on the row should not move the focus away').toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(this.row.locator(e.startPrivateChat), 'should focus the first action').toBeFocused();
+    await page.keyboard.press('Enter');
+    await this.modPage.hasElement(e.hidePrivateChat, 'should open the private chat with Enter');
+  }
+
+  async moreOptionsByKeyboard() {
+    await this.openUsersList();
+    const { page } = this.modPage;
+    const moreOptions = this.row.locator(e.moreOptionsUserItemButton);
+    await this.focusAttendeeRow();
+    await page.keyboard.press('ArrowRight');
+    await pressUntilFocused(this.modPage, 'ArrowRight', moreOptions, 'should reach more options');
+
+    await page.keyboard.press('Enter');
+    await expect(moreOptions, 'should announce the menu as open').toHaveAttribute('aria-expanded', 'true');
+    await pressUntilFocused(
+      this.modPage,
+      'ArrowDown',
+      page.locator(e.promoteToModerator),
+      'should reach the promote item with the arrow keys',
+    );
+    await page.keyboard.press('Enter');
+    await expect(moreOptions, 'should close the menu after activating an item').toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    await expect(moreOptions, 'should return the focus to more options').toBeFocused();
+
+    await page.keyboard.press('Enter');
+    await pressUntilFocused(
+      this.modPage,
+      'ArrowDown',
+      page.locator(e.demoteToViewer),
+      'should show the demote item for the promoted user and reach it with the arrow keys',
+    );
+    await page.keyboard.press('Space');
+    await expect(moreOptions, 'should close the menu after activating an item with Space').toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    await expect(moreOptions, 'should return the focus to more options').toBeFocused();
+
+    await page.keyboard.press('Enter');
+    await expect(moreOptions, 'should announce the menu as open again').toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Escape');
+    await expect(moreOptions, 'should close the menu with Escape').toHaveAttribute('aria-expanded', 'false');
+    await expect(moreOptions, 'should return the focus to more options after Escape').toBeFocused();
+  }
+
+  async muteMovesFocusBackToRow() {
+    await this.userPage.waitAndClick(e.joinAudio);
+    await this.userPage.joinMicrophone();
+    await this.openUsersList();
+    const { page } = this.modPage;
+    const { row } = this;
+    await this.focusAttendeeRow();
+    await page.keyboard.press('ArrowRight');
+    await pressUntilFocused(this.modPage, 'ArrowRight', row.locator(e.muteUser), 'should reach the mute action');
+
+    await page.keyboard.press('Space');
+    await expect(row.locator(e.audioStateMuted), 'should turn the action into a disabled state').toBeDisabled();
+    await expect(row, 'should move the focus back to the row when the focused action gets disabled').toBeFocused();
+
+    await page.keyboard.press('ArrowRight');
+    await expect(row.locator(e.startPrivateChat), 'should enter the actions on the first one').toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(
+      row.locator(e.changeWhiteboardAccess),
+      'should skip the disabled microphone state when moving between actions',
+    ).toBeFocused();
+  }
+
+  async raisedHandsByKeyboard() {
+    await this.userPage.waitAndClick(e.raiseHandBtn);
+    await this.openUsersList();
+    const { page } = this.modPage;
+    const { raisedHandRow } = this;
+    await expect(raisedHandRow, 'should list the raised hand').toBeVisible();
+
+    await page.locator(RAISED_HANDS_LIST).focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(raisedHandRow, 'should focus the raised hand row with the arrow keys').toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(raisedHandRow.locator(e.lowerHandUserItem), 'should focus the lower hand action').toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await pressUntilFocused(
+      this.modPage,
+      'ArrowRight',
+      raisedHandRow.locator(e.moreOptionsUserItemButton),
+      'should reach more options in the raised hands section',
+    );
+    await page.keyboard.press('Space');
+    await expect(raisedHandRow.locator(e.moreOptionsUserItemButton), 'should open the menu with Space').toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    await page.keyboard.press('Escape');
+    await expect(raisedHandRow.locator(e.moreOptionsUserItemButton)).toBeFocused();
+
+    await page.keyboard.press('Escape');
+    await expect(raisedHandRow, 'should go back to the row with Escape').toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    await this.userPage.hasElement(e.raiseHandBtn, 'should lower the hand with Enter on the lower hand action');
+    await expect(raisedHandRow, 'should remove the row of the lowered hand').toHaveCount(0);
+  }
+
+  async arrowsFollowTheTextDirection() {
+    await this.openUsersList();
+    const { page } = this.modPage;
+    const { row } = this;
+    await expect(page.locator('html'), 'should render the client right to left').toHaveAttribute('dir', 'rtl');
+    await this.focusAttendeeRow();
+    await page.keyboard.press('ArrowRight');
+    await expect(row, 'the right arrow should not enter the actions, they are on the left side').toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await expect(row.locator(e.startPrivateChat), 'the left arrow should enter the actions').toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(row, 'the right arrow should go back to the row').toBeFocused();
+  }
+}
