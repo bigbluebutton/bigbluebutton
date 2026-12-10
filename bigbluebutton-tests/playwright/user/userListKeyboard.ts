@@ -39,7 +39,7 @@ export class UserListKeyboard extends MultiUsers {
 
   async openUsersList() {
     await this.modPage.waitAndClick(e.usersListSidebarButton);
-    await this.modPage.hasElement(e.userListItem, 'should display the users list');
+    await expect(this.modPage.page.locator(e.userListItem).first(), 'should display the users list').toBeVisible();
   }
 
   async actionsAreNamedButtons() {
@@ -175,6 +175,35 @@ export class UserListKeyboard extends MultiUsers {
     await page.keyboard.press('Enter');
     await this.userPage.hasElement(e.raiseHandBtn, 'should lower the hand with Enter on the lower hand action');
     await expect(raisedHandRow, 'should remove the row of the lowered hand').toHaveCount(0);
+    await expect(
+      this.row,
+      'should keep the focus in the user list, on the row of the user whose hand was lowered',
+    ).toBeFocused();
+  }
+
+  async loweringAHandKeepsTheFocusOnTheNextRow() {
+    await this.userPage.waitAndClick(e.raiseHandBtn);
+    await this.userPage2.waitAndClick(e.raiseHandBtn);
+    await this.openUsersList();
+    const { page } = this.modPage;
+    const rows = page.locator(e.raisedHandsListItem);
+    await expect(rows, 'should list both raised hands').toHaveCount(2);
+    const firstUserName = (await rows.first().getAttribute('aria-label')) as string;
+    const secondRowName = (await rows.nth(1).getAttribute('aria-label')) as string;
+
+    await page.locator(RAISED_HANDS_LIST).focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(rows.first(), 'should focus the first raised hand row').toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(rows.first().locator(e.lowerHandUserItem), 'should focus the lower hand action').toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(rows, 'should remove the row of the lowered hand').toHaveCount(1);
+    await expect(rows.first(), 'should have the other user in the remaining row').toHaveAttribute(
+      'aria-label',
+      secondRowName,
+    );
+    expect(firstUserName).not.toBe(secondRowName);
+    await expect(rows.first(), 'should move the focus to the row that took the place of the lowered one').toBeFocused();
   }
 
   async arrowsFollowTheTextDirection() {

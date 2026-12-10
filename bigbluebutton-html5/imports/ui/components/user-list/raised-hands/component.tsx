@@ -1,4 +1,6 @@
-import React, { useMemo, memo } from 'react';
+import React, {
+  useEffect, useMemo, useRef, memo,
+} from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 import Icon from '/imports/ui/components/common/icon/icon-ts/component';
 import { useMutation } from '@apollo/client';
@@ -81,6 +83,39 @@ const RaisedHandsContainer: React.FC<{ searchQuery?: string }> = ({ searchQuery 
       : raisedHands),
     [raisedHands, searchTerms],
   );
+
+  // When the focused raised hand row goes away (for example the hand was lowered with the keyboard),
+  // the focus would fall to the body: keep it in the user list instead.
+  const focusedRowRef = useRef<{ name: string | null; index: number; userId: string } | null>(null);
+  const listRef = useRef(filteredRaisedHands);
+  listRef.current = filteredRaisedHands;
+
+  useEffect(() => {
+    const onFocusIn = (event: FocusEvent) => {
+      const row = (event.target as HTMLElement | null)?.closest?.<HTMLElement>('[id^="raised-user-"]');
+      const index = row ? Number.parseInt(row.id.split('-')[2], 10) : Number.NaN;
+      const user = listRef.current[index];
+      focusedRowRef.current = user ? { name: user.name ?? null, index, userId: user.userId } : null;
+    };
+    document.addEventListener('focusin', onFocusIn);
+    return () => document.removeEventListener('focusin', onFocusIn);
+  }, []);
+
+  useEffect(() => {
+    const focused = focusedRowRef.current;
+    if (!focused || filteredRaisedHands.some((u) => u.userId === focused.userId)) return;
+    focusedRowRef.current = null;
+    const { activeElement } = document;
+    if (activeElement && activeElement !== document.body) return;
+
+    const nextIndex = Math.min(focused.index, filteredRaisedHands.length - 1);
+    const target = nextIndex >= 0
+      ? document.getElementById(`raised-user-${nextIndex}`)
+      : Array.from(document.querySelectorAll<HTMLElement>('[id^="user-index-"]'))
+        .find((el) => el.getAttribute('aria-label') === focused.name)
+        || document.querySelector<HTMLElement>('[role="list"][tabindex="0"]');
+    target?.focus();
+  }, [filteredRaisedHands]);
 
   if (!meeting || !currentUser || meetingLoading || filteredRaisedHands.length === 0) {
     return null;

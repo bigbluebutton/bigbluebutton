@@ -131,6 +131,17 @@ test.describe.parallel('User', { tag: '@ci' }, () => {
       await userListKeyboard.raisedHandsByKeyboard();
     });
 
+    test('Lowering a hand with the keyboard moves the focus to the next raised hand', async ({
+      browser,
+      context,
+      page,
+    }, testInfo) => {
+      const userListKeyboard = new UserListKeyboard(browser, context);
+      await userListKeyboard.initPages(page, testInfo);
+      await userListKeyboard.initUserPage2(context, { testInfo });
+      await userListKeyboard.loweringAHandKeepsTheFocusOnTheNextRow();
+    });
+
     test('User list arrows follow the text direction', async ({ browser, context, page }, testInfo) => {
       const userListKeyboard = new UserListKeyboard(browser, context);
       await userListKeyboard.initModPage(page, { joinParameter: RTL_LOCALE_PARAMETER, testInfo });
