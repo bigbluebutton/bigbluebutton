@@ -53,7 +53,11 @@ test.describe.parallel('Runtime feature switch: side effects and inheritance', {
     await roomConfig.virtualBackgroundsOff(page, { testInfo });
   });
 
-  test('A room created with room modes disabled keeps its features', async ({ browser, context, page }, testInfo) => {
+  test('A room created with room modes or the pre-flight disabled keeps its features', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
     const roomConfig = new RoomConfigSwitch(browser, context);
     await roomConfig.refusedWhenRoomModesDisabled(page, { testInfo });
   });

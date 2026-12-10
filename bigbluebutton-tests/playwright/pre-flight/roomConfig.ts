@@ -10,7 +10,12 @@ import { Page } from '../core/page';
 import { readRecordedEvents } from '../core/recordedEvents';
 import { InitExtraPageOptionsProps } from '../user/multiusers';
 import { PreFlight } from './preFlight';
-import { NO_PRE_FLIGHT_INIT_OPTIONS, PRE_FLIGHT_CREATE_PARAMETER, ROOM_MODES_DISABLED_CREATE_PARAMETER } from './util';
+import {
+  NO_PRE_FLIGHT_INIT_OPTIONS,
+  PRE_FLIGHT_CREATE_PARAMETER,
+  PRE_FLIGHT_DISABLED_CREATE_PARAMETER,
+  ROOM_MODES_DISABLED_CREATE_PARAMETER,
+} from './util';
 
 type PlaywrightPage = Parameters<PreFlight['initModPage']>[0];
 
@@ -400,12 +405,29 @@ export class RoomConfigSwitch extends PreFlight {
     });
   }
 
-  // @nightly: with room modes turned off at create, the switch changes nothing.
-  // The action cannot read disabledFeatures, so it answers true and akka refuses.
+  // @nightly: with room modes or the pre-flight turned off at create, the switch changes
+  // nothing. The action cannot read disabledFeatures, so it answers true and akka refuses.
   async refusedWhenRoomModesDisabled(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
-    await this.initRoom(page, { createParameter: ROOM_MODES_DISABLED_CREATE_PARAMETER, ...options });
+    await test.step('Refused in a room created with room modes disabled', async () => {
+      await this.initRoom(page, { createParameter: ROOM_MODES_DISABLED_CREATE_PARAMETER, ...options });
+      await this.keepsEveryFeature('room modes');
+    });
+
+    // The room modes need the pre-flight, so turning it off takes the switch away too.
+    await test.step('Refused in a room created with the pre-flight disabled', async () => {
+      await this.userPage.page.close();
+      await this.modPage.page.close();
+      await this.initRoom(await this.context.newPage(), {
+        createParameter: PRE_FLIGHT_DISABLED_CREATE_PARAMETER,
+        ...options,
+      });
+      await this.keepsEveryFeature('the pre-flight');
+    });
+  }
+
+  private async keepsEveryFeature(disabled: string) {
     await setRoomConfig(this.modPage, { polls: false });
-    await expectRoomConfigStable(this.modPage, ALL_ALLOWED, 'should keep every feature with room modes disabled');
+    await expectRoomConfigStable(this.modPage, ALL_ALLOWED, `should keep every feature with ${disabled} disabled`);
     await this.modPage.hasElement(e.pollSidebarButton, 'should keep offering polls');
   }
 
