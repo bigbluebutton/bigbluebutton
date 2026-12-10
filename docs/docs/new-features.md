@@ -144,7 +144,7 @@ The keys of `presentation_text.json` follow the text file names (`slide-{pageId}
 #### Value changed
 
 - `disabledFeatures` accepts a new value: `layoutView` (removes the Layout view button; see [Hide participants without camera](#hide-participants-without-camera)).
-- `disabledFeatures` accepts two new values. `preFlight` turns off the pre-flight screen (see [Set up devices before joining](#set-up-devices-before-joining)). `roomModes` hides the room mode panel and the Room modes tab from moderators, and the server sets no room mode.
+- `disabledFeatures` accepts two new values. `preFlight` turns off the pre-flight screen, and the room modes with it (see [Set up devices before joining](#set-up-devices-before-joining)). `roomModes` hides the room mode panel and the Room modes tab from moderators, and the server sets no room mode.
 
 #### Added
 

@@ -904,7 +904,7 @@ With the room mode panel on, as in "Room mode panel for moderators":
 
     - You should join straight into the meeting, with the audio modal, as when the pre-flight is off
 
-The server refusing a room mode in a room created with `disabledFeatures=roomModes` has no step here, since no screen asks for one: `roomModeReport.spec.ts` checks it.
+The server refusing a room mode in a room created with `disabledFeatures=roomModes` or `disabledFeatures=preFlight` has no step here, since no screen asks for one: `roomModeReport.spec.ts` checks it.
 
 ### Room mode settings summary [(Automated)](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/bigbluebutton-tests/playwright/pre-flight/roomModeSummary.spec.ts)
 
