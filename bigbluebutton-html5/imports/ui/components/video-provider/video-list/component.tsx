@@ -183,16 +183,19 @@ class VideoList extends Component<VideoListProps, VideoListState> {
   getSnapshotBeforeUpdate(prevProps: VideoListProps, prevState: VideoListState) {
     if (!isMotionEnabled()) return null;
     const {
-      streams, focusedId, overflowCount, cameraDock,
+      streams, focusedId, overflowCount,
     } = this.props;
     const { optimalGrid } = this.state;
     const order = (list: VideoListProps['streams'], overflow: number) => list
       .map((item) => ('stream' in item && item.stream) || item.userId)
       .concat(overflow > 0 ? ['overflow-tile'] : []).join('|');
-    const box = (dock: VideoListProps['cameraDock']) => [dock.top, dock.left, dock.width, dock.height].join();
+    // The CSS layout places the dock: its position and the canvas it measures stand for its box.
+    const box = ({ cameraDock, canvasSize }: VideoListProps) => [
+      cameraDock.position, canvasSize?.width, canvasSize?.height,
+    ].join();
     if (order(streams, overflowCount) === order(prevProps.streams, prevProps.overflowCount)
       && focusedId === prevProps.focusedId
-      && box(cameraDock) === box(prevProps.cameraDock)
+      && box(this.props) === box(prevProps)
       && optimalGrid === prevState.optimalGrid) return null;
     return measureTiles(this.grid, optimalGrid.columns !== prevState.optimalGrid.columns);
   }
