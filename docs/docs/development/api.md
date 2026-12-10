@@ -165,8 +165,8 @@ Updated in 4.0:
 Updated in 4.1:
 
 - **create**
-  - **Added parameters:** `allowModsToRequestCameraShare` (when `true`, moderators may ask a participant to share their webcam and the participant accepts or declines) and `hideUsersWithoutCamera` (when `true`, the meeting starts with participants without a camera hidden from the webcam grid).
-  - **Added options:** Parameter `disabledFeatures` supports the new option `layoutView` (hides the "Layout view" button, so the hide-participants-without-camera option keeps its initial value).
+  - **Added parameters:** `allowModsToRequestCameraShare` (when `true`, moderators may ask a participant to share their webcam and the participant accepts or declines), `hideUsersWithoutCamera` (when `true`, the meeting starts with participants without a camera hidden from the webcam grid), `fileUploadMeetingQuotaMb` (meeting file quota in MB, default 100) and `fileUploadUserQuotaMb` (participant file quota in MB, default 25). File quotas require positive integers and zero does not disable them. Breakout rooms inherit the limits and keep separate usage.
+  - **Added options:** Parameter `disabledFeatures` supports the new options `layoutView` (hides the "Layout view" button, so the hide-participants-without-camera option keeps its initial value) and `chatImageAttachments` (disables attaching, pasting, and dropping images in chat messages).
 
 ## API Data Types
 

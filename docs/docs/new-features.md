@@ -58,6 +58,22 @@ The dark theme is now a stylesheet of its own instead of DarkReader, which recol
 
 BigBlueButton 4.1 lets a moderator **ask a participant to turn on their webcam**. With the new `allowModsToRequestCameraShare` option set to `true`, moderators get an *Ask to share camera* entry in the user list; the participant is prompted and may accept or decline. Accepting takes them through the regular camera sharing flow, so the webcam is never started without their consent — a moderator cannot turn on someone's camera remotely. The default (`false`) hides the option entirely. This can be set server-wide in bbb-web's properties or per meeting on the `create` call.
 
+#### Attach images to chat messages
+
+Participants can attach, paste, or drop PNG, JPEG, GIF, and WebP images into public and private chat
+messages. A message can contain text and multiple images: one image appears as a card and several images
+appear in a responsive gallery. Replies and pinned-message previews show the first attachment, and the
+message toolbar can download every attachment with its display name.
+
+The feature is off by default. Set `public.chat.imageAttachments.enabled` to `true` in the HTML5 client
+configuration and use `public.chat.maxAttachmentsPerMessage` to set the per-message limit (default
+`10`). A meeting can turn it off with `disabledFeatures=chatImageAttachments`.
+
+Integrations receive attachment-only chat messages even though `messageAsHtml` is empty. Webhooks and
+xAPI consumers must therefore not use an empty message as a reason to discard the event. Plugins and
+other GraphQL consumers can read `messageMetadata.attachments`, which is always a list when present; each
+image has a meeting-scoped URL, display name, size, and MIME type.
+
 #### Mention participants in the chat
 
 Typing `@` in the public chat opens a list of participants to mention, with the same avatars as the user list. When two participants have the same name, the list adds a short identifier to tell them apart. The mentioned participant's chat alerts (the sound and the *You were mentioned in a message* notification, as enabled in their settings) go off even while the chat is open, and the chat shows an unread-mention badge when they are not looking at it. The server checks every mention against the participant list: a name typed by hand mentions someone only when exactly one participant has that name. Mentions are kept when the message is edited. Mentions are not offered in private chats.
@@ -83,9 +99,20 @@ The presenter can insert pages into the open presentation: a blank page, or the 
 
 BigBlueButton 4.1 can run on one server with Docker Compose, from container images built in the BigBlueButton repository, as an alternative to the package install. See [Install with Docker Compose](/administration/docker-compose).
 
+The installation now includes the `bbb-file-upload` package and the Docker Compose setup includes the `file-upload` service. It stores meeting-scoped resources in `/var/bigbluebutton` and is reached through nginx rather than a published port.
+
 #### Environment variables
 
-bbb-graphql-middleware, bbb-shared-notes-server, bbb-export-annotations and the recording processing read their addresses, ports and passwords also from environment variables, which win over their configuration files. On a package install they are unset and nothing changes; the variables are listed in [docker/README.md](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/docker/README.md#environment-variables).
+bbb-graphql-middleware, bbb-shared-notes-server, bbb-export-annotations and the recording processing read their addresses, ports and passwords also from environment variables, which win over their configuration files. Recording processing uses `FILE_UPLOAD_ENDPOINT` to retrieve meeting uploads referenced by events. On a package install they are unset and nothing changes; the variables are listed in [docker/README.md](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/docker/README.md#environment-variables).
+
+### Uploaded files in recordings
+
+The archive step copies meeting uploads referenced anywhere in `events.xml` into the raw recording's
+`file-uploads/` directory. Presentation processing copies that directory into its process directory.
+Presentation and video recordings include image attachments that appear in public chat during
+playback. The shared client settings
+`public.fileUpload.maxFileSizeKb` and `public.fileUpload.maxConcurrentUploads` control the per-file size
+shown by the client and the number of simultaneous browser uploads.
 
 Recent releases:
 
@@ -125,6 +152,7 @@ Recordings made with BigBlueButton 4.1 identify presentation pages by their page
 - `PresentationPagesInsertedEvent` (new): recorded when pages are inserted into a presentation; its `pageIds` element lists every page of the presentation after the insert, in page order.
 - `GotoSlideEvent`: the `id` element contains the page id; it was `<presentationName>/<pageNumber>`. The `slide` element is unchanged (0-based page number).
 - `ResizeAndMoveSlideEvent`: the `id` element contains the page id; it was `<presentationName>/<pageNumber>`.
+- `PublicChatEvent`: when the message has validated attachments, the new `attachments` element contains a JSON array of attachment metadata objects, each with `url` and `name` fields.
 - Whiteboard events (`module="WHITEBOARD"`, for example `AddTldrawShapeEvent`, `DeleteTldrawShapeEvent` and `WhiteboardCursorMoveEvent`): the `whiteboardId` element contains the page id; it was `<presentationName>/<pageNumber>`. The `pageNumber` element is unchanged (0-based page number).
 
 The presentation files of a recording are named by the page id instead of the 1-based page number:
@@ -147,6 +175,8 @@ The keys of `presentation_text.json` follow the text file names (`slide-{pageId}
 
 - `allowModsToRequestCameraShare` added (default `false`). When `true`, moderators may ask a participant to share their webcam; the participant accepts or declines.
 - `defaultHideUsersWithoutCamera` added (default `false`). When `true`, meetings start with participants without a camera hidden from the webcam grid; per meeting it is the `hideUsersWithoutCamera` create parameter. See [Hide participants without camera](#hide-participants-without-camera).
+- `fileUploadMeetingQuotaMb` added (default `100`). It sets the meeting file quota in MB and must be a positive integer.
+- `fileUploadUserQuotaMb` added (default `25`). It sets the participant file quota in MB and must be a positive integer.
 
 ### bbb-apps-akka settings changes
 
@@ -162,6 +192,8 @@ These changes apply to the client configuration file (`/etc/bigbluebutton/bbb-ht
 - `public.chat.mentions.pickerLimit` (default `5`), `public.chat.mentions.pickerDebounceMs` (default `500`) and `public.chat.mentions.maxWords` (default `3`) - the mention list in the chat: how many participants it shows, the delay before a refined name is looked up, and how many words after the `@` still count as a name. See [Mention participants in the chat](#mention-participants-in-the-chat).
 - `public.layout.layoutViewEnabled` (default `true`) - whether moderators and the presenter get the Layout view button to hide participants without camera. Per meeting: `disabledFeatures=layoutView`. See [Hide participants without camera](#hide-participants-without-camera).
 - `public.presentation.insertPagesEnabled` (default `true`; absent counts as `false`) - allows the presenter to insert pages into the open presentation; bbb-apps-akka checks it on every request. See [Insert pages into a presentation](#insert-pages-into-a-presentation).
+- `public.fileUpload.maxFileSizeKb` (default `5120`) - the maximum file size the client accepts before upload, in kilobytes.
+- `public.fileUpload.maxConcurrentUploads` (default `2`) - the maximum number of uploads the client starts at the same time.
 
 ### Override file location changes
 

@@ -26,11 +26,16 @@ export interface Public {
   media: Media
   stats: Stats
   presentation: Presentation
+  fileUpload: FileUpload
   user: User
   userList: UserList
   whiteboard: Whiteboard
   clientLog: ClientLog
   virtualBackgrounds: VirtualBackgrounds
+}
+export interface FileUpload {
+  maxFileSizeKb: number
+  maxConcurrentUploads: number
 }
 export interface Locales {
   locale: string
@@ -510,6 +515,10 @@ export interface Chat {
   startClosed: boolean
   min_message_length: number
   max_message_length: number
+  maxAttachmentsPerMessage: number
+  imageAttachments: {
+    enabled: boolean
+  }
   type_system: string
   type_public: string
   type_private: string
