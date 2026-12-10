@@ -174,6 +174,18 @@ class PresentationController {
     }
   }
 
+  // True when presFilename names the PDF converted from a separately uploaded
+  // original: the converter always writes <presId>.pdf next to the original
+  // <presId>.<ext>. Any other file (a PDF/image upload included) is the original.
+  private static boolean isConvertedPdf(File presDir, String presId, String presFilename) {
+    if (presDir == null || FilenameUtils.getExtension(presFilename ?: "") != "pdf") return false
+    String prefix = presId + "."
+    return presDir.listFiles()?.any { File f ->
+      String ext = f.name.startsWith(prefix) ? f.name.substring(prefix.length()) : ""
+      f.isFile() && ext && !ext.contains(".") && !ext.equalsIgnoreCase("pdf")
+    } ?: false
+  }
+
   private UserSession validateSession() {
     def sessionToken = params.sessionToken
     if (!sessionToken) return null
@@ -286,6 +298,12 @@ class PresentationController {
     }
 
     def isDownloadable = params.boolean('is_downloadable') //instead of params.is_downloadable
+    // The original-file download setting also governs a download requested at
+    // upload time.
+    if (isDownloadable && meetingService.isMeetingWithDisabledFeature(meetingId, "downloadPresentationOriginalFile")) {
+      log.warn "Ignoring is_downloadable=true: downloadPresentationOriginalFile is disabled for meeting ${meetingId}"
+      isDownloadable = false
+    }
     def podId = presUploadToken.podId
 
     // Defaults current to false (optional upload parameter)
@@ -535,6 +553,17 @@ class PresentationController {
     def filename = params.filename
 
     if (meetingId != userSession.meetingID) { response.setStatus(403); return }
+
+    // Defence in depth: independently of any .downloadable marker, a download is
+    // allowed only if the meeting's setting for the file actually served (the
+    // original upload or the PDF converted from it) permits it.
+    File presDir = Util.getPresentationDir(presentationService.getPresentationDir(), meetingId, presId)
+    boolean converted = isConvertedPdf(presDir, presId, presFilename)
+    def governingFeature = converted ? "downloadPresentationConvertedToPdf" : "downloadPresentationOriginalFile"
+    if (meetingService.isMeetingWithDisabledFeature(meetingId, governingFeature)) {
+      log.warn "Download refused: ${governingFeature} disabled for meeting ${meetingId} (presId=${presId})"
+      response.setStatus(403); return
+    }
 
     log.debug "Controller: Download request for $presFilename"
 

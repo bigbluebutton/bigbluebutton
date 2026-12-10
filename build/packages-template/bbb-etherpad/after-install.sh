@@ -18,3 +18,6 @@ if [ ! -f /.dockerenv ]; then
   systemctl daemon-reload
   startService etherpad.service || echo "etherpad service could not be registered or started"
 fi
+
+# notes.nginx is part of this package: apply changes to it on install and upgrade
+reloadService nginx || echo "nginx could not be reloaded"

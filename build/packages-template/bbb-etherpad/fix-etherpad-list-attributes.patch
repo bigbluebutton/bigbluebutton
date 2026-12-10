@@ -1,0 +1,50 @@
+diff --git a/src/static/js/domline.js b/src/static/js/domline.js
+index af786b2..9f9a372 100644
+--- a/src/static/js/domline.js
++++ b/src/static/js/domline.js
+@@ -108,7 +108,7 @@ domline.createDomLine = (nonEmpty, doesWrap, optBrowser, optDocument) => {
+                 lineClass = `${lineClass} ` + `list-start-${listType}`;
+               }
+               preHtml +=
+-                `<ol start=${start[1]} class="list-${Security.escapeHTMLAttribute(listType)}"><li>`;
++                `<ol start="${Security.escapeHTMLAttribute(start[1])}" class="list-${Security.escapeHTMLAttribute(listType)}"><li>`;
+             } else {
+               // Handles pasted contents into existing lists
+               preHtml += `<ol class="list-${Security.escapeHTMLAttribute(listType)}"><li>`;
+@@ -141,8 +141,12 @@ domline.createDomLine = (nonEmpty, doesWrap, optBrowser, optDocument) => {
+     }
+     if (cls.indexOf('tag') >= 0) {
+       cls = cls.replace(/(^| )tag:(\S+)/g, (x0, space, tag) => {
+-        if (!simpleTags) simpleTags = [];
+-        simpleTags.push(tag.toLowerCase());
++        // The tag name is written out as an element (`<${tag}>`), so only a bare element name is
++        // accepted; anything else is left out of the rendered markup.
++        if (/^[a-z][a-z0-9-]*$/i.test(tag)) {
++          if (!simpleTags) simpleTags = [];
++          simpleTags.push(tag.toLowerCase());
++        }
+         return space + tag;
+       });
+     }
+diff --git a/src/static/js/linestylefilter.js b/src/static/js/linestylefilter.js
+index 632e6b3..415f0c5 100644
+--- a/src/static/js/linestylefilter.js
++++ b/src/static/js/linestylefilter.js
+@@ -82,10 +82,14 @@ linestylefilter.getLineStyleFilter = (lineLength, aline, textAndClassFunc, apool
+         if (key === 'author') {
+           classes += ` ${linestylefilter.getAuthorClassName(value)}`;
+         } else if (key === 'list') {
+-          classes += ` list:${value}`;
++          // List values are a type followed by a nesting level (e.g. "bullet1", "number2"). Any
++          // other shape is dropped: the value is placed in a space-separated class string that
++          // domline parses back into markup, so it must stay a single token.
++          if (/^[a-z]+[0-9]+$/i.test(value)) classes += ` list:${value}`;
+         } else if (key === 'start') {
+-          // Needed to introduce the correct Ordered list item start number on import
+-          classes += ` start:${value}`;
++          // Needed to introduce the correct Ordered list item start number on import.
++          // Only a non-negative integer is a valid start number; anything else is dropped.
++          if (/^[0-9]+$/.test(value)) classes += ` start:${value}`;
+         } else if (linestylefilter.ATTRIB_CLASSES[key]) {
+           classes += ` ${linestylefilter.ATTRIB_CLASSES[key]}`;
+         } else {

@@ -13,6 +13,32 @@ TAG=$(echo $TARGET | cut -d'_' -f4)
 patch -p1 -F0 --forward -i fix-etherpad-static-serving.patch
 
 #
+# Back-ports for the Etherpad version packaged here. The corresponding upstream changes are only
+# in the 3.3.x line, which needs Node.js 24 and pnpm.
+#
+# Accept only well-formed list/start line attribute values when rendering pad lines, quote the
+# ordered list start number, and only emit plain element names for formatting tags.
+patch -p1 -F0 --forward -i fix-etherpad-list-attributes.patch
+#
+# Bound the size and log formatting of client error reports.
+patch -p1 -F0 --forward -i fix-etherpad-client-report-limits.patch
+#
+# Bind each pad connection to the pad of its first CLIENT_READY message and apply queued changes
+# only to the pad they were queued for.
+patch -p1 -F0 --forward -i fix-etherpad-connection-pad-binding.patch
+#
+# Normalize author display names received from clients (type, surrounding whitespace, length).
+patch -p1 -F0 --forward -i fix-etherpad-author-name-length.patch
+#
+# The timeslider "Return to pad" button only follows the referrer when it is the same pad page.
+patch -p1 -F0 --forward -i fix-etherpad-timeslider-return-url.patch
+#
+# Bound the connection diagnostic report like the error report and pass errors while reading it
+# to the error handler.
+patch -p1 -F0 --forward -i fix-etherpad-diagnostic-report-errors.patch
+patch -p1 -F0 --forward -i fix-etherpad-discard-client-report-files.patch
+
+#
 # Clean up directories
 rm -rf staging
 
