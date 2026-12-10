@@ -226,6 +226,12 @@ export async function embedImagesInHtml(
       continue;
     }
     element.setAttribute('src', dataUrl);
+    if (mode === 'html') {
+      // Presentation playback keeps the body, so the image must carry its sizing.
+      const { style } = element as HTMLImageElement;
+      style.maxWidth = '100%';
+      style.height = 'auto';
+    }
     if (mode === 'pdf') element.removeAttribute('alt');
   }
 

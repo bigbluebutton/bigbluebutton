@@ -36,6 +36,7 @@ test('HTML embeds same-meeting images once and removes every other resource', as
   assert.equal(result.stats.embeddedOccurrences, 2);
   assert.equal(result.stats.embeddedBytes, 6);
   assert.equal((result.html.match(/data:image\/png;base64,/g) ?? []).length, 2);
+  assert.equal((result.html.match(/style="max-width: 100%; height: auto;"/g) ?? []).length, 2);
   assert.doesNotMatch(result.html, /data-url|outside\.example|<video|<audio|<source|<iframe|<object|<embed/);
   assert.match(result.html, /alt="a &gt; b &quot;c&quot;"/);
 });
@@ -79,7 +80,7 @@ test('PDF removes alt and failed or invalid image responses remove the image', a
     fetchImpl: async () => response(),
   });
   assert.match(ok.html, /<img src="data:image\/png;base64,/);
-  assert.doesNotMatch(ok.html, /alt=/);
+  assert.doesNotMatch(ok.html, /\b(?:alt|style)=/);
 });
 
 test('PDF removes image text attributes while keeping the caption text', async () => {
@@ -176,7 +177,7 @@ test('image fetch failures and export limits are logged at the default log level
     ...options,
     fetchImpl: async () => response(Buffer.from('x')),
   });
-  assert.equal(capped.html, '<img src="data:image/png;base64,eA==">'.repeat(50));
+  assert.equal(capped.html, '<img src="data:image/png;base64,eA==" style="max-width: 100%; height: auto;">'.repeat(50));
 
   assert.deepEqual(logs.mock.calls.map(({ arguments: args }) => args.slice(1)), [
     ['ERROR\t', '[export]', 'Failed to embed a shared notes image', JSON.stringify({
