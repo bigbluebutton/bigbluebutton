@@ -31,6 +31,13 @@ settings:
     effect: whether an Office document skips the pre-check; with it off, a deck with no visible slide is refused (OFFICE_DOC_CONVERSION_INVALID), not failed by LibreOffice (OFFICE_DOC_CONVERSION_FAILED)
     shipped: [presentation.conversion.office-precheck-skipped]
     other: [presentation.conversion.office-precheck]
+  - key: extractPresentationSpeakerNotes
+    default: "true"
+    reader: documentConversionService.extractPresentationSpeakerNotes
+    effect: "whether an uploaded PPT, PPTX or ODP deck's speaker notes reach its pages (GraphQL pres_page_speakerNotes): off, the pages have none"
+    outcome: gap
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
+    note: the Playwright spec presentation/speakerNotes.spec.ts checks it on, through the client
   - key: presOfficeConversionExec
     default: "/usr/share/bbb-libreoffice-conversion/convert.sh"
     reader: officeToPdfConversionService.presOfficeConversionExec
