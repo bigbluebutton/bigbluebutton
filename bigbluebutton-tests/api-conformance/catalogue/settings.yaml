@@ -416,6 +416,12 @@ settings:
     effect: the meeting's layout when create has no meetingLayout (usersProp.meetingLayout)
     shipped: [create.response.defaults-shipped]
     other: [create.response.defaults-alt-defaults]
+  - key: defaultHideUsersWithoutCamera
+    default: "false"
+    reader: paramsProcessorUtil.defaultHideUsersWithoutCamera
+    effect: whether meetings start with users without cameras hidden when create has no hideUsersWithoutCamera
+    outcome: gap
+    ref: https://github.com/bigbluebutton/bigbluebutton/commit/326a2bcfb4576eb32bbaea002cf6288db3d55ad5
   - key: defaultWelcomeMessage
     default: "Welcome to <b>%%CONFNAME%%</b>!<br><br>For help on using BigBlueButton see these (short) <a href=\"https://bigbluebutton.org/teachers/tutorials/\"><u>tutorial videos</u></a>.<br><br>To join the audio bridge click the speaker button.  Use a headset to avoid causing background noise for others."
     reader: paramsProcessorUtil.defaultWelcomeMessage
@@ -572,6 +578,12 @@ settings:
     effect: whether moderators may close users' webcams when create has no allowModsToEjectCameras (usersProp.allowModsToEjectCameras)
     shipped: [create.response.defaults-shipped]
     other: [create.response.defaults-alt-defaults]
+  - key: allowModsToRequestCameraShare
+    default: "false"
+    reader: paramsProcessorUtil.allowModsToRequestCameraShare
+    effect: whether moderators may request that a participant share a camera when create leaves the option unset
+    outcome: gap
+    ref: https://github.com/bigbluebutton/bigbluebutton/commit/37330cad2692a3a5e549a36ca9af6699079ead78
   - key: defaultKeepEvents
     default: "false"
     reader: paramsProcessorUtil.defaultKeepEvents
