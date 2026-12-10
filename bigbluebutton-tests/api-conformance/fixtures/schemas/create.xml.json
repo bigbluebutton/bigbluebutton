@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "create, XML",
+  "description": "Every recorded answer of this shape, as the recordings hold it: normalized, so masked values read <time>, <random> and so on. Made by bbb-conform schemas from the recordings: record the cases again and run it, rather than edit this file.",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/success"
+    },
+    {
+      "$ref": "#/$defs/error"
+    }
+  ],
+  "$defs": {
+    "success": {
+      "type": "object",
+      "properties": {
+        "response": {
+          "type": "object",
+          "properties": {
+            "returncode": {
+              "type": "string",
+              "enum": [
+                "SUCCESS"
+              ]
+            },
+            "meetingID": {
+              "type": "string"
+            },
+            "internalMeetingID": {
+              "type": "string",
+              "enum": [
+                "<sha1(meetingID)>-<time>"
+              ]
+            },
+            "parentMeetingID": {
+              "type": "string"
+            },
+            "attendeePW": {
+              "type": "string"
+            },
+            "moderatorPW": {
+              "type": "string"
+            },
+            "createTime": {
+              "type": "string",
+              "enum": [
+                "<time>"
+              ]
+            },
+            "voiceBridge": {
+              "type": "string"
+            },
+            "dialNumber": {
+              "type": "string"
+            },
+            "createDate": {
+              "type": "string",
+              "enum": [
+                "<date>"
+              ]
+            },
+            "hasUserJoined": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "duration": {
+              "type": "string",
+              "pattern": "^-?[0-9]+$"
+            },
+            "hasBeenForciblyEnded": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "messageKey": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "returncode",
+            "meetingID",
+            "internalMeetingID",
+            "parentMeetingID",
+            "attendeePW",
+            "moderatorPW",
+            "createTime",
+            "voiceBridge",
+            "dialNumber",
+            "createDate",
+            "hasUserJoined",
+            "duration",
+            "hasBeenForciblyEnded",
+            "messageKey",
+            "message"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "response"
+      ],
+      "additionalProperties": false
+    },
+    "error": {
+      "type": "object",
+      "properties": {
+        "response": {
+          "type": "object",
+          "properties": {
+            "returncode": {
+              "type": "string",
+              "enum": [
+                "FAILED"
+              ]
+            },
+            "messageKey": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            },
+            "errors": {
+              "type": "object",
+              "properties": {
+                "error": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "error"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "returncode"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "response"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

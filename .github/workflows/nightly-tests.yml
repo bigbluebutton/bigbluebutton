@@ -172,7 +172,8 @@ jobs:
           cache: "npm"
           cache-dependency-path: bigbluebutton-tests/playwright/package-lock.json
       - name: PLAYWRIGHT CACHE - Restore Playwright binaries from cache
-        uses: actions/cache@v5
+        id: cache
+        uses: actions/cache/restore@v5
         with:
           path: ~/.cache/ms-playwright/
           key: ${{ runner.os }}-playwright-chromium-bins-${{ hashFiles('bigbluebutton-tests/playwright/package-lock.json') }}
@@ -247,6 +248,12 @@ jobs:
             configs
             bbb-logs.tar.gz
           retention-days: 7
+      - name: PLAYWRIGHT CACHE - Save Playwright binaries (not on pull requests)
+        if: success() && github.event_name != 'pull_request' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ~/.cache/ms-playwright/
+          key: ${{ steps.cache.outputs.cache-primary-key }}
   # The API conformance suite's slow cases, against bbb-web on the suite's
   # Tier 1 stack, from the packages of the build under test: the cases the
   # per-PR api-conformance job (automated-tests.yml) leaves out because they

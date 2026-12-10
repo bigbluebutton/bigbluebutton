@@ -1,15 +1,14 @@
-repositories {
-  mavenCentral()
-  mavenLocal()
-  maven { url = "https://repo.grails.org/grails/core" }
-}
-
 buildscript {
-  repositories {
-    mavenCentral()
-    mavenLocal()
-    maven { url = "https://repo.grails.org/grails/core" }
+  // Central can return HTTP 429 in CI. Try its Google mirror first and
+  // keep Central last so Grails can serve artifacts missing from the mirror
+  // (such as the WebDriver plugin). Only a miss advances to the next repository.
+  project.ext.configureBbbRepositories = { repositories ->
+    repositories.maven { url = "https://maven-central.storage-download.googleapis.com/maven2/" }
+    repositories.mavenLocal()
+    repositories.maven { url = "https://repo.grails.org/grails/core" }
+    repositories.mavenCentral()
   }
+  project.ext.configureBbbRepositories(repositories)
   dependencies {
     classpath platform("org.apache.grails:grails-gradle-bom:${grailsVersion}")
     classpath "org.apache.grails:grails-gradle-plugins"
@@ -62,11 +61,7 @@ task copyWebInf(type: Copy) {
 }
 processResources.dependsOn copyWebInf
 
-repositories {
-  mavenCentral()
-  mavenLocal()
-  maven { url = "https://repo.grails.org/grails/core" }
-}
+project.ext.configureBbbRepositories(repositories)
 
 dependencies {
   constraints {
