@@ -471,6 +471,10 @@ params:
     effect: "the text added to the recording notice, in akka-apps' meeting props, trimmed"
     cases: [create.strings.notify-recording-append]
   - call: create
+    name: "extractPresentationSpeakerNotes"
+    effect: "whether the speaker notes of the meeting's PowerPoint and OpenDocument decks are extracted when they convert (PresentationPageConvertedSysMsg page.speakerNotes); empty keeps the default"
+    cases: [presentation.conversion.speaker-notes-extracted]
+  - call: create
     name: "presentationUploadExternalUrl"
     effect: "the external upload link in akka-apps' meeting props; it must be a valid URL"
     cases: [create.validation.presentation-upload-external-url, create.validation.presentation-upload-external-url-empty, create.strings.presentation-upload-external]

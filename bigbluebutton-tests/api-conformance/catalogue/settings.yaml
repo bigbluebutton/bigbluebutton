@@ -31,6 +31,12 @@ settings:
     effect: whether an Office document skips the pre-check; with it off, a deck with no visible slide is refused (OFFICE_DOC_CONVERSION_INVALID), not failed by LibreOffice (OFFICE_DOC_CONVERSION_FAILED)
     shipped: [presentation.conversion.office-precheck-skipped]
     other: [presentation.conversion.office-precheck]
+  - key: extractPresentationSpeakerNotes
+    default: "false"
+    reader: paramsProcessorUtil.extractPresentationSpeakerNotes
+    effect: whether a meeting's PowerPoint and OpenDocument decks have their speaker notes extracted when create has no extractPresentationSpeakerNotes (PresentationPageConvertedSysMsg page.speakerNotes)
+    shipped: [presentation.conversion.speaker-notes-shipped]
+    noOther: "the create param sets it per meeting: presentation.conversion.speaker-notes-extracted"
   - key: presOfficeConversionExec
     default: "/usr/share/bbb-libreoffice-conversion/convert.sh"
     reader: officeToPdfConversionService.presOfficeConversionExec
