@@ -115,6 +115,23 @@ class TestGenWebvtt < Minitest::Test
     assert_operator(last_of_burst[:end], :<=, later[:start])
   end
 
+  # A single line on screen when a burst of 3 lines arrives (the line is 8 s, the burst 10 s):
+  # the pages of the burst are the cues. The line before the burst ends where the burst
+  # starts and is not merged into its first line, so the pages are [a b] and [c].
+  def test_a_line_before_a_burst_is_not_merged_into_its_first_page
+    cues = cues_of('legacy-single-line-before-burst')
+    earlier = cues.find { |cue| cue[:text].include?('hello there') }
+    first_page = cues.find { |cue| cue[:start] == 10_000 }
+    last_page = cues.find { |cue| cue[:text].include?('c c c') }
+    assert(earlier && first_page && last_page, "cues not found: #{cues}")
+    assert_equal(10_000, earlier[:end])
+    assert_equal('hello there everyone how are you', earlier[:text])
+    assert_equal(['a a a a a a a a a a a a a a a a', 'b b b b b b b b b b b b b b b b'],
+                 first_page[:text].lines.map(&:strip))
+    assert_equal('c c c c c c c c c c c c c c c c', last_page[:text])
+    assert_equal(first_page[:end], last_page[:start])
+  end
+
   def test_text_at_the_end_of_the_recording_is_shown_a_page_at_a_time
     starts = @cues.select { |cue| cue[:start] > 50_000 }.map { |cue| cue[:start] }
     assert_operator(starts.uniq.length, :>=, 3)
