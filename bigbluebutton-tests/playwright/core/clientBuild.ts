@@ -60,12 +60,29 @@ function listFiles(dist: string): Set<string> {
   return files;
 }
 
-/** The bundle a dist's index.html loads on Chromium, e.g. `bundle.17a8b3b877d907d4ea50.js`. */
+/**
+ * The main bundle a dist's index.html loads on Chromium, e.g. `assets/main-BSTp4ioN.js` (Vite)
+ * or `bundle.17a8b3b877d907d4ea50.js` (Webpack).
+ */
 export function bundleNameOf(dist: string): string {
   const html = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
-  const match = html.match(/var bundleHash = '([a-f0-9]+)'/);
-  if (!match) throw new Error(`no bundleHash in ${dist}/index.html`);
-  return `bundle.${match[1]}.js`;
+  const webpackMatch = html.match(/var bundleHash = '([a-f0-9]+)'/);
+  if (webpackMatch) return `bundle.${webpackMatch[1]}.js`;
+
+  const entryMatch = html.match(/<script[^>]+src=["']\.?\/?(assets\/index-[^"']+\.js)["']/);
+  if (entryMatch) {
+    const entryJs = fs.readFileSync(path.join(dist, entryMatch[1]), 'utf8');
+    const mainMatch = entryJs.match(/import\(["'`]\.\/(main-[^"'`]+\.js)["'`]\)/);
+    if (mainMatch) return `assets/${mainMatch[1]}`;
+  }
+
+  const assetsDir = path.join(dist, 'assets');
+  if (fs.existsSync(assetsDir)) {
+    const mainAsset = fs.readdirSync(assetsDir).find((file) => /^main-[\w-]+\.js$/.test(file));
+    if (mainAsset) return `assets/${mainAsset}`;
+  }
+
+  throw new Error(`could not locate main bundle in ${dist}/index.html`);
 }
 
 export function clientBuildLabel(dist: string): string {

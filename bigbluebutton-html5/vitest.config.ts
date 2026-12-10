@@ -1,5 +1,5 @@
 import path from 'path';
-import { transformWithEsbuild } from 'vite';
+import { transformWithOxc } from 'vite';
 import { defineConfig } from 'vitest/config';
 
 // the client's own .js files, wherever the checkout lives and whatever its folder is called
@@ -11,13 +11,13 @@ const projectJs = new RegExp(`^${escapeRegExp(path.resolve(__dirname))}/(imports
 export default defineConfig({
   plugins: [
     {
-      // Some .js files contain JSX, which webpack's babel-loader accepts. Vite only parses JSX in
-      // .jsx/.tsx, so the project's .js files go through esbuild's JSX loader first.
+      // Some .js files contain JSX, which the client bundler accepts. Vite only parses JSX in
+      // .jsx/.tsx, so the project's .js files go through Oxc's JSX loader first.
       name: 'bbb-js-with-jsx',
       enforce: 'pre',
       async transform(code, id) {
         if (!projectJs.test(id)) return null;
-        return transformWithEsbuild(code, id, { loader: 'jsx', jsx: 'automatic' });
+        return transformWithOxc(code, id, { lang: 'jsx', jsx: { runtime: 'automatic' } });
       },
     },
   ],
