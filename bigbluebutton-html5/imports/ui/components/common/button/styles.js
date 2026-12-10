@@ -886,10 +886,15 @@ const Button = styled(BaseButton)`
 
   &[aria-disabled="true"] {
     cursor: not-allowed;
+    opacity: .65;
     box-shadow: none;
 
-    & > * {
-      opacity: .65;
+    &:focus-visible {
+      opacity: 1;
+
+      & > * {
+        opacity: .65;
+      }
     }
   }
 

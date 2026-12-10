@@ -52,6 +52,7 @@ const TalkingIndicatorButton = styled(Button)`
   &:focus-visible {
     outline-color: ${activeFocusRingColor};
     outline-offset: calc(-1 * ${borderSize});
+    opacity: 1;
   }
 
   @media ${phoneLandscape} {
@@ -184,6 +185,10 @@ const TalkingIndicatorWrapper = styled.div<{ muted?: boolean; talking?: boolean;
   margin: 0 ${borderRadius};
   opacity: ${({ muted, talking }) => ((muted || !talking) && `${spokeOpacity};`) || '1;'};
   background: ${({ talking }) => (talking ? `${colorSuccess}` : `${colorBackground};`)};
+
+  &:has(:focus-visible) {
+    opacity: 1;
+  }
 `;
 
 const Hidden = styled.div`
