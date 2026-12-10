@@ -377,7 +377,7 @@ Docker Compose is maintained in the BigBlueButton repository, as the package ins
 
 ### Docker Compose
 
-BigBlueButton 4.1 can also run on one server with Docker Compose, with container images built from the BigBlueButton repository, where the compose setup is maintained as well. See [Install with Docker Compose](/administration/docker-compose).
+BigBlueButton 4.1 can also run on one server with Docker Compose, with container images built from the BigBlueButton repository, where the compose setup is maintained as well. See [Install with Docker Compose](./docker-compose.md).
 
 ### Ansible
 
