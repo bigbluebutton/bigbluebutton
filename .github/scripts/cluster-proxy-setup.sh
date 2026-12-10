@@ -73,6 +73,10 @@ yq-go e -i "
   .public.presentation.uploadEndpoint = \"https://$NODE_HOST/bigbluebutton/presentation/upload\" |
   .public.sharedNotes.serverHostname = \"$NODE_HOST\"
 " "$html5"
+# The CI install sends the client's log to the node (enableHTML5ClientLog), which the guide does not
+# cover: the /html5log location answers no CORS preflight, so a client on the proxy's origin cannot
+# post to it, and every test would fail on the console guard. Off in this job; see #27074.
+yq-go e -i '.public.clientLog.external.enabled = false' "$html5"
 
 cat > /etc/bigbluebutton/nginx/bbb-cluster.nginx <<EOF
 # Enable per-origin CORS
