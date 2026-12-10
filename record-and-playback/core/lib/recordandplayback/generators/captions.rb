@@ -43,8 +43,45 @@ module BigBlueButton
     end
   end
 
+  # Updates the captions API index of a recording (captions/<record_id>/captions.json)
+  # and its files with the live tracks generate_webvtt wrote to live_dir. The API
+  # names the files <kind>_<lang>.vtt, like uploaded tracks; an uploaded track is
+  # kept, even where a live track of the same kind and language exists, and so is
+  # its entry in the index.
+  def self.update_api_captions(captions_meeting_dir, live_dir)
+    logger.info('Generating closed captions for API')
+
+    previous = read_caption_index(captions_meeting_dir)
+    uploads = previous.reject { |track| track['source'] == 'live' }
+    uploaded = lambda do |lang|
+      uploads.any? { |track| track['kind'] == 'captions' && track['lang'] == lang }
+    end
+
+    # Live tracks of the previous processing (caption_<lang>.vtt before the files
+    # were named like uploads); the new ones are added below
+    previous.select { |track| track['source'] == 'live' }.each do |track|
+      next if uploaded.call(track['lang']) || !SAFE_CAPTION_LANG.match?(track['lang'].to_s)
+
+      FileUtils.rm_f(File.join(captions_meeting_dir, "captions_#{track['lang']}.vtt"))
+      FileUtils.rm_f(File.join(captions_meeting_dir, "caption_#{track['lang']}.vtt"))
+    end
+
+    live = []
+    JSON.parse(File.read(File.join(live_dir, 'captions.json'))).each do |track|
+      lang = track['locale']
+      if uploaded.call(lang)
+        logger.info("Keeping the uploaded captions track for #{lang}")
+        next
+      end
+      FileUtils.mv(File.join(live_dir, "caption_#{lang}.vtt"), File.join(captions_meeting_dir, "captions_#{lang}.vtt"))
+      live << { 'kind' => 'captions', 'label' => track['localeName'], 'lang' => lang, 'source' => 'live' }
+    end
+
+    File.write(File.join(captions_meeting_dir, 'captions.json'), (live + uploads).to_json)
+  end
+
   # Adds the uploaded caption tracks of a recording to playback caption files
-  # written by gen_webvtt in out_dir (caption_<lang>.vtt and captions.json).
+  # written by generate_webvtt in out_dir (caption_<lang>.vtt and captions.json).
   # An upload replaces the live track of its language, as it does when it is
   # uploaded after the recording was published; so a rebuild keeps uploads.
   def self.add_uploaded_captions(captions_meeting_dir, out_dir)
