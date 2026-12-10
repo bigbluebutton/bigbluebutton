@@ -29,8 +29,10 @@ steps:
       jsonpath:
         $.core.body.presentation.name: wide.png
         "$.core.body.presentation.pages[*]": {count: 1}
-    capture: {presId: $.core.body.presentation.id}
-  - fs: {path: "${intId}/${intId}/${presId}/svgs/slide1.svg"}
+    capture:
+      presId: $.core.body.presentation.id
+      page1Id: "$.core.body.presentation.pages[?@.num==1].id"
+  - fs: {path: "${intId}/${intId}/${presId}/svgs/slide${page1Id}.svg"}
     golden: off
     expect:
       contents: {regex: '<svg [^>]*width="${width}(px|pt)?" height="${height}(px|pt)?"'}
