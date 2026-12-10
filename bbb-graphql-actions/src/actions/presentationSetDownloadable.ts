@@ -1,5 +1,6 @@
 import { RedisMessage } from '../types';
 import {throwErrorIfInvalidInput, throwErrorIfNotPresenter} from "../imports/validation";
+import {ValidationError} from "../types/ValidationError";
 
 export default function buildRedisMessage(sessionVariables: Record<string, unknown>, input: Record<string, unknown>): RedisMessage {
   throwErrorIfNotPresenter(sessionVariables);
@@ -10,6 +11,14 @@ export default function buildRedisMessage(sessionVariables: Record<string, unkno
         {name: 'fileStateType', type: 'string', required: true},
       ]
   )
+
+  const allowedFileStateTypes = ['Original', 'Converted'];
+  if (typeof input.fileStateType !== 'string' || !allowedFileStateTypes.includes(input.fileStateType)) {
+    throw new ValidationError(
+        `Field fileStateType is invalid (allowed ${allowedFileStateTypes.join(' or ')})`,
+        400
+    );
+  }
 
   const eventName = `SetPresentationDownloadablePubMsg`;
 
