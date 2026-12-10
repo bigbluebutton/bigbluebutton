@@ -124,13 +124,13 @@ export const expectRoomModeStable = async (page: Page, expected: string, message
 };
 
 // The action cannot read the room's disabled features, so it answers true and akka
-// refuses the mode in a room created with disabledFeatures=roomModes.
-export const expectRoomModeRefusedWhenDisabled = async (page: Page): Promise<void> => {
+// refuses the mode in a room created with disabledFeatures=roomModes or preFlight.
+export const expectRoomModeRefusedWhenDisabled = async (page: Page, disabled: string): Promise<void> => {
   expect(await setRoomMode(page, 'class'), 'should hand the room mode over to the server').toEqual({
     accepted: true,
     errors: [],
   });
-  await expectRoomModeStable(page, '', 'should keep the room unconfigured with room modes disabled');
+  await expectRoomModeStable(page, '', `should keep the room unconfigured with ${disabled} disabled`);
 };
 
 const APOLLO_EXPOSURE_SKIP_REASON =
