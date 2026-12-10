@@ -17,7 +17,7 @@ test.describe.parallel('Learning Dashboard', { tag: '@ci' }, () => {
     await learningDashboard.getDashboardPage();
   });
 
-  test('Check message', async () => {
+  test('Check message', { tag: '@cluster' }, async () => {
     await learningDashboard.writeOnPublicChat();
   });
 
@@ -29,7 +29,7 @@ test.describe.parallel('Learning Dashboard', { tag: '@ci' }, () => {
     await learningDashboard.editSharedNotes();
   });
 
-  test('User Time On Meeting', async () => {
+  test('User Time On Meeting', { tag: '@cluster' }, async () => {
     await learningDashboard.userTimeOnMeeting();
   });
 
@@ -80,7 +80,7 @@ test.describe.parallel('Learning Dashboard', { tag: '@ci' }, () => {
     await learningDashboard.talkTime();
   });
 
-  test('Download Session Learning Dashboard', async () => {
+  test('Download Session Learning Dashboard', { tag: '@cluster' }, async () => {
     await learningDashboard.downloadSessionLearningDashboard();
   });
 

@@ -8,11 +8,15 @@ import {
 } from './meetingEnded';
 
 test.describe.parallel('Meeting ended', { tag: '@ci' }, () => {
-  test('Attendee is told which moderator ended the meeting', async ({ browser, context, page }, testInfo) => {
-    const meetingEnded = new MeetingEnded(browser, context);
-    await meetingEnded.initPages(page, testInfo);
-    await meetingEnded.endedByModeratorReason();
-  });
+  test(
+    'Attendee is told which moderator ended the meeting',
+    { tag: '@cluster' },
+    async ({ browser, context, page }, testInfo) => {
+      const meetingEnded = new MeetingEnded(browser, context);
+      await meetingEnded.initPages(page, testInfo);
+      await meetingEnded.endedByModeratorReason();
+    },
+  );
 
   test('Redirect to the logout URL carries the reason and its code', async ({ browser, context, page }, testInfo) => {
     await routeLogoutUrl(context);
@@ -43,22 +47,25 @@ test.describe.parallel('Session link', { tag: '@ci' }, () => {
     await meetingEnded.reopenedLinkAfterLogout();
   });
 
-  test('Reopened after the meeting ended shows the end reason', async ({
-    browser,
-    context,
-    page,
-    request,
-  }, testInfo) => {
-    const meetingEnded = new MeetingEnded(browser, context);
-    await meetingEnded.initPages(page, testInfo);
-    await meetingEnded.reopenedLinkAfterMeetingEnd(request);
-  });
+  test(
+    'Reopened after the meeting ended shows the end reason',
+    { tag: '@cluster' },
+    async ({ browser, context, page, request }, testInfo) => {
+      const meetingEnded = new MeetingEnded(browser, context);
+      await meetingEnded.initPages(page, testInfo);
+      await meetingEnded.reopenedLinkAfterMeetingEnd(request);
+    },
+  );
 
-  test('Opened in a second page joins as the same participant', async ({ browser, context, page }, testInfo) => {
-    const meetingEnded = new MeetingEnded(browser, context);
-    await meetingEnded.initPages(page, testInfo);
-    await meetingEnded.secondPageJoinsAsTheSameUser();
-  });
+  test(
+    'Opened in a second page joins as the same participant',
+    { tag: '@cluster' },
+    async ({ browser, context, page }, testInfo) => {
+      const meetingEnded = new MeetingEnded(browser, context);
+      await meetingEnded.initPages(page, testInfo);
+      await meetingEnded.secondPageJoinsAsTheSameUser();
+    },
+  );
 
   // the latest page keeps the session and the previous page is told why it was disconnected
   test('Opened in a second page tells the first page why', async ({ browser, context, page }, testInfo) => {

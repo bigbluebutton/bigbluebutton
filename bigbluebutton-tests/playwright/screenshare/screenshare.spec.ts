@@ -13,26 +13,29 @@ const MOBILE_SCREENSHARE_SETTINGS = {
 
 test.describe.parallel('Screenshare', { tag: ['@ci', '@media'] }, () => {
   // https://docs.bigbluebutton.org/3.0/testing/release-testing/#sharing-screen-in-full-screen-mode-automated
-  test('Start and Stop Share screen', async ({ browser, context, browserName, page }, testInfo) => {
-    test.skip(browserName === 'firefox', 'Screenshare tests not able in Firefox browser without desktop');
-    const screenshare = new ScreenShare(browser, context);
-    await screenshare.initModPage(page, { testInfo });
-    await screenshare.startSharing();
-    await screenshare.stopSharing();
-  });
+  test(
+    'Start and Stop Share screen',
+    { tag: '@cluster' },
+    async ({ browser, context, browserName, page }, testInfo) => {
+      test.skip(browserName === 'firefox', 'Screenshare tests not able in Firefox browser without desktop');
+      const screenshare = new ScreenShare(browser, context);
+      await screenshare.initModPage(page, { testInfo });
+      await screenshare.startSharing();
+      await screenshare.stopSharing();
+    },
+  );
 
-  test('A user who joins during a screenshare receives it', async ({
-    browser,
-    context,
-    browserName,
-    page,
-  }, testInfo) => {
-    test.skip(browserName === 'firefox', 'Screenshare tests not able in Firefox browser without desktop');
-    await trackPeerConnections(context);
-    const screenshare = new ScreenShare(browser, context);
-    await screenshare.initModPage(page, { testInfo });
-    await screenshare.lateJoinerReceivesScreenshare();
-  });
+  test(
+    'A user who joins during a screenshare receives it',
+    { tag: '@cluster' },
+    async ({ browser, context, browserName, page }, testInfo) => {
+      test.skip(browserName === 'firefox', 'Screenshare tests not able in Firefox browser without desktop');
+      await trackPeerConnections(context);
+      const screenshare = new ScreenShare(browser, context);
+      await screenshare.initModPage(page, { testInfo });
+      await screenshare.lateJoinerReceivesScreenshare();
+    },
+  );
 
   test('A refused screen capture leaves the start button usable', async ({
     browser,

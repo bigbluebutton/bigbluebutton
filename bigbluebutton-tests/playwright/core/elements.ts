@@ -51,6 +51,8 @@ export const elements = {
   lowerHandUserItem: 'div[data-test="lowerHand"]',
   raiseHandWrapper: 'div[data-test="raiseHandWrapper"]',
   meetingEndedModal: 'div[data-test="meetingEndedModal"]',
+  // the only button of the ended screen with a description: it opens the Learning Dashboard
+  meetingEndedDashboardButton: 'div[data-test="meetingEndedModal"] button[aria-details]',
   meetingEndedByUserMessage: 'has ended this session',
   meetingEndedBySystemMessage: 'The session has ended - terminated by the system',
   loggedOutMessage: 'You have logged out of the conference',
