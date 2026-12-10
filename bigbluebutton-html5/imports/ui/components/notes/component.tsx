@@ -15,19 +15,15 @@ import {
 import {
   layoutSelectInput,
   layoutDispatch,
-  layoutSelectOutput,
 } from '/imports/ui/components/layout/context';
+import { useMediaBoxCollapse } from '/imports/ui/components/layout/shell/context';
 import useCurrentUser from '/imports/ui/core/hooks/useCurrentUser';
 import useMeeting from '/imports/ui/core/hooks/useMeeting';
 import Styled from './styles';
 import { PIN_NOTES } from './mutations';
 import useEjectPresentationAreaContent from '/imports/ui/core/hooks/useEjectPresentationAreaContent';
 import { useStorageKey } from '/imports/ui/services/storage/hooks';
-import {
-  SharedNotes,
-  Output,
-  Input,
-} from '/imports/ui/components/layout/layoutTypes';
+import { Input } from '/imports/ui/components/layout/layoutTypes';
 import { NotesRenderMode, sidebarContentToIgnoreDelay } from './constants';
 import { NotesRenderModeType } from './types';
 import { NOTES_UNMOUNT_DELAY } from './service';
@@ -62,7 +58,8 @@ interface NotesGraphqlProps {
   isOnMediaArea: boolean;
   isVisible: boolean;
   padId: string;
-  sharedNotesOutput: SharedNotes;
+  /** pinned, and the media box has no area (the engine gave the notes a zero width or height) */
+  isMediaBoxEmpty: boolean;
   amIPresenter: boolean;
   ignoreDelayforUnmount: boolean;
   handlePinSharedNotes: (pinned: boolean) => void;
@@ -74,7 +71,7 @@ const NotesGraphql: React.FC<NotesGraphqlProps> = (props) => {
     isOnMediaArea,
     isVisible,
     padId,
-    sharedNotesOutput,
+    isMediaBoxEmpty,
     amIPresenter,
     ignoreDelayforUnmount,
     handlePinSharedNotes,
@@ -85,7 +82,7 @@ const NotesGraphql: React.FC<NotesGraphqlProps> = (props) => {
   const [hasEditorCrashed, setHasEditorCrashed] = useState(false);
   const intl = useIntl();
 
-  const isHidden = (isOnMediaArea && (sharedNotesOutput.width === 0 || sharedNotesOutput.height === 0))
+  const isHidden = (isOnMediaArea && isMediaBoxEmpty)
     || (!isVisible && !ignoreDelayforUnmount);
 
   // Shared between the kebab menu (opens the modal) and the BlockNote editor
@@ -140,28 +137,14 @@ const NotesGraphql: React.FC<NotesGraphqlProps> = (props) => {
     />
   );
 
-  const {
-    height,
-    width,
-    top,
-    left,
-    right,
-    zIndex,
-  } = sharedNotesOutput;
-
-  const cssProps = {
-    height,
-    width,
-    top,
-    left,
-    right,
-    zIndex,
-  };
+  // the engine never dispatched a z-index for the notes: the initial 1
+  const cssProps = { zIndex: 1 };
 
   return isEditorMounted && (
     <SharedNotesImportContext.Provider value={importContextValue}>
       <Styled.PanelContent
         data-test="notes"
+        data-layout-region={isOnMediaArea ? 'pinned-notes' : undefined}
         isOnMediaArea={isOnMediaArea}
         isHidden={isHidden}
         style={isOnMediaArea ? cssProps : {}}
@@ -211,7 +194,7 @@ const NotesContainerGraphql: React.FC<NotesContainerGraphqlProps> = (props) => {
     componentsFlags: meeting.componentsFlags,
   }));
 
-  const sharedNotesOutput = layoutSelectOutput((i: Output) => i.sharedNotes);
+  const mediaBoxCollapse = useMediaBoxCollapse();
   const sidebarContent = layoutSelectInput((i: Input) => i.sidebarContent);
   const NOTES_CONFIG = window.meetingClientSettings.public.notes;
   const { data: padIdData } = useQuery<GetPadIdQueryResponse>(
@@ -255,7 +238,7 @@ const NotesContainerGraphql: React.FC<NotesContainerGraphqlProps> = (props) => {
       padId={padId}
       ignoreDelayforUnmount={sidebarContentToIgnoreDelay.includes(sidebarContent.sidebarContentPanel)
         || (isOnMediaArea && !!isGridLayout)}
-      sharedNotesOutput={sharedNotesOutput}
+      isMediaBoxEmpty={mediaBoxCollapse === 'zero'}
       amIPresenter={amIPresenter}
       handlePinSharedNotes={handlePinSharedNotes}
       shouldShowSharedNotesOnPresentationArea={shouldShowSharedNotesOnPresentationArea}
