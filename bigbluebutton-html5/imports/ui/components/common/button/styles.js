@@ -186,6 +186,7 @@ const ButtonWrapper = styled(BaseButton)`
 
   ${({ circle }) => circle && `
     &:focus-visible {
+      border-radius: 50%;
       outline: ${borderSize} solid ${focusRingColor};
       outline-offset: ${borderSizeSmall};
     }

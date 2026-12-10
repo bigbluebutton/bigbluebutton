@@ -71,9 +71,6 @@ const PresentationToolbarWrapper = styled.div`
   }
 
   select {
-    &:-moz-focusring {
-      outline: none;
-    }
     border: 0;
     background-color: ${colorOffWhite};
     color: ${toolbarButtonColor};
