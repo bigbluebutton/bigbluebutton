@@ -47,15 +47,6 @@ const GlobalStyle = createGlobalStyle`
   }
 
   // modal
-  @keyframes fade-in {
-    0% {
-      opacity: 0;
-    }
-    100% {
-      opacity: 1;
-    }
-  }
-
   .modalOverlay {
     z-index: 1000;
     display: flex;
@@ -92,10 +83,6 @@ const GlobalStyle = createGlobalStyle`
     display: flex;
     justify-content: space-between;
     color: ${colorText};
-    -webkit-animation-duration: 0.75s;
-    animation-duration: 0.75s;
-    -webkit-animation-fill-mode: both;
-    animation-fill-mode: both;
     cursor: pointer;
     background-color: ${colorWhiteSurface};
 

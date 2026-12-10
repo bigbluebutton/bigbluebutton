@@ -20,9 +20,22 @@ const ActionsBar = styled.div`
     margin-inline: auto;
     gap: ${smPaddingX};
   }
+
+  /* The bar's buttons ease between states (mic on, camera on, hand raised). */
+  .bbbMotion & button,
+  .bbbMotion & button > span {
+    transition:
+      background-color var(--bbb-duration-button) ease,
+      border-color var(--bbb-duration-button) ease,
+      color var(--bbb-duration-button) ease;
+  }
 `;
 
 const ActionsBarWrapper = styled.section`
+  html[data-bbb-vt] & {
+    view-transition-name: bbb-actionbar;
+  }
+
   flex: 1;
   padding: ${barsPadding};
   position: relative;

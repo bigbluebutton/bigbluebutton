@@ -21,12 +21,6 @@ import Styled from './styles';
 
 interface SidebarNavigationProps {
   isMobile: boolean,
-  top: number,
-  left?: number,
-  right?: number,
-  zIndex: number,
-  height: number,
-  width: number,
   sidebarNavigationInput: SidebarNavigationInput,
   hasUnreadMessages: boolean,
   hasUnreadNotes: boolean,
@@ -55,12 +49,6 @@ const CSS_ANIMATION_DURATION_MS = 200;
 
 const SidebarNavigation = ({
   isMobile,
-  top,
-  left = undefined,
-  right = undefined,
-  zIndex,
-  height,
-  width,
   sidebarNavigationInput,
   hasUnreadMessages,
   hasUnreadNotes,
@@ -82,7 +70,9 @@ const SidebarNavigation = ({
   const Settings = getSettingsSingletonInstance();
   const animations = Settings?.application?.animations;
   const hasNotification = hasUnreadMessages || hasUnreadNotes;
-  const { sidebarContentPanel } = layoutSelectInput((i: Input) => i.sidebarContent);
+  const mobileSidebarContentPanel = layoutSelectInput(
+    (i: Input) => (isMobile ? i.sidebarContent.sidebarContentPanel : PANELS.NONE),
+  );
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -139,11 +129,11 @@ const SidebarNavigation = ({
 
   useEffect(() => {
     if (!isMobile) return;
-    const panelWasOpened = sidebarContentPanel !== PANELS.NONE;
+    const panelWasOpened = mobileSidebarContentPanel !== PANELS.NONE;
     if (panelWasOpened) {
       setIsExpanded(false);
     }
-  }, [sidebarContentPanel]);
+  }, [isMobile, mobileSidebarContentPanel]);
 
   useEffect(() => {
     [...topButtons, ...centerButtons, ...bottomButtons].forEach((buttonId) => {
@@ -179,14 +169,9 @@ const SidebarNavigation = ({
       className={cx('bbb-navigation', { 'bbb-navigation--collapsed': !isExpanded })}
       isMobile={isMobile}
       isExpanded={isExpanded}
-      style={{
-        top,
-        left,
-        right,
-        zIndex,
-        height: isExpanded ? height : '0',
-        width,
-      }}
+      // its box comes from the CSS layout (layout/shell/styles.ts); collapsed, it has no height
+      data-layout-region="sidebar-navigation"
+      data-collapsed={isExpanded ? undefined : ''}
       animations={animations}
     >
       <Styled.NavigationSidebar

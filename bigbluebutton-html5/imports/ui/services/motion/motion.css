@@ -1,0 +1,189 @@
+/* Interface motion without a component of its own to live in: the modal library's DOM and the
+   View Transition pseudo-elements. Rules apply under html.bbbMotion or a running View Transition
+   (html[data-bbb-vt]); index.ts sets the --bbb-duration-* and --bbb-ease-* properties. */
+
+/* ---------- Modals (react-modal): overlay fade; dialog born from its trigger ---------- */
+html.bbbMotion .ReactModal__Overlay {
+  opacity: 0;
+  transition: opacity var(--bbb-duration-modal-in) var(--bbb-ease-out);
+}
+html.bbbMotion .ReactModal__Overlay--after-open { opacity: 1; }
+html.bbbMotion .ReactModal__Overlay--before-close {
+  opacity: 0;
+  transition: opacity var(--bbb-duration-modal-out) var(--bbb-ease-in);
+}
+html.bbbMotion .ReactModal__Overlay > [role=dialog] {
+  opacity: 0;
+  transform: translateY(10px) scale(.95);
+  filter: blur(4px);
+  transform-origin: var(--bbb-motion-origin, 50% 50%);
+  transition:
+    opacity var(--bbb-duration-modal-fade) var(--bbb-ease-out),
+    transform var(--bbb-duration-modal-move) var(--bbb-ease-spring),
+    filter var(--bbb-duration-modal-in) var(--bbb-ease-out);
+}
+html.bbbMotion .ReactModal__Overlay--after-open > [role=dialog] {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+html.bbbMotion .ReactModal__Overlay--before-close > [role=dialog] {
+  opacity: 0;
+  transform: translateY(10px) scale(.95);
+  filter: blur(4px);
+  transition:
+    opacity var(--bbb-duration-modal-out) var(--bbb-ease-in),
+    transform var(--bbb-duration-modal-out) var(--bbb-ease-in),
+    filter var(--bbb-duration-modal-out) var(--bbb-ease-in);
+}
+
+/* ---------- Layout: View Transitions around discrete layout actions (layout.ts) ---------- */
+/* Each region names itself (view-transition-name) in its own styles while html[data-bbb-vt]. */
+html[data-bbb-vt]::view-transition-group(*),
+html[data-bbb-vt]::view-transition-old(*),
+html[data-bbb-vt]::view-transition-new(*) {
+  animation-duration: var(--bbb-duration-layout);
+  animation-timing-function: var(--bbb-ease-in-out);
+}
+
+/* Regions that only move or resize: show the new picture stretched over the motion instead
+   of crossfading two pictures of different sizes (which ghosts the slide). */
+html[data-bbb-vt]::view-transition-old(bbb-presentation),
+html[data-bbb-vt]::view-transition-old(bbb-cameras),
+html[data-bbb-vt]::view-transition-old(bbb-screenshare),
+html[data-bbb-vt]::view-transition-old(bbb-actionbar),
+html[data-bbb-vt]::view-transition-old(bbb-navbar) {
+  animation: none;
+  opacity: 0;
+}
+html[data-bbb-vt]::view-transition-new(bbb-presentation),
+html[data-bbb-vt]::view-transition-new(bbb-cameras),
+html[data-bbb-vt]::view-transition-new(bbb-screenshare),
+html[data-bbb-vt]::view-transition-new(bbb-actionbar),
+html[data-bbb-vt]::view-transition-new(bbb-navbar) {
+  animation: none;
+  height: 100%;
+}
+
+/* Side panel opens: slides 20px in from the navigation and fades; the stage follows. */
+@keyframes bbb-panel-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes bbb-panel-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes bbb-panel-slide-in { from { transform: translateX(-20px); } to { transform: none; } }
+@keyframes bbb-panel-slide-out { from { transform: none; } to { transform: translateX(-20px); } }
+html[data-bbb-vt=panel-open]::view-transition-group(*),
+html[data-bbb-vt=panel-open]::view-transition-old(*),
+html[data-bbb-vt=panel-open]::view-transition-new(*) {
+  animation-duration: var(--bbb-duration-panel-in);
+  animation-timing-function: var(--bbb-ease-out);
+}
+html[data-bbb-vt=panel-open]::view-transition-new(bbb-sidebar):only-child {
+  animation:
+    bbb-panel-fade-in var(--bbb-duration-panel-in-fade) var(--bbb-ease-out) var(--bbb-duration-panel-in-delay) both,
+    bbb-panel-slide-in var(--bbb-duration-panel-in) var(--bbb-ease-out) both;
+}
+/* Closing is faster and accelerates. */
+html[data-bbb-vt=panel-close]::view-transition-group(*),
+html[data-bbb-vt=panel-close]::view-transition-old(*),
+html[data-bbb-vt=panel-close]::view-transition-new(*) {
+  animation-duration: var(--bbb-duration-panel-out);
+  animation-timing-function: var(--bbb-ease-in);
+}
+html[data-bbb-vt=panel-close]::view-transition-old(bbb-sidebar):only-child {
+  animation:
+    bbb-panel-fade-out var(--bbb-duration-panel-out-fade) var(--bbb-ease-in) both,
+    bbb-panel-slide-out var(--bbb-duration-panel-out) var(--bbb-ease-in) both;
+}
+/* Another panel in the same place: crossfade with a 6px lift; panel and stage stay put. */
+@keyframes bbb-swap-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+html[data-bbb-vt=panel-switch]::view-transition-group(*),
+html[data-bbb-vt=panel-switch]::view-transition-old(*),
+html[data-bbb-vt=panel-switch]::view-transition-new(*) {
+  animation-duration: var(--bbb-duration-swap);
+  animation-timing-function: ease;
+}
+html[data-bbb-vt=panel-switch]::view-transition-new(bbb-sidebar) {
+  animation: bbb-swap-in var(--bbb-duration-swap) ease both;
+}
+html[data-bbb-vt=panel-switch]::view-transition-old(bbb-sidebar) {
+  animation: bbb-panel-fade-out var(--bbb-duration-swap) ease both;
+}
+
+/* The presentation's box resizes while its slide often keeps its size (the height bounds it):
+   its pictures keep their natural size, centred, instead of stretching with the box. */
+html[data-bbb-vt]::view-transition-old(bbb-presentation),
+html[data-bbb-vt]::view-transition-new(bbb-presentation) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+}
+html[data-bbb-vt]::view-transition-group(bbb-presentation) {
+  overflow: clip;
+}
+
+/* Camera tiles travelling on their own (nameTiles, cameras.ts) fill their box as it resizes. */
+html[data-bbb-vt]::view-transition-old(.bbb-tile),
+html[data-bbb-vt]::view-transition-new(.bbb-tile) {
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Presentation minimized: only its last picture takes part and fades over the live page, where
+   the camera tiles glide into its place (cameras.ts). */
+@keyframes bbb-presentation-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(.96); } }
+html[data-bbb-vt=presentation-out] { view-transition-name: none; }
+html[data-bbb-vt=presentation-out] * { view-transition-name: none !important; }
+html[data-bbb-vt=presentation-out] [data-test=presentationContainer] {
+  view-transition-name: bbb-presentation !important;
+}
+html[data-bbb-vt=presentation-out]::view-transition-old(bbb-presentation) {
+  animation: bbb-presentation-out var(--bbb-duration-presentation-out) var(--bbb-ease-out) both;
+}
+
+/* Navigation: the active item's circle travels to the new item (spring), or pops in. */
+@keyframes bbb-blob-in { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
+html[data-bbb-vt]::view-transition-group(bbb-nav-active) {
+  animation-duration: var(--bbb-duration-blob);
+  animation-timing-function: var(--bbb-ease-spring);
+}
+html[data-bbb-vt]::view-transition-new(bbb-nav-active):only-child {
+  animation: bbb-blob-in var(--bbb-duration-blob) var(--bbb-ease-spring) both;
+}
+html[data-bbb-vt]::view-transition-old(bbb-nav-active):only-child {
+  animation: bbb-panel-fade-out var(--bbb-duration-blob-fade) var(--bbb-ease-in) both;
+}
+
+/* Stage: the presentation leaves or comes back while the cameras take its place. */
+@keyframes bbb-stage-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(.98); } }
+@keyframes bbb-stage-in { from { opacity: 0; transform: scale(.98); } to { opacity: 1; transform: none; } }
+html[data-bbb-vt]::view-transition-old(bbb-presentation):only-child,
+html[data-bbb-vt]::view-transition-old(bbb-screenshare):only-child,
+html[data-bbb-vt]::view-transition-old(bbb-cameras):only-child {
+  animation: bbb-stage-out var(--bbb-duration-layout-fade) var(--bbb-ease-in-out) both;
+}
+html[data-bbb-vt]::view-transition-new(bbb-presentation):only-child,
+html[data-bbb-vt]::view-transition-new(bbb-screenshare):only-child,
+html[data-bbb-vt]::view-transition-new(bbb-cameras):only-child {
+  animation: bbb-stage-in var(--bbb-duration-layout-fade) var(--bbb-ease-in-out) both;
+}
+
+/* Cameras: page carousel, like the slides (changePage, cameras.ts; the list names itself in
+   video-list/styles): pages slide side by side at their natural size. */
+html[data-bbb-vt^=page]::view-transition-group(bbb-camera-page) {
+  overflow: clip;
+  animation-duration: var(--bbb-duration-slide);
+  animation-timing-function: var(--bbb-ease-in-out);
+}
+html[data-bbb-vt^=page]::view-transition-old(bbb-camera-page),
+html[data-bbb-vt^=page]::view-transition-new(bbb-camera-page) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+}
+@keyframes bbb-page-from-right { from { transform: translateX(100%); } }
+@keyframes bbb-page-from-left { from { transform: translateX(-100%); } }
+@keyframes bbb-page-to-left { to { transform: translateX(-100%); } }
+@keyframes bbb-page-to-right { to { transform: translateX(100%); } }
+html[data-bbb-vt=page-next]::view-transition-new(bbb-camera-page) { animation: bbb-page-from-right var(--bbb-duration-slide) var(--bbb-ease-in-out) both; }
+html[data-bbb-vt=page-next]::view-transition-old(bbb-camera-page) { animation: bbb-page-to-left var(--bbb-duration-slide) var(--bbb-ease-in-out) both; }
+html[data-bbb-vt=page-prev]::view-transition-new(bbb-camera-page) { animation: bbb-page-from-left var(--bbb-duration-slide) var(--bbb-ease-in-out) both; }
+html[data-bbb-vt=page-prev]::view-transition-old(bbb-camera-page) { animation: bbb-page-to-right var(--bbb-duration-slide) var(--bbb-ease-in-out) both; }

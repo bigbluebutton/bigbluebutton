@@ -1,4 +1,6 @@
-import React, { useEffect, useReducer, useRef } from 'react';
+import React, {
+  useEffect, useMemo, useReducer, useRef,
+} from 'react';
 import { createContext, useContextSelector } from 'use-context-selector';
 import PropTypes from 'prop-types';
 import { clone } from 'ramda';
@@ -8,9 +10,10 @@ import {
   CAMERADOCK_POSITION, LAYOUT_ELEMENTS, SYNC,
 } from '/imports/ui/components/layout/enums';
 import DEFAULT_VALUES from '/imports/ui/components/layout/defaultValues';
-import { INITIAL_INPUT_STATE, INITIAL_OUTPUT_STATE } from './initState';
+import { INITIAL_INPUT_STATE } from './initState';
 import useUpdatePresentationAreaContentForPlugin from '/imports/ui/components/plugins-engine/ui-data-hooks/layout/presentation-area/utils';
 import { useIsPresentationEnabled } from '/imports/ui/services/features';
+import wrapLayoutDispatch from '/imports/ui/services/motion/layout';
 import { usePrevious } from '../whiteboard/utils';
 import Session from '/imports/ui/services/storage/in-memory';
 import Local from '/imports/ui/services/storage/local';
@@ -68,7 +71,6 @@ const initState = {
     group: '',
   },
   input: INITIAL_INPUT_STATE,
-  output: INITIAL_OUTPUT_STATE,
 };
 
 let _cachedPinnedApps;
@@ -86,6 +88,16 @@ const setPersistedPinnedApps = (apps) => {
   _cachedPinnedApps = apps;
   Local.setItem(PINNED_APPS_STORAGE_KEY, apps);
 };
+
+const projectMeetingForLayout = (m) => ({
+  componentsFlags: {
+    isSharedNotesPinned: m.componentsFlags?.isSharedNotesPinned,
+  },
+  layout: {
+    setByUserId: m.layout?.setByUserId,
+    presentationMinimized: m.layout?.presentationMinimized,
+  },
+});
 
 const reducer = (state, action) => {
   debugActions(action.type, action.value);
@@ -130,7 +142,7 @@ const reducer = (state, action) => {
     // LAYOUT TYPE
     // using to load a different layout manager
     case ACTIONS.SET_LAYOUT_TYPE: {
-      const { layoutType } = state.input;
+      const { layoutType } = state;
       if (layoutType === action.value) return state;
       return {
         ...state,
@@ -261,14 +273,14 @@ const reducer = (state, action) => {
     }
 
     case ACTIONS.SET_HIDE_NAVBAR_TOP_ROW: {
-      const { navBar } = state.output;
+      const { navBar } = state.input;
       if (navBar.hideTopRow === action.value) {
         return state;
       }
       return {
         ...state,
-        output: {
-          ...state.output,
+        input: {
+          ...state.input,
           navBar: {
             ...navBar,
             hideTopRow: action.value,
@@ -277,39 +289,6 @@ const reducer = (state, action) => {
       };
     }
 
-    case ACTIONS.SET_NAVBAR_OUTPUT: {
-      const {
-        display, width, height, top, left, tabOrder, zIndex,
-      } = action.value;
-      const { navBar } = state.output;
-      if (navBar.display === display
-        && navBar.width === width
-        && navBar.height === height
-        && navBar.top === top
-        && navBar.left === left
-        && navBar.zIndex === zIndex
-        && navBar.tabOrder === tabOrder) {
-        return state;
-      }
-      return {
-        ...state,
-        output: {
-          ...state.output,
-          navBar: {
-            ...navBar,
-            display,
-            width,
-            height,
-            top,
-            left,
-            tabOrder,
-            zIndex,
-          },
-        },
-      };
-    }
-
-    // ACTION BAR
     case ACTIONS.SET_HAS_ACTIONBAR: {
       const { actionBar } = state.input;
       if (actionBar.hasActionBar === action.value) {
@@ -327,68 +306,6 @@ const reducer = (state, action) => {
       };
     }
 
-    case ACTIONS.SET_ACTIONBAR_OUTPUT: {
-      const {
-        display, width, height, innerHeight, top, left, padding, tabOrder, zIndex,
-      } = action.value;
-      const { actionBar } = state.output;
-      if (actionBar.display === display
-        && actionBar.width === width
-        && actionBar.height === height
-        && actionBar.innerHeight === innerHeight
-        && actionBar.top === top
-        && actionBar.left === left
-        && actionBar.padding === padding
-        && actionBar.zIndex === zIndex
-        && actionBar.tabOrder === tabOrder) {
-        return state;
-      }
-      return {
-        ...state,
-        output: {
-          ...state.output,
-          actionBar: {
-            ...actionBar,
-            display,
-            width,
-            height,
-            innerHeight,
-            top,
-            left,
-            padding,
-            tabOrder,
-            zIndex,
-          },
-        },
-      };
-    }
-
-    // CAPTIONS
-    case ACTIONS.SET_CAPTIONS_OUTPUT: {
-      const {
-        left, right, maxWidth,
-      } = action.value;
-      const { captions } = state.output;
-      if (captions.left === left
-        && captions.right === right
-        && captions.maxWidth === maxWidth) {
-        return state;
-      }
-      return {
-        ...state,
-        output: {
-          ...state.output,
-          captions: {
-            ...captions,
-            left,
-            right,
-            maxWidth,
-          },
-        },
-      };
-    }
-
-    // SIDEBAR NAVIGATION
     case ACTIONS.SET_SIDEBAR_NAVIGATION_IS_OPEN: {
       const { sidebarNavigation } = state.input;
       if (sidebarNavigation.isOpen === action.value) {
@@ -401,25 +318,6 @@ const reducer = (state, action) => {
           sidebarNavigation: {
             ...sidebarNavigation,
             isOpen: action.value,
-          },
-        },
-      };
-    }
-    case ACTIONS.SET_SIDEBAR_NAVIGATION_SIZE: {
-      const { width, browserWidth } = action.value;
-      const { sidebarNavigation } = state.input;
-      if (sidebarNavigation.width === width
-        && sidebarNavigation.browserWidth === browserWidth) {
-        return state;
-      }
-      return {
-        ...state,
-        input: {
-          ...state.input,
-          sidebarNavigation: {
-            ...sidebarNavigation,
-            width,
-            browserWidth,
           },
         },
       };
@@ -439,6 +337,29 @@ const reducer = (state, action) => {
       const { sidebarNavigation } = state.input;
       const { registeredApps = {}, pinnedApps = [] } = sidebarNavigation;
 
+      const savedPinnedApps = getPersistedPinnedApps();
+      const maxPinned = window.meetingClientSettings?.public?.app?.appsGallery?.maxPinnedApps ?? 0;
+      const shouldRestorePin = Array.isArray(savedPinnedApps)
+        && savedPinnedApps.includes(id)
+        && !pinnedApps.includes(id)
+        && pinnedApps.length < maxPinned;
+
+      const existing = registeredApps[id];
+      if (
+        existing
+        && !shouldRestorePin
+        && existing.name === name
+        && existing.icon === icon
+        && existing.uuid === uuid
+        && existing.pluginName === pluginName
+        && existing.hasNotification === hasNotification
+        && existing.contentFunction === (contentFunction || undefined)
+        && existing.onClick === (onClick || undefined)
+        && existing.dataTest === (dataTest || undefined)
+      ) {
+        return state;
+      }
+
       const newRegisteredApps = {
         ...registeredApps,
         [id]: {
@@ -456,21 +377,7 @@ const reducer = (state, action) => {
       const sortedRegisteredApps = Object.fromEntries(Object.entries(newRegisteredApps)
         .sort(([, a], [, b]) => a.name.localeCompare(b.name)));
 
-      const orderedPinnedApps = pinnedApps.slice();
-
-      let restoredPinnedApps = orderedPinnedApps;
-      const savedPinnedApps = getPersistedPinnedApps();
-
-      if (
-        Array.isArray(savedPinnedApps)
-        && savedPinnedApps.includes(id)
-        && !orderedPinnedApps.includes(id)
-      ) {
-        const MAX_PINNED = window.meetingClientSettings.public.app.appsGallery.maxPinnedApps;
-        if (orderedPinnedApps.length < MAX_PINNED) {
-          restoredPinnedApps = [...orderedPinnedApps, id];
-        }
-      }
+      const restoredPinnedApps = shouldRestorePin ? [...pinnedApps, id] : pinnedApps;
 
       return {
         ...state,
@@ -596,14 +503,20 @@ const reducer = (state, action) => {
     case ACTIONS.SET_SIDEBAR_NAVIGATION_NOTIFICATION_APP: {
       const { id: appId, hasNotification } = action.value;
       const { sidebarNavigation } = state.input;
-      const { registeredApps = [] } = sidebarNavigation;
+      const { registeredApps = {} } = sidebarNavigation;
 
       const isAppRegistered = appId in registeredApps;
 
       if (!isAppRegistered) return state;
       if (registeredApps[appId].hasNotification === hasNotification) return state;
 
-      registeredApps[appId].hasNotification = hasNotification;
+      const nextRegisteredApps = {
+        ...registeredApps,
+        [appId]: {
+          ...registeredApps[appId],
+          hasNotification,
+        },
+      };
 
       return {
         ...state,
@@ -611,52 +524,11 @@ const reducer = (state, action) => {
           ...state.input,
           sidebarNavigation: {
             ...sidebarNavigation,
-            registeredApps,
+            registeredApps: nextRegisteredApps,
           },
         },
       };
     }
-    case ACTIONS.SET_SIDEBAR_NAVIGATION_OUTPUT: {
-      const {
-        display,
-        width,
-        height,
-        top,
-        left,
-        right,
-        tabOrder,
-        zIndex,
-      } = action.value;
-      const { sidebarNavigation } = state.output;
-      if (sidebarNavigation.display === display
-        && sidebarNavigation.width === width
-        && sidebarNavigation.height === height
-        && sidebarNavigation.left === left
-        && sidebarNavigation.right === right
-        && sidebarNavigation.tabOrder === tabOrder
-        && sidebarNavigation.zIndex === zIndex) {
-        return state;
-      }
-      return {
-        ...state,
-        output: {
-          ...state.output,
-          sidebarNavigation: {
-            ...sidebarNavigation,
-            display,
-            width,
-            height,
-            top,
-            left,
-            right,
-            tabOrder,
-            zIndex,
-          },
-        },
-      };
-    }
-
-    // SIDEBAR CONTENT AUXILIARY
     case ACTIONS.SET_SIDEBAR_CONTENT_AUXILIARY_IS_OPEN: {
       const CHAT_CONFIG = window.meetingClientSettings.public.chat;
       const PUBLIC_GROUP_CHAT_ID = CHAT_CONFIG.public_group_id;
@@ -671,30 +543,34 @@ const reducer = (state, action) => {
         return state;
       }
 
-      if (action.value === true) {
-        // Ensure the sidebar content is open as well
-        sidebarContent.isOpen = true;
-        // Reset camera position if it is under the sidebar content
-        if (cameraDock.position === CAMERADOCK_POSITION.SIDEBAR_CONTENT_BOTTOM) {
-          cameraDock.position = CAMERADOCK_POSITION.CONTENT_TOP;
-        }
-        // Reset auxiliary sidebar content panel to none to avoid showing
-        // the same content in both sidebars
-        if (sidebarContent.sidebarContentPanel === sidebarContentAuxiliary.sidebarContentPanel) {
-          sidebarContentAuxiliary.sidebarContentPanel = PANELS.NONE;
-        }
-      }
+      // Ensure the sidebar content is open as well
+      const nextSidebarContent = (action.value === true && !sidebarContent.isOpen)
+        ? { ...sidebarContent, isOpen: true }
+        : sidebarContent;
+      // Reset camera position if it is under the sidebar content
+      const nextCameraDock = (
+        action.value === true
+        && cameraDock.position === CAMERADOCK_POSITION.SIDEBAR_CONTENT_BOTTOM
+      )
+        ? { ...cameraDock, position: CAMERADOCK_POSITION.CONTENT_TOP }
+        : cameraDock;
+      // Reset auxiliary sidebar content panel to none to avoid showing
+      // the same content in both sidebars
+      const shouldResetAuxPanel = action.value === true
+        && sidebarContent.sidebarContentPanel === sidebarContentAuxiliary.sidebarContentPanel;
+
       return {
         ...state,
         // Reset chat to public if there is no chat open.
         idChatOpen: state.idChatOpen || PUBLIC_GROUP_CHAT_ID,
         input: {
           ...state.input,
-          cameraDock,
+          cameraDock: nextCameraDock,
           sidebarNavigation,
-          sidebarContent,
+          sidebarContent: nextSidebarContent,
           sidebarContentAuxiliary: {
             ...sidebarContentAuxiliary,
+            ...(shouldResetAuxPanel ? { sidebarContentPanel: PANELS.NONE } : {}),
             isOpen: action.value,
           },
         },
@@ -721,15 +597,11 @@ const reducer = (state, action) => {
     case ACTIONS.SET_SIDEBAR_CONTENT_AUXILIARY_SIZE: {
       const {
         width,
-        browserWidth,
         height,
-        browserHeight,
       } = action.value;
       const { sidebarContentAuxiliary } = state.input;
       if (sidebarContentAuxiliary.width === width
-        && sidebarContentAuxiliary.browserWidth === browserWidth
-        && sidebarContentAuxiliary.height === height
-        && sidebarContentAuxiliary.browserHeight === browserHeight) {
+        && sidebarContentAuxiliary.height === height) {
         return state;
       }
       return {
@@ -739,101 +611,12 @@ const reducer = (state, action) => {
           sidebarContentAuxiliary: {
             ...sidebarContentAuxiliary,
             width,
-            browserWidth,
             height,
-            browserHeight,
           },
         },
       };
     }
 
-    case ACTIONS.SET_SIDEBAR_CONTENT_AUXILIARY_OUTPUT: {
-      const {
-        display,
-        minWidth,
-        width,
-        maxWidth,
-        minHeight,
-        height,
-        maxHeight,
-        top,
-        left,
-        right,
-        currentPanelType,
-        tabOrder,
-        isResizable,
-        zIndex,
-      } = action.value;
-      const { sidebarContentAuxiliary } = state.output;
-      if (sidebarContentAuxiliary.display === display
-        && sidebarContentAuxiliary.minWidth === minWidth
-        && sidebarContentAuxiliary.width === width
-        && sidebarContentAuxiliary.maxWidth === maxWidth
-        && sidebarContentAuxiliary.minHeight === minHeight
-        && sidebarContentAuxiliary.height === height
-        && sidebarContentAuxiliary.maxHeight === maxHeight
-        && sidebarContentAuxiliary.top === top
-        && sidebarContentAuxiliary.left === left
-        && sidebarContentAuxiliary.right === right
-        && sidebarContentAuxiliary.tabOrder === tabOrder
-        && sidebarContentAuxiliary.zIndex === zIndex
-        && sidebarContentAuxiliary.isResizable === isResizable) {
-        return state;
-      }
-      return {
-        ...state,
-        output: {
-          ...state.output,
-          sidebarContentAuxiliary: {
-            ...sidebarContentAuxiliary,
-            display,
-            minWidth,
-            width,
-            maxWidth,
-            minHeight,
-            height,
-            maxHeight,
-            top,
-            left,
-            right,
-            currentPanelType,
-            tabOrder,
-            isResizable,
-            zIndex,
-          },
-        },
-      };
-    }
-
-    case ACTIONS.SET_SIDEBAR_CONTENT_AUXILIARY_RESIZABLE_EDGE: {
-      const {
-        top, right, bottom, left,
-      } = action.value;
-      const { sidebarContentAuxiliary } = state.output;
-      if (sidebarContentAuxiliary.resizableEdge.top === top
-        && sidebarContentAuxiliary.resizableEdge.right === right
-        && sidebarContentAuxiliary.resizableEdge.bottom === bottom
-        && sidebarContentAuxiliary.resizableEdge.left === left) {
-        return state;
-      }
-      return {
-        ...state,
-        output: {
-          ...state.output,
-          sidebarContentAuxiliary: {
-            ...sidebarContentAuxiliary,
-            resizableEdge: {
-              top,
-              right,
-              bottom,
-              left,
-            },
-          },
-        },
-      };
-    }
-
-    // SIDEBAR CONTENT
     case ACTIONS.SET_SIDEBAR_CONTENT_IS_OPEN: {
       const {
         sidebarContent,
@@ -845,16 +628,16 @@ const reducer = (state, action) => {
       }
 
       // Enforce auxiliary sidebar close when the default one is closed
-      if (action.value === false) {
-        sidebarContentAuxiliary.isOpen = false;
-      }
+      const nextSidebarContentAuxiliary = (action.value === false && sidebarContentAuxiliary.isOpen)
+        ? { ...sidebarContentAuxiliary, isOpen: false }
+        : sidebarContentAuxiliary;
 
       return {
         ...state,
         input: {
           ...state.input,
           sidebarNavigation,
-          sidebarContentAuxiliary,
+          sidebarContentAuxiliary: nextSidebarContentAuxiliary,
           sidebarContent: {
             ...sidebarContent,
             isOpen: action.value,
@@ -895,15 +678,11 @@ const reducer = (state, action) => {
     case ACTIONS.SET_SIDEBAR_CONTENT_SIZE: {
       const {
         width,
-        browserWidth,
         height,
-        browserHeight,
       } = action.value;
       const { sidebarContent } = state.input;
       if (sidebarContent.width === width
-        && sidebarContent.browserWidth === browserWidth
-        && sidebarContent.height === height
-        && sidebarContent.browserHeight === browserHeight) {
+        && sidebarContent.height === height) {
         return state;
       }
       return {
@@ -913,120 +692,11 @@ const reducer = (state, action) => {
           sidebarContent: {
             ...sidebarContent,
             width,
-            browserWidth,
-            height,
-            browserHeight,
-          },
-        },
-      };
-    }
-    case ACTIONS.SET_SIDEBAR_CONTENT_OUTPUT: {
-      const {
-        display,
-        minWidth,
-        width,
-        maxWidth,
-        minHeight,
-        height,
-        maxHeight,
-        top,
-        left,
-        right,
-        currentPanelType,
-        tabOrder,
-        isResizable,
-        zIndex,
-      } = action.value;
-      const { sidebarContent } = state.output;
-      if (sidebarContent.display === display
-        && sidebarContent.minWidth === minWidth
-        && sidebarContent.width === width
-        && sidebarContent.maxWidth === maxWidth
-        && sidebarContent.minHeight === minHeight
-        && sidebarContent.height === height
-        && sidebarContent.maxHeight === maxHeight
-        && sidebarContent.top === top
-        && sidebarContent.left === left
-        && sidebarContent.right === right
-        && sidebarContent.tabOrder === tabOrder
-        && sidebarContent.zIndex === zIndex
-        && sidebarContent.isResizable === isResizable) {
-        return state;
-      }
-      return {
-        ...state,
-        output: {
-          ...state.output,
-          sidebarContent: {
-            ...sidebarContent,
-            display,
-            minWidth,
-            width,
-            maxWidth,
-            minHeight,
-            height,
-            maxHeight,
-            top,
-            left,
-            right,
-            currentPanelType,
-            tabOrder,
-            isResizable,
-            zIndex,
-          },
-        },
-      };
-    }
-    case ACTIONS.SET_SIDEBAR_CONTENT_RESIZABLE_EDGE: {
-      const {
-        top, right, bottom, left,
-      } = action.value;
-      const { sidebarContent } = state.output;
-      if (sidebarContent.resizableEdge.top === top
-        && sidebarContent.resizableEdge.right === right
-        && sidebarContent.resizableEdge.bottom === bottom
-        && sidebarContent.resizableEdge.left === left) {
-        return state;
-      }
-      return {
-        ...state,
-        output: {
-          ...state.output,
-          sidebarContent: {
-            ...sidebarContent,
-            resizableEdge: {
-              top,
-              right,
-              bottom,
-              left,
-            },
-          },
-        },
-      };
-    }
-
-    // MEDIA
-    case ACTIONS.SET_MEDIA_AREA_SIZE: {
-      const { width, height } = action.value;
-      const { mediaArea } = state.output;
-      if (mediaArea.width === width
-        && mediaArea.height === height) {
-        return state;
-      }
-      return {
-        ...state,
-        output: {
-          ...state.output,
-          mediaArea: {
-            ...mediaArea,
-            width,
             height,
           },
         },
       };
     }
-
-    // WEBCAMS
     case ACTIONS.SET_NUM_CAMERAS: {
       const { cameraDock } = state.input;
       if (cameraDock.numCameras === action.value) {
@@ -1098,13 +768,11 @@ const reducer = (state, action) => {
     case ACTIONS.SET_CAMERA_DOCK_SIZE: {
       const { value, isLocalChange = true } = action;
       const {
-        width, height, browserWidth, browserHeight,
+        width, height,
       } = value;
       const { cameraDock } = state.input;
       if (cameraDock.width === width
-        && cameraDock.height === height
-        && cameraDock.browserWidth === browserWidth
-        && cameraDock.browserHeight === browserHeight) {
+        && cameraDock.height === height) {
         return state;
       }
       return {
@@ -1115,8 +783,6 @@ const reducer = (state, action) => {
             ...cameraDock,
             width,
             height,
-            browserWidth,
-            browserHeight,
             isLocalChange,
           },
         },
@@ -1144,107 +810,6 @@ const reducer = (state, action) => {
         },
       };
     }
-    case ACTIONS.SET_CAMERA_DOCK_OUTPUT: {
-      const {
-        display,
-        position,
-        minWidth,
-        width,
-        maxWidth,
-        presenterMaxWidth,
-        minHeight,
-        height,
-        maxHeight,
-        top,
-        left,
-        right,
-        tabOrder,
-        isDraggable,
-        resizableEdge,
-        zIndex,
-        focusedId,
-        isLocalOnly = false,
-      } = action.value;
-      const { cameraDock } = state.output;
-      if (cameraDock.display === display
-        && cameraDock.position === position
-        && cameraDock.width === width
-        && cameraDock.maxWidth === maxWidth
-        && cameraDock.presenterMaxWidth === presenterMaxWidth
-        && cameraDock.height === height
-        && cameraDock.maxHeight === maxHeight
-        && cameraDock.top === top
-        && cameraDock.left === left
-        && cameraDock.right === right
-        && cameraDock.tabOrder === tabOrder
-        && cameraDock.isDraggable === isDraggable
-        && cameraDock.zIndex === zIndex
-        && cameraDock.resizableEdge === resizableEdge
-        && cameraDock.focusedId === focusedId
-        && cameraDock.isLocalOnly === isLocalOnly) {
-        return state;
-      }
-      return {
-        ...state,
-        output: {
-          ...state.output,
-          cameraDock: {
-            ...cameraDock,
-            display,
-            position,
-            minWidth,
-            width,
-            maxWidth,
-            presenterMaxWidth,
-            minHeight,
-            height,
-            maxHeight,
-            top,
-            left,
-            right,
-            tabOrder,
-            isDraggable,
-            resizableEdge,
-            zIndex,
-            focusedId,
-            isLocalOnly,
-          },
-        },
-      };
-    }
-    case ACTIONS.SET_CAMERA_DOCK_IS_DRAGGABLE: {
-      const { cameraDock } = state.output;
-      if (cameraDock.isDraggable === action.value) {
-        return state;
-      }
-      return {
-        ...state,
-        output: {
-          ...state.output,
-          cameraDock: {
-            ...cameraDock,
-            isDraggable: action.value,
-          },
-        },
-      };
-    }
-
-    // WEBCAMS DROP AREAS
-    case ACTIONS.SET_DROP_AREAS: {
-      const { dropZoneAreas } = state.output;
-      if (dropZoneAreas === action.value) {
-        return state;
-      }
-      return {
-        ...state,
-        output: {
-          ...state.output,
-          dropZoneAreas: action.value,
-        },
-      };
-    }
-
-    // PRESENTATION
     case ACTIONS.SET_PRESENTATION_CONTENT_UPDATED: {
       const { presentation } = state.input;
       return {
@@ -1264,8 +829,19 @@ const reducer = (state, action) => {
         return state;
       }
       const { presentationAreaContentActions } = state;
-      presentationAreaContentActions[presentationAreaContentActions.length - 1]
-        .value.open = action.value;
+      const lastIndex = presentationAreaContentActions.length - 1;
+      const nextPresentationAreaContentActions = lastIndex >= 0
+        ? [
+          ...presentationAreaContentActions.slice(0, lastIndex),
+          {
+            ...presentationAreaContentActions[lastIndex],
+            value: {
+              ...presentationAreaContentActions[lastIndex].value,
+              open: action.value,
+            },
+          },
+        ]
+        : presentationAreaContentActions;
       return {
         ...state,
         input: {
@@ -1275,7 +851,7 @@ const reducer = (state, action) => {
             isOpen: action.value,
           },
         },
-        presentationAreaContentActions,
+        presentationAreaContentActions: nextPresentationAreaContentActions,
       };
     }
     case ACTIONS.SET_PRESENTATION_SLIDES_LENGTH: {
@@ -1290,25 +866,6 @@ const reducer = (state, action) => {
           presentation: {
             ...presentation,
             slidesLength: action.value,
-          },
-        },
-      };
-    }
-    case ACTIONS.SET_PRESENTATION_NUM_CURRENT_SLIDE: {
-      const { presentation } = state.input;
-      if (presentation.currentSlide.num === action.value) {
-        return state;
-      }
-      return {
-        ...state,
-        input: {
-          ...state.input,
-          presentation: {
-            ...presentation,
-            currentSlide: {
-              ...presentation.currentSlide,
-              num: action.value,
-            },
           },
         },
       };
@@ -1338,116 +895,6 @@ const reducer = (state, action) => {
         },
       };
     }
-    case ACTIONS.SET_PRESENTATION_RESIZABLE_EDGE: {
-      const {
-        top, right, bottom, left,
-      } = action.value;
-      const { presentation } = state.output;
-      const { resizableEdge } = presentation;
-      if (resizableEdge.top === top
-        && resizableEdge.right === right
-        && resizableEdge.bottom === bottom
-        && resizableEdge.left === left) {
-        return state;
-      }
-      return {
-        ...state,
-        output: {
-          ...state.output,
-          presentation: {
-            ...presentation,
-            resizableEdge: {
-              top,
-              right,
-              bottom,
-              left,
-            },
-          },
-        },
-      };
-    }
-    case ACTIONS.SET_PRESENTATION_SIZE: {
-      const {
-        width, height, browserWidth, browserHeight,
-      } = action.value;
-      const { presentation } = state.input;
-      if (presentation.width === width
-        && presentation.height === height
-        && presentation.browserWidth === browserWidth
-        && presentation.browserHeight === browserHeight) {
-        return state;
-      }
-      return {
-        ...state,
-        input: {
-          ...state.input,
-          presentation: {
-            ...presentation,
-            width,
-            height,
-            browserWidth,
-            browserHeight,
-          },
-        },
-      };
-    }
-    case ACTIONS.SET_PRESENTATION_OUTPUT: {
-      const {
-        display,
-        minWidth,
-        width,
-        maxWidth,
-        minHeight,
-        height,
-        maxHeight,
-        top,
-        left,
-        right,
-        tabOrder,
-        isResizable,
-        zIndex,
-      } = action.value;
-      const { presentation } = state.output;
-      if (presentation.display === display
-        && presentation.minWidth === minWidth
-        && presentation.width === width
-        && presentation.maxWidth === maxWidth
-        && presentation.minHeight === minHeight
-        && presentation.height === height
-        && presentation.maxHeight === maxHeight
-        && presentation.top === top
-        && presentation.left === left
-        && presentation.right === right
-        && presentation.tabOrder === tabOrder
-        && presentation.zIndex === zIndex
-        && presentation.isResizable === isResizable) {
-        return state;
-      }
-      return {
-        ...state,
-        output: {
-          ...state.output,
-          presentation: {
-            ...presentation,
-            display,
-            minWidth,
-            width,
-            maxWidth,
-            minHeight,
-            height,
-            maxHeight,
-            top,
-            left,
-            right,
-            tabOrder,
-            isResizable,
-            zIndex,
-          },
-        },
-      };
-    }
-
-    // FULLSCREEN
     case ACTIONS.SET_FULLSCREEN_ELEMENT: {
       const { fullscreen } = state;
       if (fullscreen.element === action.value.element
@@ -1482,13 +929,11 @@ const reducer = (state, action) => {
     }
     case ACTIONS.SET_SCREEN_SHARE_SIZE: {
       const {
-        width, height, browserWidth, browserHeight,
+        width, height,
       } = action.value;
       const { screenShare } = state.input;
       if (screenShare.width === width
-        && screenShare.height === height
-        && screenShare.browserWidth === browserWidth
-        && screenShare.browserHeight === browserHeight) {
+        && screenShare.height === height) {
         return state;
       }
       return {
@@ -1499,48 +944,10 @@ const reducer = (state, action) => {
             ...screenShare,
             width,
             height,
-            browserWidth,
-            browserHeight,
           },
         },
       };
     }
-    case ACTIONS.SET_SCREEN_SHARE_OUTPUT: {
-      const {
-        width,
-        height,
-        top,
-        left,
-        right,
-        zIndex,
-      } = action.value;
-      const { screenShare } = state.output;
-      if (screenShare.width === width
-        && screenShare.height === height
-        && screenShare.top === top
-        && screenShare.left === left
-        && screenShare.right === right
-        && screenShare.zIndex === zIndex) {
-        return state;
-      }
-      return {
-        ...state,
-        output: {
-          ...state.output,
-          screenShare: {
-            ...screenShare,
-            width,
-            height,
-            top,
-            left,
-            right,
-            zIndex,
-          },
-        },
-      };
-    }
-
-    // EXTERNAL VIDEO
     case ACTIONS.SET_HAS_EXTERNAL_VIDEO: {
       const { externalVideo } = state.input;
       if (externalVideo?.hasExternalVideo === action.value) {
@@ -1557,67 +964,6 @@ const reducer = (state, action) => {
         },
       };
     }
-    case ACTIONS.SET_EXTERNAL_VIDEO_SIZE: {
-      const {
-        width, height, browserWidth, browserHeight,
-      } = action.value;
-      const { externalVideo } = state.input;
-      if (externalVideo.width === width
-        && externalVideo.height === height
-        && externalVideo.browserWidth === browserWidth
-        && externalVideo.browserHeight === browserHeight) {
-        return state;
-      }
-      return {
-        ...state,
-        input: {
-          ...state.input,
-          externalVideo: {
-            ...externalVideo,
-            width,
-            height,
-            browserWidth,
-            browserHeight,
-          },
-        },
-      };
-    }
-    case ACTIONS.SET_EXTERNAL_VIDEO_OUTPUT: {
-      const {
-        width,
-        height,
-        top,
-        left,
-        right,
-        display,
-      } = action.value;
-      const { externalVideo } = state.output;
-      if (externalVideo.width === width
-        && externalVideo.height === height
-        && externalVideo.top === top
-        && externalVideo.left === left
-        && externalVideo.right === right
-        && externalVideo.display === display) {
-        return state;
-      }
-      return {
-        ...state,
-        output: {
-          ...state.output,
-          externalVideo: {
-            ...externalVideo,
-            width,
-            height,
-            top,
-            left,
-            right,
-            display,
-          },
-        },
-      };
-    }
-
-    // LAYOUT TYPE MANAGEMENT
     case ACTIONS.SET_LAYOUT_LOADING: {
       const { layoutLoading } = state;
       if (layoutLoading === action.value) {
@@ -1647,70 +993,6 @@ const reducer = (state, action) => {
       };
     }
 
-    case ACTIONS.SET_GENERIC_CONTENT_OUTPUT: {
-      const {
-        width,
-        height,
-        top,
-        left,
-        right,
-      } = action.value;
-      const { genericMainContent } = state.output;
-      if (genericMainContent.width === width
-        && genericMainContent.height === height
-        && genericMainContent.top === top
-        && genericMainContent.left === left
-        && genericMainContent.right === right) {
-        return state;
-      }
-      return {
-        ...state,
-        output: {
-          ...state.output,
-          genericMainContent: {
-            ...genericMainContent,
-            width,
-            height,
-            top,
-            left,
-            right,
-          },
-        },
-      };
-    }
-
-    // NOTES
-    case ACTIONS.SET_SHARED_NOTES_OUTPUT: {
-      const {
-        width,
-        height,
-        top,
-        left,
-        right,
-      } = action.value;
-      const { sharedNotes } = state.output;
-      if (sharedNotes.width === width
-        && sharedNotes.height === height
-        && sharedNotes.top === top
-        && sharedNotes.left === left
-        && sharedNotes.right === right) {
-        return state;
-      }
-      return {
-        ...state,
-        output: {
-          ...state.output,
-          sharedNotes: {
-            ...sharedNotes,
-            width,
-            height,
-            top,
-            left,
-            right,
-          },
-        },
-      };
-    }
     case ACTIONS.SET_NOTES_IS_PINNED: {
       const { sharedNotes } = state.input;
       if (sharedNotes.isPinned === action.value) {
@@ -1730,21 +1012,22 @@ const reducer = (state, action) => {
     case ACTIONS.SET_PILE_CONTENT_FOR_PRESENTATION_AREA: {
       const { presentationAreaContentActions } = state;
       if (action.value.open) {
+        const nextPresentationAreaContentActions = presentationAreaContentActions.slice();
         const { replacesGenericContentId, ...value } = action.value;
         const replacedIndex = replacesGenericContentId
-          ? presentationAreaContentActions.findIndex((p) => (
+          ? nextPresentationAreaContentActions.findIndex((p) => (
             p.value.content === PRESENTATION_AREA.GENERIC_CONTENT
             && p.value.genericContentId === replacesGenericContentId
           ))
           : -1;
         if (replacedIndex !== -1) {
-          presentationAreaContentActions.splice(replacedIndex, 1, { ...action, value });
+          nextPresentationAreaContentActions.splice(replacedIndex, 1, { ...action, value });
           // The pile keeps its shape, so nothing re-derives the area: point it at the new item
           const { genericMainContent } = state.input;
           if (genericMainContent.genericContentId === replacesGenericContentId) {
             return {
               ...state,
-              presentationAreaContentActions,
+              presentationAreaContentActions: nextPresentationAreaContentActions,
               input: {
                 ...state.input,
                 genericMainContent: {
@@ -1759,45 +1042,51 @@ const reducer = (state, action) => {
           // pinned notes) and shows once that content stops. For a new share, the presenter's
           // client stops it. Content restored after a reload, or seen by a late joiner, must
           // not cover what everyone else sees.
-          let index = presentationAreaContentActions.length;
+          let index = nextPresentationAreaContentActions.length;
           while (index > 0 && ![
             PRESENTATION_AREA.GENERIC_CONTENT,
             PRESENTATION_AREA.WHITEBOARD_OPEN,
-          ].includes(presentationAreaContentActions[index - 1].value.content)) {
+          ].includes(nextPresentationAreaContentActions[index - 1].value.content)) {
             index -= 1;
           }
-          presentationAreaContentActions.splice(index, 0, { ...action, value });
+          nextPresentationAreaContentActions.splice(index, 0, { ...action, value });
         } else {
-          presentationAreaContentActions.push({ ...action, value });
+          nextPresentationAreaContentActions.push({ ...action, value });
         }
-      } else {
-        let indexesOfOpenedContent = presentationAreaContentActions.reduce((indexes, p, index) => {
-          if (action.value.content === PRESENTATION_AREA.GENERIC_CONTENT) {
-            // Not filtered by open: minimizing the presentation area marks its top
-            // item as closed, and that item must still go away when the plugin removes it
-            if (
-              p.value.content === action.value.content
-              && p.value.genericContentId === action.value.genericContentId
-            ) {
-              indexes.push(index);
-            }
-          } else if (p.value.content === action.value.content) {
+        return {
+          ...state,
+          presentationAreaContentActions: nextPresentationAreaContentActions,
+        };
+      }
+
+      const indexesOfOpenedContent = presentationAreaContentActions.reduce((indexes, p, index) => {
+        if (action.value.content === PRESENTATION_AREA.GENERIC_CONTENT) {
+          // Not filtered by open: minimizing the presentation area marks its top
+          // item as closed, and that item must still go away when the plugin removes it
+          if (
+            p.value.content === action.value.content
+            && p.value.genericContentId === action.value.genericContentId
+          ) {
             indexes.push(index);
           }
-          return indexes;
-        }, []);
-        indexesOfOpenedContent = indexesOfOpenedContent.length > 0 ? indexesOfOpenedContent : -1;
-        if (
-          indexesOfOpenedContent !== -1
-        ) {
-          indexesOfOpenedContent.reverse().forEach((index) => {
-            presentationAreaContentActions.splice(index, 1);
-          });
+        } else if (p.value.content === action.value.content) {
+          indexes.push(index);
         }
+        return indexes;
+      }, []);
+
+      if (indexesOfOpenedContent.length === 0) {
+        return state;
       }
+
+      const nextPresentationAreaContentActions = presentationAreaContentActions.slice();
+      indexesOfOpenedContent.reverse().forEach((index) => {
+        nextPresentationAreaContentActions.splice(index, 1);
+      });
+
       return {
         ...state,
-        presentationAreaContentActions,
+        presentationAreaContentActions: nextPresentationAreaContentActions,
       };
     }
     default: {
@@ -1970,10 +1259,7 @@ const LayoutContextProvider = (props) => {
     }],
   );
 
-  const { data: currentMeeting } = useMeeting((m) => ({
-    componentsFlags: m.componentsFlags,
-    layout: m.layout,
-  }));
+  const { data: currentMeeting } = useMeeting(projectMeetingForLayout);
 
   const isSharedNotesPinned = currentMeeting?.componentsFlags?.isSharedNotesPinned;
 
@@ -1991,7 +1277,14 @@ const LayoutContextProvider = (props) => {
     !currentUser?.presenter && notInitialLayoutValues && layoutReplicatesPresentationState
   ) ? !meetingLayout.presentationMinimized : undefined;
 
-  const [layoutContextState, layoutContextDispatch] = useReducer(reducer, initState);
+  const [layoutContextState, rawLayoutContextDispatch] = useReducer(reducer, initState);
+  // Motion: discrete layout changes go through a View Transition.
+  const layoutStateRef = useRef(layoutContextState);
+  layoutStateRef.current = layoutContextState;
+  const layoutContextDispatch = useMemo(
+    () => wrapLayoutDispatch(rawLayoutContextDispatch, () => layoutStateRef.current),
+    [rawLayoutContextDispatch],
+  );
   const isPresentationEnabled = useIsPresentationEnabled();
   const { children } = props;
   const { layoutType } = layoutContextState;
@@ -2017,7 +1310,7 @@ const LayoutContextProvider = (props) => {
         followerPresentationOpen,
       );
     }
-  }, [layoutContextState, isPresentationEnabled]);
+  }, [layoutContextState.presentationAreaContentActions, isPresentationEnabled]);
   useEffect(() => {
     if (typeof isSharedNotesPinned === 'boolean') {
       layoutContextDispatch({
@@ -2034,14 +1327,12 @@ const LayoutContextProvider = (props) => {
     }
   }, [isSharedNotesPinned]);
   useUpdatePresentationAreaContentForPlugin(layoutContextState);
+  const contextValue = useMemo(
+    () => [layoutContextState, layoutContextDispatch],
+    [layoutContextState],
+  );
   return (
-    <LayoutContextSelector.Provider value={
-      [
-        layoutContextState,
-        layoutContextDispatch,
-      ]
-    }
-    >
+    <LayoutContextSelector.Provider value={contextValue}>
       {children}
     </LayoutContextSelector.Provider>
   );
@@ -2054,15 +1345,12 @@ const layoutSelect = (
 const layoutSelectInput = (
   selector,
 ) => useContextSelector(LayoutContextSelector, (layout) => selector(layout[0].input));
-const layoutSelectOutput = (
-  selector,
-) => useContextSelector(LayoutContextSelector, (layout) => selector(layout[0].output));
 const layoutDispatch = () => useContextSelector(LayoutContextSelector, (layout) => layout[1]);
 
 export {
   LayoutContextProvider,
+  reducer,
   layoutSelect,
   layoutSelectInput,
-  layoutSelectOutput,
   layoutDispatch,
 };

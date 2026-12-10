@@ -15,9 +15,11 @@ import { ACTIONS } from '../layout/enums';
 import browserInfo from '/imports/utils/browserInfo';
 import { addAlert } from '../screenreader-alert/service';
 import { debounce } from '/imports/utils/debounce';
+import { isMotionEnabled } from '/imports/ui/services/motion';
 import LocatedErrorBoundary from '/imports/ui/components/common/error-boundary/located-error-boundary/component';
 import FallbackView from '/imports/ui/components/common/fallback-errors/fallback-view/component';
 import TooltipContainer from '/imports/ui/components/common/tooltip/container';
+import { playPresentationIn } from '/imports/ui/services/motion/presentation';
 
 const intlMessages = defineMessages({
   presentationLabel: {
@@ -67,6 +69,19 @@ const getToolbarHeight = () => {
 
 const IGNORE_PRESENTATION_RESTORATION_TIMEOUT = 5000;
 
+const APP_CRASH_METADATA = {
+  logCode: 'whiteboard_crash',
+  logMessage: 'Possible whiteboard crash',
+};
+
+// Shown: open, the media box has an area, and the presentation has measured its own box.
+const isShown = ({ presentationIsOpen, mediaBoxCollapse, presentationAreaSize }) => (
+  presentationIsOpen
+  && mediaBoxCollapse !== 'zero'
+  && !!presentationAreaSize?.presentationAreaWidth
+  && !!presentationAreaSize?.presentationAreaHeight
+);
+
 class Presentation extends PureComponent {
   constructor() {
     super();
@@ -90,15 +105,36 @@ class Presentation extends PureComponent {
     this.fitToWidthHandler = this.fitToWidthHandler.bind(this);
     this.onFullscreenChange = this.onFullscreenChange.bind(this);
     this.getPresentationSizesAvailable = this.getPresentationSizesAvailable.bind(this);
-    this.handleResize = debounce(this.handleResize.bind(this), 200);
+    // With motion on, the first change of a burst applies at once, so the slide's box follows
+    // the layout without lagging 200 ms behind it; a drag still coalesces.
+    this.resizeNow = this.handleResize.bind(this);
+    const resizeTrailing = debounce(this.resizeNow, 200);
+    const resizeLeading = debounce(this.resizeNow, 200, { leading: true });
+    this.handleResize = () => (isMotionEnabled() ? resizeLeading() : resizeTrailing());
+    this.handleResize.cancel = () => {
+      resizeTrailing.cancel?.();
+      resizeLeading.cancel?.();
+    };
     this.setTldrawAPI = this.setTldrawAPI.bind(this);
     this.setIsPanning = this.setIsPanning.bind(this);
     this.setIsToolbarVisible = this.setIsToolbarVisible.bind(this);
     this.handlePanShortcut = this.handlePanShortcut.bind(this);
     this.renderPresentationMenu = this.renderPresentationMenu.bind(this);
 
-    this.onResize = () => setTimeout(this.handleResize.bind(this), 0);
+    this.onResizeTimeout = null;
+    this.ignorePresentationRestoringTimeout = null;
+    // Inside a layout change animated in one step (html[data-bbb-vt], only with motion on) every
+    // pass applies at once: the debounce would land the last one after the new state is captured.
+    this.onResize = () => {
+      clearTimeout(this.onResizeTimeout);
+      this.onResizeTimeout = setTimeout(() => (
+        document.documentElement.dataset.bbbVt ? this.resizeNow() : this.handleResize()
+      ), 0);
+    };
     this.setPresentationRef = this.setPresentationRef.bind(this);
+    this.setPresentationInnerRef = this.setPresentationInnerRef.bind(this);
+    this.setPresentationToolbarRef = this.setPresentationToolbarRef.bind(this);
+    this.attachPresentationContainer = this.attachPresentationContainer.bind(this);
     this.setTldrawIsMounting = this.setTldrawIsMounting.bind(this);
     Session.setItem('componentPresentationWillUnmount', false);
   }
@@ -135,6 +171,7 @@ class Presentation extends PureComponent {
   }
 
   componentDidMount() {
+    if (isShown(this.props)) playPresentationIn(this.refPresentationContainer);
     this.getInitialPresentationSizes();
     if (this.refPresentationContainer) {
       this.refPresentationContainer.addEventListener(
@@ -168,10 +205,6 @@ class Presentation extends PureComponent {
 
     if (currentSlide) {
       layoutContextDispatch({
-        type: ACTIONS.SET_PRESENTATION_NUM_CURRENT_SLIDE,
-        value: currentSlide.num,
-      });
-      layoutContextDispatch({
         type: ACTIONS.SET_PRESENTATION_CURRENT_SLIDE_SIZE,
         value: {
           width: slidePosition.width,
@@ -189,12 +222,15 @@ class Presentation extends PureComponent {
       });
     }
 
-    setTimeout(() => {
+    this.ignorePresentationRestoringTimeout = setTimeout(() => {
       this.setState({ ignorePresentationRestoring: false });
     }, IGNORE_PRESENTATION_RESTORATION_TIMEOUT);
   }
 
   componentDidUpdate(prevProps) {
+    if (!isShown(prevProps) && isShown(this.props)) {
+      playPresentationIn(this.refPresentationContainer);
+    }
     const {
       slidePosition,
       presentationIsOpen,
@@ -203,7 +239,6 @@ class Presentation extends PureComponent {
       restoreOnUpdate,
       layoutContextDispatch,
       userIsPresenter,
-      presentationBounds,
       numCameras,
       intl,
       totalPages,
@@ -221,10 +256,15 @@ class Presentation extends PureComponent {
       hadPresentation,
       ignorePresentationRestoring,
     } = this.state;
+    if (isShown(this.props) && prevProps.currentPresentationId
+      && prevProps.currentPresentationId !== currentPresentationId) {
+      playPresentationIn(this.refPresentationContainer, true);
+    }
     const {
       numCameras: prevNumCameras,
-      presentationBounds: prevPresentationBounds,
+      presentationAreaSize: prevPresentationAreaSize,
     } = prevProps;
+    const { presentationAreaSize } = this.props;
 
     if (numCameras !== prevNumCameras) {
       this.onResize();
@@ -251,7 +291,11 @@ class Presentation extends PureComponent {
       );
     }
 
-    if (presentationBounds !== prevPresentationBounds
+    const areaChanged = presentationAreaSize?.presentationAreaWidth
+        !== prevPresentationAreaSize?.presentationAreaWidth
+      || presentationAreaSize?.presentationAreaHeight
+        !== prevPresentationAreaSize?.presentationAreaHeight;
+    if (areaChanged
       || (!presentationWidth && !presentationHeight)) {
       this.onResize();
     }
@@ -306,10 +350,6 @@ class Presentation extends PureComponent {
           height: currHeight,
         },
       });
-      layoutContextDispatch({
-        type: ACTIONS.SET_PRESENTATION_NUM_CURRENT_SLIDE,
-        value: currentSlide.num,
-      });
     }
 
     if (
@@ -326,6 +366,10 @@ class Presentation extends PureComponent {
 
   componentWillUnmount() {
     Session.setItem('componentPresentationWillUnmount', true);
+    clearTimeout(this.onResizeTimeout);
+    clearTimeout(this.ignorePresentationRestoringTimeout);
+    this.handleResize.cancel?.();
+    this.zoomChanger.cancel?.();
     const { fullscreenContext, layoutContextDispatch } = this.props;
 
     window.removeEventListener('resize', this.onResize, false);
@@ -419,31 +463,33 @@ class Presentation extends PureComponent {
     this.refPresentationContainer = ref;
   }
 
+  setPresentationInnerRef(ref) {
+    this.refPresentation = ref;
+  }
+
+  setPresentationToolbarRef(ref) {
+    this.refPresentationToolbar = ref;
+  }
+
   // returns a ref to the svg element, which is required by a WhiteboardOverlay
   // to transform screen coordinates to svg coordinate system
   getSvgRef() {
     return this.svggroup;
   }
 
+  // The space for the slide: the presentation's measured box less the toolbar (none until measured)
   getPresentationSizesAvailable() {
-    const {
-      presentationBounds,
-      presentationAreaSize: newPresentationAreaSize,
-    } = this.props;
+    const { presentationAreaSize } = this.props;
     const presentationSizes = {
       presentationWidth: 0,
       presentationHeight: 0,
     };
 
-    if (newPresentationAreaSize) {
-      presentationSizes.presentationWidth = newPresentationAreaSize.presentationAreaWidth;
-      presentationSizes.presentationHeight = newPresentationAreaSize.presentationAreaHeight
+    if (presentationAreaSize) {
+      presentationSizes.presentationWidth = presentationAreaSize.presentationAreaWidth;
+      presentationSizes.presentationHeight = presentationAreaSize.presentationAreaHeight
         - (getToolbarHeight() || 0);
-      return presentationSizes;
     }
-
-    presentationSizes.presentationWidth = presentationBounds.width;
-    presentationSizes.presentationHeight = presentationBounds.height;
     return presentationSizes;
   }
 
@@ -460,6 +506,13 @@ class Presentation extends PureComponent {
         presentationWidth: presentationSizes.presentationWidth,
       });
     }
+  }
+
+  // The container element: the presentation measures its own box from it.
+  attachPresentationContainer(ref) {
+    const { presentationRef } = this.props;
+    this.refPresentationContainer = ref;
+    if (presentationRef) presentationRef(ref);
   }
 
   zoomChanger(zoom) {
@@ -658,7 +711,6 @@ class Presentation extends PureComponent {
       currentSlide,
       slidePosition,
       isRTL = false,
-      presentationBounds,
       fullscreenContext,
       currentPresentationId,
       intl,
@@ -672,6 +724,8 @@ class Presentation extends PureComponent {
       initialPageAnnotations,
       refetchInitialPageAnnotations,
       restoreOnUpdate,
+      presentationAreaSize,
+      mediaBoxCollapse,
     } = this.props;
 
     const {
@@ -716,18 +770,15 @@ class Presentation extends PureComponent {
     ${intl.formatMessage(intlMessages.slideContentEnd)}`
       : intl.formatMessage(intlMessages.noSlideContent);
 
-    const presentationZIndex = fullscreenContext ? presentationBounds.zIndex : undefined;
+    // the media box is raised to 99 in fullscreen, applied only by the fullscreen element
+    const presentationZIndex = fullscreenContext ? 99 : undefined;
 
-    const APP_CRASH_METADATA = {
-      logCode: 'whiteboard_crash',
-      logMessage: 'Possible whiteboard crash',
-    };
-    const presentationIsHidden = !presentationBounds
-      || presentationBounds.width === 0
-      || presentationBounds.height === 0;
-    if (!presentationIsOpen || presentationIsHidden) return null;
+    // unmounts while the media box has no area, as it did with a zero width or height
+    if (!presentationIsOpen || mediaBoxCollapse === 'zero') return null;
 
-    const toolbarWidth = Math.min(svgWidth || presentationBounds.width, presentationBounds.width);
+    const areaWidth = presentationAreaSize?.presentationAreaWidth ?? 0;
+    const areaHeight = presentationAreaSize?.presentationAreaHeight ?? 0;
+    const toolbarWidth = Math.min(svgWidth || areaWidth, areaWidth);
 
     return (
       <>
@@ -735,122 +786,117 @@ class Presentation extends PureComponent {
           className="bbb-presentation"
           role="region"
           data-test="presentationContainer"
-          ref={(ref) => {
-            this.refPresentationContainer = ref;
-          }}
+          data-layout-region="presentation"
+          ref={this.attachPresentationContainer}
           isRTL={isRTL}
           style={{
-            top: presentationBounds.top,
-            left: presentationBounds.left,
-            right: presentationBounds.right,
-            width: presentationBounds.width,
-            height: presentationBounds.height,
-            display: !presentationIsOpen ? 'none' : 'flex',
             overflow: 'hidden',
             zIndex: presentationZIndex,
             background: null,
           }}
         >
           <h2 className="sr-only">{intl.formatMessage(intlMessages.presentationHeader)}</h2>
-          <Styled.Presentation
-            className="bbb-presentation__content"
-            ref={(ref) => {
-              this.refPresentation = ref;
-            }}
-          >
-            <Styled.SvgContainer
-              style={{
-                height: svgHeight + toolbarHeight,
-              }}
+          {/* the content waits for the measured box, which arrives before the first paint */}
+          {presentationAreaSize && (
+            <Styled.Presentation
+              className="bbb-presentation__content"
+              ref={this.setPresentationInnerRef}
             >
-              <div
+              <Styled.SvgContainer
                 style={{
-                  position: 'absolute',
-                  width: svgDimensions.width < 0 ? 0 : svgDimensions.width,
-                  height: svgDimensions.height < 0 ? 0 : svgDimensions.height,
-                  textAlign: 'center',
-                  display: !presentationIsOpen ? 'none' : 'block',
-                  zIndex: 1,
+                  height: svgHeight + toolbarHeight,
                 }}
-                id="presentationInnerWrapper"
               >
-                {this.renderPresentationDownload()}
-                <Styled.VisuallyHidden id="currentSlideText">
-                  {slideContent}
-                </Styled.VisuallyHidden>
-                {((userIsPresenter || hasWBAccess) && (!tldrawIsMounting && presentationWidth > 0 && currentSlide)) && (
-                <Styled.ExtraTools {...{ isToolbarVisible }}>
-                  <TooltipContainer title={intl?.messages['app.shortcut-help.undo']}>
-                    <Styled.Button
-                      aria-label={intl?.messages['app.shortcut-help.undo']}
-                      onClick={() => tldrawAPI?.undo()}
-                      className="tlui-undo"
-                    >
-                      <Styled.IconWithMask mask={`${window.meetingClientSettings.public.app.basename}/svgs/tldraw/undo.svg`} />
-                    </Styled.Button>
-                  </TooltipContainer>
-                  <TooltipContainer title={intl?.messages['app.shortcut-help.redo']}>
-                    <Styled.Button
-                      aria-label={intl?.messages['app.shortcut-help.redo']}
-                      onClick={() => tldrawAPI?.redo()}
-                      className="tlui-redo"
-                    >
-                      <Styled.IconWithMask mask={`${window.meetingClientSettings.public.app.basename}/svgs/tldraw/redo.svg`} />
-                    </Styled.Button>
-                  </TooltipContainer>
-                </Styled.ExtraTools>
-                )}
-                {!tldrawIsMounting
-                  && presentationWidth > 0
-                  && currentSlide
-                  && this.renderPresentationMenu()}
-                <LocatedErrorBoundary Fallback={FallbackView} logMetadata={APP_CRASH_METADATA}>
-                  <WhiteboardContainer
-                    whiteboardId={currentSlide?.id}
-                    slidePosition={slidePosition}
-                    getSvgRef={this.getSvgRef}
-                    tldrawAPI={tldrawAPI}
-                    setTldrawAPI={this.setTldrawAPI}
-                    svgUri={currentSlide?.svgUri}
-                    intl={intl}
-                    presentationWidth={svgWidth}
-                    presentationHeight={svgHeight}
-                    presentationAreaHeight={presentationBounds.height - toolbarHeight}
-                    presentationAreaWidth={presentationBounds.width}
-                    isPanning={isPanning}
-                    zoomChanger={this.zoomChanger}
-                    fitToWidth={fitToWidth}
-                    zoomValue={zoom}
-                    setTldrawIsMounting={this.setTldrawIsMounting}
-                    setIsToolbarVisible={this.setIsToolbarVisible}
-                    isFullscreen={isFullscreen}
-                    fullscreenAction={ACTIONS.SET_FULLSCREEN_ELEMENT}
-                    fullscreenElementId={fullscreenElementId}
-                    layoutContextDispatch={layoutContextDispatch}
-                    fullscreenRef={this.refPresentationContainer}
-                    presentationId={currentPresentationId}
-                    darkTheme={darkTheme}
-                    isToolbarVisible={isToolbarVisible}
-                    isViewersAnnotationsLocked={isViewersAnnotationsLocked}
-                    annotationStreamData={annotationStreamData}
-                    initialPageAnnotations={initialPageAnnotations}
-                    refetchInitialPageAnnotations={refetchInitialPageAnnotations}
-                    restoreOnUpdate={restoreOnUpdate}
-                  />
-                </LocatedErrorBoundary>
-                {isFullscreen && <PollingContainer />}
-              </div>
-              {!tldrawIsMounting && presentationWidth > 0 && (
-                <Styled.PresentationToolbar
-                  ref={(ref) => {
-                    this.refPresentationToolbar = ref;
+                <div
+                  style={{
+                    position: 'absolute',
+                    width: svgDimensions.width < 0 ? 0 : svgDimensions.width,
+                    height: svgDimensions.height < 0 ? 0 : svgDimensions.height,
+                    textAlign: 'center',
+                    display: !presentationIsOpen ? 'none' : 'block',
+                    zIndex: 1,
                   }}
+                  id="presentationInnerWrapper"
                 >
-                  {this.renderPresentationToolbar(toolbarWidth)}
-                </Styled.PresentationToolbar>
-              )}
-            </Styled.SvgContainer>
-          </Styled.Presentation>
+                  {this.renderPresentationDownload()}
+                  <Styled.VisuallyHidden id="currentSlideText">
+                    {slideContent}
+                  </Styled.VisuallyHidden>
+                  {((userIsPresenter || hasWBAccess) && (!tldrawIsMounting && presentationWidth > 0 && currentSlide)) && (
+                  <Styled.ExtraTools {...{ isToolbarVisible }}>
+                    <TooltipContainer title={intl?.messages['app.shortcut-help.undo']}>
+                      <Styled.Button
+                        aria-label={intl?.messages['app.shortcut-help.undo']}
+                        onClick={() => tldrawAPI?.undo()}
+                        className="tlui-undo"
+                      >
+                        <Styled.IconWithMask mask={`${window.meetingClientSettings.public.app.basename}/svgs/tldraw/undo.svg`} />
+                      </Styled.Button>
+                    </TooltipContainer>
+                    <TooltipContainer title={intl?.messages['app.shortcut-help.redo']}>
+                      <Styled.Button
+                        aria-label={intl?.messages['app.shortcut-help.redo']}
+                        onClick={() => tldrawAPI?.redo()}
+                        className="tlui-redo"
+                      >
+                        <Styled.IconWithMask mask={`${window.meetingClientSettings.public.app.basename}/svgs/tldraw/redo.svg`} />
+                      </Styled.Button>
+                    </TooltipContainer>
+                  </Styled.ExtraTools>
+                  )}
+                  {!tldrawIsMounting
+                    && presentationWidth > 0
+                    && currentSlide
+                    && this.renderPresentationMenu()}
+                  <LocatedErrorBoundary Fallback={FallbackView} logMetadata={APP_CRASH_METADATA}>
+                    <WhiteboardContainer
+                      whiteboardId={currentSlide?.id}
+                      slidePosition={slidePosition}
+                      getSvgRef={this.getSvgRef}
+                      tldrawAPI={tldrawAPI}
+                      setTldrawAPI={this.setTldrawAPI}
+                      svgUri={currentSlide?.svgUri}
+                      intl={intl}
+                      presentationWidth={svgWidth}
+                      presentationHeight={svgHeight}
+                      presentationAreaHeight={areaHeight - toolbarHeight}
+                      presentationAreaWidth={areaWidth}
+                      isPanning={isPanning}
+                      zoomChanger={this.zoomChanger}
+                      fitToWidth={fitToWidth}
+                      zoomValue={zoom}
+                      setTldrawIsMounting={this.setTldrawIsMounting}
+                      setIsToolbarVisible={this.setIsToolbarVisible}
+                      isFullscreen={isFullscreen}
+                      fullscreenAction={ACTIONS.SET_FULLSCREEN_ELEMENT}
+                      fullscreenElementId={fullscreenElementId}
+                      layoutContextDispatch={layoutContextDispatch}
+                      fullscreenRef={this.refPresentationContainer}
+                      presentationId={currentPresentationId}
+                      darkTheme={darkTheme}
+                      isToolbarVisible={isToolbarVisible}
+                      isViewersAnnotationsLocked={isViewersAnnotationsLocked}
+                      annotationStreamData={annotationStreamData}
+                      initialPageAnnotations={initialPageAnnotations}
+                      refetchInitialPageAnnotations={refetchInitialPageAnnotations}
+                      restoreOnUpdate={restoreOnUpdate}
+                    />
+                  </LocatedErrorBoundary>
+                  {isFullscreen && <PollingContainer />}
+                </div>
+                {(!tldrawIsMounting || isMotionEnabled()) && presentationWidth > 0 && (
+                  <Styled.PresentationToolbar
+                    ref={this.setPresentationToolbarRef}
+                    // With motion on, it is laid out while the whiteboard mounts, so the slide gets
+                    // its final area from the start instead of moving up when the toolbar shows.
+                    style={tldrawIsMounting ? { visibility: 'hidden' } : undefined}
+                  >
+                    {this.renderPresentationToolbar(toolbarWidth)}
+                  </Styled.PresentationToolbar>
+                )}
+              </Styled.SvgContainer>
+            </Styled.Presentation>
+          )}
         </Styled.PresentationContainer>
       </>
     );
@@ -889,14 +935,7 @@ Presentation.propTypes = {
   presentationIsOpen: PropTypes.bool,
   totalPages: PropTypes.number.isRequired,
   isRTL: PropTypes.bool,
-  presentationBounds: PropTypes.shape({
-    top: PropTypes.number,
-    left: PropTypes.number,
-    right: PropTypes.number,
-    width: PropTypes.number,
-    height: PropTypes.number,
-    zIndex: PropTypes.number,
-  }),
+  mediaBoxCollapse: PropTypes.oneOf(['none', 'zero', 'negative']),
   restoreOnUpdate: PropTypes.bool.isRequired,
   numCameras: PropTypes.number.isRequired,
   intl: PropTypes.shape({
@@ -907,6 +946,8 @@ Presentation.propTypes = {
     presentationAreaWidth: PropTypes.number.isRequired,
     presentationAreaHeight: PropTypes.number.isRequired,
   }),
+  // receives the container element, whose measured box is the presentation area
+  presentationRef: PropTypes.func,
   setMultiUserWhiteboardEnabled: PropTypes.func.isRequired,
   setMultiUserWhiteboardDisabled: PropTypes.func.isRequired,
   multiUserSize: PropTypes.number.isRequired,
@@ -919,7 +960,8 @@ Presentation.defaultProps = {
   currentSlide: undefined,
   slidePosition: undefined,
   presentationAreaSize: undefined,
-  presentationBounds: undefined,
+  presentationRef: undefined,
+  mediaBoxCollapse: 'none',
   downloadPresentationUri: undefined,
   userIsPresenter: false,
   presentationIsDownloadable: false,
