@@ -213,13 +213,15 @@ describe('layout reducer: semantic input cases', () => {
   });
 
   describe('presentation', () => {
-    it('SET_PRESENTATION_IS_OPEN writes isOpen and flips the top pile item in place', () => {
+    it('SET_PRESENTATION_IS_OPEN writes isOpen and flips the top pile item in a new pile', () => {
       const state = freshState();
       const pile = state.presentationAreaContentActions;
       const next = dispatch(state, ACTIONS.SET_PRESENTATION_IS_OPEN, false);
       expect(next.input.presentation.isOpen).toBe(false);
-      expect(next.presentationAreaContentActions).toBe(pile);
-      expect(pile[pile.length - 1].value.open).toBe(false);
+      expect(next.presentationAreaContentActions).not.toBe(pile);
+      const nextPile = next.presentationAreaContentActions;
+      expect(nextPile[nextPile.length - 1].value.open).toBe(false);
+      expect(pile[pile.length - 1].value.open).toBe(true);
     });
 
     it('SET_PRESENTATION_CURRENT_SLIDE_SIZE writes the slide size', () => {
@@ -235,16 +237,17 @@ describe('layout reducer: semantic input cases', () => {
     });
   });
 
-  describe('presentation area pile (mutated in place; plugin ui-data relies on it)', () => {
+  describe('presentation area pile (replaced, never mutated)', () => {
     const pileAction = (value: PileValue) => ({ type: ACTIONS.SET_PILE_CONTENT_FOR_PRESENTATION_AREA, value });
 
-    it('pushes core content on top and keeps the same array', () => {
+    it('pushes core content on top of a new pile', () => {
       const state = freshState();
       const pile = state.presentationAreaContentActions;
       const next = reduce(state, pileAction({ content: PRESENTATION_AREA.SCREEN_SHARE, open: true }));
-      expect(next.presentationAreaContentActions).toBe(pile);
-      expect(pile.map((p: PileItem) => p.value.content))
+      expect(next.presentationAreaContentActions).not.toBe(pile);
+      expect(next.presentationAreaContentActions.map((p: PileItem) => p.value.content))
         .toEqual([PRESENTATION_AREA.WHITEBOARD_OPEN, PRESENTATION_AREA.SCREEN_SHARE]);
+      expect(pile.map((p: PileItem) => p.value.content)).toEqual([PRESENTATION_AREA.WHITEBOARD_OPEN]);
     });
 
     it('inserts plugin content under the core content on top', () => {

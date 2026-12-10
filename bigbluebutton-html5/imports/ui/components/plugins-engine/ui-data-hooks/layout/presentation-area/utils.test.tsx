@@ -9,10 +9,8 @@ import useUpdatePresentationAreaContentForPlugin from './utils';
 import { ACTIONS, PRESENTATION_AREA } from '/imports/ui/components/layout/enums';
 import { Layout } from '/imports/ui/components/layout/layoutTypes';
 
-// Characterization of the CURRENT_ELEMENT ui-data the plugins get. Today it is re-emitted on
-// every layout-state change, geometry included, and getUiData() resolves only because of that
-// churn: nothing answers the SDK's getter request. The listener-subscribed answer comes from a
-// mount-time closure that stays current only because the reducer mutates the pile in place.
+// The CURRENT_ELEMENT ui-data the plugins get: emitted when the pile's content changes, and
+// answered with the current pile to a new listener and to the SDK's getter request.
 
 const CURRENT = LayoutPresentationAreaUiDataNames.CURRENT_ELEMENT;
 type Pile = Layout['presentationAreaContentActions'];
@@ -63,32 +61,26 @@ describe('presentation-area CURRENT_ELEMENT ui-data', () => {
     ]);
   });
 
-  it('re-emits on every new layout state, even when the pile is unchanged', () => {
-    const pile = [item(PRESENTATION_AREA.WHITEBOARD_OPEN)] as unknown as Pile;
+  it('emits again only when the content of the pile changes', () => {
     const { rerender } = renderHook(({ s }) => useUpdatePresentationAreaContentForPlugin(s), {
-      initialProps: { s: stateWith(pile) },
+      initialProps: { s: stateWith([item(PRESENTATION_AREA.WHITEBOARD_OPEN)] as unknown as Pile) },
     });
     const before = events.length;
-    rerender({ s: stateWith(pile) });
-    rerender({ s: stateWith(pile) });
-    expect(events.length).toBe(before + 2);
-  });
-
-  it('answers a listener subscription with the current pile, through the in-place mutation', () => {
-    const pile = [item(PRESENTATION_AREA.WHITEBOARD_OPEN)] as unknown as Pile;
-    const state = stateWith(pile);
-    renderHook(() => useUpdatePresentationAreaContentForPlugin(state));
-    pile.push(item(PRESENTATION_AREA.SCREEN_SHARE) as unknown as Pile[number]);
-    events = [];
-    act(() => {
-      window.dispatchEvent(new CustomEvent(`${UI_DATA_LISTENER_SUBSCRIBED}-${CURRENT}`));
+    // a new pile with the same content
+    rerender({ s: stateWith([item(PRESENTATION_AREA.WHITEBOARD_OPEN)] as unknown as Pile) });
+    expect(events.length).toBe(before);
+    rerender({
+      s: stateWith([
+        item(PRESENTATION_AREA.WHITEBOARD_OPEN), item(PRESENTATION_AREA.SCREEN_SHARE),
+      ] as unknown as Pile),
     });
-    expect(events).toHaveLength(1);
-    expect((events[0] as { currentElement: string }[]).map((e) => e.currentElement))
-      .toEqual([UiLayouts.WHITEBOARD, UiLayouts.SCREEN_SHARE]);
+    expect(events.length).toBe(before + 1);
   });
 
-  it('answers a listener subscription with a stale pile when the pile is replaced instead', () => {
+  it.each([
+    ['a listener subscription', UI_DATA_LISTENER_SUBSCRIBED],
+    ['the getter request that getUiData() sends', UI_DATA_GETTER_SUBSCRIBED],
+  ])('answers %s with the current pile after the pile is replaced', (_label, prefix) => {
     const { rerender } = renderHook(({ s }) => useUpdatePresentationAreaContentForPlugin(s), {
       initialProps: { s: stateWith([item(PRESENTATION_AREA.WHITEBOARD_OPEN)] as unknown as Pile) },
     });
@@ -99,18 +91,10 @@ describe('presentation-area CURRENT_ELEMENT ui-data', () => {
     });
     events = [];
     act(() => {
-      window.dispatchEvent(new CustomEvent(`${UI_DATA_LISTENER_SUBSCRIBED}-${CURRENT}`));
+      window.dispatchEvent(new CustomEvent(`${prefix}-${CURRENT}`));
     });
-    expect((events[0] as unknown[]).length).toBe(1);
-  });
-
-  it('does not answer the getter request that getUiData() sends', () => {
-    const state = stateWith([item(PRESENTATION_AREA.WHITEBOARD_OPEN)] as unknown as Pile);
-    renderHook(() => useUpdatePresentationAreaContentForPlugin(state));
-    events = [];
-    act(() => {
-      window.dispatchEvent(new CustomEvent(`${UI_DATA_GETTER_SUBSCRIBED}-${CURRENT}`));
-    });
-    expect(events).toHaveLength(0);
+    expect(events).toHaveLength(1);
+    expect((events[0] as { currentElement: string }[]).map((e) => e.currentElement))
+      .toEqual([UiLayouts.WHITEBOARD, UiLayouts.SCREEN_SHARE]);
   });
 });
