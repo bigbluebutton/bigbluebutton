@@ -81,7 +81,7 @@ The presenter can insert pages into the open presentation: a blank page, or the 
 
 #### Docker Compose
 
-BigBlueButton 4.1 can run on one server with Docker Compose, from container images built in the BigBlueButton repository, as an alternative to the package install. See [Install with Docker Compose](/administration/docker-compose).
+BigBlueButton 4.1 can run on one server with Docker Compose, from container images built in the BigBlueButton repository, as an alternative to the package install. See [Install with Docker Compose](./administration/docker-compose.md).
 
 #### Environment variables
 
