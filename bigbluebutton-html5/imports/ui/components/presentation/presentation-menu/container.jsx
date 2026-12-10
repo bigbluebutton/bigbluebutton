@@ -1,4 +1,4 @@
-import React, { useContext } from 'react';
+import React, { memo, useContext, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import PresentationMenu from './component';
 import FullscreenService from '/imports/ui/components/common/fullscreen-button/service';
@@ -12,29 +12,31 @@ import {
 } from '/imports/ui/components/whiteboard/service';
 import { getSettingsSingletonInstance } from '/imports/ui/services/settings';
 
+const projectMeetingForPresentationMenu = (meeting) => ({
+  name: meeting?.name,
+});
+
+const handleToggleFullscreen = (ref) => FullscreenService.toggleFullScreen(ref);
+
 const PresentationMenuContainer = (props) => {
-  const fullscreen = layoutSelect((i) => i.fullscreen);
-  const { element: currentElement, group: currentGroup } = fullscreen;
+  const currentElement = layoutSelect((i) => i.fullscreen.element);
+  const currentGroup = layoutSelect((i) => i.fullscreen.group);
   const layoutContextDispatch = layoutDispatch();
   const { elementId, currentUser } = props;
   const isFullscreen = currentElement === elementId;
   const Settings = getSettingsSingletonInstance();
   const { isRTL } = Settings.application;
   const { pluginsExtensibleAreasAggregatedState } = useContext(PluginsContext);
-  let presentationDropdownItems = [];
-  if (pluginsExtensibleAreasAggregatedState.presentationDropdownItems) {
-    presentationDropdownItems = [
-      ...pluginsExtensibleAreasAggregatedState.presentationDropdownItems,
-    ];
-  }
+  const presentationDropdownItems = useMemo(() => (
+    pluginsExtensibleAreasAggregatedState.presentationDropdownItems
+      ? [...pluginsExtensibleAreasAggregatedState.presentationDropdownItems]
+      : []
+  ), [pluginsExtensibleAreasAggregatedState.presentationDropdownItems]);
 
   const hasWBAccess = currentUser?.whiteboardWriteAccess;
 
-  const meetingInfo = useMeeting((meeting) => ({
-    name: meeting?.name,
-  }));
+  const meetingInfo = useMeeting(projectMeetingForPresentationMenu);
 
-  const handleToggleFullscreen = (ref) => FullscreenService.toggleFullScreen(ref);
   const isIphone = !!(navigator.userAgent.match(/iPhone/i));
   const allowSnapshotOfCurrentSlide = useIsSnapshotOfCurrentSlideEnabled();
 
@@ -59,7 +61,7 @@ const PresentationMenuContainer = (props) => {
   );
 };
 
-export default PresentationMenuContainer;
+export default memo(PresentationMenuContainer);
 
 PresentationMenuContainer.propTypes = {
   elementId: PropTypes.string.isRequired,

@@ -1,4 +1,5 @@
 import React, {
+  memo,
   useCallback,
   useEffect,
   useRef,
@@ -15,27 +16,40 @@ import {
 import {
   layoutSelectInput,
   layoutDispatch,
-  layoutSelectOutput,
 } from '/imports/ui/components/layout/context';
+import { useMediaBoxCollapse } from '/imports/ui/components/layout/shell/context';
 import useCurrentUser from '/imports/ui/core/hooks/useCurrentUser';
 import useMeeting from '/imports/ui/core/hooks/useMeeting';
 import Styled from './styles';
 import { PIN_NOTES } from './mutations';
 import useEjectPresentationAreaContent from '/imports/ui/core/hooks/useEjectPresentationAreaContent';
 import { useStorageKey } from '/imports/ui/services/storage/hooks';
-import {
-  SharedNotes,
-  Output,
-  Input,
-} from '/imports/ui/components/layout/layoutTypes';
+import { Input } from '/imports/ui/components/layout/layoutTypes';
 import { NotesRenderMode, sidebarContentToIgnoreDelay } from './constants';
 import { NotesRenderModeType } from './types';
 import { NOTES_UNMOUNT_DELAY } from './service';
 import { GET_PAD_ID, GetPadIdQueryResponse } from './queries';
+import { User } from '/imports/ui/Types/user';
 import BlockNoteContainer from '../bn-shared-notes/component';
 import { SharedNotesImportContext } from '../bn-shared-notes/import-context';
 import ErrorBoundary from '/imports/ui/components/common/error-boundary/component';
 import FallbackView from '/imports/ui/components/common/fallback-errors/fallback-view/component';
+
+type MeetingProjectionArg = Parameters<NonNullable<Parameters<typeof useMeeting>[0]>>[0];
+
+const EMPTY_STYLE = {};
+// the engine never dispatched a z-index for the notes: the initial 1
+const PINNED_STYLE = { zIndex: 1 };
+
+const projectCurrentUserForNotes = (user: Partial<User>) => ({
+  presenter: user.presenter,
+});
+
+const projectMeetingForNotes = (meeting: MeetingProjectionArg) => ({
+  componentsFlags: meeting.componentsFlags
+    ? { isSharedNotesPinned: meeting.componentsFlags.isSharedNotesPinned }
+    : meeting.componentsFlags,
+});
 
 const intlMessages = defineMessages({
   title: {
@@ -62,19 +76,20 @@ interface NotesGraphqlProps {
   isOnMediaArea: boolean;
   isVisible: boolean;
   padId: string;
-  sharedNotesOutput: SharedNotes;
+  /** pinned, and the media box has no area (the engine gave the notes a zero width or height) */
+  isMediaBoxEmpty: boolean;
   amIPresenter: boolean;
   ignoreDelayforUnmount: boolean;
   handlePinSharedNotes: (pinned: boolean) => void;
   shouldShowSharedNotesOnPresentationArea: boolean;
 }
 
-const NotesGraphql: React.FC<NotesGraphqlProps> = (props) => {
+const NotesGraphqlComponent: React.FC<NotesGraphqlProps> = (props) => {
   const {
     isOnMediaArea,
     isVisible,
     padId,
-    sharedNotesOutput,
+    isMediaBoxEmpty,
     amIPresenter,
     ignoreDelayforUnmount,
     handlePinSharedNotes,
@@ -85,7 +100,7 @@ const NotesGraphql: React.FC<NotesGraphqlProps> = (props) => {
   const [hasEditorCrashed, setHasEditorCrashed] = useState(false);
   const intl = useIntl();
 
-  const isHidden = (isOnMediaArea && (sharedNotesOutput.width === 0 || sharedNotesOutput.height === 0))
+  const isHidden = (isOnMediaArea && isMediaBoxEmpty)
     || (!isVisible && !ignoreDelayforUnmount);
 
   // Shared between the kebab menu (opens the modal) and the BlockNote editor
@@ -140,31 +155,14 @@ const NotesGraphql: React.FC<NotesGraphqlProps> = (props) => {
     />
   );
 
-  const {
-    height,
-    width,
-    top,
-    left,
-    right,
-    zIndex,
-  } = sharedNotesOutput;
-
-  const cssProps = {
-    height,
-    width,
-    top,
-    left,
-    right,
-    zIndex,
-  };
-
   return isEditorMounted && (
     <SharedNotesImportContext.Provider value={importContextValue}>
       <Styled.PanelContent
         data-test="notes"
+        data-layout-region={isOnMediaArea ? 'pinned-notes' : undefined}
         isOnMediaArea={isOnMediaArea}
         isHidden={isHidden}
-        style={isOnMediaArea ? cssProps : {}}
+        style={isOnMediaArea ? PINNED_STYLE : EMPTY_STYLE}
       >
         {!isOnMediaArea ? (
           <>
@@ -200,19 +198,23 @@ const NotesGraphql: React.FC<NotesGraphqlProps> = (props) => {
   );
 };
 
+const NotesGraphql = memo(NotesGraphqlComponent);
+
 const NotesContainerGraphql: React.FC<NotesContainerGraphqlProps> = (props) => {
   const { renderMode, isVisible = true } = props;
 
-  const { data: currentUserData } = useCurrentUser((user) => ({
-    presenter: user.presenter,
-  }));
+  const { data: currentUserData } = useCurrentUser(projectCurrentUserForNotes);
 
-  const { data: currentMeeting } = useMeeting((meeting) => ({
-    componentsFlags: meeting.componentsFlags,
-  }));
+  const { data: currentMeeting } = useMeeting(projectMeetingForNotes);
 
-  const sharedNotesOutput = layoutSelectOutput((i: Output) => i.sharedNotes);
-  const sidebarContent = layoutSelectInput((i: Input) => i.sidebarContent);
+  const mediaBoxCollapse = useMediaBoxCollapse();
+  const isSidebarContentOpen = layoutSelectInput((i: Input) => i.sidebarContent.isOpen);
+  const isSidebarPanelIgnoringDelay = layoutSelectInput(
+    (i: Input) => Boolean(
+      i.sidebarContent.sidebarContentPanel
+      && sidebarContentToIgnoreDelay.includes(i.sidebarContent.sidebarContentPanel),
+    ),
+  );
   const NOTES_CONFIG = window.meetingClientSettings.public.notes;
   const { data: padIdData } = useQuery<GetPadIdQueryResponse>(
     GET_PAD_ID,
@@ -223,12 +225,13 @@ const NotesContainerGraphql: React.FC<NotesContainerGraphqlProps> = (props) => {
   const layoutContextDispatch = layoutDispatch();
   const amIPresenter = !!currentUserData?.presenter;
 
-  const { isOpen: isSidebarContentOpen } = sidebarContent;
   const isOnMediaArea = renderMode === NotesRenderMode.PINNED;
   const isGridLayout = useStorageKey('isGridEnabled');
 
-  const shouldShowSharedNotesOnPresentationArea = isGridLayout ? !!currentMeeting?.componentsFlags?.isSharedNotesPinned
-    && isSidebarContentOpen : !!currentMeeting?.componentsFlags?.isSharedNotesPinned;
+  const isSharedNotesPinned = !!currentMeeting?.componentsFlags?.isSharedNotesPinned;
+  const shouldShowSharedNotesOnPresentationArea = isGridLayout
+    ? isSharedNotesPinned && isSidebarContentOpen
+    : isSharedNotesPinned;
 
   const [pinSharedNotes] = useMutation(PIN_NOTES);
   const ejectPresentationAreaContent = useEjectPresentationAreaContent();
@@ -253,9 +256,9 @@ const NotesContainerGraphql: React.FC<NotesContainerGraphqlProps> = (props) => {
       isOnMediaArea={isOnMediaArea}
       isVisible={isOnMediaArea && isGridLayout ? isVisible && isSidebarContentOpen : isVisible}
       padId={padId}
-      ignoreDelayforUnmount={sidebarContentToIgnoreDelay.includes(sidebarContent.sidebarContentPanel)
+      ignoreDelayforUnmount={isSidebarPanelIgnoringDelay
         || (isOnMediaArea && !!isGridLayout)}
-      sharedNotesOutput={sharedNotesOutput}
+      isMediaBoxEmpty={mediaBoxCollapse === 'zero'}
       amIPresenter={amIPresenter}
       handlePinSharedNotes={handlePinSharedNotes}
       shouldShowSharedNotesOnPresentationArea={shouldShowSharedNotesOnPresentationArea}
@@ -263,4 +266,4 @@ const NotesContainerGraphql: React.FC<NotesContainerGraphqlProps> = (props) => {
   );
 };
 
-export default injectWbResizeEvent(NotesContainerGraphql);
+export default injectWbResizeEvent(memo(NotesContainerGraphql));
