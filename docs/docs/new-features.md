@@ -93,7 +93,8 @@ bbb-graphql-middleware, bbb-shared-notes-server, bbb-export-annotations and the 
 
 The archive step copies meeting uploads referenced anywhere in `events.xml` into the raw recording's
 `file-uploads/` directory. Presentation processing copies that directory into its process directory.
-Published recordings do not include the uploads. The shared client settings
+The published presentation package includes only uploads referenced by published whiteboard shapes,
+and the video format publishes no uploaded files. The shared client settings
 `public.fileUpload.maxFileSizeKb` and `public.fileUpload.maxConcurrentUploads` control the per-file size
 shown by the client and the number of simultaneous browser uploads.
 

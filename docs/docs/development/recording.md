@@ -53,7 +53,9 @@ The Archive phase involves placing the captured media and events into a **raw** 
 Meeting uploads are archived selectively. The archive scans the complete `events.xml` and copies into
 `file-uploads/` only files whose canonical upload URL appears there. The directory is part of the raw
 recording format. Presentation processing copies `file-uploads/` into its process directory.
-No recording format includes those uploads in its published output.
+The presentation recording package includes only uploads referenced by its published whiteboard
+shapes. The video format publishes no uploaded files. Uploads that are not referenced by published
+whiteboard shapes are retained only in the raw recording.
 
 ![Record and Playback - Archive](/img/diagrams/record-and-playback-service-diagram-rap-archive.png)
 
