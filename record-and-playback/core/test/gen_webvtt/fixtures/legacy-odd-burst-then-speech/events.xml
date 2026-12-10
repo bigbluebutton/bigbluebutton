@@ -22,7 +22,7 @@
   </event>
   <event timestamp="22135110" module="CAPTION" eventname="EditCaptionHistoryEvent">
     <localeCode>en-US</localeCode>
-    <text> a new speaker starts here after a long pause</text>
+    <text> speaker starts here after a long pause</text>
     <locale>en-US</locale>
     <startIndex>91</startIndex>
     <endIndex>91</endIndex>

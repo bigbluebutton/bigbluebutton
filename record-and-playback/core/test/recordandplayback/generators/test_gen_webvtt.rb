@@ -99,6 +99,9 @@ class TestGenWebvtt < Minitest::Test
     refute_equal(last_of_burst, later)
     assert_equal(70_000, later[:start])
     assert_operator(last_of_burst[:end], :<=, later[:start])
+    # the update starts on a line of its own: the boundary is between these two cues
+    assert_equal('recording features and how', last_of_burst[:text])
+    assert_equal("speaker starts here after a long\npause", later[:text])
   end
 
   # Same, with the next update only 8 s after the burst: the single line left on the last
