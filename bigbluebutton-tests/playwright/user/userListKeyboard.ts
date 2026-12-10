@@ -8,6 +8,7 @@ export const RTL_LOCALE_PARAMETER = 'userdata-bbb_override_default_locale=ar';
 const PARTICIPANTS_LIST = '[role="list"][tabindex="0"]';
 const RAISED_HANDS_LIST = '[role="tabpanel"][tabindex="0"]';
 const MAX_STEPS = 10;
+const SECOND_ATTENDEE_EXTERNAL_ID = 'same-name-2';
 
 const pressUntilFocused = async (page: Page, key: string, target: Locator, description: string) => {
   for (let step = 0; step < MAX_STEPS; step += 1) {
@@ -16,6 +17,8 @@ const pressUntilFocused = async (page: Page, key: string, target: Locator, descr
   }
   await expect(target, description).toBeFocused();
 };
+
+export const SECOND_ATTENDEE_JOIN_PARAMETER = `userID=${SECOND_ATTENDEE_EXTERNAL_ID}`;
 
 export class UserListKeyboard extends MultiUsers {
   private get row() {
@@ -295,6 +298,27 @@ export class UserListKeyboard extends MultiUsers {
     await this.userPage.waitAndClick(e.muteMicButton);
     await expect(row.locator(e.audioStateMuted), 'should disable the mute action').toBeDisabled();
     await expect(whiteboardAction, 'should not take the focus from the action that has it').toBeFocused();
+  }
+
+  async focusGoesToTheRightRowWhenUsersShareTheName() {
+    await this.openUsersList();
+    const { page } = this.modPage;
+    const rows = page.locator(e.raisedHandsListItem);
+
+    // Attendee2 joined with the name of the first attendee and an id that identifies its row
+    await this.userPage2.waitAndClick(e.raiseHandBtn);
+    await expect(rows, 'should list the raised hand').toHaveCount(1);
+    await page.locator(RAISED_HANDS_LIST).focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(rows.first(), 'should focus the raised hand row').toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(rows.first().locator(e.lowerHandUserItem), 'should focus the lower hand action').toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(rows, 'should remove the row of the lowered hand').toHaveCount(0);
+    await expect(
+      page.locator(`${e.userListItem}[data-id="${SECOND_ATTENDEE_EXTERNAL_ID}"]`),
+      'should focus the row of the user whose hand was lowered, not the one with the same name',
+    ).toBeFocused();
   }
 
   async arrowsFollowTheTextDirection() {

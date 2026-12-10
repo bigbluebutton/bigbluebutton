@@ -8,7 +8,7 @@ import { MultiUsers } from './multiusers';
 import { PresenterRequest } from './presenterRequest';
 import { RaisedHands } from './raisedHands';
 import { Timer } from './timer';
-import { RTL_LOCALE_PARAMETER, UserListKeyboard } from './userListKeyboard';
+import { RTL_LOCALE_PARAMETER, SECOND_ATTENDEE_JOIN_PARAMETER, UserListKeyboard } from './userListKeyboard';
 import { UserListSearch } from './userListSearch';
 import {
   AUDIO_ONLY_TILE_SETTINGS_OVERRIDE,
@@ -184,6 +184,21 @@ test.describe.parallel('User', { tag: '@ci' }, () => {
       await userListKeyboard.initModPage(page, { createParameter: 'allowModsToUnmuteUsers=false', testInfo });
       await userListKeyboard.initUserPage(context, { testInfo });
       await userListKeyboard.focusStaysOnAnotherActionWhenTheMuteActionIsDisabledRemotely();
+    });
+
+    test('The focus goes to the row of the right user when two users have the same name', async ({
+      browser,
+      context,
+      page,
+    }, testInfo) => {
+      const userListKeyboard = new UserListKeyboard(browser, context);
+      await userListKeyboard.initPages(page, testInfo);
+      await userListKeyboard.initUserPage2(context, {
+        fullName: 'Attendee',
+        joinParameter: SECOND_ATTENDEE_JOIN_PARAMETER,
+        testInfo,
+      });
+      await userListKeyboard.focusGoesToTheRightRowWhenUsersShareTheName();
     });
 
     test('User list arrows follow the text direction', async ({ browser, context, page }, testInfo) => {

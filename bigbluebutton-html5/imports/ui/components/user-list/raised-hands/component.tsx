@@ -86,7 +86,7 @@ const RaisedHandsContainer: React.FC<{ searchQuery?: string }> = ({ searchQuery 
 
   // When the focused raised hand row goes away (for example the hand was lowered with the keyboard),
   // the focus would fall to the body: keep it in the user list instead.
-  const focusedRowRef = useRef<{ name: string | null; index: number; userId: string } | null>(null);
+  const focusedRowRef = useRef<{ index: number; userId: string } | null>(null);
   const listRef = useRef(filteredRaisedHands);
   listRef.current = filteredRaisedHands;
 
@@ -95,7 +95,7 @@ const RaisedHandsContainer: React.FC<{ searchQuery?: string }> = ({ searchQuery 
       const row = (event.target as HTMLElement | null)?.closest?.<HTMLElement>('[id^="raised-user-"]');
       const index = row ? Number.parseInt(row.id.split('-')[2], 10) : Number.NaN;
       const user = listRef.current[index];
-      focusedRowRef.current = user ? { name: user.name ?? null, index, userId: user.userId } : null;
+      focusedRowRef.current = user ? { index, userId: user.userId } : null;
     };
     document.addEventListener('focusin', onFocusIn);
     return () => document.removeEventListener('focusin', onFocusIn);
@@ -118,7 +118,7 @@ const RaisedHandsContainer: React.FC<{ searchQuery?: string }> = ({ searchQuery 
     const target = nextIndex >= 0
       ? document.getElementById(`raised-user-${nextIndex}`)
       : Array.from(document.querySelectorAll<HTMLElement>('[id^="user-index-"]'))
-        .find((el) => el.getAttribute('aria-label') === focused.name)
+        .find((el) => el.dataset.userId === focused.userId)
         || document.querySelector<HTMLElement>('[role="list"][tabindex="0"]');
     target?.focus();
   }, [filteredRaisedHands]);
