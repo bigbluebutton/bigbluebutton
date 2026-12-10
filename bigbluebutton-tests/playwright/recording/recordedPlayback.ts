@@ -262,7 +262,7 @@ export class RecordedPlayback extends Recording {
   }
 
   // Confirms the start, pause or resume the toast offers; returns when the client shows the new state.
-  private async toggleRecording(expectedLabel: string, description: string): Promise<number> {
+  protected async toggleRecording(expectedLabel: string, description: string): Promise<number> {
     await this.modPage.waitAndClick(e.recordingIndicator);
     await this.modPage.waitAndClick(e.confirmRecordingButton);
     await expect(this.recordingButton, description).toHaveAttribute('aria-label', expectedLabel, {
@@ -271,7 +271,7 @@ export class RecordedPlayback extends Recording {
     return Date.now();
   }
 
-  private async endRecordedMeeting(): Promise<number> {
+  protected async endRecordedMeeting(): Promise<number> {
     await this.modPage.waitAndClick(e.leaveMeetingDropdown);
     await this.modPage.waitAndClick(e.endMeetingButton);
     await this.modPage.hasElement(e.simpleModal, 'should display the confirm meeting end modal');

@@ -26,11 +26,16 @@ export interface Public {
   media: Media
   stats: Stats
   presentation: Presentation
+  fileUpload: FileUpload
   user: User
   userList: UserList
   whiteboard: Whiteboard
   clientLog: ClientLog
   virtualBackgrounds: VirtualBackgrounds
+}
+export interface FileUpload {
+  maxFileSizeKb: number
+  maxConcurrentUploads: number
 }
 export interface Locales {
   locale: string
@@ -609,6 +614,7 @@ export interface SharedNotes {
   staticFormattingToolbar: boolean
   importMarkdownEnabled: boolean
   exportMarkdownEnabled: boolean
+  insertImagesEnabled: boolean
 }
 
 export interface Media {

@@ -1233,6 +1233,20 @@ Automatic transcription is disabled by default: enable it with `public.app.audio
     - Notification should appear on the "Shared Notes" button for those users whose shared notes panel is closed.
     - After opening the shared notes panel, all clients should see the writing as well. The username will appear near the test that user is currently typing.
 
+### Inserting images in shared notes
+
+1. Enable `public.sharedNotes.insertImagesEnabled`, join with two users, and open Shared Notes.
+
+2. Paste an image, drop another image, and use both the toolbar button and the Image item in the `/` menu.
+
+    - Both users, and a user who joins later, should see every image.
+    - The upload panel should offer upload only, with no URL tab.
+    - A locked participant should not see insertion controls or insert an image.
+
+3. Export the notes as HTML, Markdown, and PDF.
+
+    - Every export should contain the images. The HTML and Markdown must not retain a live `/bigbluebutton/fileUpload/` URL.
+
 ### Exporting Shared notes [(Partially automated)](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/bigbluebutton-tests/playwright/sharednotes/blocknote/sharednotes.spec.ts)
 
 1. Open shared notes and click "Notes options" (three dots icon in the panel header)

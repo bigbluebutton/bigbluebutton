@@ -43,6 +43,16 @@ Set `unrecorded_days` in `/etc/default/bigbluebutton-cron-config`. With `unrecor
 
 BigBlueButton stores the uploaded presentations and the slides generated from them in `/var/bigbluebutton/<meetingId>/`, also when the meeting was created with `record=false`. The daily cleanup job deletes these directories `history` (default 5) days after the meeting. For recorded meetings, the archive step also copies them into the raw recording directory.
 
+#### BigBlueButton stores files uploaded during sessions
+
+The file upload service stores accepted files in `/var/bigbluebutton/<meetingId>/file-uploads/`. Stored names are random and do not contain the participant's original filename. The daily cleanup job removes the meeting directory after the configured `history` period.
+
+Participants in the same meeting read files through a URL signed for that path and participant. The nginx access log contains the participant's internal id, the path-specific signature and, for an upload, its single-use token. It never contains the session token. Browsers may retain a file in their private cache for one day. If `allowRequestsWithoutSession` is enabled, possession of a signed URL is sufficient until the meeting ends.
+
+Read authorization checks the signed address and the session cookie, not current meeting membership. bbb-web keeps that session until the participant signs out or the meeting ends, so a participant who leaves or is removed, or a guest who was not admitted, can still read a file whose signed address they know until the meeting ends, as already happens with presentation slides.
+
+With Docker Compose, the cleanup job runs only with the `recording` profile. Without that profile, neither uploaded files nor presentations in the meeting directory are removed automatically.
+
 ##### Resolution
 
 Lower `history` in `/etc/default/bigbluebutton-cron-config`.
@@ -59,6 +69,10 @@ Independent of recording, a running meeting is stored in several places, each wi
     documentExpireMinutesAfterMeetingEnd: 60
   ```
 
+  When image insertion is enabled, shared-notes exports and recordings embed the image bytes in
+  their HTML, Markdown, and PDF output. Those copies follow the retention period of the export or
+  recording that contains them, not the shorter lifetime of the live notes document.
+
 - The Learning Dashboard data (names, join and leave times, talk time, chat and poll activity) is written to `/var/bigbluebutton/learning-dashboard/`. bbb-web deletes the files `learningDashboardCleanupDelayInMinutes` (default 2) minutes after the meeting ended; `0` keeps them permanently, and a front end can set the value per meeting on the `create` call. The deletion is a timer inside bbb-web: if bbb-web is restarted during that delay, the files stay, because the daily cleanup job does not touch this directory. For recorded meetings the archive step keeps a copy in the raw recording directory. The dashboard can be turned off with `disabledFeatures=learningDashboard` in `/etc/bigbluebutton/bbb-web.properties`.
 - Redis holds the events of a recorded meeting until the recording scripts have stored them in the raw recording directory: the sanity step deletes them for meetings with recording marks, the archive step for meetings without.
 - When a meeting is created with `meetingKeepEvents=true` (or `defaultKeepEvents=true` is set in `bbb-web.properties`, default `false`), the events of the meeting are written to `/var/bigbluebutton/events/<meetingId>/events.xml` even if the meeting is not recorded. Breakout rooms inherit the parent meeting's value. No cleanup job removes these files.
@@ -66,6 +80,12 @@ Independent of recording, a running meeting is stored in several places, each wi
 #### BigBlueButton stores full raw recording data
 
 The raw data of a recorded meeting (audio, webcam and screen sharing files, events, presentations, shared notes, Learning Dashboard data) stays in `/var/bigbluebutton/recording/raw/<meetingId>/` after the recording was processed. The events cover the parts of the session before the presenter clicked the recording button; the media does too if `recordFullDurationMedia` is set. The daily cleanup job deletes the raw directory `published_days` (default 14) after the meeting was archived (it looks at the modification time of the raw `events.xml`), provided every enabled recording format was published successfully. Unpublishing a recording through the API does not change that, since it only moves the processed files. If any format failed, the raw directory is kept until it is deleted by hand (`bbb-record --delete`).
+
+The raw recording also keeps an uploaded file when its URL appears anywhere in the meeting events,
+including outside recording marks and in a public chat message that was later deleted. A file referenced
+only by private chat is not included. Published recordings do not include these uploads. Uploaded files
+in raw recordings follow the raw cleanup described above, including the cleanup of meetings without
+recording marks.
 
 ##### Resolution
 

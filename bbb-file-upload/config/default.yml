@@ -1,0 +1,18 @@
+expressServer:
+  host: 127.0.0.1
+  port: 8094
+storage:
+  backend: local
+  local:
+    basePath: /var/bigbluebutton
+limits:
+  maxFileSizeKb: 5120
+  maxImageDimensionPx: 4096
+  maxFilesPerMeeting: 1000
+  maxConcurrentUploadsPerUser: 2
+  maxConcurrentUploads: 16
+rateLimit:
+  windowInSeconds: 60
+  maxRequestsPerWindow: 60
+log:
+  level: info

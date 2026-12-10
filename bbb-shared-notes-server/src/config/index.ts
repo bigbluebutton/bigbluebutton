@@ -37,6 +37,13 @@ const installedPaths = (): ConfigPaths => ({
   overridePath: OVERRIDE_PATH,
 });
 
+function validateHttpUrl(name: string, value: string): void {
+  const url = URL.canParse(value) ? new URL(value) : undefined;
+  if (!url || !['http:', 'https:'].includes(url.protocol) || !url.hostname) {
+    throw new Error(`${name}=${value} is not an absolute HTTP URL`);
+  }
+}
+
 // The default file, then the override file, then the environment
 export function loadConfig(paths: ConfigPaths = installedPaths(), env: NodeJS.ProcessEnv = process.env): AppSettings {
   let config = load(readFileSync(paths.defaultPath, 'utf8')) as AppSettings;
@@ -70,6 +77,18 @@ export function loadConfig(paths: ConfigPaths = installedPaths(), env: NodeJS.Pr
   }
   if (env.POSTGRES_HOST) config.postgres.host = env.POSTGRES_HOST;
   if (env.POSTGRES_PASSWORD) config.postgres.password = env.POSTGRES_PASSWORD;
+  if (env.FILE_UPLOAD_ENDPOINT) config.fileUpload.endpoint = env.FILE_UPLOAD_ENDPOINT;
+  if (env.BBB_SHARED_NOTES_CONVERSION_TIMEOUT) {
+    if (/^[1-9]\d*$/.test(env.BBB_SHARED_NOTES_CONVERSION_TIMEOUT)) {
+      config.commandExecution.timeout = Number(env.BBB_SHARED_NOTES_CONVERSION_TIMEOUT);
+    } else {
+      console.warn(
+        `BBB_SHARED_NOTES_CONVERSION_TIMEOUT=${env.BBB_SHARED_NOTES_CONVERSION_TIMEOUT} is not a positive integer, using ${config.commandExecution.timeout}`
+      );
+    }
+  }
+
+  validateHttpUrl(env.FILE_UPLOAD_ENDPOINT ? 'FILE_UPLOAD_ENDPOINT' : 'fileUpload.endpoint', config.fileUpload.endpoint);
 
   return config;
 }

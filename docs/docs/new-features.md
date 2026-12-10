@@ -54,6 +54,14 @@ The dark theme is now a stylesheet of its own instead of DarkReader, which recol
 
 ### Engagement
 
+#### Paste and upload images in shared notes
+
+Shared notes can now accept PNG, JPEG, GIF, and WebP images by paste, drag and drop, the toolbar,
+or the editor's image menu. The feature is disabled by default with
+`public.sharedNotes.insertImagesEnabled`; it can also be disabled per meeting with
+`disabledFeatures=sharedNotesInsertImages`. Images are embedded in notes exports and recordings, so playback does
+not depend on the live meeting.
+
 #### Ask a participant to share their camera
 
 BigBlueButton 4.1 lets a moderator **ask a participant to turn on their webcam**. With the new `allowModsToRequestCameraShare` option set to `true`, moderators get an *Ask to share camera* entry in the user list; the participant is prompted and may accept or decline. Accepting takes them through the regular camera sharing flow, so the webcam is never started without their consent — a moderator cannot turn on someone's camera remotely. The default (`false`) hides the option entirely. This can be set server-wide in bbb-web's properties or per meeting on the `create` call.
@@ -83,9 +91,19 @@ The presenter can insert pages into the open presentation: a blank page, or the 
 
 BigBlueButton 4.1 can run on one server with Docker Compose, from container images built in the BigBlueButton repository, as an alternative to the package install. See [Install with Docker Compose](/administration/docker-compose).
 
+The installation now includes the `bbb-file-upload` package and the Docker Compose setup includes the `file-upload` service. It stores meeting-scoped resources in `/var/bigbluebutton` and is reached through nginx rather than a published port.
+
 #### Environment variables
 
-bbb-graphql-middleware, bbb-shared-notes-server, bbb-export-annotations and the recording processing read their addresses, ports and passwords also from environment variables, which win over their configuration files. On a package install they are unset and nothing changes; the variables are listed in [docker/README.md](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/docker/README.md#environment-variables).
+bbb-graphql-middleware, bbb-shared-notes-server, bbb-export-annotations and the recording processing read their addresses, ports and passwords also from environment variables, which win over their configuration files. Recording processing uses `FILE_UPLOAD_ENDPOINT` to retrieve meeting uploads referenced by events. On a package install they are unset and nothing changes; the variables are listed in [docker/README.md](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/docker/README.md#environment-variables).
+
+### Uploaded files in recordings
+
+The archive step copies meeting uploads referenced anywhere in `events.xml` into the raw recording's
+`file-uploads/` directory. Presentation processing copies that directory into its process directory.
+Published recordings do not include the uploads. The shared client settings
+`public.fileUpload.maxFileSizeKb` and `public.fileUpload.maxConcurrentUploads` control the per-file size
+shown by the client and the number of simultaneous browser uploads.
 
 Recent releases:
 
@@ -147,6 +165,8 @@ The keys of `presentation_text.json` follow the text file names (`slide-{pageId}
 
 - `allowModsToRequestCameraShare` added (default `false`). When `true`, moderators may ask a participant to share their webcam; the participant accepts or declines.
 - `defaultHideUsersWithoutCamera` added (default `false`). When `true`, meetings start with participants without a camera hidden from the webcam grid; per meeting it is the `hideUsersWithoutCamera` create parameter. See [Hide participants without camera](#hide-participants-without-camera).
+- `fileUploadMeetingQuotaMb` added (default `100`). It sets the meeting file quota in MB and must be a positive integer.
+- `fileUploadUserQuotaMb` added (default `25`). It sets the participant file quota in MB and must be a positive integer.
 
 ### bbb-apps-akka settings changes
 
@@ -162,6 +182,8 @@ These changes apply to the client configuration file (`/etc/bigbluebutton/bbb-ht
 - `public.chat.mentions.pickerLimit` (default `5`), `public.chat.mentions.pickerDebounceMs` (default `500`) and `public.chat.mentions.maxWords` (default `3`) - the mention list in the chat: how many participants it shows, the delay before a refined name is looked up, and how many words after the `@` still count as a name. See [Mention participants in the chat](#mention-participants-in-the-chat).
 - `public.layout.layoutViewEnabled` (default `true`) - whether moderators and the presenter get the Layout view button to hide participants without camera. Per meeting: `disabledFeatures=layoutView`. See [Hide participants without camera](#hide-participants-without-camera).
 - `public.presentation.insertPagesEnabled` (default `true`; absent counts as `false`) - allows the presenter to insert pages into the open presentation; bbb-apps-akka checks it on every request. See [Insert pages into a presentation](#insert-pages-into-a-presentation).
+- `public.fileUpload.maxFileSizeKb` (default `5120`) - the maximum file size the client accepts before upload, in kilobytes.
+- `public.fileUpload.maxConcurrentUploads` (default `2`) - the maximum number of uploads the client starts at the same time.
 
 ### Override file location changes
 

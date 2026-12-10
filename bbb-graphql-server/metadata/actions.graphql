@@ -502,6 +502,14 @@ type Mutation {
 }
 
 type Mutation {
+  fileUploadRequestToken(
+    surface: String!
+    requestId: String!
+    chatId: String
+  ): Boolean
+}
+
+type Mutation {
   presentationInsertBlankPage(
     presentationId: String!
     position: Int!

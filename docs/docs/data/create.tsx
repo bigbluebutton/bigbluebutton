@@ -406,6 +406,20 @@ const createEndpointTableData = [
     "description": (<>Setting to <code className="language-plaintext highlighter-rouge">0</code> will disable this threshold. Defines the max number of webcams a meeting can have simultaneously. (added 2.5.0)</>)
   },
   {
+    "name": "fileUploadMeetingQuotaMb",
+    "required": false,
+    "type": "Number",
+    "default": 100,
+    "description": (<>Maximum total size in MB of files stored for this meeting. The value must be a positive integer; zero does not disable the limit. Breakout rooms inherit the value and keep a separate total. (added 4.1)</>)
+  },
+  {
+    "name": "fileUploadUserQuotaMb",
+    "required": false,
+    "type": "Number",
+    "default": 25,
+    "description": (<>Maximum total size in MB stored by one participant in this meeting. The participant is identified by the <code className="language-plaintext highlighter-rouge">userID</code> supplied to <code>join</code>. In a breakout room the parent meeting identity is used when its session is available. The value must be a positive integer. (added 4.1)</>)
+  },
+  {
     "name": "maxPinnedCameras",
     "required": false,
     "type": "Number",
@@ -605,6 +619,9 @@ const createEndpointTableData = [
               <ul>
                 <li>
                   <code className="language-plaintext highlighter-rouge">sharedNotes</code> - <b>Shared Notes</b>
+                </li>
+                <li>
+                  <code className="language-plaintext highlighter-rouge">sharedNotesInsertImages</code> - <b>Paste, drop, and upload images in Shared Notes (added in BigBlueButton 4.1)</b>
                 </li>
               </ul>
             </li>
