@@ -1,0 +1,68 @@
+diff --git a/src/node/db/AuthorManager.js b/src/node/db/AuthorManager.js
+index 7413b58..50f29ab 100644
+--- a/src/node/db/AuthorManager.js
++++ b/src/node/db/AuthorManager.js
+@@ -24,6 +24,29 @@ const CustomError = require('../utils/customError');
+ const hooks = require('../../static/js/pluginfw/hooks.js');
+ const {randomString, padutils: {warnDeprecated}} = require('../../static/js/pad_utils');
+ 
++/**
++ * Maximum length of an author display name, in Unicode code points.
++ */
++const MAX_AUTHOR_NAME_LENGTH = 128;
++exports.MAX_AUTHOR_NAME_LENGTH = MAX_AUTHOR_NAME_LENGTH;
++
++/**
++ * Normalizes a display name received from a client: non-string values become null, surrounding
++ * whitespace is removed and the name is cut to MAX_AUTHOR_NAME_LENGTH code points (never in the
++ * middle of a surrogate pair). An empty result becomes null.
++ */
++const sanitizeAuthorName = (name) => {
++  if (typeof name !== 'string') return null;
++  // Cut by UTF-16 units first so Array.from() never walks a very long string.
++  let s = name.trimStart().slice(0, MAX_AUTHOR_NAME_LENGTH * 2 + 2).trim();
++  const codePoints = Array.from(s);
++  if (codePoints.length > MAX_AUTHOR_NAME_LENGTH) {
++    s = codePoints.slice(0, MAX_AUTHOR_NAME_LENGTH).join('').trim();
++  }
++  return s === '' ? null : s;
++};
++exports.sanitizeAuthorName = sanitizeAuthorName;
++
+ exports.getColorPalette = () => [
+   '#ffc7c7',
+   '#fff1c7',
+diff --git a/src/node/handler/PadMessageHandler.js b/src/node/handler/PadMessageHandler.js
+index cbb14a9..2032218 100644
+--- a/src/node/handler/PadMessageHandler.js
++++ b/src/node/handler/PadMessageHandler.js
+@@ -504,9 +504,11 @@ const handleGetChatMessages = async (socket, {data: {start, end}}) => {
+  * @param message the message from the client
+  */
+ const handleSuggestUserName = (socket, message) => {
+-  const {newName, unnamedId} = message.data.payload;
++  const {unnamedId} = message.data.payload;
++  const newName = authorManager.sanitizeAuthorName(message.data.payload.newName);
+   if (newName == null) throw new Error('missing newName');
+   if (unnamedId == null) throw new Error('missing unnamedId');
++  message.data.payload.newName = newName;
+   const padId = sessioninfos[socket.id].padId;
+   // search the author and send him this message
+   _getRoomSockets(padId).forEach((socket) => {
+@@ -525,7 +527,7 @@ const handleSuggestUserName = (socket, message) => {
+  */
+ const handleUserInfoUpdate = async (socket, {data: {userInfo: {name, colorId}}}) => {
+   if (colorId == null) throw new Error('missing colorId');
+-  if (!name) name = null;
++  name = authorManager.sanitizeAuthorName(name);
+   const session = sessioninfos[socket.id];
+   if (!session || !session.author || !session.padId) throw new Error('session not ready');
+   const author = session.author;
+@@ -801,6 +803,7 @@ const handleClientReady = async (socket, message) => {
+   await hooks.aCallAll('clientReady', message); // Deprecated due to awkward context.
+ 
+   let {colorId: authorColorId, name: authorName} = message.userInfo || {};
++  authorName = authorManager.sanitizeAuthorName(authorName);
+   if (authorColorId && !/^#(?:[0-9A-F]{3}){1,2}$/i.test(authorColorId)) {
+     messageLogger.warn(`Ignoring invalid colorId in CLIENT_READY message: ${authorColorId}`);
+     authorColorId = null;

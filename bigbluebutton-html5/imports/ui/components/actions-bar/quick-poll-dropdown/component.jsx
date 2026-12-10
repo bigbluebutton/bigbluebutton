@@ -66,8 +66,10 @@ const QuickPollDropdown = (props) => {
   // Utility function to escape special characters for regex
   const escapeRegExp = (string) => string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-  // Function to create a regex pattern
-  const createPattern = (values) => new RegExp(`.*(${escapeRegExp(values[0])}\\/${escapeRegExp(values[1])}|${escapeRegExp(values[1])}\\/${escapeRegExp(values[0])}).*`, 'gmi');
+  // Function to create a regex pattern. Callers only check whether it matches,
+  // so it has no leading/trailing ".*" (those make a failed search on a long
+  // line take quadratic time).
+  const createPattern = (values) => new RegExp(`(${escapeRegExp(values[0])}\\/${escapeRegExp(values[1])}|${escapeRegExp(values[1])}\\/${escapeRegExp(values[0])})`, 'gmi');
 
   const yesValue = intl.formatMessage(intlMessages.yesOptionLabel);
   const noValue = intl.formatMessage(intlMessages.noOptionLabel);
@@ -186,7 +188,10 @@ const QuickPollDropdown = (props) => {
 
   const hasTF = safeMatch(trueFalsePatt, content, false);
 
-  const pollRegex = /(?:^|\s{2,})(?:[1-9]|1[0-9]|[A-Sa-s])[.)]\s*.*/gm;
+  // \s\s matches a fixed two characters instead of the whole whitespace run,
+  // so the match stays linear on long runs of spaces (no lookbehind: Safari
+  // before 16.4 can't parse it).
+  const pollRegex = /(?:^|\s\s)(?:[1-9]|1[0-9]|[A-Sa-s])[.)]\s*.*/gm;
   let optionsPoll = safeMatch(pollRegex, content, []);
 
   const optionsWithLabels = [];
