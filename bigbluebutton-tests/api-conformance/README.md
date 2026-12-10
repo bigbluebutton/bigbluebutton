@@ -10,7 +10,7 @@ GraphQL as them (`graphql`), checks what the server did on the redis bus, in
 redis and on disk (`bus`, `redis` and `fs`, through a [tap](#the-tap-tap)),
 checks the callbacks and fetches it sent (`sink`, through a
 [sink](#the-sink-sink)), and records what a server answers. Cases that use
-`env` steps or response schemas are skipped until those are implemented.
+`env` steps or a `schema` check are skipped until those are implemented.
 bbb-api isn't in this tree yet; `targets/bbb-api.yaml` and
 `expectations/bbb-api.yaml` are ready for it.
 
@@ -22,7 +22,8 @@ runner/                  the bbb-conform Go module
 cases/<area>/<group>/    the suite's cases, e.g. cases/common/checksum/, cases/join/guest/,
                            cases/connection/authz/ (the nginx auth hooks) or
                            cases/system/keepalive/ (what bbb-web does unasked)
-fixtures/                files cases refer to or the sink serves (bodies, presentations, plugins)
+fixtures/                files cases refer to or the sink serves (bodies, presentations, plugins),
+                           and the response schemas (fixtures/schemas/)
 golden/<target>/         reviewed recordings of what a server answered
 catalogue/               the tables of bbb-web's settings (settings.yaml) and of its routes,
                            documented params and messageKeys (endpoints.yaml)
@@ -577,7 +578,9 @@ directory, which needn't exist until one does.
 With `--golden DIR` (e.g. `--golden ../golden/bbb-web`) it also checks the
 recordings: every case with something to record has one, none is stale or
 holds a secret, all come from one target, and none records a case that no
-longer exists. `go test ./...` runs this on the suite's `cases/` and
+longer exists. It then checks the [response schemas](#response-schemas-schemas)
+in the fixtures directory's `schemas/` against the recordings, if it has
+any. `go test ./...` runs this on the suite's `cases/` and
 `golden/bbb-web/`, and checks that every profile a case asks for is listed
 in `targets/bbb-web.yaml`; it skips that test when `cases/` is missing,
 unless `BBB_CONFORM_SUITE=1`. CI runs gofmt, `go vet` and these tests on
@@ -805,6 +808,71 @@ $.value.color "blue"
   `select`, the lines of the selected parts.
 - **Stale:** a case's sections follow from the case alone. When the case
   changes so that they no longer match, record it again.
+
+## Response schemas: `schemas`
+
+`fixtures/schemas/` holds a JSON Schema for each call or route the
+recordings hold answers of, in each body format: `getMeetingInfo.xml.json`,
+`getJoinUrl.json.json`, `version.xml.json` for the API's root call,
+`route-connection-graphql-authz.json.json` for a route of the target. Each
+has, under `$defs`, an `error` schema for the answers whose returncode is
+FAILED and a `success` schema for the others, as far as the recordings have
+them. They describe the fields and values bbb-web answers with, for bbb-api
+and for integrators, as the recordings hold them: normalized, so a masked
+value reads `<time>` or `<random>` rather than what bbb-web sent.
+
+`schemas` makes them from the recordings, and removes the schema files no
+recorded answer is for:
+
+```sh
+go run ./cmd/bbb-conform schemas --cases ../cases --golden ../golden/bbb-web
+```
+
+It reads each recorded answer with a whole XML or JSON body (not one
+ending `body cut short`), from a step that calls the API or a route and is
+compared (not `golden: document`), and folds its lines back into a tree:
+- **XML:** the document element is the one member of an object. An element
+  with no attributes or kids is its text; another is an object, with its
+  attributes as `@name`, its text beside them as `#text`, and its kids. An
+  element that occurs twice under one parent in any answer is an array in
+  all of them.
+- **JSON** is as it was.
+- **Lines don't mark where a repeated element ends:** a path that comes
+  round again starts the next one, and a repeat goes as deep as it can.
+  `<a><b>1</b></a><a><b>2</b></a>` reads as `<a><b>1</b><b>2</b></a>`, and
+  a JSON list's `$.x[].b 1` then `$.x[].c 2` reads as one item
+  `{"b":1,"c":2}`. In the answers the suite records, an element that
+  repeats is an item of one list (`<image>` in `<images>`) or has several
+  kids, and a JSON list's items have the same fields, so this doesn't
+  arise.
+
+Then each schema says:
+- **Fields:** every field an answer of the shape has, and no other. A field
+  every answer has is required. `metadata` and `customdata` take any member,
+  since the request names them (`meta_*`, `userdata-*`).
+- **Values,** as normalized: a `returncode` one of the values seen; a field
+  whose values were all `true` or `false`, either; all integers, an integer;
+  all masks (`<time>`, `<sha1(meetingID)>-<time>`), one of those seen; else
+  any string. An empty value seen beside them stays allowed. A value the
+  case chose, such as `${uid}`, is any string.
+
+`validate --golden` checks them against the recordings, so a recording that
+changes shape fails until the schema follows:
+- each answer fits its shape's schema for its outcome;
+- each field a schema names is in some answer, and each outcome it has
+  is some answer's;
+- each shape has a schema file, and each file a shape;
+- each file is, byte for byte, what `schemas` would write. That covers the
+  checks above, which say what is wrong, and also fails a schema wider than
+  the recordings: one that still allows a value, an array or an outcome
+  after its last answer went.
+
+After a deliberate change, record the cases, run `schemas`, and review the
+schemas' diff with the recordings'. A schema file is never edited by hand.
+
+A case's own `schema` check (`expect: {schema: schemas/x.json}`) isn't run
+yet: the recordings already compare every answer, so checking a schema at
+run time adds something only for a target whose steps aren't recorded.
 
 ## Case format
 
@@ -1290,7 +1358,7 @@ Content-Length). Set Content-Type either here or in `headers`, not both.
 | `jsonpath` | JSONPath (RFC 9535) → matcher. |
 | `body` | The whole body as text. |
 | `redirect` | `{host, path, query: {name: matcher}}`, from the parsed Location header. |
-| `schema` | A response schema under `fixtures/` (skipped until response schemas exist). |
+| `schema` | A response schema under `fixtures/`, such as `schemas/getMeetingInfo.xml.json` (not run yet: see [Response schemas](#response-schemas-schemas)). |
 
 A response whose body ends before it should (short of its
 Content-Length, or of its last chunk) fails its step with a `body` check,
