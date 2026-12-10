@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 import * as PluginSdk from 'bigbluebutton-html-plugin-sdk';
 import { UserListDropdownItemType } from 'bigbluebutton-html-plugin-sdk/dist/cjs/extensible-areas/user-list-dropdown-item/enums';
@@ -16,45 +16,67 @@ const intlMessages = defineMessages({
     id: 'app.userList.more',
     description: 'Text for identifying more options',
   },
+  moreAria: {
+    id: 'app.userList.toolbar.more.aria',
+    description: 'Accessible name of the user list toolbar button that opens the options menu of a user',
+  },
 });
 
-const renderPinnedToolbarOption = (pinnedToolbarOption: Omit<ToolbarEntry, 'allowed'>) => {
+interface PinnedToolbarOptionProps {
+  option: Omit<ToolbarEntry, 'allowed'>;
+}
+
+const PinnedToolbarOption: React.FC<PinnedToolbarOptionProps> = ({ option }) => {
   const {
-    key,
     onClick,
     dataTest,
     label,
+    ariaLabel,
     icon,
     disabled,
-  } = pinnedToolbarOption;
+  } = option;
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const activatedRef = useRef(false);
 
-  if (icon) {
-    return (
-      <Styled.ToolbarItem
-        key={key}
-        onClick={onClick}
-        data-test={dataTest}
-        disabled={disabled}
-      >
-        <Tooltip
-          title={label}
-        >
-          <Icon iconName={icon} />
-        </Tooltip>
-      </Styled.ToolbarItem>
-    );
-  }
+  // A disabled button cannot hold focus (e.g. after muting a user the item becomes
+  // a read-only state), so the focus goes back to the user row it belongs to.
+  useEffect(() => {
+    if (!disabled || !activatedRef.current) return;
+    activatedRef.current = false;
+    const { activeElement } = document;
+    if (activeElement && activeElement !== document.body && activeElement !== buttonRef.current) return;
+    const row = buttonRef.current?.closest<HTMLElement>('[role="listitem"]');
+    row?.focus();
+  }, [disabled]);
 
-  return (
+  const handleClick: React.MouseEventHandler = (event) => {
+    activatedRef.current = true;
+    onClick(event);
+  };
+
+  const button = (
     <Styled.ToolbarItem
-      key={key}
-      onClick={onClick}
+      ref={buttonRef}
+      type="button"
+      tabIndex={-1}
+      onClick={handleClick}
       data-test={dataTest}
       disabled={disabled}
-      hasText
+      aria-label={ariaLabel ?? label}
+      hasText={!icon}
     >
-      {label}
+      {icon ? <Icon iconName={icon} /> : label}
     </Styled.ToolbarItem>
+  );
+
+  if (!icon) return button;
+
+  // The anchor keeps the tooltip working when the button is disabled, since a
+  // disabled button does not receive pointer events.
+  return (
+    <Tooltip title={label}>
+      <Styled.ToolbarItemAnchor>{button}</Styled.ToolbarItemAnchor>
+    </Tooltip>
   );
 };
 
@@ -66,7 +88,7 @@ interface MuteStateToolbarItemProps {
 const MuteStateToolbarItem: React.FC<MuteStateToolbarItemProps> = ({ userId, resolve }) => {
   const { data: isUnmuted } = useWhoIsUnmuted(userId);
 
-  return renderPinnedToolbarOption(resolve(!isUnmuted));
+  return <PinnedToolbarOption option={resolve(!isUnmuted)} />;
 };
 
 const UserItemToolbar: React.FC<UserItemToolbarProps> = ({
@@ -114,8 +136,11 @@ const UserItemToolbar: React.FC<UserItemToolbarProps> = ({
             trigger={
               (
                 <Styled.MoreItems
+                  type="button"
+                  tabIndex={-1}
                   onClick={() => setOpenUserAction(subjectUser.userId)}
                   data-test="moreOptionsUserItemButton"
+                  aria-label={intl.formatMessage(intlMessages.moreAria, { userName: subjectUser.name })}
                 >
                   <Tooltip
                     title={intl.formatMessage(intlMessages.more)}
@@ -158,7 +183,7 @@ const UserItemToolbar: React.FC<UserItemToolbarProps> = ({
               resolve={allowedPinnedToolbarOption.resolve}
             />
           )
-          : renderPinnedToolbarOption(allowedPinnedToolbarOption)
+          : <PinnedToolbarOption key={allowedPinnedToolbarOption.key} option={allowedPinnedToolbarOption} />
       ))}
       {renderOtherToolbarOptions(addSeparator, onlyAllowedOtherToolbarOptions, userDropdownItems)}
     </Styled.ToolbarContainer>
