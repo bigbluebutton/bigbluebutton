@@ -900,7 +900,7 @@ With the room mode panel on, as in "Room mode panel for moderators":
     - The pre-flight screen should come up with no room mode panel
     - Click "Join session" and open the settings: there should be no "Room modes" tab
 
-2. Create a new session with `disabledFeatures=preFlight` and join it with `userdata-bbb_pre_flight=true`
+2. Create a new session with `disabledFeatures=preFlight` and join it with `userdata-bbb_pre_flight=true` [(Automated)](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/bigbluebutton-tests/playwright/pre-flight/preFlight.spec.ts)
 
     - You should join straight into the meeting, with the audio modal, as when the pre-flight is off
 
