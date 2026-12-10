@@ -24,10 +24,11 @@
 # - CaptionUpdatedEvent (current recordings): one event per update of a caption
 #   segment, i.e. an utterance of a speaker as the live transcription produces
 #   it, or a typed caption. Every event carries the whole text of the segment,
-#   its captionId, userId, locale and captionType. Each segment becomes its own
-#   run of cues, so several people speaking the same language at the same time
-#   no longer share one text buffer. With --speaker-names, a cue names its
-#   speaker whenever the speaker changes.
+#   its captionId, userId, locale and captionType; a segment is identified by
+#   its userId and captionId. Each segment becomes its own run of cues, so
+#   several people speaking the same language at the same time no longer share
+#   one text buffer. With --speaker-names, a cue names its speaker whenever the
+#   speaker changes.
 # - EditCaptionHistoryEvent (older recordings): character-index edits of one
 #   text per locale. Replayed as before, without speaker labels.
 
@@ -401,8 +402,8 @@ class Caption:
 
 
 class Segment:
-    """One caption segment of the per-segment format: the successive texts of a
-    captionId, each with the time it was recorded."""
+    """One caption segment of the per-segment format: the successive texts a
+    user sent with one captionId, each with the time it was recorded."""
 
     def __init__(self, caption_id, user_id, locale, caption_type):
         self.caption_id = caption_id
@@ -412,7 +413,7 @@ class Segment:
         self.updates = list()  # (timestamp, text)
         self.final = False
 
-    def update(self, timestamp, text, locale, user_id, is_final):
+    def update(self, timestamp, text, locale, is_final):
         # A late interim result after the final one would shorten the text again
         if self.final and not is_final:
             logger.debug("Ignoring interim update of finished segment '%s'", self.caption_id)
@@ -420,7 +421,6 @@ class Segment:
         self.final = self.final or is_final
         self.updates.append((timestamp, text))
         self.locale = locale
-        self.user_id = user_id
 
     @staticmethod
     def utf16_length(text):
@@ -484,17 +484,21 @@ class Segment:
 
 
 def segments_from_events(events):
-    """Caption segments keyed by captionId, in order of first appearance."""
+    """Caption segments keyed by userId and captionId, in order of first
+    appearance. The live caption table keeps one caption per user and
+    captionId too: updates of two users with the same captionId are two
+    segments, each in its own user's name."""
     segments = {}
     for event in events:
         if event["name"] != "caption_updated":
             continue
-        segment = segments.get(event["caption_id"])
+        key = (event["user_id"], event["caption_id"])
+        segment = segments.get(key)
         if segment is None:
-            segment = segments[event["caption_id"]] = Segment(
+            segment = segments[key] = Segment(
                 event["caption_id"], event["user_id"], event["locale"], event["caption_type"]
             )
-        segment.update(event["timestamp"], event["text"], event["locale"], event["user_id"], event["is_final"])
+        segment.update(event["timestamp"], event["text"], event["locale"], event["is_final"])
     logger.info("Found %d caption segment(s)", len(segments))
     return segments
 

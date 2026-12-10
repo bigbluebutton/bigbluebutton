@@ -230,6 +230,13 @@ class CaptionUpdatedEvents(unittest.TestCase):
         self.assertEqual(run.returncode, 0, run.failure_details())
         self.assertEqual(run.text('en-US'), 'Alice: the birch canoe slid')
 
+    def test_same_caption_id_from_two_users_is_two_segments(self):
+        # The live caption table keeps one caption per user and captionId: an update sent
+        # with the captionId of another user's utterance is a segment of its own
+        run = GenWebvttRun('segments-same-caption-id', names=NAMES)
+        self.assertEqual(run.returncode, 0, run.failure_details())
+        self.assertEqual(run.text('en-US'), f'Alice: {ALICE_1} Bob: {BOB_1}')
+
     def test_cues_carry_no_speaker_names_unless_supplied(self):
         # Run directly, without the names the recording scripts pass (anonymized as
         # configured), the generator must not fall back to the participants' real names

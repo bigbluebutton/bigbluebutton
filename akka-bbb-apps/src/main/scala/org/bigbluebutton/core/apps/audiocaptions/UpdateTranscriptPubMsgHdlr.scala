@@ -16,7 +16,8 @@ trait UpdateTranscriptPubMsgHdlr {
     val meetingId = liveMeeting.props.meetingProp.intId
 
     // Keeps the speaker's client in sync and, through the recorder, becomes the
-    // CaptionUpdatedEvent of the recording: one segment per transcriptId, whole text.
+    // CaptionUpdatedEvent of the recording: one segment per user and transcriptId,
+    // whole text.
     def broadcastEvent(userId: String, transcriptId: String, transcript: String, locale: String, result: Boolean): Unit = {
       val routing = Routing.addMsgToClientRouting(MessageTypes.DIRECT, meetingId, userId)
       val envelope = BbbCoreEnvelope(TranscriptUpdatedEvtMsg.NAME, routing)
