@@ -1067,8 +1067,9 @@ public:
     screenshareTroubleshootingLinks:
       1136: 'https://support.bigbluebutton.org/hc/en-us/articles/1500005316582-Share-my-screen#:~:text=Error%201136%3A%20Permission%20to%20capture,able%20to%20screen%20share%20again'
     livekit:
-      # livekit.url is the URL of the LiveKit server. Default value is 'wss://{window.location.hostname}/livekit'
-      #url: wss://LIVEKIT_HOST/livekit
+      # livekit.url is the URL of the LiveKit server. Empty means 'wss://{window.location.hostname}/livekit'.
+      # A cluster proxy sets it to the node, e.g. wss://bbb-01.example.com/livekit
+      url:
       # livekit.selectiveSubscription: whether to use selective subscription for all
       # applicable track sources. This overrides autoSubscribe.
       selectiveSubscription:
