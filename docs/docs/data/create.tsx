@@ -653,6 +653,13 @@ const createEndpointTableData = [
     "description": (<>Optional plain-text message appended after the standard recording notification description. It is shown only when recording notifications are enabled with <code className="language-plaintext highlighter-rouge">notifyRecordingIsOn=true</code>. If omitted or empty, the dialog is unchanged. HTML is displayed as text. (added 4.0)</>)
   },
   {
+    "name": "extractPresentationSpeakerNotes",
+    "required": false,
+    "type": "Boolean",
+    "default": false,
+    "description": (<>If it is true, the speaker notes of PowerPoint (<code>.ppt</code>, <code>.pptx</code>) and OpenDocument (<code>.odp</code>) presentations uploaded to the meeting are extracted during conversion and shown to the presenter and moderators. Extraction adds load to the server on every such conversion. Breakout rooms inherit the value of the parent meeting. The default value is taken from the <code className="language-plaintext highlighter-rouge">extractPresentationSpeakerNotes</code> property in <code>bbb-web.properties</code> (false). (added 4.0)</>)
+  },
+  {
     "name": "presentationUploadExternalUrl",
     "required": false,
     "type": "String",

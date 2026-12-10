@@ -56,6 +56,7 @@ public class Meeting {
 	private String learningDashboardAccessToken;
 	private ArrayList<String> disabledFeatures;
 	private Boolean notifyRecordingIsOn;
+	private boolean extractPresentationSpeakerNotes = false;
 	private String notifyRecordingAppend = "";
 	private String welcomeMsgTemplate;
 	private String welcomeMsg;
@@ -145,6 +146,7 @@ public class Meeting {
 		pluginManifests = builder.pluginManifests;
 		html5PluginSdkVersion = builder.html5PluginSdkVersion;
 		notifyRecordingIsOn = builder.notifyRecordingIsOn;
+		extractPresentationSpeakerNotes = builder.extractPresentationSpeakerNotes;
 		notifyRecordingAppend = builder.notifyRecordingAppend;
 		presentationUploadExternalDescription = builder.presentationUploadExternalDescription;
 		presentationUploadExternalUrl = builder.presentationUploadExternalUrl;
@@ -442,6 +444,10 @@ public class Meeting {
 
 	public Boolean getNotifyRecordingIsOn() {
 		return notifyRecordingIsOn;
+	}
+
+	public boolean getExtractPresentationSpeakerNotes() {
+		return extractPresentationSpeakerNotes;
 	}
 
 	public String getNotifyRecordingAppend() {
@@ -968,6 +974,7 @@ public class Meeting {
 		private ArrayList<PluginManifest> pluginManifests;
 		private String html5PluginSdkVersion;
 		private Boolean notifyRecordingIsOn;
+		private boolean extractPresentationSpeakerNotes = false;
 		private String notifyRecordingAppend = "";
 		private String presentationUploadExternalDescription;
 		private String presentationUploadExternalUrl;
@@ -1154,6 +1161,11 @@ public class Meeting {
 	    	this.notifyRecordingIsOn = b;
 	    	return this;
 	    }
+
+		public Builder withExtractPresentationSpeakerNotes(boolean b) {
+			this.extractPresentationSpeakerNotes = b;
+			return this;
+		}
 
 		public Builder withNotifyRecordingAppend(String message) {
 			this.notifyRecordingAppend = message;
