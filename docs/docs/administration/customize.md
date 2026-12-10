@@ -676,6 +676,10 @@ public:
                 users: 100
 ```
 
+With the presentation minimized, the grid pages through every participant: each page holds up to the grid size (`desktopGridSizes`), the cameras first and then the users without a camera. The page sizes above cap how many of those tiles are cameras. A user who turns "Video pagination" off gets a single page, with a "+N" tile for whoever does not fit.
+
+Moderators and the presenter can set how many tiles a page holds for the whole meeting, from "Layout view" in the actions bar, up to the grid size. Once set, it also replaces the configured desktop page sizes, except while a threshold applies: its sizes still cap the cameras. To keep a stream budget, keep the thresholds, or turn the Layout view off with `public.layout.layoutViewEnabled: false`.
+
 In the example above, `paginationToggleEnabled: false` hides the "Video pagination" switch in Settings, so no user can turn pagination off. To let only moderators change it, leave `paginationToggleEnabled: true` and set `paginationToggleModeratorOnly: true`:
 
 ```

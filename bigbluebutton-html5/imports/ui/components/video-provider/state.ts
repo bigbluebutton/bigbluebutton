@@ -1,5 +1,6 @@
 import { makeVar, useReactiveVar } from '@apollo/client';
 import type { ConnectingStream, Stream } from './types';
+import type { GridPagesInput } from './grid-pages';
 
 interface State {
   isConnecting: boolean;
@@ -8,6 +9,13 @@ interface State {
   numberOfPages: number;
   pageSize: number;
   paginationEnabled: boolean;
+  // Who the pages reach: everyone the grid can show, or the active cameras.
+  pageTotalKind: 'participants' | 'cameras' | null;
+  pageTotal: number;
+  // The page plan's inputs, so the Layout view can count pages for another value.
+  gridPagesInput: Omit<GridPagesInput, 'tilesPerPage' | 'cameraCap'> | null;
+  pagedStreamCount: number;
+  pagedPrivilegedCount: number;
   userId: string | null;
 }
 
@@ -18,6 +26,11 @@ const videoState = makeVar<State>({
   numberOfPages: 0,
   pageSize: 0,
   paginationEnabled: false,
+  pageTotalKind: null,
+  pageTotal: 0,
+  gridPagesInput: null,
+  pagedStreamCount: 0,
+  pagedPrivilegedCount: 0,
   userId: null,
 });
 

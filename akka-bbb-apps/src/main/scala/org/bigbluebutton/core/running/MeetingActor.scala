@@ -650,6 +650,7 @@ class MeetingActor(
       case m: BroadcastPushLayoutMsg          => handleBroadcastPushLayoutMsg(m)
       case m: SetScreenshareAsContentReqMsg   => handleSetScreenshareAsContentReqMsg(m)
       case m: SetHideUsersWithoutCameraReqMsg => handleSetHideUsersWithoutCameraReqMsg(m)
+      case m: SetTilesPerPageReqMsg         => handleSetTilesPerPageReqMsg(m)
 
       // Pads
       case m: BNSharedNotesCreatedEvtMsg      => padsApp2x.handle(m, liveMeeting, msgBus)

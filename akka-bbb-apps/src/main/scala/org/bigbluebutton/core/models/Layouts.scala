@@ -75,6 +75,14 @@ object Layouts {
     instance.hideUsersWithoutCamera
   }
 
+  def setTilesPerPage(instance: Layouts, tilesPerPage: Option[Int]) = {
+    instance.tilesPerPage = tilesPerPage
+  }
+
+  def getTilesPerPage(instance: Layouts): Option[Int] = {
+    instance.tilesPerPage
+  }
+
   def setRequestedBy(instance: Layouts, setBy: String) = {
     instance.setByUser = setBy;
   }
@@ -95,6 +103,7 @@ class Layouts {
   private var presentationVideoRate: Double = 0;
   private var screenshareAsContent: Boolean = false;
   private var hideUsersWithoutCamera: Boolean = false;
+  private var tilesPerPage: Option[Int] = None;
 }
 
 object LayoutsType {

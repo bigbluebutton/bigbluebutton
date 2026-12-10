@@ -271,6 +271,12 @@ type Mutation {
 }
 
 type Mutation {
+  meetingLayoutSetTilesPerPage(
+    tilesPerPage: Int!
+  ): Boolean
+}
+
+type Mutation {
   meetingLayoutSetHideUsersWithoutCamera(
     hideUsersWithoutCamera: Boolean!
   ): Boolean

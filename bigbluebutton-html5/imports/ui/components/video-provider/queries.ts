@@ -78,19 +78,15 @@ export const GRID_USERS_COUNT_SUBSCRIPTION = gql`
 // The current user is intentionally NOT special-cased here (no per-user variable, so
 // Hasura can still multiplex this subscription); self is re-added client-side instead.
 export const GRID_USERS_SUBSCRIPTION = gql`
-  subscription GridUsers($limit: Int!, $moderatorValues: [Boolean!]) {
+  subscription GridUsers($limit: Int!, $offset: Int!, $moderatorValues: [Boolean!]) {
     user(
       where: {
-        cameras_aggregate: {
-          count: {
-            predicate: { _eq: 0 },
-          },
-        },
         bot:{ _eq: false },
         isSharingCamera: { _eq: false },
         isModerator: { _in: $moderatorValues },
       },
       limit: $limit,
+      offset: $offset,
       order_by: [{ nameSortable: asc }, { userId: asc }],
     ) {
       meetingId
@@ -113,6 +109,23 @@ export const GRID_USERS_SUBSCRIPTION = gql`
         joined
         listenOnly
         userId
+      }
+    }
+  }
+`;
+
+// How many users GRID_USERS_SUBSCRIPTION can return, with the same filter.
+export const GRID_AVATARS_COUNT_SUBSCRIPTION = gql`
+  subscription GridAvatarsCount($moderatorValues: [Boolean!]) {
+    user_aggregate(
+      where: {
+        bot:{ _eq: false },
+        isSharingCamera: { _eq: false },
+        isModerator: { _in: $moderatorValues },
+      },
+    ) {
+      aggregate {
+        count
       }
     }
   }
@@ -168,5 +181,6 @@ export default {
   VIDEO_STREAMS_SUBSCRIPTION,
   GRID_USERS_COUNT_SUBSCRIPTION,
   GRID_USERS_SUBSCRIPTION,
+  GRID_AVATARS_COUNT_SUBSCRIPTION,
   AUDIO_ONLY_USERS_SUBSCRIPTION,
 };

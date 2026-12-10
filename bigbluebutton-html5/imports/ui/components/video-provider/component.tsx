@@ -99,6 +99,7 @@ interface VideoProviderProps {
   totalNumberOfStreams: number;
   overflowCount: number;
   overflowUsers: GridItem[];
+  pendingAvatarCount: number;
   isUserLocked: boolean;
   currentVideoPageIndex: number;
   streams: VideoItem[];
@@ -1376,6 +1377,7 @@ class VideoProvider extends Component<VideoProviderProps, VideoProviderState> {
       isGridEnabled,
       overflowCount,
       overflowUsers,
+      pendingAvatarCount,
     } = this.props;
 
     return (
@@ -1389,6 +1391,7 @@ class VideoProvider extends Component<VideoProviderProps, VideoProviderState> {
           isGridEnabled,
           overflowCount,
           overflowUsers,
+          pendingAvatarCount,
         }}
         onVideoItemMount={this.createVideoTag}
         onVideoItemUnmount={this.destroyVideoTag}
