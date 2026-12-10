@@ -74,8 +74,13 @@ const APP_CRASH_METADATA = {
   logMessage: 'Possible whiteboard crash',
 };
 
-const isShown = ({ presentationIsOpen, presentationBounds }) => presentationIsOpen
-  && !!presentationBounds?.width && !!presentationBounds?.height;
+// Shown: open, the media box has an area, and the presentation has measured its own box.
+const isShown = ({ presentationIsOpen, mediaBoxCollapse, presentationAreaSize }) => (
+  presentationIsOpen
+  && mediaBoxCollapse !== 'zero'
+  && !!presentationAreaSize?.presentationAreaWidth
+  && !!presentationAreaSize?.presentationAreaHeight
+);
 
 class Presentation extends PureComponent {
   constructor() {
