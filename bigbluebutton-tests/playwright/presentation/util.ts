@@ -12,6 +12,7 @@ import {
 import { elements as e } from '../core/elements';
 import { ClientSettingsOverrides, Page } from '../core/page';
 import { pageStripes, STRIPE_COLORS, STRIPE_MAX_COLOR_DISTANCE, STRIPE_MIN_HEIGHT_PX } from '../core/pageNumberStripes';
+import { getDefaultLocaleValue } from '../core/util';
 
 // The host never resolves: the browser only gets this video through routeExternalVideo.
 export const EXTERNAL_VIDEO_URL = 'https://bbb-test-stub.local/external-video.webm';
@@ -850,4 +851,26 @@ export async function startUpload(testPage: Page, file: GeneratedFile) {
 // The upload toast of a file, whatever state it shows.
 export function uploadToastOf(testPage: Page, fileName: string): Locator {
   return testPage.page.locator(e.presentationUploadProgressToast).filter({ hasText: fileName });
+}
+
+export type SlidePreloads = { failed: string[] };
+
+// Right after the join the client preloads the next slides with fetch() (presentation/container.jsx), while the
+// whiteboard loads the shown slide as an image. Fails every slide fetch, as a CORS refusal does, and records in
+// the page whether the whiteboard's recovery message ever shows: it is only shown for a few seconds.
+// Call it before the join.
+export async function failSlidePreloads(page: PlaywrightPage): Promise<SlidePreloads> {
+  const preloads: SlidePreloads = { failed: [] };
+  await page.route('**/bigbluebutton/presentation/**/svg/*', async (route) => {
+    if (route.request().resourceType() !== 'fetch') return route.continue();
+    preloads.failed.push(new URL(route.request().url()).pathname);
+    return route.abort('failed');
+  });
+  await page.addInitScript((message) => {
+    const win = window as Window & { recoveryMessageShown?: boolean };
+    setInterval(() => {
+      if (document.body?.textContent?.includes(message)) win.recoveryMessageShown = true;
+    }, 100);
+  }, getDefaultLocaleValue('app.errorBoundary.attemptingToRecover'));
+  return preloads;
 }
