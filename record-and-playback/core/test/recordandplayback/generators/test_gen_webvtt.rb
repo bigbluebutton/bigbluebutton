@@ -76,15 +76,22 @@ class TestGenWebvtt < Minitest::Test
     assert_operator(last_of_burst[:end] - last_of_burst[:start], :<=, 4 * MIN_DISPLAY_MS)
   end
 
-  # A burst with an odd number of lines (3) followed, much later, by another update: the
-  # page slice must stay inside the burst, so the later speech keeps its own time.
-  def test_speech_after_an_odd_sized_burst_starts_when_it_arrived
-    dir = Dir.mktmpdir('webvtt-odd')
-    fixture = File.join(CORE, 'test', 'gen_webvtt', 'fixtures', 'legacy-odd-burst-then-speech')
+  # The cues gen_webvtt makes from one of the fixtures of the test.
+  def cues_of(fixture_name)
+    dir = Dir.mktmpdir('webvtt-fixture')
+    fixture = File.join(CORE, 'test', 'gen_webvtt', 'fixtures', fixture_name)
     output, status = Open3.capture2e('python3', File.join(CORE, 'scripts', 'utils', 'gen_webvtt'),
                                      '-i', fixture, '-o', dir)
     assert(status.success?, "gen_webvtt failed:\n#{output}")
-    cues = parse_cues(File.read(File.join(dir, 'caption_en-US.vtt')))
+    parse_cues(File.read(File.join(dir, 'caption_en-US.vtt')))
+  ensure
+    FileUtils.rm_rf(dir)
+  end
+
+  # A burst with an odd number of lines (3) followed, much later, by another update: the
+  # page slice must stay inside the burst, so the later speech keeps its own time.
+  def test_speech_after_an_odd_sized_burst_starts_when_it_arrived
+    cues = cues_of('legacy-odd-burst-then-speech')
     # the burst arrives at 10 s (3 lines), the later update 60 s after it, at 70 s
     later = cues.find { |cue| cue[:text].include?('speaker starts here') }
     last_of_burst = cues.find { |cue| cue[:text].include?('recording features and how') }
@@ -92,8 +99,20 @@ class TestGenWebvtt < Minitest::Test
     refute_equal(last_of_burst, later)
     assert_equal(70_000, later[:start])
     assert_operator(last_of_burst[:end], :<=, later[:start])
-  ensure
-    FileUtils.rm_rf(dir)
+  end
+
+  # Same, with the next update only 8 s after the burst: the single line left on the last
+  # page would still be on screen at 18 s, but it must not take the speech into its cue.
+  def test_speech_shortly_after_an_odd_sized_burst_keeps_its_time
+    cues = cues_of('legacy-odd-burst-short-gap')
+    later = cues.find { |cue| cue[:text].include?('b b b') }
+    last_of_burst = cues.reverse.find { |cue| cue[:text].include?('a a a') }
+    assert(later && last_of_burst, "cues not found: #{cues}")
+    refute_equal(last_of_burst, later)
+    assert_equal(18_000, later[:start])
+    assert_equal(1, last_of_burst[:text].lines.length, "last page is not alone: #{last_of_burst}")
+    assert_operator(last_of_burst[:start], :<, later[:start])
+    assert_operator(last_of_burst[:end], :<=, later[:start])
   end
 
   def test_text_at_the_end_of_the_recording_is_shown_a_page_at_a_time

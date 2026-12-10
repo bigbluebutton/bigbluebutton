@@ -76,6 +76,8 @@ class CaptionLine:
         self.text = ""
         self.start_time = 0
         self.end_time = 0
+        # Last line of a group that page_simultaneous_lines() spread over time
+        self.ends_paged_group = False
 
 
 class Caption:
@@ -305,6 +307,7 @@ class Caption:
                 scale = 1
                 if j < len(lines):
                     scale = min(1, (lines[j].start_time - start_time) / sum(durations))
+                lines[j - 1].ends_paged_group = True
                 offset = 0
                 for page, duration in zip(pages, durations):
                     for line in page:
@@ -347,9 +350,10 @@ class Caption:
 
                 # If this end time would overlap with the next line, ether
                 # merge them into a single cue or un-overlap them if there's
-                # already multiple lines.
+                # already multiple lines. The last page of a paged group is never
+                # merged: the next update keeps the time it arrived at.
                 if end_time > next_start_time:
-                    if len(text.splitlines()) < 2:
+                    if len(text.splitlines()) < 2 and not line.ends_paged_group:
                         next_line.text = text + "\n" + next_line.text
                         next_line.start_time = start_time
                         continue
