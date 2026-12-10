@@ -1562,6 +1562,12 @@ class ApiController {
     }
   }
 
+  // The original-file download setting also governs a download requested by a
+  // document in create/insertDocument.
+  private static boolean documentDownloadable(Meeting conf, boolean requested) {
+    return requested && !conf.getDisabledFeatures().contains("downloadPresentationOriginalFile")
+  }
+
   // Validates the request's documents on the request thread, while failures are still tied to
   // the request. Returns [status, tasks, requested, dropped]: running tasks submits the accepted
   // documents for download and processing, which the caller does only once it accepts the request.
@@ -1738,7 +1744,11 @@ class ApiController {
           isRemovable = java.lang.Boolean.parseBoolean(document.@removable.toString());
         }
         if (!StringUtils.isEmpty(document.@downloadable.toString())) {
-          isDownloadable = java.lang.Boolean.parseBoolean(document.@downloadable.toString());
+          boolean downloadRequested = java.lang.Boolean.parseBoolean(document.@downloadable.toString())
+          isDownloadable = documentDownloadable(conf, downloadRequested)
+          if (downloadRequested && !isDownloadable) {
+            log.warn "Ignoring downloadable=true: downloadPresentationOriginalFile is disabled for meeting ${conf.getInternalId()}"
+          }
         }
         // The array has already been processed to let the first be the current. (This way it is
         // ensured that only one document is current)

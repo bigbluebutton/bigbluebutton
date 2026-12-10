@@ -128,24 +128,11 @@ case class PresentationPod(id: String, currentPresenter: String,
     }
   }
 
-  def setPresentationDownloadable(presentationId: String, downloadable: Boolean, downloadFileExtension: String): Option[PresentationPod] = {
-    var tempPod: PresentationPod = this
-    presentations.values foreach (curPres => { // unset previous current presentation
-      if (curPres.id != presentationId) {
-        val newPres = curPres.copy(downloadable = downloadable, downloadFileExtension = downloadFileExtension)
-        tempPod = tempPod.addPresentation(newPres)
-      }
-    })
-
-    presentations.get(presentationId) match { // set new current presentation
-      case Some(pres) =>
-        val cp = pres.copy(downloadable = downloadable, downloadFileExtension = downloadFileExtension)
-        tempPod = tempPod.addPresentation(cp)
-      case None => None
+  // Only the target presentation changes; each presentation's download state is its own.
+  def setPresentationDownloadable(presentationId: String, downloadable: Boolean, downloadFileExtension: String): Option[PresentationPod] =
+    presentations.get(presentationId) map { pres =>
+      addPresentation(pres.copy(downloadable = downloadable, downloadFileExtension = downloadFileExtension))
     }
-
-    Some(tempPod)
-  }
 
   def setCurrentPage(presentationId: String, pageId: String): Option[PresentationPod] = {
     for {
