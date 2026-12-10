@@ -185,6 +185,13 @@ test.describe.parallel('User', { tag: '@ci' }, () => {
       await emojiRain.emojiRainTest(true);
     });
 
+    test('Emoji rain shows the reaction as text', async ({ browser, context, page }, testInfo) => {
+      const emojiRain = new MultiUsers(browser, context);
+      const setReactionEmoji = await emojiRain.overrideReactionStream();
+      await emojiRain.initModPage(page, { testInfo, clientSettingsOverrides: emojiRainSettingsOverride(true) });
+      await emojiRain.emojiRainTextTest(setReactionEmoji);
+    });
+
     test('Emoji rain disabled', async ({ browser, context, page }, testInfo) => {
       const emojiRain = new MultiUsers(browser, context);
       await emojiRain.initModPage(page, { testInfo, clientSettingsOverrides: emojiRainSettingsOverride(false) });
