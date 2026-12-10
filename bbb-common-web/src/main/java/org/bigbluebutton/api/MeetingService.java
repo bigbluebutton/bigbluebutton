@@ -71,8 +71,6 @@ import org.slf4j.LoggerFactory;
 
 import com.google.gson.Gson;
 
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
 
 import org.springframework.data.domain.*;
 
@@ -1733,15 +1731,34 @@ public class MeetingService implements MessageListener {
     return recordingService.getDownloadablePresentationFile(meetingId, presId, presFilename);
   }
 
+  /**
+   * Reads the BigBlueButton version from the release file.
+   *
+   * @param releaseFile path to the release file, which contains a line like {@code BIGBLUEBUTTON_RELEASE=3.0.0}
+   * @return the version, or an empty string if the file cannot be read or has no such line; never {@code null}
+   */
+  static String readBbbVersion(java.nio.file.Path releaseFile) {
+    try {
+      String content = java.nio.file.Files.readString(releaseFile);
+      Optional<String> version = content.lines()
+          .filter(line -> line.startsWith("BIGBLUEBUTTON_RELEASE="))
+          .findFirst()
+          .map(line -> StringUtils.substringAfter(line, "=").trim());
+      if (version.isEmpty()) {
+        log.error("No BIGBLUEBUTTON_RELEASE line in {}", releaseFile);
+      }
+      return version.orElse("");
+    } catch (IOException e) {
+      log.error("Could not read BigBlueButton version from {}", releaseFile, e);
+      return "";
+    }
+  }
+
   public void start() {
     log.info("Starting Meeting Service.");
     try {
       processMessage = true;
-      Process p = Runtime.getRuntime().exec(new String[]{"/bin/sh", "-c", "cat /etc/bigbluebutton/bigbluebutton-release | cut -d '=' -f2"});
-
-      BufferedReader reader = new BufferedReader(new InputStreamReader(p.getInputStream()));
-
-      String apiVersionFromFile = reader.readLine();
+      String apiVersionFromFile = readBbbVersion(java.nio.file.Path.of("/etc/bigbluebutton/bigbluebutton-release"));
 
       paramsProcessorUtil.setBbbVersion(apiVersionFromFile);
       PluginUtils.setBbbVersion(apiVersionFromFile);
