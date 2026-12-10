@@ -19,9 +19,9 @@ on:
   workflow_dispatch:
     inputs:
       jobs:
-        description: "all = the full pipeline; presentation-conversion = build, install and the presentation conversion suite only"
+        description: "all = the full pipeline; presentation-conversion = build, install and the presentation conversion suite only; cluster-proxy = build, install and the cluster proxy job only"
         type: choice
-        options: [presentation-conversion, all]
+        options: [presentation-conversion, cluster-proxy, all]
         default: presentation-conversion
       bless:
         description: "Presentation conversion: write goldens from this run and upload them as an artifact"
@@ -1314,14 +1314,167 @@ jobs:
         with:
           name: bbb-logs-presentation-conversion
           path: ./bbb-logs.tar.gz
+  detect-cluster-proxy-changes:
+    runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
+    outputs:
+      run: ${{ steps.gate.outputs.cluster_proxy }}
+      reason: ${{ steps.gate.outputs.reason }}
+    steps:
+      - name: Checkout PR's source merged into its target branch
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v5
+        with:
+          ref: refs/pull/${{ github.event.number }}/merge
+          fetch-depth: 2
+      - name: Checkout commit/branch
+        if: github.event_name != 'pull_request'
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref }}
+      - name: Decide whether the cluster proxy job runs
+        id: gate
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HAS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'trigger for cluster proxy test') }}
+          DISPATCH_JOBS: ${{ inputs.jobs }}
+          REF_NAME: ${{ github.ref_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: .github/scripts/cluster-proxy-gate.sh
+  # The HTML5 client served through a cluster proxy (docs/docs/administration/cluster-proxy.md).
+  # The runner is the node and, under a second host name, the proxy: cluster-proxy-setup.sh
+  # applies the guide step by step, cluster-proxy-smoke.sh checks the setup with curl, then
+  # the gate tests tagged @cluster run with the client on the proxy's origin (BBB_CLIENT_URL).
+  # Two variants: a proxy on the node's site, and one on another site, which needs the guide's
+  # cross-site cookie step.
+  install-and-run-cluster-proxy-tests:
+    needs:
+      - detect-cluster-proxy-changes
+      - unify-artifacts
+      - bbb-libreoffice-image
+    if: needs.detect-cluster-proxy-changes.outputs.run == 'true'
+    runs-on: ${{ vars.CI_HEAVY_RUNNER || 'ubuntu-24.04' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: same-site
+            proxy_host: proxy.bbb-ci.test
+          - variant: cross-site
+            proxy_host: bbb-proxy.test
+    env:
+      NODE_HOST: bbb-ci.test
+      NODE_LABEL: bbb-ci
+      PROXY_HOST: ${{ matrix.proxy_host }}
+      VARIANT: ${{ matrix.variant }}
+    steps:
+      - name: Checkout PR's source merged into its target branch
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v5
+        with:
+          ref: refs/pull/${{ github.event.number }}/merge
+      - name: Checkout commit/branch
+        if: github.event_name != 'pull_request'
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref }}
+      - name: Install BBB
+        timeout-minutes: 60
+        uses: ./.github/actions/install-bbb
+      - name: Set the node and the proxy up as the cluster proxy guide says
+        timeout-minutes: 15
+        run: sudo -E .github/scripts/cluster-proxy-setup.sh
+      - name: Check the setup with curl
+        env:
+          BBB_SECRET: bbbci
+        run: sudo -E .github/scripts/cluster-proxy-smoke.sh
+      - uses: actions/setup-node@v5
+        name: PLAYWRIGHT CACHE - Restore Playwright node modules from cache
+        with:
+          node-version: 24
+          cache: "npm"
+          cache-dependency-path: bigbluebutton-tests/playwright/package-lock.json
+      - name: PLAYWRIGHT CACHE - Restore Playwright binaries from cache
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/.cache/ms-playwright/
+          key: ${{ runner.os }}-playwright-chromium-bins-${{ hashFiles('bigbluebutton-tests/playwright/package-lock.json') }}
+      - name: Install test dependencies
+        working-directory: ./bigbluebutton-tests/playwright
+        timeout-minutes: 25
+        run: |
+          npm ci
+          npx playwright install-deps chromium
+          npx playwright install chromium
+      - name: Run the cluster proxy tests
+        working-directory: ./bigbluebutton-tests/playwright
+        timeout-minutes: 30
+        env:
+          NODE_EXTRA_CA_CERTS: /usr/local/share/ca-certificates/bbb-dev/bbb-dev-ca.crt
+          ACTIONS_RUNNER_DEBUG: true
+          BBB_URL: https://bbb-ci.test/bigbluebutton/
+          BBB_SECRET: bbbci
+          BBB_CLIENT_URL: https://${{ matrix.proxy_host }}/bbb-ci/html5client
+        run: npm run test-chromium-cluster-ci
+      - if: failure()
+        name: Upload blob report to GitHub Actions Artifacts
+        uses: actions/upload-artifact@v6
+        with:
+          name: blob-report-cluster-${{ matrix.variant }}
+          path: bigbluebutton-tests/playwright/blob-report
+          if-no-files-found: ignore
+      - if: failure()
+        name: Generate the HTML report from blob report
+        shell: bash
+        working-directory: ./bigbluebutton-tests/playwright
+        run: |
+          if [ -d "./blob-report" ]; then
+            npx playwright merge-reports --reporter html ./blob-report
+          else
+            echo "blob-report directory not found, skipping HTML report generation"
+          fi
+      - if: failure()
+        name: Upload HTML report to GitHub Actions Artifacts
+        uses: actions/upload-artifact@v6
+        with:
+          name: test-report_cluster-${{ matrix.variant }}
+          path: bigbluebutton-tests/playwright/playwright-report
+      - if: always()
+        name: Upload logs folder
+        uses: actions/upload-artifact@v6
+        with:
+          name: browser-logs-cluster-${{ matrix.variant }}
+          path: bigbluebutton-tests/playwright/logs
+      - if: failure()
+        name: Prepare artifacts
+        uses: ./.github/actions/prepare-artifacts
+      - if: failure()
+        name: Add the cluster proxy configuration to the artifacts
+        run: |
+          sudo cp /etc/bigbluebutton/nginx/bbb-cluster.nginx /etc/nginx/sites-available/bbb-cluster-proxy \
+            /etc/bigbluebutton/bbb-web.env /etc/bigbluebutton/bbb-graphql-middleware.yml \
+            /etc/bigbluebutton/bbb-graphql-server.env /var/log/nginx/bbb-cluster-proxy.access.log configs/ || true
+          sudo chmod a+r -R configs
+      - if: failure()
+        name: Upload bbb-configs artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: bbb-configs-cluster-${{ matrix.variant }}
+          path: configs
+      - if: failure()
+        name: Upload bbb-logs artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: bbb-logs-cluster-${{ matrix.variant }}
+          path: ./bbb-logs.tar.gz
   publish-report:
     if: always() && !contains(github.event.head_commit.message, 'Merge pull request')
     needs:
       - install-and-run-bbb-tests
       - install-and-run-plugin-tests
+      - install-and-run-cluster-proxy-tests
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
     env:
-      hasFailure: ${{ needs.install-and-run-bbb-tests.result == 'failure' || needs.install-and-run-plugin-tests.result == 'failure' }}
+      hasFailure: ${{ needs.install-and-run-bbb-tests.result == 'failure' || needs.install-and-run-plugin-tests.result == 'failure' || needs.install-and-run-cluster-proxy-tests.result == 'failure' }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
