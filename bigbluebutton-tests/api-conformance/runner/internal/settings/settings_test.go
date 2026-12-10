@@ -11,7 +11,7 @@ import (
 )
 
 func TestParseProperties(t *testing.T) {
-	p, err := ParseProperties(strings.NewReader("# a comment\n! another\n\nalpha=1\nbeta=  two words  \r\nempty=\ngamma.x=a=b\n"))
+	p, err := ParseProperties(strings.NewReader("# a comment\n! another\n \t\f# indented\n\nalpha=1\nbeta=  two words  \r\nempty=\ngamma.x=a=b\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,12 +47,14 @@ func TestParseProperties(t *testing.T) {
 		{"# x\rc=d\n", "a carriage return inside the line"}, // Java: a comment and c=d
 		{"a=caf\xc3\xa9\n", "a byte outside ASCII"},
 		{"a=caf\xe9\n", "a byte outside ASCII"},
-		{"a=1\na=2\n", "a is set twice"}, // a repeat
-		{"a: 1\n", "not key=value"},      // another separator
-		{"a 1\n", "not key=value"},       // another separator
-		{"  a=1\n", "not key=value"},     // indented
-		{"a.b =1\n", "not key=value"},    // a blank before =
-		{"1a=x\n", "not key=value"},      // not a key
+		{"a=1\na=2\n", "a is set twice"},   // a repeat
+		{"a: 1\n", "not key=value"},        // another separator
+		{"a 1\n", "not key=value"},         // another separator
+		{"  a=1\n", "not key=value"},       // indented
+		{"\v#hidden=2\n", "not key=value"}, // not a blank for Java, so a key
+		{"\v\n", "not key=value"},
+		{"a.b =1\n", "not key=value"}, // a blank before =
+		{"1a=x\n", "not key=value"},   // not a key
 		{"ok=1\nbad line\n", "line 2: not key=value"},
 	} {
 		if _, err := ParseProperties(strings.NewReader(tt.in)); err == nil || !strings.Contains(err.Error(), tt.want) {
@@ -126,6 +128,12 @@ func TestCheckGood(t *testing.T) {
 	if probs := Check(goodTable(), goodInputs(t)); len(probs) > 0 {
 		t.Errorf("problems with the good table:\n%s", strings.Join(probs, "\n"))
 	}
+	// The built-in default profile, the server's own file, needs none.
+	in := goodInputs(t)
+	in.Cases[0].Profile = "default" // create.welcome, a shipped case
+	if probs := Check(goodTable(), in); len(probs) > 0 {
+		t.Errorf("a shipped case under the default profile:\n%s", strings.Join(probs, "\n"))
+	}
 }
 
 func TestCheckProblems(t *testing.T) {
@@ -189,6 +197,14 @@ func TestCheckProblems(t *testing.T) {
 			in.Profiles["alt"].Values["serverURL"] = "https://localhost:8443"
 			tb.Settings[6].NoOther, tb.Settings[6].Other = "", []string{"create.welcome-alt"}
 		}, "serverURL: other: create.welcome-alt doesn't run under another value: create.welcome-alt (profile alt sets Tier 1's value)"},
+		{"a shipped case under a profile with no file", func(tb *Table, in *Inputs) {
+			in.Cases[0].Profile = "ship-test"
+			tb.Settings[1].Shipped = []string{"create.welcome"}
+		}, "welcome: shipped: create.welcome names profile ship-test, which has no ship-test.properties to run it under"},
+		{"an other case under a profile with no file", func(tb *Table, in *Inputs) {
+			delete(in.Profiles, "alt")
+			tb.Settings[7].Other = []string{"create.welcome-alt"}
+		}, "timeout: other: create.welcome-alt names profile alt, which has no alt.properties to run it under"},
 		{"no variant of a case runs under the shipped value", func(tb *Table, in *Inputs) {
 			in.Cases[5].Profile = "alt" // create.mixed-a; create.mixed-b already runs under alt
 			tb.Settings[1].Shipped = []string{"create.mixed"}

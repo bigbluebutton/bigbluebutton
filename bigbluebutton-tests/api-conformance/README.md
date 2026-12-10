@@ -10,7 +10,7 @@ GraphQL as them (`graphql`), checks what the server did on the redis bus, in
 redis and on disk (`bus`, `redis` and `fs`, through a [tap](#the-tap-tap)),
 checks the callbacks and fetches it sent (`sink`, through a
 [sink](#the-sink-sink)), and records what a server answers. Cases that use
-`env` steps or response schemas are skipped until those are implemented.
+`env` steps or a `schema` check are skipped until those are implemented.
 bbb-api isn't in this tree yet; `targets/bbb-api.yaml` and
 `expectations/bbb-api.yaml` are ready for it.
 
@@ -22,10 +22,11 @@ runner/                  the bbb-conform Go module
 cases/<area>/<group>/    the suite's cases, e.g. cases/common/checksum/, cases/join/guest/,
                            cases/connection/authz/ (the nginx auth hooks) or
                            cases/system/keepalive/ (what bbb-web does unasked)
-fixtures/                files cases refer to or the sink serves (bodies, presentations, plugins)
+fixtures/                files cases refer to or the sink serves (bodies, presentations, plugins),
+                           and the response schemas (fixtures/schemas/)
 golden/<target>/         reviewed recordings of what a server answered
-catalogue/               the tables of bbb-web's settings (settings.yaml) and of its routes and
-                           documented params (endpoints.yaml)
+catalogue/               the tables of bbb-web's settings (settings.yaml) and of its routes,
+                           documented params and messageKeys (endpoints.yaml)
 masks.yaml               extra normalization rules for diff and recordings
 masks.d/                 more of them, for a server that answers more than the suite records
 env/                     the Tier 1 stack (make -C env up) and config profiles
@@ -577,7 +578,9 @@ directory, which needn't exist until one does.
 With `--golden DIR` (e.g. `--golden ../golden/bbb-web`) it also checks the
 recordings: every case with something to record has one, none is stale or
 holds a secret, all come from one target, and none records a case that no
-longer exists. `go test ./...` runs this on the suite's `cases/` and
+longer exists. It then checks the [response schemas](#response-schemas-schemas)
+in the fixtures directory's `schemas/` against the recordings, if it has
+any. `go test ./...` runs this on the suite's `cases/` and
 `golden/bbb-web/`, and checks that every profile a case asks for is listed
 in `targets/bbb-web.yaml`; it skips that test when `cases/` is missing,
 unless `BBB_CONFORM_SUITE=1`. CI runs gofmt, `go vet` and these tests on
@@ -805,6 +808,71 @@ $.value.color "blue"
   `select`, the lines of the selected parts.
 - **Stale:** a case's sections follow from the case alone. When the case
   changes so that they no longer match, record it again.
+
+## Response schemas: `schemas`
+
+`fixtures/schemas/` holds a JSON Schema for each call or route the
+recordings hold answers of, in each body format: `getMeetingInfo.xml.json`,
+`getJoinUrl.json.json`, `version.xml.json` for the API's root call,
+`route-connection-graphql-authz.json.json` for a route of the target. Each
+has, under `$defs`, an `error` schema for the answers whose returncode is
+FAILED and a `success` schema for the others, as far as the recordings have
+them. They describe the fields and values bbb-web answers with, for bbb-api
+and for integrators, as the recordings hold them: normalized, so a masked
+value reads `<time>` or `<random>` rather than what bbb-web sent.
+
+`schemas` makes them from the recordings, and removes the schema files no
+recorded answer is for:
+
+```sh
+go run ./cmd/bbb-conform schemas --cases ../cases --golden ../golden/bbb-web
+```
+
+It reads each recorded answer with a whole XML or JSON body (not one
+ending `body cut short`), from a step that calls the API or a route and is
+compared (not `golden: document`), and folds its lines back into a tree:
+- **XML:** the document element is the one member of an object. An element
+  with no attributes or kids is its text; another is an object, with its
+  attributes as `@name`, its text beside them as `#text`, and its kids. An
+  element that occurs twice under one parent in any answer is an array in
+  all of them.
+- **JSON** is as it was.
+- **Lines don't mark where a repeated element ends:** a path that comes
+  round again starts the next one, and a repeat goes as deep as it can.
+  `<a><b>1</b></a><a><b>2</b></a>` reads as `<a><b>1</b><b>2</b></a>`, and
+  a JSON list's `$.x[].b 1` then `$.x[].c 2` reads as one item
+  `{"b":1,"c":2}`. In the answers the suite records, an element that
+  repeats is an item of one list (`<image>` in `<images>`) or has several
+  kids, and a JSON list's items have the same fields, so this doesn't
+  arise.
+
+Then each schema says:
+- **Fields:** every field an answer of the shape has, and no other. A field
+  every answer has is required. `metadata` and `customdata` take any member,
+  since the request names them (`meta_*`, `userdata-*`).
+- **Values,** as normalized: a `returncode` one of the values seen; a field
+  whose values were all `true` or `false`, either; all integers, an integer;
+  all masks (`<time>`, `<sha1(meetingID)>-<time>`), one of those seen; else
+  any string. An empty value seen beside them stays allowed. A value the
+  case chose, such as `${uid}`, is any string.
+
+`validate --golden` checks them against the recordings, so a recording that
+changes shape fails until the schema follows:
+- each answer fits its shape's schema for its outcome;
+- each field a schema names is in some answer, and each outcome it has
+  is some answer's;
+- each shape has a schema file, and each file a shape;
+- each file is, byte for byte, what `schemas` would write. That covers the
+  checks above, which say what is wrong, and also fails a schema wider than
+  the recordings: one that still allows a value, an array or an outcome
+  after its last answer went.
+
+After a deliberate change, record the cases, run `schemas`, and review the
+schemas' diff with the recordings'. A schema file is never edited by hand.
+
+A case's own `schema` check (`expect: {schema: schemas/x.json}`) isn't run
+yet: the recordings already compare every answer, so checking a schema at
+run time adds something only for a target whose steps aren't recorded.
 
 ## Case format
 
@@ -1290,7 +1358,7 @@ Content-Length). Set Content-Type either here or in `headers`, not both.
 | `jsonpath` | JSONPath (RFC 9535) → matcher. |
 | `body` | The whole body as text. |
 | `redirect` | `{host, path, query: {name: matcher}}`, from the parsed Location header. |
-| `schema` | A response schema under `fixtures/` (skipped until response schemas exist). |
+| `schema` | A response schema under `fixtures/`, such as `schemas/getMeetingInfo.xml.json` (not run yet: see [Response schemas](#response-schemas-schemas)). |
 
 A response whose body ends before it should (short of its
 Content-Length, or of its last chunk) fails its step with a `body` check,
@@ -1385,8 +1453,8 @@ unchanged: bbb-web runs with [JaCoCo](https://www.jacoco.org/)'s agent, and
 the report is built from the class files of the build that ran. The suite
 adds no unit tests for this; it is the coverage of these black-box cases.
 Which settings the cases check is in [Settings](#settings-settings), and
-which routes and params in [Endpoints](#endpoints-endpoints): coverage
-can't show either.
+which routes, params and keys in [Endpoints](#endpoints-endpoints):
+coverage can't show either.
 
 ```sh
 make -C env up COVERAGE=1     # bbb-web with the agent
@@ -1587,7 +1655,9 @@ must fit. The check fails on:
   `other` nor `noOther`, or both;
 - a case the suite doesn't have; a `shipped` case under a profile that sets
   the key; an `other` case under no profile, under one that doesn't set the
-  key, or under one that sets the shipped value (or Tier 1's). Values are
+  key, or under one that sets the shipped value (or Tier 1's); a `shipped`
+  or `other` case under a profile with no `<name>.properties`, which Tier 1
+  can't switch to (`default`, the server's own file, needs none). Values are
   compared as written: `${...}` in them isn't filled in;
 - a `ref` with a slash that names a file the suite doesn't have, or a
   heading the file doesn't have, as for the coverage triage's refs. The
@@ -1600,24 +1670,26 @@ behaviour, never a weakness (see [Public-repo rule](#public-repo-rule)).
 
 ## Endpoints: `endpoints`
 
-`catalogue/endpoints.yaml` lists what a client can ask bbb-web for: a row
-for each route of
+`catalogue/endpoints.yaml` lists what a client can ask bbb-web for, and
+the keys it can answer with: a row for each route of
 `bigbluebutton-web/grails-app/controllers/org/bigbluebutton/web/UrlMappings.groovy`,
-and a row for each param the API docs' tables list
-(`docs/docs/data/<call>.tsx`), with the cases that check what it does.
-`bbb-conform endpoints` checks the table against both and the suite:
+a row for each param the API docs' tables list
+(`docs/docs/data/<call>.tsx`), with the cases that check what it does, and
+a row for each messageKey bbb-web's code writes, with the cases that check
+a response carries it. `bbb-conform endpoints` checks the table against
+those sources and the suite:
 
 ```sh
 cd runner
 go run ./cmd/bbb-conform endpoints --md ../out/endpoints.md
 ```
 
-It prints the rows counted by kind, and `--md` writes them, the problems and
-the gap rows as Markdown. It exits 1 when the table doesn't fit
-UrlMappings.groovy, the docs or the suite. The runner's CI runs it
-(`TestSuiteEndpoints`), also for a PR that only changes UrlMappings.groovy
-or the docs' tables: a PR that adds a route or a documented param updates
-the table too.
+It prints the rows counted by kind, and `--md` writes them, the problems,
+the gap rows and the unreachable keys as Markdown. It exits 1 when the
+table doesn't fit its sources or the suite. The runner's CI runs it
+(`TestSuiteEndpoints`), also for a PR that only changes bbb-web's
+controllers, bbb-common-web's API code or the docs' tables: a PR that adds
+a route, a documented param or a key updates the table too.
 
 A route row:
 
@@ -1630,18 +1702,22 @@ A route row:
 
 | Field | Meaning |
 |---|---|
-| `path` | The mapping's path, as UrlMappings.groovy writes it. The rows follow its order; after them come the paths that only its catch-all mapping (`/bigbluebutton/$controller/$action?/$id?`) reaches and that the suite relies on, such as the API prefix itself. |
+| `path` | The mapping's path, as UrlMappings.groovy writes it. The rows follow its order; after them come the paths that only its catch-all mapping (`/bigbluebutton/$controller/$action?/$id?`) reaches and that cases reach, such as the API prefix itself. |
 | `via` | Only on those: `catch-all`. |
 | `controller` | The controller the mapping names, or, for a `via` row, the one the path names. |
 | `methods` | Each method the mapping takes, and the action it goes to; for a `via` row, the methods the suite relies on, each to the action the path names (`index` when it names none). |
 | `about` | What the route is for. |
-| `cases` | Only for a method no case sends to the path: cases that send it to a URL they capture, such as a slide's address from a conversion event, which the check can't follow. |
-| `outcome` | Instead of cases, for a method no case sends: `gap` (give the issue for its cases as `ref`) or `held` (see below). |
+| `outcome` | For a method no case sends: `gap` (give the issue for its cases as `ref`) or `held` (see below). |
 
 The check finds the cases that reach a route by itself: a call step names
 an API path, a `route:` step a path of `targets/bbb-web.yaml`, and a `url:`
 step that starts with `${baseUrl}` its own path. A route row doesn't list
-them.
+them. A URL a case captures, such as a slide's address from a conversion
+event, can point anywhere, so it doesn't count: a case that relies on one
+adds a `route:` step to the route. Each path under `/bigbluebutton/` that
+a case reaches needs a row, but those of the cases in
+`cases/common/removed`, which check that a removed call or route stays
+gone.
 
 A param row:
 
@@ -1655,45 +1731,98 @@ A param row:
 | Field | Meaning |
 |---|---|
 | `call`, `name` | The docs' table (its file name) and the param's name there. The rows follow the tables, a table at a time, in file name order, and each param in its table's order. |
-| `pattern` | What the cases send for it, when that isn't its name: `meta_*` for `meta`, which stands for the `meta_<name>` params. A name with a `*`, such as `userdata-*`, is its own pattern. |
+| `pattern` | What the cases send for it, when that isn't its name: `meta_*` for `meta`, which stands for the `meta_<name>` params. It can only be the name followed by `_*`. A name with a `*`, such as `userdata-*`, is its own pattern. |
 | `effect` | What it changes that a client can see. |
-| `cases` | Cases that check that, each of which sends the param (its pattern) to the call: in the query, the raw query, a form or multipart body, an inline XML body's `<module name=...>`, or, for `join`, a presence step's join params. |
+| `cases` | Cases that check that, each of which sends the param (its pattern) to the call: in the query, the raw query, a form or multipart body, an inline XML body's `<module name=...>`, or, for `join`, a presence step's join params. A `url:` step to `${baseUrl}/bigbluebutton/api/<call>` sends them too, and those in the URL's own query. |
 | `outcome` | Instead of cases: `gap` (an effect no case checks yet: give `effect`, and the issue for its cases as `ref`), `no-effect` (it changes nothing: give `ref`) or `held` (see below). |
 | `ref`, `note` | As above. They fit any row but a held one. |
 
+A key row:
+
+```yaml
+- key: "duplicateWarning"
+  about: "create was called again for a meeting that exists, with the same passwords or none: SUCCESS, with the existing meeting"
+  cases: [create.duplicates.warning]
+```
+
+| Field | Meaning |
+|---|---|
+| `key` | The key, as the code writes it. The rows are in alphabetical order, case ignored. |
+| `about` | What it tells a client: which calls answer with it, and when. |
+| `cases` | Cases that check a response carries it: a step expects it as the `messageKey` (or an `xpath` to `/response/messageKey`, a `jsonpath` to `$.response.messageKey`), as `/response/errors/error/key`, or in a join redirect's `errors` (`"key":"..."`, with `eq` or `contains`), or the compared recording of one of the case's steps holds it there (for a redirect, in its `errors` parameter). A `regex` that accepts it among others doesn't count, nor does a `golden: document` recording or a stale one. |
+| `outcome` | Instead of cases: `gap` (a key bbb-web answers with that no case checks yet: give `about`, and the issue for its cases as `ref`), `unreachable` (the code writes it, but no response carries it, or only in a race no case can time: give `note`, where the code writes it and why) or `held` (see below). |
+| `ref`, `note` | As above. They fit any row but a held one. |
+
+The check finds the keys in
+`bigbluebutton-web/grails-app/controllers`,
+`bbb-common-web/src/main/java/org/bigbluebutton/api` and
+`bbb-common-web/src/main/scala/org/bigbluebutton/api2/{domain,util}`,
+written as a literal in double or single quotes:
+- a constraint's `key = "k"` or `key() default "k"`;
+- `msgKey = "k"` or `messageKey = "k"`, or a JSON builder's
+  `messageKey "k"`;
+- an errors list's entry, `.add(new String[] {"k", ...})`;
+- an inline `<messageKey>k</messageKey>`;
+- the key argument of a response helper (`invalid`, `respondWithError`,
+  `respondWithJSONError`, `buildError`, `buildMeeting`,
+  `respondWithConference` and the others the check lists), called with
+  parentheses or, at the start of a line, without (`invalid "k", "m"`):
+  a literal, or a `static final` constant of the same file.
+
+Comments, `//` and `/* */`, are left out. A key written another way isn't
+found: a new helper that takes a key, or a key that reaches a helper
+through a variable or another file's constant. Add the helper or the form
+to the check (`runner/internal/endpoints/keys.go`).
+The presentation code's keys, and those of api2's bus code
+(`MsgBuilder.scala`, `bus/`, `meeting/`), go to akka-apps over the bus,
+not in a response, and aren't scanned.
+
 **`held`** marks a row the suite doesn't cover in public for now. A held
-row has no `effect`, `ref` or `note`, and the summary doesn't list it: the
-table says no more about it.
+row has no `ref` or `note`, nor a param's `effect` or a key's `about`, and
+the summary doesn't list it: the table says no more about it.
 
 A case is named by its ID and variant, as `getRecordings.filters.state-any`,
 or by its ID alone, which names its variants: then at least one of them
-must send the param. The check fails on:
+must send the param, or check the key. The check fails on:
 - a route or documented param with no row, a row for a path UrlMappings.groovy
   doesn't map (without `via`) or a param the docs don't list, two rows for
   one, or a row out of its source's order;
 - a route row whose `controller` or `methods` aren't the mapping's; a `via`
   row for a path the file maps, or one the catch-all can't reach, or whose
   `controller` or actions aren't the path's;
-- a route row without `about`; a method that no case sends, without `cases`
-  or an outcome; `cases` or an outcome where the check finds cases for every
-  method; a `cases` entry without a `url:` step of that method to a URL
-  the case captured (one that doesn't start with `${baseUrl}`, `${sinkUrl}`
-  or another URL the target gives);
-- a param row whose call has no route row; a row with both cases and an
+- a route row without `about`; a method that no case sends, without an
+  outcome; an outcome where the check finds cases for every method;
+- a path under `/bigbluebutton/` that cases reach but no row covers (the
+  problem lists them), such as a controller only the catch-all reaches;
+- a param row whose call has no route row; a `pattern` other than its
+  name followed by `_*`; a row with both cases and an
   outcome, or with neither (the problem lists cases that send the param);
   cases without `effect`; a case the suite doesn't have, or one that doesn't
   send the param to the call; an outcome without what it needs (above);
+- a key the code writes with no row, a row for a key it doesn't write, two
+  rows for one, or a row out of order;
+- a key row with both cases and an outcome, or with neither (the problem
+  lists cases that check the key); cases without `about`; a case the suite
+  doesn't have, or one that doesn't check the key; a `gap` or `unreachable`
+  row for a key a case checks; an outcome without what it needs (above);
 - a `ref` with a slash that names a file the suite doesn't have, or a
   heading the file doesn't have, as for the settings table.
 
-It stops, exiting 2, at what it can't read rather than miss a route or a
-param: in UrlMappings.groovy, a line that starts with a quoted path but
-isn't `"path"(controller: "name") {` (a `//` comment after it is fine), or
-a catch-all other than `/bigbluebutton/$controller/$action?/$id?(.${format})?`;
-in a docs table, an entry whose `name` isn't on a line of its own.
+It stops, exiting 2, at what it can't read rather than miss a route, a
+param or a key: in UrlMappings.groovy, a line that holds a quoted string
+starting with `/` but isn't `"path"(controller: "name") {` (such as
+`get "/x"(...)`, `'/x'(...)`, `name x: "/x"(...)` or a `group`), a
+mapping's path that is neither a literal starting with `/` nor a status
+code, or a catch-all other than
+`/bigbluebutton/$controller/$action?/$id?(.${format})?`; in a docs table,
+an entry whose `name` isn't on a line of its own; a directory of code it
+scans for keys that isn't there, or no key in any of them. Comments, `//`
+and `/* */`, are left out of UrlMappings.groovy and the docs' tables: a
+mapping or an entry in one isn't read.
 
-**A new route or documented param** gets its row in its source's order:
-say what it does, and name the cases that check it, or give it an outcome.
+**A new route, documented param or key** gets its row in its source's
+order: say what it does, and name the cases that check it, or give it an
+outcome.
 A row describes behaviour, never a weakness (see
 [Public-repo rule](#public-repo-rule)).
 

@@ -1,13 +1,16 @@
 // Package endpoints checks the suite's table of bbb-web's endpoints
 // (catalogue/endpoints.yaml): a row for each route of UrlMappings.groovy,
-// with the methods it maps, and a row for each param the API docs' tables
-// list (docs/docs/data/<call>.tsx), with the cases that check what it does.
+// with the methods it maps; a row for each param the API docs' tables list
+// (docs/docs/data/<call>.tsx), with the cases that check what it does; and a
+// row for each messageKey bbb-web's code writes, with the cases that check
+// a response carries it.
 //
-// The check keeps the table in step with both sources and with the suite:
-// a route or a documented param added upstream fails it until it has a row,
-// and a row's cases must exist and send what the row says. Which cases reach
-// a route is found from the cases themselves; a param row names its cases,
-// because sending a param isn't the same as checking what it does.
+// The check keeps the table in step with its sources and with the suite: a
+// route, a documented param or a key added upstream fails it until it has a
+// row, and a row's cases must exist and send or check what the row says.
+// Which cases reach a route is found from the cases themselves; a param row
+// names its cases, because sending a param isn't the same as checking what
+// it does.
 package endpoints
 
 import (
@@ -20,6 +23,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -41,16 +45,23 @@ const (
 const ViaCatchAll = "catch-all"
 
 // The API's paths. Cases name an API call (call: create), not its path; the
-// version endpoint is the API prefix itself.
+// version endpoint is the API prefix itself. Every path of bbb-web's is
+// under webPrefix.
 const (
 	apiPrefix   = "/bigbluebutton/api/"
 	versionPath = "/bigbluebutton/api"
+	webPrefix   = "/bigbluebutton/"
 )
+
+// removedDir holds the cases, under the cases directory, that check a
+// removed call or route stays gone: the paths they reach need no row.
+var removedDir = filepath.Join("common", "removed")
 
 // Table is catalogue/endpoints.yaml.
 type Table struct {
 	Routes []Route `yaml:"routes"`
 	Params []Param `yaml:"params"`
+	Keys   []Key   `yaml:"keys"`
 }
 
 // Route is one route: an explicit mapping of UrlMappings.groovy, or a path
@@ -61,21 +72,18 @@ type Route struct {
 	Controller string            `yaml:"controller"`
 	Methods    map[string]string `yaml:"methods"` // method -> action
 	About      string            `yaml:"about"`
-	// Cases reach the route through a URL they capture (a slide's address
-	// from a conversion event, say), which the check can't see: they're
-	// named for the methods it finds no case for.
-	Cases   []string `yaml:"cases,omitempty"`
-	Outcome string   `yaml:"outcome,omitempty"`
-	Ref     string   `yaml:"ref,omitempty"`
+	Outcome    string            `yaml:"outcome,omitempty"`
+	Ref        string            `yaml:"ref,omitempty"`
 }
 
 // Param is one param of one call, as the API docs list it.
 type Param struct {
 	Call string `yaml:"call"`
 	Name string `yaml:"name"`
-	// Pattern is what the cases send for it, when that isn't the name: meta
-	// stands for meta_<name>, so its pattern is meta_*. A name with a * is
-	// its own pattern.
+	// Pattern is what the cases send for it, when that isn't the name: a
+	// prefix param such as meta stands for meta_<name>, so its pattern is
+	// meta_*, the only pattern a row can give. A name with a * is its own
+	// pattern.
 	Pattern string   `yaml:"pattern,omitempty"`
 	Effect  string   `yaml:"effect,omitempty"` // what it changes that a client can see
 	Cases   []string `yaml:"cases,omitempty"`
@@ -117,23 +125,35 @@ var (
 	controllerArg = regexp.MustCompile(`^\s*controller:\s*"([A-Za-z]+)"\s*$`)
 	actionLine    = regexp.MustCompile(`^\s*action\s*=\s*\[(.*)\]\s*$`)
 	actionPair    = regexp.MustCompile(`^\s*([A-Z]+):\s*'([A-Za-z]+)'\s*$`)
+	// quotedPath is a string that starts with /, in either quotes: a path,
+	// wherever a line holds one.
+	quotedPath = regexp.MustCompile(`["']/`)
+	statusCode = regexp.MustCompile(`^[0-9]{3}$`)
 )
 
-// ParseURLMappings reads the mappings of UrlMappings.groovy: a quoted path,
-// its controller, and an action map by method. It refuses what it doesn't
-// read: another form of mapping, a line that starts with a quoted path it
-// can't read, an action given another way, another catch-all, or a path
-// mapped twice, so that a file that starts using one is looked at rather
-// than misread. A // comment at the end of a line is left out. Mappings to
-// a status code ("500") aren't paths, and are left out.
+// ParseURLMappings reads the mappings of UrlMappings.groovy: a path in
+// double quotes, its controller, and an action map by method. It refuses
+// what it doesn't read: any other line that holds a quoted string starting
+// with / (another form of mapping, such as get "/x"(...), '/x'(...),
+// name x: "/x"(...) or a group), a mapping's path that is neither a
+// literal starting with / nor a status code, an action given another way,
+// another catch-all, or a path mapped twice, so that a file that starts
+// using one is looked at rather than misread. Comments, // and /* */, are
+// left out. Mappings to a status code ("500") aren't paths, and are left
+// out.
 func ParseURLMappings(r io.Reader) ([]Mapping, error) {
+	data, err := io.ReadAll(r)
+	if err != nil {
+		return nil, err
+	}
 	var out []Mapping
 	seen := map[string]int{}
 	var cur *Mapping
 	depth := 0 // braces open inside the current mapping's block
-	sc := bufio.NewScanner(r)
+	sc := bufio.NewScanner(strings.NewReader(stripComments(string(data))))
+	sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
 	for n := 1; sc.Scan(); n++ {
-		line := stripLineComment(sc.Text())
+		line := sc.Text()
 		trimmed := strings.TrimSpace(line)
 		if cur != nil {
 			switch {
@@ -158,6 +178,8 @@ func ParseURLMappings(r io.Reader) ([]Mapping, error) {
 					}
 					cur.Methods[p[1]] = p[2]
 				}
+			case quotedPath.MatchString(line):
+				return nil, fmt.Errorf("line %d: %s: a path inside its block, which the check doesn't read", n, cur.Path)
 			case strings.HasSuffix(trimmed, "{"):
 				depth++ // a constraints block
 			case trimmed == "}":
@@ -167,14 +189,17 @@ func ParseURLMappings(r io.Reader) ([]Mapping, error) {
 		}
 		m := mappingLine.FindStringSubmatch(line)
 		if m == nil {
-			if strings.HasPrefix(trimmed, `"/`) {
+			if quotedPath.MatchString(line) {
 				return nil, fmt.Errorf("line %d: can't read %s as \"path\"(controller: \"name\") {", n, trimmed)
 			}
 			continue
 		}
 		p, args, block := m[1], m[2], m[3] != ""
-		if !strings.HasPrefix(p, "/") {
+		if statusCode.MatchString(p) {
 			continue // a status code's mapping
+		}
+		if !strings.HasPrefix(p, "/") {
+			return nil, fmt.Errorf("line %d: %s: a path the check can't read: give it as a literal that starts with /", n, p)
 		}
 		if j, ok := seen[p]; ok {
 			return nil, fmt.Errorf("line %d: %s is mapped twice (also line %d)", n, p, j)
@@ -207,27 +232,6 @@ func ParseURLMappings(r io.Reader) ([]Mapping, error) {
 	return out, nil
 }
 
-// stripLineComment leaves out a // comment that ends a line, outside a
-// quoted string.
-func stripLineComment(line string) string {
-	var q byte
-	for i := 0; i < len(line); i++ {
-		switch c := line[i]; {
-		case q != 0:
-			if c == '\\' {
-				i++
-			} else if c == q {
-				q = 0
-			}
-		case c == '"' || c == '\'':
-			q = c
-		case c == '/' && i+1 < len(line) && line[i+1] == '/':
-			return line[:i]
-		}
-	}
-	return line
-}
-
 // LoadURLMappings reads UrlMappings.groovy.
 func LoadURLMappings(name string) ([]Mapping, error) {
 	f, err := os.Open(name)
@@ -258,11 +262,16 @@ var (
 // ParseDocsTable reads the params of one API docs table: each entry's name,
 // in order. A name is a line of its own, "name": "x" or name: "x", which is
 // how every table writes it; a name given another way on a line, as in
-// { name: "x", ... }, is refused rather than missed.
+// { name: "x", ... }, is refused rather than missed. An entry in a comment,
+// // or /* */, isn't read.
 func ParseDocsTable(call string, r io.Reader) ([]DocParam, error) {
+	data, err := io.ReadAll(r)
+	if err != nil {
+		return nil, err
+	}
 	var out []DocParam
 	seen := map[string]bool{}
-	sc := bufio.NewScanner(r)
+	sc := bufio.NewScanner(strings.NewReader(stripComments(string(data))))
 	sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
 	for n := 1; sc.Scan(); n++ {
 		m := docName.FindStringSubmatch(sc.Text())
@@ -336,20 +345,24 @@ func LoadTargetRoutes(name string) (map[string]string, error) {
 
 // Inputs are what a table is checked against.
 type Inputs struct {
-	Mappings []Mapping         // UrlMappings.groovy
-	Docs     []DocParam        // the API docs' tables
-	Cases    []*spec.Case      // the suite's cases, variants expanded
-	Routes   map[string]string // the target's route paths, by name
-	Root     string            // the suite directory, for refs
+	Mappings []Mapping           // UrlMappings.groovy
+	Docs     []DocParam          // the API docs' tables
+	Cases    []*spec.Case        // the suite's cases, variants expanded
+	Routes   map[string]string   // the target's route paths, by name
+	Keys     []KeySource         // the keys bbb-web's code writes
+	Recorded map[string][]string // the keys each case's compared recording holds, by case ID
+	CasesDir string              // the cases' directory, under which removedDir is
+	Root     string              // the suite directory, for refs
 }
 
 // Check says what's wrong with the table: its routes in the mappings'
-// order, then its params in the docs' order.
+// order, its params in the docs' order, then its keys.
 func Check(t *Table, in Inputs) []string {
-	x := scan(in.Cases, in.Routes)
+	x := scan(in.Cases, in.Routes, in.Recorded)
 	refs := docref.New(in.Root)
 	probs := checkRoutes(t, in, x, refs)
-	return append(probs, checkParams(t, in, x, refs)...)
+	probs = append(probs, checkParams(t, in, x, refs)...)
+	return append(probs, checkKeys(t, in, x, refs)...)
 }
 
 func checkRoutes(t *Table, in Inputs, x *sent, refs *docref.Checker) []string {
@@ -412,6 +425,56 @@ func checkRoutes(t *Table, in Inputs, x *sent, refs *docref.Checker) []string {
 		}
 		probs = append(probs, checkRoute(r, explicit, x, refs)...)
 	}
+	return append(probs, unrowed(t, in, x)...)
+}
+
+// unrowed finds the paths of bbb-web's that cases reach but no row covers,
+// such as a controller only the catch-all mapping reaches, leaving out the
+// cases in removedDir.
+func unrowed(t *Table, in Inputs, x *sent) []string {
+	var rows [][]string
+	for _, r := range t.Routes {
+		if r.Path != "" {
+			rows = append(rows, segments(r.Path))
+		}
+	}
+	removed := filepath.Join(in.CasesDir, removedDir)
+	byPath := map[string][]string{}
+	for _, r := range x.routes {
+		if !strings.HasPrefix(r.raw+"/", webPrefix) {
+			continue // another server's, such as nginx's /graphql
+		}
+		if c := x.idx.byID[r.caseID]; c != nil && in.CasesDir != "" {
+			if rel, err := filepath.Rel(removed, c.File); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+				continue
+			}
+		}
+		covered := false
+		for _, row := range rows {
+			if matches(row, r.path) {
+				covered = true
+				break
+			}
+		}
+		if !covered && !slices.Contains(byPath[r.raw], r.caseID) {
+			byPath[r.raw] = append(byPath[r.raw], r.caseID)
+		}
+	}
+	var paths []string
+	for p := range byPath {
+		paths = append(paths, p)
+	}
+	sort.Strings(paths)
+	var probs []string
+	for _, p := range paths {
+		cs := byPath[p]
+		sort.Strings(cs)
+		n := len(cs)
+		if n > 3 {
+			cs = append(cs[:3], "...")
+		}
+		probs = append(probs, fmt.Sprintf("%s: %d case(s) reach it (%s), but no row covers it: add one, with via: %s if only the catch-all mapping reaches it (README, \"Endpoints\")", p, n, strings.Join(cs, ", "), ViaCatchAll))
+	}
 	return probs
 }
 
@@ -461,40 +524,21 @@ func checkRoute(r Route, explicit map[string]Mapping, x *sent, refs *docref.Chec
 		add("ref %s: %s", strings.TrimSpace(r.Ref), p)
 	}
 
-	// Which methods some case sends to it.
+	// Which methods some case sends to it: by its call, a target route, or a
+	// URL on the target's base URL. A URL a case captures (a slide's
+	// address from a conversion event, say) can point anywhere, so it
+	// doesn't count: a case that relies on one adds a route step.
 	var missing []string
 	for _, meth := range sortedMethods(r.Methods) {
 		if len(x.routeCases(r.Path, meth)) == 0 {
 			missing = append(missing, meth)
 		}
 	}
-	if len(r.Cases) > 0 {
-		if len(missing) == 0 {
-			add("cases: the check finds a case for every method without them: drop cases")
-		}
-		for _, id := range r.Cases {
-			cs, _ := x.idx.resolve(id)
-			if len(cs) == 0 {
-				add("cases: no case %s", id)
-				continue
-			}
-			for _, meth := range missing {
-				if !anyCase(cs, func(c *spec.Case) bool { return hasURLStep(c, meth) }) {
-					add("cases: %s sends no %s to a URL it captures", id, meth)
-				}
-			}
-		}
-		missing = nil
-	}
 	switch {
 	case len(missing) == 0 && r.Outcome != "":
-		if len(r.Cases) == 0 {
-			add("outcome %s, but cases reach every method: drop the outcome", r.Outcome)
-		} else {
-			add("give cases or an outcome, not both")
-		}
+		add("outcome %s, but cases reach every method: drop the outcome", r.Outcome)
 	case len(missing) > 0 && r.Outcome == "":
-		add("no case sends %s to it: add one, name the cases that reach it through a URL they capture, or give an outcome (%s, %s)", strings.Join(missing, " or "), OutcomeGap, OutcomeHeld)
+		add("no case sends %s to it: add one, or give an outcome (%s, %s)", strings.Join(missing, " or "), OutcomeGap, OutcomeHeld)
 	case len(missing) > 0:
 		probs = append(probs, checkOutcome(r.Path, r.Outcome, "", r.Ref, "", false)...)
 	}
@@ -602,6 +646,10 @@ func checkParam(p Param, id string, x *sent, refs *docref.Checker) []string {
 		probs = append(probs, id+": "+fmt.Sprintf(format, args...))
 	}
 	pattern := p.pattern()
+	if p.Pattern != "" && p.Pattern != p.Name+"_*" {
+		add("pattern %q: a row gives only a prefix param's pattern, %s_*", p.Pattern, p.Name)
+		return probs
+	}
 	if _, err := path.Match(pattern, ""); err != nil {
 		add("pattern %q: %v", pattern, err)
 		return probs
@@ -659,26 +707,33 @@ func (p Param) pattern() string {
 	return p.Name
 }
 
-// sent is what the cases send, found from their steps.
+// sent is what the cases send, and the keys they check, found from their
+// steps and recordings.
 type sent struct {
 	idx    caseIndex
 	routes []reach                        // the paths and methods each case sends
 	params map[string]map[string][]string // call -> case ID -> the param names it sends
+	keys   map[string]map[string]bool     // key -> the IDs of the cases that check it
 }
 
 type reach struct {
+	raw    string   // the path, as the case or the target gives it
 	path   []string // segments, as segments gives them
 	method string
 	caseID string
 }
 
-func scan(cases []*spec.Case, routes map[string]string) *sent {
-	x := &sent{idx: indexCases(cases), params: map[string]map[string][]string{}}
+func scan(cases []*spec.Case, routes map[string]string, recorded map[string][]string) *sent {
+	x := &sent{idx: indexCases(cases), params: map[string]map[string][]string{}, keys: map[string]map[string]bool{}}
 	// The loader has already put each variant's vars in, and left out what a
 	// null var held.
 	for _, c := range cases {
+		for _, k := range recorded[c.ID] {
+			x.addKey(c.ID, k)
+		}
 		steps := append(append([]spec.Step{}, c.Steps...), c.Teardown...)
 		for _, s := range steps {
+			x.addKeys(c, s)
 			switch {
 			case s.Kind == spec.KindPresence && s.Presence != nil:
 				for _, kv := range s.Presence.Args {
@@ -697,17 +752,27 @@ func scan(cases []*spec.Case, routes map[string]string) *sent {
 					if call == "" {
 						p = versionPath
 					}
-					x.routes = append(x.routes, reach{segments(p), meth, c.ID})
+					x.routes = append(x.routes, reach{p, segments(p), meth, c.ID})
 					for _, k := range callParams(cs) {
 						x.addParam(call, c.ID, k)
 					}
 				case cs.Route != "":
 					if p, ok := routes[cs.Route]; ok {
-						x.routes = append(x.routes, reach{segments(p), meth, c.ID})
+						x.routes = append(x.routes, reach{p, segments(p), meth, c.ID})
 					}
 				case cs.URL != "":
 					if p, ok := basePath(cs.URL); ok {
-						x.routes = append(x.routes, reach{segments(p), meth, c.ID})
+						x.routes = append(x.routes, reach{strings.ReplaceAll(p, "\x00", "${...}"), segments(p), meth, c.ID})
+						// A call by its URL sends its params as a call
+						// step does, those in the URL's query too.
+						if call, ok := strings.CutPrefix(p, apiPrefix); ok && call != "" && !strings.ContainsAny(call, "/\x00") {
+							for _, k := range callParams(cs) {
+								x.addParam(call, c.ID, k)
+							}
+							for _, k := range urlQueryParams(cs.URL) {
+								x.addParam(call, c.ID, k)
+							}
+						}
 					}
 				}
 			}
@@ -724,7 +789,9 @@ func (x *sent) addParam(call, caseID, name string) {
 }
 
 var (
-	xmlModule  = regexp.MustCompile(`<module\s+name\s*=\s*(?:"([^"]+)"|'([^']+)')`)
+	// A module element's name attribute, wherever it is among the
+	// element's attributes.
+	xmlModule  = regexp.MustCompile(`<module\b(?:[^>"']|"[^"]*"|'[^']*')*?\sname\s*=\s*(?:"([^"]+)"|'([^']+)')`)
 	xmlComment = regexp.MustCompile(`(?s)<!--.*?-->`)
 )
 
@@ -736,17 +803,7 @@ func callParams(cs *spec.CallStep) []string {
 		out = append(out, kv.Key)
 	}
 	if cs.HasRawQuery {
-		q := stripTemplates(cs.RawQuery)
-		for _, part := range strings.Split(q, "&") {
-			k, _, _ := strings.Cut(part, "=")
-			if k == "" || strings.Contains(k, "\x00") {
-				continue
-			}
-			if d, err := url.QueryUnescape(k); err == nil {
-				k = d
-			}
-			out = append(out, k)
-		}
+		out = append(out, queryParams(cs.RawQuery)...)
 	}
 	if b := cs.Body; b != nil {
 		// A param the docs say is sent as an XML module, such as
@@ -770,6 +827,33 @@ func callParams(cs *spec.CallStep) []string {
 		}
 	}
 	return out
+}
+
+// queryParams are the param names of a query, k=v&..., decoded; a name
+// that is or holds a template isn't known, and is left out.
+func queryParams(q string) []string {
+	var out []string
+	for _, part := range strings.Split(stripTemplates(q), "&") {
+		k, _, _ := strings.Cut(part, "=")
+		if k == "" || strings.Contains(k, "\x00") {
+			continue
+		}
+		if d, err := url.QueryUnescape(k); err == nil {
+			k = d
+		}
+		out = append(out, k)
+	}
+	return out
+}
+
+// urlQueryParams are the param names in a URL's own query.
+func urlQueryParams(u string) []string {
+	_, q, ok := strings.Cut(stripTemplates(u), "?")
+	if !ok {
+		return nil
+	}
+	q, _, _ = strings.Cut(q, "#")
+	return queryParams(q)
 }
 
 // routeCases are the cases that send method to a path the mapping p
@@ -806,45 +890,6 @@ func (x *sent) paramCases(call, pattern string) []string {
 func (x *sent) sends(c *spec.Case, call, pattern string) bool {
 	for _, n := range x.params[call][c.ID] {
 		if ok, _ := path.Match(pattern, n); ok {
-			return true
-		}
-	}
-	return false
-}
-
-// targetURLs are the URLs a target gives a case. A URL step that starts with
-// one of them goes where the case says; any other URL step requests a URL
-// the case captured, such as a slide's address from a conversion event.
-var targetURLs = []string{"${baseUrl}", "${sinkUrl}", "${sinkHttpUrl}", "${sinkLocalUrl}", "${fixtureUrl}"}
-
-// hasURLStep says whether a case sends method to a URL it captured.
-func hasURLStep(c *spec.Case, method string) bool {
-	for _, s := range append(append([]spec.Step{}, c.Steps...), c.Teardown...) {
-		if s.Kind == spec.KindCall && s.Call != nil && s.Call.URL != "" && !fromTarget(s.Call.URL) {
-			m := strings.ToUpper(s.Call.Method)
-			if m == "" {
-				m = "GET"
-			}
-			if m == method {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-func fromTarget(u string) bool {
-	for _, t := range targetURLs {
-		if strings.HasPrefix(u, t) {
-			return true
-		}
-	}
-	return false
-}
-
-func anyCase(cs []*spec.Case, f func(*spec.Case) bool) bool {
-	for _, c := range cs {
-		if f(c) {
 			return true
 		}
 	}
@@ -1012,13 +1057,18 @@ type Summary struct {
 	RouteOutcomes         map[string]int
 	Params, ParamsCovered int
 	ParamOutcomes         map[string]int
+	Keys, KeysCovered     int
+	KeyOutcomes           map[string]int
 	RouteGaps             []Route
 	ParamGaps             []Param
+	KeyGaps               []Key
+	KeysUnreachable       []Key
 }
 
 // Summarize counts a table's rows.
 func Summarize(t *Table) Summary {
-	s := Summary{Routes: len(t.Routes), Params: len(t.Params), RouteOutcomes: map[string]int{}, ParamOutcomes: map[string]int{}}
+	s := Summary{Routes: len(t.Routes), Params: len(t.Params), Keys: len(t.Keys),
+		RouteOutcomes: map[string]int{}, ParamOutcomes: map[string]int{}, KeyOutcomes: map[string]int{}}
 	for _, r := range t.Routes {
 		if r.Outcome == "" {
 			s.RoutesReached++
@@ -1041,6 +1091,21 @@ func Summarize(t *Table) Summary {
 			s.ParamGaps = append(s.ParamGaps, p)
 		}
 	}
+	for _, k := range t.Keys {
+		if len(k.Cases) > 0 {
+			s.KeysCovered++
+			continue
+		}
+		if k.Outcome != "" {
+			s.KeyOutcomes[k.Outcome]++
+		}
+		switch k.Outcome {
+		case OutcomeGap:
+			s.KeyGaps = append(s.KeyGaps, k)
+		case OutcomeUnreachable:
+			s.KeysUnreachable = append(s.KeysUnreachable, k)
+		}
+	}
 	return s
 }
 
@@ -1059,29 +1124,39 @@ func outcomes(m map[string]int) string {
 
 // String is the summary's line.
 func (s Summary) String() string {
-	return fmt.Sprintf("endpoints: %d routes: %d reached by cases%s; %d params: %d with cases%s",
-		s.Routes, s.RoutesReached, outcomes(s.RouteOutcomes), s.Params, s.ParamsCovered, outcomes(s.ParamOutcomes))
+	return fmt.Sprintf("endpoints: %d routes: %d reached by cases%s; %d params: %d with cases%s; %d keys: %d with cases%s",
+		s.Routes, s.RoutesReached, outcomes(s.RouteOutcomes), s.Params, s.ParamsCovered, outcomes(s.ParamOutcomes),
+		s.Keys, s.KeysCovered, outcomes(s.KeyOutcomes))
 }
 
-// WriteMarkdown writes the summary and the gap rows, and the problems if
-// there are any.
+// WriteMarkdown writes the summary, the gap rows and the unreachable keys,
+// and the problems if there are any.
 func WriteMarkdown(w io.Writer, s Summary, probs []string) error {
 	var b strings.Builder
 	b.WriteString("### bbb-web endpoints\n\n")
 	b.WriteString(s.String() + "\n")
 	if len(probs) > 0 {
-		b.WriteString("\n**The table doesn't fit UrlMappings.groovy, the API docs or the suite:**\n\n")
+		b.WriteString("\n**The table doesn't fit its sources or the suite:**\n\n")
 		for _, p := range probs {
 			b.WriteString("- " + p + "\n")
 		}
 	}
-	if len(s.RouteGaps) > 0 || len(s.ParamGaps) > 0 {
+	if len(s.RouteGaps) > 0 || len(s.ParamGaps) > 0 || len(s.KeyGaps) > 0 {
 		b.WriteString("\nWhat no case checks yet:\n\n")
 		for _, r := range s.RouteGaps {
 			fmt.Fprintf(&b, "- `%s` (%s)\n", r.Path, strings.TrimSpace(r.Ref))
 		}
 		for _, p := range s.ParamGaps {
 			fmt.Fprintf(&b, "- `%s` `%s`: %s (%s)\n", p.Call, p.Name, strings.TrimSpace(p.Effect), strings.TrimSpace(p.Ref))
+		}
+		for _, k := range s.KeyGaps {
+			fmt.Fprintf(&b, "- key `%s`: %s (%s)\n", k.Key, strings.TrimSpace(k.About), strings.TrimSpace(k.Ref))
+		}
+	}
+	if len(s.KeysUnreachable) > 0 {
+		b.WriteString("\nKeys the code writes that no response carries:\n\n")
+		for _, k := range s.KeysUnreachable {
+			fmt.Fprintf(&b, "- `%s`: %s\n", k.Key, strings.TrimSpace(k.Note))
 		}
 	}
 	_, err := io.WriteString(w, b.String())
