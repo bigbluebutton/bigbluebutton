@@ -124,6 +124,7 @@ object PresPageDAO {
     num = page.num,
     urlsJson = page.urls.toJson,
     content = page.content,
+    speakerNotes = PresPageSpeakerNotesDbModel(page.speakerNotes, scala.util.Try(page.speakerNotesJson.parseJson).toOption, page.slideTitle),
     slideRevealed = page.current,
     current = page.current,
     xOffset = page.xOffset,
