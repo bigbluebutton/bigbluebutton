@@ -1,11 +1,12 @@
 import React, { useEffect, useRef } from 'react';
 import { layoutDispatch, layoutSelectInput } from './context';
 import {
-  ACTIONS, LAYOUT_TYPE, PANELS,
+  ACTIONS, PANELS,
 } from './enums';
 import {
   getDeviceType,
   getInitialSidebarContentPanel,
+  resolveMeetingLayoutType,
 } from './utils';
 import { getSettingsSingletonInstance } from '/imports/ui/services/settings';
 import { getInitialFontSize } from '/imports/ui/components/settings/service';
@@ -111,7 +112,7 @@ const LayoutObserver: React.FC = () => {
   const setLocalSettings = useUserChangedLocalSettings();
 
   const { currentLayoutType } = currentMeeting?.layout || {};
-  const meetingLayout = currentLayoutType && LAYOUT_TYPE[currentLayoutType as keyof typeof LAYOUT_TYPE];
+  const meetingLayout = resolveMeetingLayoutType(currentLayoutType);
   const isSharingVideo = currentMeeting?.componentsFlags?.hasExternalVideo;
 
   // The reducer bails out when the device type has not changed.

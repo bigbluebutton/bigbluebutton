@@ -199,8 +199,15 @@ const getDeviceOrientation = ({ width, height }) => (height > width
 const isPhoneLandscape = (browser) => deviceInfo.isPhone
   && getDeviceOrientation(browser) === DEVICE_ORIENTATION.LANDSCAPE;
 
+// A layout key from the server or the join URL: own keys only, so that a key such as
+// "constructor" does not resolve to an Object.prototype member.
+const isLayoutTypeKey = (key) => Boolean(key)
+  && Object.prototype.hasOwnProperty.call(LAYOUT_TYPE, key);
+
+const resolveMeetingLayoutType = (key) => (isLayoutTypeKey(key) ? LAYOUT_TYPE[key] : undefined);
+
 export {
   LAYOUTS_SYNC, isLayoutSupported,
   getWaitLayout, getDeviceType, getInitialSidebarContentPanel,
-  isValidSynchronizationLayout, isPhoneLandscape,
+  isValidSynchronizationLayout, isPhoneLandscape, isLayoutTypeKey, resolveMeetingLayoutType,
 };
