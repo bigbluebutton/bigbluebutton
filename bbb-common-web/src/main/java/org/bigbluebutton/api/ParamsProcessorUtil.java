@@ -97,6 +97,8 @@ public class ParamsProcessorUtil {
     private int learningDashboardCleanupDelayInMinutes;
     private boolean webcamsOnlyForModerator;
     private Integer defaultMeetingCameraCap = 0;
+    private Integer defaultFileUploadMeetingQuotaMb = 100;
+    private Integer defaultFileUploadUserQuotaMb = 25;
     private Integer defaultUserCameraCap = 0;
     private Integer defaultMaxPinnedCameras = 3;
     private boolean defaultMuteOnStart = false;
@@ -831,6 +833,17 @@ public class ParamsProcessorUtil {
             }
         }
 
+        Integer fileUploadMeetingQuotaMb = positiveInteger(
+                params.get(ApiParams.FILE_UPLOAD_MEETING_QUOTA_MB),
+                defaultFileUploadMeetingQuotaMb,
+                ApiParams.FILE_UPLOAD_MEETING_QUOTA_MB,
+                internalMeetingId);
+        Integer fileUploadUserQuotaMb = positiveInteger(
+                params.get(ApiParams.FILE_UPLOAD_USER_QUOTA_MB),
+                defaultFileUploadUserQuotaMb,
+                ApiParams.FILE_UPLOAD_USER_QUOTA_MB,
+                internalMeetingId);
+
         Integer maxPinnedCameras = defaultMaxPinnedCameras;
         if (!StringUtils.isEmpty(params.get(ApiParams.MAX_PINNED_CAMERAS))) {
           try {
@@ -986,6 +999,8 @@ public class ParamsProcessorUtil {
                 .withMultiUserWhiteboardEnabled(multiUserWhiteboardEnabled)
                 .withMeetingCameraCap(meetingCameraCap)
                 .withUserCameraCap(userCameraCap)
+                .withFileUploadMeetingQuotaMb(fileUploadMeetingQuotaMb)
+                .withFileUploadUserQuotaMb(fileUploadUserQuotaMb)
                 .withMaxPinnedCameras(maxPinnedCameras)
                 .withCameraBridge(cameraBridge)
                 .withScreenShareBridge(screenShareBridge)
@@ -1605,6 +1620,17 @@ public class ParamsProcessorUtil {
 
     public void setDefaultMeetingCameraCap(Integer meetingCameraCap) {
         this.defaultMeetingCameraCap = meetingCameraCap;
+    }
+
+    public void setDefaultFileUploadMeetingQuotaMb(Integer quota) { this.defaultFileUploadMeetingQuotaMb = quota; }
+    public void setDefaultFileUploadUserQuotaMb(Integer quota) { this.defaultFileUploadUserQuotaMb = quota; }
+
+    private Integer positiveInteger(String value, Integer fallback, String name, String meetingId) {
+        if (StringUtils.isEmpty(value)) return fallback;
+        try { int parsed = Integer.parseInt(value); if (parsed >= 1) return parsed; }
+        catch (NumberFormatException ignored) { }
+        log.warn("Invalid param [{}] for meeting=[{}]", name, meetingId);
+        return fallback;
     }
 
     public void setDefaultUserCameraCap(Integer userCameraCap) {

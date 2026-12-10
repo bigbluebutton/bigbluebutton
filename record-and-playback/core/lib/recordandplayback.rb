@@ -29,6 +29,7 @@ require 'recordandplayback/generators/audio_processor'
 require 'recordandplayback/generators/presentation'
 require 'recordandplayback/generators/captions'
 require 'recordandplayback/callback_destination'
+require 'recordandplayback/file_uploads'
 require 'recordandplayback/learning_dashboard'
 require 'open4'
 require 'pp'
@@ -42,6 +43,9 @@ require 'shellwords'
 require 'English'
 
 module BigBlueButton
+  # Directory of uploaded files in the raw and published recording.
+  FILE_UPLOADS_DIR_NAME = 'file-uploads'
+
   class MissingDirectoryException < RuntimeError
   end
 
@@ -290,6 +294,7 @@ module BigBlueButton
     @props['redis_password'] = ENV['REDIS_PASSWORD'] if env_set?('REDIS_PASSWORD')
     @props['playback_host'] = ENV['PLAYBACK_HOST'] if env_set?('PLAYBACK_HOST')
     @props['bn_notes_endpoint'] = ENV['BN_NOTES_ENDPOINT'] if env_set?('BN_NOTES_ENDPOINT')
+    @props['file_upload_endpoint'] = ENV['FILE_UPLOAD_ENDPOINT'] if env_set?('FILE_UPLOAD_ENDPOINT')
     @props
   end
 

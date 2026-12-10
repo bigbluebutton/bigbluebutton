@@ -10,6 +10,8 @@ raw_deskshare_src: /var/bigbluebutton/deskshare
 raw_presentation_src: /var/bigbluebutton
 # BN_NOTES_ENDPOINT wins over this and recording.yml
 bn_notes_endpoint: http://127.0.0.1:8787/loopback/api/documents
+# FILE_UPLOAD_ENDPOINT wins over this and recording.yml
+file_upload_endpoint: http://127.0.0.1:8094/files
 # Specify the notes formats we archive. The shared notes server exports
 # html, pdf, txt, md, json and yjs.
 notes_formats:
