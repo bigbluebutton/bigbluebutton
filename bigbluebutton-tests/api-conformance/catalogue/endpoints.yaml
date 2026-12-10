@@ -32,14 +32,6 @@ routes:
     methods: {GET: testConversion}
     about: "the presentation controller's testConversion action"
     outcome: held
-  - path: "/bigbluebutton/presentation/$conference/$room/$presentation_name/slides"
-    controller: presentation
-    methods: {GET: numberOfSlides}
-    about: "the number of a presentation's slides"
-  - path: "/bigbluebutton/presentation/$conference/$room/$presentation_name/thumbnails"
-    controller: presentation
-    methods: {GET: numberOfThumbnails}
-    about: "the number of a presentation's thumbnails"
   - path: "/bigbluebutton/presentation/$conference/$room/$presentation_name/thumbnail/$id"
     controller: presentation
     methods: {GET: showThumbnail}
@@ -48,18 +40,10 @@ routes:
     controller: presentation
     methods: {GET: showPng}
     about: "a slide as PNG"
-  - path: "/bigbluebutton/presentation/$conference/$room/$presentation_name/svgs"
-    controller: presentation
-    methods: {GET: numberOfSvgs}
-    about: "the number of a presentation's SVG slides"
   - path: "/bigbluebutton/presentation/$conference/$room/$presentation_name/svg/$id"
     controller: presentation
     methods: {GET: showSvgImage}
     about: "a slide as SVG"
-  - path: "/bigbluebutton/presentation/$conference/$room/$presentation_name/textfiles"
-    controller: presentation
-    methods: {GET: numberOfTextfiles}
-    about: "the number of a presentation's text files"
   - path: "/bigbluebutton/presentation/$conference/$room/$presentation_name/textfiles/$id"
     controller: presentation
     methods: {GET: showTextfile}
@@ -333,6 +317,11 @@ params:
     effect: "a user prop: only true, in any case, is true; empty keeps the default"
     cases: [create.booleans.users]
   - call: create
+    name: "allowModsToRequestCameraShare"
+    effect: "whether moderators can ask participants to share a camera"
+    outcome: gap
+    ref: "https://github.com/bigbluebutton/bigbluebutton/commit/37330cad2692a3a5e549a36ca9af6699079ead78"
+  - call: create
     name: "lockSettingsDisableCam"
     effect: "a lock setting: only true, in any case, is true; empty keeps the default"
     cases: [create.booleans.lock-settings]
@@ -396,6 +385,11 @@ params:
     name: "meetingLayout"
     effect: "the meeting's layout in akka-apps' user props, stored as sent"
     cases: [create.enums.users]
+  - call: create
+    name: "hideUsersWithoutCamera"
+    effect: "whether the camera grid starts with users without cameras hidden"
+    outcome: gap
+    ref: "https://github.com/bigbluebutton/bigbluebutton/commit/326a2bcfb4576eb32bbaea002cf6288db3d55ad5"
   - call: create
     name: "learningDashboardCleanupDelayInMinutes"
     effect: "when an ended meeting's learning-dashboard data is removed"
