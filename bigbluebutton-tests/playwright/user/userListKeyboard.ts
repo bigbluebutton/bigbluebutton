@@ -206,6 +206,97 @@ export class UserListKeyboard extends MultiUsers {
     await expect(rows.first(), 'should move the focus to the row that took the place of the lowered one').toBeFocused();
   }
 
+  async loweringAHandKeepsTheFocusAfterEarlierRowsGoAway() {
+    await this.openUsersList();
+    const { page } = this.modPage;
+    const rows = page.locator(e.raisedHandsListItem);
+    const rowOf = (user: Page) => rows.filter({ hasText: user.username });
+
+    // The hands are ranked by the time they were raised: Attendee, Attendee2, Moderator
+    await this.userPage.waitAndClick(e.raiseHandBtn);
+    await expect(rows, 'should list the first raised hand').toHaveCount(1);
+    await this.userPage2.waitAndClick(e.raiseHandBtn);
+    await expect(rows, 'should list the second raised hand').toHaveCount(2);
+    await this.modPage.waitAndClick(e.raiseHandBtn);
+    await expect(rows, 'should list the third raised hand').toHaveCount(3);
+
+    await page.locator(RAISED_HANDS_LIST).focus();
+    await pressUntilFocused(this.modPage, 'ArrowDown', rowOf(this.userPage2), 'should reach the row of Attendee2');
+    await page.keyboard.press('ArrowRight');
+    const lowerHand = rowOf(this.userPage2).locator(e.lowerHandUserItem);
+    await expect(lowerHand, 'should focus the lower hand action of Attendee2').toBeFocused();
+
+    // Attendee lowers the hand and raises it again: it goes to the end of the ranking,
+    // so the focused row moves up while the focused action stays the same
+    await this.userPage.waitAndClick(e.lowerHandBtn);
+    await expect(rows, 'should remove the lowered hand').toHaveCount(2);
+    await this.userPage.waitAndClick(e.raiseHandBtn);
+    await expect(rows, 'should list the hand raised again').toHaveCount(3);
+    await expect(rows.last(), 'should rank the hand raised again last').toContainText(this.userPage.username);
+    await expect(lowerHand, 'should keep the focus on the action').toBeFocused();
+
+    await page.keyboard.press('Space');
+    await expect(rows, 'should remove the row of the lowered hand').toHaveCount(2);
+    await expect(
+      rowOf(this.modPage),
+      'should move the focus to the row that took the place of the lowered one',
+    ).toBeFocused();
+  }
+
+  async focusReturnsToTheRowWhenTheFocusedActionIsDisabledRemotely() {
+    await this.userPage.waitAndClick(e.joinAudio);
+    await this.userPage.joinMicrophone();
+    await this.openUsersList();
+    const { page } = this.modPage;
+    const { row } = this;
+    const muteAction = row.locator(e.muteUser);
+    await this.focusAttendeeRow();
+    await page.keyboard.press('ArrowRight');
+    await pressUntilFocused(this.modPage, 'ArrowRight', muteAction, 'should reach the mute action');
+
+    await this.userPage.waitAndClick(e.muteMicButton);
+    await expect(row.locator(e.audioStateMuted), 'should turn the action into a disabled state').toBeDisabled();
+    await expect(row, 'should move the focus back to the row, even though the action was not activated').toBeFocused();
+  }
+
+  async focusReturnsToTheRowWhenTheTabWasInTheBackground() {
+    await this.userPage.waitAndClick(e.joinAudio);
+    await this.userPage.joinMicrophone();
+    await this.openUsersList();
+    const { page } = this.modPage;
+    const { row } = this;
+    const muteAction = row.locator(e.muteUser);
+    await this.focusAttendeeRow();
+    await page.keyboard.press('ArrowRight');
+    await pressUntilFocused(this.modPage, 'ArrowRight', muteAction, 'should reach the mute action');
+
+    // The browser dispatches focusout on the focused element when the tab or window goes to the
+    // background, while the element is still the active one
+    await muteAction.evaluate((el) => el.dispatchEvent(new FocusEvent('focusout', { bubbles: true })));
+
+    await this.userPage.waitAndClick(e.muteMicButton);
+    await expect(row.locator(e.audioStateMuted), 'should turn the action into a disabled state').toBeDisabled();
+    await expect(row, 'should move the focus back to the row').toBeFocused();
+  }
+
+  async focusStaysOnAnotherActionWhenTheMuteActionIsDisabledRemotely() {
+    await this.userPage.waitAndClick(e.joinAudio);
+    await this.userPage.joinMicrophone();
+    await this.openUsersList();
+    const { page } = this.modPage;
+    const { row } = this;
+    await this.focusAttendeeRow();
+    await page.keyboard.press('ArrowRight');
+    await pressUntilFocused(this.modPage, 'ArrowRight', row.locator(e.muteUser), 'should reach the mute action');
+    await page.keyboard.press('ArrowRight');
+    const whiteboardAction = row.locator(e.changeWhiteboardAccess);
+    await expect(whiteboardAction, 'should focus the next action').toBeFocused();
+
+    await this.userPage.waitAndClick(e.muteMicButton);
+    await expect(row.locator(e.audioStateMuted), 'should disable the mute action').toBeDisabled();
+    await expect(whiteboardAction, 'should not take the focus from the action that has it').toBeFocused();
+  }
+
   async arrowsFollowTheTextDirection() {
     await this.openUsersList();
     const { page } = this.modPage;

@@ -103,7 +103,13 @@ const RaisedHandsContainer: React.FC<{ searchQuery?: string }> = ({ searchQuery 
 
   useEffect(() => {
     const focused = focusedRowRef.current;
-    if (!focused || filteredRaisedHands.some((u) => u.userId === focused.userId)) return;
+    if (!focused) return;
+    const currentIndex = filteredRaisedHands.findIndex((u) => u.userId === focused.userId);
+    if (currentIndex >= 0) {
+      // Still listed: rows before it may have gone away, so keep the saved position current
+      focused.index = currentIndex;
+      return;
+    }
     focusedRowRef.current = null;
     const { activeElement } = document;
     if (activeElement && activeElement !== document.body) return;

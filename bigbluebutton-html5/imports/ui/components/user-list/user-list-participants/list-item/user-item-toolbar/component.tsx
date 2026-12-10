@@ -7,6 +7,7 @@ import Icon from '/imports/ui/components/common/icon/component';
 import Tooltip from '/imports/ui/components/common/tooltip/component';
 import BBBMenu from '/imports/ui/components/common/menu/component';
 import useWhoIsUnmuted from '/imports/ui/core/hooks/useWhoIsUnmuted';
+import { usePreviousValue } from '/imports/ui/hooks/usePreviousValue';
 import Styled from './styles';
 import { uniqueId } from '/imports/utils/string-utils';
 import makeDropdownPluginItem from './service';
@@ -36,22 +37,33 @@ const PinnedToolbarOption: React.FC<PinnedToolbarOptionProps> = ({ option }) => 
     disabled,
   } = option;
   const buttonRef = useRef<HTMLButtonElement>(null);
-  const activatedRef = useRef(false);
+  const heldFocusRef = useRef(false);
+  const wasDisabled = usePreviousValue(disabled);
 
   // A disabled button cannot hold focus (e.g. after muting a user the item becomes
-  // a read-only state), so the focus goes back to the user row it belongs to.
+  // a read-only state), so when an action that had the focus gets disabled, for any
+  // reason, the focus goes back to the user row it belongs to.
   useEffect(() => {
-    if (!disabled || !activatedRef.current) return;
-    activatedRef.current = false;
+    // wasDisabled is undefined on the first render, so an action mounted disabled does nothing
+    if (!(disabled && wasDisabled === false) || !heldFocusRef.current) return;
+    heldFocusRef.current = false;
     const { activeElement } = document;
     if (activeElement && activeElement !== document.body && activeElement !== buttonRef.current) return;
     const row = buttonRef.current?.closest<HTMLElement>('[role="listitem"]');
     row?.focus();
   }, [disabled]);
 
-  const handleClick: React.MouseEventHandler = (event) => {
-    activatedRef.current = true;
-    onClick(event);
+  // Two blurs must not forget that the button had the focus: the one caused by the button getting
+  // disabled, and the one the browser dispatches when the tab or window goes to the background
+  // (the button is then still the active element of the document).
+  const handleFocus = () => {
+    heldFocusRef.current = true;
+  };
+
+  const handleBlur = () => {
+    const button = buttonRef.current;
+    if (button?.disabled || document.activeElement === button) return;
+    heldFocusRef.current = false;
   };
 
   const button = (
@@ -59,7 +71,9 @@ const PinnedToolbarOption: React.FC<PinnedToolbarOptionProps> = ({ option }) => 
       ref={buttonRef}
       type="button"
       tabIndex={-1}
-      onClick={handleClick}
+      onClick={onClick}
+      onFocus={handleFocus}
+      onBlur={handleBlur}
       data-test={dataTest}
       disabled={disabled}
       aria-label={ariaLabel ?? label}

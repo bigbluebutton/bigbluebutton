@@ -142,6 +142,50 @@ test.describe.parallel('User', { tag: '@ci' }, () => {
       await userListKeyboard.loweringAHandKeepsTheFocusOnTheNextRow();
     });
 
+    test('Lowering a hand with the keyboard keeps the focus on the right row when earlier rows go away', async ({
+      browser,
+      context,
+      page,
+    }, testInfo) => {
+      const userListKeyboard = new UserListKeyboard(browser, context);
+      await userListKeyboard.initPages(page, testInfo);
+      await userListKeyboard.initUserPage2(context, { testInfo });
+      await userListKeyboard.loweringAHandKeepsTheFocusAfterEarlierRowsGoAway();
+    });
+
+    test('The focus returns to the user row when the focused action is disabled by someone else', async ({
+      browser,
+      context,
+      page,
+    }, testInfo) => {
+      const userListKeyboard = new UserListKeyboard(browser, context);
+      await userListKeyboard.initModPage(page, { createParameter: 'allowModsToUnmuteUsers=false', testInfo });
+      await userListKeyboard.initUserPage(context, { testInfo });
+      await userListKeyboard.focusReturnsToTheRowWhenTheFocusedActionIsDisabledRemotely();
+    });
+
+    test('The focus returns to the user row even if the tab was in the background', async ({
+      browser,
+      context,
+      page,
+    }, testInfo) => {
+      const userListKeyboard = new UserListKeyboard(browser, context);
+      await userListKeyboard.initModPage(page, { createParameter: 'allowModsToUnmuteUsers=false', testInfo });
+      await userListKeyboard.initUserPage(context, { testInfo });
+      await userListKeyboard.focusReturnsToTheRowWhenTheTabWasInTheBackground();
+    });
+
+    test('The focus stays where it is when another action of the user row is disabled', async ({
+      browser,
+      context,
+      page,
+    }, testInfo) => {
+      const userListKeyboard = new UserListKeyboard(browser, context);
+      await userListKeyboard.initModPage(page, { createParameter: 'allowModsToUnmuteUsers=false', testInfo });
+      await userListKeyboard.initUserPage(context, { testInfo });
+      await userListKeyboard.focusStaysOnAnotherActionWhenTheMuteActionIsDisabledRemotely();
+    });
+
     test('User list arrows follow the text direction', async ({ browser, context, page }, testInfo) => {
       const userListKeyboard = new UserListKeyboard(browser, context);
       await userListKeyboard.initModPage(page, { joinParameter: RTL_LOCALE_PARAMETER, testInfo });
