@@ -24,6 +24,8 @@ cache/*
 artifacts/*
 bbb-presentation-video.zip
 bbb-presentation-video
+hasura-graphql-engine
+hasura-graphql-engine.tmp
 bbb-graphql-actions-adapter-server/
 bigbluebutton-html5/public/locales/index.json
 node_modules
