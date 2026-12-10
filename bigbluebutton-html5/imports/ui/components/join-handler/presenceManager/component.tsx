@@ -81,6 +81,9 @@ interface PresenceManagerProps extends PresenceManagerContainerProps {
     isBot: boolean;
     isModerator: boolean;
     roomMode: string | undefined;
+    guestPolicy: string | undefined;
+    record: boolean;
+    autoStartRecording: boolean;
 }
 
 const PresenceManager: React.FC<PresenceManagerProps> = ({
@@ -111,6 +114,9 @@ const PresenceManager: React.FC<PresenceManagerProps> = ({
   isBot,
   isModerator,
   roomMode,
+  guestPolicy,
+  record,
+  autoStartRecording,
 }) => {
   const [allowToRender, setAllowToRender] = React.useState(false);
   const [dispatchUserJoin] = useMutation(userJoinMutation);
@@ -244,7 +250,15 @@ const PresenceManager: React.FC<PresenceManagerProps> = ({
   const hasLeftMeeting = meetingEnded || !!joinErrorCode || !!ejectReasonCode || loggedOut;
   const userCurrentlyInMeeting = allowToRender && !hasLeftMeeting;
   const showPreFlight = preFlightEnabled && !userCurrentlyInMeeting && !hasLeftMeeting;
-  const roomModePanel = useRoomModePanelGate(roomMode, isModerator, isBot, showPreFlight);
+  const roomModePanel = useRoomModePanelGate(
+    roomMode,
+    guestPolicy,
+    record,
+    autoStartRecording,
+    isModerator,
+    isBot,
+    showPreFlight,
+  );
   const isPhoneWidth = useMediaQuery(smallOnly);
   const isTabletWidth = useMediaQuery(mediumOnly);
   const isGuestDenied = guestStatus === GUEST_STATUSES.DENY;
@@ -327,7 +341,9 @@ const PresenceManager: React.FC<PresenceManagerProps> = ({
       />
     );
     if (roomModePanel.show) {
-      preFlightPanel = <RoomModePanel isJoining={joinRequested} />;
+      preFlightPanel = (
+        <RoomModePanel isJoining={joinRequested} roomValues={roomModePanel.roomValues} />
+      );
       preFlightActions = (
         <RoomModeActions
           isJoining={joinRequested}
@@ -490,6 +506,11 @@ const PresenceManagerContainer: React.FC<PresenceManagerContainerProps> = ({ chi
       isBot={bot}
       isModerator={isModerator}
       roomMode={meeting?.roomMode}
+      guestPolicy={meeting?.usersPolicies?.guestPolicy}
+      // Fixed at creation, so read from the meeting's static data rather than
+      // polled with the user. False is the server's default.
+      record={meetingStaticStore?.recordingPolicies?.record ?? false}
+      autoStartRecording={meetingStaticStore?.recordingPolicies?.autoStartRecording ?? false}
     >
       {children}
     </PresenceManager>
