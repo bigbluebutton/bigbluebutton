@@ -27,7 +27,6 @@ import {
 import { withCollaboration } from '@blocknote/core/yjs';
 import '@blocknote/mantine/style.css';
 import { HocuspocusProvider } from '@hocuspocus/provider';
-import { Awareness } from 'y-protocols/awareness';
 import {
   BasicTextStyleButton,
   BlockNoteViewEditor,
@@ -64,11 +63,6 @@ import { notify } from '../../services/notification';
 import TextAlignSelect from './text-align-select/component';
 import MarkdownImportModal from './markdown-import-modal/component';
 import { useSharedNotesImport } from './import-context';
-
-// Force-retain `Awareness` against a webpack tree-shaking interaction that
-// otherwise drops this class while keeping its `extends Observable` expression,
-// producing `ReferenceError: observable is not defined` in the minified bundle.
-(globalThis as unknown as Record<string, unknown>).bbbAwarenessKeepalive = Awareness;
 
 const maxDocumentCharsPluginKey = new PluginKey('maxDocumentChars');
 
@@ -450,7 +444,7 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
       <style>
         {`
           /* BlockNote ships Inter and hardcodes it; inherit the client font
-             instead (body in main.html) so Shared Notes matches the rest of the
+             instead (body in index.html) so Shared Notes matches the rest of the
              UI. Both selectors are needed: '.bn-root' (toolbar and menus) sets
              the font from a '--bn-font-family' default, and '.bn-default-styles'
              (the editor content) sets Inter on its own. 'inherit' also follows

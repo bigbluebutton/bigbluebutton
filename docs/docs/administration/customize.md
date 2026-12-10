@@ -1892,7 +1892,7 @@ nginx serves the client through `/usr/share/bigbluebutton/nginx/bbb-html5.nginx.
 $ sudo sh -c "sed 's|/html5client|/NEW_PATH|g' /usr/share/bigbluebutton/nginx/bbb-html5.nginx.static > /etc/bigbluebutton/nginx/html5-client-path.nginx"
 ```
 
-Keep the shipped `/html5client` locations in place next to the new ones. Parts of BigBlueButton use the default path whatever `basename` says: the Advanced Filtering audio processor loads its WASM files from `/html5client/wasm/`, the learning dashboard loads its locale files from `/html5client/locales/`, and the `bbb-web` properties `defaultAvatarURL`, `defaultBotAvatarURL` and `defaultWebcamBackgroundURL` point to `/html5client/resources/` unless you change them in `/etc/bigbluebutton/bbb-web.properties`.
+Keep the shipped `/html5client` locations in place next to the new ones. Parts of BigBlueButton use the default path whatever `basename` says: the learning dashboard loads its locale files from `/html5client/locales/`, and the `bbb-web` properties `defaultAvatarURL`, `defaultBotAvatarURL` and `defaultWebcamBackgroundURL` point to `/html5client/resources/` unless you change them in `/etc/bigbluebutton/bbb-web.properties`.
 
 Then point `bbb-web` at the new path in `/etc/bigbluebutton/bbb-web.properties`:
 

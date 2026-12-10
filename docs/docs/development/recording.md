@@ -52,9 +52,8 @@ The Archive phase involves placing the captured media and events into a **raw** 
 
 Meeting uploads are archived selectively. The archive scans the complete `events.xml` and copies into
 `file-uploads/` only files whose canonical upload URL appears there. The directory is part of the raw
-recording format. The presentation format publishes files its playback references into `file-uploads/`
-of the published package, where `bbb-playback` reads them. `bbb-presentation-video` reads referenced
-files directly from the raw recording.
+recording format. Presentation processing copies `file-uploads/` into its process directory.
+No recording format includes those uploads in its published output.
 
 Public chat messages record their attachment list with each attachment's meeting-scoped URL and display
 name. The presentation and video workflows render image attachments before the message text. Attachments

@@ -18,6 +18,7 @@ import org.bigbluebutton.api.service.ValidatedUrl;
 import org.bigbluebutton.api.service.impl.PluginRedirectValidatorService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.github.zafarkhaja.semver.ParseException;
 import com.github.zafarkhaja.semver.Version;
 
 import java.io.IOException;
@@ -46,7 +47,8 @@ public class PluginUtils {
     private static final String CACHE_REFRESH_CONTEXT_ID = "plugin-cache-refresh";
     private static final long CACHE_MAX_IDLE_HOURS = 24L * 7L;
 
-    private static String bbbVersion;
+    private static String bbbVersion = "";
+    private static String bbbMainVersion = "";
     private String html5PluginSdkVersion;
     private RedirectFollowerService redirectFollower;
     private PluginRedirectValidatorService pluginRedirectValidator;
@@ -79,7 +81,7 @@ public class PluginUtils {
         }
     }
 
-    private String getMainVersion(String version) {
+    private static String getMainVersion(String version) {
         Version parsedVersion = Version.parse(version);
         return parsedVersion.majorVersion() + "." + parsedVersion.minorVersion();
     }
@@ -101,7 +103,7 @@ public class PluginUtils {
         return url.replace(HTML5_PLUGIN_SDK_VERSION, html5PluginSdkVersion)
                 .replace(HTML5_PLUGIN_SDK_MAIN_VERSION, getPluginSdkMainVersion(html5PluginSdkVersion))
                 .replace(BBB_VERSION, bbbVersion)
-                .replace(BBB_MAIN_VERSION, getMainVersion(bbbVersion))
+                .replace(BBB_MAIN_VERSION, bbbMainVersion)
                 .replace(MEETING_ID, meetingId);
     }
 
@@ -561,7 +563,14 @@ public class PluginUtils {
     }
 
     public static void setBbbVersion(String bbbVersion) {
-        PluginUtils.bbbVersion = bbbVersion;
+        PluginUtils.bbbVersion = bbbVersion == null ? "" : bbbVersion;
+        try {
+            PluginUtils.bbbMainVersion = getMainVersion(PluginUtils.bbbVersion);
+        } catch (IllegalArgumentException | ParseException e) {
+            log.error("Cannot take a major.minor version from the BigBlueButton version [{}]: {} in plugin manifest URLs resolves to an empty string",
+                    PluginUtils.bbbVersion, BBB_MAIN_VERSION);
+            PluginUtils.bbbMainVersion = "";
+        }
     }
 
     public void setPluginManifestCacheDirectory(String pluginManifestCacheDirectory) {
