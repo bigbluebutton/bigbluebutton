@@ -1,0 +1,81 @@
+diff --git a/src/node/hooks/express/apicalls.js b/src/node/hooks/express/apicalls.js
+index 5dbb57e..3f9649f 100644
+--- a/src/node/hooks/express/apicalls.js
++++ b/src/node/hooks/express/apicalls.js
+@@ -14,12 +14,40 @@ exports.expressPreSession = async (hookName, {app}) => {
+     res.end('OK');
+   });
+ 
++  // Client error reports are small. Bound the accepted body size so an oversized report is
++  // rejected before it is buffered, parsed and logged in full. maxFieldsSize only applies to
++  // multipart bodies, and the client sends URL-encoded forms, so the request size is checked too.
++  const MAX_REPORT_SIZE = 100 * 1024;
++
++  const tooLarge = () => {
++    const err = new Error('client report too large');
++    err.status = 413;
++    return err;
++  };
++
+   const parseJserrorForm = async (req) => {
++    if (Number(req.headers['content-length']) > MAX_REPORT_SIZE) throw tooLarge();
+     const form = new Formidable({
+       maxFileSize: 1, // Files are not expected. Not sure if 0 means unlimited, so 1 is used.
++      maxFieldsSize: MAX_REPORT_SIZE,
+     });
+-    const [fields, files] = await form.parse(req);
+-    return fields.errorInfo;
++    // Covers bodies sent without a Content-Length header (chunked transfer encoding).
++    let exceeded = false;
++    form.on('progress', (bytesReceived) => {
++      if (bytesReceived > MAX_REPORT_SIZE && !exceeded) {
++        exceeded = true;
++        req.removeAllListeners('data');
++        req.pause();
++        form.emit('error', tooLarge());
++      }
++    });
++    try {
++      const [fields] = await form.parse(req);
++      if (exceeded) throw tooLarge();
++      return fields.errorInfo;
++    } catch (err) {
++      throw (exceeded || (err && err.httpCode === 413)) ? tooLarge() : err;
++    }
+   };
+ 
+   // The Etherpad client side sends information about client side javscript errors
+@@ -28,13 +56,29 @@ exports.expressPreSession = async (hookName, {app}) => {
+       const data = JSON.parse(await parseJserrorForm(req));
+       clientLogger.warn(`${data.msg} --`, {
+         [util.inspect.custom]: (depth, options) => {
+-          // Depth is forced to infinity to ensure that all of the provided data is logged.
+-          options = Object.assign({}, options, {depth: Infinity, colors: true});
+-          return util.inspect(data, options);
++          // The report comes from the client, so the formatting is bounded in depth and size.
++          options = Object.assign({}, options, {
++            depth: 10,
++            maxStringLength: 10 * 1024,
++            maxArrayLength: 1024,
++            breakLength: Infinity,
++            colors: true,
++          });
++          const out = util.inspect(data, options);
++          return out.length > MAX_REPORT_SIZE
++            ? `${out.slice(0, MAX_REPORT_SIZE)}... [truncated]` : out;
+         },
+       });
+       res.end('OK');
+-    })().catch((err) => next(err || new Error(err)));
++    })().catch((err) => {
++      // The generic error handler always answers 500, so an oversized report is answered here.
++      if (err && err.status === 413) {
++        res.set('Connection', 'close');
++        res.on('finish', () => req.destroy());
++        return res.status(413).end();
++      }
++      next(err || new Error(err));
++    });
+   });
+ 
+   // Provide a possibility to query the latest available API version

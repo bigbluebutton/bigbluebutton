@@ -1,0 +1,52 @@
+diff --git a/src/node/handler/PadMessageHandler.js b/src/node/handler/PadMessageHandler.js
+index 2cfdcfc..cbb14a9 100644
+--- a/src/node/handler/PadMessageHandler.js
++++ b/src/node/handler/PadMessageHandler.js
+@@ -130,7 +130,8 @@ class Channels {
+ /**
+  * A changeset queue per pad that is processed by handleUserChanges()
+  */
+-const padChannels = new Channels((ch, {socket, message}) => handleUserChanges(socket, message));
++const padChannels =
++    new Channels((ch, {socket, message}) => handleUserChanges(socket, message, ch));
+ 
+ /**
+  * This Method is called by server.js to tell the message handler on which socket it should send
+@@ -228,6 +229,17 @@ exports.handleMessage = async (socket, message) => {
+   if (!thisSession) throw new Error('message from an unknown connection');
+ 
+   if (message.type === 'CLIENT_READY') {
++    // A connection is bound to the pad named in its first CLIENT_READY. The client opens a new
++    // connection for every pad (and on reconnect), so a CLIENT_READY for another pad on the same
++    // connection is refused. The check and the assignment run before any await, so concurrent
++    // messages on the same connection always see the same pad.
++    if (!Object.prototype.hasOwnProperty.call(thisSession, 'boundPadId')) {
++      thisSession.boundPadId = message.padId;
++    } else if (thisSession.boundPadId !== message.padId) {
++      socket.json.send({disconnect: 'rejected'});
++      throw new Error('CLIENT_READY for a different pad on an already bound connection');
++    }
++
+     // Remember this information since we won't have the cookie in further socket.io messages. This
+     // information will be used to check if the sessionId of this connection is still valid since it
+     // could have been deleted by the API.
+@@ -559,7 +571,7 @@ const handleUserInfoUpdate = async (socket, {data: {userInfo: {name, colorId}}})
+  * @param socket the socket.io Socket object for the client
+  * @param message the message from the client
+  */
+-const handleUserChanges = async (socket, message) => {
++const handleUserChanges = async (socket, message, queuedPadId) => {
+   // This one's no longer pending, as we're gonna process it now
+   stats.counter('pendingEdits').dec();
+ 
+@@ -572,6 +584,10 @@ const handleUserChanges = async (socket, message) => {
+   // if the session was valid when the message arrived in the first place
+   if (!thisSession) throw new Error('client disconnected');
+ 
++  // The change was accepted (including the read-only check) for the pad it was queued on. Only
++  // apply it if the session still refers to that pad.
++  if (thisSession.padId !== queuedPadId) throw new Error('session pad changed after queueing');
++
+   // Measure time to process edit
+   const stopWatch = stats.timer('edits').start();
+   try {

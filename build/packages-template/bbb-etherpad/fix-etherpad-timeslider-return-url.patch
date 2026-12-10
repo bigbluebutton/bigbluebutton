@@ -1,0 +1,48 @@
+diff --git a/src/static/js/pad_editbar.js b/src/static/js/pad_editbar.js
+index af8d59f..64afa4b 100644
+--- a/src/static/js/pad_editbar.js
++++ b/src/static/js/pad_editbar.js
+@@ -123,6 +123,27 @@ const syncAnimation = (() => {
+   };
+ })();
+ 
++/**
++ * Returns the URL the timeslider's "Return to pad" button navigates to. The referrer is followed
++ * only when it is this timeslider's own pad page on the same origin (keeping its query string);
++ * otherwise the pad the timeslider belongs to is used ({prefix}/p/{padId}/timeslider ->
++ * {prefix}/p/{padId}).
++ */
++const getReturnToPadUrl = (referrer, timesliderHref) => {
++  const pad = new URL(timesliderHref);
++  pad.pathname = pad.pathname.substring(0, pad.pathname.lastIndexOf('/'));
++  pad.search = '';
++  pad.hash = '';
++  try {
++    const ref = new URL(referrer);
++    if (ref.origin === pad.origin && ref.pathname === pad.pathname) return ref.href;
++  } catch (err) {
++    // Empty or unparsable referrer.
++  }
++  return pad.href;
++};
++exports.getReturnToPadUrl = getReturnToPadUrl;
++
+ exports.padeditbar = new class {
+   constructor() {
+     this._editbarPosition = 0;
+@@ -468,14 +489,7 @@ exports.padeditbar = new class {
+     });
+ 
+     this.registerCommand('timeslider_returnToPad', (cmd) => {
+-      if (document.referrer.length > 0 &&
+-          document.referrer.substring(document.referrer.lastIndexOf('/') - 1,
+-              document.referrer.lastIndexOf('/')) === 'p') {
+-        document.location = document.referrer;
+-      } else {
+-        document.location = document.location.href
+-            .substring(0, document.location.href.lastIndexOf('/'));
+-      }
++      document.location = getReturnToPadUrl(document.referrer, document.location.href);
+     });
+   }
+ }();

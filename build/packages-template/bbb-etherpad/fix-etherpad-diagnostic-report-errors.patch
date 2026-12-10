@@ -1,0 +1,68 @@
+diff --git a/src/node/hooks/express/apicalls.js b/src/node/hooks/express/apicalls.js
+index 3f9649f..a478d4a 100644
+--- a/src/node/hooks/express/apicalls.js
++++ b/src/node/hooks/express/apicalls.js
+@@ -7,13 +7,6 @@ const apiHandler = require('../../handler/APIHandler');
+ const util = require('util');
+ 
+ exports.expressPreSession = async (hookName, {app}) => {
+-  // The Etherpad client side sends information about how a disconnect happened
+-  app.post('/ep/pad/connection-diagnostic-info', async (req, res) => {
+-    const [fields, files] = await (new Formidable({})).parse(req);
+-    clientLogger.info(`DIAGNOSTIC-INFO: ${fields.diagnosticInfo}`);
+-    res.end('OK');
+-  });
+-
+   // Client error reports are small. Bound the accepted body size so an oversized report is
+   // rejected before it is buffered, parsed and logged in full. maxFieldsSize only applies to
+   // multipart bodies, and the client sends URL-encoded forms, so the request size is checked too.
+@@ -25,7 +18,7 @@ exports.expressPreSession = async (hookName, {app}) => {
+     return err;
+   };
+ 
+-  const parseJserrorForm = async (req) => {
++  const parseReportForm = async (req) => {
+     if (Number(req.headers['content-length']) > MAX_REPORT_SIZE) throw tooLarge();
+     const form = new Formidable({
+       maxFileSize: 1, // Files are not expected. Not sure if 0 means unlimited, so 1 is used.
+@@ -44,12 +37,39 @@ exports.expressPreSession = async (hookName, {app}) => {
+     try {
+       const [fields] = await form.parse(req);
+       if (exceeded) throw tooLarge();
+-      return fields.errorInfo;
++      return fields;
+     } catch (err) {
+       throw (exceeded || (err && err.httpCode === 413)) ? tooLarge() : err;
+     }
+   };
+ 
++  // The Etherpad client side sends information about how a disconnect happened. Errors while
++  // reading the report are passed to the error handler like on the error report endpoint.
++  const formatDiagnosticInfo = (value) => {
++    if (Array.isArray(value)) value = value[0];
++    if (typeof value !== 'string') return '';
++    const formatted = value.replace(/[\x00-\x1f\x7f]/g, ' ');
++    return formatted.length > MAX_REPORT_SIZE
++      ? `${formatted.slice(0, MAX_REPORT_SIZE)}... [truncated]` : formatted;
++  };
++
++  app.post('/ep/pad/connection-diagnostic-info', (req, res, next) => {
++    (async () => {
++      const fields = await parseReportForm(req);
++      clientLogger.info(`DIAGNOSTIC-INFO: ${formatDiagnosticInfo(fields.diagnosticInfo)}`);
++      res.end('OK');
++    })().catch((err) => {
++      if (err && err.status === 413) {
++        res.set('Connection', 'close');
++        res.on('finish', () => req.destroy());
++        return res.status(413).end();
++      }
++      next(err || new Error(err));
++    });
++  });
++
++  const parseJserrorForm = async (req) => (await parseReportForm(req)).errorInfo;
++
+   // The Etherpad client side sends information about client side javscript errors
+   app.post('/jserror', (req, res, next) => {
+     (async () => {

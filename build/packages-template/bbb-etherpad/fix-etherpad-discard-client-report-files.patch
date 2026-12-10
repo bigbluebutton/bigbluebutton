@@ -1,0 +1,22 @@
+diff --git a/src/node/hooks/express/apicalls.js b/src/node/hooks/express/apicalls.js
+index a478d4a..58c0de9 100644
+--- a/src/node/hooks/express/apicalls.js
++++ b/src/node/hooks/express/apicalls.js
+@@ -4,6 +4,7 @@ const log4js = require('log4js');
+ const clientLogger = log4js.getLogger('client');
+ const {Formidable} = require('formidable');
+ const apiHandler = require('../../handler/APIHandler');
++const {Writable} = require('stream');
+ const util = require('util');
+ 
+ exports.expressPreSession = async (hookName, {app}) => {
+@@ -23,6 +24,9 @@ exports.expressPreSession = async (hookName, {app}) => {
+     const form = new Formidable({
+       maxFileSize: 1, // Files are not expected. Not sure if 0 means unlimited, so 1 is used.
+       maxFieldsSize: MAX_REPORT_SIZE,
++      fileWriteStreamHandler: () => new Writable({
++        write: (chunk, encoding, callback) => callback(),
++      }),
+     });
+     // Covers bodies sent without a Content-Length header (chunked transfer encoding).
+     let exceeded = false;

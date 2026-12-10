@@ -42,6 +42,26 @@ location /pad {
     proxy_buffering off;
 }
 
+# Client error and connection diagnostic reports are small; reject large bodies at the proxy.
+# 100k is the same limit Etherpad applies to client error reports (100 * 1024 bytes).
+location /pad/jserror {
+    rewrite /pad/(.*) /$1 break;
+    proxy_pass http://127.0.0.1:9001/;
+    proxy_pass_header Server;
+    proxy_set_header Host $host;
+    proxy_buffering off;
+    client_max_body_size 100k;
+}
+
+location /pad/ep/ {
+    rewrite /pad/(.*) /$1 break;
+    proxy_pass http://127.0.0.1:9001/;
+    proxy_pass_header Server;
+    proxy_set_header Host $host;
+    proxy_buffering off;
+    client_max_body_size 100k;
+}
+
 location /pad/socket.io/socket.io.js {
     rewrite /pad/socket.io/socket.io.js /socket.io/socket.io.js break;
     proxy_pass http://127.0.0.1:9001/;
