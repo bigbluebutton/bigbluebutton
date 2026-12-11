@@ -13,6 +13,7 @@ import deviceInfo from '/imports/utils/deviceInfo';
 import Session from '/imports/ui/services/storage/in-memory';
 import { ModalRegistration } from '/imports/ui/core/singletons/modalController';
 import { OverflowMenuEntry } from '/imports/ui/components/common/bar-overflow/types';
+import { setOptionsMenuAvailable } from './service';
 
 const intlMessages = defineMessages({
   optionsLabel: {
@@ -333,6 +334,7 @@ class OptionsDropdown extends PureComponent<OptionsDropdownProps, OptionsDropdow
           }}
           customStyles={!isMobile ? customStyles : null}
           overrideMobileStyles
+          onMenuAvailabilityChange={setOptionsMenuAvailable}
           menuOpts={{
             id: 'app-settings-dropdown-menu',
             keepMounted: true,

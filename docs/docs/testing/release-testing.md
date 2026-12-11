@@ -1848,7 +1848,7 @@ Note :
 
 2. Press the below keys to get the desired results.
 
-- Alt + O ------> Open Options
+- Alt + O ------> Open Options (listed only when the options menu has more than one option, e.g. with `userdata-bbb_direct_leave_button=false`)
 - Alt + U ------> Toggle UserList
 - Alt + X ------> Open leave meeting menu
 - Alt + M ------> Mute / Unmute
