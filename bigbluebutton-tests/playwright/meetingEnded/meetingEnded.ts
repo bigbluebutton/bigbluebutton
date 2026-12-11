@@ -106,9 +106,14 @@ export class MeetingEnded extends MultiUsers {
       'data-user-name',
       this.userPage.username,
     );
-    await expect(currentUserRow, 'should give the current participant row an accessible name').toHaveAccessibleName(
-      new RegExp(`^${this.userPage.username}`),
+    await expect(currentUserRow, 'should reference the current participant name').toHaveAttribute(
+      'aria-labelledby',
+      /.+/,
     );
+    // The audio modal can hide the row from the accessibility tree, so check its label source directly.
+    const [nameId] = (await currentUserRow.getAttribute('aria-labelledby'))?.split(' ') ?? [];
+    if (!nameId) throw new Error('current participant row has no accessible name source');
+    await expect(secondPage.page.locator(`[id="${nameId}"]`)).toHaveText(new RegExp(`^${this.userPage.username}`));
 
     await this.modPage.waitAndClick(e.usersListSidebarButton);
     await expect(
