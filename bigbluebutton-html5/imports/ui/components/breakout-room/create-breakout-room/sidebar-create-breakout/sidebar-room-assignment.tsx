@@ -77,7 +77,6 @@ const SidebarRoomAssignment: React.FC<ChildComponentProps> = ({
   const intl = useIntl();
   const roomPadNum = (n: number) => n.toString().padStart(2, '0');
   const [editingRoom, setEditingRoom] = useState<number | null>(null);
-  const [openMoveMenu, setOpenMoveMenu] = useState<string | null>(null);
   const roomNameRefs = useRef<Record<number, HTMLButtonElement | null>>({});
   const pendingFocusId = useRef<string | null>(null);
   const restoreRoomNameFocus = useRef(false);
@@ -123,7 +122,6 @@ const SidebarRoomAssignment: React.FC<ChildComponentProps> = ({
 
   const moveUserAndKeepFocus = useCallback((userId: string, from: number, to: number) => {
     pendingFocusId.current = `${userId}-${to}-move-button`;
-    setOpenMoveMenu(null);
     moveUser(userId, from, to);
   }, [moveUser]);
 
@@ -135,14 +133,6 @@ const SidebarRoomAssignment: React.FC<ChildComponentProps> = ({
     true,
     'moveUserMenuButton',
   );
-
-  const closeMoveMenu = (rowId: string) => {
-    setOpenMoveMenu(null);
-    requestAnimationFrame(() => {
-      const focusId = pendingFocusId.current || `${rowId}-move-button`;
-      document.getElementById(focusId)?.focus();
-    });
-  };
 
   const moveMenuActions = (userId: string, from: number) => Array.from(
     { length: numberOfRooms + 1 },
@@ -181,6 +171,8 @@ const SidebarRoomAssignment: React.FC<ChildComponentProps> = ({
       </span>
       <Styled.UsersSection
         id="breakoutBox-0"
+        role="group"
+        aria-label={unassignedUsersLabel}
         onDrop={drop(0)}
         onDragOver={allowDrop}
         tabIndex={0}
@@ -215,8 +207,6 @@ const SidebarRoomAssignment: React.FC<ChildComponentProps> = ({
                     {isMe(user.userId) ? ` (${intl.formatMessage(intlMessages.you)})` : ''}
                   </span>
                   <BBBMenu
-                    open={openMoveMenu === rowId}
-                    onCloseCallback={() => closeMoveMenu(rowId)}
                     trigger={(
                       <Styled.MoveUserBtn
                         id={`${rowId}-move-button`}
@@ -224,9 +214,7 @@ const SidebarRoomAssignment: React.FC<ChildComponentProps> = ({
                         tabIndex={-1}
                         aria-label={moveUserLabel(user.name, unassignedUsersLabel)}
                         aria-haspopup="menu"
-                        aria-expanded={openMoveMenu === rowId}
                         data-test="moveUserMenuButton"
-                        onClick={() => setOpenMoveMenu(rowId)}
                       />
                   )}
                     actions={moveMenuActions(user.userId, 0)}
@@ -360,8 +348,6 @@ const SidebarRoomAssignment: React.FC<ChildComponentProps> = ({
                           ✕
                         </Styled.UserRemoveBtn>
                         <BBBMenu
-                          open={openMoveMenu === rowId}
-                          onCloseCallback={() => closeMoveMenu(rowId)}
                           trigger={(
                             <Styled.MoveUserBtn
                               id={`${rowId}-move-button`}
@@ -369,9 +355,7 @@ const SidebarRoomAssignment: React.FC<ChildComponentProps> = ({
                               tabIndex={-1}
                               aria-label={moveUserLabel(user.name, roomName)}
                               aria-haspopup="menu"
-                              aria-expanded={openMoveMenu === rowId}
                               data-test="moveUserMenuButton"
-                              onClick={() => setOpenMoveMenu(rowId)}
                             />
                         )}
                           actions={moveMenuActions(user.userId, roomNum)}

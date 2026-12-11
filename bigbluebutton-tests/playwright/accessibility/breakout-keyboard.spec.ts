@@ -15,7 +15,13 @@ test.describe('Breakout room keyboard accessibility', { tag: '@ci' }, () => {
 
     await modPage.waitAndClick(e.breakoutRoomSidebarButton);
 
-    await expect(modPage.page.getByRole('group', { name: 'Number of rooms' })).toBeVisible();
+    const roomCount = modPage.page.getByRole('group', { name: 'Number of rooms' });
+    const countStatus = roomCount.getByRole('status');
+    await expect(countStatus).toHaveText('02');
+    await roomCount.locator(e.increaseRooms).press('Enter');
+    await expect(countStatus).toHaveText('03');
+    await roomCount.locator(e.decreaseRooms).press('Enter');
+    await expect(countStatus).toHaveText('02');
     await expect(modPage.page.locator(e.breakoutBox1)).toHaveAccessibleName('Room 1, Participants: 0');
     const roomName = modPage.page.getByRole('button', { name: 'Rename Room 1' });
     await roomName.focus();
@@ -123,7 +129,13 @@ test.describe('Breakout room keyboard accessibility', { tag: '@ci' }, () => {
 
     await modPage.setHeightWidthViewPortSize({ width: 1920, height: 1080 });
     await modPage.waitAndClick(e.breakoutRoomSidebarButton);
-    await expect(modPage.page.getByRole('group', { name: 'Number of rooms' })).toBeVisible();
+    const roomCount = modPage.page.getByRole('group', { name: 'Number of rooms' });
+    const countStatus = roomCount.getByRole('status');
+    await expect(countStatus).toHaveText('02');
+    await roomCount.locator(e.increaseRooms).press('Enter');
+    await expect(countStatus).toHaveText('03');
+    await roomCount.locator(e.decreaseRooms).press('Enter');
+    await expect(countStatus).toHaveText('02');
     const createRoomName = modPage.page.getByRole('button', { name: 'Rename Room 1' });
     await createRoomName.focus();
     await modPage.page.keyboard.press('Enter');

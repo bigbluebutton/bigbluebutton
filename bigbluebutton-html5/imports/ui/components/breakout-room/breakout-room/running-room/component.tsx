@@ -162,10 +162,9 @@ const RunningBreakoutRoom: React.FC<RunningBreakoutRoomProps> = ({
   const [megaphoneMessage, setMegaphoneMessage] = useState('');
 
   const [editingRoomId, setEditingRoomId] = useState<string | null>(null);
-  const [openMoveMenu, setOpenMoveMenu] = useState<string | null>(null);
   const roomNameRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const focusRoomNameId = useRef<string | null>(null);
-  const moveFocusTarget = useRef('breakoutBox-0');
+  const moveFocusTarget = useRef<string | null>(null);
   const pendingUnassignFocus = useRef<{ userId: string; roomId: string } | null>(null);
 
   const [localRoomNames, setLocalRoomNames] = useState<Record<string, string>>({});
@@ -453,10 +452,17 @@ const RunningBreakoutRoom: React.FC<RunningBreakoutRoomProps> = ({
     'moveUserMenuButton',
     focusRoomNameFromCard,
   );
-  const closeMoveMenu = () => {
-    setOpenMoveMenu(null);
+  const closeMoveMenu = (triggerId: string) => {
+    const destination = moveFocusTarget.current;
+    moveFocusTarget.current = null;
+    if (!destination) return;
+
+    const trigger = document.getElementById(triggerId);
     requestAnimationFrame(() => {
-      document.getElementById(moveFocusTarget.current)?.focus();
+      const { activeElement } = document;
+      if (activeElement === document.body || activeElement === trigger) {
+        document.getElementById(destination)?.focus();
+      }
     });
   };
 
@@ -525,6 +531,8 @@ const RunningBreakoutRoom: React.FC<RunningBreakoutRoomProps> = ({
           }}
           onDrop={handleDrop(meetingId)}
           id="breakoutBox-0"
+          role="group"
+          aria-label={intl.formatMessage(intlMessages.unassignedUsers)}
           tabIndex={0}
           onKeyDown={rover}
           aria-describedby={RUNNING_KEYBOARD_INSTRUCTIONS_ID}
@@ -550,8 +558,7 @@ const RunningBreakoutRoom: React.FC<RunningBreakoutRoomProps> = ({
                     {user.userId === userId ? ` (${intl.formatMessage(intlMessages.you)})` : ''}
                   </span>
                   <BBBMenu
-                    open={openMoveMenu === `running-${user.userId}-main`}
-                    onCloseCallback={closeMoveMenu}
+                    onCloseCallback={() => closeMoveMenu(`running-${user.userId}-main-move-button`)}
                     trigger={(
                       <Styled.MoveUserBtn
                         id={`running-${user.userId}-main-move-button`}
@@ -562,12 +569,7 @@ const RunningBreakoutRoom: React.FC<RunningBreakoutRoomProps> = ({
                           intl.formatMessage(intlMessages.unassignedUsers),
                         )}
                         aria-haspopup="menu"
-                        aria-expanded={openMoveMenu === `running-${user.userId}-main`}
                         data-test="moveUserMenuButton"
-                        onClick={() => {
-                          moveFocusTarget.current = `running-${user.userId}-main-move-button`;
-                          setOpenMoveMenu(`running-${user.userId}-main`);
-                        }}
                       />
                     )}
                     actions={breakouts.map((room) => ({
@@ -743,10 +745,9 @@ const RunningBreakoutRoom: React.FC<RunningBreakoutRoomProps> = ({
                               : ''}
                           </span>
                           <BBBMenu
-                            open={openMoveMenu === (
-                              `running-${participant.userId}-${breakout.breakoutRoomMeetingId}`
+                            onCloseCallback={() => closeMoveMenu(
+                              `running-${participant.userId}-${breakout.breakoutRoomMeetingId}-move-button`,
                             )}
-                            onCloseCallback={closeMoveMenu}
                             trigger={(
                               <Styled.MoveUserBtn
                                 id={(
@@ -756,18 +757,7 @@ const RunningBreakoutRoom: React.FC<RunningBreakoutRoomProps> = ({
                                 tabIndex={-1}
                                 aria-label={moveUserLabel(participant.user.name, displayName)}
                                 aria-haspopup="menu"
-                                aria-expanded={openMoveMenu === (
-                                  `running-${participant.userId}-${breakout.breakoutRoomMeetingId}`
-                                )}
                                 data-test="moveUserMenuButton"
-                                onClick={() => {
-                                  moveFocusTarget.current = (
-                                    `running-${participant.userId}-${breakout.breakoutRoomMeetingId}-move-button`
-                                  );
-                                  setOpenMoveMenu(
-                                    `running-${participant.userId}-${breakout.breakoutRoomMeetingId}`,
-                                  );
-                                }}
                               />
                             )}
                             actions={[
