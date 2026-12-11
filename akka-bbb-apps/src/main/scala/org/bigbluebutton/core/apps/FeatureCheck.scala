@@ -16,6 +16,13 @@ object FeatureCheck {
       !MeetingStatus2x.roomConfig(liveMeeting.status).allows(feature)
     }
 
+  // Whether moderators may start and stop the recording: the create's
+  // allowStartStopRecording, narrowed by meeting.roomConfig. The record check stays with
+  // each caller, as it did before the room config.
+  def canStartStopRecording(liveMeeting: LiveMeeting): Boolean =
+    liveMeeting.props.recordProp.allowStartStopRecording &&
+      MeetingStatus2x.roomConfig(liveMeeting.status).allowStartStopRecording
+
   // Everything off right now, as a breakout room created from this meeting gets it.
   def disabledFeatures(liveMeeting: LiveMeeting): Vector[String] =
     (liveMeeting.props.meetingProp.disabledFeatures ++ MeetingStatus2x.roomConfig(liveMeeting.status).turnedOff).distinct

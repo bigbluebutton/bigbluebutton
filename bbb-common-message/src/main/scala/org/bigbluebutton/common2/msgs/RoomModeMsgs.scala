@@ -53,8 +53,10 @@ object RoomModeSettings {
 /**
  * The features a moderator can turn off and back on during the session, on top of
  * what the create turned off. True means allowed: it never turns on a feature in the
- * create's disabledFeatures. Each field is named after its disabledFeatures value,
- * and every field is always written, so a reader never keeps a stale value.
+ * create's disabledFeatures. Each feature is named after its disabledFeatures value;
+ * allowStartStopRecording, named after the create parameter, only narrows the create's
+ * record and allowStartStopRecording. Every field is always written, so a reader never
+ * keeps a stale value.
  */
 case class RoomConfig(
     virtualBackgrounds: Boolean = true,
@@ -63,7 +65,8 @@ case class RoomConfig(
     raiseHand:          Boolean = true,
     polls:              Boolean = true,
     quizzes:            Boolean = true,
-    breakoutRooms:      Boolean = true
+    breakoutRooms:      Boolean = true,
+    allowStartStopRecording: Boolean = true
 ) {
   def allows(feature: String): Boolean = feature match {
     case "virtualBackgrounds" => virtualBackgrounds
@@ -73,6 +76,7 @@ case class RoomConfig(
     case "polls"              => polls
     case "quizzes"            => quizzes
     case "breakoutRooms"      => breakoutRooms
+    case "allowStartStopRecording" => allowStartStopRecording
     case _                    => true
   }
 
@@ -86,6 +90,7 @@ case class RoomConfig(
     case (config, ("polls", value))              => config.copy(polls = value)
     case (config, ("quizzes", value))            => config.copy(quizzes = value)
     case (config, ("breakoutRooms", value))      => config.copy(breakoutRooms = value)
+    case (config, ("allowStartStopRecording", value)) => config.copy(allowStartStopRecording = value)
     case (config, _)                             => config
   }
 }
@@ -93,6 +98,10 @@ case class RoomConfig(
 object RoomConfig {
   val Features: Vector[String] =
     Vector("virtualBackgrounds", "userReactions", "reactions", "raiseHand", "polls", "quizzes", "breakoutRooms")
+
+  // Every key a moderator may send. The recording switch is not a disabledFeatures
+  // value, so it never joins a breakout room's disabledFeatures.
+  val Keys: Vector[String] = Features :+ "allowStartStopRecording"
 }
 
 /**
