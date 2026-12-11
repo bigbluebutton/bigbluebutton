@@ -1,0 +1,49 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# With redirect off, bigbluebutton-api-php's joinMeeting calls join itself
+# and reads the XML answer (bigbluebutton/bigbluebutton-api-php@7152515e23,
+# src/BigBlueButton.php:234-239, src/Responses/JoinMeetingResponse.php:28-57):
+# meeting_id, user_id, auth_token, session_token, guestStatus and url, the
+# link the user then follows, which carries that session token. The session
+# token lets the user in.
+id: join.api-php.no-redirect
+title: bigbluebutton-api-php's joinMeeting with redirect off gives the fields it reads
+endpoint: join
+class: contract
+tags: [ci, presence]
+requires: [akka, presence]
+steps:
+  - call: create
+    sign: sha256
+    params: {meetingID: "${uid}", name: Molecular Chemistry}
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  - call: join
+    sign: sha256
+    client: vic
+    params: {meetingID: "${uid}", fullName: Vic Example, redirect: "false", role: VIEWER}
+    expect:
+      returncode: SUCCESS
+      messageKey: successfullyJoined
+      xpath:
+        /response/meeting_id: "${intId}"
+        /response/user_id: {regex: "^w_"}
+        /response/auth_token: {exists: true}
+        /response/session_token: {exists: true}
+        /response/guestStatus: ALLOW
+        /response/url: {regex: "/html5client/\\?sessionToken="}
+    capture: {token: /response/session_token, url: /response/url}
+  - presence: {action: join, as: vic, sessionToken: "${token}"}
+    expect:
+      jsonpath: {$.role: VIEWER, $.name: Vic Example, $.joined: "true"}
+  # The link the user follows carries the same session token.
+  - check:
+      - {value: "${url}", expect: "${baseUrl}/html5client/?sessionToken=${token}"}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    sign: sha256
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

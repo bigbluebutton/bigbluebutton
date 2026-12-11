@@ -5,7 +5,7 @@ file: ../../../playwright/core/media/sample-with-mask.pdf
 upload: { method: insertDocument, name: "spoofed.pptx" }
 catalog: [File-type detection]
 pages: 0
-expect: dropped
+expect: "rejected:INVALID_MIME_TYPE"
 kind: any
 checks: [outcome]
-notes: "API uploads whose content does not match the extension are deleted without any message (ApiController.processDocumentFromRawBytes); the client upload path reports INVALID_MIME_TYPE instead."
+notes: "API uploads whose content does not match the extension are refused with INVALID_MIME_TYPE, as the client upload path refuses them (ApiController.processDocumentFromRawBytes)."

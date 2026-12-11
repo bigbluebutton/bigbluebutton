@@ -7,7 +7,7 @@ catalog: ["File-type detection"]
 upload:
   method: create
 pages: 0
-expect: dropped
+expect: "rejected:INVALID_MIME_TYPE"
 kind: any
 marker: true
 aspect: 1.5

@@ -36,7 +36,7 @@ object Dependencies {
 
     // Database
     val slick = "3.4.1"
-    val postgresql = "42.7.14"
+    val postgresql = "42.7.15"
     val slickPg = "0.21.1"
 
     // Test

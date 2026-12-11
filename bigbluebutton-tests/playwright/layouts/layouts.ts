@@ -1,8 +1,14 @@
 import { expect } from '@playwright/test';
 
-import { ELEMENT_WAIT_LONGER_TIME, ELEMENT_WAIT_TIME, VIDEO_LOADING_WAIT_TIME } from '../core/constants';
+import {
+  ELEMENT_WAIT_LONGER_TIME,
+  ELEMENT_WAIT_TIME,
+  UPLOAD_PDF_WAIT_TIME,
+  VIDEO_LOADING_WAIT_TIME,
+} from '../core/constants';
 import { elements as e } from '../core/elements';
 import { Page } from '../core/page';
+import { uploadSinglePresentation } from '../presentation/util';
 import { startScreenshare } from '../screenshare/util';
 import { MultiUsers } from '../user/multiusers';
 
@@ -536,6 +542,36 @@ export class Layouts extends MultiUsers {
     await this.modPage.hasElement(
       e.presentationContainer,
       'presentation should be restored for the former presenter after the screen share',
+    );
+
+    await this.attachPageVideos();
+  }
+
+  async unifiedLayoutAutoReopenedPresentationSurvivesScreenshare() {
+    // Everyone joined with bbb_hide_presentation_on_join=true: the presentation starts minimized.
+    await this.modPage.hasElement(e.restorePresentation, 'presentation should start minimized for the presenter');
+    await this.userPage.hasElement(e.restorePresentation, 'presentation should start minimized for the viewer');
+
+    // An upload reopens the presentation by itself, without Restore presentation.
+    await uploadSinglePresentation(this.modPage, e.uploadPresentationFileName, UPLOAD_PDF_WAIT_TIME);
+    await this.modPage.hasElement(
+      e.presentationContainer,
+      'the upload should reopen the presentation for the presenter',
+    );
+    await this.userPage.hasElement(e.presentationContainer, 'the upload should reopen the presentation for the viewer');
+
+    // Closing shared content returns to the presentation being shown before it,
+    // not to the minimized state of the join.
+    await startScreenshare(this.modPage);
+    await this.modPage.waitAndClick(e.stopScreenSharing);
+    await this.modPage.wasRemoved(e.screenShareVideo, 'screen share should stop for the presenter');
+    await this.modPage.hasElement(
+      e.presentationContainer,
+      'presentation should be shown again for the presenter after the screen share',
+    );
+    await this.userPage.hasElement(
+      e.presentationContainer,
+      'presentation should be shown again for the viewer after the screen share',
     );
 
     await this.attachPageVideos();

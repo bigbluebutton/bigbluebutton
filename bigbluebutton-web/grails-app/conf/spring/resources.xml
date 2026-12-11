@@ -99,13 +99,18 @@ with BigBlueButton; if not, see <http://www.gnu.org/licenses/>.
         <property name="callbackRedirectValidator" ref="callbackRedirectValidator"/>
     </bean>
 
+    <!-- The presentation page-token key: one per start, shared by the code that signs page
+         tokens (bbbWebApiGWApp) and the one that checks them (PresentationController, which
+         gets it by name). -->
+    <bean id="pageTokenKey" class="org.bigbluebutton.web.PageTokenKey" factory-method="generate"/>
+
     <bean id="bbbWebApiGWApp" class="org.bigbluebutton.api2.BbbWebApiGWApp">
         <constructor-arg index="0" ref="oldMessageReceivedGW"/>
         <constructor-arg index="1" value="${redisHost}"/>
         <constructor-arg index="2" value="${redisPort}"/>
         <constructor-arg index="3" value="${redisPassword}"/>
         <constructor-arg index="4" value="${redisKeyExpiry}"/>
-        <constructor-arg index="5" value="${pageTokenSecret}"/>
+        <constructor-arg index="5" ref="pageTokenKey"/>
     </bean>
 
     <bean id="recordingServiceHelper" class="org.bigbluebutton.api.util.RecordingMetadataReaderHelper">
@@ -306,7 +311,7 @@ with BigBlueButton; if not, see <http://www.gnu.org/licenses/>.
         <property name="presentationBaseUrl" value="${presentationBaseURL}"/>
         <property name="preUploadedPresentationOverrideDefault" value="${beans.presentationService.preUploadedPresentationOverrideDefault}"/>
         <property name="scanUploadedPresentationFiles" value="${scanUploadedPresentationFiles}"/>
-        <property name="pageTokenSecret" value="${pageTokenSecret}"/>
+        <property name="pageTokenSecret" ref="pageTokenKey"/>
         <property name="numDownloadThreads" value="${numPresentationDownloadThreads}"/>
     </bean>
 

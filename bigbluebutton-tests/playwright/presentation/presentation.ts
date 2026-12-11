@@ -38,6 +38,7 @@ import {
   routeExternalVideo,
   sendStalledUpload,
   sendUploadWithoutItsMeeting,
+  slideImageUrl,
   startUpload,
   stopInterceptingUploadRequests,
   uploadMultiplePresentations,
@@ -477,13 +478,7 @@ export class Presentation extends MultiUsers {
     // 4.0 renders slides as tldraw image assets, so a visual snapshot cannot tell a rasterized
     // (embedded-PNG) slide apart from a vector slide of the same content. Inspect the served
     // slide SVG file instead, deriving its URL from the current tl-image asset.
-    const slideSvgUrl = await this.modPage.page.evaluate(
-      ([selector]) => {
-        const element = document.querySelector(selector) as HTMLElement | null;
-        return element?.style?.backgroundImage?.split('"')[1] ?? null;
-      },
-      [e.currentSlideImg],
-    );
+    const slideSvgUrl = await slideImageUrl(this.modPage);
     // the asset URL carries pageToken/sessionToken query params, e.g. .../svg/1?pageToken=...
     expect(slideSvgUrl, 'should resolve the served slide SVG url from the current slide asset').toMatch(
       /\/svg\/\d+(\?|$)/,

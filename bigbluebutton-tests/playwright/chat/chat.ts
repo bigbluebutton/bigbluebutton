@@ -125,11 +125,11 @@ export class Chat extends MultiUsers {
     await this.modPage.hasElement(e.chatUserMessageText, 'should display the message sent by the moderator');
     await this.modPage.grantClipboardPermissions();
     await this.modPage.waitAndClick(e.chatCopy);
-    const copiedText = await this.modPage.getCopiedText();
-    await expect(
-      copiedText,
-      'should display on the copied chat the same message that was sent on the public chat',
-    ).toContain(`[${this.modPage.username} : MODERATOR]: ${e.message}`);
+    await expect
+      .poll(() => this.modPage.getCopiedText(), {
+        message: 'should display on the copied chat the same message that was sent on the public chat',
+      })
+      .toContain(`[${this.modPage.username} : MODERATOR]: ${e.message}`);
   }
 
   async saveChat() {
@@ -322,10 +322,11 @@ export class Chat extends MultiUsers {
     );
     await this.modPage.grantClipboardPermissions();
     await this.modPage.waitAndClick(e.chatCopy);
-    const copiedText = await this.modPage.getCopiedText();
-    await expect(copiedText, 'should the copied text be the same as the message on the chat').toContain(
-      `[${this.modPage.username} : MODERATOR]: ${e.thumbsUpEmoji}`,
-    );
+    await expect
+      .poll(() => this.modPage.getCopiedText(), {
+        message: 'should the copied text be the same as the message on the chat',
+      })
+      .toContain(`[${this.modPage.username} : MODERATOR]: ${e.thumbsUpEmoji}`);
   }
 
   async hidePublicMessages() {
@@ -526,10 +527,11 @@ export class Chat extends MultiUsers {
     await this.modPage.grantClipboardPermissions();
     await this.modPage.waitAndClick(e.chatCopy);
 
-    const copiedText = await this.modPage.getCopiedText();
-    await expect(copiedText, 'should the copied text be the same as the message on the chat').toContain(
-      `[${this.modPage.username} : MODERATOR]: ${e.convertedEmojiMessage}`,
-    );
+    await expect
+      .poll(() => this.modPage.getCopiedText(), {
+        message: 'should the copied text be the same as the message on the chat',
+      })
+      .toContain(`[${this.modPage.username} : MODERATOR]: ${e.convertedEmojiMessage}`);
   }
 
   async autoConvertEmojiSaveChat() {

@@ -18,7 +18,19 @@ with BigBlueButton; if not, see <http://www.gnu.org/licenses/>.
 -->
 
 <head>
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <script>
+    // iPhone and iPad (iPadOS reports a Mac user agent, so it is told apart by its touch points).
+    // There Safari ignores maximum-scale for pinch zoom, but honours it to avoid zooming in on a
+    // focused text field.
+    (function () {
+      var ua = navigator.userAgent;
+      if (/iPhone|iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) {
+        document.querySelector('meta[name="viewport"]').setAttribute('content',
+          'width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover');
+      }
+    }());
+  </script>
   <meta charset="utf-8">
   <!-- Block browser auto-translation: translators (e.g. Google Translate) rewrite
        text nodes out from under React, desyncing the virtual DOM and crashing the
@@ -30,6 +42,7 @@ with BigBlueButton; if not, see <http://www.gnu.org/licenses/>.
   <style>
     html {
       box-sizing: border-box;
+      height: 100%;
     }
 
     *, *:before, *:after {

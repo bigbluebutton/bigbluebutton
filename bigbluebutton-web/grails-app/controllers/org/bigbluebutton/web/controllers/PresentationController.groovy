@@ -41,6 +41,11 @@ import java.util.regex.Pattern
 class PresentationController {
   MeetingService meetingService
   PresentationService presentationService
+  // The page-token key bbbWebApiGWApp signs with (resources.xml), injected by name. The checks
+  // use it rather than presentationService.pageTokenSecret, which a beans.* line in
+  // /etc/bigbluebutton/bbb-web.properties can replace. def, not String: Spring does not
+  // autowire String properties by name.
+  def pageTokenKey
   ParamsProcessorUtil paramsProcessorUtil
   DefaultMimeUtility grailsMimeUtility
 
@@ -103,17 +108,15 @@ class PresentationController {
         }
 
         def pageToken = extractQueryParam(uri, "pageToken")
-        if (presentationService.pageTokenSecret) {
-          def conference = slideMatcher.group(1)
-          def room = slideMatcher.group(2)
-          def presId = slideMatcher.group(3)
-          def pageNum = slideMatcher.group(5)
-          def expectedToken = generatePageToken(conference, room, presId, Integer.parseInt(pageNum), presentationService.pageTokenSecret)
-          if (pageToken == null || pageToken != expectedToken) {
-            response.setStatus(403)
-            response.outputStream << 'invalid-token'
-            return
-          }
+        def conference = slideMatcher.group(1)
+        def room = slideMatcher.group(2)
+        def presId = slideMatcher.group(3)
+        def pageNum = slideMatcher.group(5)
+        def expectedToken = generatePageToken(conference, room, presId, Integer.parseInt(pageNum), pageTokenKey)
+        if (pageToken == null || pageToken != expectedToken) {
+          response.setStatus(403)
+          response.outputStream << 'invalid-token'
+          return
         }
 
         response.setStatus(200)
@@ -177,6 +180,18 @@ class PresentationController {
       response.setStatus(403)
       return true
     }
+  }
+
+  // True when presFilename names the PDF converted from a separately uploaded
+  // original: the converter always writes <presId>.pdf next to the original
+  // <presId>.<ext>. Any other file (a PDF/image upload included) is the original.
+  private static boolean isConvertedPdf(File presDir, String presId, String presFilename) {
+    if (presDir == null || FilenameUtils.getExtension(presFilename ?: "") != "pdf") return false
+    String prefix = presId + "."
+    return presDir.listFiles()?.any { File f ->
+      String ext = f.name.startsWith(prefix) ? f.name.substring(prefix.length()) : ""
+      f.isFile() && ext && !ext.contains(".") && !ext.equalsIgnoreCase("pdf")
+    } ?: false
   }
 
   private UserSession validateSession() {
@@ -323,6 +338,12 @@ class PresentationController {
     }
 
     def isDownloadable = params.boolean('is_downloadable') //instead of params.is_downloadable
+    // The original-file download setting also governs a download requested at
+    // upload time.
+    if (isDownloadable && meetingService.isMeetingWithDisabledFeature(meetingId, "downloadPresentationOriginalFile")) {
+      log.warn "Ignoring is_downloadable=true: downloadPresentationOriginalFile is disabled for meeting ${meetingId}"
+      isDownloadable = false
+    }
     def podId = presUploadToken.podId
     if (params.pod_id != null && params.pod_id != podId) {
       log.warn("Ignoring pod_id parameter that does not match the upload token." +
@@ -431,12 +452,10 @@ class PresentationController {
 
     if (conf != userSession.meetingID || rm != userSession.meetingID) { response.setStatus(403); return }
     if (rejectInvalidPresentationPath(conf, rm, presentationName)) return
-    if (presentationService.pageTokenSecret) {
-      def pageToken = params.pageToken
-      if (!slide?.isInteger()) { response.setStatus(403); return }
-      def expected = generatePageToken(conf, rm, presentationName, Integer.parseInt(slide), presentationService.pageTokenSecret)
-      if (pageToken == null || pageToken != expected) { response.setStatus(403); return }
-    }
+    def pageToken = params.pageToken
+    if (!slide?.isInteger()) { response.setStatus(403); return }
+    def expected = generatePageToken(conf, rm, presentationName, Integer.parseInt(slide), pageTokenKey)
+    if (pageToken == null || pageToken != expected) { response.setStatus(403); return }
 
     log.error("Nginx should be serving this SVG file! meetingId=" + conf + ",presId=" + presentationName + ",page=" + slide);
 
@@ -466,12 +485,10 @@ class PresentationController {
 
     if (conf != userSession.meetingID || rm != userSession.meetingID) { response.setStatus(403); return }
     if (rejectInvalidPresentationPath(conf, rm, presentationName)) return
-    if (presentationService.pageTokenSecret) {
-      def pageToken = params.pageToken
-      if (!thumb?.isInteger()) { response.setStatus(403); return }
-      def expected = generatePageToken(conf, rm, presentationName, Integer.parseInt(thumb), presentationService.pageTokenSecret)
-      if (pageToken == null || pageToken != expected) { response.setStatus(403); return }
-    }
+    def pageToken = params.pageToken
+    if (!thumb?.isInteger()) { response.setStatus(403); return }
+    def expected = generatePageToken(conf, rm, presentationName, Integer.parseInt(thumb), pageTokenKey)
+    if (pageToken == null || pageToken != expected) { response.setStatus(403); return }
 
     log.error("Nginx should be serving this thumb file! meetingId=" + conf + ",presId=" + presentationName + ",page=" + thumb);
 
@@ -502,12 +519,10 @@ class PresentationController {
 
     if (conf != userSession.meetingID || rm != userSession.meetingID) { response.setStatus(403); return }
     if (rejectInvalidPresentationPath(conf, rm, presentationName)) return
-    if (presentationService.pageTokenSecret) {
-      def pageToken = params.pageToken
-      if (!png?.isInteger()) { response.setStatus(403); return }
-      def expected = generatePageToken(conf, rm, presentationName, Integer.parseInt(png), presentationService.pageTokenSecret)
-      if (pageToken == null || pageToken != expected) { response.setStatus(403); return }
-    }
+    def pageToken = params.pageToken
+    if (!png?.isInteger()) { response.setStatus(403); return }
+    def expected = generatePageToken(conf, rm, presentationName, Integer.parseInt(png), pageTokenKey)
+    if (pageToken == null || pageToken != expected) { response.setStatus(403); return }
 
     InputStream is = null;
     try {
@@ -535,12 +550,10 @@ class PresentationController {
 
     if (conf != userSession.meetingID || rm != userSession.meetingID) { response.setStatus(403); return }
     if (rejectInvalidPresentationPath(conf, rm, presentationName)) return
-    if (presentationService.pageTokenSecret) {
-      def pageToken = params.pageToken
-      if (!textfile?.isInteger()) { response.setStatus(403); return }
-      def expected = generatePageToken(conf, rm, presentationName, Integer.parseInt(textfile), presentationService.pageTokenSecret)
-      if (pageToken == null || pageToken != expected) { response.setStatus(403); return }
-    }
+    def pageToken = params.pageToken
+    if (!textfile?.isInteger()) { response.setStatus(403); return }
+    def expected = generatePageToken(conf, rm, presentationName, Integer.parseInt(textfile), pageTokenKey)
+    if (pageToken == null || pageToken != expected) { response.setStatus(403); return }
 
     log.debug "Controller: Show textfile request for $presentationName $textfile"
     log.error("Nginx should be serving this text file! meetingId=" + conf + ",presId=" + presentationName + ",page=" + textfile);
@@ -574,6 +587,17 @@ class PresentationController {
     def filename = params.filename
 
     if (meetingId != userSession.meetingID) { response.setStatus(403); return }
+
+    // Defence in depth: independently of any .downloadable marker, a download is
+    // allowed only if the meeting's setting for the file actually served (the
+    // original upload or the PDF converted from it) permits it.
+    File presDir = Util.getPresentationDir(presentationService.getPresentationDir(), meetingId, presId)
+    boolean converted = isConvertedPdf(presDir, presId, presFilename)
+    def governingFeature = converted ? "downloadPresentationConvertedToPdf" : "downloadPresentationOriginalFile"
+    if (meetingService.isMeetingWithDisabledFeature(meetingId, governingFeature)) {
+      log.warn "Download refused: ${governingFeature} disabled for meeting ${meetingId} (presId=${presId})"
+      response.setStatus(403); return
+    }
 
     log.debug "Controller: Download request for $presFilename"
 

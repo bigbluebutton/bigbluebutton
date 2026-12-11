@@ -14,5 +14,5 @@ steps:
     expect:
       returncode: SUCCESS
       xpath:
-        /response/recordings/recording: {count: 10}
+        /response/recordings/recording: {count: 13}
         /response/recordings/recording[state!='published' and state!='unpublished']: {count: 0}

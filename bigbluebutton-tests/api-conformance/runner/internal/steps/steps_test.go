@@ -140,6 +140,16 @@ func TestHead(t *testing.T) {
 	}
 }
 
+func TestOptions(t *testing.T) {
+	_, seen := runYAML(t, header(`steps:
+  - call: ""
+    method: OPTIONS
+`))
+	if seen[0].Method != "OPTIONS" {
+		t.Errorf("method = %q, want OPTIONS", seen[0].Method)
+	}
+}
+
 func TestHeaderRemoval(t *testing.T) {
 	_, seen := runYAML(t, header(`steps:
   - call: getMeetings
@@ -177,6 +187,8 @@ func TestBodies(t *testing.T) {
         files:
           - {field: file, path: captions/sample.vtt}
           - {field: extra, content: "WEBVTT ${uid}", filename: x.vtt, contentType: text/vtt}
+          - {field: filler, size: 5}
+          - {field: none, size: 0, filename: "${uid}.bin"}
 `))
 	if res.Status != report.Pass {
 		t.Fatalf("status %s: %s", res.Status, res.Reason)
@@ -208,6 +220,10 @@ func TestBodies(t *testing.T) {
 		"WEBVTT\n\n00:00.000 --> 00:01.000\nHello\n\r\n" +
 		"--" + multipartBoundary + "\r\n" +
 		"Content-Disposition: form-data; name=\"extra\"; filename=\"x.vtt\"\r\nContent-Type: text/vtt\r\n\r\nWEBVTT uid-1\r\n" +
+		"--" + multipartBoundary + "\r\n" +
+		"Content-Disposition: form-data; name=\"filler\"; filename=\"filler\"\r\nContent-Type: application/octet-stream\r\n\r\nxxxxx\r\n" +
+		"--" + multipartBoundary + "\r\n" +
+		"Content-Disposition: form-data; name=\"none\"; filename=\"uid-1.bin\"\r\nContent-Type: application/octet-stream\r\n\r\n\r\n" +
 		"--" + multipartBoundary + "--\r\n"
 	check(5, "multipart/form-data; boundary="+multipartBoundary, wantMultipart)
 }
@@ -1279,6 +1295,23 @@ steps:
 	}
 }
 
+// noneOf passes a value that is none of its list, so a case can say what
+// an answer mustn't be without naming what it should; a JSON null is the
+// text null.
+func TestNoneOf(t *testing.T) {
+	for _, tt := range []struct {
+		value  string
+		status report.Status
+	}{{"UPLOADED_FILE_EMPTY", report.Pass}, {"INVALID_MIME_TYPE", report.Fail}, {"null", report.Fail}, {"", report.Fail}, {"x", report.Fail}} {
+		res, _ := runYAML(t, header(`steps:
+  - check: [{value: "`+tt.value+`", expect: {noneOf: [INVALID_MIME_TYPE, "null", "", '${urlencode("x")}']}}]
+`))
+		if res.Status != tt.status {
+			t.Errorf("%q none of the list: status %s (%s), want %s", tt.value, res.Status, res.Reason, tt.status)
+		}
+	}
+}
+
 func TestBetween(t *testing.T) {
 	for _, tt := range []struct {
 		value  string
@@ -1311,5 +1344,100 @@ func TestBetween(t *testing.T) {
 `))
 	if res.Status != report.Pass {
 		t.Errorf("5 between 5 and 5 from a template: status %s (%s), want PASS", res.Status, res.Reason)
+	}
+}
+
+// A response cut short fails its step, whatever the step expects of it: it
+// isn't an error of the run.
+func TestTruncatedBodyFails(t *testing.T) {
+	cut := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", "100")
+		w.WriteHeader(http.StatusInternalServerError)
+		fmt.Fprint(w, "0123456789")
+	}))
+	defer cut.Close()
+	for _, tc := range []struct{ name, expect string }{
+		{"other status", "{status: 404}"},
+		{"same status", "{status: 500}"},
+		// It never meets until, so the loop runs to its deadline.
+		{"eventually", "{status: 500}\n    eventually: {within: 1s, every: 100ms, until: {status: 500}}"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			res, _ := runYAML(t, header(fmt.Sprintf("steps:\n  - url: %q\n    expect: %s\n", cut.URL+"/x", tc.expect)))
+			if res.Status != report.Fail || len(res.Steps) != 1 {
+				t.Fatalf("status %s after %d step(s): %s", res.Status, len(res.Steps), res.Reason)
+			}
+			found := false
+			for _, a := range res.Steps[0].Assertions {
+				if a.What == "body" && !a.OK && strings.Contains(a.Actual, "10 bytes, then the connection closed") && strings.Contains(a.Expected, "100 bytes") {
+					found = true
+				}
+			}
+			if !found {
+				t.Errorf("no failed body check: %+v", res.Steps[0].Assertions)
+			}
+		})
+	}
+}
+
+// eventually keeps asking after an answer cut short, as after a failed
+// connection: one that comes whole in time passes, and one cut short every
+// time fails at the deadline on its body.
+func TestEventuallyRetriesTruncatedBody(t *testing.T) {
+	var n atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/once" && n.Add(1) > 1 {
+			fmt.Fprint(w, "whole")
+			return
+		}
+		w.Header().Set("Content-Length", "100")
+		fmt.Fprint(w, "cut")
+	}))
+	defer srv.Close()
+	ev := "\n    eventually: {within: 1s, every: 100ms, until: {status: 200}}\n"
+	res, _ := runYAML(t, header(fmt.Sprintf("steps:\n  - url: %q%s", srv.URL+"/once", ev)))
+	if res.Status != report.Pass || res.Steps[0].Attempts != 2 {
+		t.Errorf("cut once: status %s after %d attempt(s): %s", res.Status, res.Steps[0].Attempts, res.Reason)
+	}
+	res, _ = runYAML(t, header(fmt.Sprintf("steps:\n  - url: %q%s", srv.URL+"/always", ev)))
+	if res.Status != report.Fail || res.Steps[0].Attempts < 3 || !strings.Contains(res.Reason, "then the connection closed") {
+		t.Errorf("cut always: status %s after %d attempt(s): %s", res.Status, res.Steps[0].Attempts, res.Reason)
+	}
+	bodyChecks := 0
+	for _, a := range res.Steps[0].Assertions {
+		if a.What == "body" {
+			bodyChecks++
+		}
+	}
+	if bodyChecks != 1 {
+		t.Errorf("%d body checks, want 1: %+v", bodyChecks, res.Steps[0].Assertions)
+	}
+}
+
+// A presence join whose answer is cut short errors, as before: there is no
+// session to go on with.
+func TestPresenceJoinTruncated(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Length", "100")
+		fmt.Fprint(w, "<response>")
+	}))
+	t.Cleanup(srv.Close)
+	cases, probs := spec.LoadBytes("case.yaml", []byte(header(`steps:
+  - presence: {action: join, as: ann, args: {meetingID: m, fullName: Ann, role: moderator}}
+`)), spec.Options{})
+	if len(probs) > 0 {
+		t.Fatalf("problems: %v", probs)
+	}
+	tg := &target.Target{Name: "fake", BaseURL: srv.URL, APIPrefix: "/bigbluebutton/api/", Salt: salt, DefaultSign: "sha1",
+		Capabilities: []string{"presence"}, GraphQLURL: "wss" + strings.TrimPrefix(srv.URL, "https") + "/graphql"}
+	r, err := NewRunner(tg, "", "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Transport = srv.Client().Transport
+	r.TLS = srv.Client().Transport.(*http.Transport).TLSClientConfig
+	res := r.RunCase(context.Background(), cases[0], "uid-1")
+	if res.Status != report.Error || !strings.Contains(res.Reason, "join: reading the response: unexpected EOF") {
+		t.Errorf("status %s: %s", res.Status, res.Reason)
 	}
 }

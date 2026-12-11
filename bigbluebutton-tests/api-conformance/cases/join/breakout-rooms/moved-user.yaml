@@ -1,0 +1,130 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# A breakout room's join URL admits the user it was made for while they are
+# assigned to that room. When a moderator moves them to another room, the
+# URL for the room they left no longer admits them: bbb-web still answers it
+# (it doesn't know who is assigned where), but akka-apps registers nobody
+# for it. The URL for the room they were moved to admits them.
+id: join.breakout-rooms.moved-user
+title: A breakout room's join URL no longer admits a user moved out of the room
+endpoint: join
+class: contract
+tags: [ci, presence]
+requires: [akka, presence, bus]
+steps:
+  - call: create
+    params: {meetingID: "${uid}", name: Breakout parent}
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  - bus: {name: MeetingCreatedEvtMsg, meetingId: "${intId}", within: 5s}
+    golden: off
+  - presence:
+      action: join
+      as: ann
+      args: {meetingID: "${uid}", fullName: Ann, role: MODERATOR}
+    golden: off
+  - presence:
+      action: join
+      as: bob
+      args: {meetingID: "${uid}", fullName: Bob, role: VIEWER}
+    golden: off
+    capture: {bobId: $.userId}
+  # Two rooms that only their assigned users can join; Bob is in room 1.
+  - graphql:
+      as: ann
+      query: >-
+        mutation CreateBreakouts($record: Boolean!, $notes: Boolean!, $slides: Boolean!, $duration: Int!,
+        $invite: Boolean!, $lock: Boolean!, $rooms: [BreakoutRoom]!) {
+        breakoutRoomCreate(record: $record, captureNotes: $notes, captureSlides: $slides, durationInSeconds: $duration,
+        sendInviteToModerators: $invite, inheritLockSettings: $lock, rooms: $rooms) }
+      variables:
+        record: false
+        notes: false
+        slides: false
+        duration: 600
+        invite: false
+        lock: false
+        rooms:
+          - name: Room 1
+            shortName: Room 1
+            sequence: 1
+            isDefaultName: true
+            freeJoin: false
+            users: ["${bobId}"]
+            captureNotesFilename: ""
+            captureSlidesFilename: ""
+            allPages: true
+            presId: ""
+          - name: Room 2
+            shortName: Room 2
+            sequence: 2
+            isDefaultName: true
+            freeJoin: false
+            users: []
+            captureNotesFilename: ""
+            captureSlidesFilename: ""
+            allPages: true
+            presId: ""
+    golden: off
+  - bus: {name: BreakoutRoomStartedEvtMsg, meetingId: "${intId}", within: 15s}
+    golden: off
+    expect:
+      jsonpath: {$.core.body.breakout.sequence: "1"}
+    capture: {r1int: $.core.body.breakout.breakoutId}
+  - bus: {name: BreakoutRoomStartedEvtMsg, meetingId: "${intId}", within: 15s}
+    golden: off
+    expect:
+      jsonpath: {$.core.body.breakout.sequence: "2"}
+    capture: {r2int: $.core.body.breakout.breakoutId}
+  # Bob's join URL for room 1, as the client gets it, and Bob in room 1.
+  - graphql: {as: bob, query: "query BobsRoom { breakoutRoom { sequence joinURL } }"}
+    golden: off
+    eventually: {within: 10s, until: {jsonpath: {'$.data.breakoutRoom[0].joinURL': {exists: true}}}}
+    expect:
+      jsonpath: {'$.data.breakoutRoom[0].sequence': "1"}
+    capture: {r1url: '$.data.breakoutRoom[0].joinURL'}
+  - presence: {action: join, as: bob1, joinUrl: "${r1url}"}
+    golden: off
+    capture: {bob1Id: $.userId}
+  - graphql:
+      as: ann
+      query: >-
+        mutation MoveUser($userId: String!, $from: String!, $to: String!) {
+        breakoutRoomMoveUser(userId: $userId, fromBreakoutRoomMeetingId: $from, toBreakoutRoomMeetingId: $to) }
+      variables: {userId: "${bobId}", from: "${r1int}", to: "${r2int}"}
+    golden: off
+  # The move takes Bob out of room 1. akka-apps queues all of the move's
+  # changes to room 1 together, so once he has left, room 1 has them all.
+  - bus: {name: UserLeftMeetingEvtMsg, meetingId: "${r1int}", within: 10s}
+    golden: off
+    expect:
+      jsonpath: {$.core.body.intId: "${bob1Id}"}
+  # The room 1 URL again: bbb-web answers it and asks akka-apps to register
+  # the user, and akka-apps registers nobody. Room 1 has had one registration
+  # (Bob's first join) and still has one.
+  - url: "${r1url}"
+    client: replay
+    expect: {status: 302}
+  - bus: {name: RegisterUserReqMsg, meetingId: "${r1int}", within: 5s}
+    golden: off
+    expect: {count: 2}
+  - bus: {name: UserRegisteredRespMsg, meetingId: "${r1int}", within: 5s}
+    golden: off
+    expect: {count: 1}
+  # Bob's join URL now is room 2's, and it admits him.
+  - graphql: {as: bob, query: "query BobsRoom { breakoutRoom { sequence joinURL } }"}
+    golden: off
+    eventually: {within: 10s, until: {jsonpath: {'$.data.breakoutRoom[0].sequence': "2"}}}
+    capture: {r2url: '$.data.breakoutRoom[0].joinURL'}
+  - presence: {action: join, as: bob2, joinUrl: "${r2url}"}
+    golden: off
+    expect:
+      jsonpath: {$.joined: "true"}
+teardown:
+  # Ending the parent ends its rooms. Again until bbb-web no longer knows
+  # the meeting: an end that reaches akka-apps before the create does is
+  # lost.
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}
