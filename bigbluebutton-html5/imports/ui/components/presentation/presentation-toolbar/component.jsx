@@ -150,9 +150,12 @@ class PresentationToolbar extends PureComponent {
   }
 
   componentWillUnmount() {
+    const { onCompactChange } = this.props;
+
     document.removeEventListener('keydown', this.switchSlide);
     this.resizeObserver?.disconnect();
     if (this.toolbarFitFrame) window.cancelAnimationFrame(this.toolbarFitFrame);
+    onCompactChange(false);
   }
 
   handleSkipToSlideChange(event) {
@@ -188,6 +191,7 @@ class PresentationToolbar extends PureComponent {
 
   updateToolbarFit() {
     const { wrapper } = this;
+    const { onCompactChange } = this.props;
 
     if (!wrapper) return;
 
@@ -199,6 +203,10 @@ class PresentationToolbar extends PureComponent {
 
     if (isCompact) this.keepFocusOutOfZoomTool();
     wrapper.setAttribute(COMPACT_ATTRIBUTE, isCompact.toString());
+    if (this.lastReportedCompact !== isCompact) {
+      this.lastReportedCompact = isCompact;
+      onCompactChange(isCompact);
+    }
 
     wrapper.setAttribute(OVERFLOWING_ATTRIBUTE, exceedsAvailableWidth(wrapper).toString());
     wrapper.setAttribute(OUT_OF_ROOM_ATTRIBUTE, exceedsAvailableWidth(wrapper).toString());
@@ -410,7 +418,6 @@ class PresentationToolbar extends PureComponent {
       infiniteWhiteboardIcon,
       maxNumberOfActiveUsers,
       numberOfJoinedUsers,
-      isMobile,
       toolbarWidth,
     } = this.props;
 
@@ -579,25 +586,23 @@ class PresentationToolbar extends PureComponent {
           ) : (
             <Styled.MUTPlaceholder />
           )}
-          {!isMobile ? (
-            <Styled.ZoomToolWrapper
-              ref={(ref) => { this.zoomToolWrapper = ref; }}
-            >
-              <TooltipContainer>
-                <ZoomTool
-                  slidePosition={slidePosition}
-                  zoomValue={zoom}
-                  currentSlideNum={currentSlideNum}
-                  change={this.change}
-                  minBound={isInfiniteWhiteboard ? MIN_PERCENT : HUNDRED_PERCENT}
-                  maxBound={MAX_PERCENT}
-                  step={STEP}
-                  isInfiniteWhiteboard={isInfiniteWhiteboard}
-                  isConnected={isConnected}
-                />
-              </TooltipContainer>
-            </Styled.ZoomToolWrapper>
-          ) : null}
+          <Styled.ZoomToolWrapper
+            ref={(ref) => { this.zoomToolWrapper = ref; }}
+          >
+            <TooltipContainer>
+              <ZoomTool
+                slidePosition={slidePosition}
+                zoomValue={zoom}
+                currentSlideNum={currentSlideNum}
+                change={this.change}
+                minBound={isInfiniteWhiteboard ? MIN_PERCENT : HUNDRED_PERCENT}
+                maxBound={MAX_PERCENT}
+                step={STEP}
+                isInfiniteWhiteboard={isInfiniteWhiteboard}
+                isConnected={isConnected}
+              />
+            </TooltipContainer>
+          </Styled.ZoomToolWrapper>
           <Styled.FitToWidthButton
             className="bbb-presentation-toolbar__fit-to-width"
             setRef={(ref) => { this.fitToWidthButton = ref; }}
@@ -665,7 +670,7 @@ PresentationToolbar.propTypes = {
   multiUserSize: PropTypes.number.isRequired,
   maxNumberOfActiveUsers: PropTypes.number.isRequired,
   numberOfJoinedUsers: PropTypes.number.isRequired,
-  isMobile: PropTypes.bool.isRequired,
+  onCompactChange: PropTypes.func.isRequired,
   toolbarWidth: PropTypes.number,
 };
 
