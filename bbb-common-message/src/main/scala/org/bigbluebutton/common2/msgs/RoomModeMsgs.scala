@@ -1,5 +1,7 @@
 package org.bigbluebutton.common2.msgs
 
+import org.bigbluebutton.common2.domain.{ DefaultProps, LockSettingsProps }
+
 /**
  * Message from a moderator to set what the room is set up as (e.g. "class").
  * An empty roomMode means the room is not configured.
@@ -20,3 +22,108 @@ case class RoomModeChangedEvtMsg(
     body:   RoomModeChangedEvtMsgBody
 ) extends BbbCoreMsg
 case class RoomModeChangedEvtMsgBody(roomMode: String, setBy: String)
+
+/**
+ * The settings a room mode controls, shaped like the room's base (the values it was
+ * created with, meeting.roomBaseSettings), so the two can be compared field by field.
+ */
+case class RoomModeSettings(
+    lockSettings:  LockSettingsProps,
+    usersPolicies: RoomModeUsersPolicies,
+    voiceSettings: RoomModeVoiceSettings,
+    roomConfig:    RoomConfig
+)
+case class RoomModeUsersPolicies(webcamsOnlyForModerator: Boolean, guestPolicy: String, multiUserWhiteboardEnabled: Boolean)
+case class RoomModeVoiceSettings(muteOnStart: Boolean)
+
+object RoomModeSettings {
+  def fromProps(props: DefaultProps): RoomModeSettings =
+    RoomModeSettings(
+      props.lockSettingsProps,
+      RoomModeUsersPolicies(
+        props.usersProp.webcamsOnlyForModerator,
+        props.usersProp.guestPolicy,
+        props.usersProp.multiUserWhiteboardEnabled
+      ),
+      RoomModeVoiceSettings(props.voiceProp.muteOnStart),
+      RoomConfig()
+    )
+}
+
+/**
+ * The features a moderator can turn off and back on during the session, on top of
+ * what the create turned off. True means allowed: it never turns on a feature in the
+ * create's disabledFeatures. Each field is named after its disabledFeatures value,
+ * and every field is always written, so a reader never keeps a stale value.
+ */
+case class RoomConfig(
+    virtualBackgrounds: Boolean = true,
+    userReactions:      Boolean = true,
+    reactions:          Boolean = true,
+    raiseHand:          Boolean = true,
+    polls:              Boolean = true,
+    quizzes:            Boolean = true,
+    breakoutRooms:      Boolean = true
+) {
+  def allows(feature: String): Boolean = feature match {
+    case "virtualBackgrounds" => virtualBackgrounds
+    case "userReactions"      => userReactions
+    case "reactions"          => reactions
+    case "raiseHand"          => raiseHand
+    case "polls"              => polls
+    case "quizzes"            => quizzes
+    case "breakoutRooms"      => breakoutRooms
+    case _                    => true
+  }
+
+  def turnedOff: Vector[String] = RoomConfig.Features.filterNot(allows)
+
+  def merge(changes: Map[String, Boolean]): RoomConfig = changes.foldLeft(this) {
+    case (config, ("virtualBackgrounds", value)) => config.copy(virtualBackgrounds = value)
+    case (config, ("userReactions", value))      => config.copy(userReactions = value)
+    case (config, ("reactions", value))          => config.copy(reactions = value)
+    case (config, ("raiseHand", value))          => config.copy(raiseHand = value)
+    case (config, ("polls", value))              => config.copy(polls = value)
+    case (config, ("quizzes", value))            => config.copy(quizzes = value)
+    case (config, ("breakoutRooms", value))      => config.copy(breakoutRooms = value)
+    case (config, _)                             => config
+  }
+}
+
+object RoomConfig {
+  val Features: Vector[String] =
+    Vector("virtualBackgrounds", "userReactions", "reactions", "raiseHand", "polls", "quizzes", "breakoutRooms")
+}
+
+/**
+ * Message from a moderator to turn some of the room's features off or back on.
+ * Only the features that change are sent.
+ */
+object UpdateRoomConfigCmdMsg { val NAME = "UpdateRoomConfigCmdMsg" }
+case class UpdateRoomConfigCmdMsg(
+    header: BbbClientMsgHeader,
+    body:   UpdateRoomConfigCmdMsgBody
+) extends StandardMsg
+case class UpdateRoomConfigCmdMsgBody(changes: Map[String, Boolean], setBy: String)
+
+/**
+ * Message for the systems around the meeting that the room's features changed, with
+ * all of them as they are now.
+ */
+object RoomConfigUpdatedEvtMsg { val NAME = "RoomConfigUpdatedEvtMsg" }
+case class RoomConfigUpdatedEvtMsg(
+    header: BbbClientMsgHeader,
+    body:   RoomConfigUpdatedEvtMsgBody
+) extends BbbCoreMsg
+case class RoomConfigUpdatedEvtMsgBody(roomConfig: RoomConfig, setBy: String)
+
+/**
+ * Message for the systems around the meeting that a room mode was applied, the
+ * current one included, with the settings the room has once it is applied.
+ */
+object RoomConfiguredEvtMsg { val NAME = "RoomConfiguredEvtMsg" }
+case class RoomConfiguredEvtMsg(
+    header: BbbClientMsgHeader,
+    body:   RoomConfiguredEvtMsgBody
+) extends BbbCoreMsg
+case class RoomConfiguredEvtMsgBody(roomMode: String, settings: RoomModeSettings, setBy: String, setOn: Long)

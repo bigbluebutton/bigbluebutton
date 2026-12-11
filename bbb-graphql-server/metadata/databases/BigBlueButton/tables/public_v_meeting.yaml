@@ -186,7 +186,10 @@ select_permissions:
         - notifyRecordingIsOn
         - presentationUploadExternalDescription
         - presentationUploadExternalUrl
+        - roomBaseSettings
+        - roomConfig
         - roomMode
+        - roomModeOnCreate
       filter:
         meetingId:
           _eq: X-Hasura-MeetingId
@@ -222,7 +225,9 @@ select_permissions:
         - notifyRecordingIsOn
         - presentationUploadExternalDescription
         - presentationUploadExternalUrl
+        - roomConfig
         - roomMode
+        - roomModeOnCreate
         - screenShareBridge
       filter:
         meetingId:

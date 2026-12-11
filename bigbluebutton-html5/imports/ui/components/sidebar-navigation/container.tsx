@@ -10,6 +10,7 @@ import SidebarNavigation from './component';
 import { User } from '/imports/ui/Types/user';
 import { Input, Layout, Output } from '/imports/ui/components/layout/layoutTypes';
 import useCurrentUser from '/imports/ui/core/hooks/useCurrentUser';
+import useMeeting from '/imports/ui/core/hooks/useMeeting';
 import useTimer from '/imports/ui/core/hooks/useTimer';
 import { TIMER_ICON, TIMER_LABEL, TIMER_APP_KEY } from '/imports/ui/components/timer/constants';
 import { POLLS_ICON, POLLS_LABEL, POLLS_APP_KEY } from '/imports/ui/components/poll/constants';
@@ -34,11 +35,18 @@ const SidebarNavigationContainer = () => {
   } = useTimer();
   const intl = useIntl();
   const sidebarNavigationInput = layoutSelectInput((i: Input) => i.sidebarNavigation);
+  const { sidebarContentPanel } = layoutSelectInput((i: Input) => i.sidebarContent);
   const sidebarNavigation = layoutSelectOutput((i: Output) => i.sidebarNavigation);
   const deviceType = layoutSelect((i: Layout) => i.deviceType);
   const isMobile = deviceType === DEVICE_TYPE.MOBILE;
   const layoutContextDispatch = layoutDispatch();
   const isPollingEnabled = useIsPollingEnabled();
+  const { data: meeting } = useMeeting((m) => ({ componentsFlags: m.componentsFlags }));
+  const hasPoll = meeting?.componentsFlags?.hasPoll ?? false;
+  // With polls turned off, a presenter keeps the poll panel while a poll runs or the
+  // panel is open, to end the poll.
+  const showPolls = isPresenter
+    && (isPollingEnabled || hasPoll || sidebarContentPanel === PANELS.POLL);
   const isTimerFeatureEnabled = useIsTimerFeatureEnabled();
   const {
     top,
@@ -98,11 +106,11 @@ const SidebarNavigationContainer = () => {
   };
 
   useEffect(() => {
-    if (!pollsAreRegistered && isPresenter && isPollingEnabled) {
+    if (!pollsAreRegistered && showPolls) {
       registerApp(POLLS_APP_KEY, intl.formatMessage(POLLS_LABEL), POLLS_ICON);
       pinApp(POLLS_APP_KEY);
     }
-    if (pollsAreRegistered && !isPresenter) {
+    if (pollsAreRegistered && !showPolls) {
       unregisterApp(POLLS_APP_KEY);
     }
 
@@ -118,7 +126,7 @@ const SidebarNavigationContainer = () => {
     registeredApps,
     isModerator,
     timerData,
-    isPresenter,
+    showPolls,
   ]);
 
   useEffect(() => {
