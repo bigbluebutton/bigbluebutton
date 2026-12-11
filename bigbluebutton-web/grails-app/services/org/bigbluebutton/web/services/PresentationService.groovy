@@ -295,10 +295,3 @@ class PresentationService {
 	}
 
 }
-
-/*** Helper classes **/
-class SvgFilter implements FilenameFilter {
-	public boolean accept(File dir, String name) {
-		return (name.endsWith(".svg"));
-	}
-}

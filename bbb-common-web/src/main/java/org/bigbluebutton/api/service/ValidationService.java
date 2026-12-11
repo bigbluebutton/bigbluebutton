@@ -119,7 +119,7 @@ public class ValidationService {
         }
 
         if (Objects.requireNonNull(apiCall.requestType) == RequestType.GET) {
-            checksum = new GetChecksum(apiCall.getName(), checksumValue, queryString, servletRequest);
+            checksum = new GetChecksum(apiCall.getName(), checksumValue, queryString);
             request = switch (apiCall) {
                 case CREATE -> new CreateMeeting(checksum, servletRequest);
                 case JOIN -> new JoinMeeting(checksum, servletRequest);

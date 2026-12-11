@@ -2,15 +2,14 @@ package org.bigbluebutton.api.model.shared;
 
 import org.bigbluebutton.api.model.constraint.GetChecksumConstraint;
 import org.bigbluebutton.api.util.ParamsUtil;
-import jakarta.servlet.http.HttpServletRequest;
 
 @GetChecksumConstraint(groups = ChecksumValidationGroup.class)
 public class GetChecksum extends Checksum {
     
     private String queryString;
 
-    public GetChecksum(String apiCall, String checksum, String queryString, HttpServletRequest request) {
-        super(apiCall, checksum, request);
+    public GetChecksum(String apiCall, String checksum, String queryString) {
+        super(apiCall, checksum);
         this.queryString = ParamsUtil.sanitizeString(queryString);
         removeChecksumFromQueryString();
     }
@@ -20,13 +19,5 @@ public class GetChecksum extends Checksum {
         queryStringWithoutChecksum = queryStringWithoutChecksum.replace("&checksum=" + checksum, "");
         queryStringWithoutChecksum = queryStringWithoutChecksum.replace("checksum=" + checksum + "&", "");
         queryStringWithoutChecksum = queryStringWithoutChecksum.replace("checksum=" + checksum, "");
-    }
-
-    public String getQueryString() {
-        return queryString;
-    }
-
-    public void setQueryString(String queryString) {
-        this.queryString = queryString;
     }
 }
