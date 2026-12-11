@@ -2,6 +2,7 @@ import { expect } from '@playwright/test';
 
 import { elements as e } from '../core/elements';
 import { test } from '../core/setup/fixtures';
+import { JOIN_PARAMETERS } from '../parameters/userdataParameters';
 import { MultiUsers } from '../user/multiusers';
 
 const MOBILE_USER_AGENT = [
@@ -9,10 +10,12 @@ const MOBILE_USER_AGENT = [
   'AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1',
 ].join(' ');
 
+// Tests that target the options menu join with the direct leave button off: the leave entries then
+// sit in the menu, so its trigger stays a menu instead of becoming the fullscreen button.
 test.describe.parallel('Accessible menu triggers', { tag: '@ci' }, () => {
   test('exposes the options menu state and restores focus', async ({ browser, context, page }, testInfo) => {
     const session = new MultiUsers(browser, context);
-    await session.initModPage(page, { testInfo });
+    await session.initModPage(page, { testInfo, joinParameter: JOIN_PARAMETERS.directLeaveButtonOff });
     const optionsButton = session.modPage.page.locator(e.optionsButton);
 
     await expect(optionsButton).toHaveAttribute('aria-haspopup', 'menu');
@@ -76,7 +79,7 @@ test.describe.parallel('Accessible menu triggers', { tag: '@ci' }, () => {
 
   test('uses one native button per trigger and zoom action', async ({ browser, context, page }, testInfo) => {
     const session = new MultiUsers(browser, context);
-    await session.initModPage(page, { testInfo });
+    await session.initModPage(page, { testInfo, joinParameter: JOIN_PARAMETERS.directLeaveButtonOff });
     const { modPage } = session;
 
     for (const selector of [e.optionsButton, e.mediaAreaButton, e.zoomOutButton]) {
