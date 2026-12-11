@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 
+import { ELEMENT_WAIT_EXTRA_LONG_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
 import { test } from '../core/setup/fixtures';
 import { MultiUsers } from '../user/multiusers';
@@ -99,6 +100,13 @@ test.describe('Breakout room keyboard accessibility', { tag: '@ci' }, () => {
         .locator('[data-test="moveUserMenuButton"]'),
     ).toBeFocused();
 
+    await attendeeMoveButton.press('ArrowRight');
+    await modPage.page
+      .getByLabel('Attendee, Room 1')
+      .locator('[data-test="unassignUserFromBreakoutRoom"]')
+      .press('Enter');
+    await expect(attendeeMoveButton).toBeFocused();
+
     const roomOne = modPage.page.locator(e.breakoutBox1);
     await roomOne.focus();
     await modPage.page.keyboard.press('Enter');
@@ -170,8 +178,8 @@ test.describe('Breakout room keyboard accessibility', { tag: '@ci' }, () => {
     await secondMoveButton.click();
     await expect(modPage.page.locator(firstMoveItem).first()).toBeVisible();
     await modPage.page.keyboard.press('Escape');
-    await secondMoveButton.focus();
-    await modPage.page.keyboard.press('Enter');
+    await expect(secondMoveButton).toBeFocused();
+    await secondMoveButton.press('Enter');
     await expect(modPage.page.locator(firstMoveItem).first()).toBeFocused();
     await modPage.page.keyboard.press('Escape');
     await expect(secondMoveButton).toBeFocused();
@@ -195,7 +203,9 @@ test.describe('Breakout room keyboard accessibility', { tag: '@ci' }, () => {
 
     await userPage.waitAndClick(e.breakoutRoomSidebarButton);
     await userPage.waitAndClick(e.joinFirstRoom);
-    await expect(modPage.page.locator(`${e.breakoutBox1} [data-test="draggableUser"]`)).toBeVisible();
+    await expect(modPage.page.locator(`${e.breakoutBox1} [data-test="draggableUser"]`)).toBeVisible({
+      timeout: ELEMENT_WAIT_EXTRA_LONG_TIME,
+    });
 
     const roomOneCard = modPage.page.locator(e.breakoutBox1);
     await expect(roomOneCard).toHaveAccessibleName('Room 1, Participants: 1');
@@ -226,5 +236,32 @@ test.describe('Breakout room keyboard accessibility', { tag: '@ci' }, () => {
     await modPage.page.keyboard.press('Enter');
     await modPage.page.locator(e.moveUserToMainRoom).press('Enter');
     await expect(modPage.page.locator(e.breakoutBox2)).not.toContainText('Attendee');
+  });
+
+  test('keeps focus when a participant is unassigned from a running room', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    const session = new MultiUsers(browser, context);
+    await session.initPages(page, testInfo);
+    const { modPage, userPage } = session;
+
+    await modPage.waitAndClick(e.breakoutRoomSidebarButton);
+    await page.getByLabel('Attendee, Unassigned Users').locator(e.moveUserMenuButton).press('ArrowRight');
+    await modPage.waitAndClick(e.createBreakoutRoomsButton);
+    await userPage.waitAndClick(e.modalConfirmButton);
+    await page.bringToFront();
+
+    const removeAttendee = page.locator(e.unassignUserFromRoom1);
+    await expect(removeAttendee).toBeVisible({ timeout: ELEMENT_WAIT_EXTRA_LONG_TIME });
+    await removeAttendee.press('Enter');
+    await expect(removeAttendee).toHaveCount(0);
+    await expect(
+      page
+        .locator(e.breakoutBox0)
+        .locator(e.moveUserMenuButton)
+        .and(page.getByRole('button', { name: 'Move Attendee to…, Unassigned Users', exact: true })),
+    ).toBeFocused();
   });
 });

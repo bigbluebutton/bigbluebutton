@@ -166,6 +166,7 @@ const RunningBreakoutRoom: React.FC<RunningBreakoutRoomProps> = ({
   const roomNameRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const focusRoomNameId = useRef<string | null>(null);
   const moveFocusTarget = useRef('breakoutBox-0');
+  const pendingUnassignFocus = useRef<{ userId: string; roomId: string } | null>(null);
 
   const [localRoomNames, setLocalRoomNames] = useState<Record<string, string>>({});
   const [requestingJoinForRoomId, setRequestingJoinForRoomId] = useState<string | null>(null);
@@ -225,6 +226,21 @@ const RunningBreakoutRoom: React.FC<RunningBreakoutRoomProps> = ({
       !u.isModerator || sendInvitationToModerators) && !assignedUserIds.has(u.userId)),
     [allUsers, assignedUserIds, sendInvitationToModerators],
   );
+
+  useEffect(() => {
+    const pending = pendingUnassignFocus.current;
+    if (!pending) return;
+
+    const room = breakouts.find((b) => b.breakoutRoomMeetingId === pending.roomId);
+    if (room?.participants.some((p) => p.userId === pending.userId && !p.isAudioOnly)) return;
+
+    pendingUnassignFocus.current = null;
+    if (document.activeElement === document.body) {
+      const target = document.getElementById(`running-${pending.userId}-main-move-button`)
+        ?? document.getElementById('breakoutBox-0');
+      target?.focus();
+    }
+  }, [breakouts]);
 
   useEffect(() => {
     if (!requestingJoinForRoomId) return;
@@ -326,13 +342,25 @@ const RunningBreakoutRoom: React.FC<RunningBreakoutRoomProps> = ({
     requestAnimationFrame(() => ghost.remove());
   };
 
-  const handleUnassignUser = useCallback((unassignedUserId: string, breakoutRoomMeetingId: string) => {
+  const handleUnassignUser = useCallback((
+    unassignedUserId: string,
+    breakoutRoomMeetingId: string,
+    restoreFocus = false,
+  ) => {
+    const focusRequest = restoreFocus
+      ? { userId: unassignedUserId, roomId: breakoutRoomMeetingId }
+      : null;
+    if (focusRequest) pendingUnassignFocus.current = focusRequest;
+
     breakoutRoomUnassignUser({
       variables: {
         userId: unassignedUserId,
         breakoutRoomMeetingId,
       },
     }).catch((err: unknown) => {
+      if (focusRequest && pendingUnassignFocus.current === focusRequest) {
+        pendingUnassignFocus.current = null;
+      }
       logger.error(
         { logCode: 'breakout_unassign_user_failed', extraInfo: { error: err } },
         'Failed to unassign user from breakout room',
@@ -787,7 +815,11 @@ const RunningBreakoutRoom: React.FC<RunningBreakoutRoomProps> = ({
                             data-test="unassignUserFromBreakoutRoom"
                             onClick={(e: React.MouseEvent) => {
                               e.stopPropagation();
-                              handleUnassignUser(participant.userId, breakout.breakoutRoomMeetingId);
+                              handleUnassignUser(
+                                participant.userId,
+                                breakout.breakoutRoomMeetingId,
+                                e.detail === 0,
+                              );
                             }}
                           >
                             ✕

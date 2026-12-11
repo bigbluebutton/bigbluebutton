@@ -351,6 +351,9 @@ const SidebarRoomAssignment: React.FC<ChildComponentProps> = ({
                           data-test="unassignUserFromBreakoutRoom"
                           onClick={(e) => {
                             e.stopPropagation();
+                            if (e.detail === 0) {
+                              pendingFocusId.current = `${user.userId}-0-move-button`;
+                            }
                             moveUser(user.userId, roomNum, 0);
                           }}
                         >
