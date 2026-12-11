@@ -1,6 +1,13 @@
 import { defineMessages, MessageDescriptor } from 'react-intl';
-
-export type PresenterPolicy = 'moderatorOnly' | 'requireApproval' | 'freeForAll';
+import {
+  ALWAYS_ACCEPT_AUTH_OPTION,
+  GUEST_POLICY_OPTIONS,
+  PRESENTATION_POLICY_OPTIONS,
+  type PolicyOption,
+  type PresenterPolicy,
+} from '/imports/ui/components/lock-viewers/policy-options';
+import { isChatAvailable } from '../features';
+import type { RoomModeDefinition } from './modes';
 
 // The settings a moderator can change in the pre-flight: only what BBB can
 // still apply once the room exists.
@@ -17,6 +24,13 @@ export type RoomModeEditableId = keyof RoomModeEditableValues;
 
 export type RoomModeEdits = Partial<RoomModeEditableValues>;
 
+// The mode a moderator picked before the join, with the edits made under it:
+// what the join applies once the user is in.
+export interface RoomModeChoice {
+  modeId: string;
+  edits: RoomModeEdits;
+}
+
 // What the summary shows and the applier will apply: one value per setting
 // that something defines.
 export type ResolvedRoomModeSettings = Partial<RoomModeEditableValues>;
@@ -29,8 +43,8 @@ export interface RoomModeRoomValues extends Partial<RoomModeEditableValues> {
 }
 
 /**
- * What a mode asserts. An editable setting left out stays as the room was
- * created; the automatic ones are applied without asking.
+ * What a mode asserts. An editable setting left out stays as the room has it;
+ * the automatic ones are applied without asking.
  */
 export interface RoomModePreset {
   editable: Partial<RoomModeEditableValues>;
@@ -44,22 +58,6 @@ const intlMessages = defineMessages({
   guestPolicy: {
     id: 'app.preFlight.roomMode.settings.guestPolicy',
     description: 'Room mode setting: how guests get into the room',
-  },
-  askModerator: {
-    id: 'app.guest-policy.button.askModerator',
-    description: 'Ask moderator button label',
-  },
-  alwaysAccept: {
-    id: 'app.guest-policy.button.alwaysAccept',
-    description: 'Always accept button label',
-  },
-  alwaysAcceptAuth: {
-    id: 'app.guest-policy.button.alwaysAcceptAuth',
-    description: 'Always accept authenticated button label',
-  },
-  alwaysDeny: {
-    id: 'app.guest-policy.button.alwaysDeny',
-    description: 'Always deny button label',
   },
   joinMuted: {
     id: 'app.preFlight.roomMode.settings.joinMuted',
@@ -81,18 +79,6 @@ const intlMessages = defineMessages({
     id: 'app.lock-viewers.presentationPermissions.title',
     description: 'Presentation policy title',
   },
-  moderatorOnly: {
-    id: 'app.lock-viewers.presentationPermissions.moderatorOnly',
-    description: 'Presentation policy: the presenter is assigned by a moderator',
-  },
-  requireApproval: {
-    id: 'app.lock-viewers.presentationPermissions.requireApproval',
-    description: 'Presentation policy: participants present with moderator approval',
-  },
-  freeForAll: {
-    id: 'app.lock-viewers.presentationPermissions.freeForAll',
-    description: 'Presentation policy: participants present freely',
-  },
   whiteboard: {
     id: 'app.preFlight.roomMode.settings.whiteboardForEveryone',
     description: 'Room mode setting: everyone can draw on the whiteboard',
@@ -111,14 +97,12 @@ const intlMessages = defineMessages({
   },
 });
 
-export interface SettingOption<V extends string = string> {
-  value: V;
-  label: MessageDescriptor;
-}
+export type SettingOption<V extends string = string> = Omit<PolicyOption<V>, 'dataTest'>;
 
 interface BaseEditableSetting {
   label: MessageDescriptor;
-  dataTest: string;
+  // Appended to the data-test prefix of the summary that lists it.
+  testId: string;
 }
 
 export interface SwitchSetting extends BaseEditableSetting {
@@ -143,7 +127,8 @@ export type EditableSetting = SwitchSetting | SelectSetting;
 export interface AutomaticSetting {
   id: string;
   label: MessageDescriptor;
-  dataTest: string;
+  // Appended to the data-test prefix of the summary that lists it.
+  testId: string;
   // Whether the mode applies it; listed only then.
   appliesTo: (preset: RoomModePreset, room: RoomModeRoomValues) => boolean;
 }
@@ -154,45 +139,35 @@ export const EDITABLE_SETTINGS: EditableSetting[] = [
     id: 'guestPolicy',
     kind: 'select',
     label: intlMessages.guestPolicy,
-    dataTest: 'preFlightRoomModeGuestPolicy',
-    options: [
-      { value: 'ASK_MODERATOR', label: intlMessages.askModerator },
-      { value: 'ALWAYS_ACCEPT', label: intlMessages.alwaysAccept },
-      { value: 'ALWAYS_DENY', label: intlMessages.alwaysDeny },
-    ],
-    hiddenOptions: [
-      { value: 'ALWAYS_ACCEPT_AUTH', label: intlMessages.alwaysAcceptAuth },
-    ],
+    testId: 'GuestPolicy',
+    options: GUEST_POLICY_OPTIONS,
+    hiddenOptions: [ALWAYS_ACCEPT_AUTH_OPTION],
   },
   {
     id: 'joinMuted',
     kind: 'switch',
     label: intlMessages.joinMuted,
     helper: { on: intlMessages.joinMutedOnHelper, off: intlMessages.joinMutedOffHelper },
-    dataTest: 'preFlightRoomModeJoinMuted',
+    testId: 'JoinMuted',
   },
   {
     id: 'publicChat',
     kind: 'switch',
     label: intlMessages.publicChat,
-    dataTest: 'preFlightRoomModePublicChat',
+    testId: 'PublicChat',
   },
   {
     id: 'presenterPolicy',
     kind: 'select',
     label: intlMessages.presenterPolicy,
-    dataTest: 'preFlightRoomModePresenterPolicy',
-    options: [
-      { value: 'moderatorOnly', label: intlMessages.moderatorOnly },
-      { value: 'requireApproval', label: intlMessages.requireApproval },
-      { value: 'freeForAll', label: intlMessages.freeForAll },
-    ],
+    testId: 'PresenterPolicy',
+    options: PRESENTATION_POLICY_OPTIONS,
   },
   {
     id: 'whiteboard',
     kind: 'switch',
     label: intlMessages.whiteboard,
-    dataTest: 'preFlightRoomModeWhiteboard',
+    testId: 'Whiteboard',
   },
 ];
 
@@ -202,19 +177,19 @@ export const AUTOMATIC_SETTINGS: AutomaticSetting[] = [
   {
     id: 'webcams',
     label: intlMessages.webcams,
-    dataTest: 'preFlightRoomModeAutomaticWebcams',
+    testId: 'AutomaticWebcams',
     appliesTo: (preset) => !preset.automatic.webcamsOnlyForModerator,
   },
   {
     id: 'lockOnJoin',
     label: intlMessages.lockOnJoin,
-    dataTest: 'preFlightRoomModeAutomaticLockOnJoin',
+    testId: 'AutomaticLockOnJoin',
     appliesTo: (preset) => preset.automatic.lockOnJoin,
   },
   {
     id: 'recording',
     label: intlMessages.recording,
-    dataTest: 'preFlightRoomModeAutomaticRecording',
+    testId: 'AutomaticRecording',
     // No mode starts the recording. Said only in a room that may record and is
     // not set to start recording as the moderator enters; a recording already
     // running cannot be read before the join.
@@ -238,4 +213,19 @@ export const resolveRoomModeSettings = (
     if (value !== undefined) Object.assign(resolved, { [id]: value });
   });
   return resolved;
+};
+
+// The modes leave the guest policy as it is, so it is sent only when edited
+// (or asserted by a mode); a room without chat has no public chat to unlock.
+export const settingsToApply = (
+  mode: RoomModeDefinition,
+  edits: RoomModeEdits,
+  roomValues: RoomModeRoomValues,
+): ResolvedRoomModeSettings => {
+  const settings = resolveRoomModeSettings(mode.preset, edits, roomValues);
+  if (edits.guestPolicy === undefined && mode.preset.editable.guestPolicy === undefined) {
+    delete settings.guestPolicy;
+  }
+  if (!isChatAvailable()) delete settings.publicChat;
+  return settings;
 };
