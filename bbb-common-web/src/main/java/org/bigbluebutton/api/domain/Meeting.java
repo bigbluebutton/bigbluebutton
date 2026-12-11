@@ -276,13 +276,7 @@ public class Meeting {
 
 	}
 
-	public RegisteredUser getRegisteredUserWithUserId(String userId) {
-		return registeredUsers.get(userId);
-	}
-
 	public ArrayList<Group> getGroups() { return groups; }
-
-	public void setGroups(ArrayList<Group> groups) { this.groups = groups; }
 
     public long getStartTime() {
 		return startTime;
@@ -487,37 +481,17 @@ public class Meeting {
 		this.lockSettingsParams = lockSettingsParams;
 	}
 
-    public void setMultiUserWhiteboardEnabled(Boolean multiUserWhiteboardEnabled) {
-        this.multiUserWhiteboardEnabled = multiUserWhiteboardEnabled;
-    }
-
-	public void setAuthenticatedGuest(Boolean authGuest) {
-		authenticatedGuest = authGuest;
-	}
-
 	public Boolean getAuthenticatedGuest() {
 		return authenticatedGuest;
-	}
-
-	public void setAllowPromoteGuestToModerator(Boolean value) {
-		allowPromoteGuestToModerator = value;
 	}
 
 	public Boolean getAllowPromoteGuestToModerator() {
 		return allowPromoteGuestToModerator;
 	}
 
-    public void setWaitingGuestUsersTimeout(long waitingGuestUsersTimeout) {
-        waitingGuestUsersTimeout = waitingGuestUsersTimeout;
-    }
-
     public long getWaitingGuestUsersTimeout() {
         return waitingGuestUsersTimeout;
     }
-
-	public void setMeetingLayout(String layout) {
-		meetingLayout = layout;
-	}
 
 	public String getMeetingLayout() {
 		return meetingLayout;
@@ -897,14 +871,6 @@ public class Meeting {
         this.registeredUsers.put(user.userId, user);
     }
 
-    public RegisteredUser userUnregistered(String userid) {
-		return this.registeredUsers.remove(userid);
-    }
-
-    public ConcurrentMap<String, RegisteredUser> getRegisteredUsers() {
-        return registeredUsers;
-    }
-
 	public void setMaxNumPages(int maxNumPages) { this.maxNumPages = maxNumPages; }
 	public int getMaxNumPages() { return maxNumPages; }
 
@@ -1268,16 +1234,6 @@ public class Meeting {
 
 		public Builder withMaxUserConcurrentAccesses(Integer maxUserConcurrentAccesses) {
     		this.maxUserConcurrentAccesses = maxUserConcurrentAccesses;
-    		return this;
-		}
-
-		public Builder withEndWhenNoModerator(Boolean endWhenNoModerator) {
-    		this.endWhenNoModerator = endWhenNoModerator;
-    		return this;
-		}
-
-		public Builder withEndWhenNoModeratorDelayInMinutes(Integer endWhenNoModeratorDelayInMinutes) {
-    		this.endWhenNoModeratorDelayInMinutes = endWhenNoModeratorDelayInMinutes;
     		return this;
 		}
 

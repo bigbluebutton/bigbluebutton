@@ -72,28 +72,14 @@ public class User {
 	public String getInternalUserId() {
 		return this.internalUserId;
 	}
-	public void setInternalUserId(String internalUserId) {
-		this.internalUserId = internalUserId;
-	}
 	
 	public String getExternalUserId(){
 		return this.externalUserId;
 	}
 	
-	public void setExternalUserId(String externalUserId){
-		this.externalUserId = externalUserId;
-	}
-
-	public void setBot(Boolean bot) {
-		this.bot = bot;
-	}
 
 	public Boolean isBot() {
 		return this.bot;
-	}
-
-	public void setGuest(Boolean guest) {
-		this.guest = guest;
 	}
 
 	public Boolean isGuest() {
@@ -127,9 +113,6 @@ public class User {
 	public String getFullname() {
 		return fullname;
 	}
-	public void setFullname(String fullname) {
-		this.fullname = fullname;
-	}
 	public String getRole() {
 		return role;
 	}
@@ -138,22 +121,6 @@ public class User {
 	}
 	public void setLocked(Boolean locked) {
 		this.locked = locked;
-	}
-
-	public String getAvatarUrl() {
-		return avatarURL;
-	}
-
-	public void setAvatarUrl(String avatarURL) {
-		this.avatarURL = avatarURL;
-	}
-
-	public String getWebcamBackgroundUrl() {
-		return webcamBackgroundURL;
-	}
-
-	public void setWebcamBackgroundUrl(String webcamBackgroundURL) {
-		this.webcamBackgroundURL = webcamBackgroundURL;
 	}
 
 	public boolean isModerator() {
@@ -166,12 +133,6 @@ public class User {
 	
 	public void setStatus(String key, String value){
 		this.status.put(key, value);
-	}
-	public void removeStatus(String key){
-		this.status.remove(key);
-	}
-	public Map<String,String> getStatus(){
-		return this.status;
 	}
 
 	public boolean isPresenter() {

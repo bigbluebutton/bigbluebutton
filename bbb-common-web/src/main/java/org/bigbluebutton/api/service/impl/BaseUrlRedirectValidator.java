@@ -34,62 +34,6 @@ public abstract class BaseUrlRedirectValidator implements RedirectValidator {
     }
 
     @Override
-    public boolean isRedirectValid(String redirectUrl) {
-        log.info("Validating redirect URL [{}]", redirectUrl);
-
-        URL url;
-        try {
-            url = new URL(redirectUrl);
-        } catch (MalformedURLException e) {
-            log.error("Malformed URL [{}]", redirectUrl);
-            return false;
-        }
-
-        String protocol = url.getProtocol();
-        String host = url.getHost();
-
-        if (!isProtocolAllowed(protocol)) {
-            return false;
-        }
-
-        if (isHostBlocked(host)) {
-            return false;
-        }
-
-        if (isUrlBypassed(redirectUrl)) {
-            return true;
-        }
-
-        boolean isAllowedLocalHost = fetchUrlAllowedLocalHosts.stream()
-                .anyMatch(h -> h.equalsIgnoreCase(host));
-
-        try {
-            InetAddress[] addresses = InetAddress.getAllByName(host);
-            InetAddressValidator validator = InetAddressValidator.getInstance();
-
-            for (InetAddress address : addresses) {
-                if (!validator.isValid(address.getHostAddress())) {
-                    log.error("Invalid address [{}]", address.getHostAddress());
-                    return false;
-                }
-
-                if (isAllowedLocalHost) {
-                    continue;
-                }
-
-                if (!isAddressPubliclyRoutable(address)) {
-                    return false;
-                }
-            }
-        } catch (UnknownHostException e) {
-            log.error("Unknown host [{}]", host);
-            return false;
-        }
-
-        return true;
-    }
-
-    @Override
     public ValidatedUrl validateUrl(String redirectUrl) {
         log.info("Validating and resolving URL [{}]", redirectUrl);
 

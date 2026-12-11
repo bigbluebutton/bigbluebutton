@@ -52,10 +52,6 @@ public class RequestRateLimiter {
     this.windowMs = windowSec * 1000L;
   }
 
-  public void setSweepIntervalSec(int sweepIntervalSec) {
-    this.sweepIntervalMs = sweepIntervalSec * 1000L;
-  }
-
   /**
    * Prunes timestamps for {@code key} older than {@code nowMs - windowMs}, then admits
    * the request (recording {@code nowMs}) when the remaining count is below the

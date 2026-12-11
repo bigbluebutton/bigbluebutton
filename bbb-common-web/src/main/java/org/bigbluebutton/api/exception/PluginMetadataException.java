@@ -14,12 +14,4 @@ public class PluginMetadataException extends NoSuchFieldException {
     public String getPluginName() {
         return pluginName;
     }
-
-    public String getErrorMessage() {
-        return errorMessage;
-    }
-
-    public String getRawParameter() {
-        return rawParameter;
-    }
 }

@@ -110,7 +110,6 @@ class RecMetaXmlHelperTests extends UnitSpec {
       case Some(metaXml) =>
         RecMeta.getRecMeta(metaXml) match {
           case Some(br) => assert(br.id == "b27af2f930d418879550e09c7548d1cdd0be25cf-1504122319984")
-            println(br.toXml())
           case None => fail("Failed to get recording metadata.")
         }
       case None => fail("Failed to load metadata.xml")

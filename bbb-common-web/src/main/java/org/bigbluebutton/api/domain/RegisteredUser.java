@@ -25,32 +25,4 @@ public class RegisteredUser {
     public void setGuestStatus(String status) {
         this.guestStatus = status;
     }
-
-    public String getGuestStatus() {
-        return guestStatus;
-    }
-
-    public void setExcludeFromDashboard(Boolean excludeFromDashboard) {
-        this.excludeFromDashboard = excludeFromDashboard;
-    }
-
-    public String getEnforceLayout() {
-        return enforceLayout;
-    }
-
-    public void setEnforceLayout(String enforceLayout) {
-        this.enforceLayout = enforceLayout;
-    }
-
-    public String getLogoutUrl() {
-        return logoutUrl;
-    }
-
-    public void setLogoutUrl(String logoutUrl) {
-        this.logoutUrl = logoutUrl;
-    }
-
-    public Boolean getExcludeFromDashboard() {
-        return excludeFromDashboard;
-    }
 }
