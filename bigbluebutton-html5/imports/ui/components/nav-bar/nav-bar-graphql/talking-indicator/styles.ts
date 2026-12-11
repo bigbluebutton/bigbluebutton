@@ -18,6 +18,7 @@ import {
   colorUserViewer,
   colorUserModerator,
   colorUserYou,
+  activeFocusRingColor,
 } from '/imports/ui/stylesheets/styled-components/palette';
 import {
   fontSizeBase,
@@ -47,6 +48,12 @@ const TalkingIndicatorButton = styled(Button)`
   font-size: ${fontSizeBase};
   padding: ${talkerPaddingXsm} ${talkerPaddingLg} ${talkerPaddingXsm} ${talkerPaddingLg};
   box-shadow: none !important;
+
+  &:focus-visible {
+    outline-color: ${activeFocusRingColor};
+    outline-offset: calc(-1 * ${borderSize});
+    opacity: 1;
+  }
 
   @media ${phoneLandscape} {
     height: 1rem;
@@ -178,6 +185,10 @@ const TalkingIndicatorWrapper = styled.div<{ muted?: boolean; talking?: boolean;
   margin: 0 ${borderRadius};
   opacity: ${({ muted, talking }) => ((muted || !talking) && `${spokeOpacity};`) || '1;'};
   background: ${({ talking }) => (talking ? `${colorSuccess}` : `${colorBackground};`)};
+
+  &:has(:focus-visible) {
+    opacity: 1;
+  }
 `;
 
 const Hidden = styled.div`

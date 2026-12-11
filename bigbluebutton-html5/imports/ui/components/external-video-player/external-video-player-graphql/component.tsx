@@ -245,6 +245,7 @@ const ExternalVideoPlayer: React.FC<ExternalVideoPlayerProps> = ({
   const [loaded, setLoaded] = React.useState(0);
   const playerRef = useRef<ReactPlayer>();
   const playerParentRef = useRef<HTMLDivElement| null>(null);
+  const [iframeFocused, setIframeFocused] = React.useState(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout>>();
   const presenterRef = useRef(isPresenter);
   const [reactPlayerPlaying, setReactPlayerPlaying] = React.useState(false);
@@ -617,6 +618,30 @@ const ExternalVideoPlayer: React.FC<ExternalVideoPlayerProps> = ({
 
   useEffect(() => () => autoplayMuteRecoveryRef.current.releaseGestureListener?.(), []);
 
+  useEffect(() => {
+    const syncIframeFocus = () => {
+      const iframe = playerParentRef.current?.querySelector('iframe');
+      setIframeFocused(document.activeElement === iframe);
+    };
+    let blurTimeout: number | undefined;
+    const syncIframeFocusAfterBlur = () => {
+      window.clearTimeout(blurTimeout);
+      blurTimeout = window.setTimeout(syncIframeFocus, 0);
+    };
+
+    setIframeFocused(false);
+    syncIframeFocusAfterBlur();
+    window.addEventListener('blur', syncIframeFocusAfterBlur);
+    window.addEventListener('focus', syncIframeFocus);
+    document.addEventListener('focusin', syncIframeFocus);
+    return () => {
+      window.clearTimeout(blurTimeout);
+      window.removeEventListener('blur', syncIframeFocusAfterBlur);
+      window.removeEventListener('focus', syncIframeFocus);
+      document.removeEventListener('focusin', syncIframeFocus);
+    };
+  }, [playerUrl]);
+
   const handleOnReady = (player: ReactPlayer) => {
     // displayName rather than constructor.name: production builds minify class names, so the
     // latter never matched there.
@@ -954,6 +979,7 @@ const ExternalVideoPlayer: React.FC<ExternalVideoPlayerProps> = ({
         fullscreen={fullscreenContext}
         ref={playerParentRef}
         data-test="videoPlayer"
+        className={iframeFocused ? 'bbb-external-video-player--iframe-focused' : undefined}
       >
 
         {
