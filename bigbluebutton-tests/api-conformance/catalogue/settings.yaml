@@ -771,16 +771,9 @@ settings:
     effect: where a meeting's learning-dashboard data is written
     shipped: [end.dashboard.cleanup]
     noOther: "a directory: another one only moves the files"
-  - key: testVoiceBridge
-    default: "99999"
-    reader: paramsProcessorUtil.testVoiceBridge
-    effect: a meeting created on this voiceBridge is taken for a test meeting, and gets an internal ID no call finds
-    outcome: gap
-    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26748
-    note: "also #21613"
   - key: testConferenceMock
     default: "conference-mock-default"
-    reader: paramsProcessorUtil.testConferenceMock, presentationService.testConferenceMock
+    reader: presentationService.testConferenceMock
     outcome: plumbing
     reason: "a name the conversion test's mock document is looked for under (the properties file: used to test the conversion process)"
   - key: beans.presentationService.testConferenceMock

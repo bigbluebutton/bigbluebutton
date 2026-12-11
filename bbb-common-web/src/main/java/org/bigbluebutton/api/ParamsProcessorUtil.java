@@ -64,8 +64,6 @@ public class ParamsProcessorUtil {
     private String defaultWelcomeMessage;
     private String defaultWelcomeMessageFooter;
     private String defaultDialAccessNumber;
-    private String testVoiceBridge;
-    private String testConferenceMock;
     private String defaultLogoutUrl;
     private String defaultServerUrl;
     private int defaultNumDigitsForTelVoice;
@@ -591,12 +589,6 @@ public class ParamsProcessorUtil {
         welcomeMessage = insertBlankTargetToLinks(welcomeMessage);
 
         String internalMeetingId = convertToInternalMeetingId(externalMeetingId);
-
-        // Check if this is a test meeting. NOTE: This should not belong here.
-        // Extract this out.
-        if (isTestMeeting(telVoice)) {
-            internalMeetingId = getIntMeetingIdForTestMeeting(telVoice);
-        }
 
         boolean autoStartRec = autoStartRecording;
         if (!StringUtils.isEmpty(params.get(ApiParams.AUTO_START_RECORDING))) {
@@ -1295,20 +1287,6 @@ public class ParamsProcessorUtil {
     return mDuration;
   }
 
-    public boolean isTestMeeting(String telVoice) {
-        return ((!StringUtils.isEmpty(telVoice)) && (!StringUtils.isEmpty(testVoiceBridge))
-                && (telVoice.equals(testVoiceBridge)));
-    }
-
-    public String getIntMeetingIdForTestMeeting(String telVoice) {
-        if ((testVoiceBridge != null) && (testVoiceBridge.equals(telVoice))
-                && StringUtils.isEmpty(testConferenceMock)) {
-            return testConferenceMock;
-        }
-
-        return "";
-    }
-
 	// Can be removed. Checksum validation is performed by the ChecksumValidator
 	public boolean isChecksumSame(String apiCall, String checksum, String queryString) {
 		if (StringUtils.isEmpty(securitySalt)) {
@@ -1404,14 +1382,6 @@ public class ParamsProcessorUtil {
 
 	public void setDefaultDialAccessNumber(String defaultDialAccessNumber) {
 		this.defaultDialAccessNumber = defaultDialAccessNumber;
-	}
-
-	public void setTestVoiceBridge(String testVoiceBridge) {
-		this.testVoiceBridge = testVoiceBridge;
-	}
-
-	public void setTestConferenceMock(String testConferenceMock) {
-		this.testConferenceMock = testConferenceMock;
 	}
 
 	public void setDefaultLogoutUrl(String defaultLogoutUrl) {
