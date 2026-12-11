@@ -7,7 +7,6 @@ import { raisedHandsTitle } from './util';
 
 export const RTL_LOCALE_PARAMETER = 'userdata-bbb_override_default_locale=ar';
 const PARTICIPANTS_LIST = '[role="list"][tabindex="0"]';
-const RAISED_HANDS_LIST = '[role="tabpanel"][tabindex="0"]';
 const MAX_STEPS = 10;
 const SECOND_ATTENDEE_EXTERNAL_ID = 'same-name-2';
 
@@ -24,6 +23,10 @@ export const SECOND_ATTENDEE_JOIN_PARAMETER = `userID=${SECOND_ATTENDEE_EXTERNAL
 export class UserListKeyboard extends MultiUsers {
   private get row() {
     return this.modPage.page.locator(e.userListItem, { hasText: this.userPage.username });
+  }
+
+  private get raisedHandsList() {
+    return this.modPage.page.getByRole('list', { name: /^Raised Hands \(\d+\)$/ });
   }
 
   private get raisedHandRow() {
@@ -153,7 +156,7 @@ export class UserListKeyboard extends MultiUsers {
     const { raisedHandRow } = this;
     await expect(raisedHandRow, 'should list the raised hand').toBeVisible();
 
-    await page.locator(RAISED_HANDS_LIST).focus();
+    await this.raisedHandsList.focus();
     await page.keyboard.press('ArrowDown');
     await expect(raisedHandRow, 'should focus the raised hand row with the arrow keys').toBeFocused();
     await page.keyboard.press('ArrowRight');
@@ -195,7 +198,7 @@ export class UserListKeyboard extends MultiUsers {
     const firstUserName = (await rows.first().getAttribute('aria-label')) as string;
     const secondRowName = (await rows.nth(1).getAttribute('aria-label')) as string;
 
-    await page.locator(RAISED_HANDS_LIST).focus();
+    await this.raisedHandsList.focus();
     await page.keyboard.press('ArrowDown');
     await expect(rows.first(), 'should focus the first raised hand row').toBeFocused();
     await page.keyboard.press('ArrowRight');
@@ -224,7 +227,7 @@ export class UserListKeyboard extends MultiUsers {
     await this.modPage.waitAndClick(e.raiseHandBtn);
     await expect(rows, 'should list the third raised hand').toHaveCount(3);
 
-    await page.locator(RAISED_HANDS_LIST).focus();
+    await this.raisedHandsList.focus();
     await pressUntilFocused(this.modPage, 'ArrowDown', rowOf(this.userPage2), 'should reach the row of Attendee2');
     await page.keyboard.press('ArrowRight');
     const lowerHand = rowOf(this.userPage2).locator(e.lowerHandUserItem);
@@ -309,7 +312,7 @@ export class UserListKeyboard extends MultiUsers {
     // Attendee2 joined with the name of the first attendee and an id that identifies its row
     await this.userPage2.waitAndClick(e.raiseHandBtn);
     await expect(rows, 'should list the raised hand').toHaveCount(1);
-    await page.locator(RAISED_HANDS_LIST).focus();
+    await this.raisedHandsList.focus();
     await page.keyboard.press('ArrowDown');
     await expect(rows.first(), 'should focus the raised hand row').toBeFocused();
     await page.keyboard.press('ArrowRight');
@@ -329,7 +332,7 @@ export class UserListKeyboard extends MultiUsers {
     const { page } = this.modPage;
     const rows = page.locator(e.raisedHandsListItem);
     await expect(rows, 'should list both raised hands').toHaveCount(2);
-    await page.locator(RAISED_HANDS_LIST).focus();
+    await this.raisedHandsList.focus();
     const attendeeRow = rows.and(page.locator(`[aria-label="${this.userPage.username}"]`));
     await pressUntilFocused(this.modPage, 'ArrowDown', attendeeRow, 'should focus the raised hand row of Attendee');
 
@@ -354,7 +357,7 @@ export class UserListKeyboard extends MultiUsers {
 
     await this.modPage.fill(e.userListSearch, 'attendee');
     await expect(rows, 'should list only the hands that match the search').toHaveCount(2);
-    await page.locator(RAISED_HANDS_LIST).focus();
+    await this.raisedHandsList.focus();
     await page.keyboard.press('ArrowDown');
     await expect(rows.first(), 'should focus the first row of the filtered list').toBeFocused();
 
