@@ -8,6 +8,7 @@ BigBlueButton 4.1 builds directly on BigBlueButton 4.0 and, like 4.0, runs on Ub
 
 - **Usability** - users set up their devices before they join, and moderators can keep the webcam area to the cameras that are on
 - **Engagement** - mentions in the chat, asking a participant to share their camera, and inserting pages into a presentation
+- **Recording** - caption tracks name the speaker, and participants speaking the same language at once no longer garble them
 - **Installation** - BigBlueButton can also run on one server with Docker Compose
 
 Here's a breakdown of what's new in 4.1.
@@ -77,6 +78,25 @@ The presenter can insert pages into the open presentation: a blank page, or the 
 - Each stage of an insert has a deadline in bbb-apps-akka; see [the configuration](/administration/customize#limit-the-time-an-insert-of-pages-may-take).
 - The PDF of each page of a presentation made from a PDF or an office document is kept, as `pages/page-<pageId>.pdf` in the directory of the presentation, and the conversion cache stores it. The annotated export and a breakout room with the current slide read the page from it; for a big page that is the downscaled version made at conversion.
 
+### Recording
+
+#### Caption tracks name the speaker
+
+Live captions (automatic transcription and typed captions) are recorded per utterance: every caption segment is stored with its speaker, language and text, and the caption track of a recording names the speaker (`Alice: ...`) whenever the speaker changes. Several participants speaking the same language at the same time no longer garble the track; earlier versions kept one shared text per language and appended the other speaker's words again at every turn. Typed captions, for example from caption plugins, are now part of the recording too.
+
+Speaker names follow the chat anonymization settings of the recording (`anonymize_chat` and `anonymize_chat_moderators` in `bigbluebutton.yml`, or the `meta_bbb-anonymize-chat` and `meta_bbb-anonymize-chat-moderators` create parameters).
+
+#### Live caption tracks in the caption track API
+
+The live caption tracks returned by `getRecordingTextTracks` can now be downloaded: the recording stores them as `captions_<lang>.vtt`, the name the API links to.
+
+For recordings processed before the upgrade, rename the live tracks once to make their API links work:
+
+```bash
+cd /var/bigbluebutton/captions
+for f in */caption_*.vtt; do mv -n "$f" "${f%/*}/captions_${f#*/caption_}"; done
+```
+
 ### Installation
 
 #### Docker Compose
@@ -137,6 +157,8 @@ The presentation files of a recording are named by the page id instead of the 1-
 
 The keys of `presentation_text.json` follow the text file names (`slide-{pageId}`). See [Page ids in recordings](/development/recording#page-ids-in-recordings) for the details of each event.
 
+Recordings made with BigBlueButton 4.1 record live captions as `CaptionUpdatedEvent` (module `CAPTION`; one event per update of a caption segment, with `captionId`, `userId`, `locale`, `captionType`, `text` and `isFinal`) instead of `EditCaptionHistoryEvent`. Each event carries the whole text of the segment at that update; see [Captions in the events outline](/development/recording#captions). Recordings from earlier versions are processed as before.
+
 ### bbb-web properties changes
 
 #### Value changed
@@ -151,6 +173,7 @@ The keys of `presentation_text.json` follow the text file names (`slide-{pageId}
 ### bbb-apps-akka settings changes
 
 - `apps.presentationInsertRequestTimeoutSec`, `apps.presentationInsertTransferTimeoutSec` and `apps.presentationInsertIdleTimeoutSec` added (default `30`, `300` and `180` seconds). The deadlines of the three stages of an insert of pages: from the upload token to the start of the file upload, from the start of the upload to the file accepted, and during the conversion without any progress. See [Limit the time an insert of pages may take](/administration/customize#limit-the-time-an-insert-of-pages-may-take).
+- `transcript.words` and `transcript.lines` removed; nothing read them.
 
 ### Client settings (settings.yml) changes
 
