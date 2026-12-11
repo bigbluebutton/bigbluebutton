@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Scalelite passes a front end's end on with meetingID and password only
+# (blindsidenetworks/scalelite@86bc1df883,
+# app/controllers/bigbluebutton_api_controller.rb:274-314,
+# app/controllers/concerns/api_helper.rb:149-160). When the front end sent
+# no password, Ruby's URI.encode_www_form writes the key alone, without
+# "=", so the server gets meetingID=<id>&password. Either way the server
+# ends the meeting; anything but SUCCESS is an error to Scalelite.
+id: end.scalelite.end
+title: Scalelite's end, ${case}, ends the meeting
+endpoint: end
+class: contract
+tags: [ci]
+requires: [akka, bus]
+variants:
+  - {id: password, vars: {case: with the moderator password, password: "&password=Q7mZ2kXp"}}
+  - {id: no-password, vars: {case: with a bare password key, password: "&password"}}
+steps:
+  - call: create
+    sign: sha256
+    params: {meetingID: "${uid}", name: Ann's Room, moderatorPW: Q7mZ2kXp}
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  # An end that reaches akka-apps before the create does is lost.
+  - bus: {name: MeetingCreatedEvtMsg, meetingId: "${intId}", within: 5s}
+    golden: off
+  - call: end
+    sign: sha256
+    raw_query: "meetingID=${uid}${password}"
+    expect: {returncode: SUCCESS, messageKey: sentEndMeetingRequest}
+  - call: getMeetingInfo
+    sign: sha256
+    params: {meetingID: "${uid}"}
+    golden: off
+    eventually: {within: 10s, every: 200ms, until: {messageKey: notFound}}
+    expect: {returncode: FAILED, messageKey: notFound}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    sign: sha256
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

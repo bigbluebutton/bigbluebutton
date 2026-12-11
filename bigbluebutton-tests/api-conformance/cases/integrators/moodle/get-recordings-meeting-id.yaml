@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# When Moodle's BigBlueButton activity moves an activity's old recordings
+# into its own table, it fetches them by the activity's meetingID, with
+# state=any (moodle/moodle@7e0fe78324, public/mod/bigbluebuttonbn/classes/
+# task/upgrade_recordings_task.php:77, classes/local/proxy/
+# recording_proxy.php:228-237, 264-305). It reads the same fields as for a
+# list by recordID. conform-rec-a has A1, published, and A2, unpublished:
+# state=any gives both.
+id: getRecordings.moodle.meeting-id
+title: Moodle's getRecordings by meetingID with state=any gives published and unpublished recordings
+endpoint: getRecordings
+class: contract
+tags: [ci]
+requires: [recordings-fs]
+steps:
+  - call: getRecordings
+    sign: sha256
+    params: {meetingID: conform-rec-a, state: any}
+    expect:
+      returncode: SUCCESS
+      xpath:
+        /response/recordings/recording: {count: 2}
+        /response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000']/state: published
+        /response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000']/published: "true"
+        /response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700003600000']/state: unpublished
+        /response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700003600000']/published: "false"
+        /response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700003600000']/meetingID: conform-rec-a
+        /response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700003600000']/metadata/conform-color: green

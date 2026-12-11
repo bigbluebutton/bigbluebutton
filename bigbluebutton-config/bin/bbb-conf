@@ -121,7 +121,8 @@ get_properties_value() {
     key="$1"
     file="$2"
     if [[ -f $file ]]; then
-        val=$(grep "^$key" "$file"| cut -d = -f 2-)
+        # As bbb-web reads it: the key may be indented, and the last line of the key wins
+        val=$(sed -n "s/^[[:space:]]*${key}[[:space:]]*=[[:space:]]*//p" "$file" | tail -n 1)
         echo "$val"
         return 0
     fi
@@ -206,6 +207,8 @@ RETIRED_BBB_WEB_PROPERTIES=(
     clientLogoutTimerInMinutes        # Removed in BBB 4.0
     enteredUsersTimeout               # Removed in BBB 4.0
     accessControlAllowOrigin          # Removed in BBB 4.0.1 (no effect since BBB 2.2; use grails.cors.* instead)
+    pageTokenSecret                   # Removed in BBB 4.0.6 (bbb-web makes a new page-token key each time it starts)
+    beans.presentationService.pageTokenSecret  # Removed in BBB 4.0.6 (bbb-web makes a new page-token key each time it starts)
 )
 NGINX_IP=$(cat /etc/nginx/sites-available/bigbluebutton | grep -v '#' | sed -n '/server_name/{s/.*server_name[ ]*//;s/;//;p}' | cut -d' ' -f1 | head -n 1)
 
@@ -447,6 +450,10 @@ display_bigbluebutton_status () {
 
     if [ -f /usr/lib/systemd/system/bbb-rap-resque-worker.service ]; then
         units="$units bbb-rap-resque-worker"
+    fi
+
+    if [ -f /usr/lib/systemd/system/bbb-rap-archive-worker.service ]; then
+        units="$units bbb-rap-archive-worker"
     fi
 
     if [ -f /usr/lib/systemd/system/bbb-rap-starter.service ]; then
@@ -767,6 +774,16 @@ check_configuration() {
 
     BBB_SECRET="$(get_bbb_web_config_value securitySalt)"
 
+    # bbb-web refuses to start while the API secret is still the placeholder of the packaged file
+    case "$BBB_SECRET" in
+        CHANGE_ME_*)
+            echo "# Warning: securitySalt is the CHANGE_ME_* placeholder of the packaged bigbluebutton.properties,"
+            echo "#   so bbb-web refuses to start. Set it in $BBB_WEB_ETC_CONFIG"
+            echo "#   (bbb-conf --setsecret sets securitySalt)."
+            echo
+            ;;
+    esac
+
 
     if [ -f /usr/lib/systemd/system/bbb-webhooks.service ]; then
         WEBHOOKS_CONF=/usr/local/bigbluebutton/bbb-webhooks/config/default.yml
@@ -774,7 +791,7 @@ check_configuration() {
 
         if [ "$BBB_SECRET" != "$WEBHOOKS_SECRET" ]; then
             echo "# Warning: Webhooks API Shared Secret mismatch: "
-            echo "#  ${SERVLET_DIR}/WEB-INF/classes/bigbluebutton.properties = $BBB_SECRET"
+            echo "#  $BBB_WEB_ETC_CONFIG (securitySalt) = $BBB_SECRET"
             echo "#  $WEBHOOKS_CONF                       = $WEBHOOKS_SECRET"
             echo
         fi
@@ -1828,9 +1845,11 @@ if [ -n "$HOST" ]; then
         echo "bigbluebutton.web.serverURL=$PROTOCOL://$HOST" >> "$BBB_WEB_ETC_CONFIG"
     fi
 
-    # Populate /etc/bigbluebutton/bbb-web.properties with the shared secret
-    if ! grep -q "^securitySalt" "$BBB_WEB_ETC_CONFIG"; then
-        echo "securitySalt=$(get_bbb_web_config_value securitySalt)" >> "$BBB_WEB_ETC_CONFIG"
+    # Populate /etc/bigbluebutton/bbb-web.properties with the shared secret. The packaged
+    # bigbluebutton.properties only holds the CHANGE_ME_API_SECRET placeholder, so a missing
+    # secret is generated, never copied from there.
+    if ! grep -qE "^[[:space:]]*securitySalt([[:space:]]*[=:]|[[:space:]])" "$BBB_WEB_ETC_CONFIG"; then
+        echo "securitySalt=$(openssl rand -base64 32 | sed 's/=//g' | sed 's/+//g' | sed 's/\///g')" >> "$BBB_WEB_ETC_CONFIG"
     fi
 
 

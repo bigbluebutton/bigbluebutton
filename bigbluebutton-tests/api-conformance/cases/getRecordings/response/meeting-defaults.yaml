@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# What getRecordings gives for a recording whose metadata.xml doesn't name
+# its meeting. With no meeting element, bbb-web reads meetingId,
+# meetingName and isBreakout from meta, and without them gives the record
+# ID for the meeting's IDs, "unknown" for its name, and false. A meeting
+# element without attributes wins over meta: its IDs and name are
+# "unknown". record-and-playback 4.0 always names the meeting, so these
+# are bbb-web's own answers (compat).
+id: getRecordings.response.meeting-defaults
+title: getRecordings fills in the meeting of a recording with ${case}
+endpoint: getRecordings
+class: compat
+tags: [ci]
+requires: [recordings-fs]
+variants:
+  - id: no-meeting
+    vars: {case: no meeting element, rid: 928563d5c8d5fd97b3b5eef10357bc466ad7b0d1-1700039600000,
+           mid: 928563d5c8d5fd97b3b5eef10357bc466ad7b0d1-1700039600000, iid: 928563d5c8d5fd97b3b5eef10357bc466ad7b0d1-1700039600000}
+  - id: bare-meeting
+    vars: {case: a meeting element without attributes, rid: 850b1b63151f0b643d4c113823e37eb6ae9c760c-1700043200000, mid: unknown, iid: unknown}
+steps:
+  - call: getRecordings
+    params: {recordID: "${rid}"}
+    expect:
+      returncode: SUCCESS
+      xpath:
+        /response/recordings/recording/recordID: "${rid}"
+        /response/recordings/recording/meetingID: "${mid}"
+        /response/recordings/recording/internalMeetingID: "${iid}"
+        /response/recordings/recording/name: unknown
+        /response/recordings/recording/isBreakout: "false"

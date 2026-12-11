@@ -1,0 +1,16 @@
+# Recorded by bbb-conform record. Review it with bbb-conform review before committing.
+case presentation.conversion.pod-full
+target bbb-web
+
+== step 5: bus PresentationConversionRejectedSysMsg select $.core.body.reason
+$.core.body.reason "PRESENTATION_UPLOAD_POD_LIMIT_REACHED"
+
+== step 6: graphql query Refused as ann
+$.data.pres_presentation[].name "second.pdf"
+$.data.pres_presentation[].uploadCompleted false
+$.data.pres_presentation[].uploadErrorDetailsJson.maxPresentationsPerPod "1"
+$.data.pres_presentation[].uploadErrorMsgKey "PRESENTATION_UPLOAD_POD_LIMIT_REACHED"
+
+== step 8: fs ${intId}/${intId}/${presId}/${presId}.pdf
+$.found false
+$.path "<sha1(meetingID)>-<time>/<sha1(meetingID)>-<time>/<sha1(?)>-<time>/<sha1(?)>-<time>.pdf"

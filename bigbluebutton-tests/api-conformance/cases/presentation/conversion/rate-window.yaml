@@ -1,0 +1,80 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# A meeting's conversion counts toward presentationConversionMaxRequests
+# for presentationConversionRateWindowSec after it started (bbb-web keeps
+# when each started, and forgets it once that is longer ago than the
+# window). The shipped limit is 20 in 60 seconds; the short-rate-windows
+# profile allows 2 in 20 seconds. Of the meeting's own document and the
+# 20 of two insertDocuments, sent right after create, as many as the limit
+# convert and the rest are refused: one as shipped
+# (presentation.conversion.rate-limit), 19 under the profile. A document
+# inserted less than the window later is refused too; one inserted more
+# than the window later converts.
+id: presentation.conversion.rate-window
+title: A meeting's conversions are allowed again once ${window} have passed
+endpoint: presentation
+class: contract
+tags: [ci, conversion]
+requires: [akka, bus, callbacks, presentation-conversion]
+variants:
+  - {id: short, vars: {window: 20 seconds, refused: 19, early: 3s, late: 12s}, profile: short-rate-windows, tags: [disruptive]}
+  - {id: shipped, vars: {window: the shipped 60 seconds, refused: 1, early: 30s, late: 31s}, tags: [slow]}
+steps:
+  # A one-page image instead of the 15-page default presentation, so that
+  # the suite's conversions stay short.
+  - call: create
+    method: POST
+    params: {meetingID: "${uid}", name: Conversion}
+    body: {xml: '<modules><module name="presentation"><document url="${sinkUrl}/${uid}-start/fixtures/presentations/image.png" filename="start.png"/></module></modules>'}
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  - bus: {name: MeetingCreatedEvtMsg, meetingId: "${intId}", within: 5s}
+    golden: off
+  # Two, since one insertDocument takes at most maxPresentationsPerRequest
+  # (10) documents.
+  - call: insertDocument
+    method: POST
+    params: {meetingID: "${uid}"}
+    body: {xml: '<modules><module name="presentation"><document url="${sinkUrl}/${uid}/fixtures/presentations/image.png" filename="r01.png"/><document url="${sinkUrl}/${uid}/fixtures/presentations/image.png" filename="r02.png"/><document url="${sinkUrl}/${uid}/fixtures/presentations/image.png" filename="r03.png"/><document url="${sinkUrl}/${uid}/fixtures/presentations/image.png" filename="r04.png"/><document url="${sinkUrl}/${uid}/fixtures/presentations/image.png" filename="r05.png"/><document url="${sinkUrl}/${uid}/fixtures/presentations/image.png" filename="r06.png"/><document url="${sinkUrl}/${uid}/fixtures/presentations/image.png" filename="r07.png"/><document url="${sinkUrl}/${uid}/fixtures/presentations/image.png" filename="r08.png"/><document url="${sinkUrl}/${uid}/fixtures/presentations/image.png" filename="r09.png"/><document url="${sinkUrl}/${uid}/fixtures/presentations/image.png" filename="r10.png"/></module></modules>'}
+    golden: off
+    expect: {returncode: SUCCESS}
+  - call: insertDocument
+    method: POST
+    params: {meetingID: "${uid}"}
+    body: {xml: '<modules><module name="presentation"><document url="${sinkUrl}/${uid}/fixtures/presentations/image.png" filename="r11.png"/><document url="${sinkUrl}/${uid}/fixtures/presentations/image.png" filename="r12.png"/><document url="${sinkUrl}/${uid}/fixtures/presentations/image.png" filename="r13.png"/><document url="${sinkUrl}/${uid}/fixtures/presentations/image.png" filename="r14.png"/><document url="${sinkUrl}/${uid}/fixtures/presentations/image.png" filename="r15.png"/><document url="${sinkUrl}/${uid}/fixtures/presentations/image.png" filename="r16.png"/><document url="${sinkUrl}/${uid}/fixtures/presentations/image.png" filename="r17.png"/><document url="${sinkUrl}/${uid}/fixtures/presentations/image.png" filename="r18.png"/><document url="${sinkUrl}/${uid}/fixtures/presentations/image.png" filename="r19.png"/><document url="${sinkUrl}/${uid}/fixtures/presentations/image.png" filename="r20.png"/></module></modules>'}
+    golden: off
+    expect: {returncode: SUCCESS}
+  # Which ones isn't fixed: the documents are handled side by side.
+  - bus: {name: PresentationConversionFailedErrorSysPubMsg, meetingId: "${intId}", within: 8s}
+    select: [$.core.body.messageKey]
+    expect:
+      jsonpath: {$.core.body.messageKey: CONVERSION_RATE_LIMIT_EXCEEDED}
+      count: ${refused}
+  # Still within the window of the first conversions.
+  - wait: "${early}"
+  - call: insertDocument
+    method: POST
+    params: {meetingID: "${uid}"}
+    body: {xml: '<modules><module name="presentation"><document url="${sinkUrl}/${uid}/fixtures/presentations/image.png" filename="early.png"/></module></modules>'}
+    golden: off
+    expect: {returncode: SUCCESS}
+  - bus: {name: PresentationConversionFailedErrorSysPubMsg, meetingId: "${intId}", within: 5s}
+    select: [$.core.body.messageKey, $.core.body.presName]
+    expect:
+      jsonpath: {$.core.body.presName: early.png, $.core.body.messageKey: CONVERSION_RATE_LIMIT_EXCEEDED}
+  # Past it.
+  - wait: "${late}"
+  - call: insertDocument
+    method: POST
+    params: {meetingID: "${uid}"}
+    body: {xml: '<modules><module name="presentation"><document url="${sinkUrl}/${uid}/fixtures/presentations/image.png" filename="late.png"/></module></modules>'}
+    golden: off
+    expect: {returncode: SUCCESS}
+  - bus: {name: PresentationConversionCompletedEvtMsg, meetingId: "${intId}", within: 60s}
+    select: [$.core.body.presentation.name]
+    expect:
+      jsonpath: {$.core.body.presentation.name: late.png}
+teardown:
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true

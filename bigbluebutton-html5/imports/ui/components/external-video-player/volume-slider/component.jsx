@@ -32,12 +32,11 @@ class VolumeSlider extends Component {
     const { volume, muted } = this.props;
     const { volume: prevVolume, muted: prevMuted } = prevProp;
 
-    if (prevVolume !== volume) {
-      this.handleOnChange(volume);
-    }
-
-    if (prevMuted !== muted) {
-      this.setMuted(muted);
+    // A new volume or muted value from the parent is only shown here. Passing
+    // it back through onVolumeChanged/onMuted would make the parent take a
+    // level it set itself (0 while muted or hidden) as the user's choice.
+    if (prevVolume !== volume || prevMuted !== muted) {
+      this.setState({ volume, muted });
     }
   }
 
@@ -86,6 +85,7 @@ class VolumeSlider extends Component {
           type="button"
           aria-label={intl.formatMessage(intlMessages.muteLabel)}
           aria-pressed={muted}
+          data-test="volumeSliderToggle"
           onClick={() => this.setMuted(!muted)}
         >
           <i
@@ -94,6 +94,7 @@ class VolumeSlider extends Component {
           />
         </Styled.Volume>
         <Styled.VolumeSlider
+          data-test="volumeSlider"
           type="range"
           aria-label={intl.formatMessage(intlMessages.volumeLabel)}
           aria-valuetext={intl.formatNumber(muted ? 0 : volume, { style: 'percent' })}

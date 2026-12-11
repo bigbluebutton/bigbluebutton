@@ -3,6 +3,7 @@ import { defineMessages, injectIntl } from 'react-intl';
 import { useReactiveVar } from '@apollo/client';
 import Styled from './styles';
 import Icon from '/imports/ui/components/connection-status/icon/component';
+import VisuallyHidden from '/imports/ui/components/common/visually-hidden/styles';
 import connectionStatus from '/imports/ui/core/graphql/singletons/connectionStatus';
 import { getWorstStatus } from '../service';
 
@@ -15,7 +16,34 @@ const intlMessages = defineMessages({
     id: 'app.connection-status.settings',
     description: 'Connection settings label',
   },
+  levelLabel: {
+    id: 'app.connection-status.levelLabel',
+    description: 'Connection level label',
+  },
+  levelNormal: {
+    id: 'app.connection-status.level.normal',
+    description: 'Normal connection level',
+  },
+  levelWarning: {
+    id: 'app.connection-status.level.warning',
+    description: 'Warning connection level',
+  },
+  levelDanger: {
+    id: 'app.connection-status.level.danger',
+    description: 'Danger connection level',
+  },
+  levelCritical: {
+    id: 'app.connection-status.level.critical',
+    description: 'Critical connection level',
+  },
 });
+
+const levelMessages = {
+  normal: intlMessages.levelNormal,
+  warning: intlMessages.levelWarning,
+  danger: intlMessages.levelDanger,
+  critical: intlMessages.levelCritical,
+};
 
 class ConnectionStatusIcon extends PureComponent {
   // eslint-disable-next-line
@@ -62,6 +90,11 @@ class ConnectionStatusIcon extends PureComponent {
       <>
         <Styled.StatusIconWrapper color={color}>
           {this.renderIcon(currentStatus)}
+          <VisuallyHidden.VisuallyHidden data-test="connectionStatusLevel">
+            {intl.formatMessage(intlMessages.levelLabel, {
+              level: intl.formatMessage(levelMessages[currentStatus]),
+            })}
+          </VisuallyHidden.VisuallyHidden>
         </Styled.StatusIconWrapper>
         <Styled.Label>
           {intl.formatMessage(intlMessages.label)}
