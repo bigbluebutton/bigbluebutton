@@ -17,6 +17,8 @@ const pptxFirstNote =
 const odpFirstNote =
   'Bold Italic Underline Strike Superscript Subscript Direct Inherited Highlight\nOuter Nested both\n  leading   spaces\tTabbed\nsoft\nbreak\n\nBullet item\nNumber three\nNested number\nNumber four';
 const pptFirstNote = 'First paragraph\nSecond paragraph';
+// Speaker notes are not extracted by default: the meetings of these tests turn extraction on.
+const extractSpeakerNotesParameter = 'extractPresentationSpeakerNotes=true';
 
 const uploadPresentation = async (presenter: Page, fixturePath: string): Promise<void> => {
   await presenter.waitAndClick(e.mediaAreaButton);
@@ -137,6 +139,7 @@ test.describe('Speaker notes privacy', { tag: '@ci' }, () => {
 
     await presenter.init(true, {
       fullName: 'Presenter',
+      createParameter: extractSpeakerNotesParameter,
       createClientSettingsOverride: APOLLO_CLIENT_SETTINGS_OVERRIDE,
       testInfo,
     });
@@ -183,6 +186,7 @@ test.describe('Speaker notes privacy', { tag: '@ci' }, () => {
       const presenter = new Page(browser, page, testInfo);
       await presenter.init(true, {
         fullName: 'Presenter',
+        createParameter: extractSpeakerNotesParameter,
         createClientSettingsOverride: APOLLO_CLIENT_SETTINGS_OVERRIDE,
         testInfo,
       });
