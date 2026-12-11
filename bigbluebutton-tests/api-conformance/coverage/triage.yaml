@@ -122,10 +122,6 @@ methods:
     outcome: excluded
     reason: the fallback for File.renameTo throwing, which it does only under a security manager
   # --- api: bbb-common-web's Java code and bbb-web's Groovy helpers ---
-  - classes: "org.bigbluebutton.api.ApiErrors"
-    methods: "addError|checksumError|guestDeniedAccess|invalidMeetingIdError|invalidPasswordError|maxParticipantsReached|meetingForciblyEndedError|mismatchCreateTimeParam|missingParamError|noConfigFound|noConfigFoundForToken|nonUniqueMeetingIdError|recordingNotFound"
-    outcome: leftover
-    ref: coverage/leftovers.md#api-errors
   - classes: "org.bigbluebutton.{api.ApiParams,api.Util,api.util.ParamsUtil,api.util.MeetingsResponse,presentation.imp.TarGzManager}"
     methods: "<init>"
     outcome: excluded
@@ -138,9 +134,6 @@ methods:
     methods: "<init>"
     outcome: excluded
     reason: the implicit constructor of a class used only for its static members or fields
-  - classes: "org.bigbluebutton.api.model.{constraint.Pattern$Flag,validator.GuestPolicyValidator}"
-    outcome: leftover
-    ref: coverage/leftovers.md#unused-constraints
   - classes: "org.bigbluebutton.api.messaging.messages.{UserJoinedVoice,UserLeftVoice,UserListeningOnly}"
     outcome: excluded
     reason: needs a voice conference (FreeSWITCH), which Tier 1 doesn't run
@@ -157,7 +150,7 @@ methods:
     outcome: excluded
     reason: needs a voice conference (FreeSWITCH), which Tier 1 doesn't run
   - classes: "org.bigbluebutton.api.ParamsProcessorUtil"
-    methods: "decodeFilters|hasChecksumAndQueryString|isPostChecksumSame|processRequiredCreateParams|setChecksumHash|getAllowModsToEjectCameras|getAllowModsToUnmuteUsers|getAllowRequestsWithoutSession|getAllowRevealOfBBBVersion|getAudioBridge|getCameraBridge|getScreenShareBridge|getMuteOnStart|getRequireUserConsentBeforeUnmuting|getUserActivitySignResponseDelayInMinutes|getUserInactivityInspectTimerInMinutes|getUserInactivityThresholdInMinutes|setPresentationUploadExternalDescription|setPresentationUploadExternalUrl"
+    methods: "decodeFilters|hasChecksumAndQueryString|isPostChecksumSame|setChecksumHash|getAllowModsToEjectCameras|getAllowModsToUnmuteUsers|getAllowRequestsWithoutSession|getAllowRevealOfBBBVersion|getAudioBridge|getCameraBridge|getScreenShareBridge|getMuteOnStart|getRequireUserConsentBeforeUnmuting|getUserActivitySignResponseDelayInMinutes|getUserInactivityInspectTimerInMinutes|getUserInactivityThresholdInMinutes|setPresentationUploadExternalDescription|setPresentationUploadExternalUrl"
     outcome: leftover
     ref: coverage/leftovers.md#unread-members
   - class: org.bigbluebutton.api.ParamsProcessorUtil
@@ -209,9 +202,6 @@ methods:
     methods: "get\\w+"
     outcome: leftover
     ref: coverage/leftovers.md#unread-members
-  - classes: "org.bigbluebutton.api.model.{request.*,shared.*}"
-    outcome: leftover
-    ref: coverage/leftovers.md#request-accessors
   - classes: "org.bigbluebutton.api.service.{SessionService,ValidatedUrl,ValidationService,ValidationService$ApiCall}"
     methods: "getSessionToken|getRequestType|getAllowRequestsWithoutSession|effectivePort|isHttps|primaryAddress|primaryIpAddress|mapToString|buildQueryStringFromParamsMap"
     outcome: leftover
@@ -321,30 +311,6 @@ methods:
     methods: "decodePresentationUrlFilename|getParameters|logSession|logSessionInfo|respondWithJSONError(\\{\\})?"
     outcome: leftover
     ref: coverage/leftovers.md#unread-members
-  - class: org.bigbluebutton.web.controllers.ApiController
-    method: respondWithErrors{}
-    desc: "{1}"
-    outcome: leftover
-    ref: coverage/leftovers.md#unreachable-statements
-  - classes: "org.bigbluebutton.web.controllers.RecordingController"
-    methods: "respondWithErrors(\\{\\})?|respondWithRedirect"
-    outcome: leftover
-    ref: coverage/leftovers.md#unreachable-statements
-  - class: org.bigbluebutton.web.controllers.ApiController
-    method: join{}
-    desc: "{5}"
-    outcome: leftover
-    ref: coverage/leftovers.md#unreachable-statements
-  - class: org.bigbluebutton.web.controllers.ApiController
-    method: join{}
-    desc: "{6}"
-    outcome: leftover
-    ref: coverage/leftovers.md#unreachable-statements
-  - class: org.bigbluebutton.web.controllers.ApiController
-    method: join{}
-    desc: "{7}"
-    outcome: leftover
-    ref: coverage/leftovers.md#unreachable-statements
   - classes: "org.bigbluebutton.web.controllers.PresentationController"
     methods: "numberOf(Thumbnails|Svgs|Textfiles)\\{\\}"
     outcome: case

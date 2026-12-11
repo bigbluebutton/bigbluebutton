@@ -8,49 +8,6 @@ that a caller sees: those have cases and issues of their own.
 
 Package names are relative to `org.bigbluebutton`.
 
-## API errors
-
-`api.ApiErrors` helpers that never run:
-
-- `invalidMeetingIdError`, `invalidPasswordError`,
-  `meetingForciblyEndedError`, `noConfigFound`, `noConfigFoundForToken`
-  and `recordingNotFound`: nothing calls them;
-- `checksumError`: nothing calls it; the checksum checks answer through the
-  request validation and `invalid`;
-- `addError` and `missingParamError`: only
-  `ParamsProcessorUtil.processRequiredCreateParams` calls them, and nothing
-  calls that;
-- `guestDeniedAccess`, `maxParticipantsReached`, `mismatchCreateTimeParam`
-  and `nonUniqueMeetingIdError`: `ApiController` calls them only after a
-  `return` (see [Unreachable statements](#unreachable-statements)).
-
-## Unused constraints
-
-`api.model.validator.GuestPolicyValidator`, behind the `guestDeny` key's
-`GuestPolicyConstraint`, and `api.model.constraint.Pattern`'s `Flag`: no
-request class uses either constraint.
-
-## Request accessors
-
-The getters and setters of `api.model.request`'s request classes and of
-`api.model.shared`'s `Checksum` and `GetChecksum`, and
-`SimpleRequest.Params`: the validator reads the annotated fields, and the
-controllers read the request parameters, so nothing calls them.
-
-## Unreachable statements
-
-Code after a `return`, which Groovy compiles but never runs:
-
-- `ApiController.join`: each "backward compatibility" block answers with
-  `invalid` and returns, so the `ApiErrors` calls and
-  `respondWithErrors(errors, REDIRECT_RESPONSE)` after it never run, and
-  `respondWithErrors`'s redirect branch (`respondWithErrors{}{1}`) with them;
-- `RecordingController`: the same, so its `respondWithErrors` and
-  `respondWithRedirect` never run;
-- `ApiController.join`'s answer for a meeting without passwords
-  (`join{}{5}` to `{7}`): create always sets both passwords
-  (`ParamsProcessorUtil.processPassword` makes up one that isn't given).
-
 ## Unread members
 
 Methods nothing calls, left behind as the code changed (bean property
@@ -58,9 +15,9 @@ getters Spring never reads, setters no bean definition sets, helpers whose
 callers went away):
 
 - `api.ParamsProcessorUtil`: `decodeFilters`, `hasChecksumAndQueryString`,
-  `isPostChecksumSame`, `processRequiredCreateParams`, `setChecksumHash`, the
-  `presentationUploadExternal*` setters, and the getters of settings that
-  `Meeting` carries (`getAudioBridge`, `getMuteOnStart` and others);
+  `isPostChecksumSame`, `setChecksumHash`, the `presentationUploadExternal*`
+  setters, and the getters of settings that `Meeting` carries
+  (`getAudioBridge`, `getMuteOnStart` and others);
 - `api.MeetingService`: `getCaptionsDir`, `getMeetingsWithId`,
   `kickOffProcessingOfRecording` and `setWaitingGuestUsersTimeout` (the bean
   definition sets that property on `ParamsProcessorUtil`);

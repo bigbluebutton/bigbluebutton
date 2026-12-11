@@ -217,27 +217,6 @@ public class ParamsProcessorUtil {
         return  welcomeMessage;
     }
 
-    public void processRequiredCreateParams(Map<String, String> params, ApiErrors errors) {
-        // Do we have a checksum? If not, complain.
-        if (StringUtils.isEmpty(params.get(ApiParams.CHECKSUM))) {
-            errors.missingParamError(ApiParams.CHECKSUM);
-        }
-
-        // Do we have a meeting id? If not, complain.
-        if (!StringUtils.isEmpty(params.get(ApiParams.MEETING_ID))) {
-            String meetingId = StringUtils.strip(params.get(ApiParams.MEETING_ID));
-            if (StringUtils.isEmpty(meetingId)) {
-                errors.missingParamError(ApiParams.MEETING_ID);
-            } else {
-                if (!ParamsUtil.isValidMeetingId(meetingId)) {
-                    errors.addError(new String[] { "invalidFormat", "Meeting id contains invalid characters." });
-                }
-            }
-        } else {
-            errors.missingParamError(ApiParams.MEETING_ID);
-        }
-    }
-
 	public Map<String, Object> processUpdateCreateParams(Map<String, String> params) {
 		Map<String, Object> newParams = new HashMap<>();
 

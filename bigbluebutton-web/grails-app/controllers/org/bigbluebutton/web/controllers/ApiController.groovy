@@ -302,14 +302,7 @@ class ApiController {
           //uploadDocuments(existing);
           respondWithConference(existing, "duplicateWarning", "This conference was already in existence and may currently be in progress.");
         } else {
-          // BEGIN - backward compatibility
           invalid("idNotUnique", "A meeting already exists with that meeting ID.  Please use a different meeting ID.");
-          return
-          // END - backward compatibility
-
-          // enforce meetingID unique-ness
-          errors.nonUniqueMeetingIdError()
-          respondWithErrors(errors)
         }
 
         return
@@ -411,13 +404,7 @@ class ApiController {
         createTime = -1;
       }
       if (createTime != meeting.getCreateTime()) {
-        // BEGIN - backward compatibility
         invalid("mismatchCreateTimeParam", "The createTime parameter submitted mismatches with the current meeting.", redirectClient, errorRedirectUrl);
-        return
-        // END - backward compatibility
-
-        errors.mismatchCreateTimeParam();
-        respondWithErrors(errors, REDIRECT_RESPONSE);
         return
       }
     }
@@ -431,41 +418,22 @@ class ApiController {
 
     // Second case: role is not present or valid BUT there is password
     } else if (attPW != null && !attPW.isEmpty()){
-      // Check if the meeting has passwords
-      if ((meeting.getModeratorPassword() != null && !meeting.getModeratorPassword().isEmpty())
-              && (meeting.getViewerPassword() != null && !meeting.getViewerPassword().isEmpty())){
-        // Check which role does the user belong
-        if (meeting.getModeratorPassword().equals(attPW)) {
-          role = Meeting.ROLE_MODERATOR
-        } else if (meeting.getViewerPassword().equals(attPW)) {
-          role = Meeting.ROLE_ATTENDEE
-        } else {
-          log.debug("Password does not match any of the registered ones");
-          response.addHeader("Cache-Control", "no-cache")
-          withFormat {
-            xml {
-              render(text: responseBuilder.buildError("Params required", "You must enter a valid password",
-                      RESP_CODE_FAILED), contentType: "text/xml")
-            }
-            '*' {
-              render(text: responseBuilder.buildError("Params required", "You must enter a valid password",
-                      RESP_CODE_FAILED), contentType: "text/xml")
-            }
-          }
-          return
-        }
-      // In this case, the meeting doesn't have any password registered and there is no role param
+      // Check which role does the user belong (create gives every meeting both passwords)
+      if (attPW.equals(meeting.getModeratorPassword())) {
+        role = Meeting.ROLE_MODERATOR
+      } else if (attPW.equals(meeting.getViewerPassword())) {
+        role = Meeting.ROLE_ATTENDEE
       } else {
-        log.debug("This meeting doesn't have any password");
+        log.debug("Password does not match any of the registered ones");
         response.addHeader("Cache-Control", "no-cache")
         withFormat {
           xml {
-            render(text: responseBuilder.buildError("Params required", "You must send the 'role' parameter, since " +
-                    "this meeting doesn't have any password.", RESP_CODE_FAILED), contentType: "text/xml")
+            render(text: responseBuilder.buildError("Params required", "You must enter a valid password",
+                    RESP_CODE_FAILED), contentType: "text/xml")
           }
-         '*' {
-            render(text: responseBuilder.buildError("Params required", "You must send the 'role' parameter, since " +
-                    "this meeting doesn't have any password.", RESP_CODE_FAILED), contentType: "text/xml")
+          '*' {
+            render(text: responseBuilder.buildError("Params required", "You must enter a valid password",
+                    RESP_CODE_FAILED), contentType: "text/xml")
           }
         }
         return
@@ -608,14 +576,8 @@ class ApiController {
     String meetingId = meeting.getInternalId()
 
     if (hasReachedMaxParticipants(meeting, us)) {
-      // BEGIN - backward compatibility
       invalid("maxParticipantsReached", "The number of participants allowed for this meeting has been reached.", redirectClient, errorRedirectUrl)
       return
-      // END - backward compatibility
-
-      errors.maxParticipantsReached();
-      respondWithErrors(errors, REDIRECT_RESPONSE);
-      return;
     }
 
     // Register user into the meeting.
@@ -2317,40 +2279,25 @@ class ApiController {
     }
   }
 
-  private void respondWithErrors(errorList, redirectResponse = false) {
+  private void respondWithErrors(errorList) {
     log.debug CONTROLLER_NAME + "#invalid"
-    if (redirectResponse) {
-      ArrayList<Object> errors = new ArrayList<Object>();
-      errorList.getErrors().each { error ->
-        Map<String, String> errorMap = new LinkedHashMap<String, String>()
-        errorMap.put("key", error[0])
-        errorMap.put("message", error[1])
-        errors.add(errorMap)
+    response.addHeader("Cache-Control", "no-cache")
+    withFormat {
+      xml {
+        render(text: responseBuilder.buildErrors(errorList.getErrors(), RESP_CODE_FAILED), contentType: "text/xml")
       }
-
-      JSONArray errorsJSONArray = new JSONArray(errors);
-      log.debug errorsJSONArray
-
-      respondWithRedirect(errorsJSONArray)
-    } else {
-      response.addHeader("Cache-Control", "no-cache")
-      withFormat {
-        xml {
+      json {
+        log.debug "Rendering as json"
+        def builder = new JsonBuilder()
+        builder.response {
+          returncode RESP_CODE_FAILED
+          messageKey key
+          message msg
+        }
+        render(contentType: "application/json", text: builder.toPrettyString())
+      }
+      '*' {
           render(text: responseBuilder.buildErrors(errorList.getErrors(), RESP_CODE_FAILED), contentType: "text/xml")
-        }
-        json {
-          log.debug "Rendering as json"
-          def builder = new JsonBuilder()
-          builder.response {
-            returncode RESP_CODE_FAILED
-            messageKey key
-            message msg
-          }
-          render(contentType: "application/json", text: builder.toPrettyString())
-        }
-        '*' {
-            render(text: responseBuilder.buildErrors(errorList.getErrors(), RESP_CODE_FAILED), contentType: "text/xml")
-        }
       }
     }
   }
