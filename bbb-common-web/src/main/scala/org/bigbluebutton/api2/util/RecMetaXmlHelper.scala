@@ -21,6 +21,20 @@ import com.google.gson.internal.LinkedTreeMap
 
 import scala.util.Try
 
+object RecMetaXmlHelper {
+  // The name of the file in a recording's captions directory that holds a
+  // track of its captions.json: <kind>_<lang>.vtt, the name an uploaded
+  // track is stored under. The captions step (gen_webvtt) writes a live
+  // track as caption_<lang>.vtt, so a live track without a
+  // <kind>_<lang>.vtt file is in caption_<lang>.vtt when that file exists.
+  def textTrackFile(recordingDir: File, kind: String, lang: String, source: String): String = {
+    val name = kind + "_" + lang + ".vtt"
+    val live = "caption_" + lang + ".vtt"
+    if (source == "live" && !new File(recordingDir, name).isFile && new File(recordingDir, live).isFile) live
+    else name
+  }
+}
+
 class RecMetaXmlHelper(gw: BbbWebApiGWApp) extends RecordingServiceGW with LogHelper {
 
   val SUCCESS = "SUCCESS"
@@ -216,7 +230,12 @@ class RecMetaXmlHelper(gw: BbbWebApiGWApp) extends RecordingServiceGW with LogHe
 
         while (it.hasNext()) {
           val mapTrack = it.next()
-          val caption = mapTrack.get("kind") + "_" + mapTrack.get("lang") + ".vtt"
+          val caption = RecMetaXmlHelper.textTrackFile(
+            new File(captionsDir, recordId),
+            mapTrack.get("kind"),
+            mapTrack.get("lang"),
+            mapTrack.get("source")
+          )
           val singleUseToken = gw.generateSingleUseCaptionToken(recordId, caption, 60 * 60)
 
           list.add(new Track(
