@@ -2,6 +2,7 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import Styled from './styles';
 import TooltipContainer from '/imports/ui/components/common/tooltip/container';
+import deviceInfo from '/imports/utils/deviceInfo';
 
 const propTypes = {
   /**
@@ -56,6 +57,7 @@ const ButtonEmoji = (props) => {
           type="button"
           tabIndex={tabIndex}
           {...newProps}
+          isMobile={deviceInfo.isMobile}
           aria-label={label}
           onClick={onClick}
           onKeyDown={onKeyDown}
