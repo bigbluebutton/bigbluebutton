@@ -1,7 +1,10 @@
 package org.bigbluebutton.core.db
 
 import org.bigbluebutton.common2.domain.DefaultProps
+import org.bigbluebutton.common2.msgs.RoomModeSettings
+import org.bigbluebutton.common2.util.JsonUtil
 import PostgresProfile.api._
+import spray.json.JsValue
 import org.bigbluebutton.core.apps.groupchats.GroupChatApp
 import org.bigbluebutton.core.models.PluginModel
 
@@ -21,7 +24,8 @@ case class MeetingBridgesDbModel(
 )
 
 case class MeetingRoomConfigDbModel(
-  roomMode: String
+  roomMode:         String,
+  roomBaseSettings: JsValue
 )
 
 case class MeetingDbModel(
@@ -107,11 +111,20 @@ class MeetingDbTableDef(tag: Tag) extends Table[MeetingDbModel](tag, None, "meet
   val endedReasonCode = column[Option[String]]("endedReasonCode")
   val endedBy = column[Option[String]]("endedBy")
   val roomMode = column[String]("roomMode")
+  val roomBaseSettings = column[JsValue]("roomBaseSettings")
 
-  val roomConfig = roomMode <> (MeetingRoomConfigDbModel.apply, MeetingRoomConfigDbModel.unapply)
+  val roomConfig = (roomMode, roomBaseSettings) <> (MeetingRoomConfigDbModel.tupled, MeetingRoomConfigDbModel.unapply)
 }
 
 object MeetingDAO {
+  // The settings a room mode changes, as the room was created: switching modes
+  // brings back what the previous mode set and the new one does not. Shaped
+  // like the lockSettings, usersPolicies and voiceSettings the client already
+  // reads. webcamsOnlyForModerator is there for modes that leave the webcams
+  // as created; today every mode sets them.
+  def roomBaseSettings(meetingProps: DefaultProps): JsValue =
+    JsonUtils.stringToJson(JsonUtil.toJson(RoomModeSettings.fromProps(meetingProps)))
+
   def insert(meetingProps: DefaultProps, clientSettings: Map[String, Object], pluginProps: PluginModel) = {
     DatabaseConnection.enqueue(
       TableQuery[MeetingDbTableDef].forceInsert(
@@ -167,7 +180,8 @@ object MeetingDAO {
           endedReasonCode = None,
           endedBy = None,
           roomConfig = MeetingRoomConfigDbModel(
-            roomMode = ""
+            roomMode = "",
+            roomBaseSettings = roomBaseSettings(meetingProps)
           )
         )
       )

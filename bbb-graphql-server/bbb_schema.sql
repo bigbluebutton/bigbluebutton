@@ -48,7 +48,9 @@ create unlogged table "meeting" (
 	"endedAt" timestamp with time zone,
 	"endedReasonCode" varchar(200),
 	"endedBy" varchar(50),
-	"roomMode" varchar(32) default ''
+	"roomMode" varchar(32) default '',
+	-- The room as created, kept so a room mode switch can bring back what the previous mode set.
+	"roomBaseSettings" jsonb
 );
 ALTER TABLE "meeting" ADD COLUMN "createdAt" timestamp with time zone GENERATED ALWAYS AS (to_timestamp("createdTime"::double precision / 1000)) STORED;
 ALTER TABLE "meeting" ADD COLUMN "ended" boolean GENERATED ALWAYS AS ("endedAt" is not null) STORED;
