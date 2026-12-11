@@ -7,6 +7,18 @@ import { MultiUsers } from '../user/multiusers';
 
 type ChatHeaderQueryState = 'loading' | 'error';
 
+const blockPrivateChatCreation = async (page: Page) => {
+  await page.routeWebSocket(/\/graphql$/, (webSocket) => {
+    const server = webSocket.connectToServer();
+    webSocket.onMessage((message) => {
+      const parsed = JSON.parse(message.toString()) as { payload?: { operationName?: string } };
+      if (parsed.payload?.operationName === 'ChatCreateWithUser') return;
+      server.send(message);
+    });
+    server.onMessage((message) => webSocket.send(message));
+  });
+};
+
 const mockChatHeaderQueryState = async (page: Page, state: ChatHeaderQueryState) => {
   await page.routeWebSocket(/\/graphql$/, (webSocket) => {
     const server = webSocket.connectToServer();
@@ -122,6 +134,27 @@ test.describe.parallel('Sidebar landmarks', { tag: '@ci' }, () => {
       await expect(messagesRegion.getByRole('heading', { level: 2 })).toHaveCount(1);
     });
   }
+
+  test('keeps the chat region named while a private chat is still being opened', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    await blockPrivateChatCreation(page);
+    const session = new MultiUsers(browser, context);
+    await session.initModPage(page, { testInfo });
+    await session.initUserPage(context, { fullName: 'Attendee', testInfo });
+    const { modPage } = session;
+
+    await modPage.waitAndClick(e.usersListSidebarButton);
+    await modPage.page.locator(e.userListItem, { hasText: 'Attendee' }).click();
+    await modPage.page.locator(e.startPrivateChat).last().click();
+
+    const messagesRegion = modPage.page.locator(`${e.sidebarContentMain} [role="region"]`);
+    await expect(messagesRegion).toHaveAttribute('aria-labelledby', 'bbb-panel-title-main-chat');
+    await expect(messagesRegion).toHaveAccessibleName(/messages/i);
+    await expect(messagesRegion.getByRole('heading', { level: 2 })).toHaveCount(1);
+  });
 
   test('names the empty auxiliary panel from its visible heading', async ({ browser, context, page }, testInfo) => {
     const session = new MultiUsers(browser, context);

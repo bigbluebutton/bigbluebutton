@@ -356,7 +356,10 @@ const ChatContainer: React.FC = () => {
     return null;
   }
   if (!resolvedChatId && !isLocked) {
-    if (sidebarContent.sidebarContentIsOpen) {
+    if (
+      (sidebarContent.isOpen && sidebarContent.sidebarContentPanel === PANELS.CHAT)
+      || (sidebarContentAuxiliary.isOpen && sidebarContentAuxiliary.sidebarContentPanel === PANELS.CHAT)
+    ) {
       return (
         <>
           <ChatHeader />
