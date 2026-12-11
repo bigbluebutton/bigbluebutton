@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
 import { isRoomModePanelEnabled } from '../service';
-import { RoomModeRoomValues } from './settings';
+import usePreFlightRoomConfig from '../room-config';
+import { roomFeatureValues, RoomModeRoomValues } from './settings';
 
 interface RoomModePanelGate {
   show: boolean;
-  // The room's current values for what a mode leaves as created.
+  // The room's current values for what a mode leaves out.
   roomValues: RoomModeRoomValues;
 }
 
@@ -14,12 +15,13 @@ interface RoomModePanelGate {
  * the moderator flag, and the screen waits for that payload, so the mode is
  * there whenever the gate runs. Should it ever be missing (no meeting row),
  * the regular join step is the fallback rather than a wait with no way out.
- * The room's guest policy comes along the same read; its recording policy,
- * fixed at creation, comes from the meeting's static data.
+ * The room's recording policy, fixed at creation, comes from the meeting's
+ * static data. Its guest policy is read only while the panel is shown
+ * (guestPolicy.ts, in the presence manager). Its room config is read only
+ * while the panel can show.
  */
 const useRoomModePanelGate = (
   roomMode: string | undefined,
-  guestPolicy: string | undefined,
   record: boolean,
   autoStartRecording: boolean,
   isModerator: boolean,
@@ -27,11 +29,11 @@ const useRoomModePanelGate = (
   active: boolean,
 ): RoomModePanelGate => {
   const enabled = active && isModerator && !isBot && isRoomModePanelEnabled();
-  const roomValues = useMemo<RoomModeRoomValues>(() => {
-    const values: RoomModeRoomValues = { record, autoStartRecording };
-    if (guestPolicy) values.guestPolicy = guestPolicy;
-    return values;
-  }, [guestPolicy, record, autoStartRecording]);
+  const roomConfig = usePreFlightRoomConfig(!enabled);
+  const roomValues = useMemo<RoomModeRoomValues>(
+    () => ({ ...roomFeatureValues(roomConfig), record, autoStartRecording }),
+    [roomConfig, record, autoStartRecording],
+  );
 
   return { show: enabled && roomMode === '', roomValues };
 };

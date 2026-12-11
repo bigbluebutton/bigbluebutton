@@ -63,6 +63,7 @@ Patched_Patched_getBreakoutData
 Patched_PollResults
 Patched_PresentationsSubscription
 Patched_RaisedHandUsers
+Patched_RoomBaseSettings
 Patched_Screenshare
 Patched_Timer
 Patched_UserListSubscription
@@ -84,6 +85,8 @@ Patched_getGuestWaitingUsers
 Patched_getHasCurrentPresentation
 Patched_getMeetingRecordingData
 Patched_getNotificationStream
+Patched_getPreFlightRoomConfig
+Patched_getRoomModeGuestPolicy
 Patched_getUserSubscription
 Patched_getUserVoiceStateStream
 Patched_hasPendingPoll
@@ -124,6 +127,7 @@ PresentationSetZoom
 PresentationsSubscription
 RaisedHandUsers
 RequestPresentationUploadToken
+RoomBaseSettings
 Screenshare
 SetAway
 SetCameraPinned
@@ -139,6 +143,7 @@ SetRaiseHand
 SetReactionEmoji
 SetRecordingStatus
 SetRole
+SetRoomMode
 SetSpeechLocale
 SetSyncWithPresenterLayout
 SetUserLocked
@@ -149,6 +154,7 @@ Timer
 UpdateChatLastSeen
 UpdateChatVisible
 UpdateConnectionAliveAt
+UpdateRoomConfig
 UpdateUserClientEchoTestRunningAt
 UserChangedLocalSettings
 UserEjectCameras
@@ -188,7 +194,9 @@ getMeetingGroup
 getMeetingRecordingData
 getNotificationStream
 getPadId
+getPreFlightRoomConfig
 getPresentationUploadToken
+getRoomModeGuestPolicy
 getServerTime
 getUser
 getUserSubscription

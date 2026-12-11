@@ -24,7 +24,9 @@ The screen also covers what can go wrong before the join:
 - A lost connection, or a join that takes too long, brings up a connection screen with *Try again*.
 - A microphone or camera the browser refuses holds the join. The user can continue in listen only (where the meeting offers it) or without the microphone, continue without the camera, or ask the browser again.
 
-The screen is off by default. Turn it on for every user with `public.app.preFlight.enabled: true` in `/etc/bigbluebutton/bbb-html5.yml`, or for one user with the join parameter `userdata-bbb_pre_flight=true`. While it is on, `skipCheck`, `skipCheckOnJoin` and `autoJoin` no longer apply, and neither do their join parameters `userdata-bbb_skip_check_audio`, `userdata-bbb_skip_check_audio_on_first_join` and `userdata-bbb_auto_join_audio`. `autoShareWebcam` still sets the camera toggle's initial state. Bots join directly, as before.
+The screen is off by default. Turn it on for every user with `public.app.preFlight.enabled: true` in `/etc/bigbluebutton/bbb-html5.yml`, or for one user with `userdata-bbb_pre_flight=true`; a meeting created with `disabledFeatures=preFlight` never shows it.
+
+While it is on, `skipCheck`, `skipCheckOnJoin` and `autoJoin` no longer apply, nor do their join parameters `userdata-bbb_skip_check_audio`, `userdata-bbb_skip_check_audio_on_first_join` and `userdata-bbb_auto_join_audio`. `autoShareWebcam` still sets the camera toggle's initial state. Bots join directly, as before.
 
 ![The pre-flight screen: device setup on the left, the Join session button on the right](/img/41/41-pre-flight-screen.png)
 
@@ -142,6 +144,7 @@ The keys of `presentation_text.json` follow the text file names (`slide-{pageId}
 #### Value changed
 
 - `disabledFeatures` accepts a new value: `layoutView` (removes the Layout view button; see [Hide participants without camera](#hide-participants-without-camera)).
+- `disabledFeatures` accepts two new values. `preFlight` turns off the pre-flight screen, and the room modes with it (see [Set up devices before joining](#set-up-devices-before-joining)). `roomModes` hides the room mode panel and the Room modes tab from moderators, and the server sets no room mode.
 
 #### Added
 
