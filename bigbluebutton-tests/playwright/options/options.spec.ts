@@ -87,7 +87,7 @@ test.describe.parallel('Session details', { tag: '@ci' }, () => {
 
 // Client-settings override checks for public.app.shortcuts; like the other override-driven checks
 // they run nightly rather than in the gate. The direct leave button is off so that the options menu
-// has several entries and keeps its trigger, which carries the openOptions access key.
+// has more than one option and keeps its trigger, which carries the openOptions access key.
 test.describe.parallel('Keyboard shortcuts settings', { tag: '@nightly' }, () => {
   test('Remapped access keys apply to the buttons and to the shortcuts tab', async ({
     browser,
@@ -116,7 +116,7 @@ test.describe.parallel('Keyboard shortcuts settings', { tag: '@nightly' }, () =>
   });
 });
 
-test.describe('Options dropdown with several entries', { tag: '@ci' }, () => {
+test.describe('Options dropdown with more than one option', { tag: '@ci' }, () => {
   test('Options dropdown keyboard navigation', async ({ browser, context }, testInfo) => {
     const options = new Options(browser, context);
     await initializePages(options, browser, {

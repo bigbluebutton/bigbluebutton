@@ -550,7 +550,7 @@ export class Options extends MultiUsers {
     ).toBeFocused({ timeout: ELEMENT_WAIT_TIME });
 
     // With the direct leave button disabled the dropdown also holds the logout entry
-    // (and end meeting, for moderators), so it has several items and stays a menu.
+    // (and end meeting, for moderators), so it has more than one option and stays a menu.
     // BBBMenu's arrow handler wraps around at both ends.
     const menuItems = this.modPage.page.locator(e.appSettingsDropdownMenuItem);
     await this.modPage.press('ArrowDown');
