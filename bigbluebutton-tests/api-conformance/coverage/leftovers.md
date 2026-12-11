@@ -8,44 +8,6 @@ that a caller sees: those have cases and issues of their own.
 
 Package names are relative to `org.bigbluebutton`.
 
-## Unused classes
-
-Classes nothing creates (or, for an exception, throws):
-
-- `api.domain`: `Breakout`, `BreakoutRoom`, `CaptionTrack`, `Config`,
-  `MeetingInfo` and `Poll`;
-- `api.messaging.converters.messages`: `CreateMeetingMessage` and
-  `KeepAliveMessage`; `api.messaging.messages`: `EndBreakoutRoom` and
-  `StunTurnInfoRequested`;
-- `api2.domain`: `CaptionsDirPaths` and `RecMetaImage`;
-- `presentation.messages.PdfConversionInvalid`, and so
-  `MsgBuilder.buildPdfConversionInvalidErrorSysPubMsg`, which only
-  `BbbWebApiGWApp` calls, for that message;
-- `presentation.Page`, `presentation.imp.BigPdfException`, and
-  `presentation.imp.OfficeDocumentValidator`, which
-  `OfficeDocumentValidator2` replaced;
-- `web.services.SvgFilter`.
-
-## RecMeta XML writer
-
-`RecMeta.toXml` and the `toXml` of `RecMetaMeeting`, `RecMetaPlayback` and
-`RecMetaDataMetrics`, with `RecMeta`'s helpers `getMeetingId`,
-`getInternalId` and `getMeetingName`: getRecordings builds its answer from
-`RecMetaResponse`, and the recording API writes `metadata.xml` with
-`toMetadataXml`.
-
-## Old recording model
-
-`api.domain`'s `Recording`, `Recordings`, `Playback`, `Extension`,
-`Extensions`, `Preview`, `Image`, `Metadata` and
-`RecordingMetadataPlayback`, with `RecordingServiceHelperImp`, which reads
-and writes them, and `ResponseBuilder.buildGetRecordingsResponse`, which
-renders them with the `get-recordings.ftlx` and `include-recording.ftlx`
-templates. No bean is a `RecordingServiceHelperImp` (the
-`recordingServiceHelper` bean is a `RecordingMetadataReaderHelper`), nothing
-calls `buildGetRecordingsResponse`, and the recording API uses
-`RecordingMetadata` and `RecMeta`. Only `Recording`'s state names are read.
-
 ## API errors
 
 `api.ApiErrors` helpers that never run:
