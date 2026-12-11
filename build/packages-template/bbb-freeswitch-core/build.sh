@@ -11,12 +11,6 @@ BUILDDIR=$PWD
 DESTDIR=$BUILDDIR/staging
 CONFDIR=$DESTDIR/opt/freeswitch/etc/freeswitch
 
-# FreeSWITCH 1.11.5 uses system SRTP, which older build images do not ship.
-if ! pkg-config --exists libsrtp2; then
-    apt-get update
-    apt-get install -y --no-install-recommends libsrtp2-dev
-fi
-
 #
 # Clear staging directory for build
 
