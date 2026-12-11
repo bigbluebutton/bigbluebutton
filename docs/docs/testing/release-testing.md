@@ -1783,9 +1783,9 @@ Note :
 
 1. Join meeting.
 
-2. Click on the "Options" button in the top-right corner of the client (three dots icon).
+2. Click on the "Options" button in the top-right corner of the client (three dots icon). On desktop, with the default settings, the menu would hold only the fullscreen entry, so a fullscreen button shows in its place; join with `userdata-bbb_direct_leave_button=false` to get the three dots menu.
 
-3. Dropdown list should appear with a list of available options (by default only "Fullscreen Application"; Settings, Keyboard shortcuts and leaving the meeting are reached as described below).
+3. Dropdown list should appear with a list of available options ("Fullscreen Application", "Leave session" and, for moderators, "End session for all"; Settings and Keyboard shortcuts are reached as described below).
 
 ### Make Full screen
 
@@ -1922,7 +1922,7 @@ Note :
 
 2. Press the below keys to get the desired results.
 
-- Alt + O ------> Open Options
+- Alt + O ------> Open Options (listed only when the options menu has more than one option, e.g. with `userdata-bbb_direct_leave_button=false`)
 - Alt + U ------> Toggle UserList
 - Alt + X ------> Open leave meeting menu
 - Alt + M ------> Mute / Unmute
