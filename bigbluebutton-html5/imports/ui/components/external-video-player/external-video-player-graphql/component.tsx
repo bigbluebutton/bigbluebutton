@@ -1025,7 +1025,10 @@ const ExternalVideoPlayer: React.FC<ExternalVideoPlayerProps> = ({
               color="primary"
               icon="close"
               size="sm"
-              onClick={stopExternalVideoShare}
+              onClick={() => {
+                document.querySelector<HTMLElement>('button[data-test="mediaAreaButton"]')?.focus();
+                stopExternalVideoShare();
+              }}
               data-test="stopExternalVideoShare"
               label={intl.formatMessage(intlMessages.closeExternalVideoLabel)}
               hideLabel
