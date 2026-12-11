@@ -369,21 +369,6 @@ public class RecordingServiceFileImpl implements RecordingService {
         return resultRecordings;
     }
 
-    private ArrayList<File> getAllRecordingsFor(String recordId) {
-        String[] format = getPlaybackFormats(publishedDir);
-        ArrayList<File> ids = new ArrayList<File>();
-
-        for (int i = 0; i < format.length; i++) {
-            List<File> recordings = getDirectories(publishedDir + File.separatorChar + format[i]);
-            for (int f = 0; f < recordings.size(); f++) {
-                if (recordId.equals(recordings.get(f).getName()))
-                    ids.add(recordings.get(f));
-            }
-        }
-
-        return ids;
-    }
-
     public boolean isRecordingExist(String recordId) {
         List<String> publishList = getAllRecordingIds(publishedDir);
         List<String> unpublishList = getAllRecordingIds(unpublishedDir);
@@ -449,41 +434,6 @@ public class RecordingServiceFileImpl implements RecordingService {
             }
         }
         return recs;
-    }
-
-    private static void deleteRecording(String id, String path) {
-        String[] format = getPlaybackFormats(path);
-        for (String aFormat : format) {
-            List<File> recordings = getDirectories(path + File.separatorChar + aFormat);
-            for (File recording : recordings) {
-                if (recording.getName().equals(id)) {
-                    deleteDirectory(recording);
-                    createDirectory(recording);
-                }
-            }
-        }
-    }
-
-    private static void createDirectory(File directory) {
-        if (!directory.exists())
-            directory.mkdirs();
-    }
-
-    private static void deleteDirectory(File directory) {
-        /**
-         * Go through each directory and check if it's not empty. We need to
-         * delete files inside a directory before a directory can be deleted.
-         **/
-        File[] files = directory.listFiles();
-        for (File file : files) {
-            if (file.isDirectory()) {
-                deleteDirectory(file);
-            } else {
-                file.delete();
-            }
-        }
-        // Now that the directory is empty. Delete it.
-        directory.delete();
     }
 
     private static List<File> getDirectories(String path) {
@@ -797,18 +747,6 @@ public class RecordingServiceFileImpl implements RecordingService {
     }
 
 
-    private Map<String,File> indexRecordings(List<File> recs) {
-        Map<String,File> indexedRecs = new HashMap<>();
-
-        Iterator<File> iterator = recs.iterator();
-        while (iterator.hasNext()) {
-            File rec = iterator.next();
-            indexedRecs.put(rec.getName(), rec);
-        }
-
-        return indexedRecs;
-    }
-
     private String getDestinationBaseDirectoryName(String state) {
         return getDestinationBaseDirectoryName(state, false);
     }
@@ -832,10 +770,6 @@ public class RecordingServiceFileImpl implements RecordingService {
 
     public String getCaptionTrackInboxDir() {
         return captionsDir + File.separatorChar + "inbox";
-    }
-
-    public String getCaptionsDir() {
-        return captionsDir;
     }
 
     public String getCaptionFileUrlDirectory() {

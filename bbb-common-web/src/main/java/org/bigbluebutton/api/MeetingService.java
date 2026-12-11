@@ -101,7 +101,6 @@ public class MeetingService implements MessageListener {
   private long usersTimeout;
   private int numPluginManifestsFetchingThreads;
   private long pluginManifestFetchTimeout;
-  private long waitingGuestUsersTimeout;
   private int sessionsCleanupDelayInMinutes;
 
   private ParamsProcessorUtil paramsProcessorUtil;
@@ -262,12 +261,6 @@ public class MeetingService implements MessageListener {
 
   public void sendChatMessage(String meetingId, String name, String message) {
     gw.sendChatMessage(new ChatMessageFromApi(meetingId, name, message));
-  }
-
-  private void kickOffProcessingOfRecording(Meeting m) {
-    if (m.isRecord() && m.getNumUsers() == 0) {
-      processRecording(m);
-    }
   }
 
   public Boolean authzTokenIsValid(String authzToken) { // Note we DO NOT consume the token
@@ -746,21 +739,6 @@ public class MeetingService implements MessageListener {
         return null;
     }
 
-  public Collection<Meeting> getMeetingsWithId(String meetingId) {
-    if (meetingId == null)
-      return Collections.<Meeting>emptySet();
-
-    Collection<Meeting> m = new HashSet<>();
-
-    for (Map.Entry<String, Meeting> entry : meetings.entrySet()) {
-        String key = entry.getKey();
-        if (key.startsWith(meetingId))
-            m.add(entry.getValue());
-    }
-
-    return m;
-  }
-
   public Meeting getNotEndedMeetingWithId(String meetingId) {
       if (meetingId == null)
           return null;
@@ -796,7 +774,7 @@ public class MeetingService implements MessageListener {
     return recordingService.getRecordingTextTracks(recordId);
   }
 
-  public String putRecordingTextTrack(String recordId, String kind, String lang, File file, String label,
+  public String putRecordingTextTrack(String recordId, String kind, String lang, String label,
           String origFilename, String trackId, String contentType, String tempFilename) {
 
     Map<String, Object> logData = new HashMap<>();
@@ -814,17 +792,13 @@ public class MeetingService implements MessageListener {
     String logStr = gson.toJson(logData);
     log.info(" --analytics-- data={}", logStr);
 
-      UploadedTrack track = new UploadedTrack(recordId, kind, lang, label, origFilename, file, trackId,
+      UploadedTrack track = new UploadedTrack(recordId, kind, lang, label, origFilename, trackId,
               getCaptionTrackInboxDir(), contentType, tempFilename);
       return recordingService.putRecordingTextTrack(track);
   }
 
   public String getCaptionTrackInboxDir() {
   	return recordingService.getCaptionTrackInboxDir();
-  }
-
-  public String getCaptionsDir() {
-    return recordingService.getCaptionsDir();
   }
 
   public boolean isRecordingExist(String recordId) {
@@ -1684,10 +1658,6 @@ public class MeetingService implements MessageListener {
 
   public void setUsersTimeout(long value) {
     usersTimeout = value;
-  }
-
-  public void setWaitingGuestUsersTimeout(long value) {
-    waitingGuestUsersTimeout = value;
   }
 
   public void setNumPluginManifestsFetchingThreads(int value) {

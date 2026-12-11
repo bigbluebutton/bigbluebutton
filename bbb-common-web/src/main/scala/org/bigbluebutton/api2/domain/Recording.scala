@@ -355,7 +355,6 @@ case class RecMetaResponse(
     participants:      Int,
     rawSize:           Long,
     isBreakout:        Boolean,
-    meeting:           Option[RecMetaMeeting],
     meta:              Option[collection.immutable.Map[String, String]],
     playbacks:         ListBuffer[RecMetaPlayback],
     data:              ListBuffer[RecMetaDataMetrics],

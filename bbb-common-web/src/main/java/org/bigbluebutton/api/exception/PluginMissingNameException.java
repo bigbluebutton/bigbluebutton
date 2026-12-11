@@ -6,7 +6,4 @@ public class PluginMissingNameException extends NoSuchFieldException {
         super(message);
         this.pluginManifestUrl = pluginManifestUrl;
     }
-    public String getPluginManifestUrl() {
-      return pluginManifestUrl;
-    }
 }

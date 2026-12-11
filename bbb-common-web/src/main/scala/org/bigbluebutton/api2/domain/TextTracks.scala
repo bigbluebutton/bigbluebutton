@@ -1,6 +1,5 @@
 package org.bigbluebutton.api2.domain
 
-import java.io.File
 import java.util
 
 case class UploadedTrack(
@@ -9,7 +8,6 @@ case class UploadedTrack(
     lang:         String,
     label:        String,
     origFilename: String,
-    track:        File,
     trackId:      String,
     inboxDir:     String,
     contentType:  String,

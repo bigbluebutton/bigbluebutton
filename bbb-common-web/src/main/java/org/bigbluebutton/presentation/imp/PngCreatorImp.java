@@ -246,13 +246,6 @@ public class PngCreatorImp implements PngCreator {
 		}
 	}
 
-	private void cleanDirectory(File directory) {
-		File[] files = directory.listFiles();
-		for (int i = 0; i < files.length; i++) {
-			files[i].delete();
-		}
-	}
-
 	public void setBlankPng(String blankPng) {
 		BLANK_PNG = blankPng;
 	}

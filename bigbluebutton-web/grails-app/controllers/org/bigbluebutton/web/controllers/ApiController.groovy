@@ -46,7 +46,6 @@ import org.bigbluebutton.web.services.turn.StunTurnService
 import org.bigbluebutton.web.services.turn.TurnEntry
 import org.json.JSONArray
 
-import jakarta.servlet.ServletRequest
 import jakarta.servlet.http.HttpServletRequest
 
 class ApiController {
@@ -533,11 +532,6 @@ class ApiController {
     us.authed = authenticated
     us.guestStatus = guestStatusVal
     us.logoutUrl = logoutUrl
-    us.defaultLayout = meeting.getMeetingLayout()
-
-    if (!StringUtils.isEmpty(params.defaultLayout)) {
-      us.defaultLayout = params.defaultLayout;
-    }
 
     if (!StringUtils.isEmpty(params.enforceLayout)) {
       us.enforceLayout = params.enforceLayout;
@@ -706,13 +700,8 @@ class ApiController {
     us.authed = existingUserSession.authed
     us.guestStatus = existingUserSession.guestStatus
     us.logoutUrl = meeting.getLogoutUrl()
-    us.defaultLayout = meeting.getMeetingLayout()
     us.avatarURL = existingUserSession.avatarURL
     us.excludeFromDashboard = existingUserSession.excludeFromDashboard
-
-    if (!StringUtils.isEmpty(params.defaultLayout)) {
-      us.defaultLayout = params.defaultLayout;
-    }
 
     if (!StringUtils.isEmpty(params.enforceLayout)) {
       us.enforceLayout = params.enforceLayout;
@@ -1010,21 +999,6 @@ class ApiController {
     }
   }
 
-
-  private static Map<String, String[]> getParameters(ServletRequest request) {
-    // Copy the parameters into our own Map as we can't pass the paramMap
-    // from the request as it's an unmodifiable map.
-    Map<String, String[]> reqParams = new HashMap<String, String[]>();
-    Map<String, String[]> unModReqParams = request.getParameterMap();
-
-    SortedSet<String> keys = new TreeSet<String>(unModReqParams.keySet());
-
-    for(String key : keys) {
-      reqParams.put(key, unModReqParams.get(key));
-    }
-
-    return reqParams;
-  }
 
   /***********************************************
    * STUN/TURN API
@@ -1854,20 +1828,6 @@ class ApiController {
     return false
   }
 
-  private String decodePresentationUrlFilename(String address) {
-    try {
-      def urlParts = address.tokenize("/")
-      if (urlParts.isEmpty()) return ""
-      return URLDecoder.decode(urlParts[-1], URL_ENCODING)
-    } catch (IllegalArgumentException e) {
-      log.warn("Could not decode presentation file name from URL [{}]: {}", address, e.getMessage())
-    } catch (UnsupportedEncodingException e) {
-      log.error("Couldn't decode the uploaded file name.", e)
-    }
-
-    return null
-  }
-
   private processDocumentFromRawBytes(bytes, presOrigFilename, meetingId, current, isDownloadable, isRemovable,
                                   isDefaultPresentation) {
     def uploadFailed = false
@@ -2218,25 +2178,6 @@ class ApiController {
     return true
   }
 
-  private void logSession() {
-    Enumeration<String> e = session.getAttributeNames()
-    log.info("---------- Session attributes ----------")
-    while(e.hasMoreElements()) {
-      String attribute = (String) e.nextElement()
-      log.info("${attribute}: ${session[attribute]}")
-    }
-    log.info("--------------------------------------")
-  }
-
-  private void logSessionInfo() {
-    log.info("***** Session Info ****")
-    log.info("ID - ${session.getId()}")
-    log.info("Creation Time - ${session.getCreationTime()}")
-    log.info("Last Accessed Time - ${session.getLastAccessedTime()}")
-    log.info("Max Inactive Interval - ${session.getMaxInactiveInterval}")
-    log.info("***********************")
-  }
-
   // Validate maxParticipants constraint
   private Boolean hasReachedMaxParticipants(meeting, us) {
     // Meeting object calls it maxUsers to build up the drama
@@ -2261,22 +2202,6 @@ class ApiController {
     }
 
     return false;
-  }
-
-  private void respondWithJSONError(msgKey, msgValue, destUrl) {
-    response.addHeader("Cache-Control", "no-cache")
-    withFormat {
-      json {
-        def builder = new JsonBuilder()
-        builder.response {
-          returncode RESP_CODE_FAILED
-          messageKey msgKey
-          message msgValue
-          url destUrl
-        }
-        render(contentType: "application/json", text: builder.toPrettyString())
-      }
-    }
   }
 
   private void respondWithErrors(errorList) {
