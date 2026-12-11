@@ -18,20 +18,8 @@ with BigBlueButton; if not, see <http://www.gnu.org/licenses/>.
 -->
 
 <head>
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <script>
-    // iPhone and iPad (iPadOS reports a Mac user agent, so it is told apart by its touch points).
-    // There Safari ignores maximum-scale for pinch zoom, but honours it to avoid zooming in on a
-    // focused text field.
-    (function () {
-      var ua = navigator.userAgent;
-      if (/iPhone|iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) {
-        document.querySelector('meta[name="viewport"]').setAttribute('content',
-          'width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover');
-      }
-    }());
-  </script>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Block browser auto-translation: translators (e.g. Google Translate) rewrite
        text nodes out from under React, desyncing the virtual DOM and crashing the
        client (insertBefore NotFoundError) on the next render. Use in-app i18n. -->
@@ -68,6 +56,20 @@ with BigBlueButton; if not, see <http://www.gnu.org/licenses/>.
 
     a {
       color: inherit;
+    }
+
+    /* Touch devices: iOS zooms in on focused fields whose text is under 16px, so text fields and
+       selects are set to 16px. The whiteboard text editor is left out: it is larger than 16px on
+       purpose. A number input gets the 16px floor only when it has no font size of its own: the
+       rule has no !important and a specificity below one class, so the timer digits, which are
+       sized by their own class, keep their size. */
+    @media (pointer: coarse) {
+      input:not([type="number"]), textarea:not(.tl-text-input), select {
+        font-size: max(1rem, 16px) !important;
+      }
+      input:where([type="number"]) {
+        font-size: max(1rem, 16px);
+      }
     }
 
     #app {
@@ -164,12 +166,17 @@ with BigBlueButton; if not, see <http://www.gnu.org/licenses/>.
     }
   </style>
   <script>
-    document.addEventListener('gesturestart', function (e) {
-      e.preventDefault();
-    });
-    document.addEventListener('gesturechange', function (e) {
-      e.preventDefault();
-    });
+    (function () {
+      // iPhone/iPad: Safari zooms the page through gesture events. Block them only on the
+      // whiteboard, where the client handles the pinch itself.
+      function preventOnWhiteboard(e) {
+        var t = e.target;
+        if (t && t.nodeType !== 1) t = t.parentElement;
+        if (t && t.closest && t.closest('#presentationInnerWrapper')) e.preventDefault();
+      }
+      document.addEventListener('gesturestart', preventOnWhiteboard);
+      document.addEventListener('gesturechange', preventOnWhiteboard);
+    }());
   </script>
   <script src="compatibility/tflite-simd.js?v=VERSION" language="javascript"></script>
   <script src="compatibility/tflite.js?v=VERSION" language="javascript"></script>
