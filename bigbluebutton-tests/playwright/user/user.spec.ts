@@ -343,7 +343,11 @@ test.describe.parallel('User', { tag: '@ci' }, () => {
   test.describe.parallel('List', () => {
     test('User presence check (multiple users)', async ({ browser, context, page }, testInfo) => {
       const multiusers = new MultiUsers(browser, context);
-      await multiusers.initPages(page, testInfo);
+      await multiusers.initModPage(page, {
+        testInfo,
+        clientSettingsOverrides: { public: { layout: { usersPerUserListPage: 1 } } },
+      });
+      await multiusers.initUserPage(context, { testInfo });
       await multiusers.userPresence();
     });
 

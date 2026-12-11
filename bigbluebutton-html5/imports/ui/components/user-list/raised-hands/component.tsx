@@ -88,14 +88,17 @@ const RaisedHandsContainer: React.FC<{ searchQuery?: string }> = ({ searchQuery 
   // When the focused raised hand row goes away (for example the hand was lowered with the keyboard),
   // the focus would fall to the body: keep it in the user list instead.
   const focusedRowRef = useRef<{ index: number; userId: string } | null>(null);
-  const participantRowObserver = useRef<MutationObserver | null>(null);
+  const participantRowObserver = useRef<{ row: HTMLElement; observer: MutationObserver } | null>(null);
   const listRef = useRef(filteredRaisedHands);
   listRef.current = filteredRaisedHands;
 
   useEffect(() => {
     const onFocusIn = (event: FocusEvent) => {
-      participantRowObserver.current?.disconnect();
-      participantRowObserver.current = null;
+      const watched = participantRowObserver.current;
+      if (watched && !watched.row.contains(event.target as Node)) {
+        watched.observer.disconnect();
+        participantRowObserver.current = null;
+      }
       const row = (event.target as HTMLElement | null)?.closest?.<HTMLElement>('[id^="raised-user-"]');
       const index = row ? Number.parseInt(row.id.split('-')[2], 10) : Number.NaN;
       const user = listRef.current[index];
@@ -109,15 +112,18 @@ const RaisedHandsContainer: React.FC<{ searchQuery?: string }> = ({ searchQuery 
       queueMicrotask(() => {
         if (target.isConnected && !document.activeElement?.closest('[id^="raised-user-"]')) {
           focusedRowRef.current = null;
-          participantRowObserver.current?.disconnect();
-          participantRowObserver.current = null;
+          const watched = participantRowObserver.current;
+          if (watched && !watched.row.contains(document.activeElement)) {
+            watched.observer.disconnect();
+            participantRowObserver.current = null;
+          }
         }
       });
     };
     document.addEventListener('focusin', onFocusIn);
     document.addEventListener('focusout', onFocusOut);
     return () => {
-      participantRowObserver.current?.disconnect();
+      participantRowObserver.current?.observer.disconnect();
       document.removeEventListener('focusin', onFocusIn);
       document.removeEventListener('focusout', onFocusOut);
     };
@@ -142,7 +148,7 @@ const RaisedHandsContainer: React.FC<{ searchQuery?: string }> = ({ searchQuery 
       return;
     }
 
-    const participantList = document.querySelector<HTMLElement>('[data-test="participantListKeyboardContainer"]');
+    const participantList = document.querySelector<HTMLElement>('.bbb-participant-list');
     const participantRow = !raisedHands.some((u) => u.userId === focused.userId)
       && Array.from(participantList?.querySelectorAll<HTMLElement>('[id^="user-index-"]') ?? [])
         .find((el) => el.dataset.userId === focused.userId);
@@ -160,7 +166,7 @@ const RaisedHandsContainer: React.FC<{ searchQuery?: string }> = ({ searchQuery 
       if (document.activeElement === document.body) participantList.focus();
     });
     observer.observe(participantList, { childList: true, subtree: true });
-    participantRowObserver.current = observer;
+    participantRowObserver.current = { row: participantRow, observer };
   }, [filteredRaisedHands]);
 
   if (!meeting || !currentUser || meetingLoading || filteredRaisedHands.length === 0) {

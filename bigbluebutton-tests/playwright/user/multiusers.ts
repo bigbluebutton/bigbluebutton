@@ -4,7 +4,7 @@ import { ELEMENT_WAIT_LONGER_TIME, ELEMENT_WAIT_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
 import { linkIssue } from '../core/helpers';
 import { InitOptionsProps, Page } from '../core/page';
-import { checkTextContent } from '../core/util';
+import { checkTextContent, getDefaultLocaleValue } from '../core/util';
 import { remoteWebcamContentCheck } from '../webcam/util';
 import {
   AUDIO_ONLY_TILE_SETTINGS_OVERRIDE,
@@ -109,9 +109,19 @@ export class MultiUsers {
     await this.userPage.hasElementCount(e.userListItem, 1, 'should contain one user on user list for the attendee');
     const participantList = this.modPage.page.locator(`${e.userListPanel} ul`).first();
     await expect(participantList, 'should expose one participant list').toHaveRole('list');
+    await expect(participantList, 'should name the participant list').toHaveAccessibleName(
+      getDefaultLocaleValue('app.userList.participantsTitle'),
+    );
     await expect(participantList.getByRole('listitem'), 'should expose each participant as one list item').toHaveCount(
       2,
     );
+    const secondPageRow = participantList.locator(':scope > div #user-index-1');
+    await expect(secondPageRow, 'should render the second participant through the intersection watcher').toBeVisible();
+    await participantList.focus();
+    await this.modPage.page.keyboard.press('ArrowDown');
+    await expect(participantList.locator('#user-index-0'), 'should focus the first participant').toBeFocused();
+    await this.modPage.page.keyboard.press('ArrowDown');
+    await expect(secondPageRow, 'should reach the participant on the second page').toBeFocused();
 
     await setAway(this.userPage);
     await expect(

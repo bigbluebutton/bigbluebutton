@@ -2,6 +2,7 @@ import { expect, Locator } from '@playwright/test';
 
 import { elements as e } from '../core/elements';
 import { Page } from '../core/page';
+import { getDefaultLocaleValue } from '../core/util';
 import { MultiUsers } from './multiusers';
 import { raisedHandsTitle } from './util';
 
@@ -33,14 +34,9 @@ export class UserListKeyboard extends MultiUsers {
   }
 
   // Walks the list with the arrow keys, as a keyboard user would, until the row of the attendee is focused
-  private async focusAttendeeRow() {
+  private async focusAttendeeRow(listName = getDefaultLocaleValue('app.userList.participantsTitle')) {
     const { page } = this.modPage;
-    const participantList = page
-      .locator(e.userListPanel)
-      .getByRole('list', { name: '', exact: true })
-      .filter({ has: this.row });
-    // The list is inside the focusable container that handles the arrow keys.
-    await participantList.locator('..').focus();
+    await page.locator(e.userListPanel).getByRole('list', { name: listName, exact: true }).focus();
     for (let step = 0; step < MAX_STEPS; step += 1) {
       await page.keyboard.press('ArrowDown');
       if (await this.row.evaluate((row) => row === document.activeElement)) return;
@@ -379,7 +375,9 @@ export class UserListKeyboard extends MultiUsers {
     await this.openUsersList();
     const { page } = this.modPage;
     const raisedHand = page.locator(e.raisedHandsListItem);
-    const participantList = page.locator(e.userListPanel).getByRole('list', { name: '', exact: true }).locator('..');
+    const participantList = page
+      .locator(e.userListPanel)
+      .getByRole('list', { name: getDefaultLocaleValue('app.userList.participantsTitle'), exact: true });
     await expect(raisedHand, 'should show exactly one raised hand').toHaveCount(1);
     await this.raisedHandsList.focus();
     await page.keyboard.press('ArrowDown');
@@ -388,7 +386,7 @@ export class UserListKeyboard extends MultiUsers {
     await this.userPage.logoutFromMeeting();
     await expect(this.row, 'should remove the attendee from the participant list').toHaveCount(0);
     await expect(raisedHand, 'should remove the last raised hand').toHaveCount(0);
-    await expect(participantList, 'should restore focus to the participant list keyboard container').toBeFocused();
+    await expect(participantList, 'should restore focus to the named participant list').toBeFocused();
   }
 
   async arrowsFollowTheTextDirection() {
@@ -396,7 +394,7 @@ export class UserListKeyboard extends MultiUsers {
     const { page } = this.modPage;
     const { row } = this;
     await expect(page.locator('html'), 'should render the client right to left').toHaveAttribute('dir', 'rtl');
-    await this.focusAttendeeRow();
+    await this.focusAttendeeRow('المشاركون');
     await page.keyboard.press('ArrowRight');
     await expect(row, 'the right arrow should not enter the actions, they are on the left side').toBeFocused();
     await page.keyboard.press('ArrowLeft');
