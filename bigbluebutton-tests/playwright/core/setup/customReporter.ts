@@ -1,6 +1,6 @@
 import { FullConfig, Reporter, TestCase, TestResult } from '@playwright/test/reporter';
-import { appendFileSync } from 'fs';
-import { relative } from 'path';
+import { appendFileSync, mkdirSync, writeFileSync } from 'fs';
+import { dirname, relative } from 'path';
 
 const ANSI_ESCAPE = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');
 
@@ -12,6 +12,9 @@ export default class CustomReporter implements Reporter {
   private config?: FullConfig;
 
   private readonly passedOnRetry: { title: string; firstFailure: string }[] = [];
+
+  // Accumulated duration (ms) of passing tests per spec file, used by the CI shard balancer.
+  private readonly passedSpecDurationsMs = new Map<string, number>();
 
   onBegin(config: FullConfig): void {
     this.config = config;
@@ -45,6 +48,13 @@ export default class CustomReporter implements Reporter {
       console.log(`::error title=${logTitle}::  ${baseMessage}`.replace(/\n/g, '%0A  '));
     }
 
+    if (status === 'passed') {
+      const specPath = relative(this.config?.rootDir || process.cwd(), test.location.file).replace(/\\/g, '/');
+      if (specPath.endsWith('.spec.ts')) {
+        this.passedSpecDurationsMs.set(specPath, (this.passedSpecDurationsMs.get(specPath) ?? 0) + result.duration);
+      }
+    }
+
     const lastAttempt = test.results[test.results.length - 1];
     if (test.outcome() === 'flaky' && test.expectedStatus === 'passed' && lastAttempt?.status === 'passed') {
       const [, project, , ...titles] = test.titlePath();
@@ -59,11 +69,24 @@ export default class CustomReporter implements Reporter {
   }
 
   onEnd(): void {
+    // Persist per-spec passing runtimes for the CI dynamic shard balancer when requested.
+    const timingsFile = process.env.PLAYWRIGHT_SHARD_TIMINGS_FILE;
+    if (timingsFile && this.passedSpecDurationsMs.size > 0) {
+      const durationsSeconds = Object.fromEntries(
+        [...this.passedSpecDurationsMs]
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([specPath, ms]) => [specPath, Math.max(1, Math.round(ms / 1000))]),
+      );
+      mkdirSync(dirname(timingsFile), { recursive: true });
+      writeFileSync(timingsFile, `${JSON.stringify(durationsSeconds, null, 2)}\n`);
+    }
+
     const summaryFile = process.env.GITHUB_STEP_SUMMARY;
     if (!summaryFile || this.passedOnRetry.length === 0) return;
     const shard = this.config?.shard;
+    const shardLabel = shard ? `${shard.current}/${shard.total}` : process.env.shard;
     const lines = [
-      `### Passed only on retry: ${this.passedOnRetry.length}${shard ? ` (shard ${shard.current}/${shard.total})` : ''}`,
+      `### Passed only on retry: ${this.passedOnRetry.length}${shardLabel ? ` (shard ${shardLabel})` : ''}`,
       '',
       'These tests failed their first attempt and passed the retry, so the job stays green.',
       'A test that is new to this list may be flakiness brought in by the change under test.',
