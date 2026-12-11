@@ -195,7 +195,7 @@ const UserNameWithSubs: React.FC<UserNameWithSubsProps> = ({
       <Styled.UserNameSub className="bbb-user-list-item__subs" data-test="userNameSubs">
         {subsWithSeparators.length ? subsWithSeparators : null}
       </Styled.UserNameSub>
-      <Styled.VisuallyHidden>
+      <Styled.VisuallyHidden id={`${id}-status`}>
         {subjectUser.away && <span>{` ${intl.formatMessage(intlMessages.away)}`}</span>}
         {subjectUser.isDialIn && <span>{` ${intl.formatMessage(intlMessages.phone)}`}</span>}
         {subjectUser.reactionEmoji && subjectUser.reactionEmoji !== 'none' && (

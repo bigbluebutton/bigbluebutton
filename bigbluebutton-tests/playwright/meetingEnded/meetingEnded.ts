@@ -102,16 +102,13 @@ export class MeetingEnded extends MultiUsers {
     await secondPage.waitAndClickElement(e.usersListSidebarButton);
     await secondPage.hasElement(e.userListPanel, 'should open the user list panel', ELEMENT_WAIT_EXTRA_LONG_TIME);
     const currentUserRow = secondPage.page.locator(e.currentUser);
-    await expect(currentUserRow, 'should label the current participant row with its name container').toHaveAttribute(
-      'aria-labelledby',
-      /.+/,
+    await expect(currentUserRow, 'should join the second page as the attendee').toHaveAttribute(
+      'data-user-name',
+      this.userPage.username,
     );
-    const currentUserNameId = await currentUserRow.getAttribute('aria-labelledby');
-    if (!currentUserNameId) throw new Error('current participant row has no accessible name source');
-    await expect(
-      secondPage.page.locator(`[id="${currentUserNameId}"]`),
-      'should join the second page as the attendee',
-    ).toHaveText(new RegExp(`^${this.userPage.username}\\s+\\(You\\)`));
+    await expect(currentUserRow, 'should give the current participant row an accessible name').toHaveAccessibleName(
+      new RegExp(`^${this.userPage.username}`),
+    );
 
     await this.modPage.waitAndClick(e.usersListSidebarButton);
     await expect(
