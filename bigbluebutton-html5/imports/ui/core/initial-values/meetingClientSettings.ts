@@ -501,6 +501,7 @@ export const meetingClientSettingsInitialValues: MeetingClientSettings = {
       quiz: {
         enabled: true,
         quickPollCorrectAnswerSuffix: '__',
+        answerConfirmationStep: true,
       },
     },
     captions: {

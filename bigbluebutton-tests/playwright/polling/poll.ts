@@ -724,8 +724,8 @@ export class Polling extends MultiUsers {
     await util.selectQuizCorrectAnswer(this.modPage, 1);
     await this.modPage.waitAndClick(e.startPoll);
 
-    await util.answerPollOption(this.userPage, 'B');
-    await util.answerPollOption(this.userPage2, 'C');
+    await util.answerQuizOption(this.userPage, 'B');
+    await util.answerQuizOption(this.userPage2, 'C');
     await this.modPage.hasText(e.pollStatus, 'Done', 'should display the quiz as done after both attendees answered');
 
     const correctRow = util.liveResultRow(this.modPage, this.userPage.username);
@@ -751,6 +751,43 @@ export class Polling extends MultiUsers {
       incorrectRow.locator(e.quizCorrectResultMark),
       'should not mark the second attendee answer as correct',
     ).toHaveCount(0);
+  }
+
+  async quizAnswerCanBeChangedBeforeSubmitting() {
+    await util.openQuiz(this.modPage);
+    await util.selectQuizCorrectAnswer(this.modPage, 0);
+    await this.modPage.waitAndClick(e.startPoll);
+
+    await util.selectQuizOption(this.userPage, 'B');
+    await this.userPage.hasElement(e.pollingContainer, 'should keep the quiz open after selecting an answer');
+    await expect(
+      this.userPage.page.locator(e.submitQuizAnswer),
+      'should enable Submit after selecting an answer',
+    ).toBeEnabled();
+    await expect(
+      this.userPage.page.locator(e.quizResponseHint),
+      'should explain that the answer is not sent',
+    ).toContainText('Answer not sent yet');
+    await expect(
+      this.userPage.page.locator(e.quizSelectionAnnouncement),
+      'should announce the selected option',
+    ).toContainText('B selected');
+    await expect(
+      this.userPage.page.locator(e.quizResponseNotice),
+      'should explain that the presenter can see the quiz answer',
+    ).toContainText('the presenter can see your answer');
+    await expect(
+      util.liveResultRow(this.modPage, this.userPage.username).locator(e.userVoteLiveResult),
+      'should not send an answer before Submit',
+    ).toBeEmpty();
+
+    await util.selectQuizOption(this.userPage, 'A');
+    await expect(this.userPage.page.getByRole('radio', { name: 'A', exact: true })).toBeChecked();
+    await this.userPage.waitAndClick(e.submitQuizAnswer);
+    await this.userPage.wasRemoved(e.pollingContainer, 'should close the quiz after submitting');
+    const resultRow = util.liveResultRow(this.modPage, this.userPage.username);
+    await expect(resultRow.locator(e.userVoteLiveResult), 'should submit the changed answer').toHaveText('A');
+    await expect(resultRow.locator(e.quizCorrectResultMark), 'should mark the changed answer as correct').toBeVisible();
   }
 
   async quizWithoutCorrectAnswer() {
@@ -797,7 +834,7 @@ export class Polling extends MultiUsers {
     await util.openQuiz(this.modPage);
     await util.selectQuizCorrectAnswer(this.modPage, 1);
     await this.modPage.waitAndClick(e.startPoll);
-    await util.answerPollOption(this.userPage, 'B');
+    await util.answerQuizOption(this.userPage, 'B');
 
     await this.modPage.page.locator(e.showCorrectAnswerCheckbox).setChecked(true);
     await this.modPage.hasElementChecked(

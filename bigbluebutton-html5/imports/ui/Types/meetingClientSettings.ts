@@ -435,6 +435,7 @@ export interface Poll {
   quiz: {
     enabled: boolean
     quickPollCorrectAnswerSuffix: string
+    answerConfirmationStep: boolean
   }
 }
 
