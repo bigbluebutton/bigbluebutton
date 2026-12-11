@@ -824,6 +824,8 @@ public:
     enabled: true
     itemsPerPage: 100
     enableSaveAndCopyPublicChat: true
+    # ask for confirmation before a moderator clears the public chat history
+    clearPublicChatConfirmationStep: true
     startClosed: false
     min_message_length: 1
     max_message_length: 5000

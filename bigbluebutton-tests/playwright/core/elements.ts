@@ -237,6 +237,7 @@ export const elements = {
   chatMessages: 'div[data-test="chatMessages"]',
   chatOptions: 'button[data-test="chatOptionsMenu"]',
   chatClear: 'li[data-test="chatClear"]',
+  confirmClearPublicChat: 'button[data-test="confirmClearPublicChatButton"]',
   chatSave: 'li[data-test="chatSave"]',
   chatCopy: 'li[data-test="chatCopy"]',
   chatTitle: 'header[data-test="chatTitle"]',
