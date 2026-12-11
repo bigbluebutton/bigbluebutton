@@ -193,6 +193,21 @@ export class APIParameters extends MultiUsers {
         expect(redirected.location?.split('?')[0], `join should redirect to the first ${param}`).toBe(first);
         expect(redirected.redirectErrors, `join should refuse the repeated ${param}`).toEqual([refusal(param)]);
       }
+
+      // When the first value isn't a URL that parses, the refusal goes to the default logout URL instead.
+      for (const param of ['errorRedirectUrl', 'logoutURL']) {
+        const redirected = await requestApiCall(
+          request,
+          signedUrl(
+            'join',
+            `fullName=Ann&meetingID=${meetingID}&role=VIEWER` +
+              `&${param}=${encodeURIComponent('https://first.example/bad path')}` +
+              `&${param}=${encodeURIComponent(`https://second.example/${param}`)}`,
+          ),
+        );
+        expect(redirected.status, `join should redirect on the repeated ${param}`).toBe(302);
+        expect(redirected.redirectErrors, `join should refuse the repeated ${param}`).toEqual([refusal(param)]);
+      }
     } finally {
       await endMeetings(request, [meetingID]);
     }

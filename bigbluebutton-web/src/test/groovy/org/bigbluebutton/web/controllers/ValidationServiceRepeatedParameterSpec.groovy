@@ -3,6 +3,7 @@ package org.bigbluebutton.web.controllers
 import grails.testing.web.controllers.ControllerUnitTest
 import org.apache.commons.codec.digest.DigestUtils
 import org.bigbluebutton.api.MeetingService
+import org.bigbluebutton.api.domain.Meeting
 import org.bigbluebutton.api.service.ServiceUtils
 import org.bigbluebutton.api.service.ValidationService
 import spock.lang.Specification
@@ -76,6 +77,17 @@ class ValidationServiceRepeatedParameterSpec extends Specification implements Co
     END               | "meetingID"       | "twice"                | [["meetingID", "a1"], ["meetingID", "b1"]]
     INSERT_DOCUMENT   | "meetingID"       | "twice"                | [["meetingID", "a1"], ["meetingID", "b1"]]
     SEND_CHAT_MESSAGE | "message"         | "twice"                | [["meetingID", "a1"], ["message", "Hi"], ["message", "Ho"]]
+  }
+
+  def "join refuses a repeated createTime whose first value doesn't convert"() {
+    given: "a meeting, so that join's own checks pass"
+    new ServiceUtils().setMeetingService(Mock(MeetingService) {
+      getMeeting(_) >> new Meeting.Builder("repeated", "repeated-int", 1531155809613L).build()
+    })
+    send("join", [["fullName", "Ann"], ["meetingID", "repeated"], ["role", "VIEWER"], ["createTime", ""], ["createTime", "1"]])
+
+    expect:
+    validationService.validate(JOIN, request) == refusal("createTime")
   }
 
   def "a wrong checksum is still answered with checksumError"() {

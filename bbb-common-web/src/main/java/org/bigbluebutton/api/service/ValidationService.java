@@ -110,6 +110,11 @@ public class ValidationService {
             }
         }
 
+        // After the repeat check, which a value that doesn't convert must not get past
+        if (request != null && violations.isEmpty()) {
+            request.convertParamsFromString();
+        }
+
         return violations;
     }
 
@@ -197,10 +202,6 @@ public class ValidationService {
             }
 
             violationMap.put(key, message);
-        }
-
-        if(violationMap.isEmpty()) {
-            classToValidate.convertParamsFromString();
         }
 
         return violationMap;

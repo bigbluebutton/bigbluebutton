@@ -2421,7 +2421,13 @@ class ApiController {
       } catch(Exception ignored) {}
     }
 
-    URI oldUri = URI.create(uriString);
+    URI oldUri
+    try {
+      oldUri = URI.create(uriString)
+    } catch (IllegalArgumentException ignored) {
+      // A URL that doesn't parse can't take the errors: the default logout URL does
+      oldUri = URI.create(subLogoutParams(paramsProcessorUtil.getDefaultLogoutUrl(), "", "", ""))
+    }
     String newQuery = oldUri.getQuery();
 
     if (newQuery == null) {
