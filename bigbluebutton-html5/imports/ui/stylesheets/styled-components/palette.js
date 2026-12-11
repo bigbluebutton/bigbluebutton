@@ -167,6 +167,7 @@ const colorBackgroundDarkTheme = 'var(--color-background-dark-theme, #181A23)';
 const colorOverlaysDarkTheme = 'var(--color-overlays-dark-theme, #2D2F38)';
 const colorTextDarkTheme = `var(--color-text-dark-theme, ${colorWhite})`;
 const colorPrimaryDarkTheme = `var(--color-primary-dark-theme, ${colorPrimary})`;
+const colorPrimaryTextDarkTheme = 'var(--color-primary-text-dark-theme, #6FA8EB)';
 
 const SegmentedButtonRingOffsetShadow = 'var(--ring-offset-shadow, 0 0 #0000)';
 const SegmentedButtonRingShadow = 'var(--ring-shadow, 0 0 #0000)';
@@ -314,6 +315,7 @@ export {
   colorToggleBgDisabledDarkTheme,
   colorTextDarkTheme,
   colorPrimaryDarkTheme,
+  colorPrimaryTextDarkTheme,
   colorHoverBgDark,
   webcamTalkingBackgroundColor,
   SegmentedButtonRingOffsetShadow,
