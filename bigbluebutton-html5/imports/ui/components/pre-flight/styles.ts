@@ -12,8 +12,13 @@ import {
   colorText,
   itemFocusBorder,
   previewControlBg,
+  btnPrimaryBorder,
   webcamBackgroundColor,
 } from '/imports/ui/stylesheets/styled-components/palette';
+import {
+  talkingPulse,
+  TALKING_STATIC_RING,
+} from '/imports/ui/components/audio/audio-graphql/audio-controls/talking-pulse';
 import {
   lgBorderRadius,
   mdPaddingX,
@@ -423,7 +428,14 @@ const PreviewControlButton = styled.button.attrs({ type: 'button' })<{
   // Laid over the camera preview, where a translucent white reads well. Off the
   // preview it would blend into the panel, so it falls back to the dark overlay.
   $overMedia?: boolean;
+  $talking?: boolean;
+  $animations?: boolean;
 }>`
+  position: relative;
+  /* The actions-bar ring is white, as over the preview. Off it, on the panel,
+     white would vanish in the light theme, so the ring takes the button's blue. */
+  --talking-pulse-color: ${({ $overMedia = true }) => ($overMedia ? colorWhite : colorPrimary)};
+  --talking-static-ring: ${({ $overMedia = true }) => ($overMedia ? TALKING_STATIC_RING : btnPrimaryBorder)};
   display: flex;
   align-items: center;
   justify-content: center;
@@ -439,6 +451,29 @@ const PreviewControlButton = styled.button.attrs({ type: 'button' })<{
     return $overMedia ? previewControlBg : colorOverlay;
   }};
   box-shadow: ${PREVIEW_CONTROL_SHADOW};
+
+  /* Separate layer for the speaking ring so focus and drop shadows stay intact. */
+  ${({ $talking, $animations = true }) => $talking && css`
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      pointer-events: none;
+      ${$animations
+    ? css`
+          animation: ${talkingPulse} 1s infinite ease-in;
+
+          @media (prefers-reduced-motion: reduce) {
+            animation: none;
+            box-shadow: 0 0 0 4px var(--talking-static-ring);
+          }
+        `
+    : css`
+          box-shadow: 0 0 0 4px var(--talking-static-ring);
+        `}
+    }
+  `}
 
   &:hover {
     filter: brightness(90%);
