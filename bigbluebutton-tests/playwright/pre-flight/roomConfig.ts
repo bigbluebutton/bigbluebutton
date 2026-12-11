@@ -28,6 +28,8 @@ export const ROOM_CONFIG_KEYS = [
   'polls',
   'quizzes',
   'breakoutRooms',
+  // Not a disabledFeatures value: ANDed with the create's record and allowStartStopRecording.
+  'allowStartStopRecording',
 ] as const;
 
 type RoomConfigKey = (typeof ROOM_CONFIG_KEYS)[number];
@@ -74,7 +76,7 @@ const readOwnUser = async (page: Page) =>
 export const updateRoomConfig = (page: Page, roomConfig: Partial<RoomConfig> | Record<string, unknown>) =>
   graphql(page, UPDATE_ROOM_CONFIG, { roomConfig });
 
-const setRoomConfig = (page: Page, roomConfig: Partial<RoomConfig>) =>
+export const setRoomConfig = (page: Page, roomConfig: Partial<RoomConfig>) =>
   sendMutation(page, UPDATE_ROOM_CONFIG, 'meetingUpdateRoomConfig', { roomConfig });
 
 // The server writes every key, on create and on every switch.
