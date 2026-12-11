@@ -529,7 +529,7 @@ func LoadConfig(name string) (*Config, error) {
 
 // CheckRefs checks the refs that name a file in the suite, a path with a
 // slash such as cases/end/markers/chapter-break.yaml or
-// coverage/leftovers.md#user2-model, against the suite directory root: the
+// coverage/leftovers.md#<section>, against the suite directory root: the
 // file must exist, and a #fragment in a Markdown file must be one of its
 // headings' anchors, made as GitHub makes them. Other refs, such as URLs,
 // are left alone.

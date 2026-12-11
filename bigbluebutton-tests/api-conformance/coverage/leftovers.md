@@ -8,32 +8,6 @@ that a caller sees: those have cases and issues of their own.
 
 Package names are relative to `org.bigbluebutton`.
 
-## Old meetings manager
-
-`api2.meeting`'s `MeetingsManagerActor` and what only it uses:
-`MeetingsManager`, `RunningMeeting`, `MeetingActor`, `Meeting`,
-`CreateMeetingMsg`, `AddUserSession`, `CreateBreakoutRoomMsg`,
-`FromAkkaAppsHandlersTrait`, `ToAkkaAppsSendersTrait` and
-`Util2.getFirstPartOfMeetingId`. `BbbWebApiGWApp` doesn't start the actor:
-the lines that would are commented out, and `MeetingService` keeps the
-meetings itself. `RegisterUser`, in the same file, is used.
-
-## User2 model
-
-`api2.domain`'s `User2.scala`: `User2`, `Users`, `RegisteredUser2`,
-`RegisteredUsers`, `UserCustomData`, `UsersCustomData`, `VoiceUser`,
-`CallerId`, `Config2` and `Configs`. Only `RunningMeeting`, part of the old
-meetings manager, and `UsersProp2` (see [Prop2 classes](#prop2-classes))
-name them. bbb-web keeps its users in `api.domain.User` and
-`RegisteredUser`.
-
-## Prop2 classes
-
-`api2.domain`'s `DurationProp2`, `MeetingProp2`, `PasswordProp2`,
-`RecordProp2`, `UsersProp2` and `WelcomeProp2`: nothing creates one.
-`MsgBuilder` builds akka-apps' messages from bbb-common-message's
-`DefaultProps` instead.
-
 ## Unused classes
 
 Classes nothing creates (or, for an exception, throws):
@@ -72,20 +46,6 @@ templates. No bean is a `RecordingServiceHelperImp` (the
 calls `buildGetRecordingsResponse`, and the recording API uses
 `RecordingMetadata` and `RecMeta`. Only `Recording`'s state names are read.
 
-## System configuration
-
-`api2.SystemConfiguration` gives each class that mixes it in every
-channel name as a lazy value. Most of those classes read one or two of
-them, and `fromClientChannel` and `toClientChannel` are read nowhere, so
-the other copies never run.
-
-## Old JSON channel
-
-`WebRedisSubscriberActor`'s listener publishes a message from a Redis
-pattern subscription on the old JSON bus, for `OldMessageJsonReceiverActor`.
-bbb-web subscribes to no pattern (`BbbWebApiGWApp` passes none), so the
-pattern callbacks never run, and the receiver's handler is commented out.
-
 ## API errors
 
 `api.ApiErrors` helpers that never run:
@@ -107,26 +67,6 @@ pattern callbacks never run, and the receiver's handler is commented out.
 `api.model.validator.GuestPolicyValidator`, behind the `guestDeny` key's
 `GuestPolicyConstraint`, and `api.model.constraint.Pattern`'s `Flag`: no
 request class uses either constraint.
-
-## Unrouted messages
-
-`UnmuteRequestAnswerEvtMsg` has a handler in `OldMeetingMsgHdlrActor`,
-which makes an `api.messaging.messages.UnmuteRequestAnswer`, but
-`ReceivedJsonMsgHdlrActor` doesn't route the message, so neither runs, and
-`MeetingService` has no branch for it either.
-(`UserSpeechLocaleChangedEvtMsg` is routed but no actor handles it, so it
-leaves no method to list.)
-
-## Unread state
-
-bbb-web stores `WebcamsOnlyForModeratorChangedEvtMsg`'s value
-(`OldMeetingMsgHdlrActor`, `api.messaging.messages.WebcamsOnlyForModeratorChanged`,
-`MeetingService.processWebcamsOnlyForModeratorChanged`,
-`Meeting.setWebcamsOnlyForModerator`), but nothing reads it afterwards:
-`webcamsOnlyForModerator` is only read when the meeting is created. The
-suite doesn't change lock settings, so this code doesn't run either. (The
-guest-lobby and waiting-queue messages are stored and unread the same way,
-but their handlers run, so they aren't in the triage file.)
 
 ## Request accessors
 
