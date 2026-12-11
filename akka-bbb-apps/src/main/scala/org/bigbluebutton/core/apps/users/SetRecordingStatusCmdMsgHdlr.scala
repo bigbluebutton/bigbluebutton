@@ -5,11 +5,55 @@ import org.bigbluebutton.core.domain.MeetingState2x
 import org.bigbluebutton.core.running.{ LiveMeeting, OutMsgRouter }
 import org.bigbluebutton.core2.MeetingStatus2x
 import org.bigbluebutton.core.util.TimeUtil
-import org.bigbluebutton.core.apps.{ PermissionCheck, RightsManagementTrait }
+import org.bigbluebutton.core.apps.{ FeatureCheck, PermissionCheck, RightsManagementTrait }
 import org.bigbluebutton.core2.message.senders.MsgBuilder
 import org.bigbluebutton.core.apps.voice.VoiceApp
 import org.bigbluebutton.core.db.{ MeetingRecordingDAO, NotificationDAO }
 import org.bigbluebutton.core.models.{ Users2x }
+
+object SetRecordingStatusCmdMsgHdlr {
+  def buildRecordingStatusChangedEvtMsg(meetingId: String, userId: String, recording: Boolean): BbbCommonEnvCoreMsg = {
+    val routing = Routing.addMsgToClientRouting(MessageTypes.BROADCAST_TO_MEETING, meetingId, userId)
+    val envelope = BbbCoreEnvelope(RecordingStatusChangedEvtMsg.NAME, routing)
+    val body = RecordingStatusChangedEvtMsgBody(recording, userId)
+    val header = BbbClientMsgHeader(RecordingStatusChangedEvtMsg.NAME, meetingId, userId)
+    val event = RecordingStatusChangedEvtMsg(header, body)
+
+    BbbCommonEnvCoreMsg(envelope, event)
+  }
+
+  // Pauses the recording as a moderator's stop does. Also used when a moderator turns
+  // recording availability off while recording (meeting.roomConfig).
+  def stopRecording(liveMeeting: LiveMeeting, outGW: OutMsgRouter, state: MeetingState2x, setBy: String): MeetingState2x = {
+    val meetingId = liveMeeting.props.meetingProp.intId
+    val notifyEvent = MsgBuilder.buildNotifyAllInMeetingEvtMsg(
+      meetingId,
+      "error",
+      "record",
+      "app.notification.recordingPaused",
+      "Notification for when the recording stops",
+      Map()
+    )
+    outGW.send(notifyEvent)
+    NotificationDAO.insert(notifyEvent)
+
+    MeetingStatus2x.recordingStopped(liveMeeting.status)
+    MeetingRecordingDAO.updateStopped(meetingId, setBy)
+
+    // If meeting is not set to record full duration media, then we need to stop recording
+    if (!liveMeeting.props.recordProp.recordFullDurationMedia) {
+      VoiceApp.stopRecordingVoiceConference(
+        liveMeeting,
+        outGW
+      )
+    }
+
+    outGW.send(buildRecordingStatusChangedEvtMsg(meetingId, setBy, recording = false))
+
+    val tracker = state.recordingTracker.pauseTimer(TimeUtil.timeNowInMs())
+    state.update(tracker)
+  }
+}
 
 trait SetRecordingStatusCmdMsgHdlr extends RightsManagementTrait {
   this: UsersApp =>
@@ -19,16 +63,6 @@ trait SetRecordingStatusCmdMsgHdlr extends RightsManagementTrait {
 
   def handleSetRecordingStatusCmdMsg(msg: SetRecordingStatusCmdMsg, state: MeetingState2x): MeetingState2x = {
     log.info("Change recording status. meetingId=" + liveMeeting.props.meetingProp.intId + " recording=" + msg.body.recording)
-
-    def buildRecordingStatusChangedEvtMsg(meetingId: String, userId: String, recording: Boolean): BbbCommonEnvCoreMsg = {
-      val routing = Routing.addMsgToClientRouting(MessageTypes.BROADCAST_TO_MEETING, meetingId, userId)
-      val envelope = BbbCoreEnvelope(RecordingStatusChangedEvtMsg.NAME, routing)
-      val body = RecordingStatusChangedEvtMsgBody(recording, userId)
-      val header = BbbClientMsgHeader(RecordingStatusChangedEvtMsg.NAME, meetingId, userId)
-      val event = RecordingStatusChangedEvtMsg(header, body)
-
-      BbbCommonEnvCoreMsg(envelope, event)
-    }
 
     // Retrieve custom record permission from metadata
     val customRecordPermission: Option[Boolean] = Users2x.findWithIntId(liveMeeting.users2x, msg.header.userId).flatMap { user =>
@@ -47,7 +81,7 @@ trait SetRecordingStatusCmdMsgHdlr extends RightsManagementTrait {
       state
     } else {
       if (liveMeeting.props.recordProp.record &&
-        liveMeeting.props.recordProp.allowStartStopRecording &&
+        FeatureCheck.canStartStopRecording(liveMeeting) &&
         MeetingStatus2x.isRecording(liveMeeting.status) != msg.body.recording) {
         if (msg.body.recording) {
           val notifyEvent = MsgBuilder.buildNotifyAllInMeetingEvtMsg(
@@ -76,43 +110,13 @@ trait SetRecordingStatusCmdMsgHdlr extends RightsManagementTrait {
               outGW
             )
           }
-        } else {
-          val notifyEvent = MsgBuilder.buildNotifyAllInMeetingEvtMsg(
-            liveMeeting.props.meetingProp.intId,
-            "error",
-            "record",
-            "app.notification.recordingPaused",
-            "Notification for when the recording stops",
-            Map()
-          )
-          outGW.send(notifyEvent)
-          NotificationDAO.insert(notifyEvent)
+          outGW.send(SetRecordingStatusCmdMsgHdlr.buildRecordingStatusChangedEvtMsg(liveMeeting.props.meetingProp.intId, msg.body.setBy, recording = true))
 
-          MeetingStatus2x.recordingStopped(liveMeeting.status)
-          MeetingRecordingDAO.updateStopped(liveMeeting.props.meetingProp.intId, msg.body.setBy)
-
-          // If meeting is not set to record full duration media, then we need to stop recording
-          if (!liveMeeting.props.recordProp.recordFullDurationMedia) {
-            VoiceApp.stopRecordingVoiceConference(
-              liveMeeting,
-              outGW
-            )
-          }
-        }
-
-        val event = buildRecordingStatusChangedEvtMsg(liveMeeting.props.meetingProp.intId, msg.body.setBy, msg.body.recording)
-        outGW.send(event)
-
-        var newState = state
-        if (MeetingStatus2x.isRecording(liveMeeting.status)) {
           val tracker = state.recordingTracker.startTimer(TimeUtil.timeNowInMs())
-          newState = state.update(tracker)
+          state.update(tracker)
         } else {
-          val tracker = state.recordingTracker.pauseTimer(TimeUtil.timeNowInMs())
-          newState = state.update(tracker)
+          SetRecordingStatusCmdMsgHdlr.stopRecording(liveMeeting, outGW, state, msg.body.setBy)
         }
-
-        newState
       } else {
         state
       }

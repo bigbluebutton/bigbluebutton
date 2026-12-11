@@ -1,8 +1,8 @@
 package org.bigbluebutton.core2.message.handlers
 
 import org.bigbluebutton.common2.msgs._
-import org.bigbluebutton.core.apps.{ PermissionCheck, RightsManagementTrait }
-import org.bigbluebutton.core.apps.users.ChangeUserRaiseHandReqMsgHdlr
+import org.bigbluebutton.core.apps.{ FeatureCheck, PermissionCheck, RightsManagementTrait }
+import org.bigbluebutton.core.apps.users.{ ChangeUserRaiseHandReqMsgHdlr, SetRecordingStatusCmdMsgHdlr }
 import org.bigbluebutton.core.db.MeetingDAO
 import org.bigbluebutton.core.running.{ MeetingActor, OutMsgRouter }
 import org.bigbluebutton.core2.MeetingStatus2x
@@ -24,7 +24,7 @@ trait UpdateRoomConfigCmdMsgHdlr extends RightsManagementTrait {
     } else if (permissionFailed(PermissionCheck.MOD_LEVEL, PermissionCheck.VIEWER_LEVEL, liveMeeting.users2x, msg.header.userId) || liveMeeting.props.meetingProp.isBreakout) {
       val reason = "No permission to change the room config."
       PermissionCheck.ejectUserForFailedPermission(meetingId, msg.header.userId, reason, outGW, liveMeeting)
-    } else if (msg.body.changes.isEmpty || !msg.body.changes.keys.forall(RoomConfig.Features.contains)) {
+    } else if (msg.body.changes.isEmpty || !msg.body.changes.keys.forall(RoomConfig.Keys.contains)) {
       // bbb-graphql-actions refuses these before they reach Redis.
       log.warning("Ignoring invalid room config. meetingId={} userId={} changes={}", meetingId, msg.header.userId, msg.body.changes)
     } else {
@@ -37,6 +37,15 @@ trait UpdateRoomConfigCmdMsgHdlr extends RightsManagementTrait {
 
         if (previous.raiseHand && !roomConfig.raiseHand) {
           ChangeUserRaiseHandReqMsgHdlr.lowerAllHands(liveMeeting, outGW)
+        }
+
+        // Nothing more is recorded once moderators lose start and stop: a running
+        // recording stops as a moderator's stop would. A recording the create locked
+        // (allowStartStopRecording=false) keeps running, as no moderator could stop it.
+        val couldStartStop = liveMeeting.props.recordProp.allowStartStopRecording && previous.allowStartStopRecording
+        if (couldStartStop && !FeatureCheck.canStartStopRecording(liveMeeting) &&
+          MeetingStatus2x.isRecording(liveMeeting.status)) {
+          state = SetRecordingStatusCmdMsgHdlr.stopRecording(liveMeeting, outGW, state, msg.body.setBy)
         }
 
         val routing = Routing.addMsgToClientRouting(MessageTypes.BROADCAST_TO_MEETING, meetingId, msg.header.userId)

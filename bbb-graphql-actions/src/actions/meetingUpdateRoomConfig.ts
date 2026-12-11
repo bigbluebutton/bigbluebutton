@@ -2,7 +2,7 @@ import { RedisMessage } from '../types';
 import {isBreakout, throwErrorIfInvalidInput, throwErrorIfNotModerator} from "../imports/validation";
 import {ValidationError} from "../types/ValidationError";
 
-// The allowed keys: keep in step with RoomConfig.Features in bbb-common-message.
+// The allowed keys: keep in step with RoomConfig.Keys in bbb-common-message.
 const ROOM_CONFIG_FEATURES = [
   'virtualBackgrounds',
   'userReactions',
@@ -11,6 +11,7 @@ const ROOM_CONFIG_FEATURES = [
   'polls',
   'quizzes',
   'breakoutRooms',
+  'allowStartStopRecording',
 ];
 
 export default function buildRedisMessage(sessionVariables: Record<string, unknown>, input: Record<string, unknown>): RedisMessage {
