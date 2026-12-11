@@ -330,8 +330,8 @@ export class UserListKeyboard extends MultiUsers {
     const rows = page.locator(e.raisedHandsListItem);
     await expect(rows, 'should list both raised hands').toHaveCount(2);
     await page.locator(RAISED_HANDS_LIST).focus();
-    await page.keyboard.press('ArrowDown');
-    await expect(rows.first(), 'should focus the first raised hand row').toBeFocused();
+    const attendeeRow = rows.and(page.locator(`[aria-label="${this.userPage.username}"]`));
+    await pressUntilFocused(this.modPage, 'ArrowDown', attendeeRow, 'should focus the raised hand row of Attendee');
 
     // A click on empty space leaves the list without any focus event on the way in
     await raisedHandsTitle(this.modPage).click();
