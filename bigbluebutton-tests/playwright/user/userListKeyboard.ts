@@ -6,7 +6,6 @@ import { MultiUsers } from './multiusers';
 import { raisedHandsTitle } from './util';
 
 export const RTL_LOCALE_PARAMETER = 'userdata-bbb_override_default_locale=ar';
-const PARTICIPANTS_LIST = '[role="list"][tabindex="0"]';
 const MAX_STEPS = 10;
 const SECOND_ATTENDEE_EXTERNAL_ID = 'same-name-2';
 
@@ -36,7 +35,12 @@ export class UserListKeyboard extends MultiUsers {
   // Walks the list with the arrow keys, as a keyboard user would, until the row of the attendee is focused
   private async focusAttendeeRow() {
     const { page } = this.modPage;
-    await page.locator(PARTICIPANTS_LIST).focus();
+    const participantList = page
+      .locator(e.userListPanel)
+      .getByRole('list', { name: '', exact: true })
+      .filter({ has: this.row });
+    // The list is inside the focusable container that handles the arrow keys.
+    await participantList.locator('..').focus();
     for (let step = 0; step < MAX_STEPS; step += 1) {
       await page.keyboard.press('ArrowDown');
       if (await this.row.evaluate((row) => row === document.activeElement)) return;
