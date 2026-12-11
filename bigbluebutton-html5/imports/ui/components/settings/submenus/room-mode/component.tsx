@@ -10,12 +10,6 @@ import logger from '/imports/startup/client/logger';
 import { notify } from '/imports/ui/services/notification';
 import useMeeting from '/imports/ui/core/hooks/useMeeting';
 import meetingStaticData from '/imports/ui/core/singletons/meetingStaticData';
-import {
-  useIsBreakoutRoomsEnabled,
-  useIsPollingEnabled,
-  useIsReactionsEnabled,
-  useIsVirtualBackgroundsEnabled,
-} from '/imports/ui/services/features';
 import { RoomModeCards } from '/imports/ui/components/pre-flight/room-mode/component';
 import { RoomModeSummaryView } from '/imports/ui/components/pre-flight/room-mode/summary/component';
 import SummaryStyled from '/imports/ui/components/pre-flight/room-mode/summary/styles';
@@ -25,6 +19,7 @@ import {
   RoomModeEdits,
   RoomModeRoomValues,
   resolveRoomModeSettings,
+  roomFeatureValues,
   settingsToApply,
 } from '/imports/ui/components/pre-flight/room-mode/settings';
 import RoomModeStyled from '/imports/ui/components/pre-flight/room-mode/styles';
@@ -68,29 +63,9 @@ const intlMessages = defineMessages({
     id: 'app.settings.roomMode.fixedHeading',
     description: 'Heading of the room settings fixed for the session, shown disabled',
   },
-  recordingAllowed: {
-    id: 'app.settings.roomMode.fixed.recordingAllowed',
-    description: 'Fixed room setting: the session can be recorded',
-  },
   autoStartRecording: {
     id: 'app.settings.roomMode.fixed.autoStartRecording',
     description: 'Fixed room setting: the recording starts on its own',
-  },
-  breakoutRooms: {
-    id: 'app.settings.roomMode.fixed.breakoutRooms',
-    description: 'Fixed room setting: breakout rooms',
-  },
-  polls: {
-    id: 'app.settings.roomMode.fixed.polls',
-    description: 'Fixed room setting: polls',
-  },
-  reactions: {
-    id: 'app.settings.roomMode.fixed.reactions',
-    description: 'Fixed room setting: reactions',
-  },
-  virtualBackgrounds: {
-    id: 'app.settings.roomMode.fixed.virtualBackgrounds',
-    description: 'Fixed room setting: virtual backgrounds',
   },
   changed: {
     id: 'app.settings.roomMode.changed',
@@ -170,11 +145,8 @@ const RoomModeTab: React.FC<RoomModeTabProps> = ({
   const { ready, apply } = useRoomModeApplier();
   const { data: meeting } = useMeeting((m) => ({
     usersPolicies: { guestPolicy: m.usersPolicies?.guestPolicy },
+    roomConfig: m.roomConfig,
   }));
-  const isBreakoutRoomsEnabled = useIsBreakoutRoomsEnabled();
-  const isPollingEnabled = useIsPollingEnabled();
-  const isReactionsEnabled = useIsReactionsEnabled();
-  const isVirtualBackgroundsEnabled = useIsVirtualBackgroundsEnabled();
   // The mode whose settings are open, and the edits made there until kept.
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<RoomModeEdits>({});
@@ -187,13 +159,14 @@ const RoomModeTab: React.FC<RoomModeTabProps> = ({
   // What a setting the mode leaves out shows: the room's current value.
   const roomValues = useMemo<RoomModeRoomValues>(() => {
     const values: RoomModeRoomValues = {
+      ...roomFeatureValues(meeting?.roomConfig),
       record: recordingPolicies?.record ?? false,
       autoStartRecording: recordingPolicies?.autoStartRecording ?? false,
     };
     const guestPolicy = meeting?.usersPolicies?.guestPolicy;
     if (guestPolicy) values.guestPolicy = guestPolicy;
     return values;
-  }, [meeting?.usersPolicies?.guestPolicy, recordingPolicies]);
+  }, [meeting?.usersPolicies?.guestPolicy, meeting?.roomConfig, recordingPolicies]);
 
   const selectedId = change.pick ?? currentMode;
 
@@ -271,13 +244,9 @@ const RoomModeTab: React.FC<RoomModeTabProps> = ({
     // something new.
     const kept = editingMode.id === change.pick ? change.edits : {};
     const hasNewEdits = !sameSettings(editingMode, draft, kept, roomValues);
+    // Only auto-start stays fixed: the room's features are switches in the summary.
     const fixed = [
-      { id: 'RecordingAllowed', label: intlMessages.recordingAllowed, value: roomValues.record },
       { id: 'AutoStartRecording', label: intlMessages.autoStartRecording, value: roomValues.autoStartRecording },
-      { id: 'BreakoutRooms', label: intlMessages.breakoutRooms, value: isBreakoutRoomsEnabled },
-      { id: 'Polls', label: intlMessages.polls, value: isPollingEnabled },
-      { id: 'Reactions', label: intlMessages.reactions, value: isReactionsEnabled },
-      { id: 'VirtualBackgrounds', label: intlMessages.virtualBackgrounds, value: isVirtualBackgroundsEnabled },
     ];
 
     return (

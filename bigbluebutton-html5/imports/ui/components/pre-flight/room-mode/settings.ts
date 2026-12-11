@@ -6,7 +6,8 @@ import {
   type PolicyOption,
   type PresenterPolicy,
 } from '/imports/ui/components/lock-viewers/policy-options';
-import { isChatAvailable, isLockSettingsAvailable } from '../features';
+import { RoomConfig } from '/imports/ui/Types/meeting';
+import { isChatAvailable, isLockSettingsAvailable, isRoomConfigKeyAllowedAtCreate } from '../features';
 import type { RoomModeDefinition } from './modes';
 
 // The settings a moderator can change in the pre-flight: only what BBB can
@@ -18,7 +19,38 @@ export interface RoomModeEditableValues {
   publicChat: boolean;
   presenterPolicy: PresenterPolicy;
   whiteboard: boolean;
+  // The room's features, kept in meeting.roomConfig: on means allowed.
+  virtualBackgrounds: boolean;
+  reactions: boolean;
+  raiseHand: boolean;
+  polls: boolean;
+  breakoutRooms: boolean;
+  recording: boolean;
 }
+
+export type RoomFeatureId = 'virtualBackgrounds' | 'reactions' | 'raiseHand' | 'polls' | 'breakoutRooms' | 'recording';
+
+// The roomConfig keys each feature switch stands for, the feature itself
+// first. Recording is whether moderators can start and stop it.
+export const ROOM_FEATURE_KEYS: Record<RoomFeatureId, string[]> = {
+  virtualBackgrounds: ['virtualBackgrounds'],
+  reactions: ['userReactions', 'reactions'],
+  raiseHand: ['raiseHand'],
+  polls: ['polls', 'quizzes'],
+  breakoutRooms: ['breakoutRooms'],
+  recording: ['allowStartStopRecording'],
+};
+
+export const ROOM_FEATURE_IDS = Object.keys(ROOM_FEATURE_KEYS) as RoomFeatureId[];
+
+// The keys of a feature the create left on: the only ones its switch reads and
+// writes. None once the create turned the feature itself off: quizzes, for one,
+// are polls, which the server refuses with polls off.
+export const roomFeatureKeysAllowedAtCreate = (id: RoomFeatureId): string[] => {
+  const [feature] = ROOM_FEATURE_KEYS[id];
+  if (!isRoomConfigKeyAllowedAtCreate(feature)) return [];
+  return ROOM_FEATURE_KEYS[id].filter(isRoomConfigKeyAllowedAtCreate);
+};
 
 export type RoomModeEditableId = keyof RoomModeEditableValues;
 
@@ -91,6 +123,30 @@ const intlMessages = defineMessages({
     id: 'app.preFlight.roomMode.settings.lockOnJoin',
     description: 'Room mode setting applied automatically: locks also reach people who join later',
   },
+  virtualBackgrounds: {
+    id: 'app.preFlight.roomMode.settings.virtualBackgrounds',
+    description: 'Room mode setting: participants can use virtual backgrounds',
+  },
+  reactions: {
+    id: 'app.preFlight.roomMode.settings.reactions',
+    description: 'Room mode setting: participants can send reactions',
+  },
+  raiseHand: {
+    id: 'app.preFlight.roomMode.settings.raiseHand',
+    description: 'Room mode setting: participants can raise their hand',
+  },
+  polls: {
+    id: 'app.preFlight.roomMode.settings.polls',
+    description: 'Room mode setting: moderators can start polls and quizzes',
+  },
+  breakoutRooms: {
+    id: 'app.preFlight.roomMode.settings.breakoutRooms',
+    description: 'Room mode setting: moderators can create breakout rooms',
+  },
+  recordingAllowed: {
+    id: 'app.preFlight.roomMode.settings.recordingAllowed',
+    description: 'Room mode setting: moderators can start and stop the recording',
+  },
   recording: {
     id: 'app.preFlight.roomMode.settings.recordingNotAutomatic',
     description: 'Room mode statement: no room mode starts the recording',
@@ -108,7 +164,7 @@ interface BaseEditableSetting {
 }
 
 export interface SwitchSetting extends BaseEditableSetting {
-  id: 'joinMuted' | 'publicChat' | 'whiteboard';
+  id: 'joinMuted' | 'publicChat' | 'whiteboard' | RoomFeatureId;
   kind: 'switch';
   // Describes the current state, so it follows the switch.
   helper?: { on: MessageDescriptor; off: MessageDescriptor };
@@ -175,7 +231,45 @@ export const EDITABLE_SETTINGS: EditableSetting[] = [
     label: intlMessages.whiteboard,
     testId: 'Whiteboard',
   },
+  {
+    id: 'virtualBackgrounds',
+    kind: 'switch',
+    label: intlMessages.virtualBackgrounds,
+    testId: 'VirtualBackgrounds',
+  },
+  {
+    id: 'reactions',
+    kind: 'switch',
+    label: intlMessages.reactions,
+    testId: 'Reactions',
+  },
+  {
+    id: 'raiseHand',
+    kind: 'switch',
+    label: intlMessages.raiseHand,
+    testId: 'RaiseHand',
+  },
+  {
+    id: 'polls',
+    kind: 'switch',
+    label: intlMessages.polls,
+    testId: 'Polls',
+  },
+  {
+    id: 'breakoutRooms',
+    kind: 'switch',
+    label: intlMessages.breakoutRooms,
+    testId: 'BreakoutRooms',
+  },
+  {
+    id: 'recording',
+    kind: 'switch',
+    label: intlMessages.recordingAllowed,
+    testId: 'Recording',
+  },
 ];
+
+const isRoomFeature = (id: string): id is RoomFeatureId => id in ROOM_FEATURE_KEYS;
 
 // Shown as applied, never as switches. Recording is a statement, not a value:
 // whether the room may record is fixed at its creation.
@@ -210,6 +304,27 @@ export const isHiddenWithoutLockSettings = (setting: { lockSetting?: true }): bo
   !!setting.lockSetting && !isLockSettingsAvailable()
 );
 
+// A feature the create turned off is not offered: no switch can bring it back.
+export const isTurnedOffAtCreate = (setting: { id: string }): boolean => (
+  isRoomFeature(setting.id) && roomFeatureKeysAllowedAtCreate(setting.id).length === 0
+);
+
+/**
+ * The room's features as the room has them now, for what a mode leaves out.
+ * A feature is on while every key the create left on is allowed. None until
+ * the room config is read, so the summary shows no value it does not know;
+ * null reads as all allowed.
+ */
+export const roomFeatureValues = (roomConfig?: RoomConfig | null): Partial<RoomModeEditableValues> => {
+  const values: Partial<RoomModeEditableValues> = {};
+  if (roomConfig === undefined) return values;
+  ROOM_FEATURE_IDS.forEach((id) => {
+    const keys = roomFeatureKeysAllowedAtCreate(id);
+    if (keys.length > 0) values[id] = keys.every((key) => roomConfig?.[key] !== false);
+  });
+  return values;
+};
+
 /**
  * The value each editable setting will have once the mode is applied: the
  * moderator's edit, else what the mode asserts, else what the room has. A
@@ -228,18 +343,21 @@ export const resolveRoomModeSettings = (
   return resolved;
 };
 
-// The modes leave the guest policy as it is, so it is sent only when edited
-// (or asserted by a mode). A room without chat has no public chat to unlock,
-// and a room with lock settings disabled ignores them.
+// The guest policy and the room's features go only when edited or set by the
+// mode. A value read earlier could undo another moderator's change. A
+// room without chat has no public chat to unlock, and a room with lock
+// settings disabled ignores them.
 export const settingsToApply = (
   mode: RoomModeDefinition,
   edits: RoomModeEdits,
   roomValues: RoomModeRoomValues,
 ): ResolvedRoomModeSettings => {
   const settings = resolveRoomModeSettings(mode.preset, edits, roomValues);
-  if (edits.guestPolicy === undefined && mode.preset.editable.guestPolicy === undefined) {
-    delete settings.guestPolicy;
-  }
+  const leftAsIs: RoomModeEditableId[] = ['guestPolicy', ...ROOM_FEATURE_IDS];
+  leftAsIs.forEach((id) => {
+    if (edits[id] === undefined && mode.preset.editable[id] === undefined) delete settings[id];
+  });
+  EDITABLE_SETTINGS.filter(isTurnedOffAtCreate).forEach(({ id }) => delete settings[id]);
   if (!isChatAvailable()) delete settings.publicChat;
   EDITABLE_SETTINGS.filter(isHiddenWithoutLockSettings).forEach(({ id }) => delete settings[id]);
   return settings;

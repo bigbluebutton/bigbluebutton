@@ -8,9 +8,14 @@ import { lockSettingsVariables } from '/imports/ui/components/lock-viewers/servi
 import { SET_POLICY } from '/imports/ui/components/user-list/guest-management/waiting-users/mutations';
 import { SET_MUTED } from '/imports/ui/components/user-list/crowd-action-buttons/mutations';
 import { USER_SET_WHITEBOARD_WRITE_ACCESS } from '/imports/ui/components/presentation/mutations';
-import { SET_ROOM_MODE } from './mutations';
+import { SET_ROOM_MODE, UPDATE_ROOM_CONFIG } from './mutations';
 import { getRoomMode, RoomModeDefinition } from './modes';
-import { ResolvedRoomModeSettings, RoomModeEditableId } from './settings';
+import {
+  ResolvedRoomModeSettings,
+  ROOM_FEATURE_IDS,
+  RoomModeEditableId,
+  roomFeatureKeysAllowedAtCreate,
+} from './settings';
 import useRoomModeBase from './base';
 import { isLockSettingsAvailable } from '../features';
 
@@ -65,7 +70,8 @@ export interface RoomModeApplier {
  * new mode and the edits set. A setting the previous mode's preset set and the
  * new mode's preset leaves out goes back to the room as it was created;
  * everything else stays as the room has it: a lock no mode sets, a change made
- * by hand, and an edit applied with the previous mode, which counts as one. Only
+ * by hand, and an edit applied with the previous mode, which counts as one. A
+ * room feature goes back to allowed, as every room is created. Only
  * what differs from the room's state is sent, in order, and the mode last. The
  * mode showing on the user is the proof: the server answers only after
  * publishing, and these commands run in order on the same meeting actor, so
@@ -77,6 +83,7 @@ export const useRoomModeApplier = (): RoomModeApplier => {
     lockSettings: m.lockSettings,
     usersPolicies: m.usersPolicies,
     isBreakout: m.isBreakout,
+    roomConfig: m.roomConfig,
   }));
   const { data: currentUser } = useCurrentUser((u) => ({ meeting: u.meeting }));
   const { loading: baseLoading, base } = useRoomModeBase();
@@ -89,6 +96,7 @@ export const useRoomModeApplier = (): RoomModeApplier => {
   const [setMuted] = useMutation(SET_MUTED);
   const [setWhiteboardWriteAccess] = useMutation(USER_SET_WHITEBOARD_WRITE_ACCESS);
   const [setRoomModeMutation] = useMutation(SET_ROOM_MODE);
+  const [updateRoomConfig] = useMutation(UPDATE_ROOM_CONFIG);
 
   const lockSettings = meeting?.lockSettings;
   // The static snapshot carries usersPolicies too, without the whiteboard flag:
@@ -97,7 +105,9 @@ export const useRoomModeApplier = (): RoomModeApplier => {
     ? meeting.usersPolicies
     : undefined;
   const isBreakout = !!meeting?.isBreakout;
-  const ready = !!lockSettings && !!usersPolicies && !baseLoading;
+  const roomConfig = meeting?.roomConfig;
+  // Null on a row the server wrote before it kept one: read as all allowed.
+  const ready = !!lockSettings && !!usersPolicies && roomConfig !== undefined && !baseLoading;
 
   const apply = useCallback(async (
     mode: RoomModeDefinition,
@@ -180,6 +190,20 @@ export const useRoomModeApplier = (): RoomModeApplier => {
       }));
     }
 
+    // Only the keys the create left on, and only those that differ from the room's.
+    const roomConfigChanges: Record<string, boolean> = {};
+    ROOM_FEATURE_IDS.forEach((id) => {
+      const previousSets = previous?.preset.editable[id] !== undefined;
+      const value = settings[id] ?? (previousSets && mode.preset.editable[id] === undefined ? true : undefined);
+      if (value === undefined) return;
+      roomFeatureKeysAllowedAtCreate(id).forEach((key) => {
+        if ((roomConfig?.[key] ?? true) !== value) roomConfigChanges[key] = value;
+      });
+    });
+    if (Object.keys(roomConfigChanges).length > 0) {
+      await step('room config', () => updateRoomConfig({ variables: { roomConfig: roomConfigChanges } }));
+    }
+
     await step('set room mode', () => setRoomModeMutation({ variables: { roomMode: mode.id } }));
     await step('wait for room mode', () => waitForRoomMode(roomModeRef, mode.id));
   }, [
@@ -187,12 +211,14 @@ export const useRoomModeApplier = (): RoomModeApplier => {
     lockSettings,
     usersPolicies,
     base,
+    roomConfig,
     setLockSettingsProps,
     setWebcamOnlyForModerator,
     setPolicy,
     setMuted,
     setWhiteboardWriteAccess,
     setRoomModeMutation,
+    updateRoomConfig,
   ]);
 
   return { ready, apply };
