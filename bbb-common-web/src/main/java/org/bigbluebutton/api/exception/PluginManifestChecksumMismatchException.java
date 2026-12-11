@@ -7,8 +7,4 @@ public class PluginManifestChecksumMismatchException extends Exception {
         super("Checksum mismatch for plugin manifest URL " + pluginManifestUrl);
         this.pluginManifestUrl = pluginManifestUrl;
     }
-
-    public String getPluginManifestUrl() {
-        return pluginManifestUrl;
-    }
 }

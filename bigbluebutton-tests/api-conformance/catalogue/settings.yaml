@@ -258,11 +258,6 @@ settings:
     outcome: gap
     ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
     note: the conversion suite's tight-limits profile sets 2000; no fixture trips it yet
-  - key: pdfPageDownscaleExecTimeoutInMs
-    default: "10000"
-    reader: pdfPageDownscaler.execTimeout
-    outcome: no-effect
-    ref: coverage/leftovers.md#not-methods
   - key: officeDocumentValidationExecTimeoutInMs
     default: "25000"
     reader: officeDocumentValidator.execTimeout
@@ -301,11 +296,6 @@ settings:
     effect: how long the Office pre-check may take
     outcome: gap
     ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
-  - key: presOfficeConversionTimeout
-    default: "60"
-    reader: "none: the converter's timeout is officeToPdfConversionTimeout"
-    outcome: no-effect
-    ref: coverage/leftovers.md#not-methods
   - key: pdfPageCountWait
     default: "5"
     reader: pageCounter.wait
@@ -362,11 +352,6 @@ settings:
     effect: "the tallest image bbb-web converts as it is: a taller one is shrunk to fit, keeping its aspect"
     shipped: [presentation.conversion.resize]
     noOther: the conversion suite's tight-limits profile (640 x 480) shrinks a 4000 x 3000 PNG
-  - key: bigPdfSize
-    default: "14000000"
-    reader: presentationFileProcessor.bigPdfSize
-    outcome: no-effect
-    ref: coverage/leftovers.md#not-methods
   - key: maxBigPdfPageSize
     default: "2000000"
     reader: presentationFileProcessor.maxBigPdfPageSize
@@ -654,7 +639,7 @@ settings:
     noOther: no profile sets another URL; bbb-web passes the URL on as it is
   - key: allowRequestsWithoutSession
     default: "false"
-    reader: validationService.allowRequestsWithoutSession, paramsProcessorUtil.allowRequestsWithoutSession
+    reader: paramsProcessorUtil.allowRequestsWithoutSession
     effect: whether a session token works without the join's HTTP session when create has no allowRequestsWithoutSession
     shipped: [connection.authz.session-none]
     other: [connection.authz.without-session-allowed-by-default, connection.graphql-authz.without-session-allowed-by-default]
@@ -733,11 +718,6 @@ settings:
     reader: redisStorageService.password, bbbWebApiGWApp (constructor)
     outcome: plumbing
     reason: the redis connection
-  - key: redisKeyExpiry
-    default: "1209600"
-    reader: bbbWebApiGWApp (constructor)
-    outcome: no-effect
-    ref: coverage/leftovers.md#not-methods
   - key: publishedDir
     default: "/var/bigbluebutton/published"
     reader: recordingService.publishedDir
@@ -791,16 +771,9 @@ settings:
     effect: where a meeting's learning-dashboard data is written
     shipped: [end.dashboard.cleanup]
     noOther: "a directory: another one only moves the files"
-  - key: testVoiceBridge
-    default: "99999"
-    reader: paramsProcessorUtil.testVoiceBridge
-    effect: a meeting created on this voiceBridge is taken for a test meeting, and gets an internal ID no call finds
-    outcome: gap
-    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26748
-    note: "also #21613"
   - key: testConferenceMock
     default: "conference-mock-default"
-    reader: paramsProcessorUtil.testConferenceMock, presentationService.testConferenceMock
+    reader: presentationService.testConferenceMock
     outcome: plumbing
     reason: "a name the conversion test's mock document is looked for under (the properties file: used to test the conversion process)"
   - key: beans.presentationService.testConferenceMock

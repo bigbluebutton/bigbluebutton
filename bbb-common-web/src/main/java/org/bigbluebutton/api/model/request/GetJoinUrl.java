@@ -5,7 +5,7 @@ import jakarta.servlet.http.HttpServletRequest;
 
 import java.util.Map;
 
-public class GetJoinUrl extends RequestWithSession<GetJoinUrl.Params> {
+public class GetJoinUrl extends RequestWithSession {
 
     public enum Params implements RequestParameters {
         SESSION_TOKEN("sessionToken");
@@ -22,10 +22,6 @@ public class GetJoinUrl extends RequestWithSession<GetJoinUrl.Params> {
 
     public GetJoinUrl(HttpServletRequest servletRequest) {
         super(servletRequest);
-    }
-
-    public String getSessionToken() {
-        return sessionToken;
     }
 
     public void setSessionToken(String sessionToken) {

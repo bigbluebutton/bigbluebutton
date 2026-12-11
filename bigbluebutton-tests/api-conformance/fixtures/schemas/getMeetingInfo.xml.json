@@ -48,10 +48,7 @@
               ]
             },
             "voiceBridge": {
-              "type": "string",
-              "enum": [
-                "<random>"
-              ]
+              "type": "string"
             },
             "dialNumber": {
               "type": "string"

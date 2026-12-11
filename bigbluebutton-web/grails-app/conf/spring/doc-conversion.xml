@@ -141,8 +141,6 @@ with BigBlueButton; if not, see <http://www.gnu.org/licenses/>.
         <property name="maxBigSvgSize" value="${maxBigSvgSize}"/>
     </bean>
 
-    <bean id="generatedSlidesInfoHelper" class="org.bigbluebutton.presentation.GeneratedSlidesInfoHelperImp"/>
-
     <bean id="pdfSlidesGenerationService"
           class="org.bigbluebutton.presentation.imp.PdfSlidesGenerationService" destroy-method="stop">
         <constructor-arg index="0" value="${numConversionThreads}"/>
@@ -158,7 +156,6 @@ with BigBlueButton; if not, see <http://www.gnu.org/licenses/>.
         <property name="textFileCreator" ref="textFileCreator"/>
         <property name="svgImageCreator" ref="svgImageCreator"/>
         <property name="pageExtractor" ref="pageExtractor"/>
-        <property name="bigPdfSize" value="${bigPdfSize}"/>
         <property name="maxBigPdfPageSize" value="${maxBigPdfPageSize}"/>
         <property name="slidesGenerationProgressNotifier" ref="slidesGenerationProgressNotifier"/>
         <property name="generatePngs" value="${generatePngs}"/>
@@ -188,7 +185,6 @@ with BigBlueButton; if not, see <http://www.gnu.org/licenses/>.
           class="org.bigbluebutton.presentation.imp.SlidesGenerationProgressNotifier">
         <property name="messagingService" ref="bbbWebApiGWApp"/>
         <property name="maxNumberOfAttempts" value="${maxNumberOfAttemptsForPdfFonts}"/>
-        <property name="generatedSlidesInfoHelper" ref="generatedSlidesInfoHelper"/>
     </bean>
 
     <bean id="presentationConversionCompletionService"

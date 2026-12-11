@@ -55,7 +55,6 @@ class PresentationFileProcessorTest extends AnyFlatSpec with Matchers with Befor
 
   override def afterEach(): Unit = {
     new ServiceUtils().setMeetingService(null)
-    processor.stop()
     presDir.listFiles().foreach(_.delete())
     presDir.delete()
   }
