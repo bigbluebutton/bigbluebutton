@@ -24,10 +24,11 @@ class ConversionHandler(BaseHTTPRequestHandler):
         try:
             length = int(self.headers.get("Content-Length", "0"))
             budget = int(self.headers.get("Conversion-Timeout", "0"))
+            notes_deadline = int(self.headers.get("Notes-Deadline", "0"))
         except ValueError:
             self.send_error(400)
             return
-        if length <= 0 or not 1 <= budget <= 499:
+        if length <= 0 or not 1 <= budget <= 997 or not 1 <= notes_deadline <= 499:
             self.send_error(400)
             return
         if not CONVERSIONS.acquire(blocking=False):
@@ -36,11 +37,11 @@ class ConversionHandler(BaseHTTPRequestHandler):
         try:
             self.connection.settimeout(budget)
             with tempfile.TemporaryDirectory() as directory:
-                self.convert(Path(directory), length, budget)
+                self.convert(Path(directory), length, budget, notes_deadline)
         finally:
             CONVERSIONS.release()
 
-    def convert(self, job, length, budget):
+    def convert(self, job, length, budget, notes_deadline):
         with (job / "file").open("wb") as source:
             while length:
                 chunk = self.rfile.read(min(length, 65536))
@@ -51,7 +52,7 @@ class ConversionHandler(BaseHTTPRequestHandler):
 
         # Coreutils timeout signals the complete office process group.
         subprocess.run(
-            ["timeout", "-k", "1s", str(budget), "sh", str(CONVERTER), str(budget), str(job)],
+            ["timeout", "-k", "1s", str(budget), "sh", str(CONVERTER), str(notes_deadline), str(job)],
             env={"PATH": "/usr/bin:/bin", "HOME": str(job), "TMPDIR": str(job)},
             check=False,
         )

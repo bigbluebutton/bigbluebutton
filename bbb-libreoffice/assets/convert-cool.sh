@@ -2,6 +2,8 @@
 set -e
 set -u
 PATH="/bin/:/usr/bin/"
+# Track the time already spent against bbb-web's conversion timeout.
+SECONDS=0
 
 # This is a sample script - adjust it per your need, to use Collabora online.
 # 1 - setup a server with Collabora Online (CODE)
@@ -53,12 +55,16 @@ speakerNotesSocket="${SPEAKER_NOTES_SOCKET:-}"
 # Produce the PDF and notes in the same run so their visible page numbers agree.
 # Leave time for Collabora if the isolated converter is unavailable or fails.
 if [[ "$convertTo" == pdf && -n "$speakerNotesDest" && -S "$speakerNotesSocket" ]]; then
-	started=$SECONDS
-	notesTimeout=$(( 10#$timeoutSecs / 2 ))
-	if (( notesTimeout > 0 )); then
-		workDir="$(mktemp -d)"
-		trap 'rm -rf "$workDir"' EXIT
-		if curl -fsS --max-time "$notesTimeout" --unix-socket "$speakerNotesSocket" 			-H "Conversion-Timeout: $notesTimeout" --data-binary "@$source" 			-o "$workDir/result.tar" http://localhost/ && 			tar --extract --file "$workDir/result.tar" --directory "$workDir" 				--no-same-owner --no-same-permissions && [[ -s "$workDir/file.pdf" ]]; then
+	workDir="$(mktemp -d)"
+	trap 'rm -rf "$workDir"' EXIT
+	runBudget=$(( 10#$timeoutSecs - SECONDS - 2 ))
+	notesDeadline=$(( 10#$timeoutSecs / 2 ))
+	if (( runBudget > 0 )); then
+		if curl -fsS --max-time "$runBudget" --unix-socket "$speakerNotesSocket" \
+			-H "Conversion-Timeout: $runBudget" -H "Notes-Deadline: $notesDeadline" \
+			--data-binary "@$source" -o "$workDir/result.tar" http://localhost/ && \
+			tar --extract --file "$workDir/result.tar" --directory "$workDir" \
+				--no-same-owner --no-same-permissions && [[ -s "$workDir/file.pdf" ]]; then
 			cp "$workDir/file.pdf" "${dest}.part"
 			mv "${dest}.part" "$dest"
 			if [[ -f "$workDir/speakernotes/.complete" ]]; then
@@ -67,9 +73,12 @@ if [[ "$convertTo" == pdf && -n "$speakerNotesDest" && -S "$speakerNotesSocket" 
 			fi
 			exit 0
 		fi
-		rm -rf "$workDir"
-		timeoutSecs=$(( 10#$timeoutSecs - (SECONDS - started) ))
-		(( timeoutSecs > 0 )) || exit 1
+	fi
+	rm -rf "$workDir"
+	timeoutSecs=$(( 10#$timeoutSecs - SECONDS - 2 ))
+	if (( timeoutSecs < 10 )); then
+		echo "Not enough time left for the plain conversion"
+		exit 1
 	fi
 fi
 
