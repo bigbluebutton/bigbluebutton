@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# UrlMappings.groovy maps bbb-web's root, /bigbluebutton/, to the version
+# response, as the API prefix is.
+id: version.fields.root
+title: bbb-web's root answers with the version response
+endpoint: version
+class: contract
+tags: [ci]
+steps:
+  - route: root
+    expect:
+      returncode: SUCCESS
+      xpath:
+        /response/version: {exists: true}
+        /response/apiVersion: {exists: true}
