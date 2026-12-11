@@ -19,14 +19,15 @@ interface PreFlightRoomConfigResponse {
 }
 
 /**
- * What a moderator turned off in the room (meeting.roomConfig), for the pre-flight.
- * Subscribed to rather than taken from meetingStaticData, which is cached per
- * meeting from the first load and so holds the value of whoever loaded first.
- * Undefined until it arrives, and if it cannot be read.
+ * What a moderator turned off in the room (meeting.roomConfig), for the pre-flight,
+ * subscribed to: meetingStaticData is cached from the meeting's first load.
+ * Undefined until it arrives, if it cannot be read, and while skipped; null on a
+ * row written before the server kept one.
  */
-const usePreFlightRoomConfig = (): RoomConfig | undefined => {
+const usePreFlightRoomConfig = (skip = false): RoomConfig | null | undefined => {
   const { data, error } = useDeduplicatedSubscription<PreFlightRoomConfigResponse>(
     PRE_FLIGHT_ROOM_CONFIG_SUBSCRIPTION,
+    { skip },
   );
 
   useEffect(() => {
@@ -34,10 +35,10 @@ const usePreFlightRoomConfig = (): RoomConfig | undefined => {
     logger.warn({
       logCode: 'pre_flight_room_config_read_failed',
       extraInfo: { error: error.message },
-    }, 'Room config not read: the pre-flight offers what the create allows');
+    }, 'Room config not read: the pre-flight goes by what the create allows');
   }, [error]);
 
-  return error ? undefined : data?.meeting?.[0]?.roomConfig ?? undefined;
+  return error || skip ? undefined : data?.meeting?.[0]?.roomConfig;
 };
 
 export default usePreFlightRoomConfig;
