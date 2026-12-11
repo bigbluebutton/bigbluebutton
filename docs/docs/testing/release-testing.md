@@ -913,6 +913,7 @@ Same settings as the room mode panel. Nothing here reaches the room before "Star
 1. Create a new session with `record=true` and join it as a moderator, then pick "Class"
 
     - Under "Settings summary", "You can change" should list: "Guest policy" on the session's own policy ("Always accept" with the server defaults), "Join muted" on, "Send public messages" on, "Presentation Policy" on "Allow participants to present with moderator approval" and "Whiteboard for everyone" on
+    - The room's features should follow, as in "Room features in the room modes" below
     - "Applied automatically" should list "See other participants' webcam", "Locks also apply to people who join later" and "Recording never starts on its own"
 
 2. Pick "Meeting"
@@ -1028,7 +1029,8 @@ Moderators change the room mode from the settings window, in a "Room modes" tab.
 
 3. Click the gear of "Class"
 
-    - The mode's settings should open, with the same settings as the room mode panel, and a "Fixed for this session" group: recording, breakout rooms, polls, reactions and virtual backgrounds shown disabled, as the session was created
+    - The mode's settings should open, with the same settings as the room mode panel
+    - A "Fixed for this session" group should show "Recording starts on its own" disabled, as the session was created
     - "Back" should return to the modes without keeping any edit
 
 4. Close the settings, set the guest policy to "Ask moderator" and lock private chat in "Lock viewers", then open the tab, pick "Meeting" and click "Change room mode"
@@ -1058,6 +1060,25 @@ Moderators change the room mode from the settings window, in a "Room modes" tab.
 
     - A notice should say the room mode was not applied, with an "Open room modes" action
     - The action should open the "Room modes" tab with "Class" picked; "Change room mode" should apply it
+
+### Room features in the room modes [(Automated)](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/bigbluebutton-tests/playwright/pre-flight/roomModeRoomConfig.spec.ts)
+
+The room mode settings, in the panel and in the "Room modes" tab, list the room's features as switches. These are virtual backgrounds, reactions, raise hand, polls (quizzes included), breakout rooms, and starting and stopping the recording. They start as the room has them; neither mode changes them. A feature the session was created without is not listed.
+
+1. In a session created with `record=true`, open the room mode panel as a moderator and pick "Class"
+
+    - The six features should be listed on
+    - Turn "Reactions" and "Raise hand" off and click "Start room": a viewer who joins should get neither the reactions button nor the raise hand button
+
+2. Create a session with `disabledFeatures=polls,virtualBackgrounds` (no `record`), join it as a moderator and pick "Class"
+
+    - "Polls", "Virtual backgrounds" and the recording switch should not be listed; the other three should
+    - After "Start room", the gear of "Class" in the "Room modes" tab should list the same, with only "Recording starts on its own" under "Fixed for this session"
+
+3. In a session started with "Class", open the gear of "Class" in the "Room modes" tab, turn "Breakout rooms" off, click "Apply changes" and then "Change room mode"
+
+    - The breakout rooms button should leave the sidebar
+    - Doing the same with the switch back on should bring it back
 
 ### Room mode reported in the meeting's events [(Automated)](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/bigbluebutton-tests/playwright/pre-flight/roomModeReport.spec.ts)
 
