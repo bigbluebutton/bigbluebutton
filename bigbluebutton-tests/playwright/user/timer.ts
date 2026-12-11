@@ -23,9 +23,11 @@ export class Timer extends MultiUsers {
     await this.modPage.hasText(e.stopwatchCurrent, /00:00/, 'should display the initial value of the stopwatch');
     await expect(timerIndicatorLocator).toHaveAccessibleName('Start stopwatch');
     await expect(this.modPage.page.locator(e.timerIndicatorAccessibleTime)).toHaveText('0 seconds');
+    await expect(timerIndicatorLocator).toHaveAccessibleDescription('0 seconds');
     await this.clickOnTimerControl();
     await expect(timerIndicatorLocator).toHaveAccessibleName('Pause stopwatch');
     await expect(this.modPage.page.locator(e.timerIndicatorAccessibleTime)).toHaveText(/^[1-9]\d* seconds?$/);
+    await expect(timerIndicatorLocator).toHaveAccessibleDescription(/^[1-9]\d* seconds?$/);
     await expect
       .poll(() => timeInSeconds(timerCurrentLocator), {
         message: 'should be the current value of the stopwatch timer greater than the initial value',
@@ -101,6 +103,7 @@ export class Timer extends MultiUsers {
     await this.modPage.hasText(e.timerIndicator, /05:00/, 'should display the default duration on the timer indicator');
     await expect(timerIndicatorLocator).toHaveAccessibleName('Start timer');
     await expect(this.modPage.page.locator(e.timerIndicatorAccessibleTime)).toHaveText('5 minutes');
+    await expect(timerIndicatorLocator).toHaveAccessibleDescription('5 minutes');
 
     // a preset sets the duration and a quick-add button adds to it
     await this.modPage.waitAndClick(e.timerPreset10min);
@@ -119,6 +122,7 @@ export class Timer extends MultiUsers {
       this.modPage.page.locator(e.timerIndicatorAccessibleTime),
       'should expose the timer countdown in a readable form to assistive technologies',
     ).toHaveText('10 minutes, 30 seconds');
+    await expect(timerIndicatorLocator).toHaveAccessibleDescription('10 minutes, 30 seconds');
 
     // Arrow-button selection is visual state, not input focus. Starting during
     // its one-second sync interval must leave every input tracking the countdown.
@@ -191,6 +195,7 @@ export class Timer extends MultiUsers {
     await expect(this.modPage.page.locator(e.timerIndicatorAccessibleTime)).toHaveText(
       /^10 minutes(?:, \d+ seconds?)?$/,
     );
+    await expect(timerIndicatorLocator).toHaveAccessibleDescription(/^10 minutes(?:, \d+ seconds?)?$/);
     await expect(this.modPage.page.locator(e.timerHoursInput)).toHaveAttribute('aria-disabled', 'true');
     await expect(this.modPage.page.locator(e.timerMinutesInput)).toHaveAttribute('aria-disabled', 'true');
     await expect(this.modPage.page.locator(e.timerSecondsInput)).toHaveAttribute('aria-disabled', 'true');
@@ -246,6 +251,7 @@ export class Timer extends MultiUsers {
     await expect(this.modPage.page.locator(e.timerIndicatorAccessibleTime)).toHaveText(
       /^10 minutes(?:, \d+ seconds?)?$/,
     );
+    await expect(timerIndicatorLocator).toHaveAccessibleDescription(/^10 minutes(?:, \d+ seconds?)?$/);
     await this.checkStartStopButtonIsStopped(
       'should switch the start/stop button to stopped after clicking on the indicator',
     );
@@ -264,6 +270,7 @@ export class Timer extends MultiUsers {
     await expect(attendeeIndicator).toHaveAttribute('aria-disabled', 'true');
     await expect(attendeeIndicator).toHaveAccessibleName('Timer stopped');
     await expect(this.userPage.page.locator(e.timerIndicatorAccessibleTime)).toHaveText('5 minutes');
+    await expect(attendeeIndicator).toHaveAccessibleDescription('5 minutes');
 
     // presets
     await this.modPage.waitAndClick(e.timerOneMinutePreset);
@@ -289,6 +296,7 @@ export class Timer extends MultiUsers {
     await expect(this.userPage.page.locator(e.timerIndicatorAccessibleTime)).toHaveText(
       /^1 minute(?:, \d+ seconds?)?$/,
     );
+    await expect(userIndicatorLocator).toHaveAccessibleDescription(/^1 minute(?:, \d+ seconds?)?$/);
     const modStartValue = await timeInSeconds(modIndicatorLocator);
     const userStartValue = await timeInSeconds(userIndicatorLocator);
     expect(modStartValue, 'should start counting down from 01:30 for the moderator').toBeLessThanOrEqual(90);

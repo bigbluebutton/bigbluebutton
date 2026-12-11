@@ -220,6 +220,7 @@ const TimerIndicator: React.FC<TimerIndicatorProps> = ({
           hide={sidebarNavigationIsOpen && sidebarContentIsOpen && !running}
           role="button"
           aria-label={accessibleName}
+          aria-describedby="timerIndicatorAccessibleTime"
           aria-disabled={!isModerator}
           tabIndex={0}
           onClick={isModerator ? onClick : () => {}}
@@ -238,7 +239,9 @@ const TimerIndicator: React.FC<TimerIndicatorProps> = ({
             </Styled.TimerTime>
           </Styled.TimerContent>
         </Styled.TimerButton>
-        <span className="sr-only" data-test="timerIndicatorAccessibleTime">{accessibleTime}</span>
+        <span id="timerIndicatorAccessibleTime" className="sr-only" data-test="timerIndicatorAccessibleTime">
+          {accessibleTime}
+        </span>
       </Styled.Timer>
     </Styled.TimerWrapper>
   );
