@@ -13,6 +13,30 @@ import useTimer from '/imports/ui/core/hooks/useTimer';
 import usePreviousValue from '/imports/ui/hooks/usePreviousValue';
 
 const intlMessages = defineMessages({
+  hoursSingular: {
+    id: 'app.timer.aria.hoursSingular',
+    description: 'Accessible timer duration in hours, singular',
+  },
+  hoursPlural: {
+    id: 'app.timer.aria.hoursPlural',
+    description: 'Accessible timer duration in hours, plural',
+  },
+  minutesSingular: {
+    id: 'app.timer.aria.minutesSingular',
+    description: 'Accessible timer duration in minutes, singular',
+  },
+  minutesPlural: {
+    id: 'app.timer.aria.minutesPlural',
+    description: 'Accessible timer duration in minutes, plural',
+  },
+  secondsSingular: {
+    id: 'app.timer.aria.secondsSingular',
+    description: 'Accessible timer duration in seconds, singular',
+  },
+  secondsPlural: {
+    id: 'app.timer.aria.secondsPlural',
+    description: 'Accessible timer duration in seconds, plural',
+  },
   timerRunningModerator: {
     id: 'app.timer.aria.timerRunningModerator',
     description: 'Accessible name for a running timer that a moderator can pause',
@@ -157,6 +181,25 @@ const TimerIndicator: React.FC<TimerIndicatorProps> = ({
   }, [running, songTrackState]);
 
   const onClick = running ? stopTimer : startTimer;
+  const timeInSeconds = Math.max(0, Math.floor(timePassed / 1000));
+  const hours = Math.floor(timeInSeconds / 3600);
+  const minutes = Math.floor((timeInSeconds % 3600) / 60);
+  const seconds = timeInSeconds % 60;
+  const timeParts = [
+    hours > 0 && intl.formatMessage(
+      hours === 1 ? intlMessages.hoursSingular : intlMessages.hoursPlural,
+      { count: hours },
+    ),
+    minutes > 0 && intl.formatMessage(
+      minutes === 1 ? intlMessages.minutesSingular : intlMessages.minutesPlural,
+      { count: minutes },
+    ),
+    (seconds > 0 || timeInSeconds === 0) && intl.formatMessage(
+      seconds === 1 ? intlMessages.secondsSingular : intlMessages.secondsPlural,
+      { count: seconds },
+    ),
+  ].filter((part): part is string => Boolean(part));
+  const accessibleTime = intl.formatList(timeParts, { type: 'unit' });
   const time = humanizeSeconds(Math.floor(timePassed / 1000));
   let accessibleMessage = intlMessages.timerStoppedAttendee;
   if (stopwatch && running && isModerator) accessibleMessage = intlMessages.stopwatchRunningModerator;
@@ -195,10 +238,11 @@ const TimerIndicator: React.FC<TimerIndicatorProps> = ({
               aria-hidden
               ref={timeRef}
             >
-              {time}
+              {humanizeSeconds(timeInSeconds)}
             </Styled.TimerTime>
           </Styled.TimerContent>
         </Styled.TimerButton>
+        <span className="sr-only" data-test="timerIndicatorAccessibleTime">{accessibleTime}</span>
       </Styled.Timer>
     </Styled.TimerWrapper>
   );

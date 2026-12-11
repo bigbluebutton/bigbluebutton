@@ -1,4 +1,3 @@
-import ButtonWrappers from '/imports/ui/components/common/button-wrapper/styles';
 import styled from 'styled-components';
 import { styled as materialStyled } from '@mui/material/styles';
 import { Switch } from '@mui/material';
@@ -311,10 +310,13 @@ export const ExpandIcon = styled.div<{ $expanded: boolean }>`
   }
 `;
 
+// Hidden once collapsed, so the options leave the Tab order and the accessibility tree.
+// The visibility change waits for the collapse animation and is immediate on expand.
 export const MoreOptionsContent = styled.div<{ $expanded: boolean }>`
   overflow: hidden;
   max-height: ${({ $expanded }) => ($expanded ? '300px' : '0')};
-  transition: max-height 0.3s ease;
+  visibility: ${({ $expanded }) => ($expanded ? 'visible' : 'hidden')};
+  transition: max-height 0.3s ease, visibility 0s linear ${({ $expanded }) => ($expanded ? '0s' : '0.3s')};
   padding: ${({ $expanded }) => ($expanded ? '0.25rem 1rem 0.5rem' : '0 1rem')};
   flex-shrink: 0;
 `;
@@ -579,7 +581,10 @@ export const PresentationSelect = styled(Select)`
   }
 `;
 
-export const StartButtonWrapper = styled(ButtonWrappers.FullWidthButtonWrapper)`
+// Pinned to the panel's bottom. It is its own element because it carries the tooltip
+// that explains a disabled Start: a disabled BBButton ignores pointer events
+// (bigbluebutton/bbb-ui-components-react#125).
+export const StartButtonWrapper = styled.div`
   padding: 0.75rem 1rem;
   margin-top: auto;
 `;

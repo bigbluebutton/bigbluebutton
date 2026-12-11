@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# updateRecordings writes metadata.xml again, and keeps the rest of it: the
+# preview images, <data> and the breakout rooms' record IDs, which
+# getRecordings gives as before. Serial, with the recording put back before
+# and after.
+id: updateRecordings.meta.keeps-metadata
+title: updateRecordings keeps the rest of the recording's metadata
+endpoint: updateRecordings
+class: contract
+tags: [ci, serial]
+defs:
+  rec: &rec c9545ca3e346c905698f11cf9affb230763ece35-1700036000000
+steps:
+  - restore: {recordings: [*rec]}
+  - call: updateRecordings
+    params: {recordID: *rec, meta_conform-shape: round}
+    golden: off
+    expect:
+      returncode: SUCCESS
+      xpath: {/response/updated: "true"}
+  - call: getRecordings
+    params: {recordID: *rec}
+    expect:
+      returncode: SUCCESS
+      xpath:
+        /response/recordings/recording/metadata/conform-shape: round
+        /response/recordings/recording/metadata/conform-color: red
+        /response/recordings/recording/playback/format/preview/images/image: {count: 2}
+        /response/recordings/recording/data/format/type: conform-data
+        /response/recordings/recording/breakoutRooms/breakoutRoom: {count: 2}
+teardown:
+  - restore: {recordings: [*rec]}

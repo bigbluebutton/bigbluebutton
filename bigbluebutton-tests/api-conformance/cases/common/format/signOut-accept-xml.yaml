@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Accept: application/xml gets the same XML answer as any other Accept.
+id: signOut.format.accept-xml
+title: signOut answers XML to Accept application/xml
+endpoint: signOut
+class: contract
+tags: [ci]
+steps:
+  - call: signOut
+    headers: {Accept: application/xml}
+    expect: {format: xml, returncode: SUCCESS}

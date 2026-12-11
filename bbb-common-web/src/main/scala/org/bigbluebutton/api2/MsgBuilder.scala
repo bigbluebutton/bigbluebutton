@@ -4,6 +4,7 @@ import org.bigbluebutton.api.messaging.converters.messages._
 import org.bigbluebutton.api.messaging.messages.{ ChatMessageFromApi, RegisterUserSessionToken }
 import org.bigbluebutton.api.service.ServiceUtils
 import org.bigbluebutton.api2.meeting.RegisterUser
+import org.bigbluebutton.api2.util.SpeakerNotesJsonReader
 import org.bigbluebutton.common2.domain.{ DefaultProps, PageVO, PresentationPageConvertedVO, PresentationVO }
 import org.bigbluebutton.common2.msgs._
 import org.bigbluebutton.presentation.messages._
@@ -23,10 +24,10 @@ import scala.util.{ Try, Using }
 object MsgBuilder {
   private lazy val logger: Logger = LoggerFactory.getLogger("msg-builder")
 
-  private def generatePageToken(presId: String, page: Int, secret: String): String = {
+  private def generatePageToken(conference: String, room: String, presId: String, page: Int, secret: String): String = {
     val mac = Mac.getInstance("HmacSHA256")
     mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"))
-    mac.doFinal(s"$presId|$page".getBytes(StandardCharsets.UTF_8)).map("%02x".format(_)).mkString
+    mac.doFinal(s"$conference|$room|$presId|$page".getBytes(StandardCharsets.UTF_8)).map("%02x".format(_)).mkString
   }
 
   def buildDestroyMeetingSysCmdMsg(msg: DestroyMeetingMessage): BbbCommonEnvCoreMsg = {
@@ -102,8 +103,8 @@ object MsgBuilder {
     BbbCommonEnvCoreMsg(envelope, req)
   }
 
-  def generatePresentationPage(presId: String, presBaseUrl: String, presParentPath: String, page: Int, pageTokenSecret: String = ""): PresentationPageConvertedVO = {
-    val pageToken = if (pageTokenSecret.nonEmpty) generatePageToken(presId, page, pageTokenSecret) else ""
+  def generatePresentationPage(conference: String, room: String, presId: String, presBaseUrl: String, presParentPath: String, page: Int, pageTokenSecret: String = ""): PresentationPageConvertedVO = {
+    val pageToken = if (pageTokenSecret.nonEmpty) generatePageToken(conference, room, presId, page, pageTokenSecret) else ""
     val tokenParam = if (pageToken.nonEmpty) "?pageToken=" + pageToken else ""
     val thumbUrl = presBaseUrl + "/thumbnail/" + page + tokenParam
     val txtUrl = presBaseUrl + "/textfiles/" + page + tokenParam
@@ -127,10 +128,33 @@ object MsgBuilder {
         logger.warn(s"SVG dimensions unresolved from probe (width/height/viewBox absent or unparseable); using defaults ${width.toInt}x${height.toInt} for $pageAbsoluteSvgPath")
     }
 
-    val content = Try {
-      val maxChars: Int = 1024 * 1024 // limit ~1 MB to avoid OOM
-      val pageAbsoluteTxtPath = presParentPath + "/textfiles/slide-" + page.toString + ".txt"
-      Using(Source.fromFile(pageAbsoluteTxtPath, StandardCharsets.UTF_8.name())) { source =>
+    val content = readPageTextFile(presParentPath + "/textfiles/slide-" + page.toString + ".txt")
+    val speakerNotes = readPageTextFile(presParentPath + "/speakernotes/slide-" + page.toString + ".txt")
+    val speakerNotesJson = SpeakerNotesJsonReader.readValidJson(
+      Paths.get(presParentPath, "speakernotes", s"slide-$page.json")
+    ).getOrElse("")
+    val slideTitle = readPageTextFile(presParentPath + "/speakernotes/slide-" + page.toString + ".title.txt")
+
+    PresentationPageConvertedVO(
+      id = s"$presId/$page",
+      num = page,
+      urls = urls,
+      content = content,
+      speakerNotes = speakerNotes,
+      speakerNotesJson = speakerNotesJson,
+      slideTitle = slideTitle,
+      current = page == 1,
+      width = width,
+      height = height,
+      pageToken = pageToken
+    )
+  }
+
+  /** Reads a per-page UTF-8 text file, capped at ~1 MB to avoid OOM; a missing or unreadable file yields "". */
+  private def readPageTextFile(path: String): String = {
+    Try {
+      val maxChars: Int = 1024 * 1024
+      Using(Source.fromFile(path, StandardCharsets.UTF_8.name())) { source =>
         val buffer = new StringBuilder
         val iter = source.iter
         var count = 0
@@ -141,17 +165,6 @@ object MsgBuilder {
         buffer.toString()
       }.get
     }.getOrElse("")
-
-    PresentationPageConvertedVO(
-      id = s"$presId/$page",
-      num = page,
-      urls = urls,
-      content = content,
-      current = page == 1,
-      width = width,
-      height = height,
-      pageToken = pageToken
-    )
   }
 
   def buildPresentationPageConvertedSysMsg(msg: DocPageGeneratedProgress, pageTokenSecret: String = ""): BbbCommonEnvCoreMsg = {
@@ -159,7 +172,7 @@ object MsgBuilder {
     val envelope = BbbCoreEnvelope(PresentationPageConvertedSysMsg.NAME, routing)
     val header = BbbClientMsgHeader(PresentationPageConvertedSysMsg.NAME, msg.meetingId, msg.authzToken)
 
-    val page = generatePresentationPage(msg.presId, msg.presBaseUrl, msg.presParentPath, msg.page.intValue(), pageTokenSecret)
+    val page = generatePresentationPage(msg.meetingId, msg.meetingId, msg.presId, msg.presBaseUrl, msg.presParentPath, msg.page.intValue(), pageTokenSecret)
 
     val body = PresentationPageConvertedSysMsgBody(
       podId = msg.podId,
@@ -232,6 +245,18 @@ object MsgBuilder {
     BbbCommonEnvCoreMsg(envelope, req)
   }
 
+  // As buildPresentationConversionRateLimitedMsg: bbb-apps-akka tells the two apart by messageKey.
+  def buildPresentationUploadFailedMsg(msg: PresentationUploadFailed): BbbCommonEnvCoreMsg = {
+    val routing = collection.immutable.HashMap("sender" -> "bbb-web")
+    val envelope = BbbCoreEnvelope(PresentationConversionFailedErrorSysPubMsg.NAME, routing)
+    val header = BbbClientMsgHeader(PresentationConversionFailedErrorSysPubMsg.NAME, msg.meetingId, "notUsed")
+    val body = PresentationConversionFailedErrorSysPubMsgBody(podId = msg.podId, messageKey = msg.messageKey,
+      presentationId = msg.presentationId, presName = msg.filename, meetingId = msg.meetingId,
+      errorDetail = msg.errorDetail)
+    val req = PresentationConversionFailedErrorSysPubMsg(header, body)
+    BbbCommonEnvCoreMsg(envelope, req)
+  }
+
   def buildPresentationConversionEndedSysMsg(msg: DocPageCompletedProgress): BbbCommonEnvCoreMsg = {
     val routing = collection.immutable.HashMap("sender" -> "bbb-web")
     val envelope = BbbCoreEnvelope(PresentationConversionEndedSysMsg.NAME, routing)
@@ -251,7 +276,7 @@ object MsgBuilder {
     val envelope = BbbCoreEnvelope(PresentationConversionCompletedSysPubMsg.NAME, routing)
     val header = BbbClientMsgHeader(PresentationConversionCompletedSysPubMsg.NAME, msg.meetingId, msg.authzToken)
 
-    val pages = generatePresentationPages(msg.presId, msg.numPages.intValue(), msg.presBaseUrl, pageTokenSecret)
+    val pages = generatePresentationPages(msg.meetingId, msg.meetingId, msg.presId, msg.numPages.intValue(), msg.presBaseUrl, pageTokenSecret)
     val presentation = PresentationVO(msg.presId, msg.temporaryPresentationId, msg.filename,
       current = msg.current.booleanValue(), pages.values.toVector, msg.downloadable.booleanValue(),
       msg.removable.booleanValue(),
@@ -263,13 +288,13 @@ object MsgBuilder {
     BbbCommonEnvCoreMsg(envelope, req)
   }
 
-  def generatePresentationPages(presId: String, numPages: Int, presBaseUrl: String, pageTokenSecret: String = ""): scala.collection.immutable.Map[String, PageVO] = {
+  def generatePresentationPages(conference: String, room: String, presId: String, numPages: Int, presBaseUrl: String, pageTokenSecret: String = ""): scala.collection.immutable.Map[String, PageVO] = {
     val pages = new scala.collection.mutable.HashMap[String, PageVO]
     for (i <- 1 to numPages) {
       val id = presId + "/" + i
       val num = i
       val current = if (i == 1) true else false
-      val pageToken = if (pageTokenSecret.nonEmpty) generatePageToken(presId, i, pageTokenSecret) else ""
+      val pageToken = if (pageTokenSecret.nonEmpty) generatePageToken(conference, room, presId, i, pageTokenSecret) else ""
       val tokenParam = if (pageToken.nonEmpty) "?pageToken=" + pageToken else ""
       val thumbnail = presBaseUrl + "/thumbnail/" + i + tokenParam
 

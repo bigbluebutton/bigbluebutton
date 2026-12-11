@@ -48,6 +48,9 @@ class PresentationService {
 	def presentationBaseUrl
 	def preUploadedPresentationOverrideDefault
 	def scanUploadedPresentationFiles
+	// Not read: PresentationController checks page tokens with the pageTokenKey bean. It stays
+	// as the target of a leftover beans.presentationService.pageTokenSecret line, which Grails
+	// applies to this bean.
 	def pageTokenSecret
 	def numDownloadThreads
 
@@ -111,7 +114,7 @@ class PresentationService {
 	}
 
 	def deletePresentation = {conf, room, filename ->
-		def directory = new File(roomDirectory(conf, room).absolutePath + File.separatorChar + filename)
+		def directory = presentationDirectory(conf, room, filename)
 		deleteDirectory(directory)
 	}
 
@@ -153,6 +156,15 @@ class PresentationService {
 
 	def processUploadedPresentation = { uploadedPres ->
 		// Run conversion on another thread to allow multiple conversions to run simultaneously
+		whenMeetingStarted(uploadedPres.getMeetingId()) {
+			documentConversionService.processDocument(uploadedPres, Boolean.parseBoolean(scanUploadedPresentationFiles))
+		}
+	}
+
+	// Runs work on its own thread once the meeting has started (checked every second, for up to 10 s).
+	// akka-apps drops a message for a meeting it hasn't made yet, and create's documents are handled
+	// while the meeting's own create message is still on its way there.
+	void whenMeetingStarted(String meetingId, Closure work) {
 		def scheduler = Executors.newSingleThreadScheduledExecutor()
 		def startTime = System.currentTimeMillis()
 		def timeout = 10000 // 10 secs
@@ -160,19 +172,19 @@ class PresentationService {
 		scheduler.scheduleWithFixedDelay({
 			long elapsedTime = System.currentTimeMillis() - startTime
 			if (elapsedTime >= timeout) {
-				log.error "It was not able to find the meeting within 10 seconds. [meetingId: ${uploadedPres.getMeetingId()}]"
+				log.error "It was not able to find the meeting within 10 seconds. [meetingId: ${meetingId}]"
 				scheduler.shutdown()
 				return
 			}
 
 			// Check if meeting is already started
-			Meeting meeting = ServiceUtils.findMeetingFromMeetingID(uploadedPres.getMeetingId())
+			Meeting meeting = ServiceUtils.findMeetingFromMeetingID(meetingId)
 			boolean isStarted = meeting != null && meeting.getStartTime() != 0
 
 			if (isStarted) {
 				log.debug "Meeting is already started, it will proceed with presentation upload"
 				try {
-					documentConversionService.processDocument(uploadedPres, Boolean.parseBoolean(scanUploadedPresentationFiles))
+					work()
 				} catch (Throwable e) {
 					log.error "Error in Presentation service:", e
 				} finally {
@@ -189,55 +201,78 @@ class PresentationService {
 	}
 
 	def showSvgImage(String conf, String room, String presentationName, String id) {
-		new File(roomDirectory(conf, room).absolutePath + File.separatorChar + presentationName + File.separatorChar + "svgs" + File.separatorChar + "slide${id}.svg")
+		resolvePresentationFile(conf, room, presentationName, "svgs", "slide${id}.svg")
 	}
 
 	def showThumbnail = {conf, room, presentationName, thumb ->
-		def thumbFile = roomDirectory(conf, room).absolutePath + File.separatorChar + presentationName + File.separatorChar +
-				"thumbnails" + File.separatorChar + "thumb-${thumb}.png"
-		log.debug "showing $thumbFile"
+		def thumbFile = resolvePresentationFile(conf, room, presentationName, "thumbnails", "thumb-${thumb}.png")
+		log.debug "showing ${thumbFile.absolutePath}"
 
-		new File(thumbFile)
+		thumbFile
 	}
 
 	def showPng = {conf, room, presentationName, page ->
-		def pngFile = roomDirectory(conf, room).absolutePath + File.separatorChar + presentationName + File.separatorChar +
-				"pngs" + File.separatorChar + "slide-${page}.png"
-		log.debug "showing $pngFile"
+		def pngFile = resolvePresentationFile(conf, room, presentationName, "pngs", "slide-${page}.png")
+		log.debug "showing ${pngFile.absolutePath}"
 
-		new File(pngFile)
+		pngFile
 	}
 
 	def showTextfile = {conf, room, presentationName, textfile ->
-		def txt = roomDirectory(conf, room).absolutePath + File.separatorChar + presentationName + File.separatorChar +
-				"textfiles" + File.separatorChar + "slide-${textfile}.txt"
-		log.debug "showing $txt"
+		def txt = resolvePresentationFile(conf, room, presentationName, "textfiles", "slide-${textfile}.txt")
+		log.debug "showing ${txt.absolutePath}"
 
-		new File(txt)
+		txt
 	}
 
 	def numberOfThumbnails = {conf, room, name ->
-		def thumbDir = new File(roomDirectory(conf, room).absolutePath + File.separatorChar + name + File.separatorChar + "thumbnails")
+		def thumbDir = resolvePresentationFile(conf, room, name, "thumbnails")
 		thumbDir.listFiles().length
 	}
 
 	def numberOfSvgs = {conf, room, name ->
-		def SvgsDir = new File(roomDirectory(conf, room).absolutePath + File.separatorChar + name + File.separatorChar + "svgs")
+		def SvgsDir = resolvePresentationFile(conf, room, name, "svgs")
 		SvgsDir.listFiles().length
 	}
 
 	def numberOfTextfiles = {conf, room, name ->
-		log.debug roomDirectory(conf, room).absolutePath + File.separatorChar + name + File.separatorChar + "textfiles"
-		def textfilesDir = new File(roomDirectory(conf, room).absolutePath + File.separatorChar + name + File.separatorChar + "textfiles")
+		def textfilesDir = resolvePresentationFile(conf, room, name, "textfiles")
+		log.debug textfilesDir.absolutePath
 		textfilesDir.listFiles().length
 	}
 
 	def roomDirectory = {conf, room ->
-		return new File(presentationDir + File.separatorChar + conf + File.separatorChar + room)
+		File conferenceDirectory = resolveContained(new File(presentationDir as String), conf, "conference")
+		resolveContained(conferenceDirectory, room, "room")
+	}
+
+	File presentationDirectory(Object conf, Object room, Object presentationName) {
+		resolveContained(roomDirectory(conf, room), presentationName, "presentation_name")
+	}
+
+	private File resolvePresentationFile(Object conf, Object room, Object presentationName, Object... path) {
+		File current = presentationDirectory(conf, room, presentationName)
+		path.each { segment -> current = resolveContained(current, segment, "presentation path") }
+		current
+	}
+
+	private static File resolveContained(File parent, Object segment, String name) {
+		String value = segment?.toString()
+		if (!value || value == "." || value == ".." || value.contains('/') || value.contains('\\') || new File(value).isAbsolute()) {
+			throw new IllegalArgumentException("Invalid ${name}")
+		}
+
+		File canonicalParent = parent.canonicalFile
+		File canonicalTarget = new File(canonicalParent, value).canonicalFile
+		String prefix = canonicalParent.path + File.separator
+		if (!canonicalTarget.path.startsWith(prefix)) {
+			throw new IllegalArgumentException("Invalid ${name}")
+		}
+		canonicalTarget
 	}
 
 	def testConversionProcess() {
-		File presDir = new File(roomDirectory(testConferenceMock, testRoomMock).absolutePath + File.separatorChar + testPresentationName)
+		File presDir = presentationDirectory(testConferenceMock, testRoomMock, testPresentationName)
 
 		if (presDir.exists()) {
 			File pres = new File(presDir.getAbsolutePath() + File.separatorChar + testUploadedPresentation)

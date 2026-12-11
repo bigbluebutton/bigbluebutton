@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# bigbluebutton-api-php's getRecordingTextTracks sends recordID and reads
+# the JSON answer's tracks, each one's href, kind, label, lang and source
+# (bigbluebutton/bigbluebutton-api-php@7152515e23, src/BigBlueButton.php:
+# 548-553, src/Responses/GetRecordingTextTracksResponse.php,
+# src/Core/Track.php). A1 has two tracks. Serial, like every case that
+# gets tokens from getRecordingTextTracks.
+id: getRecordingTextTracks.api-php.tracks
+title: bigbluebutton-api-php's getRecordingTextTracks gives each track's fields it reads
+endpoint: getRecordingTextTracks
+class: contract
+tags: [ci, serial]
+requires: [recordings-fs]
+steps:
+  - call: getRecordingTextTracks
+    sign: sha256
+    params: {recordID: e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000}
+    expect:
+      format: json
+      returncode: SUCCESS
+      jsonpath:
+        $.response.tracks[*]: {count: 2}
+        $.response.tracks[0].href: {exists: true}
+        $.response.tracks[0].kind: subtitles
+        $.response.tracks[0].label: English
+        $.response.tracks[0].lang: en
+        $.response.tracks[0].source: upload

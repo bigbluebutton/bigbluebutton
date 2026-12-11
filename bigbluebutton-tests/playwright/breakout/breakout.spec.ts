@@ -109,6 +109,13 @@ test.describe.parallel('Breakout', { tag: '@ci' }, () => {
       await create.inheritLockSettingsCheckboxIsNotOffered();
     });
 
+    test('Collapsed more options are hidden from the keyboard', async ({ browser, context, page }, testInfo) => {
+      linkIssue(26817);
+      const create = new Create(browser, context);
+      await create.initModPage(page, { testInfo });
+      await create.collapsedMoreOptionsAreHiddenFromKeyboard();
+    });
+
     test('Locked recording setting forces the record option on', async ({ browser, context, page }, testInfo) => {
       const create = new Create(browser, context);
       await create.initModPage(page, {
@@ -359,6 +366,24 @@ test.describe.parallel('Breakout', { tag: '@ci' }, () => {
       await join.initPages(page, testInfo);
       await join.create();
       await join.moveUserToOtherRoom();
+    });
+
+    test('Unassign user from breakout room with the remove button', async ({ browser, context, page }, testInfo) => {
+      const join = new Join(browser, context);
+      await join.initPages(page, testInfo);
+      await join.create();
+      await join.unassignUserFromRoom('removeButton');
+    });
+
+    test('Unassign user from breakout room by dragging them to the unassigned list', async ({
+      browser,
+      context,
+      page,
+    }, testInfo) => {
+      const join = new Join(browser, context);
+      await join.initPages(page, testInfo);
+      await join.create();
+      await join.unassignUserFromRoom('dragToUnassigned');
     });
 
     test('Export breakout room shared notes', async ({ browser, context, page }, testInfo) => {

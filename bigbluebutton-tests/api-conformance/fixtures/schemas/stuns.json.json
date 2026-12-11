@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "stuns, JSON",
+  "description": "Every recorded answer of this shape, as the recordings hold it: normalized, so masked values read <time>, <random> and so on. Made by bbb-conform schemas from the recordings: record the cases again and run it, rather than edit this file.",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/error"
+    }
+  ],
+  "$defs": {
+    "error": {
+      "type": "object",
+      "properties": {
+        "logoutURL": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "returncode": {
+          "type": "string",
+          "enum": [
+            "FAILED"
+          ]
+        }
+      },
+      "required": [
+        "logoutURL",
+        "message",
+        "returncode"
+      ],
+      "additionalProperties": false
+    }
+  }
+}
