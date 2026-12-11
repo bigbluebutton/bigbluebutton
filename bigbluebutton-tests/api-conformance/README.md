@@ -10,7 +10,7 @@ GraphQL as them (`graphql`), checks what the server did on the redis bus, in
 redis and on disk (`bus`, `redis` and `fs`, through a [tap](#the-tap-tap)),
 checks the callbacks and fetches it sent (`sink`, through a
 [sink](#the-sink-sink)), and records what a server answers. Cases that use
-`env` steps or response schemas are skipped until those are implemented.
+`env` steps or a `schema` check are skipped until those are implemented.
 bbb-api isn't in this tree yet; `targets/bbb-api.yaml` and
 `expectations/bbb-api.yaml` are ready for it.
 
@@ -19,10 +19,14 @@ runner/                  the bbb-conform Go module
   schema/case.schema.json  the case format, as JSON Schema
   testdata/cases/          worked examples of every feature
   testdata/smoke/          a quick check of a live server
-cases/<area>/<group>/    the suite's cases, e.g. cases/common/checksum/, cases/join/guest/ or
-                           cases/connection/authz/ (the nginx auth hooks)
-fixtures/                files cases refer to or the sink serves (bodies, presentations, plugins)
+cases/<area>/<group>/    the suite's cases, e.g. cases/common/checksum/, cases/join/guest/,
+                           cases/connection/authz/ (the nginx auth hooks) or
+                           cases/system/keepalive/ (what bbb-web does unasked)
+fixtures/                files cases refer to or the sink serves (bodies, presentations, plugins),
+                           and the response schemas (fixtures/schemas/)
 golden/<target>/         reviewed recordings of what a server answered
+catalogue/               the tables of bbb-web's settings (settings.yaml) and of its routes,
+                           documented params and messageKeys (endpoints.yaml)
 masks.yaml               extra normalization rules for diff and recordings
 masks.d/                 more of them, for a server that answers more than the suite records
 env/                     the Tier 1 stack (make -C env up) and config profiles
@@ -108,6 +112,17 @@ capability, for the stuns cases that check TURN credentials, while
 `TURN_SECRET` holds the TURN servers' shared secret. Listing the capability
 without the var's value is an error.
 
+Two of its vars say how the server differs from a full install, and only
+Tier 1 sets them. `BBB_SHIPPED_SETTINGS` grants `shipped-settings`: bbb-web
+runs the shipped value of each setting no profile switches, apart from the
+host, the salt and `fetchUrlAllowedLocalHosts`. A full install made for
+testing may change a few; `.github/actions/install-bbb` turns
+`allowOverrideClientSettingsOnCreateCall` on for the Playwright suite. A
+case that checks the shipped value of such a setting requires
+`shipped-settings`. `BBB_RECORDINGS_UNPROCESSED` grants
+`recordings-unprocessed`: nothing archives a recorded meeting. Leave both
+unset on a full install, and those cases are skipped there.
+
 `sinkLocalUrl` is for the cases that check the server won't fetch from a
 local address its settings don't list (`fetchUrlAllowedLocalHosts`). Set
 it only where the server reaches the sink at that address and the
@@ -172,7 +187,8 @@ profiles:
 **Profiles on a full install.** `targets/bbb-web.yaml` lists the suite's
 profiles with `env/full-install/profile.sh` as their command. Each profile
 is an overlay, `env/bbb-web/profiles/<name>.properties`, and some also have
-akka-apps settings, `<name>.akka.conf` (HOCON; `chapter-breaks` does):
+akka-apps settings, `<name>.akka.conf` (HOCON; `chapter-breaks` and
+`pod-limit` do):
 
 ```sh
 export BBB_EXEC="docker exec -i bbb40"     # or local, or "ssh root@host"
@@ -250,7 +266,7 @@ go run ./cmd/bbb-conform run --target ../targets/bbb-web.yaml --cases ../cases -
 |---|---|
 | `debs` | Builds the five packages the stack runs (bbb-web, bbb-apps-akka, bbb-graphql-server, bbb-graphql-middleware, bbb-graphql-actions) with their own build scripts, in the image CI builds them in. `PKGS=bbb-web` builds one. About 20 minutes cold. |
 | `up` | Renders the configuration, builds what changed and starts the stack, then waits until every service is healthy (about a minute). `CLAMAV=1` adds a ClamAV daemon. `COVERAGE=1` starts bbb-web with JaCoCo's agent (see [Coverage](#coverage-coverage)). |
-| `env` | Prints the variables the runner reads: `BBB_URL`, `BBB_SECRET`, `BBB_PAGE_TOKEN_SECRET`, `BBB_TAP_URL`, `BBB_TAP_TOKEN`, `BBB_SINK_URL`, `BBB_SINK_READ_URL`, `BBB_SINK_HTTP_URL`, `BBB_SINK_LOCAL_URL`, `BBB_SINK_TOKEN`, `BBB_FIXTURE_URL`, `BBB_WEB_DIRECT_URL`, `TURN_SECRET` (read from `env/bbb-web/turn-stun-servers.xml`), `BBB_PROFILE_CMD` and `SSL_CERT_FILE`. The tokens are made once, in `env/.state/tokens.env`. |
+| `env` | Prints the variables the runner reads: `BBB_URL`, `BBB_SECRET`, `BBB_TAP_URL`, `BBB_TAP_TOKEN`, `BBB_SINK_URL`, `BBB_SINK_READ_URL`, `BBB_SINK_HTTP_URL`, `BBB_SINK_LOCAL_URL`, `BBB_SINK_TOKEN`, `BBB_FIXTURE_URL`, `BBB_WEB_DIRECT_URL`, `TURN_SECRET` (read from `env/bbb-web/turn-stun-servers.xml`), `BBB_PROFILE_CMD`, `BBB_SHIPPED_SETTINGS`, `BBB_RECORDINGS_UNPROCESSED` and `SSL_CERT_FILE`. The tokens are made once, in `env/.state/tokens.env`. |
 | `profile` | `NAME=reveal-version` switches bbb-web to a profile in `env/bbb-web/profiles/`, `NAME=default` back; without `NAME`, prints the one in force. Cases use it through `BBB_PROFILE_CMD`. |
 | `reset` | Starts again from nothing: no meetings, an empty data directory, the default profile. A profile switch waits until it is done. |
 | `check-copies` | Warns about the package files Tier 1 mirrors by hand that changed since it last followed them (see below). |
@@ -292,7 +308,8 @@ access for the first build.
   and a TURN server (`env/bbb-web/turn-stun-servers.xml`). Timeouts are the
   stock ones. One setting is the suite's: `fetchUrlAllowedLocalHosts`
   lists `sink.test`, since bbb-web fetches from and calls back to a private
-  address only for a host listed there.
+  address only for a host listed there. Every other setting has its
+  shipped value, so `make env` sets `BBB_SHIPPED_SETTINGS`.
 - **Where it differs from a packaged server:**
   - converters run without systemd's memory limit and sandbox, and
     LibreOffice (the build the packages use) runs in bbb-web's container,
@@ -302,7 +319,7 @@ access for the first build.
   - nginx terminates TLS itself, on port 8443;
   - there is no FreeSWITCH, LiveKit, shared notes or recording processing:
     messages for them go unanswered, and recording markers stay where
-    bbb-web writes them;
+    bbb-web writes them, so `make env` sets `BBB_RECORDINGS_UNPROCESSED`;
   - bbb-api isn't part of it yet.
 - **What it mirrors by hand.** Parts of the packages are copied rather
   than run: bbb-web's Depends and the edits its install script makes,
@@ -512,7 +529,7 @@ to an end callback.
 | `_first=N` | The params above apply to the first N requests to the path that it still holds; later ones get a plain answer. `_status=500&_first=1` fails once, then succeeds. Only under a key. |
 | `_after=N` | The params above apply only after the first N requests to the path that it still holds, which get a plain answer; with `_first=M`, to the M requests after those. `_status=500&_after=1` succeeds once, then fails: a fetch whose URL is checked with one request and downloaded with another fails the download only. bbb-web fetches that way, so a case that relies on it is `compat` (`create.fetch.two-requests`); other cases allow one request or two for each URL. Only under a key. |
 | `_expand=1` | A fixture file with each `{{origin}}` replaced by the scheme and host the request reached the sink at, such as `https://sink.test:8444`: a fixture that lists other fixtures' URLs, such as a plugin manifest list, then names the sink the way the server reaches it. Not for generated files. |
-| `_size=N` | A generated file's length; only for `fixtures/generated/`. |
+| `_size=N` | A generated file's length. On another fixture, the length it is padded to with spaces at its end, after `_expand`: a JSON or XML fixture exactly as long as a server's limit, or a byte longer; a fixture already longer than N is a 400. Only for `fixtures/`. |
 
 `_expand` and `_redirect=self` build URLs from the scheme, host and path the
 sink itself sees, so the server must reach the sink directly, not through a
@@ -561,7 +578,9 @@ directory, which needn't exist until one does.
 With `--golden DIR` (e.g. `--golden ../golden/bbb-web`) it also checks the
 recordings: every case with something to record has one, none is stale or
 holds a secret, all come from one target, and none records a case that no
-longer exists. `go test ./...` runs this on the suite's `cases/` and
+longer exists. It then checks the [response schemas](#response-schemas-schemas)
+in the fixtures directory's `schemas/` against the recordings, if it has
+any. `go test ./...` runs this on the suite's `cases/` and
 `golden/bbb-web/`, and checks that every profile a case asks for is listed
 in `targets/bbb-web.yaml`; it skips that test when `cases/` is missing,
 unless `BBB_CONFORM_SUITE=1`. CI runs gofmt, `go vet` and these tests on
@@ -790,6 +809,71 @@ $.value.color "blue"
 - **Stale:** a case's sections follow from the case alone. When the case
   changes so that they no longer match, record it again.
 
+## Response schemas: `schemas`
+
+`fixtures/schemas/` holds a JSON Schema for each call or route the
+recordings hold answers of, in each body format: `getMeetingInfo.xml.json`,
+`getJoinUrl.json.json`, `version.xml.json` for the API's root call,
+`route-connection-graphql-authz.json.json` for a route of the target. Each
+has, under `$defs`, an `error` schema for the answers whose returncode is
+FAILED and a `success` schema for the others, as far as the recordings have
+them. They describe the fields and values bbb-web answers with, for bbb-api
+and for integrators, as the recordings hold them: normalized, so a masked
+value reads `<time>` or `<random>` rather than what bbb-web sent.
+
+`schemas` makes them from the recordings, and removes the schema files no
+recorded answer is for:
+
+```sh
+go run ./cmd/bbb-conform schemas --cases ../cases --golden ../golden/bbb-web
+```
+
+It reads each recorded answer with a whole XML or JSON body (not one
+ending `body cut short`), from a step that calls the API or a route and is
+compared (not `golden: document`), and folds its lines back into a tree:
+- **XML:** the document element is the one member of an object. An element
+  with no attributes or kids is its text; another is an object, with its
+  attributes as `@name`, its text beside them as `#text`, and its kids. An
+  element that occurs twice under one parent in any answer is an array in
+  all of them.
+- **JSON** is as it was.
+- **Lines don't mark where a repeated element ends:** a path that comes
+  round again starts the next one, and a repeat goes as deep as it can.
+  `<a><b>1</b></a><a><b>2</b></a>` reads as `<a><b>1</b><b>2</b></a>`, and
+  a JSON list's `$.x[].b 1` then `$.x[].c 2` reads as one item
+  `{"b":1,"c":2}`. In the answers the suite records, an element that
+  repeats is an item of one list (`<image>` in `<images>`) or has several
+  kids, and a JSON list's items have the same fields, so this doesn't
+  arise.
+
+Then each schema says:
+- **Fields:** every field an answer of the shape has, and no other. A field
+  every answer has is required. `metadata` and `customdata` take any member,
+  since the request names them (`meta_*`, `userdata-*`).
+- **Values,** as normalized: a `returncode` one of the values seen; a field
+  whose values were all `true` or `false`, either; all integers, an integer;
+  all masks (`<time>`, `<sha1(meetingID)>-<time>`), one of those seen; else
+  any string. An empty value seen beside them stays allowed. A value the
+  case chose, such as `${uid}`, is any string.
+
+`validate --golden` checks them against the recordings, so a recording that
+changes shape fails until the schema follows:
+- each answer fits its shape's schema for its outcome;
+- each field a schema names is in some answer, and each outcome it has
+  is some answer's;
+- each shape has a schema file, and each file a shape;
+- each file is, byte for byte, what `schemas` would write. That covers the
+  checks above, which say what is wrong, and also fails a schema wider than
+  the recordings: one that still allows a value, an array or an outcome
+  after its last answer went.
+
+After a deliberate change, record the cases, run `schemas`, and review the
+schemas' diff with the recordings'. A schema file is never edited by hand.
+
+A case's own `schema` check (`expect: {schema: schemas/x.json}`) isn't run
+yet: the recordings already compare every answer, so checking a schema at
+run time adds something only for a target whose steps aren't recorded.
+
 ## Case format
 
 Keys, step types and their meanings are stable: they won't change
@@ -838,7 +922,7 @@ after 2s with a warning.
 | `endpoint` | The endpoint the case is about. |
 | `class` | `contract` (documented or relied-on behaviour), `compat` (a bbb-web quirk clients may depend on) or `defect` (asserts the *correct* behaviour that bbb-web gets wrong). |
 | `tags` | Any of `ci`, `slow`, `disruptive`, `full-stack`, `presence`, `conversion`, `serial`, `triage`. `triage` marks behaviour still to be classified as contract, compat or defect: until then each of its steps (outside teardown) must say `golden: document` or `off`, which `validate` checks. |
-| `requires` | Capabilities the target must declare, or the case is skipped: `akka`, `presence`, `recordings-fs`, `callbacks`, `presentation-conversion`, `bus`, `fs`, `redis`, `clamav`, `full-stack`, `turn`. A target var can grant one while it has a value, as `turnSecret` grants `turn` and `clamav` (`BBB_CLAMAV`) grants `clamav`. Step types add their own: `presence` and `graphql` add `presence`; `bus`, `fs` and `redis` add themselves; `sink` adds `callbacks`; `restore` adds `recordings-fs`, which a target also has when its tap has [fixture recordings](#fixture-recordings). |
+| `requires` | Capabilities the target must declare, or the case is skipped: `akka`, `presence`, `recordings-fs`, `callbacks`, `presentation-conversion`, `bus`, `fs`, `redis`, `clamav`, `full-stack`, `turn`, `shipped-settings`, `recordings-unprocessed`. A target var can grant one while it has a value, as `turnSecret` grants `turn`, `clamav` (`BBB_CLAMAV`) grants `clamav`, `shippedSettings` (`BBB_SHIPPED_SETTINGS`) grants `shipped-settings` and `recordingsUnprocessed` (`BBB_RECORDINGS_UNPROCESSED`) grants `recordings-unprocessed`. Step types add their own: `presence` and `graphql` add `presence`; `bus`, `fs` and `redis` add themselves; `sink` adds `callbacks`; `restore` adds `recordings-fs`, which a target also has when its tap has [fixture recordings](#fixture-recordings). |
 | `profile` | A named config overlay the target must run with, e.g. one with short timeouts. |
 | `variants` | See below. |
 | `defs` | Ignored. A place to define YAML anchors. |
@@ -1201,7 +1285,7 @@ key. A key is one path segment: no `/`, and neither `fixtures`,
 | Key | Meaning |
 |---|---|
 | `call` | An API call name, sent to the target's API prefix. `""` is the version endpoint. |
-| `route`, `pathParams` | A non-API route (presentation, connection, textTrack), mapped per target. A `subrequest` route sends the client's `baseUrl` cookies and keeps none; any other route keeps and sends cookies as an API call does ([routes](#target-files)). |
+| `route`, `pathParams` | A non-API route (presentation, connection, textTrack) or the API prefix itself (`api-root`, with its trailing slash), mapped per target. A `subrequest` route sends the client's `baseUrl` cookies and keeps none; any other route keeps and sends cookies as an API call does ([routes](#target-files)). |
 | `url` | An absolute URL sent as it is, e.g. a link getJoinUrl returned. |
 | `method` | A HEAD response has no body, so a HEAD step can only check `status`, `headers` and `redirect`, and capture headers. |
 | `params` | Query parameters, in the order written. |
@@ -1274,7 +1358,7 @@ Content-Length). Set Content-Type either here or in `headers`, not both.
 | `jsonpath` | JSONPath (RFC 9535) → matcher. |
 | `body` | The whole body as text. |
 | `redirect` | `{host, path, query: {name: matcher}}`, from the parsed Location header. |
-| `schema` | A response schema under `fixtures/` (skipped until response schemas exist). |
+| `schema` | A response schema under `fixtures/`, such as `schemas/getMeetingInfo.xml.json` (not run yet: see [Response schemas](#response-schemas-schemas)). |
 
 A response whose body ends before it should (short of its
 Content-Length, or of its last chunk) fails its step with a `body` check,
@@ -1368,6 +1452,9 @@ How much of bbb-web's code the suite reaches, measured while the suite runs
 unchanged: bbb-web runs with [JaCoCo](https://www.jacoco.org/)'s agent, and
 the report is built from the class files of the build that ran. The suite
 adds no unit tests for this; it is the coverage of these black-box cases.
+Which settings the cases check is in [Settings](#settings-settings), and
+which routes, params and keys in [Endpoints](#endpoints-endpoints):
+coverage can't show either.
 
 ```sh
 make -C env up COVERAGE=1     # bbb-web with the agent
@@ -1409,10 +1496,33 @@ go run ./cmd/bbb-conform coverage --report ../out/coverage/jacoco.xml \
   file and prints what the suite reached. `--md` writes a per-package table,
   `--untriaged` lists the methods it doesn't reach that the triage file
   doesn't account for, and `--write-baseline` writes the numbers as a
-  baseline. With `--baseline`, a package whose share of reached methods is
-  more than `--drop-tolerance` percentage points (0.5) below it is a warning;
-  `--fail-on-drop` makes it fail. A triage file that doesn't fit the report
-  fails (exit 1), and then `--write-baseline` writes nothing.
+  baseline. With `--baseline`, a method the baseline reached that the run
+  doesn't is a warning. A method gone from the code isn't one, but a
+  package in scope that the report has no method in is lost whole: the run
+  measured less. A member's closures and lambdas, and a class's anonymous
+  classes, which adding one renumbers, count by how many of them are
+  reached, so one lost while another is gained there goes unseen.
+  `--fail-on-drop` fails the run when there are more such methods than
+  `--drop-allowance` (0): runs differ by a few methods, which wait on
+  timing. A package with no method in scope shows
+  `n/a`. A triage file that doesn't fit the report fails (exit 1), or with
+  `--warn-on-problems` is a warning; either way `--md` lists its problems
+  and `--write-baseline` writes nothing.
+- **When CI fails on a drop.** After a passing suite, the PR job compares
+  the run with `coverage/baseline.json` and fails when it reaches fewer of
+  the baseline's methods than the allowance lets go. A triage file that
+  doesn't fit the report, and a report that can't be made, are only
+  warnings. The job summary names the methods, and any such loss, even
+  within the allowance, is an annotation on the run. For each method, add
+  a case that reaches it, or, if the change made it unreachable, give it a
+  triage entry and commit the run's own baseline: the job writes it with
+  `--write-baseline` whenever the triage file fits the report, as
+  `coverage/baseline.json` in the `api-conformance-bbb-web` artifact.
+  Take it only from a run whose list holds just the methods the change
+  meant to leave: the new baseline also drops any method that run missed
+  by chance. A change that reaches more needs nothing: the baseline is a
+  floor, and moving it up is for whoever wants to (the artifact has a
+  baseline to take).
 - **Methods, branches and lines.** The triage file and the baseline
   comparison work on methods. Methods and branches leave out the methods an
   ignore rule names (a branch belongs to one method). Lines are JaCoCo's
@@ -1425,10 +1535,16 @@ go run ./cmd/bbb-conform coverage --report ../out/coverage/jacoco.xml \
 ```yaml
 scope:                       # the packages measured; each takes in its subpackages
   - org.bigbluebutton.web
-ignore:                      # methods compilers generate, left out of the method numbers
-  - classes: "org.bigbluebutton.api2.**"      # * within a name segment, ** across
+ignore:                      # methods left out of the method numbers
+  - classes: "org.bigbluebutton.api2.**"      # * within a name segment, ** across, {a,b} either
     methods: "copy|copy\\$default\\$\\d+"     # a regular expression for the whole name
     reason: Scala case-class members
+  - classes: "org.bigbluebutton.api2.**"
+    forwarders: true                          # only C's static forwarders to C$
+    reason: Scala static forwarders
+  - classes: "org.bigbluebutton.api2.**"
+    companions: true                          # only a case class's companion apply
+    reason: the companion's apply
 methods:                     # one entry per method in scope the suite doesn't reach
   - class: org.bigbluebutton.api.MeetingService
     method: log
@@ -1441,18 +1557,274 @@ methods:                     # one entry per method in scope the suite doesn't r
     # ref, for case: the case or ticket to cover it in; for leftover: the
     # issue, or the list in this repository, that has it
     ref: "https://github.com/bigbluebutton/bigbluebutton/issues/<n>"
+  - classes: "org.bigbluebutton.api2.domain.{User2,Users}{,$}"   # a group
+    methods: "remove|save"                    # optional: all of their methods
+    outcome: leftover
+    ref: coverage/leftovers.md#user2-model
 ```
+
+An ignore rule leaves out methods compilers generate, and methods no run
+measures the same way twice: bbb-web's shutdown hooks run as it stops,
+when the coverage agent writes its data. A group (`classes`, and
+optionally `methods`, instead of `class` and `method`) takes each
+unreached method it matches that no entry for one method names and no
+earlier group took. A group that takes none is a warning. A `forwarders`
+rule leaves out the methods of a class `C` that have no line and whose
+name and descriptor `C$`, the Scala companion object, has too: the
+object's method does the work. A `companions` rule leaves out an `apply`
+of `C$` that takes what a constructor of `C` takes and returns a `C`, the
+one the Scala compiler writes for a case class (and a hand-written one
+with that signature). `coverage/leftovers.md` describes the code with no
+effect that `leftover` entries point to.
 
 An entry for a method outside the scope, one an ignore rule already leaves
 out, an overloaded name without `desc`, or a method the report doesn't have
-is an error, and so is a scope in which the report has no method the ignore
-rules leave in. An entry for a method the suite now reaches is a warning: the
-entry can go. Like everything public here, a note describes behaviour, never
-a weakness (see [Public-repo rule](#public-repo-rule)).
+is an error, and so is a group that matches no method in scope, a scope
+entry the report has no package in, a scope in which the report has no
+method the ignore rules leave in, and a ref to a file the suite doesn't
+have: a ref with a slash is a path from the suite directory (the one
+`coverage/` is in), and its `#` part, in a Markdown file, must be one of
+the file's headings as GitHub links them (a link, inline HTML or
+`_emphasis_` in a heading isn't followed, nor is a heading underlined with
+`===` or `---`). An entry for a method the suite
+now reaches is a warning: the entry can go. Like everything public here, a
+note describes behaviour, never a weakness (see
+[Public-repo rule](#public-repo-rule)).
 
 **`coverage/baseline.json`** holds the numbers to compare with: the tool,
 the scope, and per package (and in total) the covered and missed methods,
-lines and branches, as `--write-baseline` writes them.
+lines and branches, and the methods reached, as `--write-baseline` writes
+them.
+
+## Settings: `settings`
+
+Coverage can't show whether a setting is tested: a setting that bbb-web
+only passes on to akka-apps runs the same code whatever its value.
+`catalogue/settings.yaml` has a row for each key of
+`bigbluebutton-web/grails-app/conf/bigbluebutton.properties`, in the file's
+order, with the cases that check what it changes, or why none does.
+`bbb-conform settings` checks the table against the file and the suite:
+
+```sh
+cd runner
+go run ./cmd/bbb-conform settings --md ../out/settings.md
+```
+
+It prints the rows counted by kind, and `--md` writes them, the problems and
+the gap rows as Markdown. It exits 1 when the table doesn't fit the file or
+the suite. The runner's CI runs it (`TestSuiteSettings`), also for a PR that
+only changes `bigbluebutton.properties`: a PR that adds a setting, removes
+one or changes its value updates the table too.
+
+A row:
+
+```yaml
+- key: defaultMaxUsers
+  default: "0"
+  reader: paramsProcessorUtil.defaultMaxUsers
+  effect: the participant limit when create has no valid maxParticipants (usersProp.maxUsers)
+  shipped: [create.response.defaults-shipped]
+  other: [create.response.defaults-alt-defaults]
+```
+
+| Field | Meaning |
+|---|---|
+| `key` | The key. |
+| `default` | Its value in the properties file, as Java reads it; quote it, so the text is exact. When the file's value changes, the check fails until the row is updated, so that what the new value changes gets looked at. |
+| `reader` | The bean property the Spring XML (`grails-app/conf/spring/`) sets from it, as `bean.property`, or the code that reads it. |
+| `effect` | What it changes that a client can see. |
+| `shipped` | Cases that check the effect of the shipped value, so they run under no profile that sets the key. |
+| `noShipped` | Instead of `shipped`: why no case does, such as a timeout too long to wait for. |
+| `other` | Cases that run under a profile (`env/bbb-web/profiles/`) that sets another value. |
+| `noOther` | Instead of `other`: why no case does. |
+| `tier1` | Only, and always, for the keys `env/bbb-web/tier1.properties.in` sets: why Tier 1 runs its own value. Their `shipped` cases run under Tier 1's value, and their `other` cases under neither that nor the shipped one. |
+| `outcome` | Instead of cases: `plumbing` (a directory, a connection, a thread pool, a test mock: give `reason`), `no-effect` (nothing reads it, or what reads it changes nothing: give `ref`, such as a section of `coverage/leftovers.md`), `conversion-suite` (the presentation conversion suite, `bigbluebutton-tests/presentation-conversion`, has a profile and a fixture that trip it: give `note`) or `gap` (an effect no case checks yet: give `effect`, and the issue for its cases as `ref`). |
+| `reason`, `ref`, `note` | As above. `ref` and `note` fit any row, e.g. the issue for a missing kind of case. |
+
+A case is named by its ID and variant, as `create.response.defaults-shipped`,
+or by its ID alone, which names its variants: then at least one of them
+must fit. The check fails on:
+- a key with no row, a row for a key the file doesn't have, two rows for one
+  key, or a row out of the file's order;
+- a row without `default` or `reader`, or one whose `default` isn't the
+  file's value; `tier1` missing on a key Tier 1 sets, or given on another;
+- a row with both cases and an outcome, or with neither; an outcome without
+  what it needs (above);
+- a row with cases but without `effect`; with only `noShipped` and
+  `noOther`; with neither `shipped` nor `noShipped`, or both; with neither
+  `other` nor `noOther`, or both;
+- a case the suite doesn't have; a `shipped` case under a profile that sets
+  the key; an `other` case under no profile, under one that doesn't set the
+  key, or under one that sets the shipped value (or Tier 1's); a `shipped`
+  or `other` case under a profile with no `<name>.properties`, which Tier 1
+  can't switch to (`default`, the server's own file, needs none). Values are
+  compared as written: `${...}` in them isn't filled in;
+- a `ref` with a slash that names a file the suite doesn't have, or a
+  heading the file doesn't have, as for the coverage triage's refs. The
+  path is from the suite directory, the one `catalogue/` is in.
+
+**A new setting** gets its row where the key is in the file: find what
+reads it, what a client would see change, and the cases that check that;
+or give it an outcome. Like everything public here, a row describes
+behaviour, never a weakness (see [Public-repo rule](#public-repo-rule)).
+
+## Endpoints: `endpoints`
+
+`catalogue/endpoints.yaml` lists what a client can ask bbb-web for, and
+the keys it can answer with: a row for each route of
+`bigbluebutton-web/grails-app/controllers/org/bigbluebutton/web/UrlMappings.groovy`,
+a row for each param the API docs' tables list
+(`docs/docs/data/<call>.tsx`), with the cases that check what it does, and
+a row for each messageKey bbb-web's code writes, with the cases that check
+a response carries it. `bbb-conform endpoints` checks the table against
+those sources and the suite:
+
+```sh
+cd runner
+go run ./cmd/bbb-conform endpoints --md ../out/endpoints.md
+```
+
+It prints the rows counted by kind, and `--md` writes them, the problems,
+the gap rows and the unreachable keys as Markdown. It exits 1 when the
+table doesn't fit its sources or the suite. The runner's CI runs it
+(`TestSuiteEndpoints`), also for a PR that only changes bbb-web's
+controllers, bbb-common-web's API code or the docs' tables: a PR that adds
+a route, a documented param or a key updates the table too.
+
+A route row:
+
+```yaml
+- path: "/bigbluebutton/api/getMeetingInfo"
+  controller: api
+  methods: {GET: getMeetingInfo, POST: getMeetingInfo}
+  about: "the getMeetingInfo call"
+```
+
+| Field | Meaning |
+|---|---|
+| `path` | The mapping's path, as UrlMappings.groovy writes it. The rows follow its order; after them come the paths that only its catch-all mapping (`/bigbluebutton/$controller/$action?/$id?`) reaches and that cases reach, such as the API prefix itself. |
+| `via` | Only on those: `catch-all`. |
+| `controller` | The controller the mapping names, or, for a `via` row, the one the path names. |
+| `methods` | Each method the mapping takes, and the action it goes to; for a `via` row, the methods the suite relies on, each to the action the path names (`index` when it names none). |
+| `about` | What the route is for. |
+| `outcome` | For a method no case sends: `gap` (give the issue for its cases as `ref`) or `held` (see below). |
+
+The check finds the cases that reach a route by itself: a call step names
+an API path, a `route:` step a path of `targets/bbb-web.yaml`, and a `url:`
+step that starts with `${baseUrl}` its own path. A route row doesn't list
+them. A URL a case captures, such as a slide's address from a conversion
+event, can point anywhere, so it doesn't count: a case that relies on one
+adds a `route:` step to the route. Each path under `/bigbluebutton/` that
+a case reaches needs a row, but those of the cases in
+`cases/common/removed`, which check that a removed call or route stays
+gone.
+
+A param row:
+
+```yaml
+- call: getRecordings
+  name: "state"
+  effect: "lists the recordings in these states; published and unpublished without it"
+  cases: [getRecordings.filters.state]
+```
+
+| Field | Meaning |
+|---|---|
+| `call`, `name` | The docs' table (its file name) and the param's name there. The rows follow the tables, a table at a time, in file name order, and each param in its table's order. |
+| `pattern` | What the cases send for it, when that isn't its name: `meta_*` for `meta`, which stands for the `meta_<name>` params. It can only be the name followed by `_*`. A name with a `*`, such as `userdata-*`, is its own pattern. |
+| `effect` | What it changes that a client can see. |
+| `cases` | Cases that check that, each of which sends the param (its pattern) to the call: in the query, the raw query, a form or multipart body, an inline XML body's `<module name=...>`, or, for `join`, a presence step's join params. A `url:` step to `${baseUrl}/bigbluebutton/api/<call>` sends them too, and those in the URL's own query. |
+| `outcome` | Instead of cases: `gap` (an effect no case checks yet: give `effect`, and the issue for its cases as `ref`), `no-effect` (it changes nothing: give `ref`) or `held` (see below). |
+| `ref`, `note` | As above. They fit any row but a held one. |
+
+A key row:
+
+```yaml
+- key: "duplicateWarning"
+  about: "create was called again for a meeting that exists, with the same passwords or none: SUCCESS, with the existing meeting"
+  cases: [create.duplicates.warning]
+```
+
+| Field | Meaning |
+|---|---|
+| `key` | The key, as the code writes it. The rows are in alphabetical order, case ignored. |
+| `about` | What it tells a client: which calls answer with it, and when. |
+| `cases` | Cases that check a response carries it: a step expects it as the `messageKey` (or an `xpath` to `/response/messageKey`, a `jsonpath` to `$.response.messageKey`), as `/response/errors/error/key`, or in a join redirect's `errors` (`"key":"..."`, with `eq` or `contains`), or the compared recording of one of the case's steps holds it there (for a redirect, in its `errors` parameter). A `regex` that accepts it among others doesn't count, nor does a `golden: document` recording or a stale one. |
+| `outcome` | Instead of cases: `gap` (a key bbb-web answers with that no case checks yet: give `about`, and the issue for its cases as `ref`), `unreachable` (the code writes it, but no response carries it, or only in a race no case can time: give `note`, where the code writes it and why) or `held` (see below). |
+| `ref`, `note` | As above. They fit any row but a held one. |
+
+The check finds the keys in
+`bigbluebutton-web/grails-app/controllers`,
+`bbb-common-web/src/main/java/org/bigbluebutton/api` and
+`bbb-common-web/src/main/scala/org/bigbluebutton/api2/{domain,util}`,
+written as a literal in double or single quotes:
+- a constraint's `key = "k"` or `key() default "k"`;
+- `msgKey = "k"` or `messageKey = "k"`, or a JSON builder's
+  `messageKey "k"`;
+- an errors list's entry, `.add(new String[] {"k", ...})`;
+- an inline `<messageKey>k</messageKey>`;
+- the key argument of a response helper (`invalid`, `respondWithError`,
+  `respondWithJSONError`, `buildError`, `buildMeeting`,
+  `respondWithConference` and the others the check lists), called with
+  parentheses or, at the start of a line, without (`invalid "k", "m"`):
+  a literal, or a `static final` constant of the same file.
+
+Comments, `//` and `/* */`, are left out. A key written another way isn't
+found: a new helper that takes a key, or a key that reaches a helper
+through a variable or another file's constant. Add the helper or the form
+to the check (`runner/internal/endpoints/keys.go`).
+The presentation code's keys, and those of api2's bus code
+(`MsgBuilder.scala`, `bus/`, `meeting/`), go to akka-apps over the bus,
+not in a response, and aren't scanned.
+
+**`held`** marks a row the suite doesn't cover in public for now. A held
+row has no `ref` or `note`, nor a param's `effect` or a key's `about`, and
+the summary doesn't list it: the table says no more about it.
+
+A case is named by its ID and variant, as `getRecordings.filters.state-any`,
+or by its ID alone, which names its variants: then at least one of them
+must send the param, or check the key. The check fails on:
+- a route or documented param with no row, a row for a path UrlMappings.groovy
+  doesn't map (without `via`) or a param the docs don't list, two rows for
+  one, or a row out of its source's order;
+- a route row whose `controller` or `methods` aren't the mapping's; a `via`
+  row for a path the file maps, or one the catch-all can't reach, or whose
+  `controller` or actions aren't the path's;
+- a route row without `about`; a method that no case sends, without an
+  outcome; an outcome where the check finds cases for every method;
+- a path under `/bigbluebutton/` that cases reach but no row covers (the
+  problem lists them), such as a controller only the catch-all reaches;
+- a param row whose call has no route row; a `pattern` other than its
+  name followed by `_*`; a row with both cases and an
+  outcome, or with neither (the problem lists cases that send the param);
+  cases without `effect`; a case the suite doesn't have, or one that doesn't
+  send the param to the call; an outcome without what it needs (above);
+- a key the code writes with no row, a row for a key it doesn't write, two
+  rows for one, or a row out of order;
+- a key row with both cases and an outcome, or with neither (the problem
+  lists cases that check the key); cases without `about`; a case the suite
+  doesn't have, or one that doesn't check the key; a `gap` or `unreachable`
+  row for a key a case checks; an outcome without what it needs (above);
+- a `ref` with a slash that names a file the suite doesn't have, or a
+  heading the file doesn't have, as for the settings table.
+
+It stops, exiting 2, at what it can't read rather than miss a route, a
+param or a key: in UrlMappings.groovy, a line that holds a quoted string
+starting with `/` but isn't `"path"(controller: "name") {` (such as
+`get "/x"(...)`, `'/x'(...)`, `name x: "/x"(...)` or a `group`), a
+mapping's path that is neither a literal starting with `/` nor a status
+code, or a catch-all other than
+`/bigbluebutton/$controller/$action?/$id?(.${format})?`; in a docs table,
+an entry whose `name` isn't on a line of its own; a directory of code it
+scans for keys that isn't there, or no key in any of them. Comments, `//`
+and `/* */`, are left out of UrlMappings.groovy and the docs' tables: a
+mapping or an entry in one isn't read.
+
+**A new route, documented param or key** gets its row in its source's
+order: say what it does, and name the cases that check it, or give it an
+outcome.
+A row describes behaviour, never a weakness (see
+[Public-repo rule](#public-repo-rule)).
 
 ## Public-repo rule
 

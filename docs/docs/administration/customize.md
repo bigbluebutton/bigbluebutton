@@ -1402,6 +1402,30 @@ Then copy the font (.ttf) to `/usr/share/fonts/`
 
 That's all! The font will be available on next presentations.
 
+#### Disable the extraction of presentation speaker notes
+
+When a PowerPoint (`.ppt`, `.pptx`) or OpenDocument (`.odp`) presentation is converted to PDF, the same LibreOffice run that creates the PDF also saves the speaker notes of each visible slide as a UTF-8 file under `speakernotes/slide-N.txt` in the presentation directory. `N` is the corresponding page number in the converted PDF. Hidden slides are skipped, and the notes are discarded if their number differs from the number of PDF pages. A failure to save notes does not prevent presentation conversion. Reading the notes stops at half of the conversion timeout (`officeToPdfConversionTimeout`, 60 seconds by default): when a presentation has more notes than can be read in that time, its notes are dropped and the PDF is still delivered within the timeout.
+
+Speaker notes require the default local LibreOffice conversion (`/usr/share/bbb-libreoffice-conversion/convert-local.sh`). The remote conversion scripts (`convert-remote.sh`, `convert-cool.sh`) only create the PDF, so presentations converted with them have no speaker notes. The local conversion reads the notes with two scripts that the `bbb-libreoffice-docker` package installs in `/usr/share/bbb-libreoffice/speaker-notes/`, owned by root; they are mounted read-only into the LibreOffice container, so the image itself only needs LibreOffice. That run is allowed by a second rule in `/etc/sudoers.d/zzz-bbb-docker-libreoffice`, next to the rule for the plain conversion.
+
+Next to each non-empty `slide-N.txt`, the same run saves `slide-N.json` with the formatting of the notes: paragraphs with their list level and bullet or number marker, and text runs with bold, italic, underline, strikethrough, superscript, subscript, direct text color and highlight. A slide whose formatting cannot be read keeps only its plain text.
+
+The same run also saves `slide-N.title.txt` with the text of the slide's title placeholder (whitespace collapsed to single spaces). It is empty when the slide has no title placeholder, as in many `.ppt` files.
+
+The notes are available through the GraphQL `pres_page_speakerNotes` fields `speakerNotes` (plain text), `speakerNotesJson` (the formatted notes, or null when missing, invalid or larger than 1 MiB in UTF-8) and `slideTitle` (the slide title, or an empty string) to the current presenter and moderators in the meeting. Speaker notes are not stored in the presentation conversion cache (`presentationConversionCacheEnabled`): each conversion saves them again, so they always follow the current `extractPresentationSpeakerNotes` setting.
+
+To disable extraction, add the following override to `/etc/bigbluebutton/bbb-web.properties`:
+
+```properties
+extractPresentationSpeakerNotes=false
+```
+
+Restart BigBlueButton after changing the setting:
+
+```bash
+sudo bbb-conf --restart
+```
+
 
 #### Change the limit of 300 annotations per page
 
@@ -2084,8 +2108,6 @@ These configs can be set in `/etc/bigbluebutton/bbb-web.properties`. The table i
 | `pluginManifestCacheRefreshIntervalMinutes` | How often (in minutes) the plugin manifest cache refresh task runs | Integer | 60 |
 | `allowRequestsWithoutSession` | Allow requests without `JSESSIONID` to be handled (reduces security; only enable for trusted integrations like iframes) | true/false | false _`overwritable`_ |
 | `supportedChecksumAlgorithms` | Hash algorithms accepted when validating API checksums (comma-separated) | sha1, sha256, sha384, sha512 | sha1,sha256,sha384,sha512 |
-| `pageTokenSecret` | Secret used to generate per-page presentation access tokens (HMAC-SHA256). Must be independent from `securitySalt`. The package generates it once in `/etc/bigbluebutton/bbb-web.properties` and keeps it across upgrades; bbb-web refuses to start with the `CHANGE_ME_PAGE_TOKEN_SECRET` placeholder | String | _(generated at install)_ |
-| `beans.presentationService.pageTokenSecret` | Grails bean wiring that injects `pageTokenSecret` into the presentation service. Override only if the presentation service should use a different secret than `pageTokenSecret` | String | _(defaults to `${pageTokenSecret}`)_ |
 | `allowRevealOfBBBVersion` | Allow the `getMeetings` endpoint to reveal the current BigBlueButton version | true/false | false |
 
 - _`overwritable`_: The default is replaced when the matching parameter is present on an API `/create` request. Where the create-side name differs from the property name, it is shown in parentheses (e.g., `defaultMeetingLayout` → `meetingLayout`).

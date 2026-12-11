@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# bigbluebutton-api-php's getRecordings with no filter has no params, so
+# its URL is getRecordings?&checksum=, with the checksum over the call
+# name and the secret (bigbluebutton/bigbluebutton-api-php@7152515e23,
+# src/BigBlueButton.php:476-481, src/Util/UrlBuilder.php:166-179). For each
+# recording it reads (src/Core/Record.php, src/Core/Format.php) recordID,
+# meetingID, internalMeetingID, name, published, state, startTime,
+# endTime, participants, rawSize, metadata, and each playback format's
+# type, url, processingTime, length, size and preview images.
+id: getRecordings.api-php.all
+title: bigbluebutton-api-php's getRecordings with no filter lists the recordings with the fields it reads
+endpoint: getRecordings
+class: contract
+tags: [ci]
+requires: [recordings-fs]
+steps:
+  - call: getRecordings
+    sign: none
+    raw_query: '&checksum=${checksum("sha256","getRecordings","")}'
+    golden: off
+    expect:
+      returncode: SUCCESS
+      xpath:
+        "/response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000']/meetingID": conform-rec-a
+        "/response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000']/internalMeetingID": e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000
+        "/response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000']/name": Conform Recordings A
+        "/response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000']/published": "true"
+        "/response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000']/state": published
+        "/response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000']/startTime": "1700000000000"
+        "/response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000']/endTime": {type: int}
+        "/response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000']/participants": "3"
+        "/response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000']/rawSize": "839551"
+        "/response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000']/metadata/conform-color": blue
+        "/response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000']/playback/format[type='presentation']/url": {exists: true}
+        "/response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000']/playback/format[type='presentation']/processingTime": "6980"
+        "/response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000']/playback/format[type='presentation']/length": "29"
+        "/response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000']/playback/format[type='presentation']/size": "1087707"
+        "/response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000']/playback/format[type='presentation']/preview/images/image": {count: 3}

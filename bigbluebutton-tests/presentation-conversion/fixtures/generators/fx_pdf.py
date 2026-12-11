@@ -600,7 +600,8 @@ def pdf_zero_byte(ctx):
         id=fid, title="Empty file named .pdf", file=fid + ".pdf", issues=[4218, 9867],
         catalog=["Empty or malformed file"], pages=0, expect="measure", kind="any", marker=False,
         aspect="auto",
-        notes="Zero bytes. Once blocked the upload modal for minutes (#4218).")
+        notes="Zero bytes. Once blocked the upload modal for minutes (#4218). bbb-web finds no type in it "
+              "(application/octet-stream), so it is refused with INVALID_MIME_TYPE.")
 
 
 def pdf_truncated_1000b(ctx):

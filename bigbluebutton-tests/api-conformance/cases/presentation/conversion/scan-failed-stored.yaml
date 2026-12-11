@@ -1,15 +1,14 @@
 # yaml-language-server: $schema=../../../runner/schema/case.schema.json
 # When bbb-web can't scan a document (here scanning is on, and no ClamAV
 # daemon runs: the clamav-scan-unreachable profile), the document isn't
-# converted, and akka-apps passes on SCAN_FAILED. For a document given to
-# create or insertDocument, the presenter's row isn't written, so the
-# presenter is never told; an upload's row is (virus-upload). A defect
-# (#26793, expectations/bbb-web.yaml): this case expects the row. The
-# meeting's own document fails its scan too.
+# converted, and akka-apps passes on SCAN_FAILED. It also stores it on the
+# presenter's row, which it makes for a document given to create or
+# insertDocument, since nothing else has; an upload's row comes from its
+# token (virus-upload). The meeting's own document fails its scan too.
 id: presentation.conversion.scan-failed-stored
 title: A document bbb-web can't scan is refused with SCAN_FAILED, on the presenter's row
 endpoint: presentation
-class: defect
+class: contract
 tags: [ci, conversion, disruptive, presence]
 requires: [akka, bus, presence, callbacks, presentation-conversion]
 profile: clamav-scan-unreachable
