@@ -132,7 +132,7 @@ export class GuestPolicy extends MultiUsers {
       this.modPage.page.getByRole('combobox', { name: 'Guest Policy', exact: true }),
       'should name the guest policy select',
     ).toHaveAccessibleDescription('Configure how guests are handled when trying to join the meeting.');
-    await this.modPage.page.getByRole('checkbox', { name: "Message to the guests' lobby", exact: true }).click();
+    await this.modPage.page.getByRole('switch', { name: "Message to the guests' lobby", exact: true }).click();
     const guestMessage = this.userPage.page.locator(e.guestMessage);
     await expect(
       guestMessage,
