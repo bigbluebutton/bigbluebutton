@@ -580,6 +580,18 @@ export class Options extends MultiUsers {
       0,
       'should not display the options dropdown button when there is a single option',
     );
+
+    await openSettings(this.modPage);
+    await this.modPage.waitAndClick(e.shortcutsTab);
+    const rows = this.modPage.page.locator(`${e.simpleModal} table tr`);
+    await expect(
+      rows.filter({ hasText: 'Toggle UserList' }),
+      'should list the other access key shortcuts',
+    ).toBeVisible();
+    await expect(
+      rows.filter({ hasText: 'Open Options' }),
+      'should not list the Open Options shortcut, as no options menu carries it',
+    ).toHaveCount(0);
   }
 
   async enableOtherParticipantsDesktopSharing() {

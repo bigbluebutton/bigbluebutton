@@ -1,4 +1,5 @@
 import React from 'react';
+import { useReactiveVar } from '@apollo/client';
 import {
   IntlShape,
   defineMessages,
@@ -7,9 +8,10 @@ import {
 } from 'react-intl';
 import deviceInfo from '/imports/utils/deviceInfo';
 import withShortcutHelper from '/imports/ui/services/shortcuts/withShortcutHelper';
-import { getAccessKeyModifier } from './service';
+import { getAccessKeyModifier, OPEN_OPTIONS_SHORTCUT } from './service';
 import { useIsChatEnabled } from '/imports/ui/services/features';
 import { uniqueId } from '/imports/utils/string-utils';
+import { optionsMenuAvailableVar } from '/imports/ui/components/nav-bar/options-dropdown/service';
 import Styled from './styles';
 
 const intlMessages = defineMessages({
@@ -303,12 +305,15 @@ const ShortcutHelpComponent: React.FC<ShortcutHelpComponentProps> = ({
   const { isMacos } = deviceInfo;
   const [selectedTab, setSelectedTab] = React.useState(0);
   const isChatEnabled = useIsChatEnabled();
+  // A single options entry replaces the menu with a direct button, which has no access key.
+  const isOptionsMenuAvailable = useReactiveVar(optionsMenuAvailableVar);
 
   const accessMod = getAccessKeyModifier();
 
   const generalShortcutItems = shortcuts.map((shortcut) => {
     const name = shortcut.name.toLowerCase();
     if (!isChatEnabled && name.includes('chat')) return null;
+    if (shortcut.name === OPEN_OPTIONS_SHORTCUT && !isOptionsMenuAvailable) return null;
     if (!Object.hasOwn(intlMessages, name)) return null;
     const description = intlMessages[name as keyof typeof intlMessages];
     return renderItem(

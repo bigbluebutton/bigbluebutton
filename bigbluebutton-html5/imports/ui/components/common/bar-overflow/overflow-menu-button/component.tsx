@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import BBBMenu from '/imports/ui/components/common/menu/component';
 import Button from '/imports/ui/components/common/button/component';
 import { PluginButtonIcon } from '/imports/ui/components/plugins/plugin-icon/styles';
@@ -27,6 +27,7 @@ interface OverflowMenuButtonProps {
   menuOpts?: MenuOptions;
   customStyles?: object | null;
   overrideMobileStyles?: boolean;
+  onMenuAvailabilityChange?: (isMenuAvailable: boolean) => void;
 }
 
 const noop = () => {};
@@ -61,16 +62,10 @@ const OverflowMenuButton: React.FC<OverflowMenuButtonProps> = ({
   menuOpts,
   customStyles,
   overrideMobileStyles,
+  onMenuAvailabilityChange,
 }) => {
   const normalized = normalizeSeparators(entries);
   const actionable = normalized.filter(isActionableEntry);
-
-  if (normalized.length === 0) return null;
-
-  const {
-    label, tooltipLabel, dataTest, className, size, color, accessKey, icon = 'more', component: TriggerButton = Button, state,
-  } = trigger;
-
   const hasTextEntries = normalized.some((entry) => !isSeparatorEntry(entry) && !isActionableEntry(entry));
 
   const onlyEntry = actionable.length === 1 && !hasTextEntries
@@ -81,6 +76,18 @@ const OverflowMenuButton: React.FC<OverflowMenuButtonProps> = ({
   const directButtonIcon = onlyEntry && !onlyEntry.keepInMenu
     ? getButtonIconProps(onlyEntry.icon)
     : null;
+
+  const isMenuAvailable = normalized.length > 0 && !(onlyEntry && directButtonIcon);
+
+  useEffect(() => {
+    onMenuAvailabilityChange?.(isMenuAvailable);
+  }, [isMenuAvailable, onMenuAvailabilityChange]);
+
+  if (normalized.length === 0) return null;
+
+  const {
+    label, tooltipLabel, dataTest, className, size, color, accessKey, icon = 'more', component: TriggerButton = Button, state,
+  } = trigger;
 
   if (onlyEntry && directButtonIcon) {
     // A direct button never opens a menu, so a trigger that shows its open state stays closed.
