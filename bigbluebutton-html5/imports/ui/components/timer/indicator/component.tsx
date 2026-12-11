@@ -101,7 +101,6 @@ const TimerIndicator: React.FC<TimerIndicatorProps> = ({
   const [startTimerMutation] = useMutation(TIMER_START);
   const [stopTimerMutation] = useMutation(TIMER_STOP);
   const [songTrackState, setSongTrackState] = useState<string>(songTrack);
-  const [focusedTime, setFocusedTime] = useState<string | null>(null);
   const prevElapsed = usePreviousValue<boolean | undefined>(elapsed);
 
   const CDN = window.meetingClientSettings.public.app.cdn;
@@ -200,7 +199,6 @@ const TimerIndicator: React.FC<TimerIndicatorProps> = ({
     ),
   ].filter((part): part is string => Boolean(part));
   const accessibleTime = intl.formatList(timeParts, { type: 'unit' });
-  const time = humanizeSeconds(Math.floor(timePassed / 1000));
   let accessibleMessage = intlMessages.timerStoppedAttendee;
   if (stopwatch && running && isModerator) accessibleMessage = intlMessages.stopwatchRunningModerator;
   else if (stopwatch && running) accessibleMessage = intlMessages.stopwatchRunningAttendee;
@@ -209,7 +207,7 @@ const TimerIndicator: React.FC<TimerIndicatorProps> = ({
   else if (running && isModerator) accessibleMessage = intlMessages.timerRunningModerator;
   else if (running) accessibleMessage = intlMessages.timerRunningAttendee;
   else if (isModerator) accessibleMessage = intlMessages.timerStoppedModerator;
-  const accessibleName = intl.formatMessage(accessibleMessage, { time: focusedTime ?? time });
+  const accessibleName = intl.formatMessage(accessibleMessage);
 
   return (
     <Styled.TimerWrapper
@@ -224,8 +222,6 @@ const TimerIndicator: React.FC<TimerIndicatorProps> = ({
           aria-label={accessibleName}
           aria-disabled={!isModerator}
           tabIndex={0}
-          onFocus={() => setFocusedTime(time)}
-          onBlur={() => setFocusedTime(null)}
           onClick={isModerator ? onClick : () => {}}
           className="bbb-timer-indicator__button"
           data-test="timeIndicator"
