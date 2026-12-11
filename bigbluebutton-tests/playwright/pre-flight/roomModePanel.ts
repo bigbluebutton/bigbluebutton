@@ -1,5 +1,6 @@
-import { expect, Page as PlaywrightPage, ViewportSize } from '@playwright/test';
+import { expect, Page as PlaywrightPage, test, ViewportSize } from '@playwright/test';
 
+import { breakoutRoomCreateVariables, sendBreakoutRoomCreate } from '../api/breakout';
 import { Create } from '../breakout/create';
 import {
   ELEMENT_WAIT_EXTRA_LONG_TIME,
@@ -11,12 +12,19 @@ import { elements as e } from '../core/elements';
 import { applyClientSettingsOverridesToContext, Page } from '../core/page';
 import { InitExtraPageOptionsProps } from '../user/multiusers';
 import { USER_JOIN_OPERATION } from './preFlight';
-import { ensureProbe, expectRoomMode, expectRoomModeStable, RoomMode } from './roomMode';
+import {
+  ensureProbe,
+  expectRoomMode,
+  expectRoomModeOnCreate,
+  expectRoomModeRefusedInBreakout,
+  RoomMode,
+} from './roomMode';
 import {
   NO_LISTEN_ONLY_JOIN_PARAMETER,
-  NO_PRE_FLIGHT_INIT_OPTIONS,
   NO_ROOM_MODE_PANEL_INIT_OPTIONS,
   PHONE_VIEWPORT,
+  PRE_FLIGHT_INIT_OPTIONS,
+  PRE_FLIGHT_ONLY_SETTINGS_OVERRIDE,
   refuseDevices,
   ROOM_MODE_PANEL_INIT_OPTIONS,
   ROOM_MODE_PANEL_SETTINGS_OVERRIDE,
@@ -49,12 +57,12 @@ export const hasPanel = async (page: Page) => {
 // Asserted over a settled positive signal: the join button only replaces the
 // loading state once the room mode is known, so a panel still on its way would
 // already be up.
-const hasNoPanel = async (page: Page, description: string) => {
+export const hasNoPanel = async (page: Page, description: string) => {
   await page.hasElement(e.preFlightJoinButton, 'should display the join button', ELEMENT_WAIT_LONGER_TIME);
   expect(await page.checkElement(e.preFlightRoomModePanel), description).toBeFalsy();
 };
 
-const expectSelected = async (page: Page, selected: RoomModeCard | null) => {
+export const expectSelected = async (page: Page, selected: RoomModeCard | null) => {
   for (const card of ROOM_MODE_CARDS) {
     await expect(
       page.page.locator(card),
@@ -63,10 +71,56 @@ const expectSelected = async (page: Page, selected: RoomModeCard | null) => {
   }
 };
 
+// The case checks only the breakout room, so it creates the rooms with nobody
+// assigned and without the create panel. The call answers true before akka reads
+// the rooms, so they are awaited in the moderator's breakout panel.
+const createBreakoutRooms = async (page: Page) => {
+  await sendBreakoutRoomCreate(page, breakoutRoomCreateVariables(2));
+  await page.waitAndClick(e.breakoutRoomSidebarButton);
+  await page.hasElement(e.roomOptions1, 'should create the breakout rooms', ELEMENT_WAIT_LONGER_TIME);
+};
+
+// The page pins only the pre-flight, so no client-side value masks the one the room
+// gets on create. This override replaces the APOLLO_CLIENT_SETTINGS_OVERRIDE that
+// initModPage sends, so it carries enableApolloDevTools for the probe.
+export const roomModesOnCreate = (enabled: boolean): InitExtraPageOptionsProps => ({
+  ...PRE_FLIGHT_INIT_OPTIONS,
+  clientSettingsOverrides: PRE_FLIGHT_ONLY_SETTINGS_OVERRIDE,
+  createClientSettingsOverride: {
+    public: { app: { enableApolloDevTools: true, preFlight: { roomModes: { enabled } } } },
+  },
+});
+
+export const ROOM_MODES_OFF_JOIN_PARAMETER = 'userdata-bbb_pre_flight_room_modes=false';
+
 export const startsRoom = async (page: Page) => {
   await page.waitAndClick(e.preFlightJoinButton);
   await page.waitForSelector(e.layoutContainer, ELEMENT_WAIT_EXTRA_LONG_TIME);
   await page.wasRemoved(e.preFlight, 'should remove the pre-flight screen after starting the room');
+};
+
+// After a reload the client skips the pre-flight only while user_current still has
+// the user as joined. Once the server has seen the old tab leave, the moderator
+// gets the pre-flight again, with no panel since the room has a mode.
+export const reloadsIntoRoom = async (page: Page) => {
+  await page.page.reload();
+  const preFlight = page.page.locator(e.preFlight);
+  await expect(
+    page.page.locator(e.layoutContainer).or(preFlight).first(),
+    'should land in the room or on the pre-flight after the reload',
+  ).toBeVisible({ timeout: ELEMENT_WAIT_EXTRA_LONG_TIME });
+  if (await preFlight.isVisible()) {
+    await hasNoPanel(page, 'should not show the room mode panel again in a room that has a mode');
+    await page.waitAndClick(e.preFlightJoinButton);
+  }
+  await page.waitForSelector(e.layoutContainer, ELEMENT_WAIT_EXTRA_LONG_TIME);
+};
+
+// The way the moderator picks an option: open the select, then click the option.
+export const pickOption = async (page: Page, selector: string, value: string) => {
+  await page.waitAndClick(selector);
+  await page.waitAndClick(`${e.selectMenuItem}[data-value="${value}"]`);
+  await expect(page.page.locator(selector), `should pick ${value}`).toHaveAttribute('data-value', value);
 };
 
 // Whether the element itself is what a tap at its centre would hit: a notice
@@ -120,6 +174,81 @@ const countGetUserMedia = () => {
   };
 };
 
+// The subscription the room mode panel reads the room's guest policy with. The
+// middleware forwards it before the join because it is on its allowlist.
+export const GUEST_POLICY_OPERATION = 'getRoomModeGuestPolicy';
+
+interface WatchedOperation {
+  operationName: string;
+  query: string;
+  active: boolean;
+}
+
+interface GraphqlMessage {
+  id?: string;
+  type?: string;
+  payload?: { operationName?: string; query?: string };
+}
+
+const parseGraphqlMessage = (payload: string | Buffer): GraphqlMessage | null => {
+  if (typeof payload !== 'string') return null;
+  try {
+    return JSON.parse(payload) as GraphqlMessage;
+  } catch {
+    return null;
+  }
+};
+
+// The subscriptions a page starts on its GraphQL sockets, each with its query and
+// whether it is still running. A subscription stops when either side completes it
+// or when its socket closes. The socket opens as the client loads, so the watch is
+// attached before that.
+export const watchSubscriptions = (page: PlaywrightPage) => {
+  const subscriptions: WatchedOperation[] = [];
+  page.on('websocket', (socket) => {
+    if (!socket.url().includes('/graphql')) return;
+    const byId = new Map<string, WatchedOperation>();
+    const stop = (payload: string | Buffer) => {
+      const message = parseGraphqlMessage(payload);
+      if (message?.type !== 'complete' || !message.id) return;
+      const subscription = byId.get(message.id);
+      if (subscription) subscription.active = false;
+    };
+    socket.on('framesent', ({ payload }) => {
+      const message = parseGraphqlMessage(payload);
+      if (message?.type === 'subscribe' && message.id) {
+        const subscription = {
+          operationName: message.payload?.operationName ?? '',
+          query: message.payload?.query ?? '',
+          active: true,
+        };
+        byId.set(message.id, subscription);
+        subscriptions.push(subscription);
+        return;
+      }
+      stop(payload);
+    });
+    socket.on('framereceived', ({ payload }) => stop(payload));
+    socket.on('close', () => {
+      for (const subscription of byId.values()) subscription.active = false;
+    });
+  });
+  return subscriptions;
+};
+
+const runningGuestPolicyReads = (subscriptions: WatchedOperation[]) =>
+  subscriptions.filter(({ operationName, active }) => operationName === GUEST_POLICY_OPERATION && active).length;
+
+// Every user polls user_current for the whole session, so the room's guest policy
+// must not ride along with it. The patched variant carries a Patched_ prefix.
+const expectUserCurrentWithoutGuestPolicy = (subscriptions: WatchedOperation[], user: string) => {
+  const userCurrent = subscriptions.filter(({ operationName }) => operationName.endsWith('userCurrentSubscription'));
+  expect(userCurrent.length, `should subscribe to user_current for the ${user}`).toBeGreaterThan(0);
+  for (const { query } of userCurrent) {
+    expect(query, `should not read the guest policy through user_current for the ${user}`).not.toContain('guestPolicy');
+  }
+};
+
 export class RoomModePanel extends RoomMode {
   // Most cases only drive the panel, so they run on any server; the ones that
   // read or write the room mode require the probe themselves.
@@ -138,60 +267,163 @@ export class RoomModePanel extends RoomMode {
     );
   }
 
-  async showsPanelInUnconfiguredRoom() {
-    await hasPanel(this.modPage);
-    await this.modPage.hasElement(e.preFlightRoomModeClass, 'should offer the class mode');
-    await this.modPage.hasElement(e.preFlightRoomModeMeeting, 'should offer the meeting mode');
-    await this.modPage.hasElement(e.preFlightRoomModeEmptyState, 'should show the empty state until a mode is picked');
-    await this.modPage.hasElement(e.preFlightRoomModeIllustration, 'should illustrate the empty state');
-    await expectSelected(this.modPage, null);
-    // Starting without a mode is allowed: the button never waits on a pick.
-    await this.modPage.hasElementEnabled(e.preFlightJoinButton, 'should let the moderator start without a mode');
-    expect(
-      await this.modPage.checkElement(e.preFlightRoomModeCancelButton),
-      'should not offer to cancel a selection before there is one',
-    ).toBeFalsy();
+  // A later step of a test starts on a room of its own, from a new page.
+  async newPageForNextRoom() {
+    await this.modPage.page.close();
+    return this.context.newPage();
   }
 
-  async picksAndClearsMode() {
-    await hasPanel(this.modPage);
+  async usesPanelInUnconfiguredRoom() {
+    await test.step('Moderator sees the panel in a room with no mode', async () => {
+      await hasPanel(this.modPage);
+      await this.modPage.hasElement(e.preFlightRoomModeClass, 'should offer the class mode');
+      await this.modPage.hasElement(e.preFlightRoomModeMeeting, 'should offer the meeting mode');
+      await this.modPage.hasElement(
+        e.preFlightRoomModeEmptyState,
+        'should show the empty state until a mode is picked',
+      );
+      await this.modPage.hasElement(e.preFlightRoomModeIllustration, 'should illustrate the empty state');
+      await expectSelected(this.modPage, null);
+      // Starting without a mode is allowed: the button never waits on a pick.
+      await this.modPage.hasElementEnabled(e.preFlightJoinButton, 'should let the moderator start without a mode');
+      expect(
+        await this.modPage.checkElement(e.preFlightRoomModeCancelButton),
+        'should not offer to cancel a selection before there is one',
+      ).toBeFalsy();
+    });
 
-    await this.modPage.waitAndClick(e.preFlightRoomModeClass);
-    await expectSelected(this.modPage, e.preFlightRoomModeClass);
-    await this.modPage.hasElement(e.preFlightRoomModeSelected, 'should show the picked mode beside the cards');
-    await this.modPage.wasRemoved(e.preFlightRoomModeEmptyState, 'should replace the empty state with the picked mode');
-    await this.modPage.wasRemoved(
-      e.preFlightRoomModeIllustration,
-      'should drop the illustration once a mode is picked',
-    );
+    await test.step('Picks a room mode and cancels it', async () => {
+      await hasPanel(this.modPage);
 
-    await this.modPage.waitAndClick(e.preFlightRoomModeMeeting);
-    await expectSelected(this.modPage, e.preFlightRoomModeMeeting);
+      await this.modPage.waitAndClick(e.preFlightRoomModeClass);
+      await expectSelected(this.modPage, e.preFlightRoomModeClass);
+      await this.modPage.hasElement(e.preFlightRoomModeSelected, 'should show the picked mode beside the cards');
+      await this.modPage.wasRemoved(
+        e.preFlightRoomModeEmptyState,
+        'should replace the empty state with the picked mode',
+      );
+      await this.modPage.wasRemoved(
+        e.preFlightRoomModeIllustration,
+        'should drop the illustration once a mode is picked',
+      );
 
-    await this.modPage.waitAndClick(e.preFlightRoomModeCancelButton);
-    await expectSelected(this.modPage, null);
-    // Cancel goes away with the selection: focus lands on the cards' tab stop,
-    // not on the page.
-    await expect(
-      this.modPage.page.locator(e.preFlightRoomModeClass),
-      'should move the focus to the first mode once the selection is cleared',
-    ).toBeFocused();
-    await this.modPage.hasElement(e.preFlightRoomModeEmptyState, 'should go back to the empty state on cancel');
-    await this.modPage.wasRemoved(
-      e.preFlightRoomModeCancelButton,
-      'should drop the cancel button once nothing is selected',
-    );
-    await this.modPage.hasElement(e.preFlightRoomModePanel, 'should keep the moderator on the panel after cancelling');
+      await this.modPage.waitAndClick(e.preFlightRoomModeMeeting);
+      await expectSelected(this.modPage, e.preFlightRoomModeMeeting);
+
+      await this.modPage.waitAndClick(e.preFlightRoomModeCancelButton);
+      await expectSelected(this.modPage, null);
+      // Cancel goes away with the selection: focus lands on the cards' tab stop,
+      // not on the page.
+      await expect(
+        this.modPage.page.locator(e.preFlightRoomModeClass),
+        'should move the focus to the first mode once the selection is cleared',
+      ).toBeFocused();
+      await this.modPage.hasElement(e.preFlightRoomModeEmptyState, 'should go back to the empty state on cancel');
+      await this.modPage.wasRemoved(
+        e.preFlightRoomModeCancelButton,
+        'should drop the cancel button once nothing is selected',
+      );
+      await this.modPage.hasElement(
+        e.preFlightRoomModePanel,
+        'should keep the moderator on the panel after cancelling',
+      );
+    });
+
+    // The cards are one radio group: the arrows move between the modes and wrap
+    // around.
+    await test.step('Moves between room modes with the arrow keys', async () => {
+      await hasPanel(this.modPage);
+      await this.modPage.page.locator(e.preFlightRoomModeClass).focus();
+
+      await this.modPage.page.keyboard.press('ArrowDown');
+      await expectSelected(this.modPage, e.preFlightRoomModeMeeting);
+      await expect(
+        this.modPage.page.locator(e.preFlightRoomModeMeeting),
+        'should move the focus with the selection',
+      ).toBeFocused();
+
+      await this.modPage.page.keyboard.press('ArrowDown');
+      await expectSelected(this.modPage, e.preFlightRoomModeClass);
+      await expect(
+        this.modPage.page.locator(e.preFlightRoomModeClass),
+        'should wrap around to the first mode',
+      ).toBeFocused();
+
+      await this.modPage.page.keyboard.press('ArrowUp');
+      await expectSelected(this.modPage, e.preFlightRoomModeMeeting);
+    });
   }
 
-  async viewerNeverSeesPanel() {
-    await this.initUserPage(this.context, ROOM_MODE_PANEL_INIT_OPTIONS);
-    await this.userPage.hasElement(
-      e.preFlight,
-      'should display the pre-flight screen to the viewer',
-      ELEMENT_WAIT_EXTRA_LONG_TIME,
-    );
-    await hasNoPanel(this.userPage, 'should never display the room mode panel to a viewer');
+  async hidesPanelFromViewerAndConfiguredRoom() {
+    await test.step('Viewer never sees the panel', async () => {
+      await this.initUserPage(this.context, ROOM_MODE_PANEL_INIT_OPTIONS);
+      await this.userPage.hasElement(
+        e.preFlight,
+        'should display the pre-flight screen to the viewer',
+        ELEMENT_WAIT_EXTRA_LONG_TIME,
+      );
+      await hasNoPanel(this.userPage, 'should never display the room mode panel to a viewer');
+    });
+
+    await test.step('No panel in a room that already has a mode', async () => {
+      await ensureProbe(this.modPage);
+      await this.setByModerator('class');
+      await expectRoomMode(this.modPage, 'class', 'should store the room mode set by the first moderator');
+
+      await this.initModPage2(this.context, ROOM_MODE_PANEL_INIT_OPTIONS);
+      await this.modPage2.hasElement(
+        e.preFlight,
+        'should display the pre-flight screen to the second moderator',
+        ELEMENT_WAIT_EXTRA_LONG_TIME,
+      );
+      expect(
+        await readRoomModePanelSetting(this.modPage2.page),
+        'should have the room mode panel turned on for the second moderator',
+      ).toBe(true);
+      await hasNoPanel(this.modPage2, 'should not display the room mode panel in a room that already has a mode');
+    });
+  }
+
+  // Only the room mode panel reads the room's guest policy, through its own
+  // subscription, and only until the room opens. Nobody reads it through
+  // user_current anymore.
+  async readsGuestPolicyOnlyWithPanel(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
+    const moderatorSubscriptions = watchSubscriptions(page);
+    await this.initModPageWithPanel(page, options);
+
+    await test.step("A viewer's session never reads the guest policy", async () => {
+      let viewerSubscriptions: WatchedOperation[] = [];
+      // The viewer's page is opened by initUserPage, before it loads the client.
+      this.context.once('page', (viewerPage) => {
+        viewerSubscriptions = watchSubscriptions(viewerPage);
+      });
+      await this.initUserPage(this.context, ROOM_MODE_PANEL_INIT_OPTIONS);
+      // The join button waits for user_current, so its subscription has been sent by then.
+      await hasNoPanel(this.userPage, 'should never display the room mode panel to a viewer');
+      expectUserCurrentWithoutGuestPolicy(viewerSubscriptions, 'viewer');
+      expect(
+        viewerSubscriptions.some(({ operationName }) => operationName === GUEST_POLICY_OPERATION),
+        "should not subscribe to the room's guest policy for a viewer",
+      ).toBe(false);
+    });
+
+    await test.step('The panel reads it until the room opens', async () => {
+      await hasPanel(this.modPage);
+      expectUserCurrentWithoutGuestPolicy(moderatorSubscriptions, 'moderator');
+      await expect(async () => {
+        expect(
+          runningGuestPolicyReads(moderatorSubscriptions),
+          "should read the room's guest policy while the room mode panel is shown",
+        ).toBe(1);
+      }).toPass({ timeout: ELEMENT_WAIT_LONGER_TIME });
+      await startsRoom(this.modPage);
+      await expect(async () => {
+        expect(
+          runningGuestPolicyReads(moderatorSubscriptions),
+          "should stop reading the room's guest policy once the room opens",
+        ).toBe(0);
+      }).toPass({ timeout: ELEMENT_WAIT_LONGER_TIME });
+    });
   }
 
   // On a tablet only the panel turns the screen into tabs: a viewer keeps the
@@ -220,41 +452,26 @@ export class RoomModePanel extends RoomMode {
     ).toBeVisible();
   }
 
-  async noPanelInConfiguredRoom() {
-    await ensureProbe(this.modPage);
-    await this.setByModerator('class');
-    await expectRoomMode(this.modPage, 'class', 'should store the room mode set by the first moderator');
-
-    await this.initModPage2(this.context, ROOM_MODE_PANEL_INIT_OPTIONS);
-    await this.modPage2.hasElement(
-      e.preFlight,
-      'should display the pre-flight screen to the second moderator',
-      ELEMENT_WAIT_EXTRA_LONG_TIME,
-    );
-    expect(
-      await readRoomModePanelSetting(this.modPage2.page),
-      'should have the room mode panel turned on for the second moderator',
-    ).toBe(true);
-    await hasNoPanel(this.modPage2, 'should not display the room mode panel in a room that already has a mode');
-  }
-
   async startsWithoutMode() {
     await ensureProbe(this.modPage);
     await hasPanel(this.modPage);
+    await expectRoomModeOnCreate(this.modPage, '', 'should have no room mode from a create that gave none');
+    await expectSelected(this.modPage, null);
     await startsRoom(this.modPage);
-    // Nothing is expected to write the mode, so its absence is sampled across a
-    // window rather than read once.
-    await expectRoomModeStable(this.modPage, '', 'should leave the room unconfigured when started without a mode');
+    // Without a pick no applier starts, and the room opens only after that check.
+    await expectRoomMode(this.modPage, '', 'should leave the room unconfigured when started without a mode');
   }
 
-  async panelsBecomeTabsOnPhone(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
-    await this.panelsBecomeTabs(page, PHONE_VIEWPORT, 'a phone', options);
-  }
+  async panelsBecomeTabsOnPhoneAndTablet(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
+    await test.step('Panels become tabs on a phone', async () => {
+      await this.panelsBecomeTabs(page, PHONE_VIEWPORT, 'a phone', options);
+    });
 
-  // A tablet has no room for the panels side by side: with the panel up, the
-  // pre-flight lays out as on a phone.
-  async panelsBecomeTabsOnTablet(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
-    await this.panelsBecomeTabs(page, TABLET_VIEWPORT, 'a tablet', options);
+    // A tablet has no room for the panels side by side: with the panel up, the
+    // pre-flight lays out as on a phone.
+    await test.step('Turns the panels into tabs on a tablet', async () => {
+      await this.panelsBecomeTabs(await this.newPageForNextRoom(), TABLET_VIEWPORT, 'a tablet', options);
+    });
   }
 
   private async panelsBecomeTabs(
@@ -303,6 +520,52 @@ export class RoomModePanel extends RoomMode {
     await hasNoPanel(this.modPage, 'should not display the room mode panel with its setting off');
   }
 
+  // userdata-bbb_pre_flight_room_modes=false turns the panel off for the one moderator
+  // who joins with it, in a room that has it on.
+  async noPanelWhenJoinTurnsItOff(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
+    await test.step('A moderator who joins without it gets the panel (positive control)', async () => {
+      await this.initModPageWithPanel(page, { ...roomModesOnCreate(true), ...options });
+      await hasPanel(this.modPage);
+    });
+
+    await test.step('A moderator who joins with it off does not', async () => {
+      await this.initModPage2(this.context, {
+        ...PRE_FLIGHT_INIT_OPTIONS,
+        clientSettingsOverrides: PRE_FLIGHT_ONLY_SETTINGS_OVERRIDE,
+        joinParameter: ROOM_MODES_OFF_JOIN_PARAMETER,
+      });
+      await this.modPage2.hasElement(
+        e.preFlight,
+        'should display the pre-flight screen to the moderator who turned the panel off',
+        ELEMENT_WAIT_EXTRA_LONG_TIME,
+      );
+      expect(
+        await readRoomModePanelSetting(this.modPage2.page),
+        'should leave the room mode panel setting on for the room',
+      ).toBe(true);
+      await hasNoPanel(this.modPage2, 'should not display the room mode panel to a moderator who joins with it off');
+    });
+  }
+
+  // public.app.preFlight.roomModes.enabled=false in the create's clientSettingsOverride
+  // keeps the panel out of the room. Off is also the stock default, so on a stock
+  // server only the on step proves the create's value reaches the client.
+  async noPanelWhenCreatedOff(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
+    await test.step('A room created with it on shows the panel (positive control)', async () => {
+      await this.initModPageWithPanel(page, { ...roomModesOnCreate(true), ...options });
+      await hasPanel(this.modPage);
+    });
+
+    await test.step('A room created with it off does not', async () => {
+      await this.initModPageWithPanel(await this.newPageForNextRoom(), { ...roomModesOnCreate(false), ...options });
+      expect(
+        await readRoomModePanelSetting(this.modPage.page),
+        'should carry the room mode panel setting off from the create',
+      ).toBe(false);
+      await hasNoPanel(this.modPage, 'should not display the room mode panel in a room created with it off');
+    });
+  }
+
   // The pick lives in the pre-flight's state, so the permission screen taking the
   // panel's place does not lose it.
   async keepsModeUnderDevicePermissionScreen(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
@@ -338,58 +601,41 @@ export class RoomModePanel extends RoomMode {
   }
 
   // Breakouts carry no pre-flight at all. The overrides go on the whole context,
-  // the only way they reach the tab the client opens for the room; the attendee
-  // gets a context of its own, without them.
-  async noPanelInBreakout(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
-    await applyClientSettingsOverridesToContext(page.context(), ROOM_MODE_PANEL_SETTINGS_OVERRIDE);
-    await page.context().addInitScript(watchForPreFlight);
-    await this.initModPageWithPanel(page, { ...options, clientSettingsOverrides: undefined });
-    await hasPanel(this.modPage);
-    expect(
-      await page.evaluate(() => window.preFlightSeen),
-      'should flag the pre-flight where it does show (positive control)',
-    ).toBe(true);
-    await startsRoom(this.modPage);
+  // the only way they reach the tab the client opens for the room.
+  async noPanelNorModeInBreakout(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
+    let breakoutTab: PlaywrightPage | undefined;
+    await test.step('No panel in a breakout room', async () => {
+      await applyClientSettingsOverridesToContext(page.context(), ROOM_MODE_PANEL_SETTINGS_OVERRIDE);
+      await page.context().addInitScript(watchForPreFlight);
+      await this.initModPageWithPanel(page, { ...options, clientSettingsOverrides: undefined });
+      await hasPanel(this.modPage);
+      expect(
+        await page.evaluate(() => window.preFlightSeen),
+        'should flag the pre-flight where it does show (positive control)',
+      ).toBe(true);
+      await startsRoom(this.modPage);
 
-    await this.initUserPage(await this.browser.newContext(), NO_PRE_FLIGHT_INIT_OPTIONS);
+      await createBreakoutRooms(this.modPage);
+      const breakout = new Create(this.browser, this.context);
+      breakout.modPage = this.modPage;
+      breakoutTab = await breakout.joinFirstBreakoutRoomAsModerator();
 
-    const breakout = new Create(this.browser, this.context);
-    breakout.modPage = this.modPage;
-    breakout.userPage = this.userPage;
-    const breakoutTab = await breakout.joinAssignedBreakoutAsModerator();
+      expect(
+        await readRoomModePanelSetting(breakoutTab),
+        'should carry the room mode panel setting into the breakout room tab',
+      ).toBe(true);
+      expect(
+        await breakoutTab.evaluate(() => window.preFlightSeen),
+        'should never display the pre-flight, nor its room mode panel, in a breakout room',
+      ).toBe(false);
+    });
 
-    expect(
-      await readRoomModePanelSetting(breakoutTab),
-      'should carry the room mode panel setting into the breakout room tab',
-    ).toBe(true);
-    expect(
-      await breakoutTab.evaluate(() => window.preFlightSeen),
-      'should never display the pre-flight, nor its room mode panel, in a breakout room',
-    ).toBe(false);
-  }
-
-  // The cards are one radio group: the arrows move between the modes and wrap
-  // around.
-  async movesBetweenModesWithArrows() {
-    await hasPanel(this.modPage);
-    await this.modPage.page.locator(e.preFlightRoomModeClass).focus();
-
-    await this.modPage.page.keyboard.press('ArrowDown');
-    await expectSelected(this.modPage, e.preFlightRoomModeMeeting);
-    await expect(
-      this.modPage.page.locator(e.preFlightRoomModeMeeting),
-      'should move the focus with the selection',
-    ).toBeFocused();
-
-    await this.modPage.page.keyboard.press('ArrowDown');
-    await expectSelected(this.modPage, e.preFlightRoomModeClass);
-    await expect(
-      this.modPage.page.locator(e.preFlightRoomModeClass),
-      'should wrap around to the first mode',
-    ).toBeFocused();
-
-    await this.modPage.page.keyboard.press('ArrowUp');
-    await expectSelected(this.modPage, e.preFlightRoomModeMeeting);
+    await test.step('Room mode cannot be set in a breakout room', async () => {
+      if (!breakoutTab) throw new Error('the breakout room tab did not open');
+      const breakoutPage = new Page(this.browser, breakoutTab);
+      await ensureProbe(breakoutPage);
+      await expectRoomModeRefusedInBreakout(breakoutPage);
+    });
   }
 
   // Crossing the tabs' breakpoints, as a rotation can, only turns the tabs on or
@@ -485,51 +731,58 @@ export class RoomModePanel extends RoomMode {
     ).toHaveCount(0);
   }
 
-  // A phone pins the actions to the bottom of the screen, so the join's notices
-  // belong to the header there.
-  async showsJoinNoticesOnPhone(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
-    await page.setViewportSize(PHONE_VIEWPORT);
-    await page.addInitScript(refuseDevices, { audio: true, video: false });
-    await this.initModPageWithPanel(page, { joinParameter: NO_LISTEN_ONLY_JOIN_PARAMETER, ...options });
+  async showsJoinNoticesOnDesktopAndPhone(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
+    // On a desktop the panel takes the join step's place, so the join's notices
+    // move to the panel's footer, beside the start button.
+    await test.step('Shows the join notices in the panel footer', async () => {
+      await page.setViewportSize(DESKTOP_VIEWPORT);
+      await page.addInitScript(refuseDevices, { audio: true, video: false });
+      await this.initModPageWithPanel(page, { joinParameter: NO_LISTEN_ONLY_JOIN_PARAMETER, ...options });
 
-    await this.modPage.hasElement(
-      e.preFlightDevicePermission,
-      'should display the device permission screen for the refused microphone',
-      ELEMENT_WAIT_LONGER_TIME,
-    );
-    await this.modPage.waitAndClick(e.preFlightWithoutMicrophoneButton);
-    // The case only holds with the panel up: without it the notices are in the
-    // header anyway.
-    await this.modPage.hasElement(e.preFlightRoomModeTab, 'should display the room mode panel as a tab on a phone');
-    await this.modPage.hasElement(e.preFlightJoiningWithoutAudio, 'should say the join carries no audio');
-    await this.modPage.page.locator(e.preFlightJoiningWithoutAudio).scrollIntoViewIfNeeded();
-    expect(
-      await isUncovered(this.modPage, e.preFlightJoiningWithoutAudio),
-      'should keep the notice clear of the pinned start button',
-    ).toBe(true);
-    expect(await this.modPage.getSelectorCount(e.preFlightJoiningWithoutAudio), 'should show the notice once').toBe(1);
-  }
+      await this.modPage.hasElement(
+        e.preFlightDevicePermission,
+        'should display the device permission screen for the refused microphone',
+        ELEMENT_WAIT_LONGER_TIME,
+      );
+      await this.modPage.waitAndClick(e.preFlightWithoutMicrophoneButton);
+      await hasPanel(this.modPage);
+      await this.modPage.hasElement(e.preFlightJoiningWithoutAudio, 'should say the join carries no audio');
+      expect(
+        await isUncovered(this.modPage, e.preFlightJoiningWithoutAudio),
+        'should show the notice where it can be seen',
+      ).toBe(true);
+      expect(await this.modPage.getSelectorCount(e.preFlightJoiningWithoutAudio), 'should show the notice once').toBe(
+        1,
+      );
+    });
 
-  // On a desktop the panel takes the join step's place, so the join's notices
-  // move to the panel's footer, beside the start button.
-  async showsJoinNoticesInPanelFooter(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
-    await page.setViewportSize(DESKTOP_VIEWPORT);
-    await page.addInitScript(refuseDevices, { audio: true, video: false });
-    await this.initModPageWithPanel(page, { joinParameter: NO_LISTEN_ONLY_JOIN_PARAMETER, ...options });
+    // A phone pins the actions to the bottom of the screen, so the join's notices
+    // belong to the header there.
+    await test.step('Keeps the join notices visible on a phone', async () => {
+      const phonePage = await this.newPageForNextRoom();
+      await phonePage.setViewportSize(PHONE_VIEWPORT);
+      await phonePage.addInitScript(refuseDevices, { audio: true, video: false });
+      await this.initModPageWithPanel(phonePage, { joinParameter: NO_LISTEN_ONLY_JOIN_PARAMETER, ...options });
 
-    await this.modPage.hasElement(
-      e.preFlightDevicePermission,
-      'should display the device permission screen for the refused microphone',
-      ELEMENT_WAIT_LONGER_TIME,
-    );
-    await this.modPage.waitAndClick(e.preFlightWithoutMicrophoneButton);
-    await hasPanel(this.modPage);
-    await this.modPage.hasElement(e.preFlightJoiningWithoutAudio, 'should say the join carries no audio');
-    expect(
-      await isUncovered(this.modPage, e.preFlightJoiningWithoutAudio),
-      'should show the notice where it can be seen',
-    ).toBe(true);
-    expect(await this.modPage.getSelectorCount(e.preFlightJoiningWithoutAudio), 'should show the notice once').toBe(1);
+      await this.modPage.hasElement(
+        e.preFlightDevicePermission,
+        'should display the device permission screen for the refused microphone',
+        ELEMENT_WAIT_LONGER_TIME,
+      );
+      await this.modPage.waitAndClick(e.preFlightWithoutMicrophoneButton);
+      // The case only holds with the panel up: without it the notices are in the
+      // header anyway.
+      await this.modPage.hasElement(e.preFlightRoomModeTab, 'should display the room mode panel as a tab on a phone');
+      await this.modPage.hasElement(e.preFlightJoiningWithoutAudio, 'should say the join carries no audio');
+      await this.modPage.page.locator(e.preFlightJoiningWithoutAudio).scrollIntoViewIfNeeded();
+      expect(
+        await isUncovered(this.modPage, e.preFlightJoiningWithoutAudio),
+        'should keep the notice clear of the pinned start button',
+      ).toBe(true);
+      expect(await this.modPage.getSelectorCount(e.preFlightJoiningWithoutAudio), 'should show the notice once').toBe(
+        1,
+      );
+    });
   }
 
   // Bots never get the pre-flight, so they never get the panel either.
