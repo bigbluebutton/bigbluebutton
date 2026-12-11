@@ -654,6 +654,7 @@
     "app.sidebarNavigation.toggle.ariaLabel": "Navigation sidebar toggle",
     "app.sidebarNavigation.toggle.newMessages": "with new message notification",
     "app.sidebarNavigation.toggle.newMsgAria": "New message notification",
+    "app.sidebarNavigation.ariaLabel": "Sidebar",
     "app.sidebarNavigation.button.ariaLabelWithState": "{label}, {state}",
     "app.sidebarNavigation.button.ariaLabelWithCount": "{label}, {count}",
     "app.sidebarNavigation.button.ariaLabelWithCountAndState": "{label}, {count}, {state}",

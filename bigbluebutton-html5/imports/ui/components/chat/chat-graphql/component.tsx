@@ -356,8 +356,17 @@ const ChatContainer: React.FC = () => {
     return null;
   }
   if (!resolvedChatId && !isLocked) {
-    if (sidebarContent.sidebarContentIsOpen) {
-      return <ChatLoading isRTL={isRTL} />;
+    if (
+      (sidebarContent.isOpen && sidebarContent.sidebarContentPanel === PANELS.CHAT)
+      || (sidebarContentAuxiliary.isOpen && sidebarContentAuxiliary.sidebarContentPanel === PANELS.CHAT)
+    ) {
+      return (
+        <>
+          <ChatHeader />
+          <Styled.Separator />
+          <ChatLoading isRTL={isRTL} />
+        </>
+      );
     }
     return null;
   }

@@ -11,7 +11,7 @@ import Styled from './styles';
 
 interface ChatHeaderProps {
   chatId: string;
-  isPublicChat: boolean;
+  isPublicChat?: boolean;
   title: string;
 }
 
@@ -33,6 +33,9 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
   const HIDE_CHAT_AK = useShortcut('hideprivatechat');
   const layoutContextDispatch = layoutDispatch();
   const [updateVisible] = useMutation(CLOSE_PRIVATE_CHAT_MUTATION);
+  const closeButtonDataTest = isPublicChat === undefined
+    ? undefined
+    : `hide${isPublicChat ? 'Public' : 'Private'}Chat`;
 
   const onBeforeClose = useCallback(() => {
     updateVisible({ variables: { chatId, visible: false } });
@@ -43,16 +46,16 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
       panelId={PANELS.CHAT}
       title={title}
       dataTest="chatTitle"
-      closeButtonDataTest={isPublicChat ? 'hidePublicChat' : 'hidePrivateChat'}
+      closeButtonDataTest={closeButtonDataTest}
       closeButtonProps={{ accessKey: HIDE_CHAT_AK }}
-      onBeforeClose={onBeforeClose}
+      onBeforeClose={isPublicChat === undefined ? undefined : onBeforeClose}
       customRightButton={isPublicChat ? <Styled.ChatActionsContainer /> : null}
     />
   );
 };
 
 const isChatResponse = (data: unknown): data is GetChatDataResponse => {
-  return (data as GetChatDataResponse).chat !== undefined;
+  return typeof data === 'object' && data !== null && 'chat' in data;
 };
 
 const ChatHeaderContainer: React.FC = () => {
@@ -65,37 +68,42 @@ const ChatHeaderContainer: React.FC = () => {
     error: chatDataError,
   } = useQuery<GetChatDataResponse>(GET_CHAT_DATA, {
     variables: { chatId: idChatOpen },
+    skip: !idChatOpen,
   });
 
-  if (chatDataLoading) return null;
+  const title = intl.formatMessage(intlMessages.messagesTitle);
+  const header = (
+    <ChatHeader
+      chatId={idChatOpen}
+      isPublicChat={isChatResponse(chatData) ? chatData.chat[0]?.public : undefined}
+      title={title}
+    />
+  );
+
+  if (!idChatOpen || chatDataLoading) return header;
   if (chatDataError) {
     return (
-      <div>
-        Error:
-        {JSON.stringify(chatDataError)}
-      </div>
+      <>
+        {header}
+        <div>
+          Error:
+          {JSON.stringify(chatDataError)}
+        </div>
+      </>
     );
   }
   if (!isChatResponse(chatData)) {
     return (
-      <div>
-        Error:
-        {JSON.stringify(chatData)}
-      </div>
+      <>
+        {header}
+        <div>
+          Error:
+          {JSON.stringify(chatData)}
+        </div>
+      </>
     );
   }
-  const isPublicChat = chatData.chat[0]?.public;
-  const title = intl.formatMessage(intlMessages.messagesTitle);
-  return (
-    <>
-      <h2 className="sr-only">{title}</h2>
-      <ChatHeader
-        chatId={idChatOpen}
-        isPublicChat={isPublicChat}
-        title={title}
-      />
-    </>
-  );
+  return header;
 };
 
 export default ChatHeaderContainer;

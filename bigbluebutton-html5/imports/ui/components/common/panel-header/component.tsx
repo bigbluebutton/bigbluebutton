@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useContext } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 import Styled from '/imports/ui/components/sidebar-content/styles';
 import MultifunctionalModeButton from '../multifunctional-mode-button/component';
@@ -18,6 +18,8 @@ interface PanelHeaderProps {
   panelId: string;
   /** Panel title displayed in the header */
   title: string;
+  /** Whether the title is rendered as the panel heading */
+  titleIsHeading?: boolean;
   /** data-test attribute forwarded to the header element */
   dataTest?: string;
   /** Accessible label and visible label for the close/minimize button */
@@ -39,9 +41,18 @@ interface PanelHeaderProps {
   customRightButton?: React.ReactElement | null;
 }
 
+export type PanelScope = 'main' | 'aux';
+
+export const PanelScopeContext = React.createContext<PanelScope>('main');
+
+export const getPanelTitleId = (panelId: string, scope: PanelScope) => (
+  `bbb-panel-title-${scope}-${panelId}`
+);
+
 const PanelHeader: React.FC<PanelHeaderProps> = ({
   panelId,
   title,
+  titleIsHeading = true,
   dataTest,
   closeButtonLabel,
   closeButtonDataTest,
@@ -50,6 +61,7 @@ const PanelHeader: React.FC<PanelHeaderProps> = ({
   customRightButton,
 }) => {
   const intl = useIntl();
+  const panelScope = useContext(PanelScopeContext);
   const { closePanel } = usePanelClose(panelId, onBeforeClose);
   const isRTL = layoutSelect((i: Layout) => i.isRTL);
 
@@ -70,6 +82,8 @@ const PanelHeader: React.FC<PanelHeaderProps> = ({
       isRTL={isRTL}
       data-test={dataTest}
       title={title}
+      titleId={titleIsHeading ? getPanelTitleId(panelId, panelScope) : undefined}
+      titleIsHeading={titleIsHeading}
       rightButtonProps={{
         'aria-label': resolvedCloseLabel,
         'data-test': closeButtonDataTest,
