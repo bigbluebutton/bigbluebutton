@@ -379,6 +379,15 @@ export class Join extends Create {
     await expect(minutesInput).toHaveAttribute('aria-valuetext', '15');
     await minutesInput.blur();
 
+    const hoursInput = this.modPage.page.locator(e.breakoutRoomTimerHoursInput);
+    await hoursInput.focus();
+    await hoursInput.press('ArrowDown');
+    await this.modPage.page.waitForTimeout(2200);
+    await expect(hoursInput).toHaveValue('00');
+    await expect(hoursInput).toHaveAttribute('aria-valuetext', '0');
+    await expect(minutesInput).toHaveValue('15');
+    await hoursInput.blur();
+
     // Decrease from 15 to 5 minutes by clicking in the minus button 10 times
     for (let i = 0; i < 10; i += 1) {
       await this.modPage.waitAndClick(e.decreaseBreakoutTimeButton);

@@ -126,12 +126,18 @@ const BreakoutTimerEditorComponent: React.FC<BreakoutTimerEditorProps> = ({
 
   const handleTimerInputKeyDown = useCallback((
     event: React.KeyboardEvent<HTMLInputElement>,
-    stepSeconds: number,
+    stepSeconds: 3600 | 60 | 1,
   ) => {
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
     event.preventDefault();
+
+    const unitValue = { 3600: hours, 60: minutes, 1: seconds }[stepSeconds];
+    const max = Number(event.currentTarget.max);
+    if (event.key === 'ArrowDown' && unitValue === 0) return;
+    if (event.key === 'ArrowUp' && unitValue >= max) return;
+
     adjustTime(event.key === 'ArrowUp' ? stepSeconds : -stepSeconds);
-  }, [adjustTime]);
+  }, [adjustTime, hours, minutes, seconds]);
 
   const handleTimerInputChange = useCallback((
     field: 'h' | 'm' | 's',
