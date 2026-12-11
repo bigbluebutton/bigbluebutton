@@ -337,6 +337,14 @@ export const toggleVoice = (
   }
 };
 
+const isUserInAudio = (user: User) => !!user.voice?.joined && !user.voice?.deafened;
+
+export const getUserAudioState = (user: User, isUnmuted: boolean | undefined) => {
+  if (!isUserInAudio(user)) return null;
+  if (user.voice?.listenOnly || user.voice?.listenOnlyInputDevice) return 'listenOnly';
+  return isUnmuted ? 'microphoneOpen' : 'microphoneClosed';
+};
+
 export const createToolbarOptions = (
   intl: IntlShape,
   user: User,
@@ -373,16 +381,15 @@ export const createToolbarOptions = (
     allowedToLowerHand,
   } = actionsPermitions;
 
-  const subjectUserInAudio = user.voice?.joined && !user.voice?.deafened;
   const userLocked = user.locked
     && lockSettings?.hasActiveLockSetting
     && !user.isModerator;
   const userChatLocked = !!user.userLockSettings?.disablePublicChat;
 
   const getAudioStateOption = (isMuted: boolean) => {
-    const isListenOnly = user.voice?.listenOnly || user.voice?.listenOnlyInputDevice;
+    const audioState = getUserAudioState(user, !isMuted);
 
-    if (isListenOnly) {
+    if (audioState === 'listenOnly') {
       return {
         key: 'audio',
         label: intl.formatMessage(intlMessages.listenOnly),
@@ -396,7 +403,7 @@ export const createToolbarOptions = (
     const hasPermissionToUnmute = allowedToUnmuteAudio;
     const hasPermissionToMute = allowedToMuteAudio;
 
-    if (isMuted) {
+    if (audioState === 'microphoneClosed') {
       return {
         key: 'audio',
         icon: 'mute',
@@ -453,7 +460,7 @@ export const createToolbarOptions = (
         icon: 'group_chat',
         dataTest: 'startPrivateChat',
       },
-      ...(subjectUserInAudio ? [{ key: 'audio', allowed: true, resolve: getAudioStateOption }] : []),
+      ...(isUserInAudio(user) ? [{ key: 'audio', allowed: true, resolve: getAudioStateOption }] : []),
       {
         allowed: allowedToChangeWhiteboardAccess && !!pageId,
         key: 'changeWhiteboardAccess',

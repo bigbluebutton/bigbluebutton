@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 import React, { ReactNode, useContext, useMemo } from 'react';
+import { defineMessages, useIntl } from 'react-intl';
 import * as PluginSdk from 'bigbluebutton-html-plugin-sdk';
 import Auth from '/imports/ui/services/auth';
 import {
@@ -19,6 +20,7 @@ import {
   generateActionsPermissions,
   hasWhiteboardWriteAccess,
   isMe,
+  getUserAudioState,
   createToolbarOptions,
 } from './service';
 import { UserListItemProps } from './types';
@@ -88,6 +90,42 @@ const TalkingAvatar: React.FC<TalkingAvatarProps> = ({ user, children }) => {
       {/* @ts-ignore - UserAvatar is JS, so its inferred children type is null */}
       {children}
     </Styled.Avatar>
+  );
+};
+
+const audioStateMessages = defineMessages({
+  listenOnly: { id: 'app.userList.item.ariaLabel.listenOnly' },
+  microphoneOpen: { id: 'app.userList.item.ariaLabel.microphoneOpen' },
+  microphoneClosed: { id: 'app.userList.item.ariaLabel.microphoneClosed' },
+});
+
+interface UserItemRowProps {
+  user: User;
+  index: number;
+  children: React.ReactNode;
+}
+
+// Keep the mute subscription in this wrapper so label updates can reuse the children from UserListItem.
+const UserItemRow: React.FC<UserItemRowProps> = ({ user, index, children }) => {
+  const intl = useIntl();
+  const { data: isUnmuted } = useWhoIsUnmuted(user.userId);
+  const audioState = getUserAudioState(user, isUnmuted);
+
+  return (
+    <Styled.UserItemContents
+      id={`user-index-${index}`}
+      className="bbb-user-list-item"
+      tabIndex={-1}
+      data-test={(isMe(user.userId)) ? 'userListItemCurrent' : 'userListItem'}
+      role="listitem"
+      aria-label={audioState
+        ? intl.formatMessage(audioStateMessages[audioState], { userName: user.name })
+        : user.name}
+      data-user-name={user.name}
+      data-id={user.extId}
+    >
+      {children}
+    </Styled.UserItemContents>
   );
 };
 
@@ -168,15 +206,7 @@ const UserListItem: React.FC<UserListItemProps> = ({
   );
 
   return (
-    <Styled.UserItemContents
-      id={`user-index-${index}`}
-      className="bbb-user-list-item"
-      tabIndex={-1}
-      data-test={(isMe(user.userId)) ? 'userListItemCurrent' : 'userListItem'}
-      role="listitem"
-      aria-label={user.name}
-      data-id={user.extId}
-    >
+    <UserItemRow user={user} index={index}>
       {modal.isOpen && (
         <ConfirmationModal
           intl={intl}
@@ -212,7 +242,7 @@ const UserListItem: React.FC<UserListItemProps> = ({
         open={open}
         userListDropdownItems={userListDropdownItems}
       />
-    </Styled.UserItemContents>
+    </UserItemRow>
   );
 };
 
