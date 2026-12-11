@@ -212,19 +212,26 @@ export const useScreenshareStreamId = () => {
   return data?.[0]?.stream;
 };
 
-export const screenshareHasEnded = () => {
-  if (isSharingVar()) {
-    setIsSharing(false);
+// Ignore end and error callbacks from captures the presenter has already replaced.
+let presenterCaptureStream = null;
+
+export const screenshareHasEnded = ({ isReplacingStream = false } = {}) => {
+  if (!isReplacingStream) {
+    presenterCaptureStream = null;
+    if (isSharingVar()) setIsSharing(false);
   }
   if (getSharingContentType() === CONTENT_TYPE_CAMERA) {
     setCameraAsContentDeviceId('');
   }
 
-  screenShareBridge.stop();
+  // The replacement waits for LiveKit to finish unpublishing the previous tracks.
+  const bridgeStopResult = screenShareBridge.stop({ isReplacingStream });
 
   if (window.bbbMobileApp && window.bbbMobileApp.onScreenshareStopRequest) {
     window.bbbMobileApp.onScreenshareStopRequest();
   }
+
+  return bridgeStopResult;
 };
 
 export const _handleStreamTermination = () => {
@@ -285,7 +292,7 @@ export const attachLocalPreviewStream = (mediaElement) => {
     return;
   }
   const stream = screenShareBridge.gdmStream;
-  if (stream && mediaElement) {
+  if (stream && mediaElement && mediaElement.srcObject !== stream) {
     // Always muted, presenter preview.
     BridgeService.screenshareLoadAndPlayMediaStream(stream, mediaElement, true);
   }
@@ -329,12 +336,11 @@ export const shareScreen = async (
   onFail,
   options = {},
 ) => {
-  if (isCameraAsContentBroadcasting) {
-    screenshareHasEnded();
-  }
+  // Remember the existing share so cancelling the capture picker keeps it running.
+  const isReplacingStream = isCameraAsContentBroadcasting || isSharing();
+  let stream;
 
   try {
-    let stream;
     let contentType = CONTENT_TYPE_SCREENSHARE;
     if (options.stream == null) {
       const isLiveKit = screenShareBridge.bridgeName === 'livekit';
@@ -346,14 +352,28 @@ export const shareScreen = async (
       contentType = CONTENT_TYPE_CAMERA;
       stream = options.stream;
     }
-    _trackStreamTermination(stream, _handleStreamTermination);
-
     if (!isPresenter) {
       MediaStreamUtils.stopMediaStreamTracks(stream);
       return;
     }
 
-    await screenShareBridge.share(stream, onFail, contentType);
+    presenterCaptureStream = stream;
+    if (isReplacingStream) {
+      // Keep the presenter's player mounted while the new publication negotiates.
+      await screenshareHasEnded({ isReplacingStream });
+      if (presenterCaptureStream !== stream) {
+        MediaStreamUtils.stopMediaStreamTracks(stream);
+        return;
+      }
+    }
+    _trackStreamTermination(stream, () => {
+      if (presenterCaptureStream === stream) _handleStreamTermination();
+    });
+
+    await screenShareBridge.share(stream, (error) => {
+      if (presenterCaptureStream === stream) onFail(error);
+    }, contentType);
+    if (presenterCaptureStream !== stream) return;
 
     // Stream might have been disabled in the meantime. I love badly designed
     // async components like this screen sharing bridge :) - prlanzarin 09 May 22
@@ -367,8 +387,14 @@ export const shareScreen = async (
 
     setSharingContentType(contentType);
     setIsSharing(true);
+    attachLocalPreviewStream(getMediaElement());
   } catch (error) {
-    onFail(error);
+    if (!stream) {
+      onFail(error, !isReplacingStream);
+    } else if (presenterCaptureStream === stream) {
+      MediaStreamUtils.stopMediaStreamTracks(stream);
+      onFail(error);
+    }
   }
 };
 
@@ -387,7 +413,8 @@ export const viewScreenshare = (streamId, hasAudio, options = {}) => {
 
 export const screenshareHasStarted = (streamId, hasAudio, isPresenter, options = {}) => {
   // Presenter's screen preview is local, so skip
-  if (!isPresenter) {
+  if (!isPresenter && streamId) {
+    if (options.isReplacingStream) screenShareBridge.stop({ isReplacingStream: true });
     viewScreenshare(streamId, hasAudio, { outputDeviceId: options.outputDeviceId });
   }
 };

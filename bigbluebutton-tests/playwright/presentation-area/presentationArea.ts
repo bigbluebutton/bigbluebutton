@@ -4,6 +4,7 @@ import { ELEMENT_WAIT_EXTRA_LONG_TIME, ELEMENT_WAIT_LONGER_TIME } from '../core/
 import { elements as e } from '../core/elements';
 import { Page } from '../core/page';
 import { parameters } from '../core/parameters';
+import { expectAudioReceived, expectAudioSilent, expectVideoReceived } from '../core/rtcStatsProbe';
 import { EXTERNAL_VIDEO_URL, routeExternalVideo } from '../presentation/util';
 import { startScreenshare } from '../screenshare/util';
 import { MultiUsers } from '../user/multiusers';
@@ -443,6 +444,47 @@ export class PresentationArea extends MultiUsers {
     await this.closeMediaArea();
     await this.modPage.page.waitForTimeout(ELEMENT_WAIT_LONGER_TIME / 2);
     await this.assertShown('screenshare');
+  }
+
+  // Check the presenter's local preview against the media decoded in the viewer's browser.
+  async viewerFollowsScreenshareToCameraAndBack(withScreenAudio: boolean) {
+    const presenterPreview = this.modPage.page.locator(e.screenShareVideo);
+    const viewerVideo = this.userPage.page.locator(e.screenShareVideo);
+    await this.waitForWhiteboard();
+    for (const contentType of ['screenshare', 'cameraAsContent', 'screenshare'] as const) {
+      await this.start(contentType);
+      const isCameraAsContent = contentType === 'cameraAsContent';
+      // Check audio at its source and use the local camera dimensions as the viewer's reference.
+      const presenterCapture = await presenterPreview.evaluate((video: HTMLVideoElement) => {
+        const captureStream = video.srcObject as MediaStream;
+        const { width, height } = captureStream.getVideoTracks()[0].getSettings();
+        return { aspectRatio: width! / height!, hasAudioTrack: captureStream.getAudioTracks().length > 0 };
+      });
+      if (!isCameraAsContent)
+        expect(presenterCapture.hasAudioTrack, 'presenter captured the requested screen audio').toBe(withScreenAudio);
+      await this.assertOnTop(contentType, this.userPage, 'the viewer');
+      // Chromium's fake camera is 4:3. Its display can reach the viewer at 16:9 or 16:10.
+      const viewerVideoAspectRatio = expect.poll(
+        () => viewerVideo.evaluate((video: HTMLVideoElement) => video.videoWidth / video.videoHeight),
+        {
+          message: `viewer should display the ${contentType} picture`,
+          timeout: ELEMENT_WAIT_EXTRA_LONG_TIME,
+        },
+      );
+      if (isCameraAsContent) await viewerVideoAspectRatio.toBeCloseTo(presenterCapture.aspectRatio, 1);
+      else await viewerVideoAspectRatio.toBeGreaterThan(1.5);
+      await expectVideoReceived(this.userPage.page, e.screenShareVideo, `viewer plays the ${contentType}`);
+      if (withScreenAudio) {
+        if (isCameraAsContent) await expectAudioSilent(this.userPage.page, 'previous screen audio stopped');
+        else await expectAudioReceived(this.userPage.page, 'viewer receives screen audio');
+      }
+      await expect(presenterPreview).toHaveAccessibleName(
+        isCameraAsContent ? 'You are now presenting your camera' : 'You are now sharing your screen',
+      );
+    }
+    await this.stop('screenshare');
+    await expect(viewerVideo).toBeHidden();
+    await this.userPage.hasElement(e.whiteboard, 'viewer returns to the whiteboard after stopping');
   }
 
   // Viewers see every replacement too: the presenter's ejections are meeting-wide
