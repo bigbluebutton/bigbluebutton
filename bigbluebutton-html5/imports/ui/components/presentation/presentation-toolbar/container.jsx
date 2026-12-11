@@ -16,8 +16,6 @@ import Session from '/imports/ui/services/storage/in-memory';
 import { useMeetingIsBreakout } from '/imports/ui/components/app/service';
 import useDeduplicatedSubscription from '/imports/ui/core/hooks/useDeduplicatedSubscription';
 import { USER_AGGREGATE_COUNT_SUBSCRIPTION } from '/imports/ui/core/graphql/queries/users';
-import { layoutSelect } from '/imports/ui/components/layout/context';
-import { DEVICE_TYPE } from '/imports/ui/components/layout/enums';
 import connectionStatus from '/imports/ui/core/graphql/singletons/connectionStatus';
 
 const infiniteWhiteboardIcon = (isinfiniteWhiteboard) => {
@@ -216,7 +214,6 @@ const PresentationToolbarContainer = (props) => {
   const allowInfiniteWhiteboardInBreakouts = useIsInfiniteWhiteboardInBreakoutsEnabled();
   const { data: countData } = useDeduplicatedSubscription(USER_AGGREGATE_COUNT_SUBSCRIPTION);
   const numberOfJoinedUsers = countData?.user_aggregate?.aggregate?.count || 0;
-  const isMobile = layoutSelect((i) => i.deviceType) === DEVICE_TYPE.MOBILE;
   const connected = useReactiveVar(connectionStatus.getConnectedStatusVar());
 
   if (userIsPresenter && !layoutSwapped) {
@@ -249,7 +246,6 @@ const PresentationToolbarContainer = (props) => {
           infiniteWhiteboardIcon,
           resetSlide,
           meetingIsBreakout,
-          isMobile,
         }}
       />
     );

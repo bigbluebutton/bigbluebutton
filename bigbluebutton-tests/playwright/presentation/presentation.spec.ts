@@ -1,3 +1,4 @@
+import { devices } from '@playwright/test';
 import path from 'path';
 
 import { linkIssue } from '../core/helpers';
@@ -105,6 +106,22 @@ test.describe.parallel('Presentation', { tag: '@ci' }, () => {
     const presentation = new Presentation(browser, context);
     await presentation.initPages(page, testInfo);
     await presentation.zoom();
+  });
+
+  test('Zoom with single taps from the compact options menu', async ({ browser }, testInfo) => {
+    for (const deviceName of ['Pixel 7', 'Galaxy Tab S4']) {
+      await test.step(deviceName, async () => {
+        const context = await browser.newContext({ ...devices[deviceName] });
+        try {
+          const page = await context.newPage();
+          const presentation = new Presentation(browser, context);
+          await presentation.initModPage(page, { testInfo });
+          await presentation.compactToolbarZoom();
+        } finally {
+          await context.close();
+        }
+      });
+    }
   });
 
   // fails deterministically on 4.0: the slide-thumbnail canvas screenshot no longer
