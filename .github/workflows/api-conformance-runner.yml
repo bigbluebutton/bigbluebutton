@@ -4,6 +4,17 @@ on:
     types: [opened, synchronize, reopened]
     paths:
       - "bigbluebutton-tests/api-conformance/**"
+      # The table of bbb-web's settings (catalogue/settings.yaml) has a row
+      # for each of its keys, with its value: TestSuiteSettings checks it.
+      - "bigbluebutton-web/grails-app/conf/bigbluebutton.properties"
+      # The table of bbb-web's endpoints (catalogue/endpoints.yaml) has a row
+      # for each of its routes (UrlMappings.groovy, with the controllers),
+      # each param the API docs list, and each messageKey its code writes:
+      # TestSuiteEndpoints checks it.
+      - "bigbluebutton-web/grails-app/controllers/**"
+      - "bbb-common-web/src/main/java/org/bigbluebutton/api/**"
+      - "bbb-common-web/src/main/scala/org/bigbluebutton/api2/**"
+      - "docs/docs/data/**"
       - ".github/workflows/api-conformance-runner.yml"
 permissions:
   contents: read
@@ -15,7 +26,10 @@ jobs:
   runner:
     # The runner's own tests run against in-process fakes (bbb-web, redis,
     # the GraphQL side), so they need no BigBlueButton server. They also load
-    # the suite's cases and recordings, from the commit as checked out.
+    # the suite's cases and recordings, and check the settings table against
+    # bigbluebutton.properties and the endpoints table against
+    # UrlMappings.groovy, the API docs and the keys bbb-web's code writes,
+    # from the commit as checked out.
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 30
     defaults:

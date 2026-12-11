@@ -1,0 +1,68 @@
+# Recorded by bbb-conform record. Review it with bbb-conform review before committing.
+case create.greenlight.start
+target bbb-web
+
+== step 1: call create
+status 200
+header Cache-Control no-cache
+header Content-Type text/xml;charset=utf-8
+body xml
+/response/returncode "SUCCESS"
+/response/meetingID "${uid}"
+/response/internalMeetingID "<sha1(meetingID)>-<time>"
+/response/parentMeetingID "bbb-none"
+/response/attendeePW "<random>"
+/response/moderatorPW "<random>"
+/response/createTime "<time>"
+/response/voiceBridge "<random>"
+/response/dialNumber "613-555-1234"
+/response/createDate "<date>"
+/response/hasUserJoined "false"
+/response/duration "0"
+/response/hasBeenForciblyEnded "false"
+/response/messageKey
+/response/message
+
+== step 2: bus MeetingCreatedEvtMsg select $.core.body.props.recordProp.record, $.core.body.props.voiceProp.muteOnStart, $.core.body.props.usersProp.guestPolicy, $.core.body.props.systemProps.loginUrl, $.core.body.props.systemProps.logoutUrl, $.core.body.props.welcomeProp.welcomeMsgForModerators
+$.core.body.props.recordProp.record true
+$.core.body.props.systemProps.loginUrl "https://greenlight.test/rooms/abc-def-ghi-jkl/join"
+$.core.body.props.systemProps.logoutUrl "https://greenlight.test/rooms/abc-def-ghi-jkl/join"
+$.core.body.props.usersProp.guestPolicy "ALWAYS_ACCEPT"
+$.core.body.props.voiceProp.muteOnStart true
+$.core.body.props.welcomeProp.welcomeMsgForModerators "To invite someone to the meeting, send them this link:\n<br>\nhttps://greenlight.test/rooms/abc-def-ghi-jkl/join"
+
+== step 3: call getMeetingInfo
+status 200
+header Content-Type text/xml;charset=utf-8
+body xml
+/response/returncode "SUCCESS"
+/response/meetingName "Ann's Room"
+/response/meetingID "${uid}"
+/response/internalMeetingID "<sha1(meetingID)>-<time>"
+/response/createTime "<time>"
+/response/createDate "<date>"
+/response/voiceBridge "<random>"
+/response/dialNumber "613-555-1234"
+/response/attendeePW "<random>"
+/response/moderatorPW "<random>"
+/response/running "false"
+/response/duration "0"
+/response/hasUserJoined "false"
+/response/recording "true"
+/response/hasBeenForciblyEnded "false"
+/response/startTime "<time>"
+/response/endTime "<time>"
+/response/participantCount "0"
+/response/listenerCount "0"
+/response/voiceParticipantCount "0"
+/response/videoCount "0"
+/response/maxUsers "0"
+/response/moderatorCount "0"
+/response/attendees
+/response/metadata/bbb-context-id "abc-def-ghi-jkl"
+/response/metadata/bbb-context-name "Ann's Room"
+/response/metadata/bbb-origin "greenlight"
+/response/metadata/bbb-origin-server-name "greenlight.test"
+/response/metadata/bbb-origin-version "v3"
+/response/metadata/bbb-recording-ready-url "https://greenlight.test/recording_ready"
+/response/isBreakout "false"

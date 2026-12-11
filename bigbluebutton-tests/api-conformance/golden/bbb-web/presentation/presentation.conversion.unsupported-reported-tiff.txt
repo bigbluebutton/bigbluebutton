@@ -1,0 +1,19 @@
+# Recorded by bbb-conform record. Review it with bbb-conform review before committing.
+case presentation.conversion.unsupported-reported-tiff
+target bbb-web
+
+== step 5: bus PresentationHasInvalidMimeTypeErrorSysPubMsg select $.core.body.messageKey, $.core.body.presentationName, $.core.body.temporaryPresentationId, $.core.body.fileMime, $.core.body.fileExtension
+$.core.body.fileExtension "tiff"
+$.core.body.fileMime "image/tiff"
+$.core.body.messageKey "INVALID_MIME_TYPE"
+$.core.body.presentationName "scan.tiff"
+$.core.body.temporaryPresentationId ""
+
+== step 6: graphql query Row as ann
+$.data.pres_presentation[].name "scan.tiff"
+$.data.pres_presentation[].totalPages 0
+$.data.pres_presentation[].uploadCompleted false
+$.data.pres_presentation[].uploadErrorDetailsJson.fileExtension "tiff"
+$.data.pres_presentation[].uploadErrorDetailsJson.fileMime "image/tiff"
+$.data.pres_presentation[].uploadErrorMsgKey "INVALID_MIME_TYPE"
+$.data.pres_presentation[].uploadInProgress false

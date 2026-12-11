@@ -701,6 +701,7 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
               ref={textAreaRef}
               placeholder={intl.formatMessage(messages.inputPlaceholder, { chatName: title })}
               aria-label={intl.formatMessage(messages.inputLabel, { chatName: title })}
+              aria-describedby={repliedMessageId ? 'chat-reply-intention-desc' : undefined}
               aria-invalid={hasErrors ? 'true' : 'false'}
               autoCorrect="off"
               autoComplete="off"
@@ -733,6 +734,7 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
             {ENABLE_EMOJI_PICKER ? (
               <Tooltip title={<span style={{ fontSize: '0.9rem' }}>{intl.formatMessage(messages.emojiButtonLabel)}</span>} arrow>
                 <Styled.EmojiButton
+                  aria-label={intl.formatMessage(messages.emojiButtonLabel)}
                   sx={{
                     alignSelf: 'center',
                     height: '100%',

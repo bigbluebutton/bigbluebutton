@@ -40,7 +40,7 @@ const EmojiRain = ({ reactions }) => {
       const emojiElement = document.createElement('text');
       emojiElement.setAttribute('x', '50%');
       emojiElement.setAttribute('y', '50%');
-      emojiElement.innerHTML = emoji;
+      emojiElement.textContent = emoji;
 
       shapeElement.style.position = 'absolute';
       shapeElement.style.left = `${initialPosition.x}px`;

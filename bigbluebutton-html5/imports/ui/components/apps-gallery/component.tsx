@@ -62,6 +62,14 @@ const intlMessages = defineMessages({
     id: 'app.appsGallery.listViewLabel',
     description: 'Tooltip label for the list view toggle button',
   },
+  pinnedAppsListLabel: {
+    id: 'app.appsGallery.pinnedAppsListLabel',
+    description: 'Accessible label for the list of pinned apps',
+  },
+  otherAppsListLabel: {
+    id: 'app.appsGallery.otherAppsListLabel',
+    description: 'Accessible label for the list of other apps',
+  },
 });
 
 const VIEW_MODE_STORAGE_KEY = 'apps-gallery-view-mode';
@@ -126,6 +134,8 @@ const AppsGallery: React.FC<AppsGalleryProps> = ({ registeredApps, pinnedApps })
   const gridViewLabel = intl.formatMessage(intlMessages.gridViewLabel);
   const gridViewDisabledLabel = intl.formatMessage(intlMessages.gridViewDisabledLabel);
   const listViewLabel = intl.formatMessage(intlMessages.listViewLabel);
+  const pinnedAppsListLabel = intl.formatMessage(intlMessages.pinnedAppsListLabel);
+  const otherAppsListLabel = intl.formatMessage(intlMessages.otherAppsListLabel);
 
   const handleViewModeChange = (mode: AppsGalleryViewModeType) => {
     setViewMode(mode);
@@ -256,16 +266,30 @@ const AppsGallery: React.FC<AppsGalleryProps> = ({ registeredApps, pinnedApps })
       <Styled.Wrapper ref={scrollBoxRef} id="scroll-box">
         {renderedPinnedApps.length > 0 && (
           effectiveViewMode === APPS_GALLERY_VIEW_MODE.GRID
-            ? <Styled.TileAppsWrapper>{renderedPinnedApps}</Styled.TileAppsWrapper>
-            : <Styled.PinnedAppsWrapper>{renderedPinnedApps}</Styled.PinnedAppsWrapper>
+            ? (
+              <Styled.TileAppsWrapper role="list" aria-label={pinnedAppsListLabel}>
+                {renderedPinnedApps}
+              </Styled.TileAppsWrapper>
+            ) : (
+              <Styled.PinnedAppsWrapper role="list" aria-label={pinnedAppsListLabel}>
+                {renderedPinnedApps}
+              </Styled.PinnedAppsWrapper>
+            )
         )}
         {renderedPinnedApps.length > 0 && renderedUnpinnedApps.length > 0 && (
           <Styled.SectionSeparator />
         )}
         {renderedUnpinnedApps.length > 0 && (
           effectiveViewMode === APPS_GALLERY_VIEW_MODE.GRID
-            ? <Styled.TileAppsWrapper>{renderedUnpinnedApps}</Styled.TileAppsWrapper>
-            : <Styled.UnpinnedAppsWrapper>{renderedUnpinnedApps}</Styled.UnpinnedAppsWrapper>
+            ? (
+              <Styled.TileAppsWrapper role="list" aria-label={otherAppsListLabel}>
+                {renderedUnpinnedApps}
+              </Styled.TileAppsWrapper>
+            ) : (
+              <Styled.UnpinnedAppsWrapper role="list" aria-label={otherAppsListLabel}>
+                {renderedUnpinnedApps}
+              </Styled.UnpinnedAppsWrapper>
+            )
         )}
       </Styled.Wrapper>
     </>

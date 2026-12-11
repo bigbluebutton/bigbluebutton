@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# bigbluebutton-api-php's insertDocument POSTs meetingID with the documents
+# as XML that SimpleXML writes: the declaration on its own line, each
+# document's url and filename, and a final newline
+# (bigbluebutton/bigbluebutton-api-php@7152515e23, src/BigBlueButton.php:
+# 320-325, src/Parameters/DocumentableTrait.php:54-118). It reads only
+# returncode. The server fetches the document.
+id: insertDocument.api-php.url
+title: bigbluebutton-api-php's insertDocument by URL fetches the document
+endpoint: insertDocument
+class: contract
+tags: [ci]
+requires: [akka, callbacks]
+steps:
+  - call: create
+    sign: sha256
+    params: {meetingID: "${uid}", name: Molecular Chemistry}
+    golden: off
+    expect: {returncode: SUCCESS}
+  - call: insertDocument
+    sign: sha256
+    method: POST
+    params: {meetingID: "${uid}"}
+    body: {xml: "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<modules><module name=\"presentation\"><document url=\"${sinkUrl}/${uid}/handout.pdf?_status=404\" filename=\"handout.pdf\"/></module></modules>\n"}
+    expect: {returncode: SUCCESS}
+  - sink: {key: "${uid}", within: 10s}
+    golden: off
+    expect: {method: GET, path: "/${uid}/handout.pdf"}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    sign: sha256
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

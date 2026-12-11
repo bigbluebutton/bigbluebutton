@@ -6,7 +6,8 @@
 # - PresentationUploadTokenPassRespMsg, to the user;
 # - the pres_presentation_uploadToken row the client reads, found by the
 #   uploadTemporaryId it chose.
-# The token itself isn't recorded.
+# The token itself isn't recorded. It is checked against what the upload
+# URL takes, not against how akka-apps builds it, which may change.
 id: presentation.upload-token.issued
 title: The presenter gets an upload token, to bbb-web and to the client
 endpoint: presentation
@@ -44,7 +45,7 @@ steps:
     expect:
       jsonpath:
         $.core.body.filename: two-pages.pdf
-        $.core.body.authzToken: {regex: '^PresUploadToken-[a-z0-9]{8}DEFAULT_PRESENTATION_POD-w_[a-z0-9]+$'}
+        $.core.body.authzToken: {regex: '^[A-Za-z0-9_-]+$'}
     capture: {token: $.core.body.authzToken, presId: $.core.body.presentationId}
   - bus: {name: PresentationUploadTokenPassRespMsg, meetingId: "${intId}", within: 5s}
     select: [$.core.body.podId, $.core.body.filename, $.core.body.temporaryPresentationId]
