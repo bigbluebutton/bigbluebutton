@@ -6,6 +6,53 @@ import { Chat } from './chat';
 import { checkLastMessageSent, openPublicChat } from './util';
 
 export class MessageActions extends Chat {
+  async messageContentPrecedesToolbar() {
+    await openPublicChat(this.modPage);
+    await this.modPage.fill(e.chatBox, e.message);
+    await this.modPage.waitAndClick(e.sendButton);
+    await checkLastMessageSent(this.modPage, e.message);
+
+    const lastMessageItem = this.modPage.page.locator(e.chatMessageItem).last();
+    await lastMessageItem.hover();
+    await expect(
+      lastMessageItem.locator(e.messageToolbar),
+      'should display the message toolbar when hovering a message',
+    ).toBeVisible();
+    await expect(
+      lastMessageItem.getByRole('group', { name: 'Message actions' }),
+      'should group message actions in a named toolbar',
+    ).toBeVisible();
+    await expect(
+      lastMessageItem,
+      'should name the focused message from its content without including its actions',
+    ).toHaveAccessibleName(new RegExp(e.message));
+    await expect(lastMessageItem).not.toHaveAccessibleName(/Message actions/);
+
+    await lastMessageItem.focus();
+    await this.modPage.press('Tab');
+    await expect(
+      lastMessageItem.getByRole('group', { name: 'Message actions' }).locator(':focus'),
+      'should keep message actions reachable by Tab from the focused message',
+    ).toBeVisible();
+
+    const contentPrecedesToolbar = await lastMessageItem.evaluate(
+      (messageItem, selectors) => {
+        const contentNode = messageItem.querySelector(selectors.content);
+        const toolbarNode = messageItem.querySelector(selectors.toolbar);
+
+        return (
+          contentNode !== null &&
+          toolbarNode !== null &&
+          // eslint-disable-next-line no-bitwise
+          Boolean(contentNode.compareDocumentPosition(toolbarNode) & Node.DOCUMENT_POSITION_FOLLOWING)
+        );
+      },
+      { content: e.chatMessageContent, toolbar: e.messageToolbar },
+    );
+
+    expect(contentPrecedesToolbar, 'should render the message content before its action toolbar').toBeTruthy();
+  }
+
   async editMessageFromToolbarButton() {
     await openPublicChat(this.modPage);
     // send a message
@@ -44,6 +91,10 @@ export class MessageActions extends Chat {
       e.chatMessageEditedLabel,
       'should display the message edited label after editing a message',
     );
+    await expect(
+      this.modPage.page.locator(e.chatMessageItem).last(),
+      'should include the edited marker in the accessible name of the edited message',
+    ).toHaveAccessibleName(new RegExp(`Edited.*${e.message2}`));
   }
 
   async editMessageFromArrowUp() {
@@ -207,6 +258,39 @@ export class MessageActions extends Chat {
       lastMessageItem.locator(e.messageToolbar),
       'should not display the message toolbar when hovering a deleted message',
     ).not.toBeVisible();
+  }
+
+  async deletedMessageIsReachableByArrowKeys() {
+    await openPublicChat(this.modPage);
+    const pageErrors: string[] = [];
+    this.modPage.page.on('pageerror', (error) => pageErrors.push(error.message));
+    await this.modPage.fill(e.chatBox, e.message);
+    await this.modPage.waitAndClick(e.sendButton);
+    await checkLastMessageSent(this.modPage, e.message);
+    const sequence = await this.modPage.page.locator(e.chatMessageItem).last().getAttribute('data-sequence');
+    // the item is looked up by sequence because its content is replaced once the message is deleted
+    const deletedMessageItem = this.modPage.page.locator(`${e.chatMessageItem}[data-sequence="${sequence}"]`);
+    await deletedMessageItem.hover();
+    await deletedMessageItem.locator(e.deleteMessageButton).click();
+    await this.modPage.waitAndClick(e.confirmDeleteChatMessageButton);
+    const deletedLabel = `This message has been deleted by ${this.modPage.username}`;
+    await expect(deletedMessageItem, 'should display the message deleted label').toContainText(deletedLabel);
+    // arrow keys from the message list reach the deleted message
+    await this.modPage.page.locator(e.chatMessages).getByRole('list').focus();
+    await this.modPage.press('ArrowUp');
+    await expect(deletedMessageItem, 'should focus the deleted message with the arrow keys').toBeFocused();
+    await expect(
+      deletedMessageItem,
+      'should name the deleted message from its sender, deleted label and time',
+    ).toHaveAccessibleName(new RegExp(`${this.modPage.username}.*${deletedLabel}.*\\d`));
+    await expect(
+      deletedMessageItem.locator(e.messageToolbar),
+      'should not render the message actions for a deleted message',
+    ).toHaveCount(0);
+    // Tab on a deleted message has no action to reach and must not break the client
+    await this.modPage.press('Tab');
+    await expect(deletedMessageItem, 'should keep displaying the deleted message after Tab').toBeVisible();
+    expect(pageErrors, 'should not raise a page error when pressing Tab on a deleted message').toEqual([]);
   }
 
   async deleteAnotherUserMessage() {
@@ -424,6 +508,11 @@ export class MessageActions extends Chat {
     const messageReplied = lastMessageItem.locator(e.chatMessageReplied);
     await expect(messageReplied, 'should display the replied message content in the message sent').toBeVisible();
     await expect(messageReplied).toContainText(`In reply to ${this.modPage.username}:`);
+    await expect(
+      lastMessageItem,
+      'should include the quoted and reply content in the accessible message name',
+    ).toHaveAccessibleName(new RegExp(`${e.message}.*${e.message2}`));
+    await expect(lastMessageItem).not.toHaveAccessibleName(/Message actions/);
   }
 
   async replyMessageWithTextBeforeLink() {

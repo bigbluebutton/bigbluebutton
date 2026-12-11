@@ -47,6 +47,7 @@
     "app.chat.reply.replyingTo": "Replying to {userName}:",
     "app.chat.reply.inReplyTo": "In reply to {userName}:",
     "app.chat.toolbar.reply": "Reply to message {messageSequence}",
+    "app.chat.toolbar.messageActions": "Message actions",
     "app.chat.toolbar.reply.cancel": "Cancel ({cancelKey})",
     "app.chat.toolbar.edit": "Edit",
     "app.chat.toolbar.delete": "Delete",

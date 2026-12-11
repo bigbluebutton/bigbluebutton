@@ -257,6 +257,12 @@ test.describe.parallel('Chat', { tag: '@ci' }, () => {
         await message.deleteOwnMessage();
       });
 
+      test('Deleted message is reachable by arrow keys', async ({ browser, context, page }, testInfo) => {
+        const message = new MessageActions(browser, context);
+        await message.initPages(page, testInfo);
+        await message.deletedMessageIsReachableByArrowKeys();
+      });
+
       test('Moderator can delete a message from another user', async ({ browser, context, page }, testInfo) => {
         const message = new MessageActions(browser, context);
         await message.initPages(page, testInfo);
@@ -271,6 +277,12 @@ test.describe.parallel('Chat', { tag: '@ci' }, () => {
     });
 
     test.describe('Reply', () => {
+      test('Message content precedes its action toolbar', async ({ browser, context, page }, testInfo) => {
+        const message = new MessageActions(browser, context);
+        await message.initModPage(page, { testInfo });
+        await message.messageContentPrecedesToolbar();
+      });
+
       test('Reply to a message', async ({ browser, context, page }, testInfo) => {
         const message = new MessageActions(browser, context);
         await message.initModPage(page, { testInfo });
