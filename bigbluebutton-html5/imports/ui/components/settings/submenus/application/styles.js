@@ -6,6 +6,7 @@ import {
 import SpinnerStyles from '/imports/ui/components/common/loading-screen/styles';
 import Styled from '/imports/ui/components/settings/submenus/styles';
 import { fontSizeBase } from '/imports/ui/stylesheets/styled-components/typography';
+import Button from '/imports/ui/components/common/button/component';
 
 const Row = styled(Styled.Row)``;
 
@@ -106,6 +107,12 @@ const TooltipTarget = styled.div`
   align-items: center;
 `;
 
+const FontSizeButton = styled(Button)`
+  &:focus:not(:focus-visible) {
+    box-shadow: none;
+  }
+`;
+
 export default {
   Row,
   Col,
@@ -128,4 +135,5 @@ export default {
   AplicationContainer,
   ApplicationTitle,
   TooltipTarget,
+  FontSizeButton,
 };

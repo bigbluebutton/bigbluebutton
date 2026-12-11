@@ -77,8 +77,7 @@ const PresentationOptionsContainer = ({
       hideLabel
       circle
       size={deviceInfo.isMobile ? 'md' : 'lg'}
-      onClick={(e) => {
-        e.currentTarget.blur();
+      onClick={() => {
         setPresentationIsOpen(layoutContextDispatch, !presentationIsOpen);
         if (onlyPresentation) {
           Session.setItem('presentationLastState', !presentationIsOpen);
