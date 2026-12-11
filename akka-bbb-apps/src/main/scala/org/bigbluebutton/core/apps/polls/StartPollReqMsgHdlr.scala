@@ -24,14 +24,11 @@ trait StartPollReqMsgHdlr extends RightsManagementTrait {
       bus.outGW.send(msgEvent)
     }
 
-    if (liveMeeting.props.meetingProp.disabledFeatures.contains("polls")) {
+    val disabledReason = PollHdlrHelpers.disabledPollFeatureReason(liveMeeting.props.meetingProp.disabledFeatures, msg.body.quiz)
+
+    if (disabledReason.isDefined) {
       val meetingId = liveMeeting.props.meetingProp.intId
-      val reason = "Polling is disabled for this meeting."
-      PermissionCheck.ejectUserForFailedPermission(meetingId, msg.header.userId, reason, bus.outGW, liveMeeting)
-    } else if (msg.body.quiz && liveMeeting.props.meetingProp.disabledFeatures.contains("quizzes")) {
-      val meetingId = liveMeeting.props.meetingProp.intId
-      val reason = "Quiz is disabled for this meeting."
-      PermissionCheck.ejectUserForFailedPermission(meetingId, msg.header.userId, reason, bus.outGW, liveMeeting)
+      PermissionCheck.ejectUserForFailedPermission(meetingId, msg.header.userId, disabledReason.get, bus.outGW, liveMeeting)
     } else if (permissionFailed(PermissionCheck.GUEST_LEVEL, PermissionCheck.PRESENTER_LEVEL, liveMeeting.users2x, msg.header.userId)) {
       val meetingId = liveMeeting.props.meetingProp.intId
       val reason = "No permission to start poll."

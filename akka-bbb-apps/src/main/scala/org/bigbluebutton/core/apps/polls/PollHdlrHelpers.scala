@@ -27,6 +27,16 @@ object PollHdlrHelpers {
     deduped.filter(validAnswerIds.contains)
   }
 
+  // Why a meeting refuses to start a poll, if it does: the polls feature is
+  // disabled, or the poll is a quiz and the quizzes feature is disabled. Both
+  // poll handlers (StartPollReqMsg and StartCustomPollReqMsg) use it, so a
+  // custom poll is held to the same disabledFeatures as any other.
+  def disabledPollFeatureReason(disabledFeatures: Seq[String], quiz: Boolean): Option[String] = {
+    if (disabledFeatures.contains("polls")) Some("Polling is disabled for this meeting.")
+    else if (quiz && disabledFeatures.contains("quizzes")) Some("Quiz is disabled for this meeting.")
+    else None
+  }
+
   def broadcastPollUpdatedEvent(outGW: OutMsgRouter, meetingId: String, userId: String, pollId: String, poll: SimplePollResultOutVO): Unit = {
     val routing = Routing.addMsgToClientRouting(MessageTypes.BROADCAST_TO_MEETING, meetingId, userId)
     val envelope = BbbCoreEnvelope(PollUpdatedEvtMsg.NAME, routing)
