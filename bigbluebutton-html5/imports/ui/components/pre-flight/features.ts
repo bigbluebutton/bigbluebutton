@@ -45,4 +45,33 @@ export const isLockSettingsAvailable = (): boolean => {
   return !disabledFeatures.includes('lockSettings');
 };
 
+/**
+ * Whether the create left a roomConfig key on. Each key follows its
+ * services/features hook (disabledFeatures and settings.yml), read from
+ * meetingStaticData for the same reason; allowStartStopRecording follows the
+ * recording policies. A key the create left off stays off whatever roomConfig
+ * says.
+ */
+export const isRoomConfigKeyAllowedAtCreate = (key: string): boolean => {
+  const data = meetingStaticData.getMeetingData();
+  const settings = window.meetingClientSettings.public;
+  const allowed = !(data?.disabledFeatures ?? []).includes(key);
+  switch (key) {
+    case 'virtualBackgrounds':
+      return allowed && settings.virtualBackgrounds.enabled;
+    case 'userReactions':
+      return allowed && settings.app.reactionsButton.enabled && settings.userReaction.enabled;
+    case 'reactions':
+      return allowed && settings.userReaction.enabled;
+    case 'polls':
+      return allowed && settings.poll.enabled;
+    case 'quizzes':
+      return allowed && settings.poll.quiz.enabled;
+    case 'allowStartStopRecording':
+      return !!data?.recordingPolicies?.record && !!data?.recordingPolicies?.allowStartStopRecording;
+    default:
+      return allowed;
+  }
+};
+
 export default getVirtualBackgroundAvailability;
