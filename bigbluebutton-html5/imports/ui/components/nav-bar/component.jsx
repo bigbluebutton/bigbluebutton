@@ -171,7 +171,6 @@ class NavBar extends Component {
         }
       }
     }
-
   }
 
   componentDidUpdate() {
