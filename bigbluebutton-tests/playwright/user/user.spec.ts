@@ -219,6 +219,16 @@ test.describe.parallel('User', { tag: '@ci' }, () => {
       await userListKeyboard.focusGoesToTheNextFilteredRowWhenLoweredBySomeoneElse();
     });
 
+    test('The focus returns to the participant list when the last raised hand leaves', async ({
+      browser,
+      context,
+      page,
+    }, testInfo) => {
+      const userListKeyboard = new UserListKeyboard(browser, context);
+      await userListKeyboard.initPages(page, testInfo);
+      await userListKeyboard.focusReturnsToTheParticipantListWhenTheLastRaisedHandLeaves();
+    });
+
     test('User list arrows follow the text direction', async ({ browser, context, page }, testInfo) => {
       const userListKeyboard = new UserListKeyboard(browser, context);
       await userListKeyboard.initModPage(page, { joinParameter: RTL_LOCALE_PARAMETER, testInfo });
@@ -333,7 +343,11 @@ test.describe.parallel('User', { tag: '@ci' }, () => {
   test.describe.parallel('List', () => {
     test('User presence check (multiple users)', async ({ browser, context, page }, testInfo) => {
       const multiusers = new MultiUsers(browser, context);
-      await multiusers.initPages(page, testInfo);
+      await multiusers.initModPage(page, {
+        testInfo,
+        clientSettingsOverrides: { public: { layout: { usersPerUserListPage: 1 } } },
+      });
+      await multiusers.initUserPage(context, { testInfo });
       await multiusers.userPresence();
     });
 

@@ -105,6 +105,7 @@ const UserListItem: React.FC<UserListItemProps> = ({
   pageId,
   type,
 }) => {
+  const nameId = React.useId();
   const { intl, operations, modal } = useUserOperations(user.userId);
 
   const { pluginsExtensibleAreasAggregatedState } = useContext(PluginsContext);
@@ -169,12 +170,15 @@ const UserListItem: React.FC<UserListItemProps> = ({
 
   return (
     <Styled.UserItemContents
+      as="li"
+      // Pages after the first are wrapped in the intersection watcher's div, and Firefox gives an
+      // li that is not a direct child of its list no list-item role unless it is explicit.
+      role="listitem"
       id={`user-index-${index}`}
       className="bbb-user-list-item"
       tabIndex={-1}
       data-test={(isMe(user.userId)) ? 'userListItemCurrent' : 'userListItem'}
-      role="listitem"
-      aria-label={user.name}
+      aria-labelledby={nameId}
       data-id={user.extId}
       data-user-id={user.userId}
     >
@@ -199,6 +203,7 @@ const UserListItem: React.FC<UserListItemProps> = ({
         />
       </TalkingAvatar>
       <UserNameWithSubs
+        id={nameId}
         subjectUser={user}
         lockSettings={lockSettings}
         intl={intl}
