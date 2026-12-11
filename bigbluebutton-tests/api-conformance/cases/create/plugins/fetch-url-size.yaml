@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# bbb-web reads a plugin manifest list (create's pluginManifestsFetchUrl) of
+# up to maxPluginManifestsFetchUrlPayloadSize KiB (shipped 1024), and gives
+# up on a longer one: it loads none of its manifests, and create succeeds.
+# The list here is padded with spaces to exactly the limit, or a byte more.
+id: create.plugins.fetch-url-size
+title: create ${what} maxPluginManifestsFetchUrlPayloadSize
+endpoint: create
+class: contract
+tags: [ci]
+requires: [akka, bus, callbacks]
+variants:
+  - {id: at-limit, vars: {what: loads a plugin manifest list as long as, size: "1048576", n: 2}}
+  - {id: over, vars: {what: gives up on a plugin manifest list longer than, size: "1048577", n: 0}}
+steps:
+  - call: create
+    params:
+      meetingID: "${uid}"
+      name: Plugins
+      pluginManifestsFetchUrl: "${sinkUrl}/${uid}/fixtures/plugins/list.json?_expand=1&_size=${size}"
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  - bus: {name: MeetingCreatedEvtMsg, meetingId: "${intId}", within: 30s}
+    select: [$.core.body.props.pluginProp]
+    expect:
+      jsonpath:
+        "$.core.body.props.pluginProp.*.manifest.content.name":
+          count: ${n}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

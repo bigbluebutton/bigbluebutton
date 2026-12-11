@@ -212,18 +212,23 @@ services:
       # office documents are converted to PDF by office-conversion, with the image's client for it
       PRESOFFICECONVERSIONEXEC: /usr/share/bbb-libreoffice-conversion/convert-cool.sh
       COOL_URL: http://office-conversion:9980
+      SPEAKER_NOTES_SOCKET: /run/speaker-notes/conversion.sock
     configs:
       - source: turn-stun-servers.xml
         target: /etc/bigbluebutton/turn-stun-servers.xml
     volumes:
       - ./data/bigbluebutton:/var/bigbluebutton:z
+      - speaker-notes-conversion:/run/speaker-notes:ro
     # the default slides are fetched from https://<domain>, through the host to haproxy
     extra_hosts:
       - "${BBB_DOMAIN}:host-gateway"
     networks:
       - default
       - office-conversion
-    depends_on: *redis-init
+    depends_on:
+      <<: *redis-init
+      speaker-notes-conversion:
+        condition: service_started
 
   graphql-server:
     <<: *bbb
@@ -298,6 +303,25 @@ services:
     pids_limit: 320
     volumes:
       - shared-notes-conversion:/run
+
+  # Presentation PDF and notes from one LibreOffice run, isolated as in the packages.
+  speaker-notes-conversion:
+    <<: *bbb
+    image: ${BBB_SPEAKER_NOTES_CONVERSION_IMAGE:-${BBB_IMAGE_REGISTRY:-ghcr.io/bigbluebutton/bigbluebutton}/bbb-speaker-notes-conversion:${BBB_IMAGE_TAG}}
+    init: true
+    network_mode: none
+    read_only: true
+    tmpfs:
+      - /tmp:uid=998,gid=998,mode=0700
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 4g
+    memswap_limit: 4g
+    pids_limit: 256
+    volumes:
+      - speaker-notes-conversion:/run/speaker-notes
 
   # Office documents to PDF for bbb-web: Collabora Online (CODE), converting with
   # POST /cool/convert-to/pdf; on a network with web only, without internet
@@ -460,6 +484,11 @@ volumes:
   redis:
   acme-challenge:
   haproxy-run:
+  speaker-notes-conversion:
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: uid=998,gid=998,mode=0700
   # the conversion socket; a tmpfs owned by the notes image's user, bigbluebutton (998)
   shared-notes-conversion:
     driver_opts:

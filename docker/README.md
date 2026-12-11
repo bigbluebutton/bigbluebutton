@@ -82,7 +82,9 @@ deployments use their official images.
   (default `/usr/share/bbb-libreoffice-conversion/convert.sh`, which the image does not have). The
   image has the sample client for Collabora Online at
   `/usr/share/bbb-libreoffice-conversion/convert-cool.sh`, which sends the document to the server
-  at `COOL_URL`; `docker-compose.yml` selects it with `PRESOFFICECONVERSIONEXEC`.
+  at `COOL_URL`; `docker-compose.yml` selects it with `PRESOFFICECONVERSIONEXEC`. For PDF
+  conversions requesting notes, the script first calls the isolated `bbb-speaker-notes-conversion`
+  image through `SPEAKER_NOTES_SOCKET` for a PDF and notes from the same LibreOffice run.
 - Shared-notes' PDF export sends the HTML to `/run/bbb-shared-notes-conversion.sock`
   (`commandExecution.conversionSocket`), which systemd units serve in a package install. The image
   has a listener for it, `node bbb-shared-notes-conversion.js`; a deployment runs it as a second

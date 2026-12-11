@@ -67,8 +67,10 @@ const QuickPollDropdown = (props) => {
   // Utility function to escape special characters for regex
   const escapeRegExp = (string) => string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-  // Function to create a regex pattern
-  const createPattern = (values) => new RegExp(`.*(${escapeRegExp(values[0])}\\/${escapeRegExp(values[1])}|${escapeRegExp(values[1])}\\/${escapeRegExp(values[0])}).*`, 'gmi');
+  // Function to create a regex pattern. Callers only check whether it matches,
+  // so it has no leading/trailing ".*" (those make a failed search on a long
+  // line take quadratic time).
+  const createPattern = (values) => new RegExp(`(${escapeRegExp(values[0])}\\/${escapeRegExp(values[1])}|${escapeRegExp(values[1])}\\/${escapeRegExp(values[0])})`, 'gmi');
 
   const yesValue = intl.formatMessage(intlMessages.yesOptionLabel);
   const noValue = intl.formatMessage(intlMessages.noOptionLabel);
@@ -191,7 +193,12 @@ const QuickPollDropdown = (props) => {
   // slide footer are not taken as an option labelled 13, while "1)2" and
   // letter labels such as "A)2" still start an option.
   const pollLabel = /(?:(?:[1-9]|1[0-9])(?:\.(?!\d)|\))|[A-Sa-s][.)])/.source;
-  const pollRegex = new RegExp(`(?:^|\\s{2,})${pollLabel}\\s*.*?(?=\\s{2,}${pollLabel}|$)`, 'gm');
+  // An option ends on a non-space right before the next label's whitespace
+  // run, or at the end of the line. Both the "\s\s" prefix and the "\S"
+  // before the lookahead keep whitespace runs from being rescanned at every
+  // position, so matching stays linear on long lines (no lookbehind, which
+  // Safari before 16.4 cannot parse).
+  const pollRegex = new RegExp(`(?:^|\\s\\s)${pollLabel}\\s*(?:.*?\\S(?=\\s{2,}${pollLabel})|.*$)`, 'gm');
   let optionsPoll = safeMatch(pollRegex, content, []);
 
   const optionsWithLabels = [];

@@ -21,6 +21,7 @@ const isDarkThemeOn = () => (
 
 export const setDarkTheme = (value) => {
   const enabled = Boolean(value);
+  document.documentElement.dataset.bbbTheme = enabled ? 'dark' : 'light';
   if (enabled === isDarkThemeOn()) return;
 
   if (enabled) {

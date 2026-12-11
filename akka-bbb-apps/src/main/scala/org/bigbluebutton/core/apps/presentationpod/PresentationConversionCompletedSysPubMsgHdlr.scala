@@ -39,30 +39,48 @@ trait PresentationConversionCompletedSysPubMsgHdlr {
         presVO,
       )
 
-      val originalDownloadableExtension = pres.name.split("\\.").last
+      // The completion marker follows the file that was recorded as downloadable
+      // (the original unless a converted file was chosen), and only if the
+      // meeting's download policy allows that file.
+      val filenameConverted = msg.body.presentation.filenameConverted
+      val recordedType = PresentationDownloadPolicy.recordedFileState(pres.name, filenameConverted, pres.downloadFileExtension)
+      val downloadableExtension = PresentationDownloadPolicy.downloadableExtension(recordedType, pres.name, filenameConverted)
+        .getOrElse(pres.name.split("\\.").last)
+      val denial = PresentationDownloadPolicy.denialReason(
+        PresentationDownloadPolicy.effectiveType(recordedType, pres.name, filenameConverted),
+        liveMeeting.props.meetingProp.disabledFeatures
+      )
+      val downloadable = pres.downloadable && denial.isEmpty
+      if (pres.downloadable && denial.isDefined) {
+        log.warning(s"Presentation ${pres.id} in meeting ${meetingId} not made downloadable: ${denial.get}")
+      }
+
       PresentationSender.broadcastSetPresentationDownloadableEvtMsg(
         bus,
         meetingId,
         pod.id,
         msg.header.userId,
         pres.id,
-        pres.downloadable,
+        downloadable,
         pres.name,
-        originalDownloadableExtension
+        downloadableExtension
       )
 
       val presWithConvertedName = PresentationInPod(pres.id, pres.name, default = msg.body.presentation.defaultPresentation,
-        pres.current, pres.pages, pres.downloadable, pres.downloadFileExtension, pres.removable, msg.body.presentation.filenameConverted,
+        pres.current, pres.pages, downloadable, if (downloadable) downloadableExtension else pres.downloadFileExtension, pres.removable, filenameConverted,
         uploadCompleted = true, numPages = pres.numPages, errorDetails = Map.empty)
       var pods = state.presentationPodManager.addPod(pod)
       pods = pods.addPresentationToPod(pod.id, presWithConvertedName)
 
       PresPresentationDAO.updatePages(presWithConvertedName)
-      if (pres.downloadable) {
-        val originalFileURI = PresentationDownloadUrlBuilder.buildFileUri(
-          meetingId, pres.id, originalDownloadableExtension, pres.name
+      if (downloadable) {
+        val downloadFilename = if (recordedType == PresentationDownloadPolicy.Converted) filenameConverted else pres.name
+        val fileURI = PresentationDownloadUrlBuilder.buildFileUri(
+          meetingId, pres.id, downloadableExtension, downloadFilename
         )
-        PresPresentationDAO.updateDownloadUri(pres.id, originalFileURI)
+        PresPresentationDAO.updateDownloadUri(pres.id, fileURI)
+      } else if (pres.downloadable) {
+        PresPresentationDAO.updateDownloadable(pres.id, false, downloadableExtension)
       }
       if(pres.current) {
         val notifyEvent = MsgBuilder.buildNotifyAllInMeetingEvtMsg(

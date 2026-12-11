@@ -2,6 +2,6 @@
 case end.dashboard.cleanup-param
 target bbb-web
 
-== step 4: fs learning-dashboard/${intId}/*/learning_dashboard_data.json
+== step 6: fs learning-dashboard/${intId}/*/learning_dashboard_data.json
 $.found false
 $.path "learning-dashboard/<sha1(meetingID)>-<time>/<token>/learning_dashboard_data.json"
