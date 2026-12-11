@@ -36,7 +36,7 @@ settings:
     reader: paramsProcessorUtil.extractPresentationSpeakerNotes
     effect: whether a meeting's PowerPoint and OpenDocument decks have their speaker notes extracted when create has no extractPresentationSpeakerNotes (PresentationPageConvertedSysMsg page.speakerNotes)
     shipped: [presentation.conversion.speaker-notes-shipped]
-    noOther: "the create param sets it per meeting: presentation.conversion.speaker-notes-extracted"
+    noOther: "Tier 1's convert.sh saves no notes; presentation/speakerNotes.spec.ts checks extraction through the create param on a full install"
   - key: presOfficeConversionExec
     default: "/usr/share/bbb-libreoffice-conversion/convert.sh"
     reader: officeToPdfConversionService.presOfficeConversionExec

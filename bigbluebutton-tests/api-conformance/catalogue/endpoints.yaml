@@ -486,8 +486,10 @@ params:
     cases: [create.strings.notify-recording-append]
   - call: create
     name: "extractPresentationSpeakerNotes"
+    outcome: gap
     effect: "whether the speaker notes of the meeting's PowerPoint and OpenDocument decks are extracted when they convert (PresentationPageConvertedSysMsg page.speakerNotes); empty keeps the default"
-    cases: [presentation.conversion.speaker-notes-extracted]
+    ref: "https://github.com/bigbluebutton/bigbluebutton/issues/26139"
+    note: "Tier 1's convert.sh saves no notes; presentation/speakerNotes.spec.ts checks extraction through this param on a full install"
   - call: create
     name: "presentationUploadExternalUrl"
     effect: "the external upload link in akka-apps' meeting props; it must be a valid URL"
