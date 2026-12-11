@@ -136,17 +136,63 @@ export class APIParameters extends MultiUsers {
     }
   }
 
-  static async testRepeatedCreateParameterRefused(request: APIRequestContext) {
+  // create, join, isMeetingRunning and end read each parameter as one value, so a repeated one is
+  // refused with validationError rather than failing with HTTP 500.
+  static async testRepeatedParameterRefused(request: APIRequestContext) {
     const meetingID = uniqueMeetingID('repeated-parameter');
-    // getApiCallUrl takes a map, which cannot repeat a key, so this query is signed by hand
-    const query = `name=${meetingID}&meetingID=${meetingID}&maxParticipants=3&maxParticipants=7`;
-    const checksum = getChecksum(`create${query}${parameters.secret}`, parameters.secret!);
+    // getApiCallUrl takes a map, which cannot repeat a key, so these queries are signed by hand
+    const signedUrl = (call: string, query: string) =>
+      `${parameters.server}/api/${call}?${query}&checksum=${getChecksum(`${call}${query}${parameters.secret}`, parameters.secret!)}`;
+    const refusal = (param: string) => ({ key: 'validationError', message: `Param ${param} must not be repeated` });
+    const expectRefused = async (call: string, query: string, param: string) => {
+      const { status, response } = await requestApiCall(request, signedUrl(call, query));
+      expect(status, `${call} should answer the repeated ${param} with HTTP 200`).toBe(200);
+      expect(response.returncode, `${call} should refuse the repeated ${param}`).toEqual(['FAILED']);
+      expect({ key: response.messageKey?.[0], message: response.message?.[0] }).toEqual(refusal(param));
+    };
     try {
-      const res = await request.get(`${parameters.server}/api/create?${query}&checksum=${checksum}`);
-      expect(res.status(), 'should answer the repeated parameter with HTTP 200').toBe(200);
-      expect(await res.text(), 'should refuse the repeated parameter with returncode FAILED').toContain(
-        '<returncode>FAILED</returncode>',
+      await expectRefused(
+        'create',
+        `name=${meetingID}&meetingID=${meetingID}&maxParticipants=3&maxParticipants=7`,
+        'maxParticipants',
       );
+      expect(
+        (await getMeetingInfo(request, meetingID)).messageKey,
+        'the refused create should not create the meeting',
+      ).toEqual(['notFound']);
+
+      await createWithParams(request, { name: meetingID, meetingID });
+      await expectRefused('isMeetingRunning', `meetingID=${meetingID}&meetingID=${meetingID}`, 'meetingID');
+      await expectRefused('end', `meetingID=${meetingID}&meetingID=${meetingID}`, 'meetingID');
+      expect(
+        (await getMeetingInfo(request, meetingID)).returncode,
+        'the refused end should not end the meeting',
+      ).toEqual(['SUCCESS']);
+
+      // A refused join redirects to the logout URL, with the error in its errors parameter.
+      const join = await requestApiCall(
+        request,
+        signedUrl('join', `fullName=Ann&fullName=Bob&meetingID=${meetingID}&role=VIEWER`),
+      );
+      expect(join.status, 'join should redirect').toBe(302);
+      expect(join.redirectErrors, 'join should refuse the repeated fullName').toEqual([refusal('fullName')]);
+
+      // A repeated errorRedirectUrl or logoutURL is refused too, and the redirect goes to its first value.
+      for (const param of ['errorRedirectUrl', 'logoutURL']) {
+        const first = `https://first.example/${param}`;
+        const second = `https://second.example/${param}`;
+        const redirected = await requestApiCall(
+          request,
+          signedUrl(
+            'join',
+            `fullName=Ann&meetingID=${meetingID}&role=VIEWER` +
+              `&${param}=${encodeURIComponent(first)}&${param}=${encodeURIComponent(second)}`,
+          ),
+        );
+        expect(redirected.status, `join should redirect on the repeated ${param}`).toBe(302);
+        expect(redirected.location?.split('?')[0], `join should redirect to the first ${param}`).toBe(first);
+        expect(redirected.redirectErrors, `join should refuse the repeated ${param}`).toEqual([refusal(param)]);
+      }
     } finally {
       await endMeetings(request, [meetingID]);
     }
