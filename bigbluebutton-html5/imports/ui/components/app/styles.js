@@ -5,6 +5,7 @@ import {
   colorOverlaysDarkTheme,
   colorTextDarkTheme,
   colorPrimaryDarkTheme,
+  colorPrimaryTextDarkTheme,
   colorHoverBgDark,
   colorToggleBgDisabledDarkTheme,
   colorTldrawBackground,
@@ -26,7 +27,9 @@ const DtfInvert = `
     --darkreader-text--color-white: ${colorTextDarkTheme} !important;
     --darkreader-text--color-gray-dark: ${colorTextDarkTheme} !important;
     --darkreader-bg--color-primary: ${colorPrimaryDarkTheme} !important;
-    --darkreader-text--color-primary: ${colorPrimaryDarkTheme} !important;
+    --darkreader-text--color-primary: ${colorPrimaryTextDarkTheme} !important;
+    --darkreader-border--color-primary: ${colorPrimaryTextDarkTheme} !important;
+    --darkreader-border--color-icon-default: ${colorPrimaryTextDarkTheme} !important;
     --darkreader-bg--item-focus-border: ${colorPrimaryDarkTheme} !important;
     --darkreader-border--focus-ring-color: ${colorWhite} !important;
     --darkreader-border--active-focus-ring-color: ${colorWhite} !important;
@@ -123,6 +126,12 @@ const DtfInvert = `
   }
   button[data-test*="Background"][style*="background-image"] {
     background-image: var(--original-background-image, inherit) !important;
+  }
+  [data-test="recordingIndicator"] button:focus-visible,
+  [data-test="leaveMeetingDropdown"]:focus-visible,
+  [data-test="optionsButton"]:focus-visible {
+    outline: 0.125rem solid ${colorPrimaryTextDarkTheme} !important;
+    outline-offset: 0.125rem !important;
   }
 `;
 
