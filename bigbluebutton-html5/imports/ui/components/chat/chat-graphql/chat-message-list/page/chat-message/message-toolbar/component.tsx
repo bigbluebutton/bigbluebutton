@@ -109,7 +109,7 @@ const ChatMessageToolbar: React.FC<ChatMessageToolbarProps> = (props) => {
     <Container
       className="chat-message-toolbar"
       data-test="chatMessageToolbar"
-      role="toolbar"
+      role="group"
       aria-label={intl.formatMessage(intlMessages.messageActions)}
     >
       {showReplyButton && (

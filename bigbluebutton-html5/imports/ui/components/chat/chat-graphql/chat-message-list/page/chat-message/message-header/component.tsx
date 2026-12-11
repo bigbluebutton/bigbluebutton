@@ -24,6 +24,8 @@ interface ChatMessageHeaderProps {
   editTime: Date | null;
   nameId: string;
   timeId: string;
+  offlineId: string;
+  editedId: string;
   actions?: React.ReactNode;
 }
 
@@ -36,6 +38,8 @@ const ChatMessageHeader: React.FC<ChatMessageHeaderProps> = ({
   editTime,
   nameId,
   timeId,
+  offlineId,
+  editedId,
   actions,
 }) => {
   const intl = useIntl();
@@ -53,7 +57,7 @@ const ChatMessageHeader: React.FC<ChatMessageHeaderProps> = ({
         </Styled.ChatUserName>
         {
           currentlyInMeeting ? null : (
-            <Styled.ChatUserOffline>
+            <Styled.ChatUserOffline id={offlineId}>
               {`(${intl.formatMessage(intlMessages.offline)})`}
             </Styled.ChatUserOffline>
           )
@@ -68,7 +72,7 @@ const ChatMessageHeader: React.FC<ChatMessageHeaderProps> = ({
           <Tooltip title={intl.formatTime(editTime)}>
             <Styled.EditLabel data-test="chatMessageEditedLabel">
               <Icon iconName="pen_tool" />
-              <span>{intl.formatMessage(intlMessages.edited)}</span>
+              <span id={editedId}>{intl.formatMessage(intlMessages.edited)}</span>
             </Styled.EditLabel>
           </Tooltip>
         )}

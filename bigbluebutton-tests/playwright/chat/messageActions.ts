@@ -19,7 +19,7 @@ export class MessageActions extends Chat {
       'should display the message toolbar when hovering a message',
     ).toBeVisible();
     await expect(
-      lastMessageItem.getByRole('toolbar', { name: 'Message actions' }),
+      lastMessageItem.getByRole('group', { name: 'Message actions' }),
       'should group message actions in a named toolbar',
     ).toBeVisible();
     await expect(
@@ -31,7 +31,7 @@ export class MessageActions extends Chat {
     await lastMessageItem.focus();
     await this.modPage.press('Tab');
     await expect(
-      lastMessageItem.getByRole('toolbar', { name: 'Message actions' }).locator(':focus'),
+      lastMessageItem.getByRole('group', { name: 'Message actions' }).locator(':focus'),
       'should keep message actions reachable by Tab from the focused message',
     ).toBeVisible();
 
@@ -91,6 +91,10 @@ export class MessageActions extends Chat {
       e.chatMessageEditedLabel,
       'should display the message edited label after editing a message',
     );
+    await expect(
+      this.modPage.page.locator(e.chatMessageItem).last(),
+      'should include the edited marker in the accessible name of the edited message',
+    ).toHaveAccessibleName(new RegExp(`Edited.*${e.message2}`));
   }
 
   async editMessageFromArrowUp() {

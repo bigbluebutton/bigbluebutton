@@ -600,7 +600,12 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
           color: '#3B48A9',
           isModerator: true,
           component: (
-            <ChatPollContent ref={pollActionsRef} metadata={message.messageMetadata} createdAt={message.createdAt} />
+            <ChatPollContent
+              ref={pollActionsRef}
+              metadata={message.messageMetadata}
+              createdAt={message.createdAt}
+              summaryId={`chat-message-${message.messageId}-poll-summary`}
+            />
           ),
           avatarIcon: 'icon-bbb-polling',
           showAvatar: true,
@@ -970,12 +975,20 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
   const headerTimeLabelId = `${messageLabelId}-time`;
   const repliedLabelId = `${messageLabelId}-replied`;
   const contentLabelId = `${messageLabelId}-content`;
+  const offlineLabelId = `${messageLabelId}-offline`;
+  const headerEditedLabelId = `${messageLabelId}-edited`;
+  const pollSummaryLabelId = `${messageLabelId}-poll-summary`;
+  const footerEditedLabelId = `${messageLabelId}-footer-edited`;
   const footerTimeLabelId = `${messageLabelId}-footer-time`;
   const messageLabelledBy = [
     shouldRenderHeader && senderLabelId,
+    shouldRenderHeader && !(message.user?.currentlyInMeeting ?? true) && offlineLabelId,
+    shouldRenderHeader && !deleteTime && editTime && headerEditedLabelId,
     shouldRenderHeader && headerTimeLabelId,
     message.replyToMessage && !deleteTime && repliedLabelId,
-    !deleteTime && contentLabelId,
+    !deleteTime && (message.messageType === ChatMessageType.POLL ? pollSummaryLabelId : contentLabelId),
+    ((sameSender || (isSystemSender && !messagesWithHeaders)) && !isCustomMessageFromPlugin)
+      && !deleteTime && editTime && footerEditedLabelId,
     ((sameSender || (isSystemSender && !messagesWithHeaders)) && !isCustomMessageFromPlugin)
       && footerTimeLabelId,
   ].filter(Boolean).join(' ');
@@ -1037,7 +1050,7 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
             <Tooltip title={intl.formatTime(editTime)}>
               <EditLabel data-test="chatMessageFooterEditedLabel">
                 <Icon iconName="pen_tool" />
-                <span>{intl.formatMessage(intlMessages.edited)}</span>
+                <span id={footerEditedLabelId}>{intl.formatMessage(intlMessages.edited)}</span>
               </EditLabel>
             </Tooltip>
           )}
@@ -1166,6 +1179,8 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
               <ChatMessageHeader
                 nameId={senderLabelId}
                 timeId={headerTimeLabelId}
+                offlineId={offlineLabelId}
+                editedId={headerEditedLabelId}
                 sameSender={message?.user ? sameSender : false}
                 name={messageContent.name}
                 currentlyInMeeting={message.user?.currentlyInMeeting ?? true}
