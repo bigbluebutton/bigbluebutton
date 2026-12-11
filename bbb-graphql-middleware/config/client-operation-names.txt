@@ -154,6 +154,7 @@ Timer
 UpdateChatLastSeen
 UpdateChatVisible
 UpdateConnectionAliveAt
+UpdateRoomConfig
 UpdateUserClientEchoTestRunningAt
 UserChangedLocalSettings
 UserEjectCameras
