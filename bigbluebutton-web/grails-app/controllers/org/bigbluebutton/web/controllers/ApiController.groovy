@@ -338,10 +338,8 @@ class ApiController {
             request
     )
 
-    String errorRedirectUrl = ""
-    if(!StringUtils.isEmpty(params.errorRedirectUrl)) {
-      errorRedirectUrl = params.errorRedirectUrl
-    }
+    // Its first value, since a repeated one is refused through it
+    String errorRedirectUrl = StringUtils.defaultString(getFirstRequestParameter("errorRedirectUrl"))
 
     boolean redirectClient = REDIRECT_RESPONSE
     if(!(validationResponse == null)) {
@@ -2407,12 +2405,10 @@ class ApiController {
   private void respondWithRedirect(errorsJSONArray, redirectUrl = "", useLogoutUrl = true) {
     String uriString = paramsProcessorUtil.getDefaultLogoutUrl();
 
-    if (useLogoutUrl && !StringUtils.isEmpty(params.logoutURL)) {
-      try {
-        uriString = params.logoutURL;
-      } catch (Exception e) {
-        // Do nothing, the variable oldUri was already initialized
-      }
+    // Its first value, since a repeated one is refused through it
+    String logoutURL = getFirstRequestParameter("logoutURL")
+    if (useLogoutUrl && !StringUtils.isEmpty(logoutURL)) {
+      uriString = logoutURL
     }
 
     // If logoutUrl strings get here with %%FIELDS%% we don't
@@ -2425,7 +2421,13 @@ class ApiController {
       } catch(Exception ignored) {}
     }
 
-    URI oldUri = URI.create(uriString);
+    URI oldUri
+    try {
+      oldUri = URI.create(uriString)
+    } catch (IllegalArgumentException ignored) {
+      // A URL that doesn't parse can't take the errors: the default logout URL does
+      oldUri = URI.create(subLogoutParams(paramsProcessorUtil.getDefaultLogoutUrl(), "", "", ""))
+    }
     String newQuery = oldUri.getQuery();
 
     if (newQuery == null) {

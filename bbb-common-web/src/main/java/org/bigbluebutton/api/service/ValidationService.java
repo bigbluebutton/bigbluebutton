@@ -58,6 +58,16 @@ public class ValidationService {
         public RequestType getRequestType() { return this.requestType; }
     }
 
+    // The calls whose params bbb-web reads as one value each, so a param given more than once is
+    // refused, once the checksum has been checked. getMeetingInfo takes the first meetingID, and
+    // getMeetings and getSessions read no param, so they still take a repeated one.
+    private static final Set<ApiCall> CALLS_WITH_SINGLE_PARAMS = EnumSet.of(ApiCall.CREATE, ApiCall.JOIN,
+            ApiCall.MEETING_RUNNING, ApiCall.END, ApiCall.INSERT_DOCUMENT, ApiCall.SEND_CHAT_MESSAGE);
+
+    // The params of those calls that may be repeated: create takes the first value of each.
+    private static final Map<ApiCall, Set<String>> REPEATABLE_PARAMS = Map.of(ApiCall.CREATE,
+            Set.of("preUploadedPresentation", "preUploadedPresentationName", "preUploadedPresentationOverrideDefault"));
+
     private String securitySalt;
     private String supportedChecksumAlgorithms;
     private Boolean allowRequestsWithoutSession;
@@ -92,7 +102,29 @@ public class ValidationService {
             violations = performValidation(request);
         }
 
+        if (!violations.containsKey("checksumError")) {
+            String repeatedParam = findRepeatedParam(apiCall, servletRequest.getParameterMap());
+            if (repeatedParam != null) {
+                violations = new HashMap<>();
+                violations.put("validationError", "Param " + ParamsUtil.sanitizeString(repeatedParam) + " must not be repeated");
+            }
+        }
+
+        // After the repeat check, which a value that doesn't convert must not get past
+        if (request != null && violations.isEmpty()) {
+            request.convertParamsFromString();
+        }
+
         return violations;
+    }
+
+    private String findRepeatedParam(ApiCall apiCall, Map<String, String[]> params) {
+        if (!CALLS_WITH_SINGLE_PARAMS.contains(apiCall)) return null;
+        Set<String> repeatable = REPEATABLE_PARAMS.getOrDefault(apiCall, Collections.emptySet());
+        for (Map.Entry<String, String[]> param : params.entrySet()) {
+            if (param.getValue().length > 1 && !repeatable.contains(param.getKey())) return param.getKey();
+        }
+        return null;
     }
 
     public boolean isValidURL(String url) {
@@ -170,10 +202,6 @@ public class ValidationService {
             }
 
             violationMap.put(key, message);
-        }
-
-        if(violationMap.isEmpty()) {
-            classToValidate.convertParamsFromString();
         }
 
         return violationMap;
