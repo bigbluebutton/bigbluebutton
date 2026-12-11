@@ -10,15 +10,15 @@
     "org.bigbluebutton.api": {
       "methods": {
         "covered": 296,
-        "missed": 84
+        "missed": 55
       },
       "lines": {
         "covered": 1847,
-        "missed": 468
+        "missed": 354
       },
       "branches": {
         "covered": 603,
-        "missed": 266
+        "missed": 232
       },
       "reached": [
         "ApiErrors#<init>",
@@ -322,15 +322,15 @@
     "org.bigbluebutton.api.domain": {
       "methods": {
         "covered": 280,
-        "missed": 177
+        "missed": 51
       },
       "lines": {
         "covered": 680,
-        "missed": 334
+        "missed": 86
       },
       "branches": {
         "covered": 76,
-        "missed": 34
+        "missed": 14
       },
       "reached": [
         "BreakoutRoomsParams#<init>",
@@ -673,11 +673,11 @@
     "org.bigbluebutton.api.messaging.converters.messages": {
       "methods": {
         "covered": 5,
-        "missed": 2
+        "missed": 0
       },
       "lines": {
         "covered": 15,
-        "missed": 31
+        "missed": 0
       },
       "branches": {
         "covered": 0,
@@ -694,11 +694,11 @@
     "org.bigbluebutton.api.messaging.messages": {
       "methods": {
         "covered": 27,
-        "missed": 9
+        "missed": 7
       },
       "lines": {
         "covered": 188,
-        "missed": 41
+        "missed": 34
       },
       "branches": {
         "covered": 7,
@@ -1125,11 +1125,11 @@
     "org.bigbluebutton.api.util": {
       "methods": {
         "covered": 95,
-        "missed": 13
+        "missed": 12
       },
       "lines": {
         "covered": 420,
-        "missed": 129
+        "missed": 123
       },
       "branches": {
         "covered": 112,
@@ -1236,15 +1236,15 @@
     "org.bigbluebutton.api2": {
       "methods": {
         "covered": 107,
-        "missed": 25
+        "missed": 24
       },
       "lines": {
-        "covered": 585,
-        "missed": 71
+        "covered": 584,
+        "missed": 62
       },
       "branches": {
-        "covered": 88,
-        "missed": 87
+        "covered": 87,
+        "missed": 86
       },
       "reached": [
         "BbbWebApiGWApp#<init>",
@@ -1439,15 +1439,15 @@
     "org.bigbluebutton.api2.domain": {
       "methods": {
         "covered": 133,
-        "missed": 54
+        "missed": 26
       },
       "lines": {
         "covered": 304,
-        "missed": 84
+        "missed": 8
       },
       "branches": {
         "covered": 49,
-        "missed": 57
+        "missed": 33
       },
       "reached": [
         "GetRecTextTracksResp#<init>",
@@ -1459,7 +1459,7 @@
         "RecMeta#<init>",
         "RecMeta#breakout",
         "RecMeta#breakoutRooms",
-        "RecMeta#breakoutRoomsToElem$2",
+        "RecMeta#breakoutRoomsToElem$1",
         "RecMeta#dataMetrics",
         "RecMeta#endTime",
         "RecMeta#getRecMeta",
@@ -1470,7 +1470,7 @@
         "RecMeta#meetingId",
         "RecMeta#meetingName",
         "RecMeta#meta",
-        "RecMeta#metaToElem$2",
+        "RecMeta#metaToElem$1",
         "RecMeta#participants",
         "RecMeta#playback",
         "RecMeta#published",
@@ -1546,7 +1546,7 @@
         "RecMetaResponse#<init>",
         "RecMetaResponse#breakout",
         "RecMetaResponse#breakoutRooms",
-        "RecMetaResponse#breakoutRoomsToElem$3",
+        "RecMetaResponse#breakoutRoomsToElem$2",
         "RecMetaResponse#data",
         "RecMetaResponse#endTime",
         "RecMetaResponse#id",
@@ -1555,7 +1555,7 @@
         "RecMetaResponse#meetingId",
         "RecMetaResponse#meetingName",
         "RecMetaResponse#meta",
-        "RecMetaResponse#metaToElem$3",
+        "RecMetaResponse#metaToElem$2",
         "RecMetaResponse#participants",
         "RecMetaResponse#playbacks",
         "RecMetaResponse#published",
@@ -1722,11 +1722,11 @@
     "org.bigbluebutton.presentation": {
       "methods": {
         "covered": 119,
-        "missed": 29
+        "missed": 27
       },
       "lines": {
         "covered": 442,
-        "missed": 112
+        "missed": 108
       },
       "branches": {
         "covered": 74,
@@ -1860,12 +1860,12 @@
         "missed": 8
       },
       "lines": {
-        "covered": 140,
-        "missed": 64
+        "covered": 141,
+        "missed": 63
       },
       "branches": {
-        "covered": 25,
-        "missed": 29
+        "covered": 26,
+        "missed": 28
       },
       "reached": [
         "AbstractCommandHandler#<clinit>",
@@ -1921,15 +1921,15 @@
     "org.bigbluebutton.presentation.imp": {
       "methods": {
         "covered": 230,
-        "missed": 63
+        "missed": 49
       },
       "lines": {
-        "covered": 1268,
-        "missed": 588
+        "covered": 1270,
+        "missed": 518
       },
       "branches": {
-        "covered": 266,
-        "missed": 276
+        "covered": 270,
+        "missed": 256
       },
       "reached": [
         "CountingPageException#<init>",
@@ -2167,11 +2167,11 @@
     "org.bigbluebutton.presentation.messages": {
       "methods": {
         "covered": 16,
-        "missed": 4
+        "missed": 3
       },
       "lines": {
         "covered": 153,
-        "missed": 29
+        "missed": 15
       },
       "branches": {
         "covered": 0,
@@ -2565,11 +2565,11 @@
     "org.bigbluebutton.web.services": {
       "methods": {
         "covered": 45,
-        "missed": 13
+        "missed": 12
       },
       "lines": {
         "covered": 136,
-        "missed": 66
+        "missed": 65
       },
       "branches": {
         "covered": 47,
@@ -2696,15 +2696,15 @@
   "total": {
     "methods": {
       "covered": 2207,
-      "missed": 632
+      "missed": 425
     },
     "lines": {
-      "covered": 9804,
-      "missed": 2938
+      "covered": 9806,
+      "missed": 2357
     },
     "branches": {
-      "covered": 3141,
-      "missed": 2537
+      "covered": 3145,
+      "missed": 2437
     }
   }
 }
