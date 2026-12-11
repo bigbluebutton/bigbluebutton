@@ -130,7 +130,10 @@ export interface ComponentsFlags {
 }
 
 // meeting.roomConfig, described in bbb_schema.sql. False means turned off.
-export type RoomConfig = Record<string, boolean>;
+export type RoomConfig = Record<string, boolean> & {
+  // Not a disabledFeatures value: ANDed with the create's allowStartStopRecording.
+  allowStartStopRecording?: boolean;
+};
 
 export interface Meeting {
   createdTime: number;

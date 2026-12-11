@@ -9,7 +9,14 @@ const mayIRecord = (amIModerator: boolean, allowStartStopRecording: boolean) => 
   return amIModerator;
 };
 
+// The create's allowStartStopRecording, narrowed by what a moderator turned off in the room (meeting.roomConfig).
+const isStartStopRecordingAllowed = (
+  recordingPolicies?: { allowStartStopRecording?: boolean } | null,
+  roomConfig?: { allowStartStopRecording?: boolean } | null,
+) => (recordingPolicies?.allowStartStopRecording ?? false) && roomConfig?.allowStartStopRecording !== false;
+
 export default {
   mayIRecord,
+  isStartStopRecordingAllowed,
   getCustomRecordTooltip: (value: string) => getFromUserSettings('bbb_record_permission_tooltip', value),
 };
