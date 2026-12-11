@@ -518,6 +518,8 @@ export const elements = {
   pollOptionItem,
   anonymousPoll: 'input[data-test="anonymousPollBtn"]',
   publishPollingLabel: 'button[data-test="publishPollingLabel"]',
+  copyPollResultsButton: 'button[data-test="copyPollResultsButton"]',
+  downloadPollResultsButton: 'button[data-test="downloadPollResultsButton"]',
   pollAnswerOptionBtn: 'button[data-test="pollAnswerOption"]',
   quizAnswerOption: 'input[data-test="quizAnswerOption"]',
   quizResponseHint: '[data-test="quizResponseHint"]',
