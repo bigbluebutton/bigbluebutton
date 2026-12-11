@@ -260,6 +260,39 @@ export class MessageActions extends Chat {
     ).not.toBeVisible();
   }
 
+  async deletedMessageIsReachableByArrowKeys() {
+    await openPublicChat(this.modPage);
+    const pageErrors: string[] = [];
+    this.modPage.page.on('pageerror', (error) => pageErrors.push(error.message));
+    await this.modPage.fill(e.chatBox, e.message);
+    await this.modPage.waitAndClick(e.sendButton);
+    await checkLastMessageSent(this.modPage, e.message);
+    const sequence = await this.modPage.page.locator(e.chatMessageItem).last().getAttribute('data-sequence');
+    // the item is looked up by sequence because its content is replaced once the message is deleted
+    const deletedMessageItem = this.modPage.page.locator(`${e.chatMessageItem}[data-sequence="${sequence}"]`);
+    await deletedMessageItem.hover();
+    await deletedMessageItem.locator(e.deleteMessageButton).click();
+    await this.modPage.waitAndClick(e.confirmDeleteChatMessageButton);
+    const deletedLabel = `This message has been deleted by ${this.modPage.username}`;
+    await expect(deletedMessageItem, 'should display the message deleted label').toContainText(deletedLabel);
+    // arrow keys from the message list reach the deleted message
+    await this.modPage.page.locator(e.chatMessages).getByRole('list').focus();
+    await this.modPage.press('ArrowUp');
+    await expect(deletedMessageItem, 'should focus the deleted message with the arrow keys').toBeFocused();
+    await expect(
+      deletedMessageItem,
+      'should name the deleted message from its sender, deleted label and time',
+    ).toHaveAccessibleName(new RegExp(`${this.modPage.username}.*${deletedLabel}.*\\d`));
+    await expect(
+      deletedMessageItem.locator(e.messageToolbar),
+      'should not render the message actions for a deleted message',
+    ).toHaveCount(0);
+    // Tab on a deleted message has no action to reach and must not break the client
+    await this.modPage.press('Tab');
+    await expect(deletedMessageItem, 'should keep displaying the deleted message after Tab').toBeVisible();
+    expect(pageErrors, 'should not raise a page error when pressing Tab on a deleted message').toEqual([]);
+  }
+
   async deleteAnotherUserMessage() {
     await openPublicChat(this.userPage);
     // user send a message

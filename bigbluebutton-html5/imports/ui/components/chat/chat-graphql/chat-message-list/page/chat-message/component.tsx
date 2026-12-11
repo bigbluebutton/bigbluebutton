@@ -967,8 +967,7 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
 
   const showPluginMetadataFooter = !deleteTime && isCustomMessageFromPlugin && currentUserIsModerator;
 
-  const focusable = !deleteTime
-    && (!messageContent.isSystemSender || message.messageType === ChatMessageType.POLL)
+  const focusable = (!messageContent.isSystemSender || message.messageType === ChatMessageType.POLL)
     && !isCustomPluginMessage;
   const messageLabelId = `chat-message-${message.messageId}`;
   const senderLabelId = `${messageLabelId}-sender`;
@@ -979,10 +978,12 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
   const headerEditedLabelId = `${messageLabelId}-edited`;
   const pollSummaryLabelId = `${messageLabelId}-poll-summary`;
   const footerEditedLabelId = `${messageLabelId}-footer-edited`;
+  const deletedLabelId = `${messageLabelId}-deleted`;
   const footerTimeLabelId = `${messageLabelId}-footer-time`;
   const messageLabelledBy = [
     shouldRenderHeader && senderLabelId,
     shouldRenderHeader && !(message.user?.currentlyInMeeting ?? true) && offlineLabelId,
+    deleteTime && deletedLabelId,
     shouldRenderHeader && !deleteTime && editTime && headerEditedLabelId,
     shouldRenderHeader && headerTimeLabelId,
     message.replyToMessage && !deleteTime && repliedLabelId,
@@ -1064,7 +1065,7 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
         </ChatContentFooter>
       )}
       {deleteTime && (
-        <DeleteMessage>
+        <DeleteMessage id={deletedLabelId}>
           {intl.formatMessage(intlMessages.deleteMessage, { userName: message.deletedBy?.name })}
         </DeleteMessage>
       )}
@@ -1149,7 +1150,7 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
       data-focusable={focusable}
       onKeyDown={(e) => {
         const isTargetElement = e.target === e.currentTarget;
-        if (e.key === KEYS.TAB && isTargetElement) {
+        if (e.key === KEYS.TAB && isTargetElement && !deleteTime) {
           setKeyboardFocused(true);
         }
       }}
