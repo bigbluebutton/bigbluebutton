@@ -558,10 +558,52 @@ jobs:
             artifacts_bbb-html5
             artifacts_others
           failOnError: false
+  # Computes the 8-shard Playwright plan once per run so concurrent timing-cache
+  # updates cannot split shards across two plans. Best-effort: on any failure,
+  # `install-and-run-bbb-tests` still runs using native `--shard=i/8`.
+  plan-playwright-shards:
+    if: github.event_name != 'workflow_dispatch' || inputs.jobs == 'all'
+    runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
+    continue-on-error: true
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
+    steps:
+      - name: Checkout Playwright tests and release metadata
+        timeout-minutes: 5
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.number) || github.ref }}
+          sparse-checkout: |
+            bigbluebutton-tests/playwright
+            bigbluebutton-config
+      - name: Resolve BigBlueButton release series
+        run: |
+          series=$(sed -nE 's/^BIGBLUEBUTTON_RELEASE=([0-9]+\.[0-9]+).*/\1/p' bigbluebutton-config/bigbluebutton-release)
+          test -n "$series"
+          echo "BBB_RELEASE_SERIES=$series" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v5
+        timeout-minutes: 5
+        with:
+          node-version: 24
+      - name: Restore shard timings from cache
+        timeout-minutes: 5
+        uses: actions/cache/restore@v5
+        with:
+          path: bigbluebutton-tests/playwright/.shard-timings.json
+          key: ${{ runner.os }}-playwright-shard-timings-v1-${{ env.BBB_RELEASE_SERIES }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-shard-timings-v1-${{ env.BBB_RELEASE_SERIES }}-
+      - name: Compute Playwright shard plan
+        id: plan
+        timeout-minutes: 5
+        run: |
+          plan=$(node bigbluebutton-tests/playwright/core/scripts/balancePlaywrightShards.js plan 8 bigbluebutton-tests/playwright/.shard-timings.json)
+          printf 'plan=%s\n' "$plan" >> "$GITHUB_OUTPUT"
   install-and-run-bbb-tests:
     needs:
       - unify-artifacts
       - bbb-libreoffice-image
+      - plan-playwright-shards
     if: github.event_name != 'workflow_dispatch' || inputs.jobs == 'all'
     runs-on: ${{ vars.CI_HEAVY_RUNNER || 'ubuntu-24.04' }}
     strategy:
@@ -571,6 +613,9 @@ jobs:
     env:
       shard: ${{ matrix.shard }}/8
       MATRIX_SHARD_UNDERSCORED: ${{ matrix.shard }}_8
+      # Without Playwright's built-in --shard flag, the blob reporter defaults to report.zip on every
+      # shard, which would collide when publish-report merges all blob-report-* artifacts.
+      PLAYWRIGHT_BLOB_OUTPUT_NAME: report-${{ matrix.shard }}.zip
     steps:
       - name: Checkout PR's source merged into its target branch
         if: github.event_name == 'pull_request'
@@ -619,7 +664,16 @@ jobs:
           BBB_URL: https://bbb-ci.test/bigbluebutton/
           BBB_SECRET: bbbci
           PLUGIN_STUB_MANIFEST_URL: https://bbb-ci.test/plugins/E2eStubPlugin.json
-        run: npm run test-chromium-ci -- --shard=${{ env.shard }}
+          PLAYWRIGHT_SHARD_PLAN: ${{ needs.plan-playwright-shards.outputs.plan }}
+          PLAYWRIGHT_SHARD_TIMINGS_FILE: logs/shard-timings.json
+        run: |
+          if ! shard_args_output=$(node core/scripts/balancePlaywrightShards.js select "${{ env.shard }}"); then
+            echo "::warning title=Playwright shard plan::Falling back to native --shard=${{ env.shard }}."
+            shard_args_output="--shard=${{ env.shard }}"
+          fi
+          if [ -z "$shard_args_output" ]; then exit 0; fi
+          mapfile -t shard_args <<< "$shard_args_output"
+          npm run test-chromium-ci -- "${shard_args[@]}"
       - name: Run Firefox tests
         working-directory: ./bigbluebutton-tests/playwright
         if: |
@@ -630,12 +684,19 @@ jobs:
           ACTIONS_RUNNER_DEBUG: true
           BBB_URL: https://bbb-ci.test/bigbluebutton/
           BBB_SECRET: bbbci
+          PLAYWRIGHT_SHARD_PLAN: ${{ needs.plan-playwright-shards.outputs.plan }}
         # patch playwright's firefox so that it uses the system's root certificate authority
         run: |
+          if ! shard_args_output=$(node core/scripts/balancePlaywrightShards.js select "${{ env.shard }}"); then
+            echo "::warning title=Playwright shard plan::Falling back to native --shard=${{ env.shard }}."
+            shard_args_output="--shard=${{ env.shard }}"
+          fi
+          if [ -z "$shard_args_output" ]; then exit 0; fi
           npx playwright install-deps firefox
           npx playwright install firefox
           find $HOME/.cache/ms-playwright -name libnssckbi.so -exec rm {} \; -exec ln -s /usr/lib/x86_64-linux-gnu/pkcs11/p11-kit-trust.so {} \;
-          npm run test-firefox-ci -- --shard=${{ env.shard }}
+          mapfile -t shard_args <<< "$shard_args_output"
+          npm run test-firefox-ci -- "${shard_args[@]}"
       - if: failure()
         name: Upload blob report to GitHub Actions Artifacts
         uses: actions/upload-artifact@v6
@@ -665,6 +726,7 @@ jobs:
         with:
           name: browser-logs-${{ matrix.shard }}
           path: bigbluebutton-tests/playwright/logs
+          overwrite: true
       - if: failure()
         name: Prepare artifacts
         uses: ./.github/actions/prepare-artifacts
@@ -704,6 +766,48 @@ jobs:
         with:
           path: ~/.cache/ms-playwright/
           key: ${{ steps.cache.outputs.cache-primary-key }}
+  # Merges per-spec passing runtimes from all 8 shards into the rolling cache for future runs.
+  # Skipped on pull requests (repo cache policy) and best-effort so failures never break pushes.
+  update-playwright-shard-timings:
+    needs: install-and-run-bbb-tests
+    if: needs.install-and-run-bbb-tests.result == 'success' && github.event_name != 'pull_request'
+    runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
+    continue-on-error: true
+    steps:
+      - name: Checkout shard balancer script
+        timeout-minutes: 5
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref }}
+          sparse-checkout: |
+            bigbluebutton-tests/playwright/core/scripts/balancePlaywrightShards.js
+            bigbluebutton-config/bigbluebutton-release
+          sparse-checkout-cone-mode: false
+      - name: Resolve BigBlueButton release series
+        run: |
+          series=$(sed -nE 's/^BIGBLUEBUTTON_RELEASE=([0-9]+\.[0-9]+).*/\1/p' bigbluebutton-config/bigbluebutton-release)
+          test -n "$series"
+          echo "BBB_RELEASE_SERIES=$series" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v5
+        timeout-minutes: 5
+        with:
+          node-version: 24
+      - name: Download shard log artifacts
+        timeout-minutes: 5
+        uses: actions/download-artifact@v7
+        with:
+          pattern: browser-logs-[0-9]*
+          path: downloaded-shard-logs
+      - name: Restore and save rolling shard timings
+        timeout-minutes: 5
+        uses: actions/cache@v5
+        with:
+          path: bigbluebutton-tests/playwright/.shard-timings.json
+          key: ${{ runner.os }}-playwright-shard-timings-v1-${{ env.BBB_RELEASE_SERIES }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-shard-timings-v1-${{ env.BBB_RELEASE_SERIES }}-
+      - name: Merge shard timings into rolling average
+        run: node bigbluebutton-tests/playwright/core/scripts/balancePlaywrightShards.js merge bigbluebutton-tests/playwright/.shard-timings.json downloaded-shard-logs
   push-debs-to-package-repo:
     needs: unify-artifacts
     if: github.event_name == 'push'
