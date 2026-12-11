@@ -764,6 +764,78 @@ export class MultiUsers {
     ).not.toContainText('😃');
   }
 
+  // Rewrites the reaction value delivered to this context, so the rain can be checked with any value
+  async overrideReactionStream(): Promise<(reactionEmoji: string) => void> {
+    let reactionEmoji: string | undefined;
+    await this.context.routeWebSocket(/graphql/, (ws) => {
+      const server = ws.connectToServer();
+      ws.onMessage((message) => server.send(message));
+      server.onMessage((message) => {
+        if (!reactionEmoji || typeof message !== 'string' || !message.includes('user_reaction_stream')) {
+          ws.send(message);
+          return;
+        }
+        const parsed = JSON.parse(message);
+        const reactions = parsed?.payload?.data?.user_reaction_stream;
+        if (Array.isArray(reactions)) {
+          const rewrittenMessage = {
+            ...parsed,
+            payload: {
+              ...parsed.payload,
+              data: {
+                ...parsed.payload.data,
+                user_reaction_stream: reactions.map((reaction) => ({
+                  ...reaction,
+                  reactionEmoji,
+                })),
+              },
+            },
+          };
+          ws.send(JSON.stringify(rewrittenMessage));
+          return;
+        }
+        ws.send(JSON.stringify(parsed));
+      });
+    });
+    return (value: string) => {
+      reactionEmoji = value;
+    };
+  }
+
+  async emojiRainTextTest(setReactionEmoji: (value: string) => void) {
+    const textReaction = '<i data-test="emojiRainTextFixture">x</i>';
+    const emojiRainLocator = this.modPage.page.locator(e.emojiRain);
+
+    await this.modPage.waitForSelector(e.whiteboard);
+    await this.modPage.waitAndClick(e.reactionsButton);
+    await this.modPage.waitAndClick(`${e.singleReactionButton}:nth-child(1)`);
+    await expect(emojiRainLocator.first(), 'should display the reaction emoji in the emoji rain').toHaveText('😃', {
+      timeout: ELEMENT_WAIT_TIME,
+    });
+    await expect(emojiRainLocator, 'should stop displaying the emoji rain').toHaveCount(0, {
+      timeout: ELEMENT_WAIT_TIME,
+    });
+
+    setReactionEmoji(textReaction);
+    await this.modPage.waitAndClick(e.reactionsButton);
+    await this.modPage.waitAndClick(`${e.singleReactionButton}:nth-child(5)`);
+    const renderedReaction = emojiRainLocator.first();
+    await expect(renderedReaction, 'should display the reaction value as text').toHaveText(textReaction, {
+      timeout: ELEMENT_WAIT_TIME,
+    });
+    const renderedValue = await renderedReaction.evaluate((element) => {
+      const textElement = element.querySelector('text');
+      return {
+        text: textElement?.textContent,
+        childElementCount: textElement?.childElementCount,
+      };
+    });
+    expect(renderedValue, 'should render the reaction value as literal text').toEqual({
+      text: textReaction,
+      childElementCount: 0,
+    });
+  }
+
   async emojiRainTest(isEmojiRainEnabled: boolean) {
     expect(this.modPage.settings?.emojiRain, 'emojiRain.enabled should match emojiRainSettingsOverride').toBe(
       isEmojiRainEnabled,

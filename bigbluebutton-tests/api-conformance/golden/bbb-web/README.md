@@ -2,7 +2,10 @@
 
 These files are `bbb-conform record` output: one per case, holding the
 normalized response of each step (see the main README, "Recording what a
-server answers"). `bbb-conform run --golden` compares against them.
+server answers"). `bbb-conform run --golden` compares against them. The
+response schemas in `fixtures/schemas/` are made from them: after
+recording cases again, run `bbb-conform schemas` (main README, "Response
+schemas").
 
 ## Provenance
 
@@ -167,6 +170,22 @@ there compares like with like.
   `getRecordings.all.fetch-all` was recorded again, for the new fixture
   recordings. They were recorded from packages built from v4.0.x-develop
   of that day (e48092f051).
+
+  On 2026-12-07 the cases for the settings the settings table had none
+  for were added: the rate windows (`insertDocument.errors.rate-window`,
+  `presentation.conversion.rate-window`), `create.plugins.fetch-url-timeout`,
+  `fetch-url-size`, `in-time`, `refresh` and `server-wide`,
+  `create.plugins.load-failure-at-limit`,
+  `create.default-presentation.configured`,
+  `create.client-settings.unknown`,
+  `presentation.conversion.resize-width`, `virus-unscanned` and
+  `office-precheck-skipped`, `connection.graphql-authz.after-end-cleanup`
+  and `system.keepalive.interval`. `create.plugins.cache` became the `on`
+  variant of that case (`cache-on`), next to `cache-off`;
+  `create.plugins.load-failure-too-large` (now a byte over the limit) and
+  `end.dashboard.cleanup` (a step added) were recorded again. They were
+  recorded from packages built from v4.0.x-develop of that day
+  (f582ae3fb4).
 
 ## Reviewing
 

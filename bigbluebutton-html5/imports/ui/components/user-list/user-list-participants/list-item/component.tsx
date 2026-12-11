@@ -180,6 +180,7 @@ const UserListItem: React.FC<UserListItemProps> = ({
       data-test={(isMe(user.userId)) ? 'userListItemCurrent' : 'userListItem'}
       aria-labelledby={nameId}
       data-id={user.extId}
+      data-user-id={user.userId}
     >
       {modal.isOpen && (
         <ConfirmationModal
