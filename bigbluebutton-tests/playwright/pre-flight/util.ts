@@ -24,6 +24,10 @@ export const ROOM_MODE_PANEL_SETTINGS_OVERRIDE = preFlightSettings(true, true);
 
 export const ROOM_MODE_PANEL_DISABLED_SETTINGS_OVERRIDE = preFlightSettings(true, false);
 
+// Pins the pre-flight on and leaves the panel to the server: the switch cases set
+// it on create or on join.
+export const PRE_FLIGHT_ONLY_SETTINGS_OVERRIDE = preFlightSettings(true);
+
 // None of init()'s post-join steps (layout wait, audio modal) exist yet: they are
 // asserted by the page object once the join is confirmed.
 export const PRE_FLIGHT_INIT_OPTIONS: InitOptionsProps = {
@@ -35,6 +39,18 @@ export const PRE_FLIGHT_INIT_OPTIONS: InitOptionsProps = {
 // Pinned: muteOnStart seeds the microphone toggle, so the server's default
 // would decide whether "joins unmuted" and "joins muted" hold.
 export const PRE_FLIGHT_CREATE_PARAMETER = 'muteOnStart=false';
+
+// The guest lobby cases: the policy comes with the room, already on the server
+// when the guest joins.
+export const GUEST_LOBBY_CREATE_PARAMETER = `${PRE_FLIGHT_CREATE_PARAMETER}&guestPolicy=ASK_MODERATOR`;
+
+// Create parameters that turn the pre-flight or the room modes off for the room.
+export const PRE_FLIGHT_DISABLED_CREATE_PARAMETER = `${PRE_FLIGHT_CREATE_PARAMETER}&disabledFeatures=preFlight`;
+export const ROOM_MODES_DISABLED_CREATE_PARAMETER = `${PRE_FLIGHT_CREATE_PARAMETER}&disabledFeatures=roomModes`;
+
+export const PRE_FLIGHT_ON_JOIN_PARAMETER = 'userdata-bbb_pre_flight=true';
+
+export const ROOM_MODES_ON_JOIN_PARAMETER = `${PRE_FLIGHT_ON_JOIN_PARAMETER}&userdata-bbb_pre_flight_room_modes=true`;
 
 export const NO_PRE_FLIGHT_INIT_OPTIONS: InitOptionsProps = {
   clientSettingsOverrides: PRE_FLIGHT_DISABLED_SETTINGS_OVERRIDE,

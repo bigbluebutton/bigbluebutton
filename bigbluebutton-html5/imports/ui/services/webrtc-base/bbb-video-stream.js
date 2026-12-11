@@ -96,6 +96,8 @@ export default class BBBVideoStream extends EventEmitter2 {
       this.virtualBgType = type;
       this.virtualBgName = name;
       this.virtualBgUniqueId = customParams?.uniqueId;
+      // The stream stays the same here, so no streamSwapped tells about the change.
+      this.emit('virtualBackgroundChanged', { type });
       return Promise.resolve();
     } catch (error) {
       return Promise.reject(error);

@@ -83,6 +83,9 @@ const storeStream = (deviceId, stream) => {
 
 const clearStreams = () => VIDEO_STREAM_STORAGE.clear();
 
+// [deviceId, stream] for every stored camera stream, published or in a preview.
+const getStoredStreams = () => Array.from(VIDEO_STREAM_STORAGE.entries());
+
 const promiseTimeout = (ms, promise) => {
   const timeout = new Promise((resolve, reject) => {
     const id = setTimeout(() => {
@@ -320,6 +323,7 @@ export default {
   hasStream,
   deleteStream,
   clearStreams,
+  getStoredStreams,
   digestVideoDevices,
   getDefaultProfile,
   getCameraAsContentProfile,

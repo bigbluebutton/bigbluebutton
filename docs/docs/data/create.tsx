@@ -371,6 +371,13 @@ const createEndpointTableData = [
     "description": (<>Setting to <code className="language-plaintext highlighter-rouge">true</code> starts the meeting with participants without a camera hidden from the webcam grid, for everyone. Moderators and the presenter can turn it off from the "Layout view" button in the actions bar. (added 4.1)</>)
   },
   {
+    "name": "roomMode",
+    "required": false,
+    "type": "String",
+    "default": "",
+    "description": (<>The room mode the room is meant for, such as <code className="language-plaintext highlighter-rouge">class</code> or <code className="language-plaintext highlighter-rouge">meeting</code>. It only marks the room: while the room has no mode, the pre-flight's room mode panel comes up with that mode picked. The moderator still starts the room to apply it, and with the panel off (see <code className="language-plaintext highlighter-rouge">userdata-bbb_pre_flight_room_modes</code>) nothing applies it. A mode the client does not offer is kept on the room with nothing picked. Lowercase letters, digits and dashes, starting with a letter, up to 32 characters; any other value fails the create with <code className="language-plaintext highlighter-rouge">validationError</code>. Breakout rooms do not inherit it. (added 4.1)</>)
+  },
+  {
     "name": "learningDashboardCleanupDelayInMinutes",
     "required": false,
     "type": "Number",
@@ -638,6 +645,12 @@ const createEndpointTableData = [
             </li>
             <li>
               <code className="language-plaintext highlighter-rouge">lockSettings</code> - <b>Lock settings (added in BigBlueButton 4.0.5)</b> - no viewer restriction applies in the meeting or in its breakout rooms. The <code className="language-plaintext highlighter-rouge">lockSettings*</code> create parameters, <code className="language-plaintext highlighter-rouge">webcamsOnlyForModerator</code> and their server defaults are ignored (<code className="language-plaintext highlighter-rouge">lockSettingsPresenterPolicy</code> stays at <code className="language-plaintext highlighter-rouge">requireApproval</code>), and moderators cannot lock viewers during the meeting: the "Permissions and Policies" dialog keeps only its "Guest Policy" tab. Locking the public chat for a single user from the user list is still possible
+            </li>
+            <li>
+              <code className="language-plaintext highlighter-rouge">preFlight</code> - <b>Pre-flight screen (added in BigBlueButton 4.1)</b> - nobody gets the screen to set up devices before joining, whatever <code className="language-plaintext highlighter-rouge">userdata-bbb_pre_flight</code> or <code className="language-plaintext highlighter-rouge">public.app.preFlight.enabled</code> say. Room modes go with it: moderators get neither the room mode panel nor the Room modes tab, and the server refuses to set a room mode, as with <code className="language-plaintext highlighter-rouge">roomModes</code>
+            </li>
+            <li>
+              <code className="language-plaintext highlighter-rouge">roomModes</code> - <b>Room modes (added in BigBlueButton 4.1)</b> - moderators get neither the room mode panel nor the Room modes tab, whatever <code className="language-plaintext highlighter-rouge">userdata-bbb_pre_flight_room_modes</code> says. The server refuses to set a room mode, and removes the user who tries when akka-apps has <code className="language-plaintext highlighter-rouge">ejectOnViolation</code> on
             </li>
           </ul>
         </>

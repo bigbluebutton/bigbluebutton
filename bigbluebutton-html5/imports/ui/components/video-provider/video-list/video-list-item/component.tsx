@@ -15,6 +15,7 @@ import {
 } from '/imports/ui/services/bbb-webrtc-sfu/stream-state-service';
 import { getSettingsSingletonInstance } from '/imports/ui/services/settings';
 import VideoService from '/imports/ui/components/video-provider/service';
+import VideoPreviewService from '/imports/ui/components/video-preview/service';
 import Styled from './styles';
 import withDragAndDrop from './drag-and-drop/component';
 import Auth from '/imports/ui/services/auth';
@@ -192,6 +193,28 @@ const WebcamConnecting: React.FC<WebcamConnectingProps> = ({
   );
 };
 
+// The background on the user's own camera, 'none' without one. Follows the stream's
+// swaps, as when a moderator turns virtual backgrounds off, and changes on the same stream.
+const useLocalVirtualBackgroundType = (deviceId: string | undefined, isLocal: boolean) => {
+  const [type, setType] = useState<string>();
+
+  useEffect(() => {
+    if (!isLocal || !deviceId) return undefined;
+    const bbbVideoStream = VideoPreviewService.getStream(deviceId);
+    if (!bbbVideoStream) return undefined;
+    const update = () => setType(bbbVideoStream.virtualBgType);
+    update();
+    bbbVideoStream.on('streamSwapped', update);
+    bbbVideoStream.on('virtualBackgroundChanged', update);
+    return () => {
+      bbbVideoStream.removeListener('streamSwapped', update);
+      bbbVideoStream.removeListener('virtualBackgroundChanged', update);
+    };
+  }, [deviceId, isLocal]);
+
+  return type;
+};
+
 const VideoListItem: React.FC<VideoListItemProps> = (props) => {
   const {
     name, isFullscreenContext, layoutContextDispatch, onHandleVideoFocus,
@@ -211,6 +234,11 @@ const VideoListItem: React.FC<VideoListItemProps> = (props) => {
   const [isSelfViewDisabled, setIsSelfViewDisabled] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
 
+  const isLocalStream = VideoService.isLocalStream(cameraId);
+  const virtualBackgroundType = useLocalVirtualBackgroundType(
+    stream.type === VIDEO_TYPES.STREAM ? stream.deviceId : undefined,
+    isLocalStream,
+  );
   const videoTag = useRef<HTMLVideoElement | null>(null);
   const videoContainer = useRef<HTMLDivElement | null>(null);
   const hoverTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -580,7 +608,8 @@ const VideoListItem: React.FC<VideoListItemProps> = (props) => {
             unhealthyStream={videoDataLoaded && !isStreamHealthy}
             data-test={isMirrored ? 'mirroredVideoContainer' : 'videoContainer'}
             data-current-user-stream={stream.userId === Auth.userID ? 'true' : 'false'}
-            data-local-stream={VideoService.isLocalStream(cameraId) ? 'true' : 'false'}
+            data-local-stream={isLocalStream ? 'true' : 'false'}
+            data-virtual-background={virtualBackgroundType}
             ref={videoTag}
             muted
             autoPlay
