@@ -374,6 +374,23 @@ export class UserListKeyboard extends MultiUsers {
     await expect(rows.first(), 'should move the focus to the next row of the filtered list').toBeFocused();
   }
 
+  async focusReturnsToTheParticipantListWhenTheLastRaisedHandLeaves() {
+    await this.userPage.waitAndClick(e.raiseHandBtn);
+    await this.openUsersList();
+    const { page } = this.modPage;
+    const raisedHand = page.locator(e.raisedHandsListItem);
+    const participantList = page.locator(e.userListPanel).getByRole('list', { name: '', exact: true }).locator('..');
+    await expect(raisedHand, 'should show exactly one raised hand').toHaveCount(1);
+    await this.raisedHandsList.focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(raisedHand, 'should focus the raised hand row with the keyboard').toBeFocused();
+
+    await this.userPage.logoutFromMeeting();
+    await expect(this.row, 'should remove the attendee from the participant list').toHaveCount(0);
+    await expect(raisedHand, 'should remove the last raised hand').toHaveCount(0);
+    await expect(participantList, 'should restore focus to the participant list keyboard container').toBeFocused();
+  }
+
   async arrowsFollowTheTextDirection() {
     await this.openUsersList();
     const { page } = this.modPage;

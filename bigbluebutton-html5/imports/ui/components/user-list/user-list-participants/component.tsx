@@ -132,6 +132,7 @@ const UserListParticipants: React.FC<UserListParticipantsProps> = ({
   return (
     <>
       <Styled.UserListColumn
+        data-test="participantListKeyboardContainer"
         onKeyDown={rove}
         tabIndex={0}
       >

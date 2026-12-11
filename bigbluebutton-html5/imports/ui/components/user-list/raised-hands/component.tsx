@@ -136,7 +136,7 @@ const RaisedHandsContainer: React.FC<{ searchQuery?: string }> = ({ searchQuery 
       : (!raisedHands.some((u) => u.userId === focused.userId)
         && Array.from(document.querySelectorAll<HTMLElement>('[id^="user-index-"]'))
           .find((el) => el.dataset.userId === focused.userId))
-        || document.querySelector<HTMLElement>('[role="list"][tabindex="0"]');
+        || document.querySelector<HTMLElement>('[data-test="participantListKeyboardContainer"]');
     target?.focus();
   }, [filteredRaisedHands]);
 
