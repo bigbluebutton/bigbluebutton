@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# bbb-web gives up on a plugin manifest list (create's
+# pluginManifestsFetchUrl) that doesn't come within
+# pluginManifestsFetchUrlResponseTimeout seconds (shipped 15; 1 under the
+# short-fetch-timeouts profile), and loads none of its manifests: no entry
+# in pluginProp, and create succeeds. A list that comes in time loads
+# (create.plugins.fetch-url).
+id: create.plugins.fetch-url-timeout
+title: create ${what}
+endpoint: create
+class: contract
+tags: [ci]
+requires: [akka, bus, callbacks]
+variants:
+  - {id: in-time, vars: {what: waits for a plugin manifest list within the timeout, delay: 3s, n: 2}}
+  - {id: short, vars: {what: gives up on a plugin manifest list after a short timeout, delay: 3s, n: 0}, profile: short-fetch-timeouts, tags: [disruptive]}
+  # Runs alone: it waits for the shipped timeout.
+  - {id: shipped, vars: {what: gives up on a plugin manifest list after the shipped timeout, delay: 17s, n: 0}, tags: [slow, serial]}
+steps:
+  - call: create
+    params:
+      meetingID: "${uid}"
+      name: Plugins
+      pluginManifestsFetchUrl: "${sinkUrl}/${uid}/fixtures/plugins/list.json?_expand=1&_delay=${delay}"
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  - bus: {name: MeetingCreatedEvtMsg, meetingId: "${intId}", within: 30s}
+    select: [$.core.body.props.pluginProp]
+    expect:
+      jsonpath:
+        "$.core.body.props.pluginProp.*.manifest.content.name":
+          count: ${n}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

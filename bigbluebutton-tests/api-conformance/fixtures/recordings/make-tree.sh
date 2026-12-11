@@ -34,8 +34,10 @@ sha1() {
 
 rm -rf "$here/published" "$here/unpublished" "$here/deleted" "$here/recording" "$here/captions"
 
-# The recording being written: set these, then call write.
-id='' ext='' name='' state='' start='' end='' participants='' meta='' breakout='' rooms='' raw_size='' data=''
+# The recording being written: set these, then call write. meeting is
+# empty for the meeting element record-and-playback writes, "none" for no
+# meeting element and "bare" for one without attributes.
+id='' ext='' name='' state='' start='' end='' participants='' meta='' breakout='' rooms='' raw_size='' data='' meeting=''
 
 # preview IMAGES...: the presentation format's extensions element, with
 # a thumbnail per alt text.
@@ -63,7 +65,11 @@ write() {
 		printf '<?xml version="1.0"?>\n<recording>\n'
 		printf '  <id>%s</id>\n  <state>%s</state>\n  <published>%s</published>\n' "$id" "$state" "$([ "$state" = published ] && echo true || echo false)"
 		printf '  <start_time>%s</start_time>\n  <end_time>%s</end_time>\n  <participants>%s</participants>\n' "$start" "$end" "$participants"
-		printf '  <meeting id="%s" externalId="%s" name="%s" breakout="%s"/>\n' "$id" "$ext" "$name" "$([ -n "$breakout" ] && echo true || echo false)"
+		case $meeting in
+			none) ;;
+			bare) printf '  <meeting/>\n' ;;
+			*) printf '  <meeting id="%s" externalId="%s" name="%s" breakout="%s"/>\n' "$id" "$ext" "$name" "$([ -n "$breakout" ] && echo true || echo false)" ;;
+		esac
 		if [ -n "$breakout" ]; then printf '  %s\n' "$breakout"; else printf '  <breakout/>\n'; fi
 		if [ -n "$rooms" ]; then
 			printf '  <breakoutRooms>\n'
@@ -204,6 +210,17 @@ state=published
 meta "$ext" "$name" false conform-color blue conform-size large
 write published presentation 95000 204800
 
+# Everything metadata.xml can hold besides the meeting: preview images,
+# <data> and the IDs of two breakout rooms (which aren't recordings here),
+# for updateRecordings, which writes the file again.
+ext=conform-rec-mut-full name="Conform Recordings Full"
+id=$(sha1 "$ext")-1700036000000 start=1700036000000 end=1700036100000 participants=2 raw_size=102400
+state=published rooms="$(sha1 "$ext-room-1")-1700036011301 $(sha1 "$ext-room-2")-1700036011301"
+meta "$ext" "$name" false conform-color red
+data="<data><format>conform-data</format><link>$host/conform-data/$id</link></data>"
+write published presentation 95000 204800 "$(preview 'Welcome To BigBlueButton' 'Second slide')"
+rooms='' data=''
+
 ext=conform-rec-mut-captions name="Conform Recordings Captions"
 id=$(sha1 "$ext")-1700032400000 start=1700032400000 end=1700032500000 participants=1 raw_size=102400
 state=published
@@ -211,12 +228,30 @@ meta "$ext" "$name" false conform-color red
 write published presentation 95000 204800
 mc=$id
 
+# Two recordings whose metadata.xml says less about their meeting, for the
+# values bbb-web makes up: one has no meeting element and no meeting keys
+# in meta, the other a meeting element without attributes.
+ext=conform-rec-no-meeting name=''
+id=$(sha1 "$ext")-1700039600000 start=1700039600000 end=1700039700000 participants=1 raw_size=102400
+state=published meeting=none
+meta="    <conform-color>red</conform-color>
+"
+write published presentation 95000 204800
+ext=conform-rec-bare-meeting name="Conform Recordings Bare Meeting"
+id=$(sha1 "$ext")-1700043200000 start=1700043200000 end=1700043300000 participants=1 raw_size=102400
+state=published meeting=bare
+meta "$ext" "$name" false conform-color red
+write published presentation 95000 204800
+meeting=''
+
 # Caption tracks: A1 has two; B has the directory but no captions.json;
-# the captions recording has one, which an upload adds to.
+# the captions recording has one, which an upload adds to. A1's files are
+# named as on a server: an uploaded track <kind>_<lang>.vtt, and a live
+# one caption_<lang>.vtt, as the captions step (gen_webvtt) writes it.
 mkdir -p "$here/captions/$a1" "$here/captions/$b1" "$here/captions/$mc"
 printf '%s\n' '[{"kind":"subtitles","label":"English","lang":"en","source":"upload"},{"kind":"captions","label":"Français (Canada)","lang":"fr-CA","source":"live"}]' >"$here/captions/$a1/captions.json"
 printf 'WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nWelcome to the recording.\n' >"$here/captions/$a1/subtitles_en.vtt"
-printf 'WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nBienvenue dans l'\''enregistrement.\n' >"$here/captions/$a1/captions_fr-CA.vtt"
+printf 'WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nBienvenue dans l'\''enregistrement.\n' >"$here/captions/$a1/caption_fr-CA.vtt"
 printf '%s\n' 'This recording has a captions directory but no captions.json.' >"$here/captions/$b1/README"
 printf '%s\n' '[{"kind":"subtitles","label":"English","lang":"en","source":"upload"}]' >"$here/captions/$mc/captions.json"
 printf 'WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nBefore the upload.\n' >"$here/captions/$mc/subtitles_en.vtt"

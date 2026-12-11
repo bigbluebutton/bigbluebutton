@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Scalelite passes a front end's insertDocument on as a POST with
+# meetingID only, the front end's XML body, and Content-Type
+# application/xml (blindsidenetworks/scalelite@86bc1df883,
+# app/controllers/bigbluebutton_api_controller.rb:345-374,
+# app/controllers/concerns/api_helper.rb:226-251). Anything but SUCCESS is
+# an error to Scalelite. The server fetches the document.
+id: insertDocument.scalelite.proxy
+title: Scalelite's insertDocument, passed on for a front end, fetches the document
+endpoint: insertDocument
+class: contract
+tags: [ci]
+requires: [akka, callbacks]
+steps:
+  - call: create
+    sign: sha256
+    params: {meetingID: "${uid}", name: Ann's Room, moderatorPW: Q7mZ2kXp}
+    golden: off
+    expect: {returncode: SUCCESS}
+  - call: insertDocument
+    sign: sha256
+    method: POST
+    params: {meetingID: "${uid}"}
+    body: {xml: '<?xml version="1.0" encoding="UTF-8"?><modules><module name="presentation"><document url="${sinkUrl}/${uid}/handout.pdf?_status=404" /></module></modules>'}
+    expect: {returncode: SUCCESS}
+  - sink: {key: "${uid}", within: 10s}
+    golden: off
+    expect: {method: GET, path: "/${uid}/handout.pdf"}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    sign: sha256
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

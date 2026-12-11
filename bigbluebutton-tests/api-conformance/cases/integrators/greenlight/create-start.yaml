@@ -1,0 +1,70 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Greenlight v3 starts a room's meeting with this create
+# (bigbluebutton/greenlight@8650a22aee, app/services/meeting_starter.rb:31-82,
+# with a new room's settings), through bigbluebutton-api-ruby 2.0.0
+# (lib/bigbluebutton_api.rb:587-612), which signs with SHA-1 and sends the
+# params sorted by name. From the answer Greenlight reads only createTime,
+# which it later sends with each join. The params take effect: akka-apps'
+# props show the recording, mute, guest policy, URLs and moderator message,
+# and getMeetingInfo the metadata.
+id: create.greenlight.start
+title: Greenlight's create starts the meeting with its settings
+endpoint: create
+class: contract
+tags: [ci]
+requires: [akka, bus]
+steps:
+  - call: create
+    sign: sha1
+    params:
+      guestPolicy: ALWAYS_ACCEPT
+      loginURL: https://greenlight.test/rooms/abc-def-ghi-jkl/join
+      logoutURL: https://greenlight.test/rooms/abc-def-ghi-jkl/join
+      meetingEndedURL: https://greenlight.test/meeting_ended?token=eyJhbGciOiJIUzI1NiJ9.eyJtZWV0aW5nX2lkIjoieCJ9.c2lnbmF0dXJl
+      meetingID: "${uid}"
+      meta_bbb-context-id: abc-def-ghi-jkl
+      meta_bbb-context-name: Ann's Room
+      meta_bbb-origin: greenlight
+      meta_bbb-origin-server-name: greenlight.test
+      meta_bbb-origin-version: v3
+      meta_bbb-recording-ready-url: https://greenlight.test/recording_ready
+      moderatorOnlyMessage: "To invite someone to the meeting, send them this link:<br>https://greenlight.test/rooms/abc-def-ghi-jkl/join"
+      muteOnStart: "true"
+      name: Ann's Room
+      record: "true"
+    expect:
+      returncode: SUCCESS
+      xpath: {/response/createTime: {type: int}}
+    capture: {intId: /response/internalMeetingID}
+  - bus: {name: MeetingCreatedEvtMsg, meetingId: "${intId}", within: 5s}
+    select:
+      - $.core.body.props.recordProp.record
+      - $.core.body.props.voiceProp.muteOnStart
+      - $.core.body.props.usersProp.guestPolicy
+      - $.core.body.props.systemProps.loginUrl
+      - $.core.body.props.systemProps.logoutUrl
+      - $.core.body.props.welcomeProp.welcomeMsgForModerators
+    expect:
+      jsonpath:
+        $.core.body.props.recordProp.record: "true"
+        $.core.body.props.voiceProp.muteOnStart: "true"
+        $.core.body.props.usersProp.guestPolicy: ALWAYS_ACCEPT
+  - call: getMeetingInfo
+    sign: sha1
+    params: {meetingID: "${uid}"}
+    expect:
+      returncode: SUCCESS
+      xpath:
+        /response/metadata/bbb-origin: greenlight
+        /response/metadata/bbb-origin-server-name: greenlight.test
+        /response/metadata/bbb-origin-version: v3
+        /response/metadata/bbb-context-name: Ann's Room
+        /response/metadata/bbb-context-id: abc-def-ghi-jkl
+        /response/metadata/bbb-recording-ready-url: https://greenlight.test/recording_ready
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

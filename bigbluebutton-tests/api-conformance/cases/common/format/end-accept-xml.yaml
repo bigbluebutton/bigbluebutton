@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Accept: application/xml gets the same XML answer as any other Accept.
+id: end.format.accept-xml
+title: end answers XML to Accept application/xml
+endpoint: end
+class: contract
+tags: [ci]
+requires: [akka]
+steps:
+  - call: create
+    params: {meetingID: "${uid}", name: Accept XML}
+    golden: off
+    expect: {returncode: SUCCESS}
+  - call: end
+    params: {meetingID: "${uid}"}
+    headers: {Accept: application/xml}
+    expect: {format: xml, returncode: SUCCESS, messageKey: sentEndMeetingRequest}
+teardown:
+  # Until bbb-web no longer knows the meeting.
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

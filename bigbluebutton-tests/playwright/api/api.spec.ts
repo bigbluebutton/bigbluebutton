@@ -193,17 +193,13 @@ test.describe.parallel('API', () => {
       },
     );
 
-    // CreateBreakoutRoomsCmdMsgHdlr (~130) passes the client's record flag to the rooms
-    // without checking the parent's breakoutRoomsRecord.
-    test(
-      'breakoutRoomsRecordFalseEnforced',
-      { tag: ['@ci', '@known-issue'] },
-      async ({ browser, context, page, request }, testInfo) => {
-        linkIssue(26274);
-        const api = new APIBreakout(browser, context);
-        await api.testRoomsNotRecordedWhenParentForbids(page, testInfo, request);
-      },
-    );
+    // CreateBreakoutRoomsCmdMsgHdlr (~132) records the rooms only when the request asks for it
+    // and the parent's breakoutRoomsRecord allows it.
+    test('breakoutRoomsRecordFalseEnforced', { tag: '@ci' }, async ({ browser, context, page, request }, testInfo) => {
+      linkIssue(26274);
+      const api = new APIBreakout(browser, context);
+      await api.testRoomsNotRecordedWhenParentForbids(page, testInfo, request);
+    });
 
     test(
       'breakoutRoomsRecordTrueControl',

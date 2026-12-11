@@ -7,8 +7,8 @@ import (
 	"bbb-graphql-middleware/internal/common"
 	"bbb-graphql-middleware/internal/jsonpatcher"
 
-	"github.com/wI2L/jsondiff"
 	log "github.com/sirupsen/logrus"
+	"github.com/wI2L/jsondiff"
 )
 
 var (
