@@ -59,20 +59,6 @@ ignore:
 # Notes describe behaviour, never a weakness.
 methods:
   # --- api2: bbb-common-web's Scala code ---
-  - classes: "org.bigbluebutton.api2.domain.CaptionsDirPaths{,$}"
-    outcome: leftover
-    ref: coverage/leftovers.md#unused-classes
-  - classes: "org.bigbluebutton.api2.domain.RecMetaImage{,$}"
-    outcome: leftover
-    ref: coverage/leftovers.md#unused-classes
-  - classes: "org.bigbluebutton.api2.domain.{RecMeta,RecMetaMeeting,RecMetaPlayback,RecMetaDataMetrics}"
-    methods: "toXml(=>)?|breakoutRoomsToElem\\$1|metaToElem\\$1"
-    outcome: leftover
-    ref: coverage/leftovers.md#recmeta-xml-writer
-  - classes: "org.bigbluebutton.api2.domain.RecMeta$"
-    methods: "getMeetingId|getInternalId|getMeetingName(=>)?"
-    outcome: leftover
-    ref: coverage/leftovers.md#recmeta-xml-writer
   - classes: "org.bigbluebutton.api2.domain.{GetRecTextTracksResult,GetRecTextTracksResultFailed,GetRecTextTracksResp,GetRecTextTracksRespFailed,PutRecTextTrackResult,PutRecTextTrackResp,Track,UploadedTrackInfo}"
     outcome: excluded
     reason: Gson writes these answers from their fields; nothing calls the accessors
@@ -135,10 +121,6 @@ methods:
     desc: "{2}"
     outcome: excluded
     reason: the fallback for File.renameTo throwing, which it does only under a security manager
-  - class: org.bigbluebutton.api2.MsgBuilder$
-    method: buildPdfConversionInvalidErrorSysPubMsg
-    outcome: leftover
-    ref: coverage/leftovers.md#unused-classes
   # --- api: bbb-common-web's Java code and bbb-web's Groovy helpers ---
   - classes: "org.bigbluebutton.api.ApiErrors"
     methods: "addError|checksumError|guestDeniedAccess|invalidMeetingIdError|invalidPasswordError|maxParticipantsReached|meetingForciblyEndedError|mismatchCreateTimeParam|missingParamError|noConfigFound|noConfigFoundForToken|nonUniqueMeetingIdError|recordingNotFound"
@@ -148,20 +130,10 @@ methods:
     methods: "<init>"
     outcome: excluded
     reason: the implicit constructor of a class used only for its static members or fields
-  - classes: "org.bigbluebutton.api.{RecordingServiceHelperImp,domain.Recording,domain.Recordings,domain.Playback,domain.Extension,domain.Extensions,domain.Preview,domain.Image,domain.Metadata,domain.RecordingMetadataPlayback}"
-    outcome: leftover
-    ref: coverage/leftovers.md#old-recording-model
-  - classes: "org.bigbluebutton.api.util.ResponseBuilder"
-    methods: "buildGetRecordingsResponse"
-    outcome: leftover
-    ref: coverage/leftovers.md#old-recording-model
   - classes: "org.bigbluebutton.api.util.ResponseBuilder"
     methods: "<init>"
     outcome: excluded
     reason: the constructor for bbb-web run from a jar; the package runs it unpacked, and the templates load from files
-  - classes: "org.bigbluebutton.api.{domain.Breakout,domain.BreakoutRoom,domain.CaptionTrack,domain.Config,domain.MeetingInfo,domain.Poll,messaging.converters.messages.CreateMeetingMessage,messaging.converters.messages.KeepAliveMessage,messaging.messages.EndBreakoutRoom,messaging.messages.StunTurnInfoRequested}"
-    outcome: leftover
-    ref: coverage/leftovers.md#unused-classes
   - classes: "org.bigbluebutton.api.domain.{GuestPolicy,MeetingLayout}"
     methods: "<init>"
     outcome: excluded
@@ -286,9 +258,6 @@ methods:
     methods: "<init>"
     outcome: excluded
     reason: the implicit constructor of a class used only for its static members or fields
-  - classes: "org.bigbluebutton.presentation.{Page,imp.BigPdfException,imp.BigPdfException$ExceptionType,imp.OfficeDocumentValidator,imp.OfficeDocumentValidator$*,messages.PdfConversionInvalid}"
-    outcome: leftover
-    ref: coverage/leftovers.md#unused-classes
   - classes: "org.bigbluebutton.presentation.{ConversionUpdateMessage,ConversionUpdateMessage$MessageBuilder}"
     outcome: leftover
     ref: coverage/leftovers.md#unread-members
@@ -385,9 +354,6 @@ methods:
     methods: "deleteDirectory\\{\\}|deletePresentation\\{\\}|listPresentations\\{\\}|getPresentationDir\\{\\}"
     outcome: leftover
     ref: coverage/leftovers.md#unread-members
-  - classes: "org.bigbluebutton.web.services.SvgFilter"
-    outcome: leftover
-    ref: coverage/leftovers.md#unused-classes
   - classes: "org.bigbluebutton.web.services.{KeepAliveService,UserCleanupTimerTask}"
     methods: "isDown|setRunEvery"
     outcome: leftover

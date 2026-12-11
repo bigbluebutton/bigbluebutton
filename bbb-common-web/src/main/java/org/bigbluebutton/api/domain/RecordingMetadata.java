@@ -6,6 +6,13 @@ import org.bigbluebutton.api2.domain.RecMeta;
 
 public class RecordingMetadata {
 
+  // The recording states bbb-web filters on and moves recordings to.
+  public static final String STATE_PROCESSING = "processing";
+  public static final String STATE_PROCESSED = "processed";
+  public static final String STATE_PUBLISHED = "published";
+  public static final String STATE_UNPUBLISHED = "unpublished";
+  public static final String STATE_DELETED = "deleted";
+
   private RecMeta recMeta;
 
   public void setRecMeta(RecMeta rm) {

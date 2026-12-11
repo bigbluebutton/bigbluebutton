@@ -1,7 +1,5 @@
 package org.bigbluebutton.presentation;
 
-import org.bigbluebutton.api.domain.Extension;
-
 import java.util.*;
 
 import static org.bigbluebutton.presentation.FileTypeConstants.*;
