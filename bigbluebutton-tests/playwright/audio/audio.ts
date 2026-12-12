@@ -5,6 +5,7 @@ import { elements as e } from '../core/elements';
 import { isLiveKit } from '../core/livekit';
 import { allowMedia } from '../core/mediaPermissions';
 import { expectAudioReceived } from '../core/rtcStatsProbe';
+import { openSettings } from '../options/util';
 import { MultiUsers } from '../user/multiusers';
 import { awayIndicatorLocator, hasUserListMicState, isTalkingLocator, setAway } from '../user/util';
 import { remoteWebcamContentCheck } from '../webcam/util';
@@ -318,6 +319,44 @@ export class Audio extends MultiUsers {
     await this.modPage.hasElement(e.muteMicButton, 'should unmute with M once the chat input has no focus');
     await this.modPage.up('m');
     await this.modPage.hasElement(e.unmuteMicButton, 'should mute the microphone again when M is released');
+  }
+
+  async pushToTalkWithRightCtrl() {
+    if (!this?.modPage) throw new Error('modPage not initialized');
+
+    await joinMutedMicrophone(this.modPage);
+    await releaseKeyboardFocus(this.modPage);
+    for (const key of ['m', 'ControlLeft']) {
+      await this.modPage.down(key);
+      await this.modPage.page.waitForTimeout(IGNORED_KEY_HOLD_TIME);
+      await this.modPage.hasElement(e.unmuteMicButton, `should keep the microphone muted while ${key} is held`);
+      await this.modPage.up(key);
+    }
+    await this.modPage.down('ControlRight');
+    await this.modPage.hasElement(e.muteMicButton, 'should unmute the microphone while Right Ctrl is held');
+    await expect(
+      isTalkingLocator(this.modPage, this.modPage.username),
+      'should show the moderator talking while Right Ctrl is held',
+    ).toBeVisible({ timeout: ELEMENT_WAIT_LONGER_TIME });
+    await this.modPage.up('ControlRight');
+    await this.modPage.hasElement(e.unmuteMicButton, 'should mute the microphone again when Right Ctrl is released');
+  }
+
+  async pushToTalkKeyHints(keyLabel: string) {
+    if (!this?.modPage) throw new Error('modPage not initialized');
+
+    await joinMutedMicrophone(this.modPage);
+    await this.modPage.page.locator(e.unmuteMicButton).hover();
+    await expect(
+      this.modPage.page.locator(e.buttonTooltip, { hasText: 'Hold for Push-to-talk' }),
+      'should show the push-to-talk key in the mute button tooltip',
+    ).toContainText(`Hold for Push-to-talk: ${keyLabel}`);
+    await openSettings(this.modPage);
+    await this.modPage.waitAndClick(e.shortcutsTab);
+    await expect(
+      this.modPage.page.locator('tr', { hasText: 'Hold for Push-to-talk' }).locator('td').last(),
+      'should list the push-to-talk key in the shortcuts',
+    ).toHaveText(keyLabel);
   }
 
   async setAwayWhileTalking() {
