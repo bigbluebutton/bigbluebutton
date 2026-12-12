@@ -1,5 +1,3 @@
-// @ts-nocheck
-/* eslint-disable */
 import styled from 'styled-components';
 import { colorOffWhiteText } from '/imports/ui/stylesheets/styled-components/palette';
 import { fontSizeSmaller } from '/imports/ui/stylesheets/styled-components/typography';
@@ -89,6 +87,7 @@ const MenuWrapperSqueezed = styled.div`
   top: 0;
 `;
 
+// @ts-expect-error - Button is a JS component, its props are not typed
 const OptionsButton = styled(Button)`
   position: absolute;
   right: 7px;

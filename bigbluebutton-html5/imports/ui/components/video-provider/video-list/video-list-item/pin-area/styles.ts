@@ -1,9 +1,8 @@
-// @ts-nocheck
-/* eslint-disable */
 import styled from 'styled-components';
 import Button from '/imports/ui/components/common/button/component';
 import { colorTransparent, colorWhite } from '/imports/ui/stylesheets/styled-components/palette';
 
+// @ts-expect-error - Button is a JS component, its props are not typed
 const PinButton = styled(Button)`
   padding: 5px;
   &,
