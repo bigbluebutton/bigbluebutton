@@ -5,7 +5,7 @@ import { clone } from 'radash';
 import { MenuItem } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
-import { BBButton } from '@bigbluebutton/bbb-ui-components-react';
+import ModalStyles from '/imports/ui/components/common/modal/styles';
 import TooltipContainer from '/imports/ui/components/common/tooltip/container';
 import UnsavedChangesModal from '/imports/ui/components/common/modal/unsaved-changes/component';
 import deviceInfo from '/imports/utils/deviceInfo';
@@ -640,20 +640,20 @@ class LockViewersComponent extends Component {
         showDividers
         shouldCloseOnOverlayClick
         footerContent={(
-          <>
-            <BBButton
+          <ModalStyles.FooterActions>
+            <ModalStyles.FooterButton
               variant="secondary"
               dataTest="cancelLockSettings"
               label={intl.formatMessage(intlMessages.buttonCancel)}
               onClick={closeModal}
             />
-            <BBButton
+            <ModalStyles.FooterButton
               variant="primary"
               dataTest="applyLockSettings"
               label={intl.formatMessage(intlMessages.buttonApply)}
               onClick={() => this.handleSave()}
             />
-          </>
+          </ModalStyles.FooterActions>
         )}
         {...{
           isOpen,

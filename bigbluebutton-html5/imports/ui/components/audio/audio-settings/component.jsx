@@ -1,7 +1,7 @@
 import React from 'react';
 import PropTypes from 'prop-types';
 import { defineMessages, injectIntl } from 'react-intl';
-import { BBButton } from '@bigbluebutton/bbb-ui-components-react';
+import ModalStyles from '/imports/ui/components/common/modal/styles';
 import AudioModalFooterContext from '../audio-modal/context';
 import AudioTestContainer from '/imports/ui/components/audio/audio-test/container';
 import Styled from './styles';
@@ -465,8 +465,8 @@ class AudioSettings extends React.Component {
     // Both disabled while the on-device language pack of the transcription language is checked or
     // downloaded
     setFooterContent(
-      <>
-        <BBButton
+      <ModalStyles.FooterActions>
+        <ModalStyles.FooterButton
           variant="secondary"
           label={(isConnected || skipAudioOptions())
             ? intl.formatMessage(intlMessages.cancelLabel)
@@ -474,7 +474,7 @@ class AudioSettings extends React.Component {
           onClick={handleBack}
           disabled={isConnecting || transcriptionNotReady}
         />
-        <BBButton
+        <ModalStyles.FooterButton
           variant="primary"
           dataTest="joinEchoTestButton"
           label={isConnected
@@ -483,7 +483,7 @@ class AudioSettings extends React.Component {
           onClick={() => this.handleConfirmationClick()}
           disabled={isConnecting || producingStreams || transcriptionNotReady}
         />
-      </>,
+      </ModalStyles.FooterActions>,
     );
   }
 
