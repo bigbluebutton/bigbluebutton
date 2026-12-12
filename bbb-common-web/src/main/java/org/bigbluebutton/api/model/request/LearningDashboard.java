@@ -6,7 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 
 import java.util.Map;
 
-public class LearningDashboard extends RequestWithSession<LearningDashboard.Params> {
+public class LearningDashboard extends RequestWithSession {
 
     public enum Params implements RequestParameters {
         SESSION_TOKEN("sessionToken");
@@ -23,10 +23,6 @@ public class LearningDashboard extends RequestWithSession<LearningDashboard.Para
 
     public LearningDashboard(HttpServletRequest servletRequest) {
         super(servletRequest);
-    }
-
-    public String getSessionToken() {
-        return sessionToken;
     }
 
     public void setSessionToken(String sessionToken) {

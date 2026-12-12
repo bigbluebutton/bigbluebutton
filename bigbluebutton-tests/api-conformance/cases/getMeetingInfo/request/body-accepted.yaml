@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# getMeetingInfo, like end, isMeetingRunning, getMeetings and getSessions,
+# takes a request body that is a form: application/x-www-form-urlencoded
+# or multipart/form-data (getMeetingInfo.request.body-multipart). The type
+# is compared without its parameters and in any case. The body's
+# parameter here is one getMeetingInfo doesn't read. The second step sends
+# the body in chunks, with no Content-Length.
+id: getMeetingInfo.request.body-accepted
+title: getMeetingInfo takes a ${type} body
+endpoint: getMeetingInfo
+class: contract
+tags: [ci]
+requires: [akka]
+variants:
+  - {id: form, vars: {type: application/x-www-form-urlencoded}}
+  - {id: form-charset, vars: {type: "application/x-www-form-urlencoded; charset=UTF-8"}}
+  - {id: form-upper-case, vars: {type: APPLICATION/X-WWW-FORM-URLENCODED}}
+steps:
+  - call: create
+    params: {meetingID: "${uid}", name: Body}
+    golden: off
+    expect: {returncode: SUCCESS}
+  - call: getMeetingInfo
+    method: POST
+    params: {meetingID: "${uid}"}
+    body: {raw: conform=1, contentType: "${type}"}
+    expect: {returncode: SUCCESS, xpath: {/response/meetingID: "${uid}"}}
+  - call: getMeetingInfo
+    method: POST
+    params: {meetingID: "${uid}"}
+    body: {raw: conform=1, contentType: "${type}", chunked: true}
+    expect: {returncode: SUCCESS, xpath: {/response/meetingID: "${uid}"}}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

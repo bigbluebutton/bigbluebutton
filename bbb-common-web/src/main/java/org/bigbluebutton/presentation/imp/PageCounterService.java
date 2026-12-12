@@ -76,9 +76,6 @@ public class PageCounterService {
 		return numPages;
 	}
 			
-	public void setMaxNumPages(int maxPages) {
-		maxNumPages = maxPages;
-	}
 		
 	public void setPageCounter(PageCounter pageCounter) {
 		this.pageCounter = pageCounter;

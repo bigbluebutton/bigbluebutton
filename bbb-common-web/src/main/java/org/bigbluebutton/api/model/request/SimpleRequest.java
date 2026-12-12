@@ -6,17 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
 
 @ContentTypeConstraint
-public class SimpleRequest extends RequestWithChecksum<SimpleRequest.Params> {
-
-    public enum Params implements RequestParameters {
-        NONE("none");
-
-        private final String value;
-
-        Params(String value) { this.value = value; }
-
-        public String getValue() { return value; }
-    }
+public class SimpleRequest extends RequestWithChecksum {
 
     public SimpleRequest(Checksum checksum, HttpServletRequest servletRequest) {
         super(checksum, servletRequest);

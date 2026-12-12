@@ -217,13 +217,6 @@ public class ThumbnailCreatorImp implements ThumbnailCreator {
     }
   }
 
-  private void cleanDirectory(File directory) {
-    File[] files = directory.listFiles();
-    for (File file : files) {
-      file.delete();
-    }
-  }
-
   public void setImageMagickDir(String imageMagickDir) {
     IMAGEMAGICK_DIR = imageMagickDir;
   }

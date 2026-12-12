@@ -5,31 +5,6 @@ import scala.collection.mutable.ListBuffer
 import scala.xml.{ Elem, NodeSeq }
 
 object RecMeta {
-  def getMeetingId(r: RecMeta): String = {
-    r.meeting match {
-      case Some(m) => m.externalId
-      case None    => r.id
-    }
-  }
-
-  def getInternalId(r: RecMeta): Option[String] = {
-    r.meeting match {
-      case Some(m) => Some(m.id)
-      case None    => None
-    }
-  }
-
-  def getMeetingName(r: RecMeta): String = {
-    r.meeting match {
-      case Some(m) => m.name
-      case None =>
-        r.meta match {
-          case Some(m) => m.getOrElse("meetingName", "unknown")
-          case None    => "unknown"
-        }
-    }
-  }
-
   def getMeeting(metaXml: Elem): Option[RecMetaMeeting] = {
     val meetingNode = (metaXml \ "meeting")
     if (meetingNode.isEmpty) {
@@ -212,69 +187,6 @@ case class RecMeta(id: String, meetingId: String, internalMeetingId: Option[Stri
     this.copy(meta = Some((m.asScala).toMap))
   }
 
-  def toXml(): Elem = {
-
-    def metaToElem(map: scala.collection.immutable.Map[String, String]): Elem = {
-      val buffer = new scala.xml.NodeBuffer
-
-      map.foreach { case (key, value) =>
-        // Need to escape value otherwise loadString would choke.
-        val m = "<" + key + ">" + xml.Utility.escape(value) + "</" + key + ">"
-        buffer += scala.xml.XML.loadString(m)
-      }
-      <metadata>{ buffer }</metadata>
-    }
-
-    def breakoutRoomsToElem(rooms: Vector[String]): Elem = {
-      val buffer = new scala.xml.NodeBuffer
-
-      rooms foreach (r => buffer += <breakoutRoom>{ r }</breakoutRoom>)
-
-      <breakoutRooms>{ buffer }</breakoutRooms>
-    }
-
-    val recordIdElem = <recordID>{ id }</recordID>
-    val meetingIdElem = <meetingID>{ meetingId }</meetingID>
-    val meetingNameElem = <name>{ meetingName }</name>
-
-    val internalId = internalMeetingId match {
-      case Some(intId) => Some(<internalMeetingID>{ intId }</internalMeetingID>)
-      case None        => None
-    }
-
-    val isBreakoutElem = <isBreakout>{ isBreakout }</isBreakout>
-    val publishedElem = <published>{ published }</published>
-    val stateElem = <state>{ state }</state>
-    val startTimeElem = <startTime>{ startTime }</startTime>
-    val endTimeElem = <endTime>{ endTime }</endTime>
-    val participantsElem = <participants>{ participants }</participants>
-    val rawSizeElem = <rawSize>{ rawSize }</rawSize>
-
-    val buffer = new scala.xml.NodeBuffer
-    buffer += recordIdElem
-    buffer += meetingIdElem
-    internalId foreach (intId => buffer += intId)
-    buffer += meetingNameElem
-    buffer += isBreakoutElem
-    buffer += publishedElem
-    buffer += stateElem
-    buffer += startTimeElem
-    buffer += endTimeElem
-    buffer += participantsElem
-    buffer += rawSizeElem
-
-    meta foreach (m => buffer += metaToElem(m))
-    breakout foreach (b => buffer += b.toXml())
-    if (breakoutRooms.nonEmpty) {
-      buffer += breakoutRoomsToElem(breakoutRooms)
-    }
-    playback foreach (p => buffer += p.toXml())
-
-    dataMetrics foreach (p => buffer += p.toXml())
-
-    <recording>{ buffer }</recording>
-  }
-
   def toMetadataXml(): Elem = {
     val recordIdElem = <id>{ id }</id>
     val stateElem = <state>{ state }</state>
@@ -332,10 +244,6 @@ case class RecMeta(id: String, meetingId: String, internalMeetingId: Option[Stri
 }
 
 case class RecMetaMeeting(id: String, externalId: String, name: String, breakout: Boolean) {
-  def toXml(): Elem = {
-    <meeting id={ id } externalId={ externalId } name={ name } breakout={ breakout.toString }/>
-  }
-
   def toMetadataXml(): Elem = {
     <meeting id={ id } externalId={ externalId } name={ name } breakout={ breakout.toString }/>
   }
@@ -343,31 +251,6 @@ case class RecMetaMeeting(id: String, externalId: String, name: String, breakout
 
 case class RecMetaPlayback(format: String, link: String, processingTime: Int,
                            duration: Int, size: Long, extensions: Option[scala.xml.NodeSeq]) {
-  def toXml(): Elem = {
-    val buffer = new scala.xml.NodeBuffer
-
-    val formatElem = <type>{ format }</type>
-    val urlElem = <url>{ link }</url>
-    val processTimeElem = <processingTime>{ processingTime }</processingTime>
-    val lengthElem = <length>{ duration / 60000 }</length>
-    val sizeElem = <size>{ size }</size>
-
-    buffer += formatElem
-    buffer += urlElem
-    buffer += processTimeElem
-    buffer += lengthElem
-    buffer += sizeElem
-
-    extensions foreach { ext =>
-      ext.head.child foreach { child =>
-        buffer += child
-      }
-
-    }
-
-    <playback><format>{ buffer }</format></playback>
-  }
-
   def toMetadataXml(): Elem = {
     val buffer = new scala.xml.NodeBuffer
 
@@ -415,18 +298,6 @@ case class RecMetaPlayback(format: String, link: String, processingTime: Int,
 }
 
 case class RecMetaDataMetrics(format: String, link: String) {
-  def toXml(): Elem = {
-
-    val formatElem = <type>{ format }</type>
-    val urlElem = <url>{ link }</url>
-
-    val buffer = new scala.xml.NodeBuffer
-    buffer += formatElem
-    buffer += urlElem
-
-    <data><format>{ buffer }</format></data>
-  }
-
   def toMetadataXml(): Elem = {
 
     val formatElem = <format>{ format }</format>
@@ -450,8 +321,6 @@ case class RecMetaDataMetrics(format: String, link: String) {
     <format>{ buffer }</format>
   }
 }
-
-case class RecMetaImage(width: String, height: String, alt: String, link: String)
 
 case class RecMetaBreakout(parentId: String, sequence: Int, freeJoin: Boolean, meetingId: String) {
   def toXml(): Elem = {
@@ -486,7 +355,6 @@ case class RecMetaResponse(
     participants:      Int,
     rawSize:           Long,
     isBreakout:        Boolean,
-    meeting:           Option[RecMetaMeeting],
     meta:              Option[collection.immutable.Map[String, String]],
     playbacks:         ListBuffer[RecMetaPlayback],
     data:              ListBuffer[RecMetaDataMetrics],

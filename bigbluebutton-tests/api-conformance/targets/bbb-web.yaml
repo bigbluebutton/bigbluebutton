@@ -32,6 +32,11 @@ vars:
   # BBB_RECORDINGS_UNPROCESSED. On a full install, record-and-playback
   # archives each recorded meeting once it ends.
   recordingsUnprocessed: {env: BBB_RECORDINGS_UNPROCESSED, capability: recordings-unprocessed}
+  # The URL of a plugin manifest the server serves under its own serverURL's
+  # /plugins/, which gives the target the own-plugin-manifest capability:
+  # Tier 1's nginx serves one. Without it, the case that checks bbb-web
+  # takes such a manifest is skipped.
+  ownPluginManifest: {env: BBB_OWN_PLUGIN_MANIFEST, capability: own-plugin-manifest}
 # Routes come from UrlMappings.groovy and bbb-web.nginx. The nginx-internal
 # authorization hooks can't be reached through nginx, so cases call them on
 # bbb-web itself: set BBB_WEB_DIRECT_URL (e.g. http://127.0.0.1:8090) to run

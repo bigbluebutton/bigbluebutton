@@ -19,7 +19,6 @@
 
 package org.bigbluebutton.api.domain;
 
-import java.util.concurrent.atomic.AtomicInteger;
 
 public class UserSession {
   public String authToken = null;
@@ -42,7 +41,6 @@ public class UserSession {
   public String record = null;
   public String welcome = null;
   public String logoutUrl = null;
-  public String defaultLayout = "NOLAYOUT";
   public String enforceLayout = "";
   public String sessionName = "";
   public String avatarURL;
@@ -51,12 +49,8 @@ public class UserSession {
   public String clientUrl = null;
   public Boolean excludeFromDashboard = false;
 
-  private AtomicInteger connections = new AtomicInteger(0);
   
  
-  public synchronized int incrementConnectionNum() {
-    return connections.incrementAndGet();
-  }
 
   public String getAuthToken() {
     return authToken;
@@ -98,14 +92,6 @@ public class UserSession {
     return role;
   }
 
-  public String getConference() {
-    return conference;
-  }
-
-  public String getRoom() {
-    return room;
-  }
-
   public Boolean getGuest() {
     return guest;
   }
@@ -118,24 +104,8 @@ public class UserSession {
     return voicebridge;
   }
 
-  public String getMode() {
-    return mode;
-  }
-
-  public String getRecord() {
-    return record;
-  }
-
-  public String getWelcome() {
-    return welcome;
-  }
-
   public String getLogoutUrl() {
     return logoutUrl;
-  }
-
-  public String getDefaultLayout() {
-    return defaultLayout;
   }
 
   public String getEnforceLayout() {
@@ -160,9 +130,5 @@ public class UserSession {
 
   public String getClientUrl() {
     return clientUrl;
-  }
-
-  public String toString() {
-    return fullname + " " + meetingID + " " + conferencename;
   }
 }

@@ -1,0 +1,8 @@
+# Recorded by bbb-conform record. Review it with bbb-conform review before committing.
+case join.request.body-form
+target bbb-web
+
+== step 2: call join
+status 302
+location ${baseUrl}?errors=[{"message":"POST request Content-Type is missing or unsupported","key":"unsupportedContentType"}]
+body (redirect)
