@@ -566,11 +566,11 @@ class ConnectionStatusComponent extends PureComponent {
                   </Styled.ConnectionTabSelector>
                 )}
             </Styled.ConnectionTabList>
-            <Styled.ConnectionTabPanel selectedClassName="is-selected">
+            <Styled.NetworkTabPanel selectedClassName="is-selected">
               <div>
                 {this.renderNetworkData()}
               </div>
-            </Styled.ConnectionTabPanel>
+            </Styled.NetworkTabPanel>
             <Styled.ConnectionTabPanel selectedClassName="is-selected">
               <BBBScrollArea fadeColor={colorWhite}>
                 <ul>{this.renderConnections()}</ul>

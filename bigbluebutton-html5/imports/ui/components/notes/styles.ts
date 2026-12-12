@@ -21,7 +21,14 @@ const PanelContent = styled(BasePanelContent)<{isOnMediaArea: boolean, isHidden:
   }}
 `;
 
-const Separator = styled(BaseSeparator)``;
+// When the formatting toolbar sits right under the separator, it has its own even
+// padding, so the separator's default bottom margin would only add space above the
+// buttons. Without the toolbar (read-only notes) the margin stays.
+const Separator = styled(BaseSeparator)`
+  &:has(+ * .bn-toolbar-row) {
+    margin-bottom: 0;
+  }
+`;
 
 const Notes = styled.div<{ isChrome: boolean }>`
   background-color: ${colorWhite};

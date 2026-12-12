@@ -104,13 +104,13 @@ const MaterialSwitch = materialStyled(Switch)(({ theme }) => ({
   display: 'flex',
   '&:active': {
     '& .MuiSwitch-switchBase.Mui-checked': {
-      transform: 'translateX(1.2rem)',
+      transform: 'translateX(1.1rem)',
     },
   },
   '& .MuiSwitch-switchBase': {
     padding: '0.2rem',
     '&.Mui-checked': {
-      transform: 'translateX(1.2rem)',
+      transform: 'translateX(1.1rem)',
       color: '#fff',
       '& + .MuiSwitch-track': {
         opacity: 1,
@@ -123,13 +123,12 @@ const MaterialSwitch = materialStyled(Switch)(({ theme }) => ({
   },
   '& .MuiSwitch-thumb': {
     boxShadow: '0 2px 4px 0 rgb(0 35 11 / 20%)',
-    width: '0.6rem',
-    height: '0.6rem',
+    width: '0.8rem',
+    height: '0.8rem',
     borderRadius: '0.5rem',
     transition: theme.transitions.create(['width'], {
       duration: 200,
     }),
-    transform: 'translateY(1px)',
   },
   '& .MuiSwitch-track': {
     borderRadius: '0.6rem',
