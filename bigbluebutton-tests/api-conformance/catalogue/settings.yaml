@@ -1033,7 +1033,7 @@ settings:
     shipped: [getJoinUrl.userdata.gate]
     other: [getJoinUrl.userdata.blocklist-all, getJoinUrl.userdata.blocklist-padded]
   - key: html5PluginSdkVersion
-    default: "1.0.0-beta.3"
+    default: "1.0.0-beta.4"
     reader: pluginUtils.html5PluginSdkVersion, paramsProcessorUtil.html5PluginSdkVersion
     effect: the plugin SDK version the version endpoint and the meeting props give, the one plugin URLs' SDK placeholders take; the recordings mask its value, which this table's default pins
     shipped: [version.fields.xml, create.plugins.url-placeholders]
