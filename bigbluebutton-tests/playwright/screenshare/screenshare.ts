@@ -415,8 +415,9 @@ export class ScreenShare extends MultiUsers {
     await showVolumeToolbar(viewer);
     await viewer.waitAndClick(e.volumeSliderToggle);
     await expectViewerVolume(viewer, bridge, 0, 'after muting with the icon');
-    // The toolbar hides itself after a while and shows again on a mouse move:
-    // both are renders of the screenshare component.
+    // The mute button keeps the toolbar open while it has keyboard focus.
+    // Release focus so the hover timeout can exercise hiding and showing the toolbar.
+    await viewer.page.locator(e.volumeSliderToggle).blur();
     await viewer.wasRemoved(volumeToolbarSlider, 'should hide the volume toolbar', ELEMENT_WAIT_LONGER_TIME);
     await showVolumeToolbar(viewer);
     await viewer.waitAndClick(e.volumeSliderToggle);
