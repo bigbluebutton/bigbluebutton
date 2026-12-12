@@ -27,6 +27,10 @@ on:
         description: "Presentation conversion: write goldens from this run and upload them as an artifact"
         type: boolean
         default: false
+      publish:
+        description: "Also push the built .debs to the branch's package repo, as a push run does (for a push whose run never started)"
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -647,7 +651,7 @@ jobs:
           key: ${{ steps.cache.outputs.cache-primary-key }}
   push-debs-to-package-repo:
     needs: unify-artifacts
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish)
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
     environment: apt-repo
     steps:
