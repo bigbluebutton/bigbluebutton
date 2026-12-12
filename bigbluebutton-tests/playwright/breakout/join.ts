@@ -1017,7 +1017,11 @@ export class Join extends Create {
     await breakoutModPage.page.waitForTimeout(ELEMENT_WAIT_TIME);
     await this.endAllBreakoutRooms();
 
-    const { recordId, recording } = await waitForPublishedRecording(this.modPage.page, breakoutRoomIds.join(','));
+    const { recordId, recording } = await waitForPublishedRecording(this.modPage.page, breakoutRoomIds.join(','), [
+      'podcast',
+      'video',
+      'screenshare',
+    ]);
     expect(recording.isBreakout?.[0], `record ${recordId} should be marked as a breakout recording`).toBe('true');
     expect(recording.breakout?.[0]?.parentId?.[0], `record ${recordId} should name the parent meeting`).toBe(
       parentMeetingId,
