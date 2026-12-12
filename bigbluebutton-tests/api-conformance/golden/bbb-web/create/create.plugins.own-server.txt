@@ -1,0 +1,9 @@
+# Recorded by bbb-conform record. Review it with bbb-conform review before committing.
+case create.plugins.own-server
+target bbb-web
+
+== step 2: bus MeetingCreatedEvtMsg select $.core.body.props.pluginProp
+$.core.body.props.pluginProp.ConformOwnServer.manifest.content.javascriptEntrypointUrl "ConformOwnServer.js"
+$.core.body.props.pluginProp.ConformOwnServer.manifest.content.name "ConformOwnServer"
+$.core.body.props.pluginProp.ConformOwnServer.manifest.content.requiredSdkVersion "~0.1.0"
+$.core.body.props.pluginProp.ConformOwnServer.manifest.url "${baseUrl}/plugins/conform/manifest.json"

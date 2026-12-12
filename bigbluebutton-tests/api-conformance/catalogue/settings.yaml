@@ -579,7 +579,7 @@ settings:
     default: "http://bigbluebutton.example.com"
     reader: pluginRedirectValidator.localPluginUrlPrefix, recordingService.defaultServerUrl, paramsProcessorUtil.defaultServerUrl
     effect: "the base of the URLs bbb-web hands out: join's client URL, the default logout URL, the GraphQL URLs"
-    shipped: [join.response.xml, version.fields.xml, create.response.defaults-shipped]
+    shipped: [join.response.xml, version.fields.xml, create.response.defaults-shipped, create.plugins.own-server]
     noOther: Tier 1 runs one server
     tier1: "Tier 1's server is https://localhost:8443, which the recordings write as ${baseUrl}: its cases check the setting's effect at that value"
   - key: bigbluebutton.web.logoutURL
