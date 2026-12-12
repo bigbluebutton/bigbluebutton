@@ -7,6 +7,7 @@ on:
       - "akka-bbb-apps/**"
       - "bbb-common-web/**"
       - ".github/workflows/scala-unit-tests.yml"
+      - "build/sbt-repositories"
 permissions:
   contents: read
 concurrency:
@@ -16,6 +17,8 @@ jobs:
   scala-unit-tests:
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
+    env:
+      SBT_OPTS: -Dsbt.repository.config=${{ github.workspace }}/build/sbt-repositories -Dsbt.override.build.repos=true
     steps:
       - name: Checkout PR's source merged into its target branch
         uses: actions/checkout@v5

@@ -1,0 +1,50 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# The moderator whose join makes Moodle's BigBlueButton activity create the
+# meeting is sent to a join URL without createTime: Moodle looked the
+# meeting up before it created it, and builds the URL from what it found
+# (moodle/moodle@7e0fe78324, public/mod/bigbluebuttonbn/classes/meeting.php:
+# 67-74, 82-87, 205-207, 574-577, classes/local/proxy/
+# bigbluebutton_proxy.php:94-129). The URL has the moderator password and
+# role=MODERATOR together, the activity's logout URL, the Moodle user ID,
+# guest=false and the user's language. The browser is sent on to the
+# client, and the user enters the meeting as a moderator, with that name
+# and external ID.
+id: join.moodle.first-join
+title: Moodle's join right after its create lets the moderator in without a createTime
+endpoint: join
+class: contract
+tags: [ci, presence]
+requires: [akka, presence]
+steps:
+  - call: create
+    sign: sha256
+    params: {meetingID: "${uid}-2-5[0]", name: Weekly seminar, attendeePW: Vp3kQ8sW2mRt, moderatorPW: Mx7nB4cZ9hLd, record: "true"}
+    golden: off
+    expect: {returncode: SUCCESS}
+  - call: join
+    sign: sha256
+    client: mia
+    params:
+      meetingID: "${uid}-2-5[0]"
+      fullName: Mia Example
+      password: Mx7nB4cZ9hLd
+      logoutURL: https://moodle.test/mod/bigbluebuttonbn/bbb_view.php?action=logout&id=12&courseid=2
+      role: MODERATOR
+      userID: "3"
+      guest: "false"
+      userdata-bbb_override_default_locale: en
+    expect:
+      status: 302
+      redirect: {path: /html5client/, query: {sessionToken: {exists: true}}}
+    capture: {token: location:query.sessionToken}
+  - presence: {action: join, as: mia, sessionToken: "${token}"}
+    expect:
+      jsonpath: {$.role: MODERATOR, $.extId: "3", $.name: Mia Example, $.guest: "false", $.joined: "true"}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    sign: sha256
+    params: {meetingID: "${uid}-2-5[0]"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

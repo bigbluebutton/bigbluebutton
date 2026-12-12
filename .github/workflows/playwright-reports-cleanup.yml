@@ -3,6 +3,7 @@ on:
   pull_request_target:
     types:
       - closed
+permissions: {}
 jobs:
   cleanup-report:
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-latest' }}

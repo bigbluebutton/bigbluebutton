@@ -1,9 +1,11 @@
 # yaml-language-server: $schema=../../../runner/schema/case.schema.json
 # getRecordingTextTracks lists the tracks in the recording's captions.json,
 # in its order, each with an href to fetch it through nginx:
-# <serverURL>/bigbluebutton/textTrack/<token>/<record ID>/<kind>_<lang>.vtt,
-# with a new single-use token each time (masks.yaml hides it). Serial,
-# like every case that gets tokens from getRecordingTextTracks.
+# <serverURL>/bigbluebutton/textTrack/<token>/<record ID>/<file>, with a
+# new single-use token each time (masks.yaml hides it). The file is
+# <kind>_<lang>.vtt, or caption_<lang>.vtt for a live track the captions
+# step stored under that name, as A1's fr-CA one. Serial, like every case
+# that gets tokens from getRecordingTextTracks.
 id: getRecordingTextTracks.tracks.list
 title: getRecordingTextTracks lists a recording's caption tracks
 endpoint: getRecordingTextTracks
@@ -28,4 +30,4 @@ steps:
         $.response.tracks[1].lang: fr-CA
         $.response.tracks[1].label: Français (Canada)
         $.response.tracks[1].source: live
-        $.response.tracks[1].href: {regex: '/e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000/captions_fr-CA\.vtt$'}
+        $.response.tracks[1].href: {regex: '/e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000/caption_fr-CA\.vtt$'}
