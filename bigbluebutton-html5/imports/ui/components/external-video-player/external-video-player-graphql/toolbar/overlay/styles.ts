@@ -1,4 +1,5 @@
 import styled from 'styled-components';
+import { visuallyHidden } from '/imports/ui/components/common/visually-hidden/styles';
 import {
   borderSize,
   borderSizeSmall,
@@ -23,6 +24,11 @@ export const ExternalVideoOverlay = styled.div`
   }
 `;
 
+export const KeyboardHint = styled.span`
+  ${visuallyHidden}
+`;
+
 export default {
   ExternalVideoOverlay,
+  KeyboardHint,
 };
