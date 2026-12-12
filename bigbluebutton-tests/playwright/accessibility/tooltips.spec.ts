@@ -135,3 +135,220 @@ test.describe.parallel('Accessible muted alert', { tag: ['@ci', '@media'] }, () 
     await expect(modPage.locator(e.chatBox)).toBeFocused();
   });
 });
+
+async function clickControlPoint(page: PlaywrightPage, control: Locator, verticalFraction: number) {
+  const { x, y, width, height } = await box(control);
+  const point = { x: x + width / 2, y: y + 2 + (height - 4) * verticalFraction };
+  expect(
+    await control.evaluate((element, { x, y }) => element.contains(document.elementFromPoint(x, y)), point),
+    `click target for ${control}`,
+  ).toBe(true);
+  await page.mouse.click(point.x, point.y);
+}
+
+test(
+  'an audio device tooltip leaves the microphone usable',
+  { tag: ['@ci', '@media'] },
+  async ({ browser, context, page }, testInfo) => {
+    const session = new MultiUsers(browser, context);
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await session.initModPage(page, { testInfo, shouldCloseAudioModal: false });
+    await session.modPage.joinMicrophone({ shouldUnmute: false });
+
+    const arrow = page.locator(e.audioDropdownMenu);
+    const microphone = page.locator(e.unmuteMicButton);
+    await arrow.click();
+    await page.keyboard.press('Escape');
+    await expect(arrow).toBeFocused();
+    await expect(page.locator(e.visibleTooltip)).toBeVisible();
+
+    await expect(page.locator(e.visibleTooltip)).toHaveCSS('visibility', 'visible');
+    await page.waitForTimeout(350);
+    for (const selector of [e.unmuteMicButton, e.prevSlide, e.skipSlide, e.nextSlide]) {
+      const control = page.locator(selector);
+      if (await control.isVisible()) {
+        const { x, y, width, height } = await box(control);
+        for (const offset of [2, height / 2, height - 2]) {
+          const point = { x: x + width / 2, y: y + offset };
+          expect(
+            await control.evaluate((element, { x, y }) => element.contains(document.elementFromPoint(x, y)), point),
+            `tooltip intercepts ${selector} at offset ${offset}`,
+          ).toBe(true);
+        }
+      }
+    }
+    await clickControlPoint(page, microphone, 0.5);
+    await expect(page.locator(e.muteMicButton)).toBeVisible();
+  },
+);
+
+for (const [width, height] of [
+  [1366, 768],
+  [800, 600],
+]) {
+  for (const direction of ['ltr', 'rtl']) {
+    for (const fontSize of [16, 12]) {
+      test(
+        `media tooltip hit targets at ${width}x${height}, ${direction}, ${fontSize}px`,
+        { tag: ['@ci', '@media'] },
+        async ({ browser, context, page }, testInfo) => {
+          const session = new MultiUsers(browser, context);
+          await page.setViewportSize({ width, height });
+          await session.initModPage(page, {
+            testInfo,
+            shouldCloseAudioModal: false,
+            joinParameter: direction === 'rtl' ? 'userdata-bbb_override_default_locale=ar' : undefined,
+          });
+          await session.modPage.joinMicrophone({ shouldUnmute: false });
+          await session.modPage.shareWebcam();
+          await page.evaluate((size) => {
+            document.documentElement.style.fontSize = `${size}px`;
+          }, fontSize);
+          await expect(page.locator('html')).toHaveAttribute('dir', direction);
+
+          const microphone = page.locator(e.unmuteMicButton);
+          const camera = page.locator(e.leaveVideo);
+          const audioArrow = page.locator(e.audioDropdownMenu);
+          const videoArrow = page.locator(e.videoDropdownMenu);
+          const tooltip = page.locator(e.visibleTooltip);
+          const targets = [
+            microphone,
+            camera,
+            page.locator(e.prevSlide),
+            page.locator(e.skipSlide),
+            page.locator(e.nextSlide),
+          ];
+          await expect(page.locator(e.skipSlide)).toBeVisible();
+          await page.locator(e.nextSlide).click();
+          await expect(page.locator(e.prevSlide)).toBeEnabled();
+          if (width === 800) {
+            const tools = page.locator('#whiteboard-element button[data-testid^="tools."]:visible');
+            await expect(tools.first()).toBeVisible();
+            for (const tool of await tools.all()) {
+              const reachable = await tool.evaluate((element) => {
+                const { x, y, width, height } = element.getBoundingClientRect();
+                return element.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+              });
+              if (reachable && (await tool.isEnabled())) targets.push(tool);
+            }
+          }
+
+          for (const trigger of [audioArrow, videoArrow, microphone, camera]) {
+            for (const viaKeyboard of [false, true]) {
+              await moveMouseAway(page);
+              await page.keyboard.press('Escape');
+              await page.locator(e.chatBox).focus();
+              if (!viaKeyboard) {
+                await trigger.hover();
+              } else if (trigger === audioArrow || trigger === videoArrow) {
+                await trigger.focus();
+                await page.keyboard.press('Enter');
+                await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+                await page.keyboard.press('Escape');
+                await expect(trigger).toBeFocused();
+              } else {
+                await trigger.focus();
+              }
+              await expect(tooltip, `tooltip on ${trigger}, keyboard=${viaKeyboard}`).toHaveCount(1);
+
+              for (const settled of [false, true]) {
+                if (settled) await expect(tooltip.locator('.tippy-box')).toHaveCSS('opacity', '1');
+                for (const target of targets) {
+                  await expect(target).toBeEnabled();
+                  const { x, y, width, height } = await box(target);
+                  const hitResults = await target.evaluate(
+                    (element, points) => points.map(({ x, y }) => element.contains(document.elementFromPoint(x, y))),
+                    [2, height / 2, height - 2].map((offset) => ({ x: x + width / 2, y: y + offset })),
+                  );
+                  expect(hitResults, `hit targets for ${target} while ${trigger} is open`).toEqual([true, true, true]);
+                }
+              }
+            }
+          }
+
+          const slideSelector = page.locator(e.skipSlide);
+          const initialSlide = await slideSelector.inputValue();
+          await audioArrow.focus();
+          await expect(tooltip).toBeVisible();
+          await clickControlPoint(page, page.locator(e.nextSlide), 0);
+          await expect(slideSelector).not.toHaveValue(initialSlide);
+          await audioArrow.focus();
+          await expect(tooltip).toBeVisible();
+          await expect(tooltip.locator('.tippy-box')).toHaveCSS('opacity', '1');
+          await clickControlPoint(page, page.locator(e.prevSlide), 1);
+          await expect(slideSelector).toHaveValue(initialSlide);
+          await audioArrow.focus();
+          await expect(tooltip).toBeVisible();
+          await clickControlPoint(page, slideSelector, 0.5);
+          await expect(slideSelector).toBeFocused();
+          await page.keyboard.press('ArrowDown');
+          await page.keyboard.press('Enter');
+          await expect(slideSelector).not.toHaveValue(initialSlide);
+
+          if (width === 800) {
+            await clickControlPoint(page, page.locator(e.minimizePresentation), 0.5);
+            await expect(slideSelector).toBeHidden();
+            await videoArrow.focus();
+            await expect(tooltip).toBeVisible();
+            const cameraMenu = page.locator(e.dropdownWebcamButton);
+            await clickControlPoint(page, cameraMenu, 0.5);
+            await expect(cameraMenu).toHaveAttribute('aria-expanded', 'true');
+            await page.keyboard.press('Escape');
+          }
+          await videoArrow.focus();
+          await expect(tooltip).toBeVisible();
+          await clickControlPoint(page, camera, 0.5);
+          await expect(page.locator(e.joinVideo)).toBeVisible();
+        },
+      );
+    }
+  }
+}
+
+test(
+  'a device tooltip stays open in the passage and releases hover outside it',
+  { tag: ['@ci', '@media'] },
+  async ({ browser, context, page }, testInfo) => {
+    const session = new MultiUsers(browser, context);
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await session.initModPage(page, { testInfo, shouldCloseAudioModal: false });
+    await session.modPage.joinMicrophone({ shouldUnmute: false });
+    const arrow = page.locator(e.audioDropdownMenu);
+    const microphone = page.locator(e.unmuteMicButton);
+    const tooltip = page.locator(e.visibleTooltip);
+    const arrowBox = await box(arrow);
+    const microphoneBox = await box(microphone);
+
+    await arrow.hover();
+    await expect(tooltip).toContainText('Change audio device');
+    await expect(tooltip.locator('.tippy-box')).toHaveCSS('opacity', '1');
+    const popup = await box(tooltip);
+    const fraction = 0.1;
+    const y = arrowBox.y - (arrowBox.y - popup.y - popup.height) * fraction;
+    const left = arrowBox.x + (popup.x - arrowBox.x) * fraction;
+    const right = arrowBox.x + arrowBox.width + (popup.x + popup.width - arrowBox.x - arrowBox.width) * fraction;
+    const pause = await microphone.evaluate(
+      (element, { left, right, y }) => {
+        for (let x = Math.ceil(left); x < right; x += 1) {
+          if (element.contains(document.elementFromPoint(x, y))) return { x, y };
+        }
+        return null;
+      },
+      { left, right, y },
+    );
+    expect(pause, 'the passage crosses an edge of the microphone button').not.toBeNull();
+    if (!pause) throw new Error('missing point on the microphone edge');
+    await page.mouse.move(pause.x, pause.y, { steps: 10 });
+    await page.waitForTimeout(300);
+    await expect(tooltip).toContainText('Change audio device');
+    await page.mouse.move(popup.x + popup.width / 2, popup.y + popup.height / 2, { steps: 15 });
+    await expect(tooltip).toContainText('Change audio device');
+    await page.keyboard.press('Escape');
+    await expect(tooltip).toHaveCount(0);
+
+    await arrow.hover();
+    await expect(tooltip).toContainText('Change audio device');
+    await page.mouse.move(microphoneBox.x + microphoneBox.width / 2, microphoneBox.y + microphoneBox.height / 2);
+    await expect(tooltip).toContainText('Unmute');
+  },
+);

@@ -17,6 +17,7 @@ const COLORS = [
 
 const propTypes = {
   ...BaseButton.propTypes,
+  raiseMediaTooltip: PropTypes.bool,
   /**
    * Defines the button size style
    * @type {("lg"|"md"|"sm")}
@@ -129,6 +130,7 @@ export default class Button extends BaseButton {
     delete remainingProps.block;
     delete remainingProps.hideLabel;
     delete remainingProps.tooltipLabel;
+    delete remainingProps.raiseMediaTooltip;
     delete remainingProps.hoverColor;
 
     return remainingProps;
@@ -156,6 +158,7 @@ export default class Button extends BaseButton {
       tooltipLabel,
       tooltipdelay,
       tooltipplacement,
+      raiseMediaTooltip,
     } = this.props;
 
     const renderFuncName = circle ? 'renderCircle' : 'renderDefault';
@@ -167,6 +170,7 @@ export default class Button extends BaseButton {
           title={tooltipLabel || buttonLabel}
           delay={tooltipdelay}
           placement={tooltipplacement}
+          raiseMediaTooltip={raiseMediaTooltip}
         >
           {this[renderFuncName]()}
         </TooltipContainer>

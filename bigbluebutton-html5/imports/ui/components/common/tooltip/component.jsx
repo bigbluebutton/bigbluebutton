@@ -17,6 +17,41 @@ const ANIMATION_DELAY = [150, 50];
 const DEFAULT_ANIMATION = 'shift-away';
 const ANIMATION_NONE = 'none';
 const TIP_OFFSET = [0, 10];
+const TOOLTIP_CLEARANCE = 16; // 6px SVG arrow and 10px shift-away animation.
+const ACTIONABLE_CONTROLS = 'button, select, a[href], [role="button"], [role="combobox"], [tabindex="0"]';
+
+function raiseAboveControls({ state }) {
+  const { reference } = state.elements;
+  const anchor = reference.getBoundingClientRect();
+  const { width, height } = state.rects.popper;
+  const offsets = state.modifiersData.popperOffsets;
+  const left = offsets.x + anchor.left - state.rects.reference.x;
+  const controls = Array.from(document.querySelectorAll(ACTIONABLE_CONTROLS))
+    .filter((element) => (
+      !reference.contains(element)
+      && !element.contains(reference)
+      && !element.closest('[data-tippy-root]')
+      && getComputedStyle(element).visibility === 'visible'
+      && !element.closest('[inert], [aria-hidden="true"]')
+    ))
+    .map((element) => element.getBoundingClientRect())
+    .filter((rect) => rect.width && rect.height && rect.right > left && rect.left < left + width)
+    .sort((a, b) => b.top - a.top);
+
+  let bottom = anchor.top - TIP_OFFSET[1];
+  controls.forEach((rect) => {
+    if (rect.top < bottom + TOOLTIP_CLEARANCE && rect.bottom > bottom - height) {
+      bottom = rect.top - TOOLTIP_CLEARANCE;
+    }
+  });
+  const viewportWidth = document.documentElement.clientWidth;
+  if (bottom - height < 0 || left < 0 || left + width > viewportWidth) return state;
+
+  offsets.y = state.rects.reference.y + bottom - anchor.top - height;
+  return { ...state, placement: 'top' };
+}
+
+let mediaTooltipPassage;
 // Prefix of the ids given to the wrapped elements. It must differ from tippy's
 // own "tippy-<n>" popper ids, otherwise the two sequences collide and
 // aria-describedby points to another control.
@@ -32,6 +67,7 @@ const propTypes = {
   children: PropTypes.element.isRequired,
   className: PropTypes.string,
   trigger: PropTypes.string,
+  raiseMediaTooltip: PropTypes.bool,
 };
 
 const defaultProps = {
@@ -87,6 +123,8 @@ class Tooltip extends Component {
     this.onShow = this.onShow.bind(this);
     this.onHide = this.onHide.bind(this);
     this.handleEscapeHide = this.handleEscapeHide.bind(this);
+    this.trackPassage = this.trackPassage.bind(this);
+    this.endPassage = this.endPassage.bind(this);
   }
 
   componentDidMount() {
@@ -96,6 +134,7 @@ class Tooltip extends Component {
       delay,
       placement,
       trigger,
+      raiseMediaTooltip,
     } = this.props;
 
     const Settings = getSettingsSingletonInstance();
@@ -117,6 +156,13 @@ class Tooltip extends Component {
       arrow: roundArrow,
       popperOptions: {
         modifiers: [
+          ...(raiseMediaTooltip ? [{
+            name: 'raiseAboveControls',
+            enabled: true,
+            phase: 'afterMain',
+            fn: raiseAboveControls,
+            requires: ['popperOffsets'],
+          }] : []),
           {
             name: 'preventOverflow',
             options: {
@@ -132,6 +178,12 @@ class Tooltip extends Component {
       // Keeps the tooltip open while the pointer moves onto it (WCAG 1.4.13)
       interactive: true,
       interactiveBorder: 10,
+      onTrigger: (_, event) => {
+        this.triggerType = event.type;
+      },
+      onUntrigger: (_, event) => {
+        if (event.type === 'blur' || event.type === 'focusout') this.endPassage();
+      },
       onShow: this.onShow,
       onHide: this.onHide,
       offset: TIP_OFFSET,
@@ -190,6 +242,7 @@ class Tooltip extends Component {
   }
 
   componentWillUnmount() {
+    this.endPassage();
     setTimeout(() => {
       const tooltip = this.tooltip[0];
       if (tooltip) tooltip.hide();
@@ -197,26 +250,47 @@ class Tooltip extends Component {
   }
 
   onShow(instance) {
-    const { title } = this.props;
+    const { title, raiseMediaTooltip } = this.props;
     if (!title) return false;
+
+    if (mediaTooltipPassage && this.triggerType === 'mouseenter') {
+      mediaTooltipPassage.pendingTooltip = instance;
+      return false;
+    }
+
+    mediaTooltipPassage?.endPassage();
 
     // An interactive tooltip stays while the pointer is over it, and it can be
     // wider than its element: close it when the pointer reaches a neighbor
     // with its own tooltip, so they don't pile up.
     hideAll({ exclude: instance });
 
-    document.addEventListener('keyup', this.handleEscapeHide);
+    if (raiseMediaTooltip) {
+      // Escape can close a device menu and focus its trigger during keydown.
+      // Only dismiss a tooltip that was already open before that focus return.
+      document.addEventListener('keydown', this.handleEscapeHide, true);
+      document.addEventListener('mousemove', this.trackPassage, true);
+      document.addEventListener('pointerdown', this.endPassage, true);
+      document.addEventListener('focusin', this.endPassage, true);
+    } else {
+      document.addEventListener('keyup', this.handleEscapeHide);
+    }
     return true;
-  }
-
-  onHide() {
-    document.removeEventListener('keyup', this.handleEscapeHide);
   }
 
   handleEscapeHide(e) {
     if (e.key !== ESCAPE) return;
+    this.endPassage();
     const tooltip = this.tooltip && this.tooltip[0];
     if (tooltip) tooltip.hide();
+  }
+
+  onHide() {
+    if (mediaTooltipPassage === this) return false;
+    this.endPassage();
+    document.removeEventListener('keydown', this.handleEscapeHide, true);
+    document.removeEventListener('keyup', this.handleEscapeHide);
+    return true;
   }
 
   // The tooltip describes the element only when it says more than the
@@ -243,12 +317,47 @@ class Tooltip extends Component {
     return { content: repeatsName ? null : 'describedby', expanded: false };
   }
 
+  endPassage() {
+    if (mediaTooltipPassage === this) mediaTooltipPassage = null;
+    this.pendingTooltip = null;
+    document.removeEventListener('mousemove', this.trackPassage, true);
+    document.removeEventListener('pointerdown', this.endPassage, true);
+    document.removeEventListener('focusin', this.endPassage, true);
+  }
+
+  trackPassage(event) {
+    const [instance] = this.tooltip;
+    const { reference, popper } = instance;
+    const anchor = reference.getBoundingClientRect();
+    const popup = popper.getBoundingClientRect();
+    const { clientX: x, clientY: y, target } = event;
+    const gap = anchor.top - popup.bottom;
+    const fraction = gap > 0 ? (anchor.top - y) / gap : -1;
+    const left = anchor.left + fraction * (popup.left - anchor.left);
+    const right = anchor.right + fraction * (popup.right - anchor.right);
+    const inPassage = fraction >= 0 && fraction <= 1 && x >= left && x <= right;
+
+    if (inPassage) {
+      mediaTooltipPassage = this;
+    } else if (mediaTooltipPassage === this
+      && !reference.contains(target) && !popper.contains(target)) {
+      const pending = this.pendingTooltip;
+      this.endPassage();
+      instance.hide();
+      if (pending?.reference.contains(target) && !pending.state.isDestroyed) pending.show();
+    } else if (mediaTooltipPassage === this) {
+      mediaTooltipPassage = null;
+      this.pendingTooltip = null;
+    }
+  }
+
   render() {
     const {
       children,
       className,
       title,
       trigger,
+      raiseMediaTooltip,
       ...restProps
     } = this.props;
 

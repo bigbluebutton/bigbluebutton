@@ -26,6 +26,7 @@ const propTypes = {
   className: PropTypes.string,
 
   rotate: PropTypes.bool,
+  raiseMediaTooltip: PropTypes.bool,
 };
 
 const ButtonEmoji = (props) => {
@@ -34,6 +35,7 @@ const ButtonEmoji = (props) => {
     className = '',
     hidden,
     rotate = false,
+    raiseMediaTooltip = false,
     ...newProps
   } = props;
 
@@ -51,7 +53,7 @@ const ButtonEmoji = (props) => {
   return (
     <span>
       <Styled.EmojiButtonSpace hidden={hidden} />
-      <TooltipContainer title={label}>
+      <TooltipContainer title={label} raiseMediaTooltip={raiseMediaTooltip}>
         <Styled.EmojiButton
           type="button"
           tabIndex={tabIndex}
