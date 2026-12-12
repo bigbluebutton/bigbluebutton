@@ -1,5 +1,5 @@
 import React from 'react';
-import { FormattedMessage, injectIntl } from 'react-intl';
+import { FormattedMessage, useIntl } from 'react-intl';
 import { DataGrid } from '@mui/x-data-grid';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
@@ -62,10 +62,10 @@ const pollAnswerIds = {
 
 const QuizzesTable = (props) => {
   const {
-    intl,
     quizzes,
     allUsers,
   } = props;
+  const intl = useIntl();
 
   if (typeof quizzes === 'object' && Object.values(quizzes).length === 0) {
     return (
@@ -129,7 +129,7 @@ const QuizzesTable = (props) => {
   const anonGridCols = [
     {
       ...commonUserProps,
-      valueGetter: (params) => params?.row?.user?.name,
+      valueGetter: (value, row) => row?.user?.name,
       renderCell: () => (
         <div className="flex items-center text-sm">
           <div className="relative hidden w-8 h-8 mr-3 rounded-full md:block">
@@ -165,7 +165,7 @@ const QuizzesTable = (props) => {
   const gridCols = [
     {
       ...commonUserProps,
-      valueGetter: (params) => params?.row?.user?.name,
+      valueGetter: (value, row) => row?.user?.name,
       renderCell: (params) => (
         <>
           <div className="relative hidden w-8 h-8 rounded-full md:block">
@@ -184,7 +184,7 @@ const QuizzesTable = (props) => {
 
   gridCols.push({
     ...commonResponseCountProps,
-    valueGetter: (params) => Object.keys(params?.row?.user?.answers)
+    valueGetter: (value, row) => Object.keys(row?.user?.answers)
       .reduce((acc, ans) => (quizzes[ans] ? acc + 1 : acc), 0) || 0,
     renderCell: (params) => (
       <span className="font-bold">
@@ -200,11 +200,11 @@ const QuizzesTable = (props) => {
 
   gridCols.push({
     ...commonCorrectResponseCountProps,
-    valueGetter: (params) => Object
+    valueGetter: (value, row) => Object
       .keys(quizzes)
       .reduce(
         (acc, ans) => (
-          (params?.row?.user?.answers[ans] || []).includes(quizzes[ans].correctOption)
+          (row?.user?.answers[ans] || []).includes(quizzes[ans].correctOption)
             ? acc + 1
             : acc
         ), 0,
@@ -471,8 +471,8 @@ const QuizzesTable = (props) => {
     gridCols.push({
       ...commonColProps,
       sortable: true,
-      valueGetter: (params) => {
-        const { userAnswers = [] } = params?.value ?? {};
+      valueGetter: (value) => {
+        const { userAnswers = [] } = value ?? {};
         return userAnswers.map((response) => {
           const responseInLowerCase = response.toLowerCase();
           const key = pollAnswerIds[responseInLowerCase]
@@ -558,7 +558,8 @@ const QuizzesTable = (props) => {
     hideFooter: true,
     disableColumnMenu: true,
     disableColumnSelector: true,
-    disableSelectionOnClick: true,
+    disableRowSelectionOnClick: true,
+    columnHeaderHeight: 40.5,
     rowHeight: 60,
   };
 
@@ -567,12 +568,14 @@ const QuizzesTable = (props) => {
       {...commonGridProps}
       rows={anonGridRow}
       columns={anonGridCols}
+      columnHeaderHeight={0}
       sx={{
         '& .MuiDataGrid-columnHeaders': {
           display: 'none',
         },
-        '& .MuiDataGrid-virtualScroller': {
-          marginTop: '0 !important',
+        '& .MuiDataGrid-cell': {
+          display: 'flex',
+          alignItems: 'center',
         },
       }}
     />
@@ -586,17 +589,15 @@ const QuizzesTable = (props) => {
         columns={gridCols}
         sortingOrder={['asc', 'desc']}
         sx={{
-          '& .MuiDataGrid-columnHeaders': {
+          '& .MuiDataGrid-columnHeaders, & .MuiDataGrid-columnHeader': {
             backgroundColor: 'rgb(243 244 246/var(--tw-bg-opacity))',
             color: 'rgb(55 65 81/1)',
             textTransform: 'uppercase',
             letterSpacing: '.025em',
-            minHeight: '40.5px !important',
-            maxHeight: '40.5px !important',
-            height: '40.5px !important',
           },
-          '& .MuiDataGrid-virtualScroller': {
-            marginTop: '40.5px !important',
+          '& .MuiDataGrid-cell': {
+            display: 'flex',
+            alignItems: 'center',
           },
           '& .MuiDataGrid-columnHeaderTitle': {
             fontWeight: '600',
@@ -609,4 +610,4 @@ const QuizzesTable = (props) => {
   );
 };
 
-export default injectIntl(QuizzesTable);
+export default QuizzesTable;

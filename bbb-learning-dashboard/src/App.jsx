@@ -1,14 +1,11 @@
 import React from 'react';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
-import TabUnstyled from '@mui/base/TabUnstyled';
-import TabsListUnstyled from '@mui/base/TabsListUnstyled';
-import TabPanelUnstyled from '@mui/base/TabPanelUnstyled';
-import TabsUnstyled from '@mui/base/TabsUnstyled';
+import { Tabs } from '@base-ui/react/tabs';
 import { Stack } from '@mui/material';
 import './App.css';
 import {
-  FormattedMessage, injectIntl,
+  FormattedMessage, useIntl,
 } from 'react-intl';
 import CardBody from './components/Card';
 import UsersTable from './components/UsersTable';
@@ -497,14 +494,14 @@ class App extends React.Component {
           </div>
         </div>
 
-        <TabsUnstyled
+        <Tabs.Root
           defaultValue={0}
-          onChange={(e, v) => {
+          onValueChange={(v) => {
             this.setState({ tab: v });
           }}
         >
-          <TabsListUnstyled className="grid gap-6 mb-8 md:grid-cols-2 xl:grid-cols-4">
-            <TabUnstyled className="rounded focus:outline-none focus:ring focus:ring-pink-500 ring-offset-2" data-test="activeUsersPanelDashboard">
+          <Tabs.List className="grid gap-6 mb-8 md:grid-cols-2 xl:grid-cols-4">
+            <Tabs.Tab value={0} className="rounded focus:outline-none focus:ring focus:ring-pink-500 ring-offset-2" data-test="activeUsersPanelDashboard">
               <Card>
                 <CardContent classes={{ root: '!p-0' }}>
                   <CardBody
@@ -534,8 +531,8 @@ class App extends React.Component {
                   </CardBody>
                 </CardContent>
               </Card>
-            </TabUnstyled>
-            <TabUnstyled className="rounded focus:outline-none focus:ring focus:ring-green-500 ring-offset-2" data-test="activityScorePanelDashboard">
+            </Tabs.Tab>
+            <Tabs.Tab value={1} className="rounded focus:outline-none focus:ring focus:ring-green-500 ring-offset-2" data-test="activityScorePanelDashboard">
               <Card>
                 <CardContent classes={{ root: '!p-0' }}>
                   <CardBody
@@ -570,8 +567,8 @@ class App extends React.Component {
                   </CardBody>
                 </CardContent>
               </Card>
-            </TabUnstyled>
-            <TabUnstyled className="rounded focus:outline-none focus:ring focus:ring-purple-500 ring-offset-2" data-test="timelinePanelDashboard">
+            </Tabs.Tab>
+            <Tabs.Tab value={2} className="rounded focus:outline-none focus:ring focus:ring-purple-500 ring-offset-2" data-test="timelinePanelDashboard">
               <Card>
                 <CardContent classes={{ root: '!p-0' }}>
                   <CardBody
@@ -584,8 +581,8 @@ class App extends React.Component {
                   </CardBody>
                 </CardContent>
               </Card>
-            </TabUnstyled>
-            <TabUnstyled className="rounded focus:outline-none focus:ring focus:ring-blue-500 ring-offset-2" data-test="pollsPanelDashboard">
+            </Tabs.Tab>
+            <Tabs.Tab value={3} className="rounded focus:outline-none focus:ring focus:ring-blue-500 ring-offset-2" data-test="pollsPanelDashboard">
               <Card>
                 <CardContent classes={{ root: '!p-0' }}>
                   <CardBody
@@ -611,8 +608,8 @@ class App extends React.Component {
                   </CardBody>
                 </CardContent>
               </Card>
-            </TabUnstyled>
-            <TabUnstyled className="rounded focus:outline-none focus:ring focus:ring-orange-500 ring-offset-2" data-test="quizzesPanelDashboard">
+            </Tabs.Tab>
+            <Tabs.Tab value={4} className="rounded focus:outline-none focus:ring focus:ring-orange-500 ring-offset-2" data-test="quizzesPanelDashboard">
               <Card>
                 <CardContent classes={{ root: '!p-0' }}>
                   <CardBody
@@ -627,9 +624,9 @@ class App extends React.Component {
                   </CardBody>
                 </CardContent>
               </Card>
-            </TabUnstyled>
+            </Tabs.Tab>
             {pluginUserDataColumnTitleList.length > 0 && (
-              <TabUnstyled className="rounded focus:outline-none focus:ring focus:ring-red-500 ring-offset-2" data-test="pluginsPanelDashboard">
+              <Tabs.Tab value={5} className="rounded focus:outline-none focus:ring focus:ring-red-500 ring-offset-2" data-test="pluginsPanelDashboard">
                 <Card>
                   <CardContent classes={{ root: '!p-0' }}>
                     <CardBody
@@ -655,16 +652,17 @@ class App extends React.Component {
                     </CardBody>
                   </CardContent>
                 </Card>
-              </TabUnstyled>
+              </Tabs.Tab>
             )}
-          </TabsListUnstyled>
-          <TabPanelUnstyled value={0}>
+          </Tabs.List>
+          <Tabs.Panel value={0}>
             <h2 className="block my-2 pr-2 text-xl font-semibold">
               <FormattedMessage id="app.learningDashboard.usersTable.title" defaultMessage="Overview" />
             </h2>
             <div className="w-full overflow-hidden rounded-md shadow-xs border-2 border-gray-100">
               <div className="w-full overflow-x-auto">
                 <UsersTable
+                  intl={intl}
                   allUsers={activitiesJson.users}
                   totalOfActivityTime={this.totalOfActivity()}
                   totalOfPolls={Object.values(activitiesJson.polls || {}).length}
@@ -672,14 +670,15 @@ class App extends React.Component {
                 />
               </div>
             </div>
-          </TabPanelUnstyled>
-          <TabPanelUnstyled value={1}>
+          </Tabs.Panel>
+          <Tabs.Panel value={1}>
             <h2 className="block my-2 pr-2 text-xl font-semibold">
               <FormattedMessage id="app.learningDashboard.usersTable.title" defaultMessage="Overview" />
             </h2>
             <div className="w-full overflow-hidden rounded-md shadow-xs border-2 border-gray-100">
               <div className="w-full overflow-x-auto">
                 <UsersTable
+                  intl={intl}
                   allUsers={activitiesJson.users}
                   totalOfActivityTime={this.totalOfActivity()}
                   totalOfPolls={Object.values(activitiesJson.polls || {}).length}
@@ -687,14 +686,15 @@ class App extends React.Component {
                 />
               </div>
             </div>
-          </TabPanelUnstyled>
-          <TabPanelUnstyled value={2}>
+          </Tabs.Panel>
+          <Tabs.Panel value={2}>
             <h2 className="block my-2 pr-2 text-xl font-semibold">
               <FormattedMessage id="app.learningDashboard.statusTimelineTable.title" defaultMessage="Timeline" />
             </h2>
             <div className="w-full overflow-hidden rounded-md shadow-xs border-2 border-gray-100">
               <div className="w-full overflow-x-auto">
                 <StatusTable
+                  intl={intl}
                   allUsers={activitiesJson.users}
                   slides={activitiesJson.presentationSlides}
                   meetingId={activitiesJson.intId}
@@ -703,8 +703,8 @@ class App extends React.Component {
                 />
               </div>
             </div>
-          </TabPanelUnstyled>
-          <TabPanelUnstyled value={3}>
+          </Tabs.Panel>
+          <Tabs.Panel value={3}>
             <h2 className="block my-2 pr-2 text-xl font-semibold">
               <FormattedMessage id="app.learningDashboard.pollsTable.title" defaultMessage="Polls" />
             </h2>
@@ -713,8 +713,8 @@ class App extends React.Component {
                 <PollsTable polls={polls} allUsers={activitiesJson.users} />
               </div>
             </div>
-          </TabPanelUnstyled>
-          <TabPanelUnstyled value={4}>
+          </Tabs.Panel>
+          <Tabs.Panel value={4}>
             <h2 className="block my-2 pr-2 text-xl font-semibold">
               <FormattedMessage id="app.learningDashboard.quizzes.title" defaultMessage="Quiz Results" />
             </h2>
@@ -729,8 +729,8 @@ class App extends React.Component {
                 allUsers={activitiesJson.users}
               />
             </Stack>
-          </TabPanelUnstyled>
-          <TabPanelUnstyled value={5}>
+          </Tabs.Panel>
+          <Tabs.Panel value={5}>
             <h2 className="block my-2 pr-2 text-xl font-semibold">
               {pluginUserDataCardTitle}
             </h2>
@@ -743,8 +743,8 @@ class App extends React.Component {
                 />
               </div>
             </div>
-          </TabPanelUnstyled>
-        </TabsUnstyled>
+          </Tabs.Panel>
+        </Tabs.Root>
         <UserDetails dataJson={activitiesJson} />
         <hr className="my-8" />
         { activitiesJson?.other
@@ -862,4 +862,7 @@ class App extends React.Component {
 
 App.contextType = UserDetailsContext;
 
-export default injectIntl(App);
+// App is a class component, so it can't call useIntl itself.
+const AppWithIntl = (props) => <App {...props} intl={useIntl()} />;
+
+export default AppWithIntl;

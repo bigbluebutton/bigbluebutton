@@ -30,22 +30,12 @@ export default defineConfig(({ mode }) => {
 
   return {
     base,
-    plugins: [
-      react({
-        // Keep classic JSX to match React 17 + existing source (no automatic runtime).
-        jsxRuntime: 'classic',
-      }),
-    ],
+    plugins: [react()],
     define: {
       'process.env': JSON.stringify({
         NODE_ENV: mode,
         ...appEnv,
       }),
-    },
-    oxc: {
-      jsx: {
-        runtime: 'classic',
-      },
     },
     build: {
       outDir: 'build',

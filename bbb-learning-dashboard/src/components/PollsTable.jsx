@@ -1,5 +1,5 @@
 import React from 'react';
-import { FormattedMessage, injectIntl } from 'react-intl';
+import { FormattedMessage, useIntl } from 'react-intl';
 import { DataGrid } from '@mui/x-data-grid';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
@@ -19,8 +19,9 @@ const CREATED_ON_FORMAT = {
 
 const PollsTable = (props) => {
   const {
-    allUsers, polls, intl,
+    allUsers, polls,
   } = props;
+  const intl = useIntl();
 
   if (typeof polls === 'object' && Object.values(polls).length === 0) {
     return (
@@ -117,7 +118,7 @@ const PollsTable = (props) => {
   const anonGridCols = [
     {
       ...commonUserProps,
-      valueGetter: (params) => params?.row?.User?.name,
+      valueGetter: (value, row) => row?.User?.name,
       renderCell: () => (
         <div className="flex items-center text-sm">
           <div className="relative hidden w-8 h-8 mr-3 rounded-full md:block">
@@ -153,7 +154,7 @@ const PollsTable = (props) => {
   const gridCols = [
     {
       ...commonUserProps,
-      valueGetter: (params) => params?.row?.User?.name,
+      valueGetter: (value, row) => row?.User?.name,
       renderCell: (params) => (
         <>
           <div className="relative hidden w-8 h-8 rounded-full md:block">
@@ -172,7 +173,7 @@ const PollsTable = (props) => {
 
   gridCols.push({
     ...commonCountProps,
-    valueGetter: (params) => Object.keys(params?.row?.User?.answers)
+    valueGetter: (value, row) => Object.keys(row?.User?.answers)
       .filter((k) => Boolean(polls[k]))?.length || 0,
     renderCell: (params) => params?.value,
   });
@@ -340,8 +341,7 @@ const PollsTable = (props) => {
     gridCols.push({
       ...commonColProps,
       sortable: true,
-      valueGetter: (params) => {
-        const colVal = params?.row[params?.field];
+      valueGetter: (colVal) => {
         const key = pollAnswerIds[colVal[0]?.toLowerCase()]
           ? [intl.formatMessage(pollAnswerIds[colVal[0].toLowerCase()])] : colVal;
         return key === '' ? '' : key?.join(', ');
@@ -409,7 +409,8 @@ const PollsTable = (props) => {
     hideFooter: true,
     disableColumnMenu: true,
     disableColumnSelector: true,
-    disableSelectionOnClick: true,
+    disableRowSelectionOnClick: true,
+    columnHeaderHeight: 40.5,
     rowHeight: 45,
   };
 
@@ -418,12 +419,14 @@ const PollsTable = (props) => {
       {...commonGridProps}
       rows={anonGridRow}
       columns={anonGridCols}
+      columnHeaderHeight={0}
       sx={{
         '& .MuiDataGrid-columnHeaders': {
           display: 'none',
         },
-        '& .MuiDataGrid-virtualScroller': {
-          marginTop: '0!important',
+        '& .MuiDataGrid-cell': {
+          display: 'flex',
+          alignItems: 'center',
         },
       }}
     />
@@ -437,17 +440,15 @@ const PollsTable = (props) => {
         columns={gridCols}
         sortingOrder={['asc', 'desc']}
         sx={{
-          '& .MuiDataGrid-columnHeaders': {
+          '& .MuiDataGrid-columnHeaders, & .MuiDataGrid-columnHeader': {
             backgroundColor: 'rgb(243 244 246/var(--tw-bg-opacity))',
             color: 'rgb(55 65 81/1)',
             textTransform: 'uppercase',
             letterSpacing: '.025em',
-            minHeight: '40.5px !important',
-            maxHeight: '40.5px !important',
-            height: '40.5px !important',
           },
-          '& .MuiDataGrid-virtualScroller': {
-            marginTop: '40.5px !important',
+          '& .MuiDataGrid-cell': {
+            display: 'flex',
+            alignItems: 'center',
           },
           '& .MuiDataGrid-columnHeaderTitle': {
             fontWeight: '600',
@@ -460,4 +461,4 @@ const PollsTable = (props) => {
   );
 };
 
-export default injectIntl(PollsTable);
+export default PollsTable;
