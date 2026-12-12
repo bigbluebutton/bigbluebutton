@@ -1,7 +1,9 @@
 import { gql } from '@apollo/client';
+import { NotificationType } from '/imports/ui/services/notification';
 
 export interface Notification {
-  notificationType: string;
+  // akka-apps only sends toast types (info, success, error)
+  notificationType: NotificationType;
   icon: string;
   messageId: string;
   messageValues: Record<string, string>;
