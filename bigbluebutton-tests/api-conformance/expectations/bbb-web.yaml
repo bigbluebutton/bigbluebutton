@@ -9,6 +9,7 @@ expected:
     reason: "with limit, bbb-web keeps one format of each recording: it drops duplicate record IDs before merging formats"
   - id: signOut.response.valid-token
     reason: "with a live session token, bbb-web answers 500: signOut reads a result the session removal no longer returns"
+    issue: https://github.com/bigbluebutton/bigbluebutton/issues/26126
   - id: signOut.session.control-character
     reason: "bbb-web answers 500 when the session token has a control character"
   - id: stuns.session.control-character
@@ -21,6 +22,7 @@ expected:
     reason: "bbb-web checks userName trimmed, but posts it as sent, and defaults only an empty one to System"
   - id: create.breakouts.sequence
     reason: "bbb-web answers 500: it parses a breakout room's sequence as an integer without checking it"
+    issue: https://github.com/bigbluebutton/bigbluebutton/issues/26127
   - id: create.breakout-rooms.capture
     reason: "bbb-web's Meeting setters for captureSlides and captureNotes ignore their argument, so a breakout room's meeting:breakout hash has both false"
     issue: https://github.com/bigbluebutton/bigbluebutton/issues/26716
