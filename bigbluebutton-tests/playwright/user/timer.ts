@@ -470,11 +470,11 @@ export class Timer extends MultiUsers {
     await this.userPage.waitForSelector(e.whiteboard);
     await Promise.all([this.modPage, this.userPage].map((testPage) => trackTimerMusic(testPage.page)));
     await this.openTimerAndStopwatch();
-    const modSwitch = this.modPage.page.locator(e.timerMusicSwitch);
+    const modSwitch = this.modPage.page.getByRole('switch', { name: 'Music', exact: true });
     const muteButton = this.userPage.page.locator(e.timerMusicMuteButton);
     const userIndicatorLocator = this.userPage.page.locator(e.timerIndicator);
 
-    await this.modPage.waitAndClick(e.timerMusicSwitch);
+    await modSwitch.click();
     await expect(modSwitch, 'should turn the timer music on').toBeChecked();
     await this.userPage.wasRemoved(
       e.timerMusicMuteButton,
@@ -513,11 +513,8 @@ export class Timer extends MultiUsers {
       .toBeLessThan(mutedValue);
 
     // the moderator turns the music off and on while the timer runs
-    await this.modPage.hasElementEnabled(
-      e.timerMusicSwitch,
-      'should let the moderator change the music while the timer runs',
-    );
-    await this.modPage.waitAndClick(e.timerMusicSwitch);
+    await expect(modSwitch, 'should let the moderator change the music while the timer runs').toBeEnabled();
+    await modSwitch.click();
     await expect(modSwitch, 'should turn the timer music off while the timer runs').not.toBeChecked();
     await expect
       .poll(() => lastTimerMusicCall(this.modPage.page), { message: 'should stop the music for the moderator' })
@@ -533,7 +530,7 @@ export class Timer extends MultiUsers {
     expect(retiredNearEnd.newPlayCalls, 'should not restart the music after it was turned off').toBe(0);
     expect(retiredNearEnd.paused, 'should keep the music element paused after it was turned off').toBe(true);
 
-    await this.modPage.waitAndClick(e.timerMusicSwitch);
+    await modSwitch.click();
     await expect(modSwitch, 'should turn the timer music on again while the timer runs').toBeChecked();
     await expect
       .poll(() => lastTimerMusicCall(this.modPage.page), { message: 'should resume the music for the moderator' })
