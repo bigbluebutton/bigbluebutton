@@ -731,6 +731,16 @@ test.describe.parallel('User', { tag: '@ci' }, () => {
           await lockViewers.hideUserListVoiceStateFollowsRoleChange();
         },
       );
+
+      test('Hide user list keeps the raised hand of a viewer from a locked viewer', async ({
+        browser,
+        context,
+        page,
+      }, testInfo) => {
+        const lockViewers = new LockViewers(browser, context);
+        await lockViewers.initModPage(page, { testInfo });
+        await lockViewers.hideUserListHidesRaisedHandOfOtherViewer();
+      });
     });
 
     // https://docs.bigbluebutton.org/3.0/testing/release-testing/#saving-usernames
