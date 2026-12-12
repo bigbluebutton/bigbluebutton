@@ -170,11 +170,16 @@ class ScreenshareComponent extends React.Component {
     if (isPresenter) setStreamEnabled(shouldShowScreenshare);
 
     if (prevProps.shouldShowScreenshare && !shouldShowScreenshare) {
+      this.rememberPlayingVolume();
       setVolume(0);
+      // Render the new level now, not on the next mouse move
+      this.forceUpdate();
     } else if (!prevProps.shouldShowScreenshare && shouldShowScreenshare) {
       this.volume = this.volume || 1;
       // if this.volume is 0, means user didn't change the volume, so we set it to 1
       setVolume(this.volume);
+      // Render the restored level now, not on the next mouse move
+      this.forceUpdate();
     }
 
     if ((prevState.videoTagRef !== videoTagRef) && videoTagRef) {
@@ -281,9 +286,12 @@ class ScreenshareComponent extends React.Component {
 
   handleOnMuted(muted) {
     if (muted) {
+      this.rememberPlayingVolume();
       setVolume(0);
     } else {
       setVolume(this.volume);
+      // Render the restored level now, not on the next mouse move
+      this.forceUpdate();
     }
   }
 
@@ -312,6 +320,15 @@ class ScreenshareComponent extends React.Component {
     // Debounced version of the dispatcher to pace things out - we don't want
     // to hog the CPU just for resize recalculations...
     this.debouncedDispatchScreenShareSize();
+  }
+
+  // Muting or hiding sets the volume to 0; unmuting or showing again brings
+  // back the level that was playing right before, which may have been set by
+  // a drag or by the global speaker level.
+  rememberPlayingVolume() {
+    const playing = getVolume();
+
+    if (typeof playing === 'number' && playing > 0) this.volume = playing;
   }
 
   dispatchScreenShareSize() {
@@ -466,6 +483,7 @@ class ScreenshareComponent extends React.Component {
 
     return [(
       <Styled.HoverToolbar
+        data-test="screenshareHoverToolbar"
         toolbarStyle={toolbarStyle}
         key="hover-toolbar-screenshare"
       >

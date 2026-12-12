@@ -301,7 +301,7 @@ The BigBlueButton server processes recordings as meetings finish: `bbb-rap-start
 0 21 * * * root systemctl start bbb-rap-resque-worker
 ```
 
-`bbb-conf --restart` also starts the worker, so a restart during the day resumes processing until the next stop.
+`bbb-conf --restart` and an upgrade of the `bbb-record-core` package also start the worker, so a restart or an upgrade during the day resumes processing until the next stop.
 
 Meetings are still archived as they end while `bbb-rap-resque-worker` is stopped, because archiving runs in `bbb-rap-archive-worker`. Data that is only kept for a short time after a meeting ends, such as the Learning Dashboard data, is therefore not lost.
 
@@ -1402,6 +1402,30 @@ Then copy the font (.ttf) to `/usr/share/fonts/`
 
 That's all! The font will be available on next presentations.
 
+#### Disable the extraction of presentation speaker notes
+
+When a PowerPoint (`.ppt`, `.pptx`) or OpenDocument (`.odp`) presentation is converted to PDF, the same LibreOffice run that creates the PDF also saves the speaker notes of each visible slide as a UTF-8 file under `speakernotes/slide-N.txt` in the presentation directory. `N` is the corresponding page number in the converted PDF. Hidden slides are skipped, and the notes are discarded if their number differs from the number of PDF pages. A failure to save notes does not prevent presentation conversion. Reading the notes stops at half of the conversion timeout (`officeToPdfConversionTimeout`, 60 seconds by default): when a presentation has more notes than can be read in that time, its notes are dropped and the PDF is still delivered within the timeout.
+
+Speaker notes require the default local LibreOffice conversion (`/usr/share/bbb-libreoffice-conversion/convert-local.sh`). The remote conversion scripts (`convert-remote.sh`, `convert-cool.sh`) only create the PDF, so presentations converted with them have no speaker notes. The local conversion reads the notes with two scripts that the `bbb-libreoffice-docker` package installs in `/usr/share/bbb-libreoffice/speaker-notes/`, owned by root; they are mounted read-only into the LibreOffice container, so the image itself only needs LibreOffice. That run is allowed by a second rule in `/etc/sudoers.d/zzz-bbb-docker-libreoffice`, next to the rule for the plain conversion.
+
+Next to each non-empty `slide-N.txt`, the same run saves `slide-N.json` with the formatting of the notes: paragraphs with their list level and bullet or number marker, and text runs with bold, italic, underline, strikethrough, superscript, subscript, direct text color and highlight. A slide whose formatting cannot be read keeps only its plain text.
+
+The same run also saves `slide-N.title.txt` with the text of the slide's title placeholder (whitespace collapsed to single spaces). It is empty when the slide has no title placeholder, as in many `.ppt` files.
+
+The notes are available through the GraphQL `pres_page_speakerNotes` fields `speakerNotes` (plain text), `speakerNotesJson` (the formatted notes, or null when missing, invalid or larger than 1 MiB in UTF-8) and `slideTitle` (the slide title, or an empty string) to the current presenter and moderators in the meeting. Speaker notes are not stored in the presentation conversion cache (`presentationConversionCacheEnabled`): each conversion saves them again, so they always follow the current `extractPresentationSpeakerNotes` setting.
+
+To disable extraction, add the following override to `/etc/bigbluebutton/bbb-web.properties`:
+
+```properties
+extractPresentationSpeakerNotes=false
+```
+
+Restart BigBlueButton after changing the setting:
+
+```bash
+sudo bbb-conf --restart
+```
+
 
 #### Change the limit of 300 annotations per page
 
@@ -2084,8 +2108,6 @@ These configs can be set in `/etc/bigbluebutton/bbb-web.properties`. The table i
 | `pluginManifestCacheRefreshIntervalMinutes` | How often (in minutes) the plugin manifest cache refresh task runs | Integer | 60 |
 | `allowRequestsWithoutSession` | Allow requests without `JSESSIONID` to be handled (reduces security; only enable for trusted integrations like iframes) | true/false | false _`overwritable`_ |
 | `supportedChecksumAlgorithms` | Hash algorithms accepted when validating API checksums (comma-separated) | sha1, sha256, sha384, sha512 | sha1,sha256,sha384,sha512 |
-| `pageTokenSecret` | Secret used to generate per-page presentation access tokens (HMAC-SHA256). Override for additional security separation between presentation tokens and the rest of bbb-web | String | _(defaults to `${securitySalt}`)_ |
-| `beans.presentationService.pageTokenSecret` | Grails bean wiring that injects `pageTokenSecret` into the presentation service. Override only if the presentation service should use a different secret than `pageTokenSecret` | String | _(defaults to `${pageTokenSecret}`)_ |
 | `allowRevealOfBBBVersion` | Allow the `getMeetings` endpoint to reveal the current BigBlueButton version | true/false | false |
 
 - _`overwritable`_: The default is replaced when the matching parameter is present on an API `/create` request. Where the create-side name differs from the property name, it is shown in parentheses (e.g., `defaultMeetingLayout` → `meetingLayout`).
@@ -2137,7 +2159,7 @@ The class names the client generates for its components change from build to bui
 - `bbb-<block>__<element>` names a part of it, for example `bbb-navigation__item` or `bbb-chat-message__time`;
 - `bbb-<block>--<state>` marks a state, for example `bbb-avatar--presenter`, `bbb-navigation__item--active` or `bbb-mute-toggle--muted`.
 
-The classes cover the avatars, the navigation sidebar and its items, the sidebar panels and their headers, the chat and its messages, the user list, buttons, the actions bar, the microphone and camera buttons, the nav bar and its items, the talking indicator, the presentation and its toolbar, webcams, the timer indicator and the notifications bar. For example, to highlight the open item of the navigation sidebar and to turn the microphone button red while the user is muted:
+The classes cover the avatars, the navigation sidebar and its items, the sidebar panels and their headers, the auxiliary sidebar panel of Multi-Functional Mode, the chat and its messages (including their reactions, the pinned message and the reply preview), the user list and its raised hands list, buttons, action buttons, menus and their items, the modal close button, the actions bar, the microphone and camera buttons, the media sharing panel and the presentation uploader, the poll panel, the nav bar and its items, the talking indicator, the presentation and its toolbar, webcams and their page controls, the timer indicator and the notifications bar. For example, to highlight the open item of the navigation sidebar and to turn the microphone button red while the user is muted:
 
 ```css
 .bbb-navigation__item--active {

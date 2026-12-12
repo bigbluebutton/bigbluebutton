@@ -7,11 +7,12 @@ catalog: ["Empty or malformed file"]
 upload:
   method: create
 pages: 0
-expect: dropped
+expect: "rejected:INVALID_MIME_TYPE"
 kind: any
 marker: false
 aspect: auto
 checks: [outcome]
 profiles: [defaults]
 notes: >-
-  Zero bytes. Once blocked the upload modal for minutes (#4218).
+  Zero bytes. Once blocked the upload modal for minutes (#4218). bbb-web finds no type in it
+  (application/octet-stream), so it is refused with INVALID_MIME_TYPE.

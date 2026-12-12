@@ -19,12 +19,11 @@ class VolumeSlider extends Component {
     const { volume, muted } = this.props;
     const { volume: prevVolume, muted: prevMuted } = prevProp;
 
-    if (prevVolume !== volume) {
-      this.handleOnChange(volume);
-    }
-
-    if (prevMuted !== muted) {
-      this.setMuted(muted);
+    // A new volume or muted value from the parent is only shown here. Passing
+    // it back through onVolumeChanged/onMuted would make the parent take a
+    // level it set itself (0 while muted or hidden) as the user's choice.
+    if (prevVolume !== volume || prevMuted !== muted) {
+      this.setState({ volume, muted });
     }
   }
 

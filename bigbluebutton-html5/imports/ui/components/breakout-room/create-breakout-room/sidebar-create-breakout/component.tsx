@@ -117,6 +117,10 @@ const intlMessages = defineMessages({
     id: 'app.createBreakoutRoom.infoBannerGotIt',
     description: 'Info banner got it button',
   },
+  infoBannerClose: {
+    id: 'app.createBreakoutRoom.infoBannerClose',
+    description: 'Info banner close button label',
+  },
   startLabel: {
     id: 'app.createBreakoutRoom.start',
     description: 'Start button label',
@@ -204,17 +208,20 @@ const CreateTimerPicker = React.memo(({ minBreakoutTime, onDurationChange }: Cre
               setHours(Math.max(0, Math.min(23, Number(e.target.value))));
             }}
             aria-label={intl.formatMessage(intlMessages.timerHours)}
+            aria-valuetext={String(hours)}
           />
           <Styled.InputArrows>
             <Styled.InputArrowButton
               type="button"
               onClick={() => setHours((h) => Math.min(23, h + 1))}
-              aria-label={intl.formatMessage(intlMessages.increaseBreakoutTime)}
+              aria-label={`${intl.formatMessage(intlMessages.increaseBreakoutTime)}
+              ${intl.formatMessage(intlMessages.timerHours)}`}
             />
             <Styled.InputArrowButtonDown
               type="button"
               onClick={() => setHours((h) => Math.max(0, h - 1))}
-              aria-label={intl.formatMessage(intlMessages.decreaseBreakoutTime)}
+              aria-label={`${intl.formatMessage(intlMessages.decreaseBreakoutTime)}
+              ${intl.formatMessage(intlMessages.timerHours)}`}
             />
           </Styled.InputArrows>
           <Styled.TimeUnitLabel>
@@ -231,18 +238,21 @@ const CreateTimerPicker = React.memo(({ minBreakoutTime, onDurationChange }: Cre
               setMinutes(Math.max(0, Math.min(59, Number(e.target.value))));
             }}
             aria-label={intl.formatMessage(intlMessages.timerMinutes)}
+            aria-valuetext={String(minutes)}
             data-test="durationTime"
           />
           <Styled.InputArrows>
             <Styled.InputArrowButton
               type="button"
               onClick={() => setMinutes((m) => Math.min(59, m + 1))}
-              aria-label={intl.formatMessage(intlMessages.increaseBreakoutTime)}
+              aria-label={`${intl.formatMessage(intlMessages.increaseBreakoutTime)}
+              ${intl.formatMessage(intlMessages.timerMinutes)}`}
             />
             <Styled.InputArrowButtonDown
               type="button"
               onClick={() => setMinutes((m) => Math.max(0, m - 1))}
-              aria-label={intl.formatMessage(intlMessages.decreaseBreakoutTime)}
+              aria-label={`${intl.formatMessage(intlMessages.decreaseBreakoutTime)}
+              ${intl.formatMessage(intlMessages.timerMinutes)}`}
             />
           </Styled.InputArrows>
           <Styled.TimeUnitLabel>
@@ -259,17 +269,20 @@ const CreateTimerPicker = React.memo(({ minBreakoutTime, onDurationChange }: Cre
               setSeconds(Math.max(0, Math.min(59, Number(e.target.value))));
             }}
             aria-label={intl.formatMessage(intlMessages.timerSeconds)}
+            aria-valuetext={String(seconds)}
           />
           <Styled.InputArrows>
             <Styled.InputArrowButton
               type="button"
               onClick={() => setSeconds((s) => Math.min(59, s + 1))}
-              aria-label={intl.formatMessage(intlMessages.increaseBreakoutTime)}
+              aria-label={`${intl.formatMessage(intlMessages.increaseBreakoutTime)}
+              ${intl.formatMessage(intlMessages.timerSeconds)}`}
             />
             <Styled.InputArrowButtonDown
               type="button"
               onClick={() => setSeconds((s) => Math.max(0, s - 1))}
-              aria-label={intl.formatMessage(intlMessages.decreaseBreakoutTime)}
+              aria-label={`${intl.formatMessage(intlMessages.decreaseBreakoutTime)}
+              ${intl.formatMessage(intlMessages.timerSeconds)}`}
             />
           </Styled.InputArrows>
           <Styled.TimeUnitLabel>
@@ -674,13 +687,14 @@ const SidebarCreateBreakout: React.FC<SidebarCreateBreakoutProps> = ({
         onClick={() => setMoreOptionsOpen(!moreOptionsOpen)}
         aria-label={intl.formatMessage(intlMessages.moreOptions)}
         aria-expanded={moreOptionsOpen}
+        aria-controls="breakout-more-options"
       >
         <Styled.ExpandIcon $expanded={moreOptionsOpen}>
           <ExpandMoreIcon />
         </Styled.ExpandIcon>
         {intl.formatMessage(intlMessages.moreOptions)}
       </Styled.MoreOptionsToggle>
-      <Styled.MoreOptionsContent $expanded={moreOptionsOpen}>
+      <Styled.MoreOptionsContent id="breakout-more-options" $expanded={moreOptionsOpen}>
         {optionsConfig.filter((o) => o.allowed).map((opt) => {
           const switchId = (opt as { inputId?: string }).inputId ?? `opt-${opt.key}`;
           return (
@@ -716,7 +730,7 @@ const SidebarCreateBreakout: React.FC<SidebarCreateBreakoutProps> = ({
             </Styled.InfoText>
             <Styled.InfoClose
               onClick={() => setInfoBannerVisible(false)}
-              aria-label={intl.formatMessage(intlMessages.dismissLabel)}
+              aria-label={intl.formatMessage(intlMessages.infoBannerClose)}
             >
               ✕
             </Styled.InfoClose>

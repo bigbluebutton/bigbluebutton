@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Greenlight v3 gives create a meetingEndedURL carrying a token it signed
+# (bigbluebutton/greenlight@8650a22aee, app/services/meeting_starter.rb:72, 82-84),
+# and marks the room offline when that URL is called
+# (app/controllers/external_controller.rb:130-143). It reads the token,
+# meetingID and recordingmarks from the query, so bbb-web keeps the URL's
+# own query and adds the other two when the meeting ends.
+id: end.greenlight.meeting-ended
+title: Greenlight's meetingEndedURL is called with its token, the meeting ID and recordingmarks
+endpoint: end
+class: contract
+tags: [ci]
+requires: [akka, callbacks]
+steps:
+  - call: create
+    sign: sha1
+    params: {guestPolicy: ALWAYS_ACCEPT, meetingEndedURL: "${sinkUrl}/${uid}/meeting_ended?token=eyJhbGciOiJIUzI1NiJ9.eyJtZWV0aW5nX2lkIjoieCJ9.c2lnbmF0dXJl", meetingID: "${uid}", muteOnStart: "true", name: Ann's Room, record: "true"}
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  - bus: {name: MeetingCreatedEvtMsg, meetingId: "${intId}", within: 5s}
+    golden: off
+  - call: end
+    params: {meetingID: "${uid}"}
+    golden: off
+    expect: {returncode: SUCCESS}
+  - sink: {key: "${uid}", within: 10s}
+    expect:
+      method: GET
+      path: /${uid}/meeting_ended
+      query: {token: eyJhbGciOiJIUzI1NiJ9.eyJtZWV0aW5nX2lkIjoieCJ9.c2lnbmF0dXJl, meetingID: "${uid}", recordingmarks: "false"}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

@@ -7,10 +7,15 @@ import { dropLiveKitParticipant, getPrimaryRoomState } from '../core/livekit';
 import { allowMedia } from '../core/mediaPermissions';
 import { Page } from '../core/page';
 import { expectVideoReceived } from '../core/rtcStatsProbe';
+import { openSettings } from '../options/util';
 import { EXTERNAL_VIDEO_URL, routeExternalVideo } from '../presentation/util';
 import { MultiUsers } from '../user/multiusers';
 import { viewerDrawsTwoStrokesAndErasesOne } from '../whiteboard/util';
 import { startScreenshare } from './util';
+
+// The toolbar box itself has no size (the slider is positioned inside it), so
+// its visibility is read on the slider it holds.
+const volumeToolbarSlider = `${e.screenshareHoverToolbar} ${e.volumeSlider}`;
 
 export class ScreenShare extends MultiUsers {
   async startSharing() {
@@ -390,4 +395,96 @@ export class ScreenShare extends MultiUsers {
       ELEMENT_WAIT_EXTRA_LONG_TIME,
     );
   }
+
+  // The viewer's screenshare volume: a level dragged to 30% has to come back
+  // after muting with the icon (with a re-render in between) and after hiding
+  // and showing the screenshare, with the slider and the icon showing it.
+  async viewerVolumeSurvivesMuteAndHide(bridge: ScreenshareBridge) {
+    test.skip(!this.modPage.settings?.screensharingEnabled, 'Screen sharing is disabled');
+    const viewer = this.userPage;
+    // LiveKit plays the screen share audio only to users in the audio conference
+    await viewer.joinMicrophone({ shouldUnmute: false });
+    await this.startSharing();
+    await viewer.hasElement(e.screenShareVideo, 'the viewer should see the screen share', ELEMENT_WAIT_EXTRA_LONG_TIME);
+    await showVolumeToolbar(viewer);
+    await viewer.hasElement(e.volumeSlider, 'should display the volume slider, as the screen share has audio');
+
+    await setVolumeSlider(viewer, 0.3);
+    await expectViewerVolume(viewer, bridge, 0.3, 'after dragging the slider to 30%');
+
+    await showVolumeToolbar(viewer);
+    await viewer.waitAndClick(e.volumeSliderToggle);
+    await expectViewerVolume(viewer, bridge, 0, 'after muting with the icon');
+    // The toolbar hides itself after a while and shows again on a mouse move:
+    // both are renders of the screenshare component.
+    await viewer.wasRemoved(volumeToolbarSlider, 'should hide the volume toolbar', ELEMENT_WAIT_LONGER_TIME);
+    await showVolumeToolbar(viewer);
+    await viewer.waitAndClick(e.volumeSliderToggle);
+    await expectViewerVolume(viewer, bridge, 0.3, 'after unmuting with the icon');
+
+    await toggleScreenshareDataSaving(viewer);
+    await expectViewerVolume(viewer, bridge, 0, 'while the screen share is hidden');
+    await toggleScreenshareDataSaving(viewer);
+    await viewer.hasElement(e.screenShareVideo, 'should show the screen share again', ELEMENT_WAIT_EXTRA_LONG_TIME);
+    await expectViewerVolume(viewer, bridge, 0.3, 'after showing the screen share again');
+  }
+}
+
+export type ScreenshareBridge = 'livekit' | 'bbb-webrtc-sfu';
+
+// Moves the mouse over the screen share until its volume toolbar shows.
+async function showVolumeToolbar(testPage: Page) {
+  const video = testPage.page.locator(e.screenShareVideo);
+  let step = 0;
+  await expect(async () => {
+    const box = await video.boundingBox();
+    if (!box) throw new Error('the screen share video has no box');
+    step += 1;
+    await testPage.page.mouse.move(box.x + box.width / 2 + (step % 2 ? 40 : -40), box.y + box.height / 2);
+    await expect(testPage.page.locator(volumeToolbarSlider)).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: ELEMENT_WAIT_LONGER_TIME });
+}
+
+// Moves the slider as a drag does: the input event of a new value.
+async function setVolumeSlider(testPage: Page, value: number) {
+  await testPage.page.locator(e.volumeSlider).evaluate((input: HTMLInputElement, newValue) => {
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+    setValue?.call(input, String(newValue));
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }, value);
+}
+
+// LiveKit plays the screen share audio in its own audio element; the SFU
+// bridge plays it in the screen share video element.
+async function getPlayingVolume(testPage: Page, bridge: ScreenshareBridge): Promise<number | null> {
+  return testPage.page.evaluate((isLiveKit) => {
+    if (isLiveKit) {
+      const audio = Array.from(document.querySelectorAll('audio')).find(
+        (element) => element.srcObject instanceof MediaStream && element.srcObject.getAudioTracks().length > 0,
+      );
+      return audio ? audio.volume : null;
+    }
+    const video = document.getElementById('screenshareVideo') as HTMLMediaElement | null;
+    return video ? video.volume : null;
+  }, bridge === 'livekit');
+}
+
+// The sound, the slider and the icon have to agree, without waiting for a
+// mouse move over the video.
+async function expectViewerVolume(testPage: Page, bridge: ScreenshareBridge, volume: number, when: string) {
+  await expect
+    .poll(() => getPlayingVolume(testPage, bridge), { message: `playing volume ${when}`, timeout: ELEMENT_WAIT_TIME })
+    .toBeCloseTo(volume, 2);
+  await expect(testPage.page.locator(e.volumeSlider), `slider value ${when}`).toHaveValue(String(volume));
+  await expect(testPage.page.locator(`${e.volumeSliderToggle} i`), `volume icon ${when}`).toHaveClass(
+    volume === 0 ? /volume_off/ : /volume_(down|up)/,
+  );
+}
+
+// Settings, Data savings, screen sharing: off hides the screen share, on shows it.
+async function toggleScreenshareDataSaving(testPage: Page) {
+  await openSettings(testPage);
+  await testPage.waitAndClick(e.dataSavingsTab);
+  await testPage.waitAndClickElement(e.enableDesktopSharingToggleBtn);
+  await testPage.waitAndClick(e.saveSettingsButton);
 }

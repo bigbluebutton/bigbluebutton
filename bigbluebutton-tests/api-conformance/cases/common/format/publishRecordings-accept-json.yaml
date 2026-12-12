@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# The recording API's errors come back as JSON to Accept: application/json,
+# as the meeting API's do (getMeetings.errors.json-negotiation).
+id: publishRecordings.format.accept-json
+title: A recording API error is JSON with Accept application/json
+endpoint: publishRecordings
+class: contract
+tags: [ci]
+steps:
+  - call: publishRecordings
+    params: {recordID: 0000000000000000000000000000000000000000-1700000000000, publish: "true"}
+    headers: {Accept: application/json}
+    expect: {format: json, returncode: FAILED, messageKey: notFound, message: We could not find recordings}

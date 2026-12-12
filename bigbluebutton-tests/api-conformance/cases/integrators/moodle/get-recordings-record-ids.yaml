@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Moodle's BigBlueButton activity fetches the recordings it lists by
+# recordID, up to 25 to a call, with state=any so unpublished ones come
+# too (moodle/moodle@7e0fe78324, public/mod/bigbluebuttonbn/classes/local/
+# proxy/recording_proxy.php:178-194, 247-305). For each recording it reads
+# (lines 336-385) recordID, meetingID, name, published, state, startTime,
+# endTime, protected when there is one, every metadata element, and each
+# playback format's type, url, length and preview images, with their
+# attributes. A1 is published as presentation, with three previews, and
+# video; B1 as presentation.
+id: getRecordings.moodle.record-ids
+title: Moodle's getRecordings by a list of recordIDs gives the fields it lists
+endpoint: getRecordings
+class: contract
+tags: [ci]
+requires: [recordings-fs]
+steps:
+  - call: getRecordings
+    sign: sha256
+    params: {recordID: "e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000,e449065b81c433bf7e5aae59e5854db148d5fa28-1700007200000", state: any}
+    expect:
+      returncode: SUCCESS
+      xpath:
+        /response/recordings/recording: {count: 2}
+        /response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000']/meetingID: conform-rec-a
+        /response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000']/name: Conform Recordings A
+        /response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000']/published: "true"
+        /response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000']/state: published
+        /response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000']/startTime: "1700000000000"
+        /response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000']/endTime: {type: int}
+        /response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000']/protected: {absent: true}
+        /response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000']/metadata/conform-color: blue
+        /response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000']/playback/format: {count: 2}
+        /response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000']/playback/format[type='presentation']/url: {exists: true}
+        /response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000']/playback/format[type='presentation']/length: "29"
+        /response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000']/playback/format[type='presentation']/preview/images/image: {count: 3}
+        /response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000']/playback/format[type='presentation']/preview/images/image[1]/@width: "176"
+        /response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000']/playback/format[type='presentation']/preview/images/image[1]/@alt: Welcome To BigBlueButton
+        /response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000']/playback/format[type='video']/url: {exists: true}
+        /response/recordings/recording[recordID='e449065b81c433bf7e5aae59e5854db148d5fa28-1700007200000']/meetingID: conform-rec-b
+        /response/recordings/recording[recordID='e449065b81c433bf7e5aae59e5854db148d5fa28-1700007200000']/state: published
+        /response/recordings/recording[recordID='e449065b81c433bf7e5aae59e5854db148d5fa28-1700007200000']/metadata/conform-tag: alpha-beta-gamma

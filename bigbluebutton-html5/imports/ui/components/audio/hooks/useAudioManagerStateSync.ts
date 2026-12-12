@@ -52,7 +52,7 @@ const useAudioManagerStateSync = () => {
 
     const isTalking = currentUserTalking;
     // Respect mute state: if muted, talking should be false
-    const newTalkingState = isTalking && !currentMuteState;
+    const newTalkingState = Boolean(isTalking) && !currentMuteState;
 
     // Only update if the desired talking state differs from the current one.
     if (currentTalkingState !== newTalkingState) {
