@@ -5,7 +5,12 @@ import { ELEMENT_WAIT_LONGER_TIME, ELEMENT_WAIT_TIME, USER_LEFT_NOTIFICATION_WAI
 import { elements as e } from '../core/elements';
 import { linkIssue } from '../core/helpers';
 import { ClientSettingsOverrides } from '../core/page';
-import { enableUserJoinPopup, enableUserLeavePopup, saveSettings } from '../notifications/util';
+import {
+  enableUserJoinAndLeaveAudioAlerts,
+  enableUserJoinPopup,
+  enableUserLeavePopup,
+  saveSettings,
+} from '../notifications/util';
 import { openSettings } from '../options/util';
 import { getBlockNoteEditorLocator, startSharedNotesBlockNote } from '../sharednotes/blocknote/util';
 import { MultiUsers } from './multiusers';
@@ -18,8 +23,10 @@ import {
   isTalkingLocator,
   openLockViewers,
   recordToasts,
+  recordUserAlertSounds,
   setPresentationPermission,
   talkingIndicatorLocator,
+  userAlertSoundCount,
 } from './util';
 
 export class LockViewers extends MultiUsers {
@@ -1153,6 +1160,61 @@ export class LockViewers extends MultiUsers {
       'Locked viewer must receive leave notification when a MODERATOR leaves (hideUserList active)',
       USER_LEFT_NOTIFICATION_WAIT_TIME,
     );
+  }
+
+  /**
+   * The join and leave alert sounds follow the pop-ups: with hideUserList active a locked viewer
+   * hears them for moderators only, so a viewer coming and going stays silent too.
+   *
+   * Flow:
+   *   1. Mod1 enables lockUserList; Viewer1 joins (automatically locked).
+   *   2. Mod1 and Viewer1 enable the user join and leave audio alerts; Viewer1 also the join pop-up.
+   *   3. Viewer2 joins and leaves: Mod1 hears both.
+   *   4. Mod2 joins: Viewer1 sees its join toast, so every earlier notification has been handled.
+   *   Expected: Viewer1 heard exactly one alert, the one for Mod2.
+   */
+  async hideUserListSuppressesAlertSoundForLockedViewer() {
+    await applyUserListLock(this.modPage);
+    await this.initUserPage();
+
+    for (const testPage of [this.modPage, this.userPage]) {
+      await openSettings(testPage);
+      await enableUserJoinAndLeaveAudioAlerts(testPage);
+      if (testPage === this.userPage) await enableUserJoinPopup(testPage);
+      await saveSettings(testPage);
+      await testPage.closeAllToastNotifications();
+      await recordUserAlertSounds(testPage);
+    }
+    await recordToasts(this.userPage);
+
+    await this.initUserPage2();
+    await expect
+      .poll(() => userAlertSoundCount(this.modPage), {
+        message: 'Mod1 must hear the alert when a viewer joins (hideUserList active)',
+        timeout: ELEMENT_WAIT_LONGER_TIME,
+      })
+      .toBe(1);
+
+    await this.userPage2.waitAndClick(e.leaveMeetingDropdown, ELEMENT_WAIT_LONGER_TIME);
+    await this.userPage2.waitAndClick(e.directLogoutButton, ELEMENT_WAIT_LONGER_TIME);
+    await expect
+      .poll(() => userAlertSoundCount(this.modPage), {
+        message: 'Mod1 must hear the alert when a viewer leaves (hideUserList active)',
+        timeout: USER_LEFT_NOTIFICATION_WAIT_TIME,
+      })
+      .toBe(2);
+
+    await this.initModPage2();
+    await hasRecordedToast(
+      this.userPage,
+      `${this.modPage2.username} joined the session`,
+      'Locked viewer must receive join notification when a MODERATOR joins (hideUserList active)',
+      ELEMENT_WAIT_LONGER_TIME,
+    );
+    expect(
+      await userAlertSoundCount(this.userPage),
+      'Locked viewer must hear the alert for the moderator only, not for the viewer (hideUserList active)',
+    ).toBe(1);
   }
 
   /**

@@ -101,6 +101,23 @@ export async function recordToasts(testPage: Page) {
   }, e.smallToastMsg);
 }
 
+// Count the user join/leave alert sounds the page plays from now on (both use userJoin.mp3)
+export async function recordUserAlertSounds(testPage: Page) {
+  await testPage.page.evaluate(() => {
+    const sounds = window as unknown as { userAlertSounds: number };
+    sounds.userAlertSounds = 0;
+    const { play } = HTMLMediaElement.prototype;
+    HTMLMediaElement.prototype.play = function playAndCount(this: HTMLMediaElement) {
+      if (this.src.endsWith('/resources/sounds/userJoin.mp3')) sounds.userAlertSounds += 1;
+      return play.call(this);
+    };
+  });
+}
+
+export async function userAlertSoundCount(testPage: Page): Promise<number> {
+  return testPage.page.evaluate(() => (window as unknown as { userAlertSounds: number }).userAlertSounds);
+}
+
 async function wasToastRecorded(testPage: Page, text: string): Promise<boolean> {
   const recorded = await testPage.page.evaluate(
     () => (window as unknown as { recordedToasts?: string[] }).recordedToasts ?? [],
