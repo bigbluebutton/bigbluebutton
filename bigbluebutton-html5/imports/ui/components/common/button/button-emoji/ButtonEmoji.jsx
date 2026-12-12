@@ -27,6 +27,7 @@ const propTypes = {
   className: PropTypes.string,
 
   rotate: PropTypes.bool,
+  avoidAdjacentControls: PropTypes.bool,
 };
 
 const ButtonEmoji = (props) => {
@@ -35,6 +36,7 @@ const ButtonEmoji = (props) => {
     className = '',
     hidden,
     rotate = false,
+    avoidAdjacentControls = false,
     ...newProps
   } = props;
 
@@ -52,7 +54,7 @@ const ButtonEmoji = (props) => {
   return (
     <span>
       <Styled.EmojiButtonSpace hidden={hidden} />
-      <TooltipContainer title={label}>
+      <TooltipContainer title={label} avoidAdjacentControls={avoidAdjacentControls}>
         <Styled.EmojiButton
           type="button"
           tabIndex={tabIndex}

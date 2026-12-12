@@ -21,6 +21,7 @@ import ZoomTool from './zoom-tool/component';
 import SmartMediaShareContainer from './smart-video-share/container';
 import TooltipContainer from '/imports/ui/components/common/tooltip/container';
 import KEYS from '/imports/utils/keys';
+import deviceInfo from '/imports/utils/deviceInfo';
 import Spinner from '/imports/ui/components/common/spinner/component';
 import Separator from '/imports/ui/components/common/separator/component';
 
@@ -490,10 +491,12 @@ class PresentationToolbar extends PureComponent {
             label={intl.formatMessage(intlMessages.previousSlideLabel)}
             hideLabel
             data-test="prevSlide"
+            avoidAdjacentControls={!deviceInfo.isMobile}
           />
 
           <TooltipContainer
             title={intl.formatMessage(intlMessages.selectLabel)}
+            avoidAdjacentControls={!deviceInfo.isMobile}
           >
             <Styled.SkipSlideSelect
               className="bbb-presentation-toolbar__slide-select"
@@ -526,6 +529,7 @@ class PresentationToolbar extends PureComponent {
             label={intl.formatMessage(intlMessages.nextSlideLabel)}
             hideLabel
             data-test="nextSlide"
+            avoidAdjacentControls={!deviceInfo.isMobile}
           />
         </Styled.PresentationSlideControls>
         <Styled.PresentationZoomControls className="bbb-presentation-toolbar__zoom-controls">
@@ -562,6 +566,7 @@ class PresentationToolbar extends PureComponent {
           <Styled.WBAccessButton
             className="bbb-presentation-toolbar__multi-user"
             data-test={multiUser ? 'turnMultiUsersWhiteboardOff' : 'turnMultiUsersWhiteboardOn'}
+            avoidAdjacentControls={!deviceInfo.isMobile}
             role="button"
             aria-label={multiUserLabel}
             color="light"
@@ -605,6 +610,7 @@ class PresentationToolbar extends PureComponent {
             setRef={(ref) => { this.fitToWidthButton = ref; }}
             role="button"
             data-test="fitToWidthButton"
+            avoidAdjacentControls={!deviceInfo.isMobile}
             aria-describedby={fitToWidth ? 'fitPageDesc' : 'fitWidthDesc'}
             aria-label={
               fitToWidth

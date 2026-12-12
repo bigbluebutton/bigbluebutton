@@ -86,6 +86,7 @@ const PresentationOptionsContainer = ({
       id="restore-presentation"
       disabled={!isThereCurrentPresentation}
       data-test={!presentationIsOpen ? 'restorePresentation' : 'minimizePresentation'}
+      avoidAdjacentControls={!deviceInfo.isMobile}
       $isDarkThemeEnabled={isDarkThemeEnabled}
       hoverColor={listItemBgHover}
     />

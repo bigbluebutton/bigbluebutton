@@ -17,6 +17,44 @@ const ANIMATION_DELAY = [150, 50];
 const DEFAULT_ANIMATION = 'shift-away';
 const ANIMATION_NONE = 'none';
 const TIP_OFFSET = [0, 10];
+const TOOLTIP_CLEARANCE = 16; // 6px SVG arrow and 10px shift-away animation.
+const ACTIONABLE_CONTROLS = 'button, select, a[href], [role="button"], [role="combobox"], [tabindex="0"]';
+
+function raiseAboveControls({ state }) {
+  const { reference } = state.elements;
+  const anchor = reference.getBoundingClientRect();
+  const { width, height } = state.rects.popper;
+  const offsets = state.modifiersData.popperOffsets;
+  const left = offsets.x + anchor.left - state.rects.reference.x;
+  const controls = Array.from(document.querySelectorAll(ACTIONABLE_CONTROLS))
+    .map((element) => ({ element, rect: element.getBoundingClientRect() }))
+    .filter(({ element, rect }) => (
+      rect.width && rect.height && rect.right > left && rect.left < left + width
+      && !reference.contains(element)
+      && !element.contains(reference)
+      && !element.closest('[data-tippy-root], [inert], [aria-hidden="true"]')
+      && getComputedStyle(element).visibility === 'visible'
+    ))
+    .map(({ rect }) => rect)
+    .sort((a, b) => b.top - a.top);
+
+  let bottom = anchor.top - TIP_OFFSET[1];
+  controls.forEach((rect) => {
+    if (rect.top < bottom + TOOLTIP_CLEARANCE && rect.bottom > bottom - height) {
+      bottom = rect.top - TOOLTIP_CLEARANCE;
+    }
+  });
+  const viewportWidth = document.documentElement.clientWidth;
+  if (bottom - height < 0 || left < 0 || left + width > viewportWidth) return state;
+
+  offsets.y = state.rects.reference.y + bottom - anchor.top - height;
+  // Tippy reads the Popper instance's original state to track pointer travel.
+  // eslint-disable-next-line no-param-reassign
+  state.placement = 'top';
+  return state;
+}
+
+let tooltipPassage;
 // Prefix of the ids given to the wrapped elements. It must differ from tippy's
 // own "tippy-<n>" popper ids, otherwise the two sequences collide and
 // aria-describedby points to another control.
@@ -32,6 +70,7 @@ const propTypes = {
   children: PropTypes.element.isRequired,
   className: PropTypes.string,
   trigger: PropTypes.string,
+  avoidAdjacentControls: PropTypes.bool,
 };
 
 const defaultProps = {
@@ -87,6 +126,8 @@ class Tooltip extends Component {
     this.onShow = this.onShow.bind(this);
     this.onHide = this.onHide.bind(this);
     this.handleEscapeHide = this.handleEscapeHide.bind(this);
+    this.trackPassage = this.trackPassage.bind(this);
+    this.endPassage = this.endPassage.bind(this);
   }
 
   componentDidMount() {
@@ -96,6 +137,7 @@ class Tooltip extends Component {
       delay,
       placement,
       trigger,
+      avoidAdjacentControls,
     } = this.props;
 
     const Settings = getSettingsSingletonInstance();
@@ -117,6 +159,13 @@ class Tooltip extends Component {
       arrow: roundArrow,
       popperOptions: {
         modifiers: [
+          ...(avoidAdjacentControls ? [{
+            name: 'raiseAboveControls',
+            enabled: true,
+            phase: 'afterMain',
+            fn: raiseAboveControls,
+            requires: ['popperOffsets'],
+          }] : []),
           {
             name: 'preventOverflow',
             options: {
@@ -132,6 +181,12 @@ class Tooltip extends Component {
       // Keeps the tooltip open while the pointer moves onto it (WCAG 1.4.13)
       interactive: true,
       interactiveBorder: 10,
+      onTrigger: (_, event) => {
+        this.triggerType = event.type;
+      },
+      onUntrigger: (_, event) => {
+        if (event.type === 'blur' || event.type === 'focusout') this.endPassage();
+      },
       onShow: this.onShow,
       onHide: this.onHide,
       offset: TIP_OFFSET,
@@ -151,13 +206,15 @@ class Tooltip extends Component {
 
     const elem = document.getElementById(this.tippySelectorId);
     const ownTippy = elem && elem._tippy;
-    if (ownTippy && title !== prevProps.title) {
-      ownTippy.setProps({ content: title, appendTo: document.body, aria: this.getAriaOptions() });
-      Tooltip.syncDescribedBy(ownTippy);
-    } else if (ownTippy && ownTippy.state.isShown && ownTippy.popperInstance) {
-      // The parent may have moved the element (e.g. a reordered list) without
-      // changing the title; a shown tooltip has to follow it.
-      ownTippy.popperInstance.update();
+    if (ownTippy) {
+      const aria = this.getAriaOptions();
+      if (title !== prevProps.title || aria.content !== ownTippy.props.aria.content) {
+        ownTippy.setProps({ content: title, appendTo: document.body, aria });
+        Tooltip.syncDescribedBy(ownTippy);
+      } else if (ownTippy.state.isShown && ownTippy.popperInstance) {
+        // The parent may have moved the element without changing the title.
+        ownTippy.popperInstance.update();
+      }
     }
 
     if (animations === syncedAnimations) return;
@@ -190,6 +247,7 @@ class Tooltip extends Component {
   }
 
   componentWillUnmount() {
+    this.endPassage();
     setTimeout(() => {
       const tooltip = this.tooltip[0];
       if (tooltip) tooltip.hide();
@@ -197,35 +255,55 @@ class Tooltip extends Component {
   }
 
   onShow(instance) {
-    const { title } = this.props;
+    const { title, avoidAdjacentControls } = this.props;
     if (!title) return false;
+
+    if (tooltipPassage && this.triggerType === 'mouseenter') {
+      tooltipPassage.pendingTooltip = instance;
+      return false;
+    }
+
+    tooltipPassage?.endPassage();
 
     // An interactive tooltip stays while the pointer is over it, and it can be
     // wider than its element: close it when the pointer reaches a neighbor
     // with its own tooltip, so they don't pile up.
     hideAll({ exclude: instance });
 
-    document.addEventListener('keyup', this.handleEscapeHide);
+    if (avoidAdjacentControls) {
+      // Escape can close a device menu and focus its trigger during keydown.
+      // Only dismiss a tooltip that was already open before that focus return.
+      document.addEventListener('keydown', this.handleEscapeHide, true);
+      document.addEventListener('mousemove', this.trackPassage, true);
+      document.addEventListener('pointerdown', this.endPassage, true);
+      document.addEventListener('focusin', this.endPassage, true);
+    } else {
+      document.addEventListener('keyup', this.handleEscapeHide);
+    }
     return true;
-  }
-
-  onHide() {
-    document.removeEventListener('keyup', this.handleEscapeHide);
   }
 
   handleEscapeHide(e) {
     if (e.key !== ESCAPE) return;
+    this.endPassage();
     const tooltip = this.tooltip && this.tooltip[0];
     if (tooltip) tooltip.hide();
   }
 
-  // The tooltip describes the element only when it says more than the
-  // element's name and keyboard shortcut (which aria-keyshortcuts exposes),
-  // so screen readers don't read the name twice: a tooltip whose text (without
-  // the shortcut) is already in the name, in any case, is not a description.
+  onHide() {
+    if (tooltipPassage === this) return false;
+    this.endPassage();
+    document.removeEventListener('keydown', this.handleEscapeHide, true);
+    document.removeEventListener('keyup', this.handleEscapeHide);
+    return true;
+  }
+
+  // Expose only tooltip text that adds to the element's name and description.
+  // aria-keyshortcuts already exposes the shortcut separately.
   // tippy never sets aria-expanded: menu triggers manage it themselves.
   getAriaOptions() {
     const { title } = this.props;
+    const titleText = String(title ?? '');
     const element = document.getElementById(this.tippySelectorId);
     const name = element
       && (element.getAttribute('aria-label') || element.textContent || '').trim();
@@ -234,13 +312,56 @@ class Tooltip extends Component {
     const shortcut = accessKeyElement
       && formatShortcut(accessKeyElement.getAttribute('accesskey') || undefined);
     const shortcutSuffix = shortcut ? ` (${shortcut})` : '';
-    const text = (shortcutSuffix && title && title.endsWith(shortcutSuffix)
-      ? title.slice(0, -shortcutSuffix.length)
-      : (title || '')).trim();
-    const repeatsName = !text
-      || (!!name && name.toLowerCase().includes(text.toLowerCase()));
+    const text = (shortcutSuffix && titleText.endsWith(shortcutSuffix)
+      ? titleText.slice(0, -shortcutSuffix.length)
+      : titleText).trim();
+    const description = (element?.getAttribute('aria-describedby')?.match(/\S+/g) || [])
+      .filter((id) => !id.startsWith('tippy-'))
+      .map((id) => document.getElementById(id)?.textContent || '')
+      .join(' ');
+    const tooltipText = text.toLowerCase();
+    const repeatsText = !tooltipText
+      || name?.toLowerCase().includes(tooltipText)
+      || description.toLowerCase().includes(tooltipText);
 
-    return { content: repeatsName ? null : 'describedby', expanded: false };
+    return { content: repeatsText ? null : 'describedby', expanded: false };
+  }
+
+  endPassage(event) {
+    // Opening on focus is synchronous in Tippy, before the same focusin bubbles.
+    if (event?.type === 'focusin' && this.tooltip?.[0]?.reference.contains(event.target)) return;
+
+    if (tooltipPassage === this) tooltipPassage = null;
+    this.pendingTooltip = null;
+    document.removeEventListener('mousemove', this.trackPassage, true);
+    document.removeEventListener('pointerdown', this.endPassage, true);
+    document.removeEventListener('focusin', this.endPassage, true);
+  }
+
+  trackPassage(event) {
+    const [instance] = this.tooltip;
+    const { reference, popper } = instance;
+    const anchor = reference.getBoundingClientRect();
+    const popup = popper.getBoundingClientRect();
+    const { clientX: x, clientY: y, target } = event;
+    const gap = anchor.top - popup.bottom;
+    const fraction = gap > 0 ? (anchor.top - y) / gap : -1;
+    const left = anchor.left + fraction * (popup.left - anchor.left);
+    const right = anchor.right + fraction * (popup.right - anchor.right);
+    const inPassage = fraction >= 0 && fraction <= 1 && x >= left && x <= right;
+
+    if (inPassage) {
+      tooltipPassage = this;
+    } else if (tooltipPassage === this
+      && !reference.contains(target) && !popper.contains(target)) {
+      const pending = this.pendingTooltip;
+      this.endPassage();
+      instance.hide();
+      if (pending?.reference.contains(target) && !pending.state.isDestroyed) pending.show();
+    } else if (tooltipPassage === this) {
+      tooltipPassage = null;
+      this.pendingTooltip = null;
+    }
   }
 
   render() {
@@ -249,6 +370,7 @@ class Tooltip extends Component {
       className,
       title,
       trigger,
+      avoidAdjacentControls,
       ...restProps
     } = this.props;
 
