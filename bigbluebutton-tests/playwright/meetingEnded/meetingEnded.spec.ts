@@ -3,6 +3,7 @@ import { test } from '../core/setup/fixtures';
 import {
   LOGOUT_URL_CREATE_PARAMETER,
   MeetingEnded,
+  REMINDER_REDIRECT_SETTINGS_OVERRIDE,
   routeLogoutUrl,
   SHORT_REDIRECT_SETTINGS_OVERRIDE,
 } from './meetingEnded';
@@ -33,6 +34,30 @@ test.describe.parallel('Meeting ended', { tag: '@ci' }, () => {
     await meetingEnded.initModPage(page, { createParameter: LOGOUT_URL_CREATE_PARAMETER, testInfo });
     await meetingEnded.initUserPage(context, { testInfo, clientSettingsOverrides: SHORT_REDIRECT_SETTINGS_OVERRIDE });
     await meetingEnded.redirectsAutomatically(request);
+  });
+
+  test('Stay stops the redirect and keeps the meeting ended screen', async ({ browser, context, page }, testInfo) => {
+    await routeLogoutUrl(context);
+    const meetingEnded = new MeetingEnded(browser, context);
+    await meetingEnded.initModPage(page, {
+      createParameter: LOGOUT_URL_CREATE_PARAMETER,
+      clientSettingsOverrides: SHORT_REDIRECT_SETTINGS_OVERRIDE,
+      testInfo,
+    });
+    await meetingEnded.initUserPage(context, { testInfo });
+    await meetingEnded.stayStopsTheRedirect();
+  });
+
+  test('Reminds once when the countdown starts at the reminder time', async ({ browser, context, page }, testInfo) => {
+    await routeLogoutUrl(context);
+    const meetingEnded = new MeetingEnded(browser, context);
+    await meetingEnded.initModPage(page, {
+      createParameter: LOGOUT_URL_CREATE_PARAMETER,
+      clientSettingsOverrides: REMINDER_REDIRECT_SETTINGS_OVERRIDE,
+      testInfo,
+    });
+    await meetingEnded.initUserPage(context, { testInfo });
+    await meetingEnded.remindsOnceWhenTheCountdownStartsAtTheReminder();
   });
 });
 

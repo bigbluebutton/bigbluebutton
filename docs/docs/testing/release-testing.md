@@ -1704,9 +1704,9 @@ Note :
 
 10. Moderator: click "Message" for a specific viewer in the list, type in the textbox, press Enter or click "Send" button. The message should appear only for that specific viewer.
 
-    - Click the global "Deny everyone" action. All the waiting viewers should see the message "Guest denied of joining the meeting" and should soon be redirected to the home page. All new viewers should not be affected by this, but instead they should be placed in the waiting lobby.
+    - Click the global "Deny everyone" action. All the waiting viewers should see the message "Guest denied of joining the meeting", a countdown and the "Stay on this page" and "Go to the home screen" buttons, and should be redirected to the home page after 15 seconds unless they press "Stay on this page". All new viewers should not be affected by this, but instead they should be placed in the waiting lobby.
 
-    - Select "Remember choice" and click the global "Deny everyone" action. All the waiting viewers should see the message "Guest denied of joining the meeting" and should soon be redirected to the home page. "Always deny" should become the active Guest Policy setting, and all new viewers should be redirected to the home page.
+    - Select "Remember choice" and click the global "Deny everyone" action. All the waiting viewers should see the message "Guest denied of joining the meeting" and a countdown, and should be redirected to the home page after 15 seconds unless they press "Stay on this page". "Always deny" should become the active Guest Policy setting, and all new viewers should be redirected to the home page.
 
     - Click the global "Allow everyone" action. All the waiting viewers should successfully join the meeting. All new viewers should not be affected by this, but instead they should be placed in the waiting lobby.
 
@@ -1714,7 +1714,7 @@ Note :
 
     - Click "Accept" for the specific user in the waiting users panel. That viewer should be accepted into the meeting.
 
-    - Click "Deny" for the specific user in the waiting users panel. That viewer should see the message "Guest denied of joining the meeting" and should soon be redirected to the home page.
+    - Click "Deny" for the specific user in the waiting users panel. That viewer should see the message "Guest denied of joining the meeting" and a countdown, and should be redirected to the home page after 15 seconds. Pressing "Stay on this page" should stop the countdown and keep the message on screen until the viewer presses "Go to the home screen".
 
 ## Reactions bar
 

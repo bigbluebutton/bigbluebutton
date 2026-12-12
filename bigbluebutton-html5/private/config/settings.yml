@@ -356,7 +356,8 @@ public:
     # Defaults to 10485760 (10MB)
     maxMutationPayloadSize: 10485760
     # Timeout before automatically redirecting users to the logout URL (or closing the window if the session is
-    # a breakout room). Either a number (in miliseconds) or null.
+    # a breakout room). Either a number (in miliseconds) or null. The screen shows the countdown with a button
+    # that lets the user stop it and stay; null turns the automatic redirect off.
     timeoutBeforeRedirectOnMeetingEnd: 20000
   # plugins:
   #   - name: SamplePresentationToolbarPlugin
