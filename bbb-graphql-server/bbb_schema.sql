@@ -1325,6 +1325,16 @@ EXECUTE FUNCTION "update_chat_totalMessages"();
 
 -- Start of Triggers related with totalUnreadMessages
 
+--chat_message_counts_as_unread will be used by the totalUnreadMessages counters
+--Presenter changes made automatically (first moderator joining, presenter leaving) have no assignedBy and are not counted
+CREATE OR REPLACE FUNCTION "chat_message_counts_as_unread"(_messageType text, _messageMetadata text)
+RETURNS boolean AS $$
+  SELECT CASE
+    WHEN _messageType = 'userIsPresenterMsg' THEN (_messageMetadata::jsonb -> 'assignedBy') IS NOT NULL
+    ELSE true
+  END;
+$$ LANGUAGE SQL IMMUTABLE;
+
 CREATE OR REPLACE FUNCTION "update_chat_user_totalUnreadMessages"(_meetingId text, _chatId text, _userId text DEFAULT NULL)
 RETURNS void AS $$
 BEGIN
@@ -1339,6 +1349,7 @@ BEGIN
       AND cm."chatId"    = cu."chatId"
       AND cm."senderId" IS DISTINCT FROM cu."userId"
       AND cm."createdAt" > COALESCE(cu."lastSeenAt", u."registeredAt")
+      AND "chat_message_counts_as_unread"(cm."messageType", cm."messageMetadata")
   )
   WHERE cu."meetingId" = _meetingId
     AND cu."chatId"    = _chatId
@@ -1353,6 +1364,7 @@ BEGIN
         AND cm."chatId"    = cu."chatId"
         AND cm."senderId" IS DISTINCT FROM cu."userId"
         AND cm."createdAt" > COALESCE(cu."lastSeenAt", u."registeredAt")
+        AND "chat_message_counts_as_unread"(cm."messageType", cm."messageMetadata")
     );
 END;
 $$ LANGUAGE plpgsql;
@@ -1402,7 +1414,8 @@ BEGIN
   SET "totalUnreadMessages" = coalesce("totalUnreadMessages",0) + 1
   WHERE cu."meetingId" = NEW."meetingId"
     AND cu."chatId"    = NEW."chatId"
-    AND cu."userId" IS DISTINCT FROM NEW."senderId";
+    AND cu."userId" IS DISTINCT FROM NEW."senderId"
+    AND "chat_message_counts_as_unread"(NEW."messageType", NEW."messageMetadata");
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
