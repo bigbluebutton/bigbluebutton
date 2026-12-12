@@ -10,13 +10,13 @@ import { holdUploadTokenRequest, MASK_SAMPLE_PDF_BYTES } from './util';
 
 test.describe.parallel('Presentation', { tag: '@ci' }, () => {
   // https://docs.bigbluebutton.org/3.0/testing/release-testing/#navigation-automated
-  test('Skip slide', async ({ browser, context, page }, testInfo) => {
+  test('Skip slide', { tag: '@cluster' }, async ({ browser, context, page }, testInfo) => {
     const presentation = new Presentation(browser, context);
     await presentation.initPages(page, testInfo);
     await presentation.skipSlide();
   });
 
-  test('Navigate slides with arrow keys', async ({ browser, context, page }, testInfo) => {
+  test('Navigate slides with arrow keys', { tag: '@cluster' }, async ({ browser, context, page }, testInfo) => {
     const presentation = new Presentation(browser, context);
     await presentation.initModPage(page, { testInfo });
     await presentation.navigateSlidesWithKeys();
@@ -172,7 +172,7 @@ test.describe.parallel('Presentation', { tag: '@ci' }, () => {
 
   test.describe.parallel('Manage', () => {
     // https://docs.bigbluebutton.org/3.0/testing/release-testing/#uploading-a-presentation-automated
-    test('Upload single presentation', async ({ browser, context, page }, testInfo) => {
+    test('Upload single presentation', { tag: '@cluster' }, async ({ browser, context, page }, testInfo) => {
       const presentation = new Presentation(browser, context);
       await presentation.initPages(page, testInfo);
       await presentation.uploadSinglePresentationTest();
@@ -221,28 +221,32 @@ test.describe.parallel('Presentation', { tag: '@ci' }, () => {
     });
 
     // https://docs.bigbluebutton.org/3.0/testing/release-testing/#uploading-multiple-presentations-automated
-    test('Upload multiple presentations', async ({ browser, context, page }, testInfo) => {
+    test('Upload multiple presentations', { tag: '@cluster' }, async ({ browser, context, page }, testInfo) => {
       const presentation = new Presentation(browser, context);
       await presentation.initPages(page, testInfo);
       await presentation.uploadMultiplePresentationsTest();
     });
 
     // https://docs.bigbluebutton.org/3.0/testing/release-testing/#enabling-and-disabling-presentation-download-automated
-    test('Enable and disable original presentation download', async ({ browser, context, page }, testInfo) => {
-      const presentation = new Presentation(browser, context);
-      await presentation.initPages(page, testInfo);
-      await presentation.enableAndDisablePresentationDownload();
-    });
+    test(
+      'Enable and disable original presentation download',
+      { tag: '@cluster' },
+      async ({ browser, context, page }, testInfo) => {
+        const presentation = new Presentation(browser, context);
+        await presentation.initPages(page, testInfo);
+        await presentation.enableAndDisablePresentationDownload();
+      },
+    );
 
-    test('Send presentation in the current state (with annotations) to chat for downloading', async ({
-      browser,
-      context,
-      page,
-    }, testInfo) => {
-      const presentation = new Presentation(browser, context);
-      await presentation.initPages(page, testInfo);
-      await presentation.sendPresentationToDownload();
-    });
+    test(
+      'Send presentation in the current state (with annotations) to chat for downloading',
+      { tag: '@cluster' },
+      async ({ browser, context, page }, testInfo) => {
+        const presentation = new Presentation(browser, context);
+        await presentation.initPages(page, testInfo);
+        await presentation.sendPresentationToDownload();
+      },
+    );
 
     test(
       'Exported text annotations do not overlap',
@@ -272,7 +276,7 @@ test.describe.parallel('Presentation', { tag: '@ci' }, () => {
       await presentation.removeAllPresentation();
     });
 
-    test('Presentation thumbnail loads', async ({ browser, context, page }, testInfo) => {
+    test('Presentation thumbnail loads', { tag: '@cluster' }, async ({ browser, context, page }, testInfo) => {
       linkIssue(25163);
       const presentation = new Presentation(browser, context);
       await presentation.initModPage(page, { testInfo });

@@ -3,13 +3,13 @@ import { test } from '../../core/setup/fixtures';
 import { BlockNoteSharedNotes } from './sharednotes';
 
 test.describe.parallel('Shared Notes - BlockNote', { tag: '@ci' }, () => {
-  test('Open shared notes', async ({ browser, context }, testInfo) => {
+  test('Open shared notes', { tag: '@cluster' }, async ({ browser, context }, testInfo) => {
     const sharedNotes = new BlockNoteSharedNotes(browser, context);
     await initializePages(sharedNotes, browser, { isMultiUser: true, testInfo });
     await sharedNotes.openSharedNotes();
   });
 
-  test('Type in shared notes', async ({ browser, context }, testInfo) => {
+  test('Type in shared notes', { tag: '@cluster' }, async ({ browser, context }, testInfo) => {
     const sharedNotes = new BlockNoteSharedNotes(browser, context);
     await initializePages(sharedNotes, browser, { isMultiUser: true, testInfo });
     await sharedNotes.typeInSharedNotes();
@@ -28,7 +28,7 @@ test.describe.parallel('Shared Notes - BlockNote', { tag: '@ci' }, () => {
     await sharedNotes.formatTextInSharedNotes();
   });
 
-  test('Export shared notes as PDF', async ({ browser, context, browserName }, testInfo) => {
+  test('Export shared notes as PDF', { tag: '@cluster' }, async ({ browser, context, browserName }, testInfo) => {
     test.skip(browserName === 'firefox', 'window.open popup handling differs on Firefox');
     const sharedNotes = new BlockNoteSharedNotes(browser, context);
     await initializePages(sharedNotes, browser, { isMultiUser: true, testInfo });
@@ -48,7 +48,7 @@ test.describe.parallel('Shared Notes - BlockNote', { tag: '@ci' }, () => {
     await sharedNotes.convertNotesToWhiteboard();
   });
 
-  test('Multiusers edit', async ({ browser, context }, testInfo) => {
+  test('Multiusers edit', { tag: '@cluster' }, async ({ browser, context }, testInfo) => {
     const sharedNotes = new BlockNoteSharedNotes(browser, context);
     await initializePages(sharedNotes, browser, { isMultiUser: true, testInfo });
     await sharedNotes.editSharedNotesWithMoreThanOneUser();

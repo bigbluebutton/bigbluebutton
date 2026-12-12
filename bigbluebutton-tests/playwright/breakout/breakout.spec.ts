@@ -8,7 +8,7 @@ import { Join } from './join';
 
 test.describe.parallel('Breakout', { tag: '@ci' }, () => {
   test.describe.parallel('Creating', () => {
-    test('Create Breakout room', async ({ browser, context, page }, testInfo) => {
+    test('Create Breakout room', { tag: '@cluster' }, async ({ browser, context, page }, testInfo) => {
       const create = new Create(browser, context);
       await create.initPages(page, testInfo);
       await create.create();
@@ -245,19 +245,23 @@ test.describe.parallel('Breakout', { tag: '@ci' }, () => {
 
   test.describe.parallel('After creating', () => {
     // https://docs.bigbluebutton.org/3.0/testing/release-testing/#moderators-creating-breakout-rooms-and-assiging-users-automated
-    test('Join Breakout room', async ({ browser, context, page }, testInfo) => {
+    test('Join Breakout room', { tag: '@cluster' }, async ({ browser, context, page }, testInfo) => {
       const join = new Join(browser, context);
       await join.initPages(page, testInfo);
       await join.create();
       await join.joinRoom();
     });
 
-    test('Join Breakout room and share webcam', { tag: '@media' }, async ({ browser, context, page }, testInfo) => {
-      const join = new Join(browser, context);
-      await join.initPages(page, testInfo);
-      await join.create();
-      await join.joinAndShareWebcam();
-    });
+    test(
+      'Join Breakout room and share webcam',
+      { tag: ['@media', '@cluster'] },
+      async ({ browser, context, page }, testInfo) => {
+        const join = new Join(browser, context);
+        await join.initPages(page, testInfo);
+        await join.create();
+        await join.joinAndShareWebcam();
+      },
+    );
 
     test(
       'Join Breakout room and share screen',
@@ -386,7 +390,7 @@ test.describe.parallel('Breakout', { tag: '@ci' }, () => {
       await join.unassignUserFromRoom('dragToUnassigned');
     });
 
-    test('Export breakout room shared notes', async ({ browser, context, page }, testInfo) => {
+    test('Export breakout room shared notes', { tag: '@cluster' }, async ({ browser, context, page }, testInfo) => {
       const join = new Join(browser, context);
       await join.initModPage(page, { testInfo });
       await join.initUserPage(context, { testInfo });

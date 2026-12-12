@@ -1,10 +1,10 @@
 import { APIRequestContext, BrowserContext, expect } from '@playwright/test';
 
+import { clientSessionUrl } from '../core/cluster';
 import { ELEMENT_WAIT_EXTRA_LONG_TIME, ELEMENT_WAIT_LONGER_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
 import { endMeetings } from '../core/helpers';
 import { ClientSettingsOverrides, Page } from '../core/page';
-import { parameters } from '../core/parameters';
 import { MultiUsers } from '../user/multiusers';
 
 // A logout URL on a reserved domain: the navigation to it is answered by the test
@@ -148,8 +148,7 @@ export class MeetingEnded extends MultiUsers {
   async openSessionLink(sessionToken: string): Promise<Page> {
     const testPage = new Page(this.browser, await this.context.newPage(), this.modPage.testInfo);
     testPage.username = this.userPage.username;
-    const clientURL = new URL(`../html5client/?sessionToken=${sessionToken}`, parameters.server);
-    await testPage.page.goto(clientURL.toString());
+    await testPage.page.goto(clientSessionUrl(sessionToken));
     return testPage;
   }
 }

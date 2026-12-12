@@ -2,6 +2,7 @@ import { expect } from '@playwright/test';
 
 import { ELEMENT_WAIT_LONGER_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
+import { getGraphqlWebsocketUrl } from '../core/helpers';
 import { test } from '../core/setup/fixtures';
 import { MultiUsers } from '../user/multiusers';
 
@@ -19,7 +20,7 @@ import { MultiUsers } from '../user/multiusers';
 // any earlier shape of the same submit that had been stored would be too.
 
 type ShapeSpec = { id: string; index: string; type: string; props: Record<string, unknown> };
-type SubmitArgs = { shapes: ShapeSpec[]; acceptedIds: string[] };
+type SubmitArgs = { shapes: ShapeSpec[]; acceptedIds: string[]; graphqlWebsocketUrl: string };
 type StoredShape = { type?: string; props?: Record<string, unknown>; meta?: { probe?: string } };
 type StoredShapes = Record<string, StoredShape>;
 type GraphqlResult = { data?: Record<string, unknown>; errors?: unknown } | null;
@@ -33,7 +34,7 @@ const SCRIPT_URL = 'javascript:alert(1)';
 // the page session, submits the shapes on the current page, waits until every
 // id in acceptedIds is stored with this submit's marker, and returns every
 // annotation on the page keyed by id.
-function browserSubmitShapes({ shapes, acceptedIds }: SubmitArgs): Promise<StoredShapes> {
+function browserSubmitShapes({ shapes, acceptedIds, graphqlWebsocketUrl }: SubmitArgs): Promise<StoredShapes> {
   return new Promise<StoredShapes>((resolve, reject) => {
     const sessionToken = sessionStorage.getItem('sessionToken');
     const clientSessionUUID = sessionStorage.getItem('clientSessionUUID') || 'annotation-allowlist-probe';
@@ -42,7 +43,7 @@ function browserSubmitShapes({ shapes, acceptedIds }: SubmitArgs): Promise<Store
       return;
     }
 
-    const ws = new WebSocket(`wss://${window.location.host}/graphql`, 'graphql-transport-ws');
+    const ws = new WebSocket(graphqlWebsocketUrl, 'graphql-transport-ws');
     // per-call marker so the read-back waits for THIS submit (matters when updating existing shapes)
     const probe = `allowlist-${Math.random().toString(36).slice(2, 10)}`;
     let subId = 0;
@@ -247,7 +248,7 @@ function shapeOfType(id: string, index: string, type: string): ShapeSpec {
   };
 }
 
-test.describe('Whiteboard annotation allowlist', { tag: '@ci' }, () => {
+test.describe('Whiteboard annotation allowlist', { tag: ['@ci', '@cluster'] }, () => {
   test('stores only allowlisted shape types with http(s) links, on create and on update', async ({
     browser,
     context,
@@ -256,6 +257,7 @@ test.describe('Whiteboard annotation allowlist', { tag: '@ci' }, () => {
     const m = new MultiUsers(browser, context);
     await m.initModPage(page, { testInfo });
     await m.modPage.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
+    const graphqlWebsocketUrl = await getGraphqlWebsocketUrl();
 
     const run = Math.random().toString(36).slice(2, 8);
     const id = (name: string) => `shape:${run}-${name}`;
@@ -277,6 +279,7 @@ test.describe('Whiteboard annotation allowlist', { tag: '@ci' }, () => {
     const created = await m.modPage.page.evaluate(browserSubmitShapes, {
       shapes: [...rejected, plainGeo, linkedGeo, linkedNote],
       acceptedIds: [plainGeo.id, linkedGeo.id, linkedNote.id],
+      graphqlWebsocketUrl,
     });
     expect(created[plainGeo.id]?.props?.url, 'a shape without a link is kept').toBe('');
     expect(created[linkedGeo.id]?.props?.url, 'an https link on a geo shape is kept').toBe(SAFE_URL);
@@ -297,6 +300,7 @@ test.describe('Whiteboard annotation allowlist', { tag: '@ci' }, () => {
         geoShape(plainGeo.id, plainGeo.index, '', 'updated'),
       ],
       acceptedIds: [plainGeo.id],
+      graphqlWebsocketUrl,
     });
     expect(updated[plainGeo.id]?.props?.text, 'an allowed update is stored').toBe('updated');
     expect(updated[linkedGeo.id]?.props?.url, 'an update carrying a non-http(s) link is rejected').toBe(SAFE_URL);

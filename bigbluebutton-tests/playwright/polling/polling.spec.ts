@@ -11,7 +11,7 @@ test.describe.parallel('Polling', { tag: '@ci' }, () => {
   });
 
   test.describe('Manage', () => {
-    test('Create poll', async () => {
+    test('Create poll', { tag: '@cluster' }, async () => {
       await polling.createPoll();
     });
 
@@ -57,7 +57,7 @@ test.describe.parallel('Polling', { tag: '@ci' }, () => {
       await polling.pollResultsOnChat();
     });
 
-    test('Poll results on whiteboard', async () => {
+    test('Poll results on whiteboard', { tag: '@cluster' }, async () => {
       await polling.pollResultsOnWhiteboard();
     });
 
@@ -85,7 +85,7 @@ test.describe.parallel('Polling', { tag: '@ci' }, () => {
   });
 
   test.describe('Smart Slides', () => {
-    test('A/B/C/D/E - One option answer', async () => {
+    test('A/B/C/D/E - One option answer', { tag: '@cluster' }, async () => {
       await polling.oneOptionAnswer();
     });
 
