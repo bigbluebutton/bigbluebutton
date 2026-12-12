@@ -3,6 +3,7 @@ import { expect } from '@playwright/test';
 import { hoverLastMessage } from '../chat/util';
 import { ELEMENT_WAIT_LONGER_TIME, ELEMENT_WAIT_TIME, USER_LEFT_NOTIFICATION_WAIT_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
+import { getOwnUserId, readRows } from '../core/graphql';
 import { linkIssue } from '../core/helpers';
 import { ClientSettingsOverrides } from '../core/page';
 import { enableUserJoinPopup, enableUserLeavePopup, saveSettings } from '../notifications/util';
@@ -1375,6 +1376,71 @@ export class LockViewers extends MultiUsers {
       'unmuted',
       'Locked viewer who joined later must see the moderator unmuted again',
     );
+  }
+
+  /**
+   * hideUserList filters the data the server sends, not only the user list on screen: a locked
+   * viewer's own GraphQL subscriptions carry no row of another viewer. The moderator reading the
+   * same views is the control that those rows exist.
+   *
+   * Flow:
+   *   1. Mod enables lockUserList; Viewer1 and Viewer2 join (automatically locked).
+   *   Expected: user and user_presenceLog hold Viewer2 for the moderator; for Viewer1 they hold the moderator only.
+   *   2. Viewer2 types in the public chat.
+   *   Expected: user_typing_public holds Viewer2 for the moderator and, at the same moment, not for Viewer1.
+   */
+  async hideUserListKeepsOtherViewersOutOfLockedViewerData() {
+    const USERS = 'subscription { user { userId } }';
+    const PRESENCE_LOG = 'subscription { user_presenceLog { userId } }';
+    const PUBLIC_TYPING = 'subscription { user_typing_public { userId } }';
+    const userIds = async (testPage: MultiUsers['modPage'], query: string, view: string) =>
+      (await readRows<{ userId: string }>(testPage, query, view)).map(({ userId }) => userId);
+
+    await applyUserListLock(this.modPage);
+    await this.initUserPage();
+    await this.initUserPage2();
+    const modId = await getOwnUserId(this.modPage);
+    const viewer1Id = await getOwnUserId(this.userPage);
+    const viewer2Id = await getOwnUserId(this.userPage2);
+
+    expect(await userIds(this.modPage, USERS, 'user'), 'Moderator must have every user in user').toEqual(
+      expect.arrayContaining([modId, viewer1Id, viewer2Id]),
+    );
+    // a locked viewer reads its own row from user_current
+    expect(
+      await userIds(this.userPage, USERS, 'user'),
+      'Locked viewer must have only the moderator in user (hideUserList active)',
+    ).toEqual([modId]);
+
+    expect(
+      await userIds(this.modPage, PRESENCE_LOG, 'user_presenceLog'),
+      'Moderator must have the viewer in user_presenceLog',
+    ).toContain(viewer2Id);
+    const lockedViewerPresenceLog = await userIds(this.userPage, PRESENCE_LOG, 'user_presenceLog');
+    expect(lockedViewerPresenceLog, 'Locked viewer must have the moderator in user_presenceLog').toContain(modId);
+    expect(
+      lockedViewerPresenceLog,
+      'Locked viewer must not have another viewer in user_presenceLog (hideUserList active)',
+    ).not.toContain(viewer2Id);
+
+    // a typing row lasts five seconds, so type again and read both sides at the same moment
+    await expect
+      .poll(
+        async () => {
+          await this.userPage2.page.locator(e.chatBox).press('x');
+          const [modTyping, lockedViewerTyping] = await Promise.all([
+            userIds(this.modPage, PUBLIC_TYPING, 'user_typing_public'),
+            userIds(this.userPage, PUBLIC_TYPING, 'user_typing_public'),
+          ]);
+          return { moderator: modTyping.includes(viewer2Id), lockedViewer: lockedViewerTyping.includes(viewer2Id) };
+        },
+        {
+          message:
+            'Locked viewer must not have another viewer in user_typing_public while the moderator has (hideUserList active)',
+          timeout: ELEMENT_WAIT_LONGER_TIME,
+        },
+      )
+      .toEqual({ moderator: true, lockedViewer: false });
   }
 
   /**
