@@ -325,7 +325,6 @@ const SidebarCreateBreakout: React.FC<SidebarCreateBreakoutProps> = ({
   const intl = useIntl();
   const layoutContextDispatch = layoutDispatch();
 
-  // @ts-ignore
   const BREAKOUT_SETTINGS = window.meetingClientSettings.public.app.breakouts;
   const {
     allowUserChooseRoomByDefault,

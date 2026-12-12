@@ -259,7 +259,6 @@ const LiveResultContainer: React.FC = () => {
   if (currentPollLoading || !currentPoll) return null;
 
   const Settings = getSettingsSingletonInstance();
-  // @ts-ignore - JS code
   const { animations } = Settings.application;
   const {
     questionText,
