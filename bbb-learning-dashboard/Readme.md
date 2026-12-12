@@ -56,6 +56,9 @@ Behavior:
 - Locale files fetched from `/html5client/locales/`
 - Presentation assets fetched from the BBB presentation API
 - Data polling active (re-fetches every ~10 seconds)
+- With `?dataFetchUrl=<url>` (URL-encoded), the data is read once from that http(s) URL instead, for example a copy of `learning_dashboard_data.json` stored after the meeting (another host must allow it through CORS)
+  - `report`, `sessionToken` and the access cookie are then ignored, and an invalid or unreachable URL shows an error
+  - Slide thumbnails don't load, since the server only serves them with a session token (the same happens with `report`)
 
 ## Standalone mode
 
