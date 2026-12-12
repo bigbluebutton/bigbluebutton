@@ -30,7 +30,8 @@ export const meetingComparator = <T>(
   if ((aData.durationInSeconds ?? 0) !== (bData.durationInSeconds ?? 0)) return false;
   if ((aData.extId ?? '') !== (bData.extId ?? '')) return false;
   if ((aData.isBreakout ?? false) !== (bData.isBreakout ?? false)) return false;
-  if ((aData.learningDashboardAccessToken ?? '') !== (bData.learningDashboardAccessToken ?? '')) return false;
+  if ((aData.learningDashboard?.learningDashboardAccessToken ?? '')
+    !== (bData.learningDashboard?.learningDashboardAccessToken ?? '')) return false;
   if ((aData.maxPinnedCameras ?? 0) !== (bData.maxPinnedCameras ?? 0)) return false;
   if ((aData.meetingCameraCap ?? 0) !== (bData.meetingCameraCap ?? 0)) return false;
   if ((aData.cameraBridge ?? '') !== (bData.cameraBridge ?? '')) return false;
