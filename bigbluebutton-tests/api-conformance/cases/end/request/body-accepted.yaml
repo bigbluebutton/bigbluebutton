@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# end takes a form body, as getMeetingInfo does
+# (getMeetingInfo.request.body-accepted), and ends the meeting. end waits
+# until akka-apps has created the meeting: an end that reaches it earlier
+# is lost.
+id: end.request.body-accepted
+title: end takes a form body
+endpoint: end
+class: contract
+tags: [ci]
+requires: [akka, bus]
+steps:
+  - call: create
+    params: {meetingID: "${uid}", name: Body}
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  - bus: {name: MeetingCreatedEvtMsg, meetingId: "${intId}", within: 5s}
+    golden: off
+  - call: end
+    method: POST
+    params: {meetingID: "${uid}"}
+    body: {raw: conform=1, contentType: application/x-www-form-urlencoded}
+    expect: {returncode: SUCCESS, messageKey: sentEndMeetingRequest}
+  - bus: {name: MeetingEndingEvtMsg, meetingId: "${intId}", within: 5s}
+    golden: off
+    expect:
+      jsonpath: {$.core.body.reason: ENDED_FROM_API}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

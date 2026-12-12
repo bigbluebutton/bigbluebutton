@@ -895,8 +895,8 @@ keys:
     about: "getRecordings, with pagination, couldn't build its response"
     ref: "https://github.com/bigbluebutton/bigbluebutton/issues/27014"
   - key: "unsupportedContentType"
-    about: "the call refuses the request's body: sendChatMessage takes its params in the query only"
-    cases: [sendChatMessage.request.body]
+    about: "the call refuses the request's body: end, getMeetingInfo, isMeetingRunning, getMeetings and getSessions take a form only, and join and sendChatMessage take their params in the query only"
+    cases: [sendChatMessage.request.body, getMeetingInfo.request.body-refused, getMeetingInfo.request.body-untyped, end.request.body-refused, isMeetingRunning.request.body, getMeetings.request.body, getSessions.request.body, join.request.body]
   - key: "upload_text_track_failed"
     outcome: gap
     about: "putRecordingTextTrack couldn't save the track"
