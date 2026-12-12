@@ -219,19 +219,17 @@ for (const [width, height] of [
           await expect(page.locator(e.skipSlide)).toBeVisible();
           await page.locator(e.nextSlide).click();
           await expect(page.locator(e.prevSlide)).toBeEnabled();
-          if (width === 800) {
-            const tools = page.locator('#whiteboard-element button[data-testid^="tools."]:visible');
-            await expect(tools.first()).toBeVisible();
-            for (const tool of await tools.all()) {
-              const reachable = await tool.evaluate((element) => {
-                const { x, y, width, height } = element.getBoundingClientRect();
-                return element.contains(document.elementFromPoint(x + width / 2, y + height / 2));
-              });
-              if (reachable && (await tool.isEnabled())) targets.push(tool);
-            }
+          const tools = page.locator('#whiteboard-element button[data-testid^="tools."]:visible');
+          await expect(tools.first()).toBeVisible();
+          for (const tool of await tools.all()) {
+            const reachable = await tool.evaluate((element) => {
+              const { x, y, width, height } = element.getBoundingClientRect();
+              return element.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+            });
+            if (reachable && (await tool.isEnabled())) targets.push(tool);
           }
 
-          const checkTooltip = async (trigger: Locator) => {
+          const checkTooltip = async (trigger: Locator, hitTargets = targets) => {
             for (const viaKeyboard of [false, true]) {
               await moveMouseAway(page);
               await page.keyboard.press('Escape');
@@ -251,20 +249,25 @@ for (const [width, height] of [
 
               for (const settled of [false, true]) {
                 if (settled) await expect(tooltip.locator('.tippy-box')).toHaveCSS('opacity', '1');
-                for (const target of targets) {
-                  await expect(target).toBeEnabled();
-                  const { x, y, width, height } = await box(target);
-                  const hitResults = await target.evaluate(
-                    (element, points) => points.map(({ x, y }) => element.contains(document.elementFromPoint(x, y))),
-                    [2, height / 2, height - 2].map((offset) => ({ x: x + width / 2, y: y + offset })),
-                  );
+                const hits = await Promise.all(
+                  hitTargets.map(async (target) => {
+                    await expect(target).toBeEnabled();
+                    return target.evaluate((element) => {
+                      const { x, y, width, height } = element.getBoundingClientRect();
+                      return [2, height / 2, height - 2].map((offset) =>
+                        element.contains(document.elementFromPoint(x + width / 2, y + offset)),
+                      );
+                    });
+                  }),
+                );
+                hits.forEach((hitResults, index) => {
                   expect
                     .soft(
                       hitResults,
-                      `hit targets for ${target} while ${trigger} is open (keyboard=${viaKeyboard}, settled=${settled})`,
+                      `hit targets for ${hitTargets[index]} while ${trigger} is open (keyboard=${viaKeyboard}, settled=${settled})`,
                     )
                     .toEqual([true, true, true]);
-                }
+                });
               }
             }
           };
@@ -302,6 +305,26 @@ for (const [width, height] of [
             if (!testedIds.has(id)) triggers.push(trigger);
           }
           for (const trigger of triggers) await checkTooltip(trigger);
+
+          const toolbarTargets = [...targets];
+          const targetIds = new Set(await Promise.all(targets.map((target) => target.getAttribute('id'))));
+          for (const button of await page.locator('#ActionsBar button:visible:enabled').all()) {
+            const id = await button.getAttribute('id');
+            if ((!id || !targetIds.has(id)) && (await button.isEnabled())) toolbarTargets.push(button);
+          }
+          const toolbarTriggers = page.locator(
+            '#presentationToolbarWrapper [id^="tooltip-trigger-"]:is(button,select,a,[role="button"],[tabindex]):visible:enabled',
+          );
+          await expect(toolbarTriggers.first()).toBeVisible();
+          const enabledToolbarTriggers: Locator[] = [];
+          for (const trigger of await toolbarTriggers.all()) {
+            if (await trigger.isEnabled()) {
+              const id = await trigger.getAttribute('id');
+              enabledToolbarTriggers.push(trigger);
+              if (!targetIds.has(id)) toolbarTargets.push(trigger);
+            }
+          }
+          for (const trigger of enabledToolbarTriggers) await checkTooltip(trigger, toolbarTargets);
 
           const slideSelector = page.locator(e.skipSlide);
           const initialSlide = await slideSelector.inputValue();
