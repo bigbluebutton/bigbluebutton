@@ -3,7 +3,9 @@ import { PANELS } from '/imports/ui/components/layout/enums';
 import { PluginIconType } from 'bigbluebutton-html-plugin-sdk';
 
 export interface SidebarNavigationButtonProps {
-  panel?: typeof PANELS[keyof typeof PANELS];
+  // one of PANELS, or the key of a plugin panel (GENERIC_CONTENT_SIDEKICK + id).
+  // Same as string for the compiler; written this way to keep the autocomplete.
+  panel?: typeof PANELS[keyof typeof PANELS] | (string & NonNullable<unknown>);
   isOpened?: boolean;
   iconName: PluginIconType;
   label: string;
