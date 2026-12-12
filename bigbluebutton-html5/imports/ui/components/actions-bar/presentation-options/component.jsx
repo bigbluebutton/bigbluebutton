@@ -11,6 +11,11 @@ const propTypes = {
     formatMessage: PropTypes.func.isRequired,
   }).isRequired,
   setPresentationIsOpen: PropTypes.func.isRequired,
+  appliesToEveryone: PropTypes.bool,
+};
+
+const defaultProps = {
+  appliesToEveryone: false,
 };
 
 const intlMessages = defineMessages({
@@ -19,7 +24,7 @@ const intlMessages = defineMessages({
     description: '',
   },
   minimizePresentationDesc: {
-    id: 'app.actionsBar.actionsDropdown.restorePresentationDesc',
+    id: 'app.actionsBar.actionsDropdown.minimizePresentationDesc',
     description: '',
   },
   restorePresentationLabel: {
@@ -29,6 +34,22 @@ const intlMessages = defineMessages({
   restorePresentationDesc: {
     id: 'app.actionsBar.actionsDropdown.restorePresentationDesc',
     description: 'button to restore presentation after it has been closed',
+  },
+  minimizePresentationForEveryoneLabel: {
+    id: 'app.actionsBar.actionsDropdown.minimizePresentationForEveryoneLabel',
+    description: 'Minimize presentation label when the presenter minimizes it for all participants',
+  },
+  minimizePresentationForEveryoneDesc: {
+    id: 'app.actionsBar.actionsDropdown.minimizePresentationForEveryoneDesc',
+    description: '',
+  },
+  restorePresentationForEveryoneLabel: {
+    id: 'app.actionsBar.actionsDropdown.restorePresentationForEveryoneLabel',
+    description: 'Restore presentation label when the presenter restores it for all participants',
+  },
+  restorePresentationForEveryoneDesc: {
+    id: 'app.actionsBar.actionsDropdown.restorePresentationForEveryoneDesc',
+    description: '',
   },
 });
 
@@ -44,6 +65,7 @@ const PresentationOptionsContainer = ({
   hasGenericContent,
   hasCameraAsContent,
   isDarkThemeEnabled,
+  appliesToEveryone,
 }) => {
   let buttonType = 'presentation';
   if (hasExternalVideo) {
@@ -62,18 +84,16 @@ const PresentationOptionsContainer = ({
     && !hasExternalVideo && !hasScreenshare
     && !hasPinnedSharedNotes && !hasGenericContent
     && !hasCameraAsContent;
+  const messageKey = `${!presentationIsOpen ? 'restore' : 'minimize'}Presentation${appliesToEveryone ? 'ForEveryone' : ''}`;
+  const label = intl.formatMessage(intlMessages[`${messageKey}Label`]);
+  const description = intl.formatMessage(intlMessages[`${messageKey}Desc`]);
   return (
     <Styled.PresentationButton
       icon={`${buttonType}${!presentationIsOpen ? '_off' : ''}`}
-      label={intl.formatMessage(!presentationIsOpen ? intlMessages.restorePresentationLabel
-        : intlMessages.minimizePresentationLabel)}
-      aria-label={intl.formatMessage(!presentationIsOpen ? intlMessages.restorePresentationLabel
-        : intlMessages.minimizePresentationLabel)}
-      aria-describedby={intl.formatMessage(!presentationIsOpen
-        ? intlMessages.restorePresentationDesc
-        : intlMessages.minimizePresentationDesc)}
-      description={intl.formatMessage(!presentationIsOpen ? intlMessages.restorePresentationDesc
-        : intlMessages.minimizePresentationDesc)}
+      label={label}
+      aria-label={label}
+      aria-describedby={description}
+      description={description}
       hideLabel
       circle
       size={deviceInfo.isMobile ? 'md' : 'lg'}
@@ -94,4 +114,5 @@ const PresentationOptionsContainer = ({
 };
 
 PresentationOptionsContainer.propTypes = propTypes;
+PresentationOptionsContainer.defaultProps = defaultProps;
 export default injectIntl(PresentationOptionsContainer);
