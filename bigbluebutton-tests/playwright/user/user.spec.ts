@@ -480,6 +480,16 @@ test.describe.parallel('User', { tag: '@ci' }, () => {
           await guestPolicy.keepsWaitingListOrderedByArrival();
         });
 
+        test('Queue position hidden by showGuestLobbyWaitingQueuePosition', async ({
+          browser,
+          context,
+          page,
+        }, testInfo) => {
+          const guestPolicy = new GuestPolicy(browser, context);
+          await guestPolicy.initModPage(page, { testInfo });
+          await guestPolicy.hidesQueuePositionWhenDisabled();
+        });
+
         test.describe.parallel('Actions to specific pending user', () => {
           test('Message', async ({ browser, context, page }, testInfo) => {
             const guestPolicy = new GuestPolicy(browser, context);
