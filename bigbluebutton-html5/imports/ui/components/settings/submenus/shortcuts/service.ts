@@ -1,11 +1,11 @@
-import getFromUserSettings from '/imports/ui/services/users-settings';
+import { getListFromUserSettings } from '/imports/ui/services/users-settings';
 import browserInfo from '/imports/utils/browserInfo';
 import deviceInfo from '/imports/utils/deviceInfo';
 
 export const BASE_SHORTCUTS = () => (window.meetingClientSettings.public.app.shortcuts);
 
 export const ENABLED_SHORTCUTS = () => (
-  getFromUserSettings('bbb_shortcuts', null) as string[] | null
+  getListFromUserSettings('bbb_shortcuts')
 );
 
 /**

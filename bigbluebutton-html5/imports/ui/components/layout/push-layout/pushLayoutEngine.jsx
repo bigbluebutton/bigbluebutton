@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import {
   useReactiveVar,
 } from '@apollo/client';
-import getFromUserSettings from '/imports/ui/services/users-settings';
+import getFromUserSettings, { getTextFromUserSettings } from '/imports/ui/services/users-settings';
 import { getSettingsSingletonInstance } from '/imports/ui/services/settings';
 import MediaService from '/imports/ui/components/media/service';
 import {
@@ -117,7 +117,9 @@ const PushLayoutEngine = (props) => {
     const { selectedLayout: currentLayout } = Settings.layout;
     const hasLayoutEngineLoadedOnce = Session.getItem('hasLayoutEngineLoadedOnce');
 
-    const defaultLayout = LAYOUT_TYPE[getFromUserSettings('bbb_default_layout', null)];
+    const defaultLayoutName = getTextFromUserSettings('bbb_default_layout');
+    const defaultLayout = Object.hasOwn(LAYOUT_TYPE, defaultLayoutName)
+      ? LAYOUT_TYPE[defaultLayoutName] : null;
     const enforcedLayout = LAYOUT_TYPE[enforceLayoutResult] || null;
     const contextLayout = enforcedLayout || defaultLayout
       || meetingLayout || currentLayout;
