@@ -409,7 +409,6 @@ class ScreenshareComponent extends React.Component {
     return (
       <Styled.FullscreenButtonWrapperForScreenshare>
         <FullscreenButtonContainer
-          key={uniqueId('fullscreenButton-')}
           elementName={intl.formatMessage(this.locales.label)}
           fullscreenRef={this.screenshareContainer}
           elementId={fullscreenElementId}

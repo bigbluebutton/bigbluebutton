@@ -70,15 +70,13 @@ export class ScreenShare extends MultiUsers {
       'should display the screenshare fullscreen button to the attendee',
       ELEMENT_WAIT_LONGER_TIME,
     );
-    // Park the pointer outside the screenshare and let the mouse-movement timeout expire: from here
-    // on only the keyboard may reveal the volume control.
+    await showVolumeToolbar(userPage);
     await userPage.page.mouse.move(0, 0);
-    await expect(
-      userPage.page.locator(e.screenshareVolumeSlider),
-      'the volume slider should stay hidden without mouse movement or focus',
-    ).toBeHidden({ timeout: ELEMENT_WAIT_LONGER_TIME });
-
-    await userPage.page.locator(e.screenshareFullscreenButton).focus();
+    const fullscreenButton = userPage.page.locator(e.screenshareFullscreenButton);
+    await fullscreenButton.focus();
+    // Keep the pointer parked until the five-second hover timer has fired.
+    await userPage.page.waitForTimeout(5100);
+    await expect(fullscreenButton, 'the fullscreen button should keep focus after the hover timeout').toBeFocused();
     await userPage.press('Tab');
     const muteButton = userPage.page.locator(e.screenshareMuteButton);
     await expect(muteButton, 'Tab from the fullscreen button should focus the mute button').toBeFocused();
@@ -415,8 +413,9 @@ export class ScreenShare extends MultiUsers {
     await showVolumeToolbar(viewer);
     await viewer.waitAndClick(e.volumeSliderToggle);
     await expectViewerVolume(viewer, bridge, 0, 'after muting with the icon');
-    // The toolbar hides itself after a while and shows again on a mouse move:
-    // both are renders of the screenshare component.
+    // The mute button keeps the toolbar open while it has keyboard focus.
+    // Release focus so the hover timeout can exercise hiding and showing the toolbar.
+    await viewer.page.locator(e.volumeSliderToggle).blur();
     await viewer.wasRemoved(volumeToolbarSlider, 'should hide the volume toolbar', ELEMENT_WAIT_LONGER_TIME);
     await showVolumeToolbar(viewer);
     await viewer.waitAndClick(e.volumeSliderToggle);
