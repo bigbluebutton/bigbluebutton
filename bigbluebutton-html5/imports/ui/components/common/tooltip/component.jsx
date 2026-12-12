@@ -27,15 +27,15 @@ function raiseAboveControls({ state }) {
   const offsets = state.modifiersData.popperOffsets;
   const left = offsets.x + anchor.left - state.rects.reference.x;
   const controls = Array.from(document.querySelectorAll(ACTIONABLE_CONTROLS))
-    .filter((element) => (
-      !reference.contains(element)
+    .map((element) => ({ element, rect: element.getBoundingClientRect() }))
+    .filter(({ element, rect }) => (
+      rect.width && rect.height && rect.right > left && rect.left < left + width
+      && !reference.contains(element)
       && !element.contains(reference)
-      && !element.closest('[data-tippy-root]')
+      && !element.closest('[data-tippy-root], [inert], [aria-hidden="true"]')
       && getComputedStyle(element).visibility === 'visible'
-      && !element.closest('[inert], [aria-hidden="true"]')
     ))
-    .map((element) => element.getBoundingClientRect())
-    .filter((rect) => rect.width && rect.height && rect.right > left && rect.left < left + width)
+    .map(({ rect }) => rect)
     .sort((a, b) => b.top - a.top);
 
   let bottom = anchor.top - TIP_OFFSET[1];
@@ -48,10 +48,13 @@ function raiseAboveControls({ state }) {
   if (bottom - height < 0 || left < 0 || left + width > viewportWidth) return state;
 
   offsets.y = state.rects.reference.y + bottom - anchor.top - height;
-  return { ...state, placement: 'top' };
+  // Tippy reads the Popper instance's original state to track pointer travel.
+  // eslint-disable-next-line no-param-reassign
+  state.placement = 'top';
+  return state;
 }
 
-let mediaTooltipPassage;
+let tooltipPassage;
 // Prefix of the ids given to the wrapped elements. It must differ from tippy's
 // own "tippy-<n>" popper ids, otherwise the two sequences collide and
 // aria-describedby points to another control.
@@ -67,7 +70,7 @@ const propTypes = {
   children: PropTypes.element.isRequired,
   className: PropTypes.string,
   trigger: PropTypes.string,
-  raiseMediaTooltip: PropTypes.bool,
+  avoidAdjacentControls: PropTypes.bool,
 };
 
 const defaultProps = {
@@ -134,7 +137,7 @@ class Tooltip extends Component {
       delay,
       placement,
       trigger,
-      raiseMediaTooltip,
+      avoidAdjacentControls,
     } = this.props;
 
     const Settings = getSettingsSingletonInstance();
@@ -156,7 +159,7 @@ class Tooltip extends Component {
       arrow: roundArrow,
       popperOptions: {
         modifiers: [
-          ...(raiseMediaTooltip ? [{
+          ...(avoidAdjacentControls ? [{
             name: 'raiseAboveControls',
             enabled: true,
             phase: 'afterMain',
@@ -252,22 +255,22 @@ class Tooltip extends Component {
   }
 
   onShow(instance) {
-    const { title, raiseMediaTooltip } = this.props;
+    const { title, avoidAdjacentControls } = this.props;
     if (!title) return false;
 
-    if (mediaTooltipPassage && this.triggerType === 'mouseenter') {
-      mediaTooltipPassage.pendingTooltip = instance;
+    if (tooltipPassage && this.triggerType === 'mouseenter') {
+      tooltipPassage.pendingTooltip = instance;
       return false;
     }
 
-    mediaTooltipPassage?.endPassage();
+    tooltipPassage?.endPassage();
 
     // An interactive tooltip stays while the pointer is over it, and it can be
     // wider than its element: close it when the pointer reaches a neighbor
     // with its own tooltip, so they don't pile up.
     hideAll({ exclude: instance });
 
-    if (raiseMediaTooltip) {
+    if (avoidAdjacentControls) {
       // Escape can close a device menu and focus its trigger during keydown.
       // Only dismiss a tooltip that was already open before that focus return.
       document.addEventListener('keydown', this.handleEscapeHide, true);
@@ -288,7 +291,7 @@ class Tooltip extends Component {
   }
 
   onHide() {
-    if (mediaTooltipPassage === this) return false;
+    if (tooltipPassage === this) return false;
     this.endPassage();
     document.removeEventListener('keydown', this.handleEscapeHide, true);
     document.removeEventListener('keyup', this.handleEscapeHide);
@@ -300,6 +303,7 @@ class Tooltip extends Component {
   // tippy never sets aria-expanded: menu triggers manage it themselves.
   getAriaOptions() {
     const { title } = this.props;
+    const titleText = String(title ?? '');
     const element = document.getElementById(this.tippySelectorId);
     const name = element
       && (element.getAttribute('aria-label') || element.textContent || '').trim();
@@ -308,9 +312,9 @@ class Tooltip extends Component {
     const shortcut = accessKeyElement
       && formatShortcut(accessKeyElement.getAttribute('accesskey') || undefined);
     const shortcutSuffix = shortcut ? ` (${shortcut})` : '';
-    const text = (shortcutSuffix && title && title.endsWith(shortcutSuffix)
-      ? title.slice(0, -shortcutSuffix.length)
-      : (title || '')).trim();
+    const text = (shortcutSuffix && titleText.endsWith(shortcutSuffix)
+      ? titleText.slice(0, -shortcutSuffix.length)
+      : titleText).trim();
     const description = (element?.getAttribute('aria-describedby')?.match(/\S+/g) || [])
       .filter((id) => !id.startsWith('tippy-'))
       .map((id) => document.getElementById(id)?.textContent || '')
@@ -323,8 +327,11 @@ class Tooltip extends Component {
     return { content: repeatsText ? null : 'describedby', expanded: false };
   }
 
-  endPassage() {
-    if (mediaTooltipPassage === this) mediaTooltipPassage = null;
+  endPassage(event) {
+    // Opening on focus is synchronous in Tippy, before the same focusin bubbles.
+    if (event?.type === 'focusin' && this.tooltip?.[0]?.reference.contains(event.target)) return;
+
+    if (tooltipPassage === this) tooltipPassage = null;
     this.pendingTooltip = null;
     document.removeEventListener('mousemove', this.trackPassage, true);
     document.removeEventListener('pointerdown', this.endPassage, true);
@@ -344,15 +351,15 @@ class Tooltip extends Component {
     const inPassage = fraction >= 0 && fraction <= 1 && x >= left && x <= right;
 
     if (inPassage) {
-      mediaTooltipPassage = this;
-    } else if (mediaTooltipPassage === this
+      tooltipPassage = this;
+    } else if (tooltipPassage === this
       && !reference.contains(target) && !popper.contains(target)) {
       const pending = this.pendingTooltip;
       this.endPassage();
       instance.hide();
       if (pending?.reference.contains(target) && !pending.state.isDestroyed) pending.show();
-    } else if (mediaTooltipPassage === this) {
-      mediaTooltipPassage = null;
+    } else if (tooltipPassage === this) {
+      tooltipPassage = null;
       this.pendingTooltip = null;
     }
   }
@@ -363,7 +370,7 @@ class Tooltip extends Component {
       className,
       title,
       trigger,
-      raiseMediaTooltip,
+      avoidAdjacentControls,
       ...restProps
     } = this.props;
 

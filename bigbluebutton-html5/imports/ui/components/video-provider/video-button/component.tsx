@@ -187,7 +187,7 @@ const JoinVideoButton: React.FC<JoinVideoButtonProps> = ({
           <Styled.VideoDropdown
             emoji="device_list_selector"
             data-test="videoDropdownMenu"
-            raiseMediaTooltip={!isMobile}
+            avoidAdjacentControls={!isMobile}
             hideLabel
             label={intl.formatMessage(intlMessages.videoSettings)}
             tabIndex={0}
@@ -215,7 +215,7 @@ const JoinVideoButton: React.FC<JoinVideoButtonProps> = ({
           className={cx('bbb-video-toggle', { 'bbb-video-toggle--off': !hasVideoStream })}
           label={label}
           data-test={hasVideoStream ? 'leaveVideo' : 'joinVideo'}
-          raiseMediaTooltip={!isMobile}
+          avoidAdjacentControls={!isMobile}
           onClick={handleOnClick}
           hideLabel
           color={hasVideoStream ? 'primary' : 'default'}

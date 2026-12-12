@@ -200,7 +200,7 @@ export const MuteToggle: React.FC<MuteToggleProps> = ({
         hideLabel
         label={label}
         tooltipLabel={tooltipLabel}
-        raiseMediaTooltip={!deviceInfo.isMobile}
+        avoidAdjacentControls={!deviceInfo.isMobile}
         aria-label={label}
         color={!muted && !mediaInterrupted ? 'primary' : 'default'}
         icon={muted ? 'mute' : 'unmute'}

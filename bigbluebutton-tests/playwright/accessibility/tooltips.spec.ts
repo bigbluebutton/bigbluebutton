@@ -203,11 +203,8 @@ for (const [width, height] of [
           await page.setViewportSize({ width, height });
           await session.initModPage(page, {
             testInfo,
-            shouldCloseAudioModal: false,
             joinParameter: direction === 'rtl' ? 'userdata-bbb_override_default_locale=ar' : undefined,
           });
-          await session.modPage.joinMicrophone({ shouldUnmute: false });
-          await session.modPage.shareWebcam();
           await page.evaluate((size) => {
             document.documentElement.style.fontSize = `${size}px`;
           }, fontSize);
@@ -218,13 +215,7 @@ for (const [width, height] of [
           const audioArrow = page.locator(e.audioDropdownMenu);
           const videoArrow = page.locator(e.videoDropdownMenu);
           const tooltip = page.locator(e.visibleTooltip);
-          const targets = [
-            microphone,
-            camera,
-            page.locator(e.prevSlide),
-            page.locator(e.skipSlide),
-            page.locator(e.nextSlide),
-          ];
+          const targets = [page.locator(e.prevSlide), page.locator(e.skipSlide), page.locator(e.nextSlide)];
           await expect(page.locator(e.skipSlide)).toBeVisible();
           await page.locator(e.nextSlide).click();
           await expect(page.locator(e.prevSlide)).toBeEnabled();
@@ -240,7 +231,7 @@ for (const [width, height] of [
             }
           }
 
-          for (const trigger of [audioArrow, videoArrow, microphone, camera]) {
+          const checkTooltip = async (trigger: Locator) => {
             for (const viaKeyboard of [false, true]) {
               await moveMouseAway(page);
               await page.keyboard.press('Escape');
@@ -267,11 +258,50 @@ for (const [width, height] of [
                     (element, points) => points.map(({ x, y }) => element.contains(document.elementFromPoint(x, y))),
                     [2, height / 2, height - 2].map((offset) => ({ x: x + width / 2, y: y + offset })),
                   );
-                  expect(hitResults, `hit targets for ${target} while ${trigger} is open`).toEqual([true, true, true]);
+                  expect
+                    .soft(
+                      hitResults,
+                      `hit targets for ${target} while ${trigger} is open (keyboard=${viaKeyboard}, settled=${settled})`,
+                    )
+                    .toEqual([true, true, true]);
                 }
               }
             }
+          };
+
+          const joinAudio = page.locator(e.joinAudio);
+          await checkTooltip(joinAudio);
+          await joinAudio.click();
+          await session.modPage.joinMicrophone({ shouldUnmute: false });
+          await session.modPage.shareWebcam();
+          targets.push(microphone, camera);
+
+          const requiredAdditionalTriggers = [e.startScreenSharing, e.reactionsButton, e.raiseHandBtn];
+          const optionalAdditionalTriggers = [e.minimizePresentation, e.mediaAreaButton];
+          const triggers = [audioArrow, videoArrow, microphone, camera];
+          for (const selector of requiredAdditionalTriggers) {
+            const control = page.locator(selector);
+            await expect(control).toBeVisible();
+            triggers.push(control);
           }
+          for (const selector of optionalAdditionalTriggers) {
+            const control = page.locator(selector);
+            if (
+              (await control.count()) &&
+              (await control.isVisible()) &&
+              (await control.evaluate((element) => element.id.startsWith('tooltip-trigger-')))
+            ) {
+              triggers.push(control);
+            }
+          }
+          const testedIds = new Set(await Promise.all(triggers.map((trigger) => trigger.getAttribute('id'))));
+          for (const trigger of await page
+            .locator('#ActionsBar button[id^="tooltip-trigger-"]:visible:enabled')
+            .all()) {
+            const id = await trigger.getAttribute('id');
+            if (!testedIds.has(id)) triggers.push(trigger);
+          }
+          for (const trigger of triggers) await checkTooltip(trigger);
 
           const slideSelector = page.locator(e.skipSlide);
           const initialSlide = await slideSelector.inputValue();
