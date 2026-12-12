@@ -102,6 +102,7 @@ const MediaArea = (props: MediaAreaProps) => {
         aria-expanded={menuOpen}
         aria-label={intl.formatMessage(intlMessages.mediaLabel)}
         data-test="mediaAreaButton"
+        avoidAdjacentControls={!deviceInfo.isMobile}
         accessKey={openMediaArea}
         label={intl.formatMessage(intlMessages.mediaLabel)}
         tooltipLabel={withShortcut(intl.formatMessage(intlMessages.mediaLabel), openMediaArea)}

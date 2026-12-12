@@ -46,6 +46,7 @@ const RaiseHandButton = (props) => {
   return (
     <Styled.RaiseHandButton
       data-test={raiseHand ? 'lowerHandBtn' : 'raiseHandBtn'}
+      avoidAdjacentControls={!deviceInfo.isMobile}
       icon="hand"
       label={intl.formatMessage(label)}
       tooltipLabel={withShortcut(intl.formatMessage(label), shortcuts.raisehand)}

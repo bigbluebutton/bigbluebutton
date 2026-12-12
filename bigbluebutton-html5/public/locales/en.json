@@ -624,6 +624,7 @@
     "app.muteWarning.label": "Click {unmuteIcon} to unmute yourself.",
     "app.muteWarning.disableMessage": "Mute alerts disabled until unmute",
     "app.muteWarning.tooltip": "Click to close and disable warning until next unmute",
+    "app.muteWarning.closeLabel": "Close and disable warning until next unmute",
     "app.unmute.modal.title": "A moderator is asking you to unmute",
     "app.unmute.modal.subtitle": "Please unmute your microphone",
     "app.unmute.modal.confirm.label": "Unmute",

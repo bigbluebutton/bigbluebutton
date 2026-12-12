@@ -241,6 +241,7 @@ const ScreenshareButton = ({
                 disabled={(!isConnected && !isScreenBroadcasting) || !screenshareDataSavingSetting || !amIPresenter}
                 icon={amIBroadcasting ? 'desktop' : 'desktop_off'}
                 data-test={dataTest}
+                avoidAdjacentControls={!deviceInfo.isMobile}
                 label={intl.formatMessage(intlMessages[`${info}Label`])}
                 description={intl.formatMessage(intlMessages[`${info}Desc`])}
                 color={amIBroadcasting ? 'primary' : 'default'}
