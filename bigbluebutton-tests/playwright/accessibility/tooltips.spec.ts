@@ -35,6 +35,13 @@ test.describe.parallel('Accessible tooltips', { tag: '@ci' }, () => {
     await expect(tooltip).toContainText('Connection status');
     await expect(connectionStatusButton).not.toHaveAttribute('aria-describedby', /.+/);
 
+    await modPage.locator(e.usersListSidebarButton).click();
+    const muteAllUsers = modPage.locator(e.muteAllUsers);
+    await muteAllUsers.focus();
+    await expect(tooltip).toContainText(e.muteAllUsersDescription);
+    await expect(muteAllUsers).toHaveAttribute('aria-describedby', /^(?!.*\btippy-).+$/);
+    await expect(muteAllUsers).toHaveAccessibleDescription(e.muteAllUsersDescription);
+
     // The tooltip says more than the name: it describes the control, and only it does
     const skipSlide = modPage.locator(e.skipSlide);
     await skipSlide.focus();

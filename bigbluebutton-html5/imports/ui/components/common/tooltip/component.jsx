@@ -203,13 +203,15 @@ class Tooltip extends Component {
 
     const elem = document.getElementById(this.tippySelectorId);
     const ownTippy = elem && elem._tippy;
-    if (ownTippy && title !== prevProps.title) {
-      ownTippy.setProps({ content: title, appendTo: document.body, aria: this.getAriaOptions() });
-      Tooltip.syncDescribedBy(ownTippy);
-    } else if (ownTippy && ownTippy.state.isShown && ownTippy.popperInstance) {
-      // The parent may have moved the element (e.g. a reordered list) without
-      // changing the title; a shown tooltip has to follow it.
-      ownTippy.popperInstance.update();
+    if (ownTippy) {
+      const aria = this.getAriaOptions();
+      if (title !== prevProps.title || aria.content !== ownTippy.props.aria.content) {
+        ownTippy.setProps({ content: title, appendTo: document.body, aria });
+        Tooltip.syncDescribedBy(ownTippy);
+      } else if (ownTippy.state.isShown && ownTippy.popperInstance) {
+        // The parent may have moved the element without changing the title.
+        ownTippy.popperInstance.update();
+      }
     }
 
     if (animations === syncedAnimations) return;
@@ -293,10 +295,8 @@ class Tooltip extends Component {
     return true;
   }
 
-  // The tooltip describes the element only when it says more than the
-  // element's name and keyboard shortcut (which aria-keyshortcuts exposes),
-  // so screen readers don't read the name twice: a tooltip whose text (without
-  // the shortcut) is already in the name, in any case, is not a description.
+  // Expose only tooltip text that adds to the element's name and description.
+  // aria-keyshortcuts already exposes the shortcut separately.
   // tippy never sets aria-expanded: menu triggers manage it themselves.
   getAriaOptions() {
     const { title } = this.props;
@@ -311,10 +311,16 @@ class Tooltip extends Component {
     const text = (shortcutSuffix && title && title.endsWith(shortcutSuffix)
       ? title.slice(0, -shortcutSuffix.length)
       : (title || '')).trim();
-    const repeatsName = !text
-      || (!!name && name.toLowerCase().includes(text.toLowerCase()));
+    const description = (element?.getAttribute('aria-describedby')?.match(/\S+/g) || [])
+      .filter((id) => !id.startsWith('tippy-'))
+      .map((id) => document.getElementById(id)?.textContent || '')
+      .join(' ');
+    const tooltipText = text.toLowerCase();
+    const repeatsText = !tooltipText
+      || name?.toLowerCase().includes(tooltipText)
+      || description.toLowerCase().includes(tooltipText);
 
-    return { content: repeatsName ? null : 'describedby', expanded: false };
+    return { content: repeatsText ? null : 'describedby', expanded: false };
   }
 
   endPassage() {
