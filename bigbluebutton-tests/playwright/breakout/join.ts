@@ -5,6 +5,7 @@ import { elements as e } from '../core/elements';
 import { getMeetingInfo } from '../core/endpoints';
 import { graphql, readRows } from '../core/graphql';
 import { Page } from '../core/page';
+import { getDefaultLocaleValue } from '../core/util';
 import {
   getCurrentSlideSrc,
   hasCurrentPresentationToastElement,
@@ -336,6 +337,31 @@ export class Join extends Create {
       expect(valueText).toBe(String(value));
     }
     const secondsInput = this.modPage.page.locator(e.breakoutRoomTimerSecondsInput);
+    const secondsDisplay = this.modPage.page.locator(e.breakoutRoomTimerSecondsDisplay);
+    const initialSeconds = await secondsDisplay.textContent();
+    await expect(secondsDisplay).toHaveAttribute('aria-hidden', 'true');
+    const unfocusedWrites = await secondsInput.evaluate(async (node: HTMLInputElement) => {
+      const descriptor = Object.getOwnPropertyDescriptor(node, 'value');
+      if (!descriptor?.set) throw new Error('Expected a tracked timer value');
+      const writes: string[] = [];
+      Object.defineProperty(node, 'value', {
+        ...descriptor,
+        set(value: string) {
+          writes.push(value);
+          descriptor.set?.call(this, value);
+        },
+      });
+      try {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 3300);
+        });
+        return writes;
+      } finally {
+        Object.defineProperty(node, 'value', descriptor);
+      }
+    });
+    expect(unfocusedWrites).toEqual([]);
+    await expect(secondsDisplay).not.toHaveText(initialSeconds ?? '');
     await secondsInput.focus();
     const focusedSeconds = await secondsInput.inputValue();
     const focusedValueText = await secondsInput.getAttribute('aria-valuetext');
@@ -370,7 +396,7 @@ export class Join extends Create {
     await secondsInput.blur();
     await this.modPage.page.waitForTimeout(2200);
     await minutesInput.focus();
-    await expect.poll(async () => Number(await secondsInput.inputValue())).toBeGreaterThan(50);
+    await expect.poll(async () => Number(await secondsDisplay.textContent())).toBeGreaterThan(50);
     await minutesInput.press('ArrowUp');
     await minutesInput.press('ArrowUp');
     await expect(minutesInput).toHaveValue('15');
@@ -414,8 +440,8 @@ export class Join extends Create {
       .poll(
         async () => {
           const [minutesValue, secondsValue] = await Promise.all([
-            minutesInput.inputValue(),
-            secondsInput.inputValue(),
+            this.modPage.page.locator(e.breakoutRoomTimerMinutesDisplay).textContent(),
+            secondsDisplay.textContent(),
           ]);
           return Number(minutesValue) * 60 + Number(secondsValue);
         },
@@ -478,8 +504,8 @@ export class Join extends Create {
       await this.modPage.waitAndClick(e.decreaseBreakoutTimeButton);
     }
 
-    await this.modPage.hasValue(
-      e.breakoutRoomTimerMinutesInput,
+    await this.modPage.hasText(
+      e.breakoutRoomTimerMinutesDisplay,
       '04',
       'should have the breakout room time remaining counting down on the main meeting',
     );
@@ -592,12 +618,12 @@ export class Join extends Create {
     );
 
     await this.modPage.dragDropSelector(e.moveUser, e.breakoutBox2);
-    await this.modPage.hasText(
-      e.smallToastMsg,
-      e.inviteSentRoom2,
-      `should appear the text "${e.inviteSentRoom2}" on the toast message after dropping the ` +
-        `attendee into the breakout room.`,
-    );
+    const roomLabel = getDefaultLocaleValue('app.createBreakoutRoom.room');
+    const transferToast = getDefaultLocaleValue('app.createBreakoutRoom.removedAndInvitedToast')
+      .replace('{userName}', 'Attendee')
+      .replace('{fromRoomName}', roomLabel.replace('{roomNumber}', '1'))
+      .replace('{toRoomName}', roomLabel.replace('{roomNumber}', '2'));
+    await this.modPage.hasText(e.smallToastMsg, transferToast, 'should report both rooms after moving the attendee');
 
     await this.userPage.hasElement(
       e.modalConfirmButton,

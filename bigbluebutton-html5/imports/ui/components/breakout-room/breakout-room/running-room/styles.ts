@@ -65,21 +65,25 @@ export const TimeUnitContainer = styled.div`
   gap: 0.25rem;
 `;
 
-export const TimerInput = styled.input<{ $selected?: boolean }>`
-  background: none;
-  border: none;
-  background-color: color-mix(in srgb, ${colorBlueLighter} 20%, transparent);
-  color: ${colorPrimary};
+const timerDigits = css`
   font-family: inherit;
   font-size: 2rem;
   line-height: 1.2;
   font-weight: 600;
-  border-radius: ${borderRadiusRounded};
   font-variant-numeric: tabular-nums;
   text-align: center;
   width: 5rem;
   height: 2.8rem;
   padding: 0.4rem 1rem 0.2rem 0;
+`;
+
+export const TimerInput = styled.input<{ $selected?: boolean }>`
+  background: none;
+  border: none;
+  background-color: color-mix(in srgb, ${colorBlueLighter} 20%, transparent);
+  ${timerDigits}
+  color: transparent;
+  border-radius: ${borderRadiusRounded};
   -moz-appearance: textfield;
   outline: none;
   transition: all 150ms ease;
@@ -91,6 +95,7 @@ export const TimerInput = styled.input<{ $selected?: boolean }>`
   }
 
   &:focus {
+    color: ${colorPrimary};
     outline: none;
     background-color: color-mix(in srgb, ${colorPrimary} 15%, transparent);
     box-shadow: 0 0 0 0.125rem ${colorPrimary};
@@ -106,6 +111,22 @@ export const TimerInput = styled.input<{ $selected?: boolean }>`
     cursor: not-allowed;
     opacity: .75;
     background-color: transparent;
+  }
+`;
+
+export const TimerDisplay = styled.span`
+  ${timerDigits}
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: ${colorPrimary};
+  pointer-events: none;
+
+  ${TimerInput}:focus + & {
+    visibility: hidden;
   }
 `;
 
@@ -499,6 +520,7 @@ export default {
   TimeInputGroup,
   TimeUnitContainer,
   TimerInput,
+  TimerDisplay,
   TimeUnitLabel,
   InputArrows,
   InputArrowButton,

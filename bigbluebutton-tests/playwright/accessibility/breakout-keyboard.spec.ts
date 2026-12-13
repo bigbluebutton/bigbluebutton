@@ -3,7 +3,26 @@ import { expect } from '@playwright/test';
 import { ELEMENT_WAIT_EXTRA_LONG_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
 import { test } from '../core/setup/fixtures';
+import { getLocaleValues } from '../options/util';
+import { constants as joinParams } from '../parameters/constants';
 import { MultiUsers } from '../user/multiusers';
+
+const breakoutMessages = {
+  room: 'app.createBreakoutRoom.room',
+  roomCard: 'app.createBreakoutRoom.roomCardLabel',
+  unassignedCard: 'app.createBreakoutRoom.unassignedUsersCardLabel',
+  moved: 'app.createBreakoutRoom.movedAnnouncement',
+  unassigned: 'app.createBreakoutRoom.movedToUnassignedAnnouncement',
+  invited: 'app.createBreakoutRoom.inviteSentToast',
+  transferred: 'app.createBreakoutRoom.removedAndInvitedToast',
+};
+
+function formatMessage(message: string, values: Record<string, string | number>) {
+  return message.replace(/\{(\w+)\}/g, (_, name: string) => String(values[name]));
+}
+
+const politeAlert = '#aria-polite-alert';
+const alertSlotTimeout = 20000;
 
 const firstMoveItem = '[data-test^="moveUserTo"]';
 
@@ -22,7 +41,14 @@ test.describe('Breakout room keyboard accessibility', { tag: '@ci' }, () => {
     await expect(countStatus).toHaveText('03');
     await roomCount.locator(e.decreaseRooms).press('Enter');
     await expect(countStatus).toHaveText('02');
-    await expect(modPage.page.locator(e.breakoutBox1)).toHaveAccessibleName('Room 1, Participants: 0');
+    const messages = await getLocaleValues(breakoutMessages, 'en');
+    const roomLabel = formatMessage(messages.roomCard, { roomName: 'Room 1', count: 0 });
+    const roomCard = modPage.page.getByRole('group', { name: roomLabel });
+    await expect(roomCard).toHaveAttribute('id', 'breakoutBox-1');
+    await expect(roomCard.locator('span').filter({ hasText: /^00$/ })).toHaveAttribute('aria-hidden', 'true');
+    const unassignedLabel = formatMessage(messages.unassignedCard, { count: 1 });
+    const unassignedCard = modPage.page.getByRole('group', { name: unassignedLabel });
+    await expect(unassignedCard.locator('span').filter({ hasText: /^01$/ })).toHaveAttribute('aria-hidden', 'true');
     const roomName = modPage.page.getByRole('button', { name: 'Rename Room 1' });
     await roomName.focus();
     await modPage.page.keyboard.press('Enter');
@@ -211,7 +237,12 @@ test.describe('Breakout room keyboard accessibility', { tag: '@ci' }, () => {
     await modPage.page.keyboard.press('Enter');
     await expect(modPage.page.locator(e.moveUserToRoom2)).toHaveText('Move to Blue');
     await modPage.page.locator(e.moveUserToRoom2).press('Enter');
-    await expect(modPage.page.locator(e.smallToastMsg)).toHaveText(`${secondRowText} was invited to Blue`);
+    const messages = await getLocaleValues(breakoutMessages, 'en');
+    const invite = formatMessage(messages.invited, { userName: secondRowText, roomName: 'Blue' });
+    const toast = page.locator(e.smallToastMsg).filter({ hasText: invite });
+    await expect(toast).toHaveCount(1);
+    expect(await toast.evaluate((element) => Boolean(element.closest('[role="alert"]')))).toBe(true);
+    await expect(page.locator(politeAlert)).not.toContainText(invite);
 
     await userPage.waitAndClick(e.breakoutRoomSidebarButton);
     await userPage.waitAndClick(e.joinFirstRoom);
@@ -235,6 +266,16 @@ test.describe('Breakout room keyboard accessibility', { tag: '@ci' }, () => {
 
     await modPage.page.keyboard.press('Enter');
     await modPage.page.locator(e.moveUserToRoom2).press('Enter');
+    const transfer = formatMessage(messages.transferred, {
+      userName: 'Attendee',
+      fromRoomName: 'Room 1',
+      toRoomName: 'Blue',
+    });
+    await expect(page.locator(e.smallToastMsg).filter({ hasText: transfer })).toBeVisible();
+    await expect(page.locator(politeAlert)).not.toContainText(transfer);
+    await expect(page.locator(politeAlert)).not.toContainText(
+      formatMessage(messages.moved, { userName: 'Attendee', roomName: 'Blue', count: 1 }),
+    );
     await userPage.waitAndClick(e.modalConfirmButton);
     await expect(modPage.page.locator(e.breakoutBox2)).toContainText('Attendee', { timeout: 20000 });
     await expect(modPage.page.locator(e.breakoutBox2)).toBeFocused();
@@ -248,6 +289,91 @@ test.describe('Breakout room keyboard accessibility', { tag: '@ci' }, () => {
     await modPage.page.keyboard.press('Enter');
     await modPage.page.locator(e.moveUserToMainRoom).press('Enter');
     await expect(modPage.page.locator(e.breakoutBox2)).not.toContainText('Attendee');
+    await expect(page.locator(politeAlert)).toHaveText(
+      formatMessage(messages.unassigned, { userName: 'Attendee', count: 2 }),
+      { timeout: alertSlotTimeout },
+    );
+    const unassignedLabel = formatMessage(messages.unassignedCard, { count: 2 });
+    await expect(
+      page.getByRole('group', { name: unassignedLabel }).locator('span').filter({ hasText: /^02$/ }),
+    ).toHaveAttribute('aria-hidden', 'true');
+    const roomLabel = formatMessage(messages.roomCard, { roomName: 'Blue', count: 0 });
+    await expect(
+      page.getByRole('group', { name: roomLabel }).locator('span').filter({ hasText: /^00$/ }),
+    ).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  test('announces only the final assignment in a burst of arrow moves', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    const session = new MultiUsers(browser, context);
+    await session.initPages(page, testInfo);
+    const { modPage } = session;
+    const messages = await getLocaleValues(breakoutMessages, 'en');
+
+    await modPage.waitAndClick(e.breakoutRoomSidebarButton);
+    await page.getByRole('button', { name: 'Rename Room 1' }).press('Enter');
+    const roomInput = page.getByRole('textbox', { name: 'Room name' });
+    await roomInput.fill('Blue');
+    await roomInput.press('Enter');
+
+    const unassignedMove = page.getByLabel('Attendee, Unassigned Users').locator(e.moveUserMenuButton);
+    await unassignedMove.focus();
+    for (const key of ['ArrowRight', 'ArrowRight', 'ArrowLeft']) {
+      await page.keyboard.press(key);
+    }
+    const alert = page.locator(politeAlert);
+    await expect(alert).toHaveText(
+      formatMessage(messages.moved, { userName: 'Attendee', roomName: 'Blue', count: 1 }),
+      { timeout: alertSlotTimeout },
+    );
+    await expect(page.locator(e.smallToastMsg)).toHaveCount(0);
+    await page.getByLabel('Attendee, Blue').locator(e.moveUserMenuButton).press('ArrowLeft');
+    await expect(alert).toHaveText(formatMessage(messages.unassigned, { userName: 'Attendee', count: 2 }), {
+      timeout: alertSlotTimeout,
+    });
+  });
+
+  test('uses the localized default room name and translated invite in Brazilian Portuguese', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    const session = new MultiUsers(browser, context);
+    await session.initModPage(page, { testInfo, joinParameter: joinParams.overrideDefaultLocale });
+    await session.initUserPage(context, { testInfo });
+    const { modPage, userPage } = session;
+    const messages = await getLocaleValues(breakoutMessages, 'pt-BR');
+    const roomName = formatMessage(messages.room, { roomNumber: 1 });
+    await modPage.waitAndClick(e.breakoutRoomSidebarButton);
+
+    const room = page.locator(e.breakoutBox1);
+    await expect(room).toHaveAccessibleName(formatMessage(messages.roomCard, { roomName, count: 0 }));
+    const move = page
+      .locator(e.breakoutBox0)
+      .getByText('Attendee', { exact: true })
+      .locator('..')
+      .locator(e.moveUserMenuButton);
+    await move.press('ArrowRight');
+    await expect(page.locator(politeAlert)).toHaveText(
+      formatMessage(messages.moved, { userName: 'Attendee', roomName, count: 1 }),
+      { timeout: alertSlotTimeout },
+    );
+    await modPage.waitAndClick(e.createBreakoutRoomsButton);
+    await userPage.waitAndClick(e.modalDismissButton);
+    await expect(room).toHaveAccessibleName(formatMessage(messages.roomCard, { roomName, count: 0 }));
+    await page
+      .locator(e.breakoutBox0)
+      .getByText('Attendee', { exact: true })
+      .locator('..')
+      .locator(e.moveUserMenuButton)
+      .press('Enter');
+    await page.locator(e.moveUserToRoom1).press('Enter');
+    await expect(page.locator(e.smallToastMsg)).toHaveText(
+      formatMessage(messages.invited, { userName: 'Attendee', roomName }),
+    );
   });
 
   test('keeps focus when a participant is unassigned from a running room', async ({

@@ -51,9 +51,13 @@ const intlMessages = defineMessages({
     id: 'app.createBreakoutRoom.keyboardInstructions',
     description: 'Keyboard instructions for assigning participants before breakout rooms start',
   },
-  participants: {
-    id: 'app.userList.participantsTitle',
-    description: 'Participants label',
+  roomCardLabel: {
+    id: 'app.createBreakoutRoom.roomCardLabel',
+    description: 'Accessible room card label with participant count',
+  },
+  unassignedUsersCardLabel: {
+    id: 'app.createBreakoutRoom.unassignedUsersCardLabel',
+    description: 'Accessible unassigned users card label with participant count',
   },
 });
 
@@ -157,7 +161,7 @@ const SidebarRoomAssignment: React.FC<ChildComponentProps> = ({
   );
 
   const roomCardLabel = (roomName: string, participantCount: number) => (
-    `${roomName}, ${intl.formatMessage(intlMessages.participants)}: ${participantCount}`
+    intl.formatMessage(intlMessages.roomCardLabel, { roomName, count: participantCount })
   );
 
   const unassignedRoom = rooms[0];
@@ -172,7 +176,9 @@ const SidebarRoomAssignment: React.FC<ChildComponentProps> = ({
       <Styled.UsersSection
         id="breakoutBox-0"
         role="group"
-        aria-label={unassignedUsersLabel}
+        aria-label={intl.formatMessage(intlMessages.unassignedUsersCardLabel, {
+          count: unassignedUsers.length,
+        })}
         onDrop={drop(0)}
         onDragOver={allowDrop}
         tabIndex={0}
@@ -181,7 +187,7 @@ const SidebarRoomAssignment: React.FC<ChildComponentProps> = ({
       >
         <Styled.UsersSectionHeader>
           <span>{intl.formatMessage(intlMessages.unassignedUsers)}</span>
-          <Styled.UserCount>{roomPadNum(unassignedUsers.length)}</Styled.UserCount>
+          <Styled.UserCount aria-hidden="true">{roomPadNum(unassignedUsers.length)}</Styled.UserCount>
         </Styled.UsersSectionHeader>
         {unassignedUsers.length > 0 && (
           <Styled.UsersList>
@@ -280,7 +286,7 @@ const SidebarRoomAssignment: React.FC<ChildComponentProps> = ({
                   </Styled.RoomCardName>
                 )}
                 <Styled.RoomCardRight>
-                  <Styled.RoomCardCount>
+                  <Styled.RoomCardCount aria-hidden="true">
                     {roomPadNum(usersInRoom.length)}
                   </Styled.RoomCardCount>
                   <Styled.RoomCardIcon>
