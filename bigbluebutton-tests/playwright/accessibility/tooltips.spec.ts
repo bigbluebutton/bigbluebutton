@@ -353,7 +353,14 @@ for (const [width, height] of [
             const cameraMenu = page.locator(e.dropdownWebcamButton);
             await clickControlPoint(page, cameraMenu, 0.5);
             await expect(cameraMenu).toHaveAttribute('aria-expanded', 'true');
+            const menuId = await cameraMenu.getAttribute('aria-controls');
+            expect(menuId, 'the camera trigger should identify its open menu').toBeTruthy();
+            const popup = page.locator(`[id="${menuId}"]`);
+            await expect(popup).toBeVisible();
             await page.keyboard.press('Escape');
+            // The modal backdrop can still cover the camera toggle after aria-expanded changes.
+            await expect(popup).toHaveCount(0);
+            await expect(cameraMenu).toBeFocused();
           }
           await videoArrow.focus();
           await expect(tooltip).toBeVisible();
