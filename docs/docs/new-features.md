@@ -274,6 +274,7 @@ For full details on what is new in BigBlueButton 4.0, see the release notes.
 
 Recent releases:
 
+- [4.0.7](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v4.0.7)
 - [4.0.6](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v4.0.6)
 - [4.0.5](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v4.0.5)
 - [4.0.4](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v4.0.4)
@@ -421,15 +422,17 @@ Two related behaviour changes ship with it. The server now rejects the `video` s
 
 #### Plugin SDK 1.0 pre-release
 
-The HTML5 client now uses `bigbluebutton-html-plugin-sdk` `1.0.0-beta.3`, and `html5PluginSdkVersion` defaults to the same value. This is a breaking change for plugins: a pre-release SDK only satisfies a `requiredSdkVersion` range that names a `1.0.0` pre-release, so manifests declaring `0.x` ranges such as `^0.1.26` or `~0.0.77` are rejected and each meeting records a plugin load failure in `bbb-apps-akka`.
+The HTML5 client now uses `bigbluebutton-html-plugin-sdk` `1.0.0-beta.4` (`1.0.0-beta.3` until BigBlueButton 4.0.7), and `html5PluginSdkVersion` defaults to the same value. This is a breaking change for plugins: a pre-release SDK only satisfies a `requiredSdkVersion` range that names a `1.0.0` pre-release, so manifests declaring `0.x` ranges such as `^0.1.26` or `~0.0.77` are rejected and each meeting records a plugin load failure in `bbb-apps-akka`.
 
 Plugin authors should publish manifests with a range that names the pre-release, for example `^1.0.0-beta.1`, which also accepts the final `1.0.0` and later `1.x` releases. To keep one manifest loading on 4.0 pre-releases up to 4.0.0-rc.4, which run the `0.1.x` SDK, add the `0.1.x` range: `^0.1.5 || ^1.0.0-beta.1`. Update the manifests of the plugins you deploy before, or together with, the upgrade. See [SDK version compatibility](/plugins#sdk-version-compatibility).
 
-If you set `html5PluginSdkVersion` in `/etc/bigbluebutton/bbb-web.properties`, remove it or update it to `1.0.0-beta.3`. An override keeps manifests being validated against an SDK version different from the one the client actually runs.
+If you set `html5PluginSdkVersion` in `/etc/bigbluebutton/bbb-web.properties`, remove it or update it to `1.0.0-beta.4`. An override keeps manifests being validated against an SDK version different from the one the client actually runs.
+
+BigBlueButton 4.0.8 moved the SDK from `1.0.0-beta.3` to `1.0.0-beta.4`. A manifest range that names an earlier `1.0.0` pre-release, such as `^1.0.0-beta.1`, accepts it, so such manifests need no change. A manifest that requires exactly `1.0.0-beta.3` has to be updated, and one that requires `^1.0.0-beta.4` does not load on BigBlueButton 4.0.7 or earlier.
 
 #### Static CSS classes for custom styles
 
-Added in BigBlueButton 4.0.1. The class names the client generates for its components change from build to build, so a custom stylesheet or a theme plugin had to find elements by their `data-test` attributes and their position in the page. Key components now also carry fixed class names with a `bbb-` prefix: `bbb-<block>` for a component (`bbb-navigation`, `bbb-avatar`), `bbb-<block>__<element>` for a part of it (`bbb-navigation__item`, `bbb-chat-message__time`) and `bbb-<block>--<state>` for a state (`bbb-avatar--presenter`, `bbb-mute-toggle--muted`). They cover the navigation sidebar, the sidebar panels, chat, the user list, buttons, the actions bar and nav bar, the talking indicator, the presentation and webcams. BigBlueButton 4.0.5 adds classes for the raised hands list, action buttons, menus and their items, the modal close button, the media sharing panel and presentation uploader, the pinned chat message, chat message reactions, the chat reply preview, the camera page controls, the auxiliary sidebar panel of Multi-Functional Mode, and the poll panel. See [Static CSS classes for client elements](/administration/customize#static-css-classes-for-client-elements).
+Added in BigBlueButton 4.0.1. The class names the client generates for its components change from build to build, so a custom stylesheet or a theme plugin had to find elements by their `data-test` attributes and their position in the page. Key components now also carry fixed class names with a `bbb-` prefix: `bbb-<block>` for a component (`bbb-navigation`, `bbb-avatar`), `bbb-<block>__<element>` for a part of it (`bbb-navigation__item`, `bbb-chat-message__time`) and `bbb-<block>--<state>` for a state (`bbb-avatar--presenter`, `bbb-mute-toggle--muted`). They cover the navigation sidebar, the sidebar panels, chat, the user list, buttons, the actions bar and nav bar, the talking indicator, the presentation and webcams. BigBlueButton 4.0.5 adds classes for the raised hands list, action buttons, menus and their items, the modal close button, the media sharing panel and presentation uploader, the pinned chat message, chat message reactions, the chat reply preview, the camera page controls, the auxiliary sidebar panel of Multi-Functional Mode, and the poll panel. See [Static CSS classes for client elements](/administration/customize#static-css-classes-for-client-elements). Since BigBlueButton 4.0.8 the client also exposes its theme: the document element carries `data-bbb-theme` (`light` or `dark`), and an element marked with `data-ignore-dark-theme-inline` keeps its inline styles in the dark theme. See [Following the client theme](/plugins#following-the-client-theme).
 
 #### Removing deprecated layout options
 
@@ -472,7 +475,7 @@ The deprecated REST endpoint `/api/rest/clientSettings` has been removed. Client
 #### Value changed
 
 - `defaultMeetingLayout` default changed from `CUSTOM_LAYOUT` to `UNIFIED_LAYOUT`. Accepted values are now `UNIFIED_LAYOUT` (default), plus the hybrid/niche options `CAMERAS_ONLY`, `PARTICIPANTS_AND_CHAT_ONLY`, `PRESENTATION_ONLY`, and `MEDIA_ONLY`. The previous values `CUSTOM_LAYOUT`, `SMART_LAYOUT`, `PRESENTATION_FOCUS`, and `VIDEO_FOCUS` are no longer accepted.
-- `html5PluginSdkVersion` bumped from `0.1.17` to `1.0.0-beta.3`. Plugins whose `requiredSdkVersion` only covers the `0.x` SDK no longer load; see [Plugin SDK 1.0 pre-release](#plugin-sdk-10-pre-release).
+- `html5PluginSdkVersion` bumped from `0.1.17` to `1.0.0-beta.3`, and to `1.0.0-beta.4` in BBB 4.0.8. Plugins whose `requiredSdkVersion` only covers the `0.x` SDK no longer load; see [Plugin SDK 1.0 pre-release](#plugin-sdk-10-pre-release).
 - `disabledFeatures` accepts a new value: `pinChatMessage` (alongside the existing chat-related options).
 - `disabledFeatures` no longer lists `captions` as an option. It has had no effect since BBB 3.0, when typed captions moved to a plugin. A server that still sets it in `bbb-web.properties` keeps working: the value is accepted and ignored. Use `liveTranscription` to disable automatic transcription.
 - `disabledFeatures` accepts a new value: `lockSettings`, added in BBB 4.0.5 (no viewer restriction applies; see [Disable lock settings per meeting](#disable-lock-settings-per-meeting)).
