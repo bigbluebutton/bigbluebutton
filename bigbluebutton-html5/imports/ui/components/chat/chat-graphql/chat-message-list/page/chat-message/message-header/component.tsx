@@ -22,7 +22,10 @@ interface ChatMessageHeaderProps {
   sameSender: boolean;
   deleteTime: Date | null;
   editTime: Date | null;
-  role: string;
+  nameId: string;
+  timeId: string;
+  offlineId: string;
+  editedId: string;
   actions?: React.ReactNode;
 }
 
@@ -33,16 +36,20 @@ const ChatMessageHeader: React.FC<ChatMessageHeaderProps> = ({
   dateTime,
   deleteTime,
   editTime,
-  role,
+  nameId,
+  timeId,
+  offlineId,
+  editedId,
   actions,
 }) => {
   const intl = useIntl();
   if (sameSender) return null;
 
   return (
-    <Styled.HeaderContent className="bbb-chat-message__header" role={role}>
+    <Styled.HeaderContent className="bbb-chat-message__header">
       <Styled.ChatHeaderText>
         <Styled.ChatUserName
+          id={nameId}
           className="bbb-chat-message__name"
           currentlyInMeeting={currentlyInMeeting}
         >
@@ -50,7 +57,7 @@ const ChatMessageHeader: React.FC<ChatMessageHeaderProps> = ({
         </Styled.ChatUserName>
         {
           currentlyInMeeting ? null : (
-            <Styled.ChatUserOffline>
+            <Styled.ChatUserOffline id={offlineId}>
               {`(${intl.formatMessage(intlMessages.offline)})`}
             </Styled.ChatUserOffline>
           )
@@ -65,7 +72,7 @@ const ChatMessageHeader: React.FC<ChatMessageHeaderProps> = ({
           <Tooltip title={intl.formatTime(editTime)}>
             <Styled.EditLabel data-test="chatMessageEditedLabel">
               <Icon iconName="pen_tool" />
-              <span>{intl.formatMessage(intlMessages.edited)}</span>
+              <span id={editedId}>{intl.formatMessage(intlMessages.edited)}</span>
             </Styled.EditLabel>
           </Tooltip>
         )}
@@ -74,7 +81,7 @@ const ChatMessageHeader: React.FC<ChatMessageHeaderProps> = ({
             <Icon iconName="delete" />
           </Styled.EditLabel>
         )}
-        <Styled.ChatTime className="bbb-chat-message__time">
+        <Styled.ChatTime id={timeId} className="bbb-chat-message__time">
           <FormattedTime value={dateTime} />
         </Styled.ChatTime>
       </Styled.ChatHeaderText>

@@ -24,6 +24,7 @@ interface ChatPollContentProps {
   metadata: string;
   height?: number;
   createdAt?: string;
+  summaryId?: string;
 }
 
 export interface ChatPollContentHandle {
@@ -108,7 +109,9 @@ function assertAsMetadata(metadata: unknown): asserts metadata is Metadata {
 }
 
 const ChatPollContent = forwardRef<ChatPollContentHandle, ChatPollContentProps>((
-  { metadata, height, createdAt },
+  {
+    metadata, height, createdAt, summaryId,
+  },
   ref,
 ) => {
   const intl = useIntl();
@@ -219,7 +222,7 @@ const ChatPollContent = forwardRef<ChatPollContentHandle, ChatPollContentProps>(
           </ResponsiveContainer>
         </div>
       </Styled.PollWrapper>
-      <p className="sr-only">
+      <p id={summaryId} className="sr-only">
         {pollData.questionText ? `${pollData.questionText}: ` : ''}
         {`${translatedAnswers
           .map((a: Answers & { pollAnswer: string }) => `${a.isCorrectAnswer ? `${intl.formatMessage(intlMessages.correctAnswer)}: ` : ''}${a.pollAnswer}: ${a.numVotes} ${

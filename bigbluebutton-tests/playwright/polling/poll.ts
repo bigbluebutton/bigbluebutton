@@ -670,6 +670,20 @@ export class Polling extends MultiUsers {
       lastChatPollMessageTextUser,
       'should display the poll results on the chat for the attendee',
     ).toBeVisible();
+    const pollMessageItem = this.modPage.page
+      .locator(e.chatMessageItem)
+      .filter({ has: this.modPage.page.locator(e.chatPollMessageText) })
+      .last();
+    const pollMessageName = await pollMessageItem.evaluate((item) => {
+      const labelledBy = item.getAttribute('aria-labelledby') || '';
+      return labelledBy
+        .split(/\s+/)
+        .map((id) => document.getElementById(id)?.textContent ?? '')
+        .join(' ');
+    });
+    // the name points at the summary paragraph only: the answers list repeats each answer as "A — 1"
+    expect(pollMessageName, 'should name the poll message from its summary').toContain('A: 1 vote');
+    expect(pollMessageName, 'should not name the poll message from the repeated answers list').not.toMatch(/ — \d/);
   }
 
   async pollResultsOnWhiteboard() {
