@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# The version answer is XML unless the request's Content-Type is
+# application/json (version.fields.json): Accept doesn't choose it, so
+# Accept: application/json still gets XML.
+id: version.format.accept-xml
+title: The version answer is XML with Accept ${accept}
+endpoint: version
+class: contract
+tags: [ci]
+variants:
+  - {id: xml, vars: {accept: application/xml}}
+  - {id: json, vars: {accept: application/json}}
+steps:
+  - call: ""
+    headers: {Accept: "${accept}"}
+    expect: {returncode: SUCCESS, format: xml}

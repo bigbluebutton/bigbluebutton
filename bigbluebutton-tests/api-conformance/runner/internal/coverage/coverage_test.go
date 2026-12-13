@@ -6,6 +6,9 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -102,9 +105,110 @@ func TestIgnoredAndEmptyScope(t *testing.T) {
 	if s.Total.Lines != (Counter{90, 14}) {
 		t.Errorf("total lines %+v", s.Total.Lines)
 	}
+	// Nothing to compare there, so the baseline leaves it out.
+	if _, ok := s.Baseline(cfg.Scope).Packages["org.bigbluebutton.api2.domain"]; ok {
+		t.Error("the baseline has a package with no method left in it")
+	}
 	cfg.Scope, cfg.Methods = []string{"org.bigbluebutton.nope"}, nil
-	if s, probs := Summarize(rep, cfg); len(probs) != 1 || !strings.Contains(probs[0], "no method in scope") || s.Total.Methods.Total() != 0 {
+	s, probs = Summarize(rep, cfg)
+	if len(probs) != 2 || !strings.Contains(probs[0], "no package in org.bigbluebutton.nope") ||
+		!strings.Contains(probs[1], "no method in scope") || s.Total.Methods.Total() != 0 {
 		t.Errorf("empty scope: problems %v, total %+v", probs, s.Total.Methods)
+	}
+	// One misspelt entry among good ones is a problem too.
+	cfg.Scope = []string{"org.bigbluebutton.api", "org.bigbluebutton.apii"}
+	if _, probs := Summarize(rep, cfg); len(probs) != 1 || !strings.Contains(probs[0], "no package in org.bigbluebutton.apii") {
+		t.Errorf("misspelt scope entry: problems %v", probs)
+	}
+}
+
+func TestGroups(t *testing.T) {
+	rep, cfg := load(t)
+	cfg.Methods = []Entry{
+		// A single entry claims first, whatever the groups say.
+		{Class: "org.bigbluebutton.api.MeetingService", Method: "endMeeting", Outcome: OutcomeCase, Ref: "end.x"},
+		// The first group that matches claims: the log overloads, without
+		// their descs, and not the reached createMeeting.
+		{Classes: "org.bigbluebutton.api.*", Methods: "log|createMeeting", Outcome: OutcomeExcluded, Reason: "logging"},
+		{Classes: "org.bigbluebutton.**", Outcome: OutcomeLeftover, Ref: "leftovers.md#all"},
+		// Matches only what earlier ones claim: idle.
+		{Classes: "org.bigbluebutton.api.MeetingService", Methods: "log", Outcome: OutcomeExcluded, Reason: "again"},
+		// Matches no kept method: an ignored one, then a misspelt class.
+		{Classes: "org.bigbluebutton.api2.domain.Thing", Methods: "copy", Outcome: OutcomeExcluded, Reason: "x"},
+		{Classes: "org.bigbluebutton.api.MeetingServise", Outcome: OutcomeExcluded, Reason: "x"},
+	}
+	if err := compileGroups(cfg); err != nil {
+		t.Fatal(err)
+	}
+	s, probs := Summarize(rep, cfg)
+	if len(probs) != 2 || !strings.Contains(probs[0], "api2.domain.Thing copy: the group matches no method") ||
+		!strings.Contains(probs[1], "MeetingServise: the group matches no method") {
+		t.Errorf("problems %q", probs)
+	}
+	if s.Total.Untriaged != 0 || s.Total.Triaged[OutcomeCase] != 1 || s.Total.Triaged[OutcomeExcluded] != 2 || s.Total.Triaged[OutcomeLeftover] != 1 {
+		t.Errorf("untriaged %d, triaged %v", s.Total.Untriaged, s.Total.Triaged)
+	}
+	if !reflect.DeepEqual(s.Idle, []string{"org.bigbluebutton.api.MeetingService log"}) {
+		t.Errorf("idle %q", s.Idle)
+	}
+}
+
+// compileGroups compiles cfg's groups as LoadConfig does, for entries set
+// in code.
+func compileGroups(cfg *Config) error {
+	cfg.groups = nil
+	for i, e := range cfg.Methods {
+		if e.Classes == "" {
+			continue
+		}
+		rule, err := compileRule(e.Classes, e.Methods, true)
+		if err != nil {
+			return err
+		}
+		cfg.groups = append(cfg.groups, compiledGroup{i, rule})
+	}
+	return nil
+}
+
+// TestScalaRules checks the forwarder and companion rules: each leaves out
+// only the methods of its kind among the ones its classes match.
+func TestScalaRules(t *testing.T) {
+	f, err := os.Open("testdata/scala.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	rep, err := ParseXML(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := filepath.Join(t.TempDir(), "triage.yaml")
+	yaml := "scope: [org.bigbluebutton.api2]\nignore:\n" +
+		"  - {classes: \"org.bigbluebutton.api2.**\", forwarders: true, reason: Scala static forwarders}\n" +
+		"  - {classes: \"org.bigbluebutton.api2.**\", companions: true, reason: case class companions' apply}\n"
+	if err := os.WriteFile(name, []byte(yaml), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := LoadConfig(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, probs := Summarize(rep, cfg)
+	if len(probs) > 0 || s.Ignored != 4 {
+		t.Fatalf("problems %v, %d ignored, want three forwarders and Thing$'s apply", probs, s.Ignored)
+	}
+	var kept []string
+	for _, ids := range s.Reached {
+		kept = append(kept, ids...)
+	}
+	for _, m := range s.Untriaged {
+		kept = append(kept, strings.TrimPrefix(m.ID(false), m.Package+"."))
+	}
+	sort.Strings(kept)
+	want := []string{"MsgBuilder#helper", "MsgBuilder#onlyHere", "MsgBuilder$#build", "MsgBuilder$#buildOther", "MsgBuilder$#helper",
+		"Other$#apply", "Thing#<init>", "Thing$#apply", "Thing$#make"}
+	if !reflect.DeepEqual(kept, want) {
+		t.Errorf("kept %q, want %q", kept, want)
 	}
 }
 
@@ -139,6 +243,91 @@ func TestTriageProblems(t *testing.T) {
 	}
 }
 
+func TestGlob(t *testing.T) {
+	for _, tt := range []struct {
+		glob, class string
+		want        bool
+	}{
+		{"a.*", "a.B", true},
+		{"a.*", "a.b.C", false},
+		{"a.**", "a.b.C", true},
+		{"a.**$", "a.b.C$", true},
+		{"a.**$", "a.b.C", false},
+		{"a.{B,C}*", "a.Cx", true},
+		{"a.{B,C}*", "a.D", false},
+		{"a.{B,C.D}", "a.C.D", true},
+		{"a.{B,}", "a.", true},
+		{"a.B{$,}", "a.B$", true},
+		{"a.B{$,}", "a.B$1", false},
+	} {
+		re, err := globRegexp(tt.glob)
+		if err != nil {
+			t.Fatalf("%s: %v", tt.glob, err)
+		}
+		if got := re.MatchString(tt.class); got != tt.want {
+			t.Errorf("%s matches %s: %v, want %v", tt.glob, tt.class, got, tt.want)
+		}
+	}
+}
+
+func TestCheckRefs(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "cases", "end"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "coverage"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	md := "# bbb-web code\n\n## User2 model\n\n```\n## Not a heading\n```\n\n## The `Prop2` classes!\n\n## User2 model\n\n#No space\n" +
+		"\n### Closed ##\n\n   ## Indented\n\n~~~\n## Tilde fenced\n~~~\n\n    ## Code, four spaces in\n" +
+		"\n````md\n```\n## Inside a longer fence\n```go\n~~~\n## Still inside\n````\n\n## After the fences\n" +
+		"\n``` not `a` fence\n## After a run that opens no fence\n" +
+		"\n## Again\n\n## Again\n\n## Again-1\n"
+	for name, data := range map[string]string{"coverage/leftovers.md": md, "cases/end/x.yaml": "id: x\n"} {
+		if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(name)), []byte(data), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	refs := []string{
+		"cases/end/x.yaml",                  // a case file
+		"coverage/leftovers.md#user2-model", // a heading
+		"coverage/leftovers.md#user2-model-1",
+		"coverage/leftovers.md#the-prop2-classes",
+		"https://github.com/bigbluebutton/bigbluebutton/issues/1", // a URL
+		"T25",                                 // no slash: not a path
+		"cases/end/y.yaml",                    // missing
+		"coverage/leftovers.md#not-a-heading", // in a code block
+		"coverage/leftovers.md#no-space",
+		"cases/end/x.yaml#anchor",        // not Markdown: the fragment isn't checked
+		"coverage/leftovers.md#closed",   // the closing # left out
+		"coverage/leftovers.md#indented", // up to three spaces in
+		"coverage/leftovers.md#tilde-fenced",
+		"coverage/leftovers.md#code-four-spaces-in",
+		"coverage/leftovers.md#inside-a-longer-fence", // a shorter run doesn't close it
+		"coverage/leftovers.md#still-inside",          // nor does another mark, or a run with text after it
+		"coverage/leftovers.md#after-the-fences",
+		"coverage/leftovers.md#after-a-run-that-opens-no-fence",
+		"coverage/leftovers.md#again-1-1", // the third: again-1 is the second's
+	}
+	cfg := &Config{}
+	for _, r := range refs {
+		cfg.Methods = append(cfg.Methods, Entry{Class: "a.B", Method: "m", Outcome: OutcomeCase, Ref: r})
+	}
+	got := strings.Join(CheckRefs(cfg, root), "\n")
+	want := strings.Join([]string{
+		"methods[6] (a.B#m): ref cases/end/y.yaml: no such file in the suite",
+		"methods[7] (a.B#m): ref coverage/leftovers.md#not-a-heading: no such heading",
+		"methods[8] (a.B#m): ref coverage/leftovers.md#no-space: no such heading",
+		"methods[12] (a.B#m): ref coverage/leftovers.md#tilde-fenced: no such heading",
+		"methods[13] (a.B#m): ref coverage/leftovers.md#code-four-spaces-in: no such heading",
+		"methods[14] (a.B#m): ref coverage/leftovers.md#inside-a-longer-fence: no such heading",
+		"methods[15] (a.B#m): ref coverage/leftovers.md#still-inside: no such heading",
+	}, "\n")
+	if got != want {
+		t.Errorf("CheckRefs:\n%s\nwant:\n%s", got, want)
+	}
+}
+
 func TestLoadConfigProblems(t *testing.T) {
 	dir := t.TempDir()
 	name := filepath.Join(dir, "triage.yaml")
@@ -150,6 +339,14 @@ func TestLoadConfigProblems(t *testing.T) {
 		{"scope: [a]\nmethods: [{class: a.B, method: m, outcome: excluded}]\n", "needs reason"},
 		{"scope: [a]\nmethods: [{class: a.B, method: m, outcome: maybe}]\n", "isn't one of"},
 		{"scope: [a]\nextra: 1\n", "not found"},
+		{"scope: [a]\nmethods: [{classes: a.B, class: a.B, method: m, outcome: excluded, reason: r}]\n", "not both"},
+		{"scope: [a]\nmethods: [{class: a.B, methods: m, outcome: excluded, reason: r}]\n", "methods is a group's"},
+		{"scope: [a]\nmethods: [{classes: a.B, methods: '(', outcome: excluded, reason: r}]\n", "methods: error parsing"},
+		{"scope: [a]\nmethods: [{classes: a.B, outcome: leftover}]\n", "a leftover needs ref"},
+		{"scope: [a]\nignore: [{classes: a, forwarders: true}]\n", "say why"},
+		{"scope: [a]\nignore: [{classes: 'a.{B,C', methods: x, reason: r}]\n", "isn't closed"},
+		{"scope: [a]\nignore: [{classes: 'a.{B,{C}}', methods: x, reason: r}]\n", "don't nest"},
+		{"scope: [a]\nmethods: [{classes: 'a.B}', outcome: excluded, reason: r}]\n", "classes: \"a.B}\""},
 	} {
 		if err := os.WriteFile(name, []byte(tt.yaml), 0o644); err != nil {
 			t.Fatal(err)
@@ -175,27 +372,37 @@ func TestBaseline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if drops := Compare(b, s, cfg, 0); len(drops) != 0 {
-		t.Errorf("a run compared with its own baseline drops: %+v", drops)
+	if got := b.Packages["org.bigbluebutton.api"].Reached; !reflect.DeepEqual(got, []string{"MeetingService#createMeeting"}) {
+		t.Errorf("api's reached methods %q", got)
 	}
-	// Fewer reached methods in api: a drop there and in the total, past
-	// the tolerance; within a wide tolerance, none.
-	b.Packages["org.bigbluebutton.api"] = Totals{Methods: Counter{3, 1}}
-	b.Total.Methods = Counter{6, 1}
-	drops := Compare(b, s, cfg, 0.5)
-	if len(drops) != 2 || drops[0].Package != "org.bigbluebutton.api" || drops[1].Package != "total" {
-		t.Errorf("drops %+v", drops)
+	if lost := Compare(b, s); len(lost) != 0 {
+		t.Errorf("a run compared with its own baseline lost %q", lost)
 	}
-	if drops := Compare(b, s, cfg, 60); len(drops) != 0 {
-		t.Errorf("within tolerance: %+v", drops)
+	if why := b.Mismatch(cfg); why != "" {
+		t.Errorf("mismatch %q", why)
 	}
-	// A package gone from the report dropped to nothing; one no longer in
-	// scope is left out.
-	b.Packages["org.bigbluebutton.api.gone"] = Totals{Methods: Counter{1, 0}}
-	b.Packages["org.bigbluebutton.elsewhere"] = Totals{Methods: Counter{1, 0}}
-	if drops := Compare(b, s, cfg, 60); len(drops) != 1 || drops[0].Package != "org.bigbluebutton.api.gone" {
-		t.Errorf("gone package: %+v", drops)
+	// What counts: a method the baseline reached that the run has, in scope
+	// and not ignored, but doesn't reach, and a name overloaded since when
+	// none of its overloads is reached (log). A method gone from the code,
+	// an ignored method and one out of scope don't. A package the report
+	// has no method in at all is lost whole.
+	b.Packages["org.bigbluebutton.api"] = Totals{Reached: []string{"MeetingService#createMeeting", "MeetingService#endMeeting",
+		"MeetingService#gone", "MeetingService#log", "MeetingService#log(Ljava/lang/String;I)V"}}
+	b.Packages["org.bigbluebutton.api2.domain"] = Totals{Reached: []string{"Thing#copy", "Thing#name"}}
+	b.Packages["org.bigbluebutton.common2.msgs"] = Totals{Reached: []string{"Msg#apply"}}
+	b.Packages["org.bigbluebutton.api.util"] = Totals{Reached: []string{"ParamsUtil#escapeHTMLTags", "ParamsUtil$1#run"}}
+	want := []string{"org.bigbluebutton.api.MeetingService#endMeeting", "org.bigbluebutton.api.MeetingService#log",
+		"org.bigbluebutton.api.MeetingService#log(Ljava/lang/String;I)V",
+		"org.bigbluebutton.api.util.ParamsUtil#escapeHTMLTags", "org.bigbluebutton.api.util.ParamsUtil$1#run"}
+	if lost := Compare(b, s); !reflect.DeepEqual(lost, want) {
+		t.Errorf("lost %q, want %q", lost, want)
 	}
+	// So is everything in scope, from a report with no method in it.
+	empty, _ := Summarize(&Report{}, cfg)
+	if lost := Compare(b, empty); len(lost) != 10 || slices.Contains(lost, "org.bigbluebutton.common2.msgs.Msg#apply") {
+		t.Errorf("an empty report lost %q, want the 10 in scope", lost)
+	}
+	delete(b.Packages, "org.bigbluebutton.api.util")
 	if why := b.Mismatch(cfg); why != "" {
 		t.Errorf("mismatch %q", why)
 	}
@@ -203,15 +410,109 @@ func TestBaseline(t *testing.T) {
 	if why := b.Mismatch(cfg); !strings.Contains(why, "scope") {
 		t.Errorf("mismatch %q, want the scope", why)
 	}
+	// A baseline with no reached methods can't catch anything.
+	if why := (&Baseline{Tool: Tool, Scope: cfg.Scope, Packages: map[string]Totals{"org.bigbluebutton.api": {}}}).Mismatch(cfg); !strings.Contains(why, "no reached methods") {
+		t.Errorf("mismatch %q, want no reached methods", why)
+	}
+}
+
+// TestCompareNumbered checks that a member's closures and lambdas, and a
+// class's anonymous classes, which adding or removing one renumbers, are
+// compared by how many of them are reached.
+func TestCompareNumbered(t *testing.T) {
+	name := filepath.Join(t.TempDir(), "triage.yaml")
+	if err := os.WriteFile(name, []byte("scope: [org.bigbluebutton.web]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := LoadConfig(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const class = "org.bigbluebutton.web.ApiController"
+	m := func(name, desc string, reached bool) Method {
+		return Method{Class: class, Package: "org.bigbluebutton.web", Name: name, Desc: desc, Reached: reached}
+	}
+	anon := func(n, name string, reached bool) Method {
+		return Method{Class: class + "$" + n, Package: "org.bigbluebutton.web", Name: name, Desc: "()V", Reached: reached}
+	}
+	run := func(ms ...Method) *Summary {
+		s, probs := Summarize(&Report{Methods: ms}, cfg)
+		if len(probs) > 0 {
+			t.Fatal(probs)
+		}
+		return s
+	}
+	b := run(m("create{}", "{1}", true), m("create{}", "{2}", true), m("end{}", "{1}", true), m("start->", "{1}", true),
+		m("show", "()V", true)).Baseline(cfg.Scope)
+	anons := run(anon("1", "run", true), anon("2", "run", true), anon("2", "close", true)).Baseline(cfg.Scope)
+	for _, c := range []struct {
+		name string
+		now  *Summary
+		want []string
+	}{
+		{"a closure added before the second",
+			run(m("create{}", "{1}", true), m("create{}", "{2}", false), m("create{}", "{3}", true), m("end{}", "{1}", true), m("start->", "{1}", true), m("show", "()V", true)), nil},
+		{"a second closure in a member that had one",
+			run(m("create{}", "{1}", true), m("create{}", "{2}", true), m("end{}", "{1}", true), m("end{}", "{2}", false), m("start->", "{1}", true), m("show", "()V", true)), nil},
+		{"the second no longer reached",
+			run(m("create{}", "{1}", true), m("create{}", "{2}", false), m("end{}", "{1}", true), m("start->", "{1}", true), m("show", "()V", true)), []string{class + "#create{}{2}"}},
+		{"one closure removed and the other no longer reached",
+			run(m("create{}", "{1}", false), m("end{}", "{1}", true), m("start->", "{1}", true), m("show", "()V", true)), []string{class + "#create{}{1}"}},
+		{"a lambda no longer reached, a member gone",
+			run(m("start->", "{1}", false), m("show", "()V", false)), []string{class + "#show", class + "#start->"}},
+	} {
+		if lost := Compare(&b, c.now); !reflect.DeepEqual(lost, c.want) {
+			t.Errorf("%s: lost %q, want %q", c.name, lost, c.want)
+		}
+	}
+	for _, c := range []struct {
+		name string
+		now  *Summary
+		want []string
+	}{
+		{"an anonymous class added before the second",
+			run(anon("1", "run", true), anon("2", "run", false), anon("3", "run", true), anon("3", "close", true)), nil},
+		{"the second's run no longer reached",
+			run(anon("1", "run", true), anon("2", "run", false), anon("2", "close", true)), []string{class + "$2#run"}},
+		{"the first removed, and the second's close no longer reached",
+			run(anon("1", "run", true), anon("1", "close", false)), []string{class + "$2#close"}},
+	} {
+		if lost := Compare(&anons, c.now); !reflect.DeepEqual(lost, c.want) {
+			t.Errorf("%s: lost %q, want %q", c.name, lost, c.want)
+		}
+	}
+}
+
+func TestNumberedKey(t *testing.T) {
+	for _, c := range []struct{ id, want string }{
+		{"a.C#create{}", "a.C#create{}"},
+		{"a.C#create{}{2}", "a.C#create{}"},
+		{"a.C#start->{1}", "a.C#start->"},
+		{"a.C#build=>", "a.C#build=>"},
+		{"a.C$1#run", "a.C$N#run"},
+		{"a.C$$anon$2#message(Ljava/lang/String;)V", "a.C$$anon$N#message"},
+		{"a.C$$anonfun$receive$1#applyOrElse", "a.C$$anonfun$receive$N#applyOrElse"},
+		{"a.C$1$2#<init>", "a.C$N$N#<init>"},
+		{"a.C#show", ""},
+		{"a.C#show(I)V", ""},
+		{"a.C$Inner#show", ""},
+		{"a.C$1Local#show", ""},
+	} {
+		got, ok := numberedKey(c.id)
+		if ok != (c.want != "") || got != c.want {
+			t.Errorf("numberedKey(%q) = %q, %v; want %q", c.id, got, ok, c.want)
+		}
+	}
 }
 
 func TestMarkdown(t *testing.T) {
 	rep, cfg := load(t)
 	s, _ := Summarize(rep, cfg)
 	b := s.Baseline(cfg.Scope)
-	b.Packages["org.bigbluebutton.api"] = Totals{Methods: Counter{3, 1}}
+	b.Packages["org.bigbluebutton.api"] = Totals{Reached: []string{"MeetingService#createMeeting", "MeetingService#endMeeting"}}
+	s.Idle = []string{"org.bigbluebutton.api.* log"}
 	var buf bytes.Buffer
-	if err := WriteMarkdown(&buf, s, Compare(&b, s, cfg, 0.5), true); err != nil {
+	if err := WriteMarkdown(&buf, s, []string{"methods[3] (org.bigbluebutton.api.Gone#log): no such method in scope in the report"}, Compare(&b, s), 2, true); err != nil {
 		t.Fatal(err)
 	}
 	buf.WriteString("\n---\n")
@@ -251,7 +552,7 @@ func TestWriteErrors(t *testing.T) {
 	s, _ := Summarize(rep, cfg)
 	// A failure at the first write and one part-way through both surface.
 	for _, n := range []int{0, 100} {
-		if err := WriteMarkdown(&failAfter{n}, s, nil, false); err == nil {
+		if err := WriteMarkdown(&failAfter{n}, s, nil, nil, 0, false); err == nil {
 			t.Errorf("WriteMarkdown after %d bytes: no error", n)
 		}
 	}

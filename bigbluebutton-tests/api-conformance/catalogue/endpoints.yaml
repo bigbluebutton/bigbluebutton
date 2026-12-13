@@ -1,0 +1,938 @@
+# bbb-web's routes, the params the API docs list and the messageKeys its
+# responses carry, with the cases that check them (README, "Endpoints").
+# bbb-conform endpoints checks this table against UrlMappings.groovy,
+# docs/docs/data/<call>.tsx, bbb-web's code and the cases.
+#
+# routes: a row for each mapping of UrlMappings.groovy, in its order, with
+# the action each method goes to; then the paths only the catch-all mapping
+# reaches that cases reach (via: catch-all). The check finds the cases that
+# send each method; a row whose methods no case sends says why (outcome).
+#
+# params: a row for each param of each docs table, a table at a time in
+# file name order, with the cases that check what it does, or an outcome.
+#
+# keys: a row for each messageKey bbb-web's code writes, in alphabetical
+# order (case ignored), with what it tells a client and the cases that
+# check a response carries it, or an outcome.
+routes:
+  - path: "/bigbluebutton/presentation/$authzToken/upload"
+    controller: presentation
+    methods: {POST: upload}
+    about: "the client's presentation upload, with an upload token"
+  - path: "/bigbluebutton/presentation/checkPresentation"
+    controller: presentation
+    methods: {GET: checkPresentationBeforeUploading}
+    about: "nginx's check before a presentation upload reaches bbb-web (auth_request)"
+  - path: "/bigbluebutton/presentation/checkAuthorization"
+    controller: presentation
+    methods: {GET: checkPresentationAuthorization}
+    about: "nginx's check before it serves a presentation's files (auth_request)"
+  - path: "/bigbluebutton/presentation/test-convert"
+    controller: presentation
+    methods: {GET: testConversion}
+    about: "the presentation controller's testConversion action"
+    outcome: held
+  - path: "/bigbluebutton/presentation/$conference/$room/$presentation_name/slides"
+    controller: presentation
+    methods: {GET: numberOfSlides}
+    about: "the number of a presentation's slides"
+  - path: "/bigbluebutton/presentation/$conference/$room/$presentation_name/thumbnails"
+    controller: presentation
+    methods: {GET: numberOfThumbnails}
+    about: "the number of a presentation's thumbnails"
+  - path: "/bigbluebutton/presentation/$conference/$room/$presentation_name/thumbnail/$id"
+    controller: presentation
+    methods: {GET: showThumbnail}
+    about: "a slide's thumbnail"
+  - path: "/bigbluebutton/presentation/$conference/$room/$presentation_name/png/$id"
+    controller: presentation
+    methods: {GET: showPng}
+    about: "a slide as PNG"
+  - path: "/bigbluebutton/presentation/$conference/$room/$presentation_name/svgs"
+    controller: presentation
+    methods: {GET: numberOfSvgs}
+    about: "the number of a presentation's SVG slides"
+  - path: "/bigbluebutton/presentation/$conference/$room/$presentation_name/svg/$id"
+    controller: presentation
+    methods: {GET: showSvgImage}
+    about: "a slide as SVG"
+  - path: "/bigbluebutton/presentation/$conference/$room/$presentation_name/textfiles"
+    controller: presentation
+    methods: {GET: numberOfTextfiles}
+    about: "the number of a presentation's text files"
+  - path: "/bigbluebutton/presentation/$conference/$room/$presentation_name/textfiles/$id"
+    controller: presentation
+    methods: {GET: showTextfile}
+    about: "a slide's text"
+  - path: "/bigbluebutton/presentation/download/$meetingId/$presId"
+    controller: presentation
+    methods: {GET: downloadFile}
+    about: "a presentation's file, for download"
+    outcome: held
+  - path: "/bigbluebutton/api/create"
+    controller: api
+    methods: {GET: create, POST: create}
+    about: "the create call"
+  - path: "/bigbluebutton/api/join"
+    controller: api
+    methods: {GET: join}
+    about: "the join call"
+  - path: "/bigbluebutton/api/isMeetingRunning"
+    controller: api
+    methods: {GET: isMeetingRunning, POST: isMeetingRunning}
+    about: "the isMeetingRunning call"
+  - path: "/bigbluebutton/api/end"
+    controller: api
+    methods: {GET: end, POST: end}
+    about: "the end call"
+  - path: "/bigbluebutton/api/getMeetingInfo"
+    controller: api
+    methods: {GET: getMeetingInfo, POST: getMeetingInfo}
+    about: "the getMeetingInfo call"
+  - path: "/bigbluebutton/api/getMeetings"
+    controller: api
+    methods: {GET: getMeetingsHandler, POST: getMeetingsHandler}
+    about: "the getMeetings call"
+  - path: "/bigbluebutton/api/getSessions"
+    controller: api
+    methods: {GET: getSessionsHandler, POST: getSessionsHandler}
+    about: "the getSessions call"
+  - path: "/bigbluebutton/api/stuns"
+    controller: api
+    methods: {GET: stuns, POST: stuns}
+    about: "the stuns call"
+  - path: "/bigbluebutton/api/signOut"
+    controller: api
+    methods: {GET: signOut, POST: signOut}
+    about: "the signOut call"
+  - path: "/bigbluebutton/api/insertDocument"
+    controller: api
+    methods: {POST: insertDocument}
+    about: "the insertDocument call"
+  - path: "/bigbluebutton/api/getJoinUrl"
+    controller: api
+    methods: {GET: getJoinUrl, POST: getJoinUrl}
+    about: "the getJoinUrl call"
+  - path: "/bigbluebutton/api/learningDashboard"
+    controller: api
+    methods: {GET: learningDashboard, POST: learningDashboard}
+    about: "the learningDashboard call"
+  - path: "/bigbluebutton/api/sendChatMessage"
+    controller: api
+    methods: {GET: sendChatMessage}
+    about: "the sendChatMessage call"
+  - path: "/bigbluebutton/api/getRecordings"
+    controller: recording
+    methods: {GET: getRecordingsHandler, POST: getRecordingsHandler}
+    about: "the getRecordings call"
+  - path: "/bigbluebutton/api/getRecordingProcessingInfo"
+    controller: recording
+    methods: {GET: getRecordingProcessingInfoHandler, POST: getRecordingProcessingInfoHandler}
+    about: "the getRecordingProcessingInfo call"
+  - path: "/bigbluebutton/api/updateRecordings"
+    controller: recording
+    methods: {GET: updateRecordingsHandler, POST: updateRecordingsHandler}
+    about: "the updateRecordings call"
+  - path: "/bigbluebutton/textTrack/validateAuthToken"
+    controller: recording
+    methods: {GET: checkTextTrackAuthToken}
+    about: "nginx's check before it serves a caption track (auth_request)"
+  - path: "/bigbluebutton/api/getRecordingTextTracks"
+    controller: recording
+    methods: {GET: getRecordingTextTracksHandler, POST: getRecordingTextTracksHandler}
+    about: "the getRecordingTextTracks call"
+  - path: "/bigbluebutton/api/putRecordingTextTrack"
+    controller: recording
+    methods: {POST: putRecordingTextTrack}
+    about: "the putRecordingTextTrack call"
+  - path: "/bigbluebutton/api/publishRecordings"
+    controller: recording
+    methods: {GET: publishRecordings}
+    about: "the publishRecordings call"
+  - path: "/bigbluebutton/api/deleteRecordings"
+    controller: recording
+    methods: {GET: deleteRecordings}
+    about: "the deleteRecordings call"
+  - path: "/bigbluebutton/"
+    controller: api
+    methods: {GET: index}
+    about: "the version response, at bbb-web's root"
+  - path: "/bigbluebutton/api"
+    via: catch-all
+    controller: api
+    methods: {GET: index, POST: index}
+    about: "the version response, at the API prefix"
+  - path: "/bigbluebutton/api/"
+    via: catch-all
+    controller: api
+    methods: {GET: index}
+    about: "the version response, at the API prefix with a trailing slash, as integrations that add the call name to the prefix ask for it"
+  - path: "/bigbluebutton/connection/checkAuthorization"
+    via: catch-all
+    controller: connection
+    methods: {GET: checkAuthorization}
+    about: "nginx's check of a client's session before its connection reaches a server component, such as bbb-webrtc-sfu (auth_request)"
+  - path: "/bigbluebutton/connection/checkGraphqlAuthorization"
+    via: catch-all
+    controller: connection
+    methods: {GET: checkGraphqlAuthorization}
+    about: "the check of a client's session before it reaches the GraphQL server (nginx's auth_request), which bbb-graphql-middleware also calls"
+params:
+  # create
+  - call: create
+    name: "name"
+    effect: "the meeting's name, 2 to 256 characters, in create's answer and getMeetingInfo, unchanged outside ASCII"
+    cases: [create.response.given, create.validation.name-length, create.validation.name-length-bounds, create.validation.name-empty, create.strings.name-utf8]
+  - call: create
+    name: "meetingID"
+    effect: "the meeting's ID, 2 to 256 characters without a comma, which later calls name the meeting by"
+    cases: [create.response.given, create.validation.meeting-id, create.validation.meeting-id-length, create.validation.meeting-id-shortest, create.validation.meeting-id-longest, create.validation.meeting-id-empty]
+  - call: create
+    name: "attendeePW"
+    effect: "the viewers' password, 2 to 64 characters, in create's answer and getMeetingInfo; joining with it gives a viewer"
+    cases: [create.response.given, create.validation.password, create.validation.password-length-bounds, getMeetingInfo.fields.from-create, join.role.password]
+  - call: create
+    name: "moderatorPW"
+    effect: "the moderators' password, 2 to 64 characters, in create's answer and getMeetingInfo; joining with it gives a moderator"
+    cases: [create.response.given, create.validation.password, create.validation.password-length-bounds, getMeetingInfo.fields.from-create, join.role.password]
+  - call: create
+    name: "welcome"
+    effect: "the welcome message akka-apps gets: its keywords filled in, its HTML cleaned, the configured footer added"
+    cases: [create.welcome.html, create.welcome.keywords, create.welcome.footer, create.welcome.conference-number, create.welcome.long]
+  - call: create
+    name: "dialNumber"
+    effect: "the dial-in number, in create's answer and getMeetingInfo, and %%DIALNUM%% in the welcome message"
+    cases: [create.response.given, getMeetingInfo.fields.from-create, create.welcome.keywords]
+  - call: create
+    name: "voiceBridge"
+    effect: "the conference number, any integer kept as given and unique on the server, in the answer and akka-apps' voice props"
+    cases: [create.numeric.voice-bridge, create.validation.voice-bridge, create.duplicates.voice-bridge, create.welcome.conference-number]
+  - call: create
+    name: "maxParticipants"
+    effect: "the participant limit joins are held to; a value that isn't an int means the default"
+    cases: [create.numeric.max-participants, join.max-participants.reached, join.max-participants.bot]
+  - call: create
+    name: "loginURL"
+    effect: "the login URL in akka-apps' system props, empty without it"
+    cases: [create.strings.login-url]
+  - call: create
+    name: "logoutURL"
+    effect: "the logout URL in akka-apps' system props; empty means the logoutURL setting"
+    cases: [create.strings.logout-url, join.user-state.logout-url]
+  - call: create
+    name: "meetingEndedURL"
+    effect: "the URL bbb-web calls back once the meeting has ended"
+    cases: [end.callbacks.sent]
+  - call: create
+    name: "record"
+    effect: "whether the meeting may be recorded: true in any case, else false; yes is refused"
+    cases: [create.validation.record, create.validation.record-accepted, create.validation.record-one]
+  - call: create
+    name: "duration"
+    effect: "the meeting's length in minutes, after which it ends; a value that isn't an int means the default"
+    cases: [create.numeric.duration, create.expiry.duration]
+  - call: create
+    name: "isBreakout"
+    effect: "makes the meeting a breakout room, which needs its parent and sequence"
+    cases: [create.breakouts.parent, create.breakouts.sequence, create.breakouts.ended-parent]
+  - call: create
+    name: "parentMeetingID"
+    effect: "a breakout room's parent meeting, which must exist"
+    cases: [create.breakouts.parent, create.breakouts.ended-parent]
+  - call: create
+    name: "sequence"
+    effect: "a breakout room's number among its parent's rooms, an integer"
+    cases: [create.breakouts.sequence]
+  - call: create
+    name: "freeJoin"
+    outcome: gap
+    effect: "a breakout room's free-join flag, which reaches akka-apps and the recording's breakout metadata"
+    ref: "https://github.com/bigbluebutton/bigbluebutton/issues/27012"
+  - call: create
+    name: "breakoutRoomsPrivateChatEnabled"
+    effect: "a breakout-room prop: only true, in any case, is true; empty keeps the default"
+    cases: [create.booleans.breakout-rooms]
+  - call: create
+    name: "breakoutRoomsRecord"
+    effect: "a breakout-room prop: only true, in any case, is true; empty keeps the default"
+    cases: [create.booleans.breakout-rooms]
+  - call: create
+    name: "breakoutRoomsCaptureSlides"
+    effect: "a breakout-room prop: only true, in any case, is true; empty keeps the default"
+    cases: [create.booleans.breakout-rooms]
+  - call: create
+    name: "breakoutRoomsCaptureSlidesFilename"
+    effect: "the captured slides' file name in akka-apps' breakout props, %%CONFNAME%% kept"
+    cases: [create.strings.capture-filenames]
+  - call: create
+    name: "breakoutRoomsCaptureNotes"
+    effect: "a breakout-room prop: only true, in any case, is true; empty keeps the default"
+    cases: [create.booleans.breakout-rooms]
+  - call: create
+    name: "breakoutRoomsCaptureNotesFilename"
+    effect: "the captured notes' file name in akka-apps' breakout props, %%CONFNAME%% kept"
+    cases: [create.strings.capture-filenames]
+  - call: create
+    name: "meta"
+    pattern: "meta_*"
+    effect: "meta_<name> params: the meeting's metadata, which names are valid, and their values in getMeetingInfo"
+    cases: [create.metadata.keys, create.metadata.values]
+  - call: create
+    name: "meta_bbb-disable-recording-formats"
+    outcome: gap
+    effect: "the recording formats record-and-playback leaves out when it processes the recording"
+    ref: "https://github.com/bigbluebutton/bigbluebutton/issues/27012"
+  - call: create
+    name: "meta_bbb-anonymize-chat"
+    outcome: gap
+    effect: "whether the processed recording's chat hides viewers' names"
+    ref: "https://github.com/bigbluebutton/bigbluebutton/issues/27012"
+  - call: create
+    name: "meta_bbb-anonymize-chat-moderators"
+    outcome: gap
+    effect: "whether the processed recording's chat hides moderators' names"
+    ref: "https://github.com/bigbluebutton/bigbluebutton/issues/27012"
+  - call: create
+    name: "moderatorOnlyMessage"
+    effect: "the message only moderators see, in akka-apps' welcome props"
+    cases: [create.welcome.moderator-only]
+  - call: create
+    name: "autoStartRecording"
+    effect: "a recording prop: only true, in any case, is true; empty keeps the default"
+    cases: [create.booleans.recording]
+  - call: create
+    name: "allowStartStopRecording"
+    effect: "a recording prop: only true, in any case, is true; empty keeps the default"
+    cases: [create.booleans.recording]
+  - call: create
+    name: "webcamsOnlyForModerator"
+    effect: "a user prop: only true, in any case, is true; empty keeps the default"
+    cases: [create.booleans.users]
+  - call: create
+    name: "multiUserWhiteboardEnabled"
+    effect: "a user prop: only true, in any case, is true; empty keeps the default"
+    cases: [create.booleans.users]
+  - call: create
+    name: "bannerText"
+    effect: "the banner's text in akka-apps' system props, empty without it"
+    cases: [create.strings.banner]
+  - call: create
+    name: "bannerColor"
+    effect: "the banner's colour in akka-apps' system props, empty without it"
+    cases: [create.strings.banner]
+  - call: create
+    name: "muteOnStart"
+    effect: "a voice prop: only true, in any case, is true; empty keeps the default"
+    cases: [create.booleans.mute-on-start]
+  - call: create
+    name: "allowModsToUnmuteUsers"
+    effect: "a user prop: only true, in any case, is true; empty keeps the default"
+    cases: [create.booleans.users]
+  - call: create
+    name: "requireUserConsentBeforeUnmuting"
+    effect: "a user prop: only true, in any case, is true; empty keeps the default"
+    cases: [create.booleans.users]
+  - call: create
+    name: "lockSettingsDisableCam"
+    effect: "a lock setting: only true, in any case, is true; empty keeps the default"
+    cases: [create.booleans.lock-settings]
+  - call: create
+    name: "lockSettingsDisableMic"
+    effect: "a lock setting: only true, in any case, is true; empty keeps the default"
+    cases: [create.booleans.lock-settings]
+  - call: create
+    name: "lockSettingsDisablePrivateChat"
+    effect: "a lock setting: only true, in any case, is true; empty keeps the default"
+    cases: [create.booleans.lock-settings]
+  - call: create
+    name: "lockSettingsDisablePublicChat"
+    effect: "a lock setting: only true, in any case, is true; empty keeps the default"
+    cases: [create.booleans.lock-settings]
+  - call: create
+    name: "lockSettingsDisableNotes"
+    effect: "a lock setting: only true, in any case, is true; empty keeps the default"
+    cases: [create.booleans.lock-settings]
+  - call: create
+    name: "lockSettingsHideUserList"
+    effect: "a lock setting: only true, in any case, is true; empty keeps the default"
+    cases: [create.booleans.lock-settings]
+  - call: create
+    name: "lockSettingsLockOnJoin"
+    effect: "a lock setting: only true, in any case, is true; empty keeps the default"
+    cases: [create.booleans.lock-settings]
+  - call: create
+    name: "lockSettingsLockOnJoinConfigurable"
+    effect: "a lock setting: only true, in any case, is true; empty keeps the default"
+    cases: [create.booleans.lock-settings]
+  - call: create
+    name: "lockSettingsHideViewersCursor"
+    effect: "a lock setting: only true, in any case, is true; empty keeps the default"
+    cases: [create.booleans.lock-settings]
+  - call: create
+    name: "lockSettingsHideViewersAnnotation"
+    effect: "a lock setting: only true, in any case, is true; empty keeps the default"
+    cases: [create.booleans.lock-settings]
+  - call: create
+    name: "lockSettingsPresenterPolicy"
+    effect: "the presenter policy in akka-apps' lock settings, stored as sent"
+    cases: [create.enums.presenter-policy]
+  - call: create
+    name: "guestPolicy"
+    effect: "the guest policy, stored as sent, which decides how guests join"
+    cases: [create.enums.users, join.guest.always-accept, join.guest.always-deny, join.guest.ask-moderator, join.guest.unknown]
+  - call: create
+    name: "meetingKeepEvents"
+    effect: "a recording prop: only true, in any case, is true; with it, an ended meeting leaves the ended marker"
+    cases: [create.booleans.recording, end.markers.ended]
+  - call: create
+    name: "endWhenNoModerator"
+    effect: "ends the meeting once its moderators are gone: only true, in any case, is true"
+    cases: [create.booleans.end-when-no-moderator, create.expiry.no-moderator, create.expiry.no-moderator-delay]
+  - call: create
+    name: "endWhenNoModeratorDelayInMinutes"
+    effect: "how long the meeting lasts without a moderator; a value that isn't an int means the default"
+    cases: [create.numeric.end-when-no-moderator-delay, create.expiry.no-moderator-delay, create.expiry.no-moderator-returns]
+  - call: create
+    name: "meetingLayout"
+    effect: "the meeting's layout in akka-apps' user props, stored as sent"
+    cases: [create.enums.users]
+  - call: create
+    name: "learningDashboardCleanupDelayInMinutes"
+    effect: "when an ended meeting's learning-dashboard data is removed"
+    cases: [create.numeric.learning-dashboard-cleanup-delay, end.dashboard.cleanup, end.dashboard.kept]
+  - call: create
+    name: "allowModsToEjectCameras"
+    effect: "a user prop: only true, in any case, is true; empty keeps the default"
+    cases: [create.booleans.users]
+  - call: create
+    name: "allowRequestsWithoutSession"
+    effect: "whether checkAuthorization takes a live session token without the join's HTTP session"
+    cases: [connection.authz.without-session-allowed, connection.authz.without-session-not-allowed]
+  - call: create
+    name: "userCameraCap"
+    effect: "each user's camera cap; a negative value or one that isn't an int means the default"
+    cases: [create.numeric.user-camera-cap]
+  - call: create
+    name: "meetingCameraCap"
+    effect: "the meeting's camera cap; a negative value or one that isn't an int means the default"
+    cases: [create.numeric.meeting-camera-cap]
+  - call: create
+    name: "maxPinnedCameras"
+    effect: "how many cameras can be pinned; zero, a negative value or one that isn't an int means the default"
+    cases: [create.numeric.max-pinned-cameras]
+  - call: create
+    name: "cameraBridge"
+    effect: "the camera bridge in akka-apps' meeting props, stored as sent"
+    cases: [create.enums.bridges]
+  - call: create
+    name: "screenShareBridge"
+    effect: "the screen-sharing bridge in akka-apps' meeting props, stored as sent"
+    cases: [create.enums.bridges]
+  - call: create
+    name: "audioBridge"
+    effect: "the audio bridge in akka-apps' meeting props, stored as sent"
+    cases: [create.enums.bridges]
+  - call: create
+    name: "meetingExpireIfNoUserJoinedInMinutes"
+    effect: "how long a meeting nobody joins lasts; a value that isn't an int means the default"
+    cases: [create.numeric.meeting-expire-if-no-user-joined, create.expiry.not-joined]
+  - call: create
+    name: "meetingExpireWhenLastUserLeftInMinutes"
+    effect: "how long a meeting lasts after its last user leaves; a value that isn't an int means the default"
+    cases: [create.numeric.meeting-expire-when-last-user-left, create.expiry.last-user-left, create.expiry.last-user-left-delay, create.expiry.last-user-left-rejoin]
+  - call: create
+    name: "groups"
+    effect: "breakout groups, a JSON array of {id, name, roster} objects, in akka-apps' props; anything else means no groups"
+    cases: [create.features.groups]
+  - call: create
+    name: "logo"
+    effect: "the logo in akka-apps' system props; without a darklogo, also the dark logo"
+    cases: [create.strings.logos]
+  - call: create
+    name: "darklogo"
+    effect: "the dark logo in akka-apps' system props"
+    cases: [create.strings.logos]
+  - call: create
+    name: "sharedNotesInitialContentJsonUrl"
+    effect: "where create fetches the shared notes' initial content, a JSON array, from"
+    cases: [create.shared-notes.url, create.shared-notes.failed, create.shared-notes.body-and-urls]
+  - call: create
+    name: "sharedNotesInitialContentMarkdown"
+    effect: "the shared notes' initial content as markdown, sent as a param or a body module"
+    cases: [create.shared-notes.body, create.shared-notes.body-and-param]
+  - call: create
+    name: "sharedNotesInitialContentMarkdownUrl"
+    effect: "where create fetches the shared notes' initial markdown from; it wins over the param"
+    cases: [create.shared-notes.url, create.shared-notes.body-and-urls]
+  - call: create
+    name: "disabledFeatures"
+    effect: "features turned off, a comma-separated list merged with the disabledFeatures setting, in akka-apps' meeting props"
+    cases: [create.features.disabled-features]
+  - call: create
+    name: "disabledFeaturesExclude"
+    effect: "features taken off the disabled list, from the param or the setting"
+    cases: [create.features.disabled-features-exclude, create.features.disabled-features-exclude-spaces]
+  - call: create
+    name: "preUploadedPresentationOverrideDefault"
+    effect: "whether create's documents replace the default presentation"
+    cases: [create.default-presentation.override-true, create.default-presentation.override-false]
+  - call: create
+    name: "notifyRecordingIsOn"
+    effect: "a meeting prop: only true, in any case, is true; empty keeps the default"
+    cases: [create.booleans.notify-recording-is-on]
+  - call: create
+    name: "notifyRecordingAppend"
+    effect: "the text added to the recording notice, in akka-apps' meeting props, trimmed"
+    cases: [create.strings.notify-recording-append]
+  - call: create
+    name: "presentationUploadExternalUrl"
+    effect: "the external upload link in akka-apps' meeting props; it must be a valid URL"
+    cases: [create.validation.presentation-upload-external-url, create.validation.presentation-upload-external-url-empty, create.strings.presentation-upload-external]
+  - call: create
+    name: "presentationUploadExternalDescription"
+    effect: "the external upload link's description in akka-apps' meeting props"
+    cases: [create.strings.presentation-upload-external]
+  - call: create
+    name: "presentationConversionCacheEnabled"
+    effect: "whether bbb-web looks for a document's slides in its conversion cache; with none configured, the document converts as without it"
+    cases: [presentation.conversion.cache-unconfigured]
+  - call: create
+    name: "recordFullDurationMedia"
+    effect: "a recording prop: only true, in any case, is true; empty keeps the default"
+    cases: [create.booleans.recording]
+  - call: create
+    name: "preUploadedPresentation"
+    effect: "a document create uploads by URL, as the current presentation"
+    cases: [create.default-presentation.param, create.default-presentation.param-and-body, create.default-presentation.param-without-body, create.default-presentation.param-no-extension]
+  - call: create
+    name: "preUploadedPresentationName"
+    effect: "the name of preUploadedPresentation's document"
+    cases: [create.default-presentation.param-name]
+  - call: create
+    name: "clientSettingsOverride"
+    effect: "client settings the client applies over its own, sent as a body module; only applied when the server allows it"
+    cases: [create.client-settings.body, create.client-settings.body-ignored, create.client-settings.body-strict]
+  - call: create
+    name: "clientSettingsOverrideJsonUrl"
+    effect: "where create fetches the client settings override from; it wins over the body's"
+    cases: [create.client-settings.url, create.client-settings.failed, create.client-settings.body-and-url]
+  - call: create
+    name: "allowPromoteGuestToModerator"
+    effect: "a user prop: only true, in any case, is true; empty keeps the default"
+    cases: [create.booleans.users]
+  - call: create
+    name: "pluginManifests"
+    effect: "the plugins the meeting loads: create fetches each manifest and passes it on"
+    cases: [create.plugins.checksum, create.plugins.disabled]
+  - call: create
+    name: "pluginManifestsFetchUrl"
+    effect: "where create fetches a list of plugin manifests from"
+    cases: [create.plugins.fetch-url]
+  - call: create
+    name: "maxNumPages"
+    effect: "the page limit of the meeting's documents: a PDF with more pages is refused with PAGE_COUNT_EXCEEDED"
+    cases: [presentation.conversion.page-count, create.numeric.max-num-pages]
+  # deleteRecordings
+  - call: deleteRecordings
+    name: "recordID"
+    effect: "the recordings to delete, by ID or a comma-separated list"
+    cases: [deleteRecordings.state.delete, deleteRecordings.errors.params]
+  # end
+  - call: end
+    name: "meetingID"
+    effect: "the meeting to end"
+    cases: [end.lifecycle.ends, end.validation.meeting-id, end.validation.unknown]
+  - call: end
+    name: "password"
+    effect: "ignored, whatever it is, within 2 to 64 characters"
+    cases: [end.password.ignored, end.password.longest, end.validation.password-length]
+  # getJoinUrl
+  - call: getJoinUrl
+    name: "sessionToken"
+    effect: "the session getJoinUrl makes a join URL for"
+    cases: [getJoinUrl.signed-url.parameters, getJoinUrl.session.refused, getJoinUrl.join-url.presence]
+  - call: getJoinUrl
+    name: "replaceSession"
+    effect: "signs the caller's session token as replaceSessionToken when it is true"
+    cases: [getJoinUrl.options.replace-session, getJoinUrl.options.session]
+  - call: getJoinUrl
+    name: "sessionName"
+    effect: "signed into the join URL when given"
+    cases: [getJoinUrl.options.session]
+  - call: getJoinUrl
+    name: "enforceLayout"
+    effect: "signed into the join URL when given"
+    cases: [getJoinUrl.options.session]
+  - call: getJoinUrl
+    name: "userdata-*"
+    effect: "userdata params signed into the join URL, as the blocklist allows"
+    cases: [getJoinUrl.userdata.gate, getJoinUrl.userdata.values, getJoinUrl.userdata.blocklist-all]
+  # getMeetingInfo
+  - call: getMeetingInfo
+    name: "meetingID"
+    effect: "the meeting to describe; an unknown one, or one outside 2 to 256 characters, is refused"
+    cases: [getMeetingInfo.fields.from-create, getMeetingInfo.validation.unknown, getMeetingInfo.validation.meeting-id-length]
+  # getRecordingTextTracks
+  - call: getRecordingTextTracks
+    name: "recordID"
+    effect: "the recording whose caption tracks are listed"
+    cases: [getRecordingTextTracks.tracks.list, getRecordingTextTracks.errors.params]
+  # getRecordings
+  - call: getRecordings
+    name: "meetingID"
+    effect: "lists the recordings of these meetings, a comma-separated list of their IDs"
+    cases: [getRecordings.filters.meeting-id, getRecordings.filters.no-match]
+  - call: getRecordings
+    name: "recordID"
+    effect: "lists the recordings whose ID starts with one of these, case-sensitive; it wins over meetingID"
+    cases: [getRecordings.filters.record-id, getRecordings.filters.no-match]
+  - call: getRecordings
+    name: "state"
+    effect: "lists the recordings in these states; published and unpublished without it"
+    cases: [getRecordings.filters.state]
+  - call: getRecordings
+    name: "meta"
+    pattern: "meta_*"
+    effect: "meta_<name> filters: lists the recordings whose metadata match"
+    cases: [getRecordings.filters.meta, getRecordings.filters.meta-two]
+  - call: getRecordings
+    name: "offset"
+    effect: "how many recordings the page skips; a negative value, or one that isn't an int, counts as 0"
+    cases: [getRecordings.pagination.limit, getRecordings.pagination.off]
+  - call: getRecordings
+    name: "limit"
+    effect: "how many recordings a page holds, 1 to 100; a value that isn't an int turns paging off"
+    cases: [getRecordings.pagination.limit, getRecordings.pagination.formats]
+  # insertDocument
+  - call: insertDocument
+    name: "meetingID"
+    effect: "the meeting the documents go to; an unknown one is refused"
+    cases: [insertDocument.success.documents, insertDocument.errors.not-found]
+  # isMeetingRunning
+  - call: isMeetingRunning
+    name: "meetingID"
+    effect: "the meeting asked about"
+    cases: [isMeetingRunning.state.created, isMeetingRunning.state.unknown]
+  # join
+  - call: join
+    name: "fullName"
+    effect: "the user's name, 1 to 255 characters"
+    cases: [join.validation.full-name, join.validation.full-name-longest, join.user-state.params]
+  - call: join
+    name: "meetingID"
+    effect: "the meeting to join; a missing or unknown one is refused"
+    cases: [join.validation.meeting-id, join.response.redirect]
+  - call: join
+    name: "password"
+    effect: "a meeting password, which gives the role when role isn't given"
+    cases: [join.role.password, join.role.precedence, join.role.rejected]
+  - call: join
+    name: "role"
+    effect: "the user's role, moderator or viewer in any case; it wins over the password"
+    cases: [join.role.param, join.role.precedence, join.user-state.role]
+  - call: join
+    name: "createTime"
+    effect: "must be the meeting's create time when given"
+    cases: [join.create-time.match, join.create-time.mismatch]
+  - call: join
+    name: "userID"
+    effect: "the user's external ID"
+    cases: [join.user-id.param, join.max-participants.same-user-id]
+  - call: join
+    name: "avatarURL"
+    effect: "the user's avatar"
+    cases: [join.user-state.params]
+  - call: join
+    name: "firstName"
+    effect: "the user's first name, kept as given"
+    cases: [join.user-state.params]
+  - call: join
+    name: "lastName"
+    effect: "the user's last name, kept as given"
+    cases: [join.user-state.params]
+  - call: join
+    name: "webcamBackgroundURL"
+    effect: "the user's camera background"
+    cases: [join.user-state.params]
+  - call: join
+    name: "redirect"
+    effect: "whether join redirects to the client or answers XML: without it, or with true in any case, it redirects"
+    cases: [join.response.redirect-param, join.response.xml]
+  - call: join
+    name: "errorRedirectUrl"
+    effect: "where a join that fails validation redirects"
+    cases: [join.response.error-target]
+  - call: join
+    name: "logoutURL"
+    effect: "the user's logout URL, in place of create's, placeholders filled in"
+    cases: [join.user-state.logout-url-override, join.user-state.logout-url]
+  - call: join
+    name: "guest"
+    effect: "whether the user is a guest, held to the guest policy"
+    cases: [join.guest.always-accept, join.guest.ask-moderator, join.user-state.guest]
+  - call: join
+    name: "bot"
+    effect: "marks the user as a bot, which maxParticipants doesn't count and which gets the bot avatar"
+    cases: [join.max-participants.bot, join.user-state.defaults]
+  - call: join
+    name: "excludeFromDashboard"
+    effect: "leaves the user out of the learning dashboard: false unless true"
+    cases: [join.user-state.exclude-from-dashboard]
+  - call: join
+    name: "enforceLayout"
+    effect: "adds waitLayout=1 to the client URL, and reaches the user"
+    cases: [join.response.enforce-layout, join.user-state.params]
+  - call: join
+    name: "userdata-*"
+    effect: "userdata params, the attendee's customdata in getMeetingInfo and akka-apps"
+    cases: [join.customdata.names]
+  # learningDashboard
+  - call: learningDashboard
+    name: "sessionToken"
+    effect: "a moderator's session, whose meeting's dashboard data is given"
+    cases: [learningDashboard.response.data, learningDashboard.access.viewer, learningDashboard.session.refused]
+  # publishRecordings
+  - call: publishRecordings
+    name: "recordID"
+    effect: "the recordings to publish or unpublish, by ID or a comma-separated list"
+    cases: [publishRecordings.state.publish, publishRecordings.state.list, publishRecordings.errors.params]
+  - call: publishRecordings
+    name: "publish"
+    effect: "publishes with true, y or 1, in any case; any other value unpublishes"
+    cases: [publishRecordings.state.publish, publishRecordings.state.values]
+  # putRecordingTextTrack
+  - call: putRecordingTextTrack
+    name: "recordID"
+    effect: "the recording the track is for"
+    cases: [putRecordingTextTrack.upload.success, putRecordingTextTrack.errors.params]
+  - call: putRecordingTextTrack
+    name: "kind"
+    effect: "the track's kind, subtitles or captions"
+    cases: [putRecordingTextTrack.upload.success, putRecordingTextTrack.errors.params]
+  - call: putRecordingTextTrack
+    name: "lang"
+    effect: "the track's language, which needs a locale's form"
+    cases: [putRecordingTextTrack.upload.success, putRecordingTextTrack.errors.params]
+  - call: putRecordingTextTrack
+    name: "label"
+    effect: "the track's label, in its description; without one, the language's name"
+    cases: [putRecordingTextTrack.upload.success]
+  # sendChatMessage
+  - call: sendChatMessage
+    name: "meetingID"
+    effect: "the meeting whose public chat gets the message; it must be running"
+    cases: [sendChatMessage.chat.stored, sendChatMessage.meeting.not-running]
+  - call: sendChatMessage
+    name: "message"
+    effect: "the message, 1 to 500 characters"
+    cases: [sendChatMessage.chat.stored, sendChatMessage.params.message]
+  - call: sendChatMessage
+    name: "userName"
+    effect: "who the message is from, up to 255 characters; System without it"
+    cases: [sendChatMessage.chat.stored, sendChatMessage.params.user-name]
+  # signOut
+  - call: signOut
+    name: "sessionToken"
+    effect: "the session to end, refused afterwards"
+    cases: [signOut.response.valid-token, signOut.session.removed]
+  # stuns
+  - call: stuns
+    name: "sessionToken"
+    effect: "the session whose STUN and TURN servers are given"
+    cases: [stuns.response.servers, stuns.session.refused]
+  # updateRecordings
+  - call: updateRecordings
+    name: "recordID"
+    effect: "the recordings to update"
+    cases: [updateRecordings.meta.update, updateRecordings.errors.params]
+  - call: updateRecordings
+    name: "meta"
+    pattern: "meta_*"
+    effect: "meta_<name> params: set, change or, empty, remove a recording's metadata"
+    cases: [updateRecordings.meta.update, updateRecordings.meta.remove, updateRecordings.meta.camel-case-key]
+keys:
+  - key: "checksumError"
+    about: "the checksum is missing, or doesn't match the request"
+    cases: [create.checksum.rejected, getRecordings.checksum.rejected, join.checksum.rejected]
+  - key: "clientSettingsOverrideValidationError"
+    about: "create refuses a client settings override that names a setting the client doesn't have, with clientSettingsOverrideStrictValidation on: no meeting is created"
+    cases: [create.client-settings.strict, create.client-settings.body-strict]
+  - key: "configNotFound"
+    outcome: unreachable
+    note: "ApiErrors.noConfigFoundForToken writes it, and nothing calls that"
+  - key: "documentsDropped"
+    about: "create or insertDocument was given more documents than maxPresentationsPerRequest: it uploads the first ones and drops the rest"
+    cases: [create.presentation.documents-dropped, insertDocument.success.documents-dropped]
+  - key: "duplicateWarning"
+    about: "create was called again for a meeting that exists, with the same passwords or none: SUCCESS, with the existing meeting"
+    cases: [create.duplicates.warning]
+  - key: "empty_uploaded_text_track"
+    about: "putRecordingTextTrack got no track file"
+    cases: [putRecordingTextTrack.errors.no-file, putRecordingTextTrack.errors.not-multipart]
+  - key: "emptyError"
+    outcome: gap
+    about: "a param that must have a value is empty: create's name"
+    ref: "https://github.com/bigbluebutton/bigbluebutton/issues/27014"
+    note: "create.validation.name-empty records it; which of the errors an empty name breaks bbb-web should report is still to be decided (triage)"
+  - key: "fullNameTooLong"
+    about: "join's fullName is longer than 255 characters"
+    cases: [join.validation.full-name-too-long]
+  - key: "guestDeniedAccess"
+    about: "the meeting's guest policy denies the user"
+    cases: [join.guest.always-deny]
+  - key: "guestDeny"
+    outcome: unreachable
+    note: "the default key of GuestPolicyConstraint, which no request applies"
+  - key: "idNotUnique"
+    about: "create was called again for a meeting that exists, with passwords that aren't its own"
+    cases: [create.duplicates.id-not-unique]
+  - key: "invalidFilename"
+    about: "insertDocument was given a document whose name has no extension: nothing is fetched"
+    cases: [insertDocument.errors.invalid-filename]
+  - key: "invalidFormat"
+    outcome: unreachable
+    note: "ParamsProcessorUtil.processRequiredCreateParams writes it, and nothing calls that"
+  - key: "invalidKind"
+    about: "putRecordingTextTrack's kind is neither subtitles nor captions"
+    cases: [putRecordingTextTrack.errors.params-bad-kind]
+  - key: "invalidLang"
+    about: "putRecordingTextTrack's lang doesn't have a locale's form"
+    cases: [putRecordingTextTrack.errors.params-digit-lang, putRecordingTextTrack.errors.params-script-lang, putRecordingTextTrack.errors.params-short-lang]
+  - key: "invalidMeetingId"
+    outcome: unreachable
+    note: "ApiErrors.invalidMeetingIdError writes it, and nothing calls that"
+  - key: "invalidMeetingIdentifier"
+    outcome: unreachable
+    note: "join's check that the meeting exists; when it fails, so does the check that the meeting hasn't ended, and join reports meetingForciblyEnded (join.validation.meeting-id records it). Only a meeting created or removed between the two checks could leave this one failing alone, a moment no case can time"
+  - key: "invalidPassword"
+    about: "a password is too short or too long: create's attendeePW and moderatorPW, end's password, join's password"
+    cases: [create.validation.password, end.validation.password-length, join.validation.password-length]
+  - key: "invalidPresentationUrl"
+    about: "a document's url in create's or insertDocument's XML body isn't a valid URL"
+    cases: [create.presentation.invalid-url, insertDocument.errors.invalid-url]
+  - key: "malformedXml"
+    about: "create's or insertDocument's body isn't well-formed XML"
+    cases: [create.presentation.malformed-xml, insertDocument.errors.malformed-xml]
+  - key: "maxParticipantsReached"
+    about: "the meeting has as many participants as its maxParticipants"
+    cases: [join.max-participants.reached]
+  - key: "meetingForciblyEnded"
+    outcome: gap
+    about: "join's meeting was ended, or join can't find it: an unknown, missing or empty meetingID gets it too"
+    ref: "https://github.com/bigbluebutton/bigbluebutton/issues/27014"
+    note: "join.validation.ended-meeting and join.validation.meeting-id record it, for an ended meeting and for an unknown one; which key each should get is still to be decided (triage)"
+  - key: "meetingNotFound"
+    about: "sendChatMessage's meeting isn't running: nobody is in it, or it doesn't exist"
+    cases: [sendChatMessage.meeting.not-running]
+  - key: "mismatchCreateTime"
+    outcome: unreachable
+    note: "join calls ApiErrors.mismatchCreateTimeParam, which writes it, only after a return: join reports mismatchCreateTimeParam"
+  - key: "mismatchCreateTimeParam"
+    about: "join's createTime isn't the meeting's"
+    cases: [join.create-time.mismatch]
+  - key: "MissingParam"
+    outcome: unreachable
+    note: "ApiErrors.missingParamError writes it: the recording calls call it only after checks that already answered, and ParamsProcessorUtil.processRequiredCreateParams, its other caller, isn't called"
+  - key: "missingParamFullName"
+    about: "join's fullName is missing or empty"
+    cases: [join.validation.full-name-empty]
+  - key: "missingParamMeetingID"
+    about: "meetingID is missing"
+    cases: [isMeetingRunning.validation.meeting-id-missing]
+  - key: "missingParamMessage"
+    about: "sendChatMessage's message is missing"
+    cases: [sendChatMessage.params.message]
+  - key: "missingParamPublish"
+    about: "publishRecordings' publish is missing"
+    cases: [publishRecordings.errors.params-missing-publish]
+  - key: "missingParamRecordID"
+    about: "a recording call's recordID is missing"
+    cases: [deleteRecordings.errors.params-missing-record-id, getRecordingTextTracks.errors.params-missing-record-id, publishRecordings.errors.params-missing-record-id, updateRecordings.errors.params-missing-record-id]
+  - key: "missingSession"
+    outcome: unreachable
+    note: "the default key of UserSessionConstraint: getJoinUrl, learningDashboard, signOut and stuns check it, and none of them puts a key in its response"
+  - key: "missingToken"
+    outcome: unreachable
+    note: "UserSessionConstraint's key for a missing sessionToken: getJoinUrl, learningDashboard, signOut and stuns check it, and none of them puts a key in its response"
+  - key: "noCaptionsFound"
+    about: "getRecordingTextTracks' recording has no text tracks"
+    cases: [getRecordingTextTracks.errors.params-no-captions]
+  - key: "noConfigFound"
+    outcome: unreachable
+    note: "ApiErrors.noConfigFound writes it, and nothing calls that"
+  - key: "noDocuments"
+    about: "insertDocument's body gives no document to insert"
+    cases: [insertDocument.errors.no-documents]
+  - key: "noMeetings"
+    about: "getMeetings: there are no meetings (SUCCESS)"
+    cases: [getMeetings.list.empty]
+  - key: "nonUniqueVoiceBridge"
+    about: "create's voiceBridge is another meeting's"
+    cases: [create.duplicates.voice-bridge]
+  - key: "noRecordings"
+    about: "no recording matches: getRecordings answers SUCCESS with it, the text-track calls FAILED"
+    cases: [getRecordings.filters.no-match, getRecordings.all.fetch-all-off, getRecordingTextTracks.errors.params, putRecordingTextTrack.errors.params]
+  - key: "noSessions"
+    about: "getSessions: there are no sessions (SUCCESS)"
+    cases: [getSessions.list.empty]
+  - key: "notFound"
+    about: "the meeting or the recordings aren't ones bbb-web knows: getMeetingInfo, end, insertDocument and the recording calls"
+    cases: [getMeetingInfo.validation.unknown, end.validation.unknown, insertDocument.format.accept-xml, deleteRecordings.state.delete, publishRecordings.format.accept-json]
+  - key: "NotUniqueMeetingID"
+    outcome: unreachable
+    note: "create calls ApiErrors.nonUniqueMeetingIdError, which writes it, only after a return: create reports idNotUnique"
+  - key: "nullError"
+    about: "a required param is missing: create's name"
+    cases: [create.validation.name]
+  - key: "paramError"
+    about: "putRecordingTextTrack's checksum, recordID, kind or lang is missing"
+    cases: [putRecordingTextTrack.checksum.rejected-missing, putRecordingTextTrack.errors.params-missing-kind, putRecordingTextTrack.errors.params-missing-lang, putRecordingTextTrack.errors.params-missing-record-id]
+  - key: "Params required"
+    about: "join's role and password don't give the user a role"
+    cases: [join.role.rejected]
+  - key: "parentMeetingDoesNotExist"
+    about: "a breakout room's parentMeetingID isn't a meeting bbb-web has, or that meeting has ended"
+    cases: [create.breakouts.parent-unknown, create.breakouts.ended-parent]
+  - key: "parentMeetingIDMissing"
+    about: "a breakout room has no parentMeetingID"
+    cases: [create.breakouts.parent-missing]
+  - key: "presentationDisabled"
+    outcome: held
+  - key: "rateLimitExceeded"
+    about: "insertDocument was called more than insertDocumentMaxRequests times for the meeting in insertDocumentRateWindowSec"
+    cases: [insertDocument.errors.rate-limit]
+  - key: "recordingNotFound"
+    outcome: unreachable
+    note: "ApiErrors.recordingNotFound writes it, and nothing calls that: the recording calls report notFound"
+  - key: "recordingStatusUnavailable"
+    outcome: gap
+    about: "getRecordingProcessingInfo couldn't read the recording processing state"
+    ref: "https://github.com/bigbluebutton/bigbluebutton/issues/27014"
+  - key: "sentEndMeetingRequest"
+    about: "end was accepted: the meeting ends (SUCCESS)"
+    cases: [end.lifecycle.ends]
+  - key: "sizeError"
+    about: "a param is shorter or longer than it may be: meetingID, create's name, sendChatMessage's message and userName"
+    cases: [create.validation.meeting-id-length, create.validation.name-length, sendChatMessage.params.user-name]
+  - key: "successfullyJoined"
+    about: "join answered instead of redirecting (redirect=false): SUCCESS, with the session"
+    cases: [join.response.xml]
+  - key: "unexpectedError"
+    outcome: gap
+    about: "getRecordings, with pagination, couldn't build its response"
+    ref: "https://github.com/bigbluebutton/bigbluebutton/issues/27014"
+  - key: "unsupportedContentType"
+    about: "the call refuses the request's body: sendChatMessage takes its params in the query only"
+    cases: [sendChatMessage.request.body]
+  - key: "upload_text_track_failed"
+    outcome: gap
+    about: "putRecordingTextTrack couldn't save the track"
+    ref: "https://github.com/bigbluebutton/bigbluebutton/issues/27014"
+  - key: "upload_text_track_success"
+    about: "putRecordingTextTrack took the track (SUCCESS)"
+    cases: [putRecordingTextTrack.upload.success]
+  - key: "userNotFound"
+    outcome: held
+  - key: "validationError"
+    about: "a param's value is malformed: a boolean or an integer that isn't one, a meetingID with a comma, a URL that isn't one"
+    cases: [create.validation.record, create.validation.meeting-id-comma, create.validation.voice-bridge-fraction, create.validation.presentation-upload-external-url, join.validation.types]

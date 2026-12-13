@@ -57,3 +57,15 @@ expected:
   - id: updateRecordings.moodle.metadata
     reason: "Moodle sends a recording's metadata back to rename it; bbb-web lower-cases the names, so meetingId, meetingName and isBreakout get lower-case copies beside them"
     issue: https://github.com/bigbluebutton/bigbluebutton/issues/26887
+  - id: create.duplicates.voice-bridge-json
+    reason: "with Accept: application/json, bbb-web answers create's error list with 500: its JSON branch reads key and msg, which that method doesn't have"
+    issue: https://github.com/bigbluebutton/bigbluebutton/issues/26961
+  - id: putRecordingTextTrack.errors.no-file-empty
+    reason: "bbb-web answers 500 for a track upload without a track: its JSON answer assigns messageKey and message instead of writing them"
+    issue: https://github.com/bigbluebutton/bigbluebutton/issues/26962
+  - id: putRecordingTextTrack.errors.no-file-other-part
+    reason: "bbb-web answers 500 for a track upload without a track: its JSON answer assigns messageKey and message instead of writing them"
+    issue: https://github.com/bigbluebutton/bigbluebutton/issues/26962
+  - id: putRecordingTextTrack.errors.not-multipart
+    reason: "bbb-web answers 500 for a track upload whose body isn't multipart: it asks the request for a file it can't have"
+    issue: https://github.com/bigbluebutton/bigbluebutton/issues/26962

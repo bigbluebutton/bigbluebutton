@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# create's presentationConversionCacheEnabled asks bbb-web to look for a
+# document's slides in its conversion cache, an S3 bucket, and to store
+# them there afterwards. With no bucket configured (Tier 1 sets no
+# presentationConversionCacheS3EndpointURL), nothing is found and nothing
+# stored, and the document converts as it would without the cache.
+id: presentation.conversion.cache-unconfigured
+title: A document converts with presentationConversionCacheEnabled and no cache configured
+endpoint: presentation
+class: contract
+tags: [ci, conversion]
+requires: [akka, bus, fs, callbacks, presentation-conversion]
+steps:
+  - call: create
+    method: POST
+    params: {meetingID: "${uid}", name: Conversion, presentationConversionCacheEnabled: "true"}
+    body: {xml: '<modules><module name="presentation"><document url="${sinkUrl}/${uid}/fixtures/presentations/image.png" filename="cached.png"/></module></modules>'}
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  - bus: {name: PresentationConversionCompletedEvtMsg, meetingId: "${intId}", within: 180s}
+    select: [$.core.body.presentation.name]
+    expect:
+      jsonpath:
+        $.core.body.presentation.name: cached.png
+        "$.core.body.presentation.pages[*]": {count: 1}
+    capture: {presId: $.core.body.presentation.id}
+  - fs: {path: "${intId}/${intId}/${presId}/svgs/slide1.svg"}
+    golden: off
+    expect: {exists: true}
+teardown:
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true

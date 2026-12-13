@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# An image wider or taller than maxImageWidth x maxImageHeight (2048 x 1536,
+# shipped) is shrunk to fit, keeping its aspect, before it is converted:
+# a 2100 x 1600 image becomes 2016 x 1536, and its slide has that size.
+id: presentation.conversion.resize
+title: An image larger than maxImageWidth x maxImageHeight is shrunk to fit
+endpoint: presentation
+class: contract
+tags: [ci, conversion]
+requires: [akka, bus, fs, callbacks, presentation-conversion]
+steps:
+  - call: create
+    method: POST
+    params: {meetingID: "${uid}", name: Conversion}
+    body: {xml: '<modules><module name="presentation"><document url="${sinkUrl}/${uid}/fixtures/presentations/large-image.png" filename="large.png"/></module></modules>'}
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  - bus: {name: PresentationConversionCompletedEvtMsg, meetingId: "${intId}", within: 180s}
+    select: [$.core.body.presentation.name]
+    expect:
+      jsonpath:
+        $.core.body.presentation.name: large.png
+        "$.core.body.presentation.pages[*]": {count: 1}
+    capture: {presId: $.core.body.presentation.id}
+  - fs: {path: "${intId}/${intId}/${presId}/svgs/slide1.svg"}
+    golden: off
+    expect:
+      contents: {regex: '<svg [^>]*width="2016(px|pt)?" height="1536(px|pt)?"'}
+teardown:
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true

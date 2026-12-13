@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<recording>
+  <id>850b1b63151f0b643d4c113823e37eb6ae9c760c-1700043200000</id>
+  <state>published</state>
+  <published>true</published>
+  <start_time>1700043200000</start_time>
+  <end_time>1700043300000</end_time>
+  <participants>1</participants>
+  <meeting/>
+  <breakout/>
+  <breakoutRooms/>
+  <meta>
+    <conform-color>red</conform-color>
+    <isBreakout>false</isBreakout>
+    <meetingId>conform-rec-bare-meeting</meetingId>
+    <meetingName>Conform Recordings Bare Meeting</meetingName>
+  </meta>
+  <playback>
+    <format>presentation</format>
+    <link>https://recordings.test/playback/presentation/2.3/850b1b63151f0b643d4c113823e37eb6ae9c760c-1700043200000</link>
+    <processing_time>6980</processing_time>
+    <duration>95000</duration>
+    <size>204800</size>
+  </playback>
+  <raw_size>102400</raw_size>
+</recording>

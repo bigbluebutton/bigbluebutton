@@ -35,6 +35,8 @@ func startTestWriter(t *testing.T) *testWriter {
 			return
 		}
 		defer conn.CloseNow()
+		// Hasura reads messages of any size; the default limit of 32 KiB would drop a large mutation.
+		conn.SetReadLimit(-1)
 		for {
 			_, message, err := conn.Read(r.Context())
 			if err != nil {

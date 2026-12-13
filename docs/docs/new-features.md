@@ -267,13 +267,14 @@ Under the hood, BigBlueButton 4.0 installs on Ubuntu 24.04 64-bit, and the follo
 - Groovy 5.1.3
 - Spring Framework 7.0.11
 - Spring Boot 4.1.1
-- Tomcat (embedded) 11.0.27
+- Tomcat (embedded) 11.0.29
 
 For full details on what is new in BigBlueButton 4.0, see the release notes.
 
 
 Recent releases:
 
+- [4.0.6](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v4.0.6)
 - [4.0.5](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v4.0.5)
 - [4.0.4](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v4.0.4)
 - [4.0.3](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v4.0.3)
