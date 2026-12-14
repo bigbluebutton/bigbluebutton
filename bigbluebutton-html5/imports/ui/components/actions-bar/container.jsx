@@ -8,7 +8,6 @@ import getFromUserSettings from '/imports/ui/services/users-settings';
 import Auth from '/imports/ui/services/auth';
 import ActionsBar from './component';
 import {
-  layoutSelectOutput,
   layoutSelectInput,
   layoutDispatch,
   layoutSelect,
@@ -37,7 +36,7 @@ import { SETTINGS } from '/imports/ui/services/settings/enums';
 
 const ActionsBarContainer = (props) => {
   const { presentationIsOpen } = props;
-  const actionsBarStyle = layoutSelectOutput((i) => i.actionBar);
+  const hasActionBar = layoutSelectInput((i) => i.actionBar.hasActionBar);
   const layoutContextDispatch = layoutDispatch();
   const sidebarNavigation = layoutSelectInput((i) => i.sidebarNavigation);
   const sidebarContent = layoutSelectInput((i) => i.sidebarContent);
@@ -97,7 +96,7 @@ const ActionsBarContainer = (props) => {
     && sidebarContentIsOpen
     && isMobile;
 
-  if (actionsBarStyle.display === false) return null;
+  if (hasActionBar === false) return null;
   if (!currentMeeting) return null;
 
   const isSharedNotesPinnedFromGraphql = currentMeeting?.componentsFlags?.isSharedNotesPinned;
@@ -125,7 +124,6 @@ const ActionsBarContainer = (props) => {
         currentUser,
         amIModerator,
         layoutContextDispatch,
-        actionsBarStyle,
         amIPresenter,
         actionBarItems,
         isThereCurrentPresentation,

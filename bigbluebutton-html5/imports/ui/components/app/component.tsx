@@ -21,7 +21,10 @@ import ExternalVideoPlayerContainer from '../external-video-player/external-vide
 import GenericContentMainAreaContainer from '../generic-content/generic-main-content/container';
 import EmojiRainContainer from '../emoji-rain/container';
 import Styled from './styles';
-import LayoutEngine from '../layout/layout-manager/layoutEngine';
+import LayoutLifecycle from '../layout/LayoutLifecycle';
+import useLayoutShell from '../layout/shell/useLayoutShell';
+import LayoutShellStyles from '../layout/shell/styles';
+import { LayoutShellContext } from '../layout/shell/context';
 import NavBarContainer from '../nav-bar/container';
 import ConnectionStatusContainer from '../connection-status/component';
 import SidebarNavigationContainer from '../sidebar-navigation/container';
@@ -51,8 +54,8 @@ import { PluginConfigFromGraphql } from '../plugins-engine/types';
 import useJoinLogger from './hooks/useJoinLogger';
 import useAppInitialization from './hooks/useAppInitialization';
 import usePollShortcut from './hooks/usePollShortcut';
-import useUserStatusNotifications from './hooks/useUserStatusNotifications';
 import useSystemThemeSync from './hooks/useSystemThemeSync';
+import UserStatusNotificationsObserver from './user-status-notifications/component';
 import { NotesRenderMode } from '/imports/ui/components/notes/constants';
 import RequestPresenterContainer from '/imports/ui/components/request-presenter/container';
 import DocumentTitleManager from './document-title-manager/component';
@@ -63,9 +66,6 @@ interface AppProps {
   isBreakout: boolean;
   meetingId: string;
   meetingName: string;
-  currentUserAway?: boolean;
-  currentUserRaiseHand?: boolean;
-  currentUserHasVoice: boolean;
   shouldShowExternalVideo: boolean;
   shouldShowPresentation: boolean;
   shouldShowScreenshare: boolean;
@@ -88,8 +88,6 @@ const App: React.FC<AppProps> = ({
   isBreakout,
   meetingId,
   meetingName,
-  currentUserAway,
-  currentUserRaiseHand,
   shouldShowExternalVideo,
   shouldShowPresentation,
   shouldShowScreenshare,
@@ -101,7 +99,6 @@ const App: React.FC<AppProps> = ({
   isNotificationEnabled,
   isNonMediaLayout,
   isRaiseHandEnabled,
-  currentUserHasVoice,
   hideActionsBar,
   isPollingEnabled,
   layoutContextDispatch,
@@ -111,8 +108,9 @@ const App: React.FC<AppProps> = ({
   useAppInitialization();
   useJoinLogger(meetingId, meetingName, isBreakout);
   usePollShortcut(layoutContextDispatch, isPollingEnabled);
-  useUserStatusNotifications(meetingId, currentUserAway, currentUserRaiseHand, intl);
   useSystemThemeSync();
+  // the semantic state the CSS layout reads, as data attributes and custom properties on #layout
+  const shell = useLayoutShell();
 
   useEffect(() => {
     AppService.setDarkTheme(darkTheme);
@@ -131,78 +129,90 @@ const App: React.FC<AppProps> = ({
   if (selectedLayout !== LAYOUT_TYPE.PRESENTATION_ONLY) {
     return (
       <>
+        <UserStatusNotificationsObserver meetingId={meetingId} />
         <BreakoutRoomsAppObserver />
         <WebRTCStatsObserver />
         <ScreenReaderAlertAdapter />
         <PluginsEngineManager pluginConfig={pluginConfig} />
         <FloatingWindowContainer />
         <Notifications />
-        <PushLayoutEngine
-          shouldShowScreenshare={shouldShowScreenshare}
-          shouldShowExternalVideo={shouldShowExternalVideo}
-        />
-        <LayoutEngine />
-        <LayoutObserver />
-        <GlobalStyles />
-        <Styled.Layout
-          id="layout"
-          style={{
-            width: '100%',
-            height: '100%',
-          }}
-        >
-          <ActivityCheckContainer />
-          <DocumentTitleManager />
-          <ConnectionStatusContainer />
-          <RequestUnmuteContainer />
-          <RequestCameraContainer />
-          <ScreenReaderAlertContainer />
-          <BannerBarContainer />
-          <NotificationsBarContainer />
-          <SidebarNavigationContainer />
-          <SidebarContentContainer isSharedNotesPinned={isSharedNotesPinned} />
-          <SidebarContentAuxiliaryContainer />
-          <NavBarContainer main="new" />
-          <WebcamContainer />
-          {!isNonMediaLayout && <ExternalVideoPlayerContainer />}
-          <GenericContentMainAreaContainer
-            genericMainContentId={genericMainContentId}
+        <LayoutShellContext.Provider value={shell}>
+          <PushLayoutEngine
+            shouldShowScreenshare={shouldShowScreenshare}
+            shouldShowExternalVideo={shouldShowExternalVideo}
           />
-          {shouldShowPresentation ? (
-            <PresentationContainer
-              darkTheme={darkTheme}
-              presentationIsOpen={presentationIsOpen}
+          <LayoutLifecycle />
+          <LayoutObserver />
+          <GlobalStyles />
+          <LayoutShellStyles />
+          <Styled.Layout
+            id="layout"
+            // the data attributes are data (layout/shell/shellState.ts), their set varies with the state
+            // eslint-disable-next-line react/jsx-props-no-spreading
+            {...shell.attributes}
+            style={{
+              width: '100%',
+              height: '100%',
+              ...shell.style,
+            }}
+          >
+            {shell.attributes['data-layout'] === LAYOUT_TYPE.MEDIA_ONLY && (
+              // the mediaOnly area, measured for the content fit (layout/shell/mediaOnlyFit.ts)
+              <div data-layout-region="media-only-area" ref={shell.mediaOnlyAreaRef} />
+            )}
+            <ActivityCheckContainer />
+            <DocumentTitleManager />
+            <ConnectionStatusContainer />
+            <RequestUnmuteContainer />
+            <RequestCameraContainer />
+            <ScreenReaderAlertContainer />
+            <BannerBarContainer />
+            <NotificationsBarContainer />
+            <SidebarNavigationContainer />
+            <SidebarContentContainer isSharedNotesPinned={isSharedNotesPinned} />
+            <SidebarContentAuxiliaryContainer />
+            <NavBarContainer main="new" />
+            <WebcamContainer />
+            {!isNonMediaLayout && <ExternalVideoPlayerContainer />}
+            <GenericContentMainAreaContainer
+              genericMainContentId={genericMainContentId}
             />
-          ) : null}
-          {!isNonMediaLayout && (
+            {shouldShowPresentation ? (
+              <PresentationContainer
+                darkTheme={darkTheme}
+                presentationIsOpen={presentationIsOpen}
+              />
+            ) : null}
+            {!isNonMediaLayout && (
             <ScreenshareContainer shouldShowScreenshare={shouldShowScreenshare} />
-          )}
-          {isSharedNotesPinned ? (
-            <NotesContainer
-              renderMode={NotesRenderMode.PINNED}
-            />
-          ) : null}
-          <AudioCaptionsSpeechContainer />
-          <AudioCaptionsLiveContainer />
-          {!hideNotificationToasts && isNotificationEnabled && (
+            )}
+            {isSharedNotesPinned ? (
+              <NotesContainer
+                renderMode={NotesRenderMode.PINNED}
+              />
+            ) : null}
+            <AudioCaptionsSpeechContainer />
+            <AudioCaptionsLiveContainer />
+            {!hideNotificationToasts && isNotificationEnabled && (
             <PresentationUploaderToastContainer intl={intl} />
-          )}
-          <BreakoutJoinConfirmationContainerGraphQL />
-          <LiveKitMembershipsManager />
-          <AudioContainer currentUserHasVoice={currentUserHasVoice} />
-          {!hideNotificationToasts && isNotificationEnabled && (
+            )}
+            <BreakoutJoinConfirmationContainerGraphQL />
+            <LiveKitMembershipsManager />
+            <AudioContainer />
+            {!hideNotificationToasts && isNotificationEnabled && (
             <ToastContainer rtl />
-          )}
-          <ChatAlertContainerGraphql />
-          {isRaiseHandEnabled && <RaiseHandNotifier />}
-          <ManyWebcamsNotifier />
-          <PollingContainer />
-          <WakeLockContainer />
-          {renderActionsBar()}
-          <EmojiRainContainer />
-          <VoiceActivityAdapter />
-          <LiveKitVoiceActivityAdapter />
-        </Styled.Layout>
+            )}
+            <ChatAlertContainerGraphql />
+            {isRaiseHandEnabled && <RaiseHandNotifier />}
+            <ManyWebcamsNotifier />
+            <PollingContainer />
+            <WakeLockContainer />
+            {renderActionsBar()}
+            <EmojiRainContainer />
+            <VoiceActivityAdapter />
+            <LiveKitVoiceActivityAdapter />
+          </Styled.Layout>
+        </LayoutShellContext.Provider>
         <RequestPresenterContainer />
       </>
     );
@@ -211,29 +221,37 @@ const App: React.FC<AppProps> = ({
   // Only load presentation for presentationOnly
   return (
     <>
+      <UserStatusNotificationsObserver meetingId={meetingId} />
       <ScreenReaderAlertAdapter />
       <PluginsEngineManager pluginConfig={pluginConfig} />
       {/* The plugins engine consumes voice state in this layout too. */}
       <LiveKitVoiceActivityAdapter />
-      <LayoutEngine />
-      <LayoutObserver />
-      <GlobalStyles />
-      <Styled.Layout
-        id="layout"
-        style={{
-          width: '100%',
-          height: '100%',
-        }}
-      >
-        <ConnectionStatusContainer />
-        <ScreenReaderAlertContainer />
-        <PresentationContainer
-          darkTheme={darkTheme}
-          presentationIsOpen={presentationIsOpen}
-        />
-      </Styled.Layout>
+      <LayoutShellContext.Provider value={shell}>
+        <LayoutLifecycle />
+        <LayoutObserver />
+        <GlobalStyles />
+        <LayoutShellStyles />
+        <Styled.Layout
+          id="layout"
+          // the data attributes are data (layout/shell/shellState.ts), their set varies with the state
+          // eslint-disable-next-line react/jsx-props-no-spreading
+          {...shell.attributes}
+          style={{
+            width: '100%',
+            height: '100%',
+            ...shell.style,
+          }}
+        >
+          <ConnectionStatusContainer />
+          <ScreenReaderAlertContainer />
+          <PresentationContainer
+            darkTheme={darkTheme}
+            presentationIsOpen={presentationIsOpen}
+          />
+        </Styled.Layout>
+      </LayoutShellContext.Provider>
     </>
   );
 };
 
-export default App;
+export default React.memo(App);
