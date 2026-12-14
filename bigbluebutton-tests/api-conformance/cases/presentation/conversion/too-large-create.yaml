@@ -1,0 +1,53 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# A document create fetches by URL that turns out larger than
+# maxFileSizeUpload (30000000 bytes) isn't converted, and is reported as
+# one insertDocument fetches is (too-large): akka-apps passes on
+# FILE_TOO_LARGE with the limit, and stores it on the presenter's row,
+# which it makes for the document. The meeting's other document converts.
+id: presentation.conversion.too-large-create
+title: A document over maxFileSizeUpload, given to create by URL, is refused with FILE_TOO_LARGE
+endpoint: presentation
+class: contract
+tags: [ci, conversion, presence]
+requires: [akka, bus, presence, callbacks, presentation-conversion]
+steps:
+  - call: create
+    method: POST
+    params: {meetingID: "${uid}", name: Conversion}
+    body: {xml: '<modules><module name="presentation"><document url="${sinkUrl}/${uid}-start/fixtures/presentations/image.png" filename="start.png"/><document url="${sinkUrl}/${uid}/conversion/rt-pdf-oversized-31mb" filename="big.pdf"/></module></modules>'}
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  - bus: {name: MeetingCreatedEvtMsg, meetingId: "${intId}", within: 5s}
+    golden: off
+  # Only the presenter sees the presentation's rows.
+  - presence: {action: join, as: ann, args: {meetingID: "${uid}", fullName: Ann, role: MODERATOR}}
+    golden: off
+  - bus: {name: PresentationUploadedFileTooLargeErrorEvtMsg, meetingId: "${intId}", within: 60s}
+    select: [$.core.body.messageKey, $.core.body.presentationName, $.core.body.maxFileSize]
+    expect:
+      jsonpath:
+        $.core.body.presentationName: big.pdf
+        $.core.body.messageKey: FILE_TOO_LARGE
+        $.core.body.maxFileSize: "30000000"
+  - graphql:
+      as: ann
+      query: >-
+        query Row($name: String!) { pres_presentation(where: {name: {_eq: $name}}) {
+        name uploadCompleted uploadErrorMsgKey totalPages } }
+      variables: {name: "big.pdf"}
+    eventually:
+      within: 10s
+      every: 300ms
+      until:
+        jsonpath: {"$.data.pres_presentation[0].uploadErrorMsgKey": FILE_TOO_LARGE}
+    expect:
+      jsonpath: {"$.data.pres_presentation[0].uploadErrorMsgKey": FILE_TOO_LARGE}
+  - bus: {name: PresentationConversionCompletedEvtMsg, meetingId: "${intId}", within: 180s}
+    golden: off
+    expect:
+      jsonpath: {$.core.body.presentation.name: start.png}
+teardown:
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true

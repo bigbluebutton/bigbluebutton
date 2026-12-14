@@ -1,0 +1,38 @@
+<?xml version="1.0"?>
+<recording>
+  <id>c9545ca3e346c905698f11cf9affb230763ece35-1700036000000</id>
+  <state>published</state>
+  <published>true</published>
+  <start_time>1700036000000</start_time>
+  <end_time>1700036100000</end_time>
+  <participants>2</participants>
+  <meeting id="c9545ca3e346c905698f11cf9affb230763ece35-1700036000000" externalId="conform-rec-mut-full" name="Conform Recordings Full" breakout="false"/>
+  <breakout/>
+  <breakoutRooms>
+    <breakoutRoom>0b1bfc63068b1729e58dae2c62f20470da8eb1a8-1700036011301</breakoutRoom>
+    <breakoutRoom>537d11b594e14a730c1af51885dddfacb7df3051-1700036011301</breakoutRoom>
+  </breakoutRooms>
+  <meta>
+    <conform-color>red</conform-color>
+    <isBreakout>false</isBreakout>
+    <meetingId>conform-rec-mut-full</meetingId>
+    <meetingName>Conform Recordings Full</meetingName>
+  </meta>
+  <playback>
+    <format>presentation</format>
+    <link>https://recordings.test/playback/presentation/2.3/c9545ca3e346c905698f11cf9affb230763ece35-1700036000000</link>
+    <processing_time>6980</processing_time>
+    <duration>95000</duration>
+    <extensions>
+      <preview>
+        <images>
+          <image width="176" height="136" alt="Welcome To BigBlueButton">https://recordings.test/presentation/c9545ca3e346c905698f11cf9affb230763ece35-1700036000000/presentation/1a8d71c8c61212e520f7f347dded4ccaf8297d33-1700036000000/thumbnails/thumb-1.png</image>
+          <image width="176" height="136" alt="Second slide">https://recordings.test/presentation/c9545ca3e346c905698f11cf9affb230763ece35-1700036000000/presentation/1a8d71c8c61212e520f7f347dded4ccaf8297d33-1700036000000/thumbnails/thumb-2.png</image>
+        </images>
+      </preview>
+    </extensions>
+    <size>204800</size>
+  </playback>
+  <raw_size>102400</raw_size>
+  <data><format>conform-data</format><link>https://recordings.test/conform-data/c9545ca3e346c905698f11cf9affb230763ece35-1700036000000</link></data>
+</recording>

@@ -49,7 +49,7 @@ async function newTouchContext(browser: Browser): Promise<BrowserContext> {
 
 // Two fingers on a vertical line through `center`, moving from `fromDistance` to `toDistance`
 // apart. CDP input gives the page trusted touch and pointer events, like a real touch screen.
-async function touchPinch(
+export async function touchPinch(
   page: PlaywrightPage,
   cdp: CDPSession,
   center: Point,

@@ -6,7 +6,7 @@ issues: [25129]
 catalog: [Upload size limit]
 pages: 1
 expect: converted
-expectByProfile: { tight-limits: dropped }
+expectByProfile: { tight-limits: "rejected:FILE_TOO_LARGE" }
 kind: vector
 profiles: [defaults, tight-limits]
-notes: tight-limits sets maxFileSizeUpload=400000; create rejects without telling anyone (no row, no messageKey).
+notes: tight-limits sets maxFileSizeUpload=400000; create refuses it with FILE_TOO_LARGE, as insertDocument does (rt-pdf-padded-500k-insert).

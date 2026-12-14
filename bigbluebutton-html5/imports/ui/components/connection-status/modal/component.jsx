@@ -5,6 +5,7 @@ import { BBBScrollArea } from '@bigbluebutton/bbb-ui-components-react';
 import { colorWhite } from '/imports/ui/stylesheets/styled-components/palette';
 import TooltipContainer from '/imports/ui/components/common/tooltip/container';
 import Icon from '/imports/ui/components/connection-status/icon/component';
+import VisuallyHidden from '/imports/ui/components/common/visually-hidden/styles';
 import Styled from './styles';
 import ConnectionStatusHelper from '../status-helper/component';
 import Auth from '/imports/ui/services/auth';
@@ -137,7 +138,34 @@ const intlMessages = defineMessages({
     id: 'app.connection-status.lastTimeActive',
     description: 'Last time the client confirmed its connection was alive (sent a connection-alive message)',
   },
+  levelLabel: {
+    id: 'app.connection-status.levelLabel',
+    description: 'Connection level label',
+  },
+  levelNormal: {
+    id: 'app.connection-status.level.normal',
+    description: 'Normal connection level',
+  },
+  levelWarning: {
+    id: 'app.connection-status.level.warning',
+    description: 'Warning connection level',
+  },
+  levelDanger: {
+    id: 'app.connection-status.level.danger',
+    description: 'Danger connection level',
+  },
+  levelCritical: {
+    id: 'app.connection-status.level.critical',
+    description: 'Critical connection level',
+  },
 });
+
+const levelMessages = {
+  normal: intlMessages.levelNormal,
+  warning: intlMessages.levelWarning,
+  danger: intlMessages.levelDanger,
+  critical: intlMessages.levelCritical,
+};
 
 const propTypes = {
   setModalIsOpen: PropTypes.func.isRequired,
@@ -271,6 +299,7 @@ class ConnectionStatusComponent extends PureComponent {
       const dateTime = new Date(conn.lastUnstableStatusAt);
       const lastActiveConnection = conn.connectionAliveAt
         ? new Date(conn.connectionAliveAt) : new Date();
+      const levelMessage = levelMessages[conn.lastUnstableStatus];
       return (
         <Styled.Item
           key={`${conn.user.name}-${conn.user.userId}`}
@@ -299,12 +328,17 @@ class ConnectionStatusComponent extends PureComponent {
             </Styled.Name>
             {
               !conn.clientNotResponding ? (
-                <Styled.Status
-                  aria-label={`${intl.formatMessage(intlMessages.title)} ${conn.lastUnstableStatus}`}
-                >
+                <Styled.Status>
                   <Styled.Icon>
                     <Icon level={conn.lastUnstableStatus} />
                   </Styled.Icon>
+                  {levelMessage ? (
+                    <VisuallyHidden.VisuallyHidden data-test="connectionStatusLevel">
+                      {intl.formatMessage(intlMessages.levelLabel, {
+                        level: intl.formatMessage(levelMessage),
+                      })}
+                    </VisuallyHidden.VisuallyHidden>
+                  ) : null}
                 </Styled.Status>
               ) : null
             }

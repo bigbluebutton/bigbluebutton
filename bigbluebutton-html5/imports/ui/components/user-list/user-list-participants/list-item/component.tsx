@@ -176,6 +176,7 @@ const UserListItem: React.FC<UserListItemProps> = ({
       role="listitem"
       aria-label={user.name}
       data-id={user.extId}
+      data-user-id={user.userId}
     >
       {modal.isOpen && (
         <ConfirmationModal

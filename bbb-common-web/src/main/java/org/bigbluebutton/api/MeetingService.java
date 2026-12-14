@@ -836,6 +836,12 @@ public class MeetingService implements MessageListener {
     return m.getDisabledFeatures().contains("presentation");
   }
 
+  public boolean isMeetingWithDisabledFeature(String meetingId, String feature) {
+    // A feature counts as disabled unless the exact meeting is known and allows it.
+    Meeting m = meetingId == null ? null : meetings.get(meetingId);
+    return m == null || m.getDisabledFeatures().contains(feature);
+  }
+
   public String getRecordings2x(List<String> idList, List<String> states, Map<String, String> metadataFilters, String offset, String limit) {
     Pageable pageable = null;
     int o = -1;
@@ -948,6 +954,7 @@ public class MeetingService implements MessageListener {
       params.put(ApiParams.SCREEN_SHARE_BRIDGE, message.screenShareBridge);
       params.put(ApiParams.NOTIFY_RECORDING_IS_ON,parentMeeting.getNotifyRecordingIsOn().toString());
       params.put(ApiParams.NOTIFY_RECORDING_APPEND, parentMeeting.getNotifyRecordingAppend());
+      params.put(ApiParams.EXTRACT_PRESENTATION_SPEAKER_NOTES, Boolean.toString(parentMeeting.getExtractPresentationSpeakerNotes()));
       params.put(ApiParams.DISABLED_FEATURES,String.join(",", message.disabledFeatures));
       params.put(ApiParams.GUEST_POLICY, GuestPolicy.ALWAYS_ACCEPT);
 
@@ -1544,8 +1551,6 @@ public class MeetingService implements MessageListener {
           processGuestPolicyChanged((GuestPolicyChanged) message);
         } else if (message instanceof LockSettingsChanged) {
           processLockSettingsChanged((LockSettingsChanged) message);
-        } else if (message instanceof WebcamsOnlyForModeratorChanged) {
-          processWebcamsOnlyForModeratorChanged((WebcamsOnlyForModeratorChanged) message);
         } else if (message instanceof RecordChapterBreak) {
           processRecordingChapterBreak((RecordChapterBreak) message);
         } else if (message instanceof MakePresentationDownloadableMsg) {
@@ -1591,13 +1596,6 @@ public class MeetingService implements MessageListener {
                 msg.hideViewersAnnotation,
                 msg.presenterPolicy)
       );
-    }
-  }
-
-  public void processWebcamsOnlyForModeratorChanged(WebcamsOnlyForModeratorChanged msg) {
-    Meeting m = getMeeting(msg.meetingId);
-    if (m != null) {
-      m.setWebcamsOnlyForModerator(msg.webcamsOnlyForModerator);
     }
   }
 

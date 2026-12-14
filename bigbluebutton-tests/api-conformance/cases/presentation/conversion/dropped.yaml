@@ -1,8 +1,7 @@
 # yaml-language-server: $schema=../../../runner/schema/case.schema.json
 # A GIF or a TIFF, which bbb-web doesn't take, isn't converted: bbb-web
-# deletes it before its conversion starts, so akka-apps never hears of the
-# document. That the presenter isn't told either is a defect
-# (unsupported-reported). (svg, empty files and documents whose content
+# deletes it before its conversion starts. What it reports instead is
+# unsupported-reported's. (svg, empty files and documents whose content
 # doesn't match their name are create's and insertDocument's cases.)
 id: presentation.conversion.dropped
 title: A ${kind} isn't converted

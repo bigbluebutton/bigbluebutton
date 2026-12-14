@@ -11,6 +11,8 @@ const avatarImage = `${e.moderatorAvatar} img`;
 
 const raisedHandToast = (userName: string) =>
   getDefaultLocaleValue('app.statusNotifier.raisedHandDescOneUser').replace('{userNames}', userName);
+// how long the moderator with the parameter is watched for a toast once the raised hand has reached it
+const TOAST_LOOKOUT_TIME = 2000;
 
 // Never fetched from example.org: routeAvatarImage serves a core/media image for it.
 export const AVATAR_URL = 'https://example.org/bbb-test-avatar.png';
@@ -29,6 +31,16 @@ export const JOIN_PARAMETERS = {
   preferDarkTheme: 'userdata-bbb_prefer_dark_theme=true',
   animationsOff: 'userdata-bbb_show_animations_default=false',
   defaultLayoutCamerasOnly: 'userdata-bbb_default_layout=CAMERAS_ONLY',
+  // values other than a lowercase true or false and a JSON list
+  hideControlsCapitalized: 'userdata-bbb_hide_controls=True',
+  hideControlsOne: 'userdata-bbb_hide_controls=1',
+  hideControlsNotBoolean: 'userdata-bbb_hide_controls=abc',
+  directLeaveButtonOffUppercase: 'userdata-bbb_direct_leave_button=FALSE',
+  directLeaveButtonOffZero: 'userdata-bbb_direct_leave_button=0',
+  directLeaveButtonNotBoolean: 'userdata-bbb_direct_leave_button=null',
+  presenterToolsSingleQuotes: `userdata-bbb_presenter_tools=${encodeURIComponent("['select','draw','arrow']").replace(/'/g, '%27')}`,
+  presenterToolsNoBrackets: `userdata-bbb_presenter_tools=${encodeURIComponent('select,draw')}`,
+  defaultLayoutAsList: `userdata-bbb_default_layout=${encodeURIComponent('["CAMERAS_ONLY"]')}`,
   avatarURL: `avatarURL=${encodeURIComponent(AVATAR_URL)}`,
   firstAndLastName: ({ firstName, lastName }: { firstName: string; lastName: string }) =>
     `firstName=${encodeURIComponent(firstName)}&lastName=${encodeURIComponent(lastName)}`,
@@ -95,11 +107,17 @@ export class UserdataParameters extends MultiUsers {
       e.raisedHandsListItem,
       'should list the raised hand for the moderator who joined with the parameter',
     );
-    await this.modPage.hasElementCount(
-      e.toastContainer,
-      0,
-      'should not display any toast to the moderator who joined with the parameter',
-    );
+    // a toast closes itself after 5 s, so waiting until none is left would pass even if one had been shown:
+    // look for one now and for a moment after
+    const toastShown = await this.modPage.page
+      .locator(e.toastContainer)
+      .first()
+      .waitFor({ state: 'visible', timeout: TOAST_LOOKOUT_TIME })
+      .then(
+        () => true,
+        () => false,
+      );
+    expect(toastShown, 'should not display any toast to the moderator who joined with the parameter').toBe(false);
   }
 
   async preferDarkTheme() {
@@ -167,5 +185,48 @@ export class UserdataParameters extends MultiUsers {
       'should start the client in the cameras only layout',
     ).toHaveAttribute('data-layout', 'camerasOnly', { timeout: ELEMENT_WAIT_LONGER_TIME });
     await this.modPage.wasRemoved(e.whiteboard, 'should not display the whiteboard in the cameras only layout');
+  }
+
+  async controlsDisplayed() {
+    await this.modPage.hasElement(e.optionsButton, 'should display the options button', ELEMENT_WAIT_LONGER_TIME);
+    await this.modPage.hasElement(e.leaveMeetingDropdown, 'should display the leave button');
+    await this.modPage.hasElement(e.actionsBarBackground, 'should display the actions bar');
+  }
+
+  async directLeaveButtonDisplayed() {
+    await this.modPage.hasElement(
+      e.leaveMeetingDropdown,
+      'should display the leave button in the navigation bar',
+      ELEMENT_WAIT_LONGER_TIME,
+    );
+  }
+
+  async presenterToolsCount(count: number) {
+    await this.modPage.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
+    await this.modPage.hasElement(e.wbToolbar, 'should display the whiteboard toolbar');
+    await this.modPage.hasElementCount(
+      `${e.wbToolbar} button`,
+      count,
+      `should display only the ${count} tools passed in the parameter`,
+    );
+  }
+
+  async presenterToolsMoreThan(count: number) {
+    await this.modPage.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
+    await this.modPage.hasElement(e.wbToolbar, 'should display the whiteboard toolbar');
+    await expect
+      .poll(() => this.modPage.page.locator(`${e.wbToolbar} button`).count(), {
+        message: 'should display the default tools, not only the ones named in the ignored value',
+      })
+      .toBeGreaterThan(count);
+  }
+
+  async defaultLayoutNotCamerasOnly() {
+    // the whiteboard is not part of the cameras only layout
+    await this.modPage.hasElement(e.whiteboard, 'should display the whiteboard', ELEMENT_WAIT_LONGER_TIME);
+    await expect(
+      this.modPage.page.locator(e.layoutContainer),
+      'should not start the client in the cameras only layout',
+    ).not.toHaveAttribute('data-layout', 'camerasOnly');
   }
 }

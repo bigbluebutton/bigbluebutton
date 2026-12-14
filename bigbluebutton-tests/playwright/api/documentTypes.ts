@@ -8,11 +8,12 @@ import { readRows } from '../core/graphql';
 import { createMeeting, endMeetings, getApiCallUrl } from '../core/helpers';
 import { MultiUsers } from '../user/multiusers';
 
-const PRESENTATIONS = 'subscription { pres_presentation { name uploadCompleted } }';
+const PRESENTATIONS = 'subscription { pres_presentation { name uploadCompleted uploadErrorMsgKey } }';
 
 interface Presentation {
   name: string;
   uploadCompleted: boolean;
+  uploadErrorMsgKey: string | null;
 }
 
 // A one-page PDF the server accepts, and a minimal SVG, both sent inline.
@@ -31,8 +32,9 @@ export class APIDocumentTypes extends MultiUsers {
   // insertDocument answers SUCCESS once the request is accepted and hands each document to a
   // pool of worker threads, so they are judged concurrently and the outcome is read from the
   // meeting's presentations. A document that passes the MIME check gets its pres_presentation
-  // row as soon as its conversion starts; a refused one never gets a row. So once the PDF sent
-  // along with the SVG has finished converting, an accepted SVG would be listed next to it.
+  // row as soon as its conversion starts; a refused one gets a row with INVALID_MIME_TYPE, so
+  // that the presenter is told, and is never converted. So once the PDF sent along with the SVG
+  // has finished converting, an accepted SVG would be listed next to it, converted or converting.
   async testSvgDocumentNotAdded(page: PlaywrightPage, testInfo: TestInfo, request: APIRequestContext) {
     const meetingID = await createMeeting();
     try {
@@ -49,14 +51,16 @@ export class APIDocumentTypes extends MultiUsers {
         '<returncode>SUCCESS</returncode>',
       );
       const presentations = () => readRows<Presentation>(this.modPage, PRESENTATIONS, 'pres_presentation');
+      const refusedSvg = { name: 'vector.svg', uploadCompleted: false, uploadErrorMsgKey: 'INVALID_MIME_TYPE' };
+      const svgRows = async () => (await presentations()).filter(({ name }) => name === 'vector.svg');
       await expect
         .poll(presentations, { timeout: UPLOAD_PDF_WAIT_TIME, message: 'the PDF should be added and converted' })
-        .toContainEqual({ name: 'control.pdf', uploadCompleted: true });
-      // Both checks on one read: an empty answer (readRows turns a closed connection into an
-      // empty list) must not pass the negative one.
-      const names = (await presentations()).map(({ name }) => name);
-      expect(names, 'the PDF should still be listed').toContain('control.pdf');
-      expect(names, 'the SVG should not be added').not.toContain('vector.svg');
+        .toContainEqual({ name: 'control.pdf', uploadCompleted: true, uploadErrorMsgKey: null });
+      // The SVG is checked beside the PDF's conversion, and its refusal is stored a moment later.
+      // Exactly one row, refused and not converted: an accepted SVG's row would have no error key.
+      await expect
+        .poll(svgRows, { timeout: 10_000, message: 'the SVG should be refused with INVALID_MIME_TYPE, not added' })
+        .toEqual([refusedSvg]);
     } finally {
       await endMeetings(request, [meetingID]);
     }

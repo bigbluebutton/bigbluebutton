@@ -234,6 +234,7 @@ test.describe("Audio captions - on-device transcription (speechProcessing 'local
     const { modPage } = audioCaptions;
 
     await audioCaptions.openAudioSettings();
+    await expect(modPage.page.locator(e.speechRecognition)).toHaveValue('en-US');
     // Right after choosing, before the user's speechLocale comes back from the server
     await modPage.page.selectOption(e.speechRecognition, '');
     await modPage.waitAndClick(e.joinEchoTestButton);

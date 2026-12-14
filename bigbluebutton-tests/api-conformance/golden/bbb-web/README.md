@@ -2,7 +2,10 @@
 
 These files are `bbb-conform record` output: one per case, holding the
 normalized response of each step (see the main README, "Recording what a
-server answers"). `bbb-conform run --golden` compares against them.
+server answers"). `bbb-conform run --golden` compares against them. The
+response schemas in `fixtures/schemas/` are made from them: after
+recording cases again, run `bbb-conform schemas` (main README, "Response
+schemas").
 
 ## Provenance
 
@@ -112,6 +115,10 @@ there compares like with like.
   and the slide routes (`presentation/presentation.slides.*`,
   `presentation/presentation.authz.*`). They were recorded from a stack
   running packages built from v4.0.x-develop of that day (c9a1df59ca).
+  `presentation.slides.leftover-page-token-keys`, under the
+  leftover-page-token-keys profile, was added on 2026-12-03, from packages
+  built from the change that stops reading pageTokenSecret (#26889), on
+  v4.0.x-develop 8fd253ad7b.
 
   On 2026-11-27 the presentation upload cases were added: the token
   requests (`presentation/presentation.upload-token.*`), checkPresentation
@@ -128,6 +135,57 @@ there compares like with like.
   the same packages. The `kinds` variants `odg` and `jpeg` and
   `unsupported-reported` were added on 2026-11-30, from packages built
   from v4.0.x-develop of that day (d23b070b75).
+
+  On 2026-11-30 bbb-web started reporting a document it won't convert,
+  given to create or insertDocument, as INVALID_MIME_TYPE, and akka-apps
+  started making the presenter's row for that error, FILE_VIRUS and
+  SCAN_FAILED (#26813, #26793). `unsupported-reported`, the new
+  `unsupported-inline`, `scan-failed-stored` and `virus-insert` (with
+  ClamAV running) were recorded again from packages built from that
+  change, on v4.0.x-develop of that day (14be447fd5).
+
+  `too-large-create` was recorded the same day, from packages built
+  from the change that makes create report a document over
+  maxFileSizeUpload as FILE_TOO_LARGE too, on top of the change above.
+
+  On 2026-12-02 `join.breakout-rooms.moved-user` was added, from packages
+  built from v4.0.x-develop of that day (70e387b19d).
+
+  On 2026-12-02 the integrator cases were added (`*.greenlight.*`,
+  `*.moodle.*`, `*.scalelite.*` and `*.api-php.*`), with
+  `updateRecordings.meta.camel-case-key`, which took over the
+  `camel-case-key` variant of `updateRecordings.meta.update` as a defect
+  case. They were recorded from a stack running packages built from
+  v4.0.x-develop of that day (70e387b19d).
+
+  On 2026-12-04 the cases written with the coverage triage were added:
+  the content negotiation cases (`*.format.accept-*`),
+  `getRecordings.response.meeting-defaults` and
+  `updateRecordings.meta.keeps-metadata` with their three new fixture
+  recordings, `create.plugins.load-failure-malformed-placeholder`,
+  `getJoinUrl.join-url.no-redirect`, `presentation.conversion.resize`,
+  `big-page`, `cache-unconfigured`, `breakout-image` and `pod-full`, and
+  the defect cases `create.duplicates.voice-bridge-json`,
+  `putRecordingTextTrack.errors.no-file` and `not-multipart`.
+  `getRecordings.all.fetch-all` was recorded again, for the new fixture
+  recordings. They were recorded from packages built from v4.0.x-develop
+  of that day (e48092f051).
+
+  On 2026-12-07 the cases for the settings the settings table had none
+  for were added: the rate windows (`insertDocument.errors.rate-window`,
+  `presentation.conversion.rate-window`), `create.plugins.fetch-url-timeout`,
+  `fetch-url-size`, `in-time`, `refresh` and `server-wide`,
+  `create.plugins.load-failure-at-limit`,
+  `create.default-presentation.configured`,
+  `create.client-settings.unknown`,
+  `presentation.conversion.resize-width`, `virus-unscanned` and
+  `office-precheck-skipped`, `connection.graphql-authz.after-end-cleanup`
+  and `system.keepalive.interval`. `create.plugins.cache` became the `on`
+  variant of that case (`cache-on`), next to `cache-off`;
+  `create.plugins.load-failure-too-large` (now a byte over the limit) and
+  `end.dashboard.cleanup` (a step added) were recorded again. They were
+  recorded from packages built from v4.0.x-develop of that day
+  (f582ae3fb4).
 
 ## Reviewing
 

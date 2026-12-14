@@ -267,13 +267,16 @@ Under the hood, BigBlueButton 4.0 installs on Ubuntu 24.04 64-bit, and the follo
 - Groovy 5.1.3
 - Spring Framework 7.0.11
 - Spring Boot 4.1.1
-- Tomcat (embedded) 11.0.27
+- Tomcat (embedded) 11.0.29
 
 For full details on what is new in BigBlueButton 4.0, see the release notes.
 
 
 Recent releases:
 
+- [4.0.8](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v4.0.8)
+- [4.0.7](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v4.0.7)
+- [4.0.6](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v4.0.6)
 - [4.0.5](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v4.0.5)
 - [4.0.4](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v4.0.4)
 - [4.0.3](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v4.0.3)
@@ -406,6 +409,12 @@ $ curl -s -H "Authorization: Bearer $SECRET" http://127.0.0.1:8085/v1/metrics
 
 The secret can be changed at any time in that file; restart BigBlueButton afterwards.
 
+#### Speaker notes of uploaded presentations
+
+Added in BigBlueButton 4.0.8 and off by default. In a meeting created with `extractPresentationSpeakerNotes=true`, the LibreOffice run that converts an uploaded PowerPoint (`.ppt`, `.pptx`) or OpenDocument (`.odp`) presentation to PDF also saves the speaker notes of each visible slide, as plain text and with their formatting (lists, bold, italic, underline, strikethrough, superscript, subscript, text color and highlight), and the title of the slide. The current presenter and the moderators of the meeting can read them through the new GraphQL type `pres_page_speakerNotes` (fields `speakerNotes`, `speakerNotesJson` and `slideTitle`). The bundled client does not display the notes; they are there for plugins and other integrations.
+
+The `create` parameter takes its default from the new bbb-web property of the same name (`false`), which can be overridden in `/etc/bigbluebutton/bbb-web.properties`, and breakout rooms inherit the value of their parent meeting. The notes are saved by the default local conversion (`convert-local.sh`) only, and they never hold back the slides: when they cannot be read, or reading them takes longer than half of `officeToPdfConversionTimeout`, the presentation is converted without them. In a meeting with extraction on, bbb-web calls the conversion script (`presOfficeConversionExec`) with a fifth argument for these file types, the directory to save the notes in. A script that only creates the PDF, such as `convert-remote.sh`, ignores it; if you use a conversion script of your own, make sure it accepts the extra argument. See [Enable the extraction of presentation speaker notes](/administration/customize#enable-the-extraction-of-presentation-speaker-notes).
+
 #### New administration tool: bbbctl
 
 The `bbb-config` package now ships [bbbctl](https://github.com/defnull/bbbctl) (v0.5.1), a community-maintained command-line tool by [@defnull](https://github.com/defnull) for interacting with a BigBlueButton server from the shell. Installed as `/usr/bin/bbbctl`, it talks to the server's own API and lets administrators list, inspect, and end meetings and work with recordings without crafting signed API calls by hand. Thank you for developing it, defnull!
@@ -420,15 +429,17 @@ Two related behaviour changes ship with it. The server now rejects the `video` s
 
 #### Plugin SDK 1.0 pre-release
 
-The HTML5 client now uses `bigbluebutton-html-plugin-sdk` `1.0.0-beta.3`, and `html5PluginSdkVersion` defaults to the same value. This is a breaking change for plugins: a pre-release SDK only satisfies a `requiredSdkVersion` range that names a `1.0.0` pre-release, so manifests declaring `0.x` ranges such as `^0.1.26` or `~0.0.77` are rejected and each meeting records a plugin load failure in `bbb-apps-akka`.
+The HTML5 client now uses `bigbluebutton-html-plugin-sdk` `1.0.0-beta.4` (`1.0.0-beta.3` until BigBlueButton 4.0.7), and `html5PluginSdkVersion` defaults to the same value. This is a breaking change for plugins: a pre-release SDK only satisfies a `requiredSdkVersion` range that names a `1.0.0` pre-release, so manifests declaring `0.x` ranges such as `^0.1.26` or `~0.0.77` are rejected and each meeting records a plugin load failure in `bbb-apps-akka`.
 
 Plugin authors should publish manifests with a range that names the pre-release, for example `^1.0.0-beta.1`, which also accepts the final `1.0.0` and later `1.x` releases. To keep one manifest loading on 4.0 pre-releases up to 4.0.0-rc.4, which run the `0.1.x` SDK, add the `0.1.x` range: `^0.1.5 || ^1.0.0-beta.1`. Update the manifests of the plugins you deploy before, or together with, the upgrade. See [SDK version compatibility](/plugins#sdk-version-compatibility).
 
-If you set `html5PluginSdkVersion` in `/etc/bigbluebutton/bbb-web.properties`, remove it or update it to `1.0.0-beta.3`. An override keeps manifests being validated against an SDK version different from the one the client actually runs.
+If you set `html5PluginSdkVersion` in `/etc/bigbluebutton/bbb-web.properties`, remove it or update it to `1.0.0-beta.4`. An override keeps manifests being validated against an SDK version different from the one the client actually runs.
+
+BigBlueButton 4.0.8 moved the SDK from `1.0.0-beta.3` to `1.0.0-beta.4`. A manifest range that names an earlier `1.0.0` pre-release, such as `^1.0.0-beta.1`, accepts it, so such manifests need no change. A manifest that requires exactly `1.0.0-beta.3` has to be updated, and one that requires `^1.0.0-beta.4` does not load on BigBlueButton 4.0.7 or earlier.
 
 #### Static CSS classes for custom styles
 
-Added in BigBlueButton 4.0.1. The class names the client generates for its components change from build to build, so a custom stylesheet or a theme plugin had to find elements by their `data-test` attributes and their position in the page. Key components now also carry fixed class names with a `bbb-` prefix: `bbb-<block>` for a component (`bbb-navigation`, `bbb-avatar`), `bbb-<block>__<element>` for a part of it (`bbb-navigation__item`, `bbb-chat-message__time`) and `bbb-<block>--<state>` for a state (`bbb-avatar--presenter`, `bbb-mute-toggle--muted`). They cover the navigation sidebar, the sidebar panels, chat, the user list, buttons, the actions bar and nav bar, the talking indicator, the presentation and webcams. BigBlueButton 4.0.5 adds classes for the raised hands list, action buttons, menus and their items, the modal close button, the media sharing panel and presentation uploader, the pinned chat message, chat message reactions, the chat reply preview, the camera page controls, the auxiliary sidebar panel of Multi-Functional Mode, and the poll panel. See [Static CSS classes for client elements](/administration/customize#static-css-classes-for-client-elements).
+Added in BigBlueButton 4.0.1. The class names the client generates for its components change from build to build, so a custom stylesheet or a theme plugin had to find elements by their `data-test` attributes and their position in the page. Key components now also carry fixed class names with a `bbb-` prefix: `bbb-<block>` for a component (`bbb-navigation`, `bbb-avatar`), `bbb-<block>__<element>` for a part of it (`bbb-navigation__item`, `bbb-chat-message__time`) and `bbb-<block>--<state>` for a state (`bbb-avatar--presenter`, `bbb-mute-toggle--muted`). They cover the navigation sidebar, the sidebar panels, chat, the user list, buttons, the actions bar and nav bar, the talking indicator, the presentation and webcams. BigBlueButton 4.0.5 adds classes for the raised hands list, action buttons, menus and their items, the modal close button, the media sharing panel and presentation uploader, the pinned chat message, chat message reactions, the chat reply preview, the camera page controls, the auxiliary sidebar panel of Multi-Functional Mode, and the poll panel. See [Static CSS classes for client elements](/administration/customize#static-css-classes-for-client-elements). Since BigBlueButton 4.0.8 the client also exposes its theme: the document element carries `data-bbb-theme` (`light` or `dark`), and an element marked with `data-ignore-dark-theme-inline` keeps its inline styles in the dark theme. See [Following the client theme](/plugins#following-the-client-theme).
 
 #### Removing deprecated layout options
 
@@ -464,12 +475,14 @@ The deprecated REST endpoint `/api/rest/clientSettings` has been removed. Client
   - If you customized `/usr/share/bbb-web/WEB-INF/classes/spring/resources.xml` in place, also remove the `<property name="serviceEnabled" .../>` entry - bbb-web will fail to start otherwise.
 - `sharedNotesEditor` was removed: BlockNote is the only shared-notes editor (it first became the default in 4.0.0-beta.4; see [Promoted BlockNote shared notes as default](#promoted-blocknote-shared-notes-as-default) and [Removed Etherpad](#removed-etherpad)). A leftover value in `/etc/bigbluebutton/bbb-web.properties` is ignored.
   - If you customized `/usr/share/bbb-web/WEB-INF/classes/spring/resources.xml` in place, also remove the `<property name="sharedNotesEditor" .../>` entry - bbb-web will fail to start (`NotWritablePropertyException`) otherwise.
+- `pageTokenSecret` and its `beans.presentationService.pageTokenSecret` override were removed in BBB 4.0.6. bbb-web now makes a new key for the presentation page tokens each time it starts, so there is nothing to configure, and servers started from the same image no longer share one. A page token is only checked for a session of the bbb-web that issued it, and sessions end when bbb-web restarts, so a fixed key kept nothing working. The upgrade removes both from `/etc/bigbluebutton/bbb-web.properties`. If either is written there again, for example by a configuration-management template, bbb-web ignores it and logs a warning at start, and `bbb-conf --check` lists it for removal.
+  - If you customized `/usr/share/bbb-web/WEB-INF/classes/spring/resources.xml` in place, take the packaged file's `pageTokenKey` bean and its two `ref="pageTokenKey"` references in place of the `${pageTokenSecret}` values.
 - `accessControlAllowOrigin` was removed in BBB 4.0.1. It was meant to set the `Access-Control-Allow-Origin` header on presentation uploads, but the Grails 2 filter that read it has not run since bbb-web moved to Grails 3 in BBB 2.2, so it had no effect. Cross-origin access to bbb-web is configured with the `grails.cors.*` options, as the [cluster proxy guide](/administration/cluster-proxy#bigbluebutton-servers) shows. A leftover value in `/etc/bigbluebutton/bbb-web.properties` is ignored, and `bbb-conf --check` lists it for removal.
 
 #### Value changed
 
 - `defaultMeetingLayout` default changed from `CUSTOM_LAYOUT` to `UNIFIED_LAYOUT`. Accepted values are now `UNIFIED_LAYOUT` (default), plus the hybrid/niche options `CAMERAS_ONLY`, `PARTICIPANTS_AND_CHAT_ONLY`, `PRESENTATION_ONLY`, and `MEDIA_ONLY`. The previous values `CUSTOM_LAYOUT`, `SMART_LAYOUT`, `PRESENTATION_FOCUS`, and `VIDEO_FOCUS` are no longer accepted.
-- `html5PluginSdkVersion` bumped from `0.1.17` to `1.0.0-beta.3`. Plugins whose `requiredSdkVersion` only covers the `0.x` SDK no longer load; see [Plugin SDK 1.0 pre-release](#plugin-sdk-10-pre-release).
+- `html5PluginSdkVersion` bumped from `0.1.17` to `1.0.0-beta.3`, and to `1.0.0-beta.4` in BBB 4.0.8. Plugins whose `requiredSdkVersion` only covers the `0.x` SDK no longer load; see [Plugin SDK 1.0 pre-release](#plugin-sdk-10-pre-release).
 - `disabledFeatures` accepts a new value: `pinChatMessage` (alongside the existing chat-related options).
 - `disabledFeatures` no longer lists `captions` as an option. It has had no effect since BBB 3.0, when typed captions moved to a plugin. A server that still sets it in `bbb-web.properties` keeps working: the value is accepted and ignored. Use `liveTranscription` to disable automatic transcription.
 - `disabledFeatures` accepts a new value: `lockSettings`, added in BBB 4.0.5 (no viewer restriction applies; see [Disable lock settings per meeting](#disable-lock-settings-per-meeting)).
@@ -486,6 +499,7 @@ The deprecated REST endpoint `/api/rest/clientSettings` has been removed. Client
 - `presentationConversionMaxRequests` and `presentationConversionRateWindowSec` added in BBB 4.0.1 (default `20` per `60` seconds; `0` = disabled). Per-meeting cap on presentations entering the conversion pipeline from participant and API uploads; breakout-room captures are exempt. See [Rate limit presentation uploads](/administration/customize#rate-limit-presentation-uploads).
 - `presentationUploadStartTimeout` added in BBB 4.0.5 (default `300` seconds; `0` = disabled). Time a client has to start sending a presentation once it was given the upload token. An upload that has not started by then is shown to its uploader as failed at the next check (bbb-web checks every 15 seconds), instead of as uploading until the meeting ends ([#26518](https://github.com/bigbluebutton/bigbluebutton/issues/26518)). An upload that has started is not limited by this. See [Change how long a presentation upload may take to start](/administration/customize#change-how-long-a-presentation-upload-may-take-to-start).
 - `filterTagThreshold` added (default `1`; `0` = disabled). Slides whose generated SVG contains `N` or more `<filter>` tags (which `pdftocairo` emits for soft masks) are rendered with both `pdftocairo` and `pdftoppm`, and are rasterized only when the two renders noticeably differ. This fixes slides that showed up blank or with missing images ([#23953](https://github.com/bigbluebutton/bigbluebutton/issues/23953)); see [Verify slides with soft masks](/administration/customize#verify-slides-with-soft-masks).
+- `extractPresentationSpeakerNotes` added in BBB 4.0.8 (default `false`). The default of the `create` parameter of the same name: in a meeting with it set to `true`, the conversion of an uploaded `.ppt`, `.pptx` or `.odp` presentation also saves the speaker notes of its slides, which the current presenter and the moderators can read through GraphQL. See [Enable the extraction of presentation speaker notes](/administration/customize#enable-the-extraction-of-presentation-speaker-notes).
 
 ### bbb-apps-akka settings changes
 

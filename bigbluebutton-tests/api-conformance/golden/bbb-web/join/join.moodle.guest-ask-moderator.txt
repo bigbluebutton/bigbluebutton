@@ -1,0 +1,25 @@
+# Recorded by bbb-conform record. Review it with bbb-conform review before committing.
+case join.moodle.guest-ask-moderator
+target bbb-web
+
+== step 3: call join
+status 302
+header Set-Cookie JSESSIONID=<token>; HttpOnly; Path=/; Secure
+location ${baseUrl}/html5client/?sessionToken=<token>
+body (redirect)
+
+== step 4: presence join as gus
+$.ejectReasonCode null
+$.ejected null
+$.extId "w_<id>"
+$.guest true
+$.guestStatus "WAIT"
+$.isModerator false
+$.joinErrorCode null
+$.joinErrorMessage null
+$.joined false
+$.loggedOut false
+$.name "Gus Guest"
+$.role "VIEWER"
+$.sessionToken "<token>"
+$.userId "w_<id>"

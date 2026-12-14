@@ -3,6 +3,7 @@
 # maxFileSizeUpload (30000000 bytes) isn't converted: akka-apps passes on
 # FILE_TOO_LARGE with the limit, and stores it on the presenter's row.
 # The size it reports is #26794's (presentation.conversion.too-large-size).
+# A document given to create: too-large-create.
 id: presentation.conversion.too-large
 title: A document over maxFileSizeUpload, inserted by URL, is refused with FILE_TOO_LARGE
 endpoint: presentation

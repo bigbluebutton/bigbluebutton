@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# bigbluebutton-api-php's deleteRecordings sends recordID only
+# (bigbluebutton/bigbluebutton-api-php@7152515e23, src/BigBlueButton.php:
+# 512-517, src/Responses/DeleteRecordingsResponse.php:28-31) and reads
+# deleted. The recording is conform-rec-mut-pub; serial, with it put back
+# before and after.
+id: deleteRecordings.api-php.delete
+title: bigbluebutton-api-php's deleteRecordings deletes the recording
+endpoint: deleteRecordings
+class: contract
+tags: [ci, serial]
+requires: [recordings-fs]
+defs:
+  rec: &rec 4d64ff980226cdc0de5d24362bf27a829e1a8ab2-1700025200000
+steps:
+  - restore: {recordings: [*rec]}
+  - call: deleteRecordings
+    sign: sha256
+    params: {recordID: *rec}
+    expect:
+      returncode: SUCCESS
+      xpath: {/response/deleted: "true"}
+  - call: getRecordings
+    sign: sha256
+    params: {recordID: *rec}
+    golden: off
+    expect: {returncode: SUCCESS, messageKey: noRecordings}
+teardown:
+  - restore: {recordings: [*rec]}

@@ -21,6 +21,8 @@ const intlMessages = defineMessages({
   },
 });
 
+const TRIGGER_FOCUSABLE_SELECTOR = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+
 const renderIcon = (icon, color, iconKey = 'icon', IconComponent = Icon, iconStyles = {}) => {
   if (typeof icon === 'string') {
     return <IconComponent color={color} iconName={icon} key={iconKey} style={iconStyles} />;
@@ -54,12 +56,17 @@ class BBBMenu extends React.Component {
 
     this.optsToMerge = {};
     this.autoFocus = false;
+    this.activatingTrigger = null;
     this.previousFocus = null;
 
     this.handleKeyDown = this.handleKeyDown.bind(this);
     this.handleClick = this.handleClick.bind(this);
     this.handleClose = this.handleClose.bind(this);
     this.restoreTriggerFocus = this.restoreTriggerFocus.bind(this);
+  }
+
+  componentDidMount() {
+    this.syncTriggerAria();
   }
 
   componentDidUpdate() {
@@ -70,6 +77,7 @@ class BBBMenu extends React.Component {
     } else if (open === true && !anchorEl) {
       this.setState({ anchorEl: this.anchorElRef });
     }
+    this.syncTriggerAria();
   }
 
   handleKeyDown(event) {
@@ -110,6 +118,10 @@ class BBBMenu extends React.Component {
   handleClick(event) {
     const { disabled } = this.props;
     if (disabled) return;
+    const activatingTrigger = event.target?.closest?.(TRIGGER_FOCUSABLE_SELECTOR);
+    this.activatingTrigger = this.anchorElRef?.contains(activatingTrigger)
+      ? activatingTrigger
+      : null;
     this.previousFocus = document.activeElement;
     this.setState({ anchorEl: event.currentTarget });
   }
@@ -127,14 +139,19 @@ class BBBMenu extends React.Component {
       const focusUnclaimed = !activeElement || activeElement === document.body
         || activeElement === focusedOnClose || this.anchorElRef?.contains(activeElement);
       if (focusUnclaimed) this.restoreTriggerFocus();
+      this.activatingTrigger = null;
       this.previousFocus = null;
     }, 0);
   }
 
+  getTriggerElement() {
+    return this.anchorElRef?.querySelector('[aria-haspopup]')
+      ?? this.anchorElRef?.querySelector(TRIGGER_FOCUSABLE_SELECTOR)
+      ?? null;
+  }
+
   restoreTriggerFocus() {
-    const triggerFocusableElement = this.anchorElRef?.querySelector(
-      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
-    );
+    const triggerFocusableElement = this.activatingTrigger ?? this.getTriggerElement();
 
     if (triggerFocusableElement && typeof triggerFocusableElement.focus === 'function') {
       triggerFocusableElement.focus();
@@ -147,6 +164,28 @@ class BBBMenu extends React.Component {
     }
   }
 
+  syncTriggerAria() {
+    const markedTriggerElements = Array.from(
+      this.anchorElRef?.querySelectorAll('[aria-haspopup]') ?? [],
+    );
+    const triggerElements = markedTriggerElements.length > 0
+      ? markedTriggerElements
+      : [this.getTriggerElement()].filter(Boolean);
+    if (triggerElements.length === 0) return;
+
+    const { anchorEl } = this.state;
+    const { opts } = this.props;
+    triggerElements.forEach((triggerElement) => {
+      triggerElement.setAttribute('aria-haspopup', 'menu');
+      triggerElement.setAttribute('aria-expanded', String(Boolean(anchorEl)));
+      if (anchorEl && opts.id) {
+        triggerElement.setAttribute('aria-controls', opts.id);
+      } else {
+        triggerElement.removeAttribute('aria-controls');
+      }
+    });
+  }
+
   makeMenuItems() {
     const {
       actions, selectedEmoji, intl, isHorizontal, isEmoji, isMobile, roundButtons, keepOpen,
@@ -155,7 +194,7 @@ class BBBMenu extends React.Component {
     return actions?.map((a) => {
       const {
         dataTest, label, onClick, key, disabled,
-        description, selected, textColor, isToggle, loading,
+        description, selected, textColor, isToggle, loading, checked,
         isTitle, titleActions, contentFunction, ariaLabel, className,
       } = a;
       const itemClassName = className ? `bbb-menu__item ${className}` : 'bbb-menu__item';
@@ -189,6 +228,9 @@ class BBBMenu extends React.Component {
       return [
         (!a.isSeparator && onClick && !isToggle) && (
           <Styled.BBBMenuItem
+            aria-label={ariaLabel}
+            role={typeof checked === 'boolean' ? 'menuitemradio' : undefined}
+            aria-checked={typeof checked === 'boolean' ? checked : undefined}
             emoji={emojiSelected ? 'yes' : 'no'}
             key={label}
             id={dataTest}
@@ -321,8 +363,8 @@ class BBBMenu extends React.Component {
 
     return (
       <>
+        {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
         <div
-          role="button"
           onClick={(e) => {
             e.persist();
             // 1 = mouse, 5 = touch (firefox only)
@@ -400,15 +442,30 @@ BBBMenu.propTypes = {
 
   trigger: PropTypes.element.isRequired,
 
-  actions: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
+  actions: PropTypes.arrayOf(PropTypes.shape({
+    checked: PropTypes.bool,
+  })).isRequired,
 
   onCloseCallback: PropTypes.func,
   dataTest: PropTypes.string,
   open: PropTypes.bool,
   customStyles: PropTypes.shape({}),
-  opts: PropTypes.shape({}),
+  customAnchorEl: PropTypes.shape({}),
+  disabled: PropTypes.bool,
+  hasRoundedCorners: PropTypes.bool,
+  isEmoji: PropTypes.bool,
+  isHorizontal: PropTypes.bool,
+  isMobile: PropTypes.bool,
+  keepOpen: PropTypes.bool,
+  overrideMobileStyles: PropTypes.bool,
+  opts: PropTypes.shape({
+    id: PropTypes.string,
+  }),
   accessKey: PropTypes.string,
   minContent: PropTypes.bool,
+  renderOtherComponents: PropTypes.node,
+  roundButtons: PropTypes.bool,
+  selectedEmoji: PropTypes.string,
 };
 
 export default injectIntl(BBBMenu);
