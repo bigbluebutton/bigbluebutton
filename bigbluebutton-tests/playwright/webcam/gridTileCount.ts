@@ -3,6 +3,7 @@ import { expect, Page as PlaywrightPage } from '@playwright/test';
 import { ELEMENT_WAIT_LONGER_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
 import { ClientSettingsOverrides, Page } from '../core/page';
+import { constants as c } from '../parameters/constants';
 import { MultiUsers } from '../user/multiusers';
 
 // Above this grid size, exceeding the grid would require too many simultaneous
@@ -104,6 +105,18 @@ export const WEBCAMS_OFF_CLIENT_SETTINGS_OVERRIDE: ClientSettingsOverrides = {
     app: { defaultSettings: { dataSaving: { viewParticipantsWebcams: false } } },
   },
 };
+
+// Three slots: a camera and two avatars fill the grid.
+export const THREE_SLOT_GRID_CLIENT_SETTINGS_OVERRIDE: ClientSettingsOverrides = {
+  public: {
+    kurento: {
+      pagination: { desktopGridSizes: { moderator: 3, viewer: 3 } },
+      paginationThresholds: { enabled: false },
+    },
+  },
+};
+
+export const USER_LIST_LOCK_CREATE_PARAMETER = `${c.lockSettingsHideUserList}&lockSettingsLockOnJoin=true`;
 
 async function shareCamera(participant: Page): Promise<void> {
   expect(participant.settings?.webcamSharingEnabled, 'the test requires webcam sharing').toBe(true);
@@ -670,5 +683,25 @@ export class GridTileCount extends MultiUsers {
         timeout: ELEMENT_WAIT_LONGER_TIME,
       })
       .toEqual({ streams: [this.modPage.username], avatars: [this.userPage.username], overflow: 1 });
+  }
+
+  // Under the user-list lock the viewer's own row is left out of the users query too. The
+  // grid re-adds them and counts them, so on a full grid the overflow tile still counts the
+  // moderators it hides.
+  async checkOwnAvatarUnderUserListLock(): Promise<void> {
+    await shareCamera(this.modPage);
+    await this.initModPage2(undefined, { fullName: 'Moderator2' });
+    const moderator3 = new Page(this.browser, await this.context.newPage(), this.modPage.testInfo);
+    await moderator3.init(true, { fullName: 'Moderator3', meetingId: this.modPage.meetingId });
+    // Named to sort before the moderators, so the overflow tile takes a moderator's slot.
+    await this.initUserPage(undefined, { fullName: 'Alice' });
+
+    await minimizePresentation(this.userPage);
+    await expect
+      .poll(() => gridSummary(this.userPage.page), {
+        message: "the locked viewer's own avatar must stay, with both hidden moderators in the overflow tile",
+        timeout: ELEMENT_WAIT_LONGER_TIME,
+      })
+      .toEqual({ streams: [this.modPage.username], avatars: [this.userPage.username], overflow: 2 });
   }
 }

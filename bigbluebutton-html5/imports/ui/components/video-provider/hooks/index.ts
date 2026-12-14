@@ -10,6 +10,7 @@ import {
 import Auth from '/imports/ui/services/auth';
 import useCurrentUser from '/imports/ui/core/hooks/useCurrentUser';
 import useMeeting from '/imports/ui/core/hooks/useMeeting';
+import useHideUserList from '/imports/ui/core/hooks/useHideUserList';
 import { partition } from '/imports/utils/array-utils';
 import { USER_AGGREGATE_COUNT_SUBSCRIPTION, UsersCountSubscriptionResponse } from '/imports/ui/core/graphql/queries/users';
 import {
@@ -375,8 +376,9 @@ export const useGridUsers = (
     GRID_USERS_COUNT_SUBSCRIPTION,
     { skip: !isGridEnabled },
   );
-  const userCount = countData?.user_aggregate?.aggregate?.count ?? 0;
+  const countedUsers = countData?.user_aggregate?.aggregate?.count ?? 0;
   const canOnlySeeModeratorCameras = useCanOnlySeeModeratorCameras();
+  const isUserListHidden = useHideUserList();
   const gridItems = useRef<GridItem[]>([]);
   const overflowCount = useRef<number>(0);
   const overflowUsers = useRef<GridItem[]>([]);
@@ -385,8 +387,8 @@ export const useGridUsers = (
     meetingId: m.meetingId,
   }));
 
-  // Used to re-inject the current user into the grid when the moderator-only filter drops
-  // them (see below). Their own record is already subscribed, so this is free.
+  // Used to re-add the current user to the grid, and to the count, when a lock drops them
+  // from the users query (see below). Their own record is already subscribed, so this is free.
   const { data: currentUser } = useCurrentUser((u) => ({
     userId: u.userId,
     name: u.name,
@@ -405,6 +407,15 @@ export const useGridUsers = (
     voice: u.voice,
     bot: u.bot,
   }));
+
+  // Under the user-list lock, v_user hides every viewer from a locked viewer, the current
+  // user included, so the count misses the current user. The grid still shows them (their
+  // camera or the avatar re-added below), so count them back in.
+  const isSelfMissingFromCount = isUserListHidden
+    && !!currentUser
+    && !currentUser.isModerator
+    && (!currentUser.bot || (currentUser.cameras?.length ?? 0) > 0);
+  const userCount = countedUsers + (isSelfMissingFromCount ? 1 : 0);
 
   const baseGridUserLimit = Math.max(gridSize - visibleStreamCount, 0);
   const hasOverflow = userCount > gridSize;
@@ -469,10 +480,11 @@ export const useGridUsers = (
       type: VIDEO_TYPES.GRID,
     }));
 
-    // The moderator-only grid filter (webcamsOnlyForModerator + locked) drops the current
-    // user too, since they're a non-moderator. We will re-add current user.
+    // The moderator-only grid filter (webcamsOnlyForModerator + locked) and the user-list
+    // lock (Hasura's v_user permission) drop the current user too, since they're a
+    // non-moderator. We will re-add current user.
     if (
-      canOnlySeeModeratorCameras
+      (canOnlySeeModeratorCameras || isUserListHidden)
       && currentUser?.userId
       && !currentUser.bot
       && !currentUser.isModerator

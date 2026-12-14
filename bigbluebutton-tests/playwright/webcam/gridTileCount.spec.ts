@@ -9,6 +9,8 @@ import {
   PAGINATION_CLIENT_SETTINGS_OVERRIDE,
   ROOMY_GRID_CLIENT_SETTINGS_OVERRIDE,
   SMALL_GRID_SETTINGS,
+  THREE_SLOT_GRID_CLIENT_SETTINGS_OVERRIDE,
+  USER_LIST_LOCK_CREATE_PARAMETER,
   WEBCAMS_OFF_CLIENT_SETTINGS_OVERRIDE,
 } from './gridTileCount';
 
@@ -173,7 +175,8 @@ test.describe('Grid layout with locked viewers', { tag: '@ci' }, () => {
   });
 });
 
-// The overflow tile must not take the viewer's own avatar while the grid has room.
+// The overflow tile must not take the viewer's own avatar while the grid has room, nor
+// leave the viewer out when a lock drops them from the users query.
 test.describe("Grid layout keeps the viewer's own avatar", { tag: '@ci' }, () => {
   test("with other participants' webcams off, the overflow tile takes a free slot", async ({
     browser,
@@ -210,5 +213,20 @@ test.describe("Grid layout keeps the viewer's own avatar", { tag: '@ci' }, () =>
       createClientSettingsOverride: ROOMY_GRID_CLIENT_SETTINGS_OVERRIDE,
     });
     await grid.checkOwnAvatarUnderWebcamLock();
+  });
+
+  test("a viewer who can't see other participants in the user list keeps their avatar", async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    test.setTimeout(3 * 60_000);
+    const grid = new GridTileCount(browser, context);
+    await grid.initModPage(page, {
+      testInfo,
+      createParameter: USER_LIST_LOCK_CREATE_PARAMETER,
+      createClientSettingsOverride: THREE_SLOT_GRID_CLIENT_SETTINGS_OVERRIDE,
+    });
+    await grid.checkOwnAvatarUnderUserListLock();
   });
 });
