@@ -106,9 +106,11 @@ const SidebarNavigationButton: React.FC<SidebarNavigationButtonProps> = ({
       onKeyDown(e);
     } else if (e.key === KEYS.ENTER || e.key === KEYS.SPACE) {
       // The control is a div (plugins select it by tag), so the keys are handled here.
-      // Space is prevented so the page does not scroll; keydown only, so one press acts once.
+      // Space is prevented so the page does not scroll. Auto-repeat keydowns are ignored,
+      // so one press acts once even when the key is held.
       if (e.target !== e.currentTarget) return;
       e.preventDefault();
+      if (e.repeat) return;
       if (onClick) {
         onClick();
       } else if (panel) {

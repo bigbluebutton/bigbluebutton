@@ -42,6 +42,23 @@ test.describe.parallel('Keyboard activation of button-like controls', { tag: '@c
       }
     });
 
+    test(`Sidebar button acts once when ${key} is held`, async ({ browser, context, page }, testInfo) => {
+      const session = new MultiUsers(browser, context);
+      await session.initModPage(page, { testInfo });
+      const { modPage } = session;
+      const button = modPage.page.locator(e.messagesSidebarButton);
+      await button.focus();
+      const wasExpanded = await button.getAttribute('aria-expanded');
+      await modPage.page.keyboard.down(key);
+      // long enough for the browser auto-repeat to fire
+      await modPage.page.waitForTimeout(800);
+      await modPage.page.keyboard.up(key);
+      await expect(
+        button,
+        `should toggle the panel exactly once when ${key} is held on the sidebar button`,
+      ).toHaveAttribute('aria-expanded', wasExpanded === 'true' ? 'false' : 'true');
+    });
+
     test(`Private chat back button works with ${key}`, async ({ browser, context, page }, testInfo) => {
       const session = new MultiUsers(browser, context);
       await session.initPages(page, testInfo);
