@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, Page as PlaywrightPage } from '@playwright/test';
 
 import { ELEMENT_WAIT_LONGER_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
@@ -85,9 +85,62 @@ export const LOCKED_VIEWER_CLIENT_SETTINGS_OVERRIDE: ClientSettingsOverrides = {
   },
 };
 
+// A grid with room for everyone in the own-avatar scenarios.
+const ROOMY_GRID_SETTINGS = {
+  kurento: {
+    pagination: { desktopGridSizes: { moderator: 8, viewer: 8 } },
+    paginationThresholds: { enabled: false },
+  },
+};
+
+export const ROOMY_GRID_CLIENT_SETTINGS_OVERRIDE: ClientSettingsOverrides = {
+  public: ROOMY_GRID_SETTINGS,
+};
+
+// Data savings: "Enable other participants webcams" off. Audio-only tiles on, for a speaker.
+export const WEBCAMS_OFF_CLIENT_SETTINGS_OVERRIDE: ClientSettingsOverrides = {
+  public: {
+    kurento: { ...ROOMY_GRID_SETTINGS.kurento, cameraSortingModes: { showAudioOnlyOnFirstPage: true } },
+    app: { defaultSettings: { dataSaving: { viewParticipantsWebcams: false } } },
+  },
+};
+
 async function shareCamera(participant: Page): Promise<void> {
   expect(participant.settings?.webcamSharingEnabled, 'the test requires webcam sharing').toBe(true);
   await participant.shareWebcam();
+}
+
+// The grid's tiles, by user name and type, and the overflow tile's count when it shows.
+async function readGridState(page: PlaywrightPage) {
+  const videoList = page.locator(e.webcamVideoList);
+  const tiles = await videoList.locator(e.webcamVideoItem).evaluateAll((items) =>
+    items.map((item) => ({
+      name: item.getAttribute('data-user-name'),
+      type: item.getAttribute('data-video-type'),
+    })),
+  );
+  const overflowCounts = await videoList
+    .locator(e.overflowTile)
+    .evaluateAll((items) => items.map((item) => item.getAttribute('data-overflow-count')));
+  return { tiles, overflowCounts };
+}
+
+// Stream tiles (camera or audio-only) and avatars by name, and "+N" (0 without the tile).
+async function gridSummary(page: PlaywrightPage) {
+  const { tiles, overflowCounts } = await readGridState(page);
+  const names = (type: string) =>
+    tiles
+      .filter((tile) => tile.type === type)
+      .map((tile) => tile.name ?? '')
+      .sort();
+  return { streams: names('stream'), avatars: names('grid'), overflow: Number(overflowCounts[0] ?? 0) };
+}
+
+// Gives the grid the whole area, as openGrid does for the moderator.
+async function minimizePresentation(participant: Page): Promise<void> {
+  await participant.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
+  await participant.waitAndClick(e.minimizePresentation);
+  await participant.hasElement(e.restorePresentation, 'should minimize the presentation');
 }
 
 export class GridTileCount extends MultiUsers {
@@ -367,16 +420,7 @@ export class GridTileCount extends MultiUsers {
     const { page, testInfo } = this.modPage;
     if (!testInfo) return;
 
-    const videoList = page.locator(e.webcamVideoList);
-    const tiles = await videoList.locator(e.webcamVideoItem).evaluateAll((items) =>
-      items.map((item) => ({
-        name: item.getAttribute('data-user-name'),
-        type: item.getAttribute('data-video-type'),
-      })),
-    );
-    const overflowCounts = await videoList
-      .locator(e.overflowTile)
-      .evaluateAll((items) => items.map((item) => item.getAttribute('data-overflow-count')));
+    const { tiles, overflowCounts } = await readGridState(page);
     await testInfo.attach(`${name}-grid`, {
       body: JSON.stringify({ tiles, overflowCounts }, null, 2),
       contentType: 'application/json',
@@ -574,5 +618,57 @@ export class GridTileCount extends MultiUsers {
         },
       )
       .toEqual({ cameras: [this.modPage.username], hasAvatars: true, otherAvatars: [] });
+  }
+
+  // With other participants' webcams turned off, those cameras only count in "+N". With
+  // room in the grid, the overflow tile takes a free slot, not the viewer's own avatar.
+  async checkOwnAvatarWithWebcamsOff(): Promise<void> {
+    await shareCamera(this.modPage);
+    await this.initUserPage(undefined, { fullName: 'ViewerWithCamera' });
+    await shareCamera(this.userPage);
+    await this.initUserPage2(undefined, { fullName: 'Observer' });
+
+    await minimizePresentation(this.userPage2);
+    await expect
+      .poll(() => gridSummary(this.userPage2.page), {
+        message: "the viewer's own avatar must stay, with both cameras counted in the overflow tile",
+        timeout: ELEMENT_WAIT_LONGER_TIME,
+      })
+      .toEqual({ streams: [], avatars: [this.userPage2.username], overflow: 2 });
+  }
+
+  // Once the viewer has spoken they get an audio-only tile instead of their avatar. They
+  // count once, so both cameras turned off still count in full in "+N".
+  async checkOverflowCountWithSpeakerAndWebcamsOff(): Promise<void> {
+    await shareCamera(this.modPage);
+    await this.initUserPage(undefined, { fullName: 'ViewerWithCamera' });
+    await shareCamera(this.userPage);
+    await this.initUserPage2(undefined, { fullName: 'Speaker' });
+    await this.userPage2.waitAndClick(e.joinAudio);
+    await this.userPage2.joinMicrophone();
+
+    await minimizePresentation(this.userPage2);
+    await expect
+      .poll(() => gridSummary(this.userPage2.page), {
+        message: "the speaker's audio-only tile must count once, with both cameras in the overflow tile",
+        timeout: ELEMENT_WAIT_LONGER_TIME,
+      })
+      .toEqual({ streams: [this.userPage2.username], avatars: [], overflow: 2 });
+  }
+
+  // A viewer who can't see other viewers' webcams is shown only the moderators and
+  // themselves; the other viewer counts in "+N", in a free slot.
+  async checkOwnAvatarUnderWebcamLock(): Promise<void> {
+    await shareCamera(this.modPage);
+    await this.initUserPage(undefined, { fullName: 'Alice' });
+    await this.initUserPage2(undefined, { fullName: 'Bob' });
+
+    await minimizePresentation(this.userPage);
+    await expect
+      .poll(() => gridSummary(this.userPage.page), {
+        message: "the locked viewer's own avatar must stay, with the other viewer in the overflow tile",
+        timeout: ELEMENT_WAIT_LONGER_TIME,
+      })
+      .toEqual({ streams: [this.modPage.username], avatars: [this.userPage.username], overflow: 1 });
   }
 }

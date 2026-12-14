@@ -364,7 +364,11 @@ export const useIsPaginationEnabled = () => {
 
 const OVERFLOW_TILE_PREVIEW_LIMIT = 3;
 
-export const useGridUsers = (visibleStreamCount: number, visibleUserCount: number) => {
+export const useGridUsers = (
+  visibleStreamCount: number,
+  visibleUserCount: number,
+  streamUserIds: Set<string>,
+) => {
   const gridSize = useGridSize();
   const isGridEnabled = useIsGridEnabled();
   const { data: countData } = useDeduplicatedSubscription<UsersCountSubscriptionResponse>(
@@ -517,17 +521,24 @@ export const useGridUsers = (visibleStreamCount: number, visibleUserCount: numbe
     // overflow we over-fetch a few extra users (OVERFLOW_TILE_PREVIEW_LIMIT) purely
     // to preview their avatars inside the overflow tile — those extras must not
     // land in the grid itself, so keep the grid slice and the preview slice apart.
-    gridItems.current = newGridUsers.slice(0, baseGridUserLimit);
-    // The tile replaces the last grid avatar, so preview that user too
-    overflowUsers.current = newGridUsers.slice(Math.max(gridItems.current.length - 1, 0));
+    // Users already shown as a stream (an audio-only tile) are not avatars.
+    const avatarUsers = newGridUsers.filter((u) => !streamUserIds.has(u.userId));
+    gridItems.current = avatarUsers.slice(0, baseGridUserLimit);
+    // The overflow tile takes the last avatar's slot only when the avatars fill the grid
+    // (VideoList makes the same check: tiles >= grid size). That user is previewed too.
+    const replacesAvatar = gridItems.current.length > 0
+      && gridItems.current.length >= baseGridUserLimit;
+    overflowUsers.current = avatarUsers.slice(
+      replacesAvatar ? gridItems.current.length - 1 : gridItems.current.length,
+    );
 
     // Hidden users = grid participants not visible on this page. Count in USERS, not
-    // stream tiles as a user with several cameras holds several tiles. The
-    // overflow tile replaces the last avatar when avatars exist (+1: the
-    // replaced user joins the count); on a full-camera page it takes a new
-    // slot instead and replaces no one.
+    // stream tiles as a user with several cameras holds several tiles. On a full grid
+    // the overflow tile replaces the last avatar (+1: the replaced user joins the
+    // count); with room left, as on a full-camera page, it takes a new slot instead
+    // and replaces no one.
     const hidden = Math.max(userCount - visibleUserCount - gridItems.current.length, 0);
-    const replacedAvatar = gridItems.current.length > 0 ? 1 : 0;
+    const replacedAvatar = replacesAvatar ? 1 : 0;
     overflowCount.current = hidden > 0 ? hidden + replacedAvatar : 0;
   } else {
     gridItems.current = [];
@@ -921,6 +932,7 @@ export const useVideoStreams = () => {
   const { gridUsers, overflowCount, overflowUsers } = useGridUsers(
     renderedStreams.length,
     renderedUserIds.size,
+    new Set(streams.map((s) => s.userId)),
   );
 
   // GRID_USERS_SUBSCRIPTION excludes camera-sharers, so hidden webcam users never reach

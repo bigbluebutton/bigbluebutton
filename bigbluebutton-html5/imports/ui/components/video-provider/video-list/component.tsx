@@ -364,12 +364,14 @@ class VideoList extends Component<VideoListProps, VideoListState> {
     const hasGridItems = visibleStreams.length > videoCount;
     const overflowTileShown = isGridEnabled && overflowCount > 0;
     // "grid == page": cameras always get their slots, so capacity grows to the
-    // page when cameras alone meet/exceed the grid size. The overflow tile
-    // consumes an extra slot only when there is no avatar for it to replace.
+    // page when cameras alone meet/exceed the grid size. The overflow tile takes
+    // an avatar's slot only when the tiles fill the grid (useGridUsers counts that
+    // avatar in); otherwise it consumes an extra slot.
+    const overflowReplacesAvatar = hasGridItems && visibleStreams.length >= gridSize;
     let numItems = isGridEnabled
       ? Math.min(Math.max(gridSize, videoCount), visibleStreams.length)
       : visibleStreams.length;
-    if (overflowTileShown && !hasGridItems) numItems += 1;
+    if (overflowTileShown && !overflowReplacesAvatar) numItems += 1;
 
     if (numItems < 1 || !this.canvas || !this.grid) {
       return;
@@ -513,6 +515,7 @@ class VideoList extends Component<VideoListProps, VideoListState> {
       overflowCount,
       overflowUsers,
       raisedHandPositions,
+      gridSize,
     } = this.props;
     const numOfStreams = streams.filter(
       (item) => item.type === VIDEO_TYPES.GRID || !('render' in item) || item.render !== false,
@@ -523,12 +526,13 @@ class VideoList extends Component<VideoListProps, VideoListState> {
 
     const shouldShowOverflowTile = isGridEnabled && overflowCount > 0;
 
-    // The overflow tile may only take an avatar's slot, never a camera's.
-    // Avatars (GRID items) are appended after video streams, so remove the last
-    // GRID item; on a full-camera page there is none and the tile gets its own
-    // slot ("grid == page" keeps every camera of the page visible).
+    // The overflow tile may only take an avatar's slot, never a camera's, and only
+    // when the tiles fill the grid. Avatars (GRID items) are appended after video
+    // streams, so remove the last GRID item; on a full-camera page there is none,
+    // and with room left none is removed: the tile gets its own slot ("grid ==
+    // page" keeps every camera of the page visible).
     let lastGridUserIndex = -1;
-    if (shouldShowOverflowTile) {
+    if (shouldShowOverflowTile && numOfStreams >= gridSize) {
       for (let i = streams.length - 1; i >= 0; i -= 1) {
         if (streams[i].type === VIDEO_TYPES.GRID) {
           lastGridUserIndex = i;
