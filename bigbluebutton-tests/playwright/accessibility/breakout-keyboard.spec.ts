@@ -409,58 +409,65 @@ test.describe('Breakout room keyboard accessibility', { tag: '@ci' }, () => {
     await expect(seconds).toHaveAttribute('aria-valuetext', '0');
   });
 
-  test('focuses the breakout heading after the room subscription loads', async ({
-    browser,
-    context,
-    page,
-  }, testInfo) => {
-    const session = new MultiUsers(browser, context);
-    await session.initPages(page, testInfo);
-    await session.modPage.waitAndClick(e.breakoutRoomSidebarButton);
-    await page.locator(e.unassignedUser, { hasText: session.userPage.username }).dragTo(page.locator(e.breakoutBox1));
-    await session.modPage.waitAndClick(e.createBreakoutRoomsButton);
-    await expect(page.locator('[data-test="breakoutRoomManagerHeader"]')).toBeVisible();
+  for (const [title, moveFocus] of [
+    ['focuses the breakout heading after the room subscription loads', false],
+    ['keeps toolbar focus when the room subscription loads', true],
+  ] as const) {
+    test(title, async ({ browser, context, page }, testInfo) => {
+      const session = new MultiUsers(browser, context);
+      await session.initPages(page, testInfo);
+      await session.modPage.waitAndClick(e.breakoutRoomSidebarButton);
+      await page.locator(e.unassignedUser, { hasText: session.userPage.username }).dragTo(page.locator(e.breakoutBox1));
+      await session.modPage.waitAndClick(e.createBreakoutRoomsButton);
+      await expect(page.locator('[data-test="breakoutRoomManagerHeader"]')).toBeFocused();
 
-    const delayedContext = await browser.newContext();
-    let release: () => void = () => undefined;
-    const loading = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    let responseHeld = false;
-    await delayedContext.routeWebSocket(/\/graphql$/, (socket) => {
-      const server = socket.connectToServer();
-      let subscriptionId: string | undefined;
-      socket.onMessage((message) => {
-        const parsed = JSON.parse(message.toString());
-        if (parsed.payload?.operationName === 'Patched_getBreakoutData') subscriptionId = parsed.id;
-        server.send(message);
+      const delayedContext = await browser.newContext();
+      let release: () => void = () => undefined;
+      const loading = new Promise<void>((resolve) => {
+        release = resolve;
       });
-      server.onMessage(async (message) => {
-        const parsed = JSON.parse(message.toString());
-        if (subscriptionId && parsed.id === subscriptionId && parsed.type === 'next') {
-          responseHeld = true;
-          await loading;
+      let responseHeld = false;
+      await delayedContext.routeWebSocket(/\/graphql$/, (socket) => {
+        const server = socket.connectToServer();
+        let subscriptionId: string | undefined;
+        socket.onMessage((message) => {
+          const parsed = JSON.parse(message.toString());
+          if (parsed.payload?.operationName === 'Patched_getBreakoutData') subscriptionId = parsed.id;
+          server.send(message);
+        });
+        server.onMessage(async (message) => {
+          const parsed = JSON.parse(message.toString());
+          if (subscriptionId && parsed.id === subscriptionId && parsed.type === 'next') {
+            responseHeld = true;
+            await loading;
+          }
+          socket.send(message);
+        });
+      });
+      await session.initModPage2(delayedContext, { testInfo });
+      await session.modPage2.waitAndClick(e.breakoutRoomSidebarButton);
+      const heading = session.modPage2.page.locator('[data-test="breakoutRoomManagerHeader"]');
+      const toolbarButton = session.modPage2.page.locator(e.optionsButton);
+      try {
+        await expect.poll(() => responseHeld).toBe(true);
+        await expect(heading).toBeHidden();
+        await session.modPage2.page.evaluate(
+          () =>
+            new Promise<void>((resolve) => {
+              requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+            }),
+        );
+        if (moveFocus) {
+          await toolbarButton.focus();
+          await expect(toolbarButton).toBeFocused();
         }
-        socket.send(message);
-      });
+      } finally {
+        release();
+      }
+      await expect(heading).toBeVisible();
+      await expect(moveFocus ? toolbarButton : heading).toBeFocused();
     });
-    await session.initModPage2(delayedContext, { testInfo });
-    await session.modPage2.waitAndClick(e.breakoutRoomSidebarButton);
-    const heading = session.modPage2.page.locator('[data-test="breakoutRoomManagerHeader"]');
-    try {
-      await expect.poll(() => responseHeld).toBe(true);
-      await expect(heading).toBeHidden();
-      await session.modPage2.page.evaluate(
-        () =>
-          new Promise<void>((resolve) => {
-            requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-          }),
-      );
-    } finally {
-      release();
-    }
-    await expect(heading).toBeFocused();
-  });
+  }
 
   test('does not announce a participant as unassigned while they remain in another room', async ({
     browser,

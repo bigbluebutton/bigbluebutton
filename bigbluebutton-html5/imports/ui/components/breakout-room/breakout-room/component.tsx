@@ -43,14 +43,14 @@ const BreakoutRoomContainer: React.FC = () => {
 
   const hasBreakoutRoom = meetingData?.componentsFlags?.hasBreakoutRoom ?? false;
   const prevHasBreakoutRoom = usePreviousValue(hasBreakoutRoom);
-  const pendingFocus = useRef(false);
+  const pendingFocus = useRef<{ origin: Element | null } | null>(null);
 
   useEffect(() => {
     if (hasBreakoutRoom && !prevHasBreakoutRoom) {
-      pendingFocus.current = true;
+      pendingFocus.current = { origin: document.activeElement };
     }
     if (prevHasBreakoutRoom && !hasBreakoutRoom) {
-      pendingFocus.current = false;
+      pendingFocus.current = null;
       closePanel();
     }
   }, [hasBreakoutRoom, prevHasBreakoutRoom, closePanel]);
@@ -62,10 +62,14 @@ const BreakoutRoomContainer: React.FC = () => {
   } = useDeduplicatedSubscription<GetBreakoutDataResponse>(getBreakoutData);
 
   useEffect(() => {
-    if (!pendingFocus.current || breakoutLoading || currentUserLoading
+    const focusRequest = pendingFocus.current;
+    if (!focusRequest || breakoutLoading || currentUserLoading
       || breakoutError || !currentUserData || !breakoutData || !meetingData) return;
 
-    pendingFocus.current = false;
+    pendingFocus.current = null;
+    const { activeElement } = document;
+    if (activeElement && activeElement !== document.body && activeElement !== focusRequest.origin) return;
+
     const heading = document.querySelector<HTMLElement>('[data-test="breakoutRoomManagerHeader"]');
     heading?.setAttribute('tabindex', '-1');
     heading?.focus();
