@@ -411,6 +411,16 @@ params:
     effect: "the meeting's camera cap; a negative value or one that isn't an int means the default"
     cases: [create.numeric.meeting-camera-cap]
   - call: create
+    name: "fileUploadMeetingQuotaMb"
+    effect: "the meeting's total upload quota in MB; the default applies when the value is missing or not a positive integer"
+    outcome: gap
+    ref: "https://github.com/bigbluebutton/bigbluebutton/issues/25434"
+  - call: create
+    name: "fileUploadUserQuotaMb"
+    effect: "each participant's total upload quota in MB; the default applies when the value is missing or not a positive integer"
+    outcome: gap
+    ref: "https://github.com/bigbluebutton/bigbluebutton/issues/25434"
+  - call: create
     name: "maxPinnedCameras"
     effect: "how many cameras can be pinned; zero, a negative value or one that isn't an int means the default"
     cases: [create.numeric.max-pinned-cameras]
