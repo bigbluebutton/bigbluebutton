@@ -208,11 +208,9 @@ const AccessibleToolbarSelect = React.forwardRef<
     controls[triggerIndex + (backward ? -1 : 1)]?.focus();
   };
 
-  const handleOpenChange = (nextOpened: boolean) => {
-    setOpened(nextOpened);
-    if (nextOpened && !preventFocusOnOpen) {
-      window.setTimeout(() => dropdownRef.current?.querySelector<HTMLElement>('[data-menu-item]')?.focus());
-    }
+  const focusFirstItem = () => {
+    if (preventFocusOnOpen) return;
+    dropdownRef.current?.querySelector<HTMLElement>('[data-menu-item]')?.focus();
   };
 
   const handleMenuKeyDown = (event: React.KeyboardEvent) => {
@@ -226,10 +224,10 @@ const AccessibleToolbarSelect = React.forwardRef<
   return (
     <MantineMenu
       opened={opened}
-      onChange={handleOpenChange}
+      onChange={setOpened}
       withinPortal={!!portalElement}
       portalProps={portalElement ? { target: portalElement } : undefined}
-      transitionProps={{ exitDuration: 0 }}
+      transitionProps={{ exitDuration: 0, onEnter: focusFirstItem }}
       disabled={isDisabled}
       trapFocus={false}
       middlewares={{

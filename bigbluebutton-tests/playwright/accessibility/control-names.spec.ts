@@ -123,6 +123,11 @@ test.describe.parallel('Accessible control names', { tag: '@ci' }, () => {
 
     await modPage.page.keyboard.press('Enter');
     await expect(menu).toBeVisible();
+    await expect
+      .poll(() => menu.evaluate((element) => element.contains(document.activeElement)), {
+        message: 'desktop menu should move focus inside the dropdown',
+      })
+      .toBe(true);
     await modPage.page.keyboard.press('ArrowDown');
     await modPage.page.keyboard.press('Enter');
     await expect(blockTypeSelect, 'arrow keys should change the text type').toHaveAccessibleName(
