@@ -508,6 +508,7 @@ test.describe('Breakout room keyboard accessibility', { tag: '@ci' }, () => {
     const removeAttendee = page.locator(e.unassignUserFromRoom1);
     await expect(removeAttendee).toBeVisible({ timeout: ELEMENT_WAIT_EXTRA_LONG_TIME });
     await expect(page.locator(e.breakoutBox2)).toContainText('Attendee');
+    await expect(page.locator(politeAlert)).toBeEmpty({ timeout: 2 * alertSlotTimeout });
     await removeAttendee.press('Enter');
     await expect(removeAttendee).toHaveCount(0);
     await expect(page.locator(e.breakoutBox2)).toContainText('Attendee');
