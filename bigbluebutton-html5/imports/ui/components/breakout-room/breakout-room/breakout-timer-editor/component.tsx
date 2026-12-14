@@ -53,6 +53,7 @@ const BreakoutTimerEditorComponent: React.FC<BreakoutTimerEditorProps> = ({
   const intl = useIntl();
   const [timeSync] = useTimeSync();
   const synchronizedTime = useRef(timeSync);
+  const canRefreshInputTime = useRef(true);
   const [inputTime, setInputTime] = useState(0);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const innerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -65,6 +66,10 @@ const BreakoutTimerEditorComponent: React.FC<BreakoutTimerEditorProps> = ({
   useEffect(() => {
     synchronizedTime.current = timeSync;
   }, [timeSync]);
+
+  useEffect(() => {
+    canRefreshInputTime.current = focusedValue === null && editingTime === null;
+  }, [focusedValue, editingTime]);
 
   const calculateRemaining = useCallback(() => {
     if (!Number.isFinite(breakoutStartedAt) || breakoutStartedAt === 0
@@ -80,7 +85,15 @@ const BreakoutTimerEditorComponent: React.FC<BreakoutTimerEditorProps> = ({
     const remaining = calculateRemaining();
     setInputTime(remaining);
     setRemainingTime(remaining);
-    const interval = setInterval(() => setRemainingTime(calculateRemaining()), 1000);
+    const interval = setInterval(() => {
+      const nextRemaining = calculateRemaining();
+      setRemainingTime(nextRemaining);
+      if (canRefreshInputTime.current) {
+        setInputTime((previous) => (
+          Math.floor(previous / 60) === Math.floor(nextRemaining / 60) ? previous : nextRemaining
+        ));
+      }
+    }, 1000);
     return () => clearInterval(interval);
   }, [calculateRemaining]);
 

@@ -338,6 +338,7 @@ export class Join extends Create {
     }
     const secondsInput = this.modPage.page.locator(e.breakoutRoomTimerSecondsInput);
     const secondsDisplay = this.modPage.page.locator(e.breakoutRoomTimerSecondsDisplay);
+    await expect(secondsDisplay).toHaveText(/^(?:[1-4][0-9]|5[0-5])$/, { timeout: 15000 });
     const initialSeconds = await secondsDisplay.textContent();
     await expect(secondsDisplay).toHaveAttribute('aria-hidden', 'true');
     const unfocusedWrites = await secondsInput.evaluate(async (node: HTMLInputElement) => {
@@ -362,6 +363,14 @@ export class Join extends Create {
     });
     expect(unfocusedWrites).toEqual([]);
     await expect(secondsDisplay).not.toHaveText(initialSeconds ?? '');
+    const minutesInput = this.modPage.page.locator(e.breakoutRoomTimerMinutesInput);
+    const minutesDisplay = this.modPage.page.locator(e.breakoutRoomTimerMinutesDisplay);
+    const initialMinutesDisplay = await minutesDisplay.textContent();
+    await expect(minutesDisplay).not.toHaveText(initialMinutesDisplay ?? '', { timeout: 65000 });
+    const currentMinutes = (await minutesDisplay.textContent())?.trim() ?? '';
+    await expect(minutesInput).toHaveValue(currentMinutes);
+    await expect(minutesInput).toHaveAttribute('aria-valuetext', String(Number(currentMinutes)));
+
     await secondsInput.focus();
     const focusedSeconds = await secondsInput.inputValue();
     const focusedValueText = await secondsInput.getAttribute('aria-valuetext');
@@ -374,7 +383,6 @@ export class Join extends Create {
     await expect(secondsInput).not.toHaveValue(focusedSeconds);
     await secondsInput.blur();
 
-    const minutesInput = this.modPage.page.locator(e.breakoutRoomTimerMinutesInput);
     await minutesInput.focus();
     const initialMinutes = Number(await minutesInput.inputValue());
     const typedMinutes = Math.max(0, initialMinutes - 2);
