@@ -608,11 +608,13 @@ jobs:
           PLAYWRIGHT_SHARD_PLAN: ${{ needs.plan-playwright-shards.outputs.plan }}
           PLAYWRIGHT_SHARD_TIMINGS_FILE: logs/shard-timings.json
         run: |
-          if ! shard_args_output=$(node core/scripts/balancePlaywrightShards.js select "${{ env.shard }}"); then
+          shard_args_output=$(node core/scripts/balancePlaywrightShards.js select "${{ env.shard }}") || {
+            # A balanced shard with no specs must fail, even if native sharding would find tests.
+            if [ "$?" -eq 2 ]; then exit 1; fi
             echo "::warning title=Playwright shard plan::Falling back to native --shard=${{ env.shard }}."
             shard_args_output="--shard=${{ env.shard }}"
-          fi
-          if [ -z "$shard_args_output" ]; then exit 0; fi
+          }
+          if [ -z "$shard_args_output" ]; then exit 1; fi
           mapfile -t shard_args <<< "$shard_args_output"
           npm run test-chromium-ci -- "${shard_args[@]}"
       - name: Run Firefox tests
@@ -628,11 +630,13 @@ jobs:
           PLAYWRIGHT_SHARD_PLAN: ${{ needs.plan-playwright-shards.outputs.plan }}
         # patch playwright's firefox so that it uses the system's root certificate authority
         run: |
-          if ! shard_args_output=$(node core/scripts/balancePlaywrightShards.js select "${{ env.shard }}"); then
+          shard_args_output=$(node core/scripts/balancePlaywrightShards.js select "${{ env.shard }}") || {
+            # A balanced shard with no specs must fail, even if native sharding would find tests.
+            if [ "$?" -eq 2 ]; then exit 1; fi
             echo "::warning title=Playwright shard plan::Falling back to native --shard=${{ env.shard }}."
             shard_args_output="--shard=${{ env.shard }}"
-          fi
-          if [ -z "$shard_args_output" ]; then exit 0; fi
+          }
+          if [ -z "$shard_args_output" ]; then exit 1; fi
           npx playwright install-deps firefox
           npx playwright install firefox
           find $HOME/.cache/ms-playwright -name libnssckbi.so -exec rm {} \; -exec ln -s /usr/lib/x86_64-linux-gnu/pkcs11/p11-kit-trust.so {} \;
@@ -667,7 +671,6 @@ jobs:
         with:
           name: browser-logs-${{ matrix.shard }}
           path: bigbluebutton-tests/playwright/logs
-          overwrite: true
       - if: failure()
         name: Prepare artifacts
         uses: ./.github/actions/prepare-artifacts

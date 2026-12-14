@@ -8,12 +8,11 @@
 //     non-`@ci` specs get weight 0 (assigned by fewest files so none drop).
 //   select <index>/<total> [planJsonFile]
 //     Reads the frozen plan from `planJsonFile` or `PLAYWRIGHT_SHARD_PLAN` and prints either
-//     `--shard=<index>/<total>` or `--pass-with-no-tests` followed by `^<absPath>$` regex filters
-//     for the requested shard (matching native `--shard`, which exits 0 when a shard has no
-//     runnable tests after grep filtering). If the checked-out spec set drifted after planning
+//     `--shard=<index>/<total>` or `^<absPath>$` regex filters for the requested shard.
+//     If the checked-out spec set drifted after planning
 //     (e.g. `refs/pull/N/merge` updated mid-run), deleted specs are skipped and newly added specs
-//     are deterministically routed to one shard without reshuffling the frozen plan or failing
-//     the job.
+//     are deterministically routed to one shard without reshuffling the frozen plan.
+//     Exit 1 allows native fallback for an invalid plan. Exit 2 fails an empty balanced shard.
 //   merge <timingsJson> <logsDir>
 //     Sums `shard-timings.json` files across shards (recombining specs split by native `--shard`),
 //     blends with previous timings via EMA (70% previous / 30% current), and prunes deleted specs.
@@ -176,12 +175,13 @@ function selectShardArgs(rawShard, planPath) {
 
   const finalSpecs = [...shardSpecs, ...addedForShard];
   if (finalSpecs.length === 0) {
-    process.stderr.write(`[shard-balancer] shard ${rawShard} has no remaining specs after drift; skipping\n`);
+    process.stderr.write(`[shard-balancer] shard ${rawShard} has no remaining specs after checkout changes\n`);
+    process.exitCode = 2;
     return;
   }
 
   const toExactRegex = (specPath) => `^${path.join(PLAYWRIGHT_ROOT, specPath).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`;
-  console.log(['--pass-with-no-tests', ...finalSpecs.map(toExactRegex)].join('\n'));
+  console.log(finalSpecs.map(toExactRegex).join('\n'));
 }
 
 function mergeShardTimings(timingsPath, shardLogsDir) {
