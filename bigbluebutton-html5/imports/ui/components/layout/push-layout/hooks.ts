@@ -1,9 +1,7 @@
 import { MutationFunction, useMutation } from '@apollo/client';
 import { useCallback } from 'react';
 import { SET_LAYOUT_PROPS, SET_SYNC_WITH_PRESENTER_LAYOUT } from './mutations';
-import {
-  Input, Layout, MeetingCameraDock, Output,
-} from '../layoutTypes';
+import { Layout } from '../layoutTypes';
 import { getPropagatedCameraDock } from './service';
 import { SETTINGS } from '/imports/ui/services/settings/enums';
 import useSettings from '/imports/ui/services/settings/hooks/useSettings';
@@ -14,10 +12,10 @@ import { LAYOUT_TYPE } from '../defaultValues';
 import { ACTIONS } from '../enums';
 import { updateSettings } from '../../settings/service';
 
-const usePushLayoutUpdater = (pushLayout: boolean) => {
+const usePushLayoutUpdater = () => {
   const [setSyncWithPresenterLayout] = useMutation(SET_SYNC_WITH_PRESENTER_LAYOUT);
 
-  const setPushLayout = () => {
+  const setPushLayout = useCallback((pushLayout: boolean) => {
     setSyncWithPresenterLayout({
       variables: {
         syncWithPresenterLayout: pushLayout,
@@ -28,38 +26,38 @@ const usePushLayoutUpdater = (pushLayout: boolean) => {
         extraInfo: { error: error?.message },
       }, 'Failed to set sync with presenter layout.');
     });
-  };
+  }, [setSyncWithPresenterLayout]);
 
   return setPushLayout;
 };
 
+// Primitives only, so that the returned callback stays stable between renders that change nothing it reads.
 const useMeetingLayoutUpdater = ({
-  cameraDockOutput,
-  cameraDockInput,
-  presentationInput,
-  layoutSettings,
+  selectedLayout,
+  presentationIsOpen,
+  focusedCamera,
+  cameraPosition,
+  cameraDockSize,
   isCameraDockPropagationSuppressed,
-  meetingCameraDock,
+  meetingLayoutCameraPosition,
+  meetingLayoutDockSize,
 }: {
-  cameraDockOutput: Output['cameraDock'];
-  cameraDockInput: Input['cameraDock'];
-  presentationInput: Input['presentation'];
-  layoutSettings: { selectedLayout: string };
+  selectedLayout: string;
+  presentationIsOpen: boolean;
+  focusedCamera?: string;
+  cameraPosition?: string;
+  cameraDockSize: number;
   isCameraDockPropagationSuppressed: boolean;
-  meetingCameraDock: MeetingCameraDock;
+  meetingLayoutCameraPosition?: string;
+  meetingLayoutDockSize: number;
 }) => {
   const [setMeetingLayoutProps] = useMutation(SET_LAYOUT_PROPS);
 
-  const { focusedId } = cameraDockOutput;
-  const { isOpen: presentationIsOpen } = presentationInput;
-  const { selectedLayout } = layoutSettings;
-
-  const setMeetingLayout = (pushLayout: boolean) => {
+  const setMeetingLayout = useCallback((pushLayout: boolean) => {
     const cameraDock = getPropagatedCameraDock({
       isSuppressed: isCameraDockPropagationSuppressed,
-      cameraDockOutput,
-      cameraDockInput,
-      meetingCameraDock,
+      cameraDock: { position: cameraPosition, size: cameraDockSize },
+      meetingCameraDock: { position: meetingLayoutCameraPosition, size: meetingLayoutDockSize },
     });
 
     setMeetingLayoutProps({
@@ -67,7 +65,7 @@ const useMeetingLayoutUpdater = ({
         layout: selectedLayout,
         syncWithPresenterLayout: pushLayout,
         presentationIsOpen,
-        focusedCamera: focusedId || 'none',
+        focusedCamera: focusedCamera || 'none',
         ...cameraDock,
       },
     }).catch((error) => {
@@ -76,7 +74,17 @@ const useMeetingLayoutUpdater = ({
         extraInfo: { error: error?.message },
       }, 'Failed to set meeting layout properties.');
     });
-  };
+  }, [
+    isCameraDockPropagationSuppressed,
+    cameraPosition,
+    cameraDockSize,
+    meetingLayoutCameraPosition,
+    meetingLayoutDockSize,
+    selectedLayout,
+    presentationIsOpen,
+    focusedCamera,
+    setMeetingLayoutProps,
+  ]);
 
   return setMeetingLayout;
 };
