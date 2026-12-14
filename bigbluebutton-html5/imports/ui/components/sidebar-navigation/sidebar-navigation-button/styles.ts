@@ -22,13 +22,7 @@ import { ListItemProps } from './types';
 
 const smallHeight = '(max-height: 40em)';
 
-export const ListItem = styled.button<ListItemProps>`
-  appearance: none;
-  background: none;
-  border: none;
-  padding: 0;
-  margin: 0;
-  font: inherit;
+export const ListItem = styled.div<ListItemProps>`
   position: relative;
   display: flex;
   flex-flow: column;

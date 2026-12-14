@@ -2,7 +2,7 @@ import styled from 'styled-components';
 import { colorWhite, colorGrayLight } from '/imports/ui/stylesheets/styled-components/palette';
 import { fontSizeSmaller, titlesFontWeight } from '/imports/ui/stylesheets/styled-components/typography';
 
-const GuestNumberIndicatorWrapper = styled.span<{ $count: number }>`
+const GuestNumberIndicatorWrapper = styled.div<{ $count: number }>`
   display: flex;
   align-items: center;
   justify-content: center;

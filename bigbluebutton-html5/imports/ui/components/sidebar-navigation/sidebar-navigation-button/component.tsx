@@ -2,6 +2,7 @@
 import React, { useCallback, memo } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 import cx from 'classnames';
+import KEYS from '/imports/utils/keys';
 import resolveIcon from '/imports/ui/components/plugins/plugin-icon/utils';
 import { layoutDispatch, layoutSelectInput } from '/imports/ui/components/layout/context';
 import { Input } from '/imports/ui/components/layout/layoutTypes';
@@ -47,6 +48,7 @@ const SidebarNavigationButton: React.FC<SidebarNavigationButtonProps> = ({
   dataTest,
   id,
   onClick,
+  onKeyDown,
   onToggle,
   children,
   ariaDescribedBy,
@@ -97,6 +99,24 @@ const SidebarNavigationButton: React.FC<SidebarNavigationButtonProps> = ({
     }
   }, [onClick, togglePanel, isDisabled, panel]);
 
+  const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
+    if (isDisabled) return;
+
+    if (onKeyDown) {
+      onKeyDown(e);
+    } else if (e.key === KEYS.ENTER || e.key === KEYS.SPACE) {
+      // The control is a div (plugins select it by tag), so the keys are handled here.
+      // Space is prevented so the page does not scroll; keydown only, so one press acts once.
+      if (e.target !== e.currentTarget) return;
+      e.preventDefault();
+      if (onClick) {
+        onClick();
+      } else if (panel) {
+        togglePanel();
+      }
+    }
+  }, [onKeyDown, togglePanel, isDisabled, onClick, panel]);
+
   // The badge is drawn with CSS and the count is replaced by aria-label, so both
   // have to be part of the accessible name.
   let state: string | undefined;
@@ -133,11 +153,12 @@ const SidebarNavigationButton: React.FC<SidebarNavigationButtonProps> = ({
         aria-describedby={ariaDescribedBy}
         aria-expanded={isOpened}
         $active={isOpened}
-        type="button"
-        tabIndex={isDisabled ? -1 : undefined}
+        role="button"
+        tabIndex={isDisabled ? -1 : 0}
         data-test={dataTest}
         data-sidebar-panel={panel}
         onClick={handleClick}
+        onKeyDown={handleKeyDown}
         $hasNotification={hasNotification}
         $hasPrivateNotification={hasPrivateNotification}
         $disabled={isDisabled}

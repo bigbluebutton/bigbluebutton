@@ -49,7 +49,8 @@ export class Webcam extends Page {
     const trigger = this.page.locator(e.dropdownWebcamButton).filter({ hasText: this.username });
     const firstItem = this.page.locator(e.selfViewDisableBtn);
 
-    for (const key of ['Space', 'Enter']) {
+    // Enter is repeated: it used to open the menu twice (key press and click) and sometimes lost the focus
+    for (const key of ['Space', 'Enter', 'Enter', 'Enter', 'Enter', 'Space']) {
       await trigger.focus();
       await this.page.keyboard.down(key);
       await this.page.waitForTimeout(KEY_HOLD_TIME);
@@ -64,6 +65,7 @@ export class Webcam extends Page {
       ).toBeVisible();
       await this.page.keyboard.press('Escape');
       await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      await expect(firstItem, 'should close the menu').toBeHidden();
     }
   }
 

@@ -297,6 +297,9 @@ const UserActions: React.FC<UserActionProps> = (props) => {
               <Styled.DropdownTrigger
                 className="bbb-webcam__name"
                 type="button"
+                // BBBMenu opens on the Enter key press and the native button also fires a click:
+                // keep the key press from reaching it so Enter opens the menu once, through the click
+                onKeyPress={(e) => e.stopPropagation()}
                 data-test="dropdownWebcamButton"
                 $isRTL={isRTL}
               >

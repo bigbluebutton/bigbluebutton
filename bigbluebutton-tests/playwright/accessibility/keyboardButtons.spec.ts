@@ -16,15 +16,23 @@ test.describe.parallel('Keyboard activation of button-like controls', { tag: '@c
 
       for (const selector of [e.messagesSidebarButton, e.sharedNotesSidebarButton]) {
         const button = modPage.page.locator(selector);
-        await expect(button, 'should be a native button').toHaveJSProperty('tagName', 'BUTTON');
+        // plugins select these controls by tag, so they stay a div with the button role
+        await expect(button, 'should expose the button role').toHaveAttribute('role', 'button');
+        await expect(button, 'should keep the div tag the plugins select').toHaveJSProperty('tagName', 'DIV');
+        // Tab reaches it from the first control of the sidebar
+        await modPage.page.locator(e.profileSidebarButton).focus();
+        for (let i = 0; i < MAX_TAB_PRESSES; i += 1) {
+          if (await button.evaluate((el) => el === document.activeElement)) break;
+          await modPage.page.keyboard.press('Tab');
+        }
+        await expect(button, 'should be reachable with Tab').toBeFocused();
         // the panel takes focus when it opens, so the button is focused again before each press
-        await button.focus();
         const wasExpanded = await button.getAttribute('aria-expanded');
         await modPage.page.keyboard.press(key);
-        await expect(button, `should toggle the panel when ${key} is pressed on the sidebar button`).toHaveAttribute(
-          'aria-expanded',
-          wasExpanded === 'true' ? 'false' : 'true',
-        );
+        await expect(
+          button,
+          `should toggle the panel when ${key} is pressed on the sidebar button (once, not twice)`,
+        ).toHaveAttribute('aria-expanded', wasExpanded === 'true' ? 'false' : 'true');
         await button.focus();
         await modPage.page.keyboard.press(key);
         await expect(button, `should toggle the panel back when ${key} is pressed again`).toHaveAttribute(
