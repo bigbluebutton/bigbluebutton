@@ -128,8 +128,11 @@ jobs:
         name: Generate artifacts
         shell: bash
         run: |
-          ./build/get_external_dependencies.sh
-          echo "${{ matrix.build-list || matrix.package }}" | xargs -n 1 ./build/setup.sh
+          read -ra packages <<< "${{ matrix.build-list || matrix.package }}"
+          ./build/get_external_dependencies.sh "${packages[@]}"
+          for package in "${packages[@]}"; do
+            ./build/setup.sh "$package"
+          done
       - name: Include external dependency .debs in artifacts
         if: matrix.package == 'bbb-playback-record'
         shell: bash
