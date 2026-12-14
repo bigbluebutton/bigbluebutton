@@ -34,8 +34,10 @@ import {
   listPresentations,
   loseUploadAnswers,
   LostUploadAnswer,
+  PEERTUBE_VIDEO_URL,
   refuseUploadRequests,
   routeExternalVideo,
+  routePeerTube,
   sendStalledUpload,
   sendUploadWithoutItsMeeting,
   slideImageUrl,
@@ -235,6 +237,26 @@ export class Presentation extends MultiUsers {
     );
   }
 
+  // The share options and the Close button of the media sharing panel, which the moderator has just opened
+  async expectMediaSharingOptionNames() {
+    const optionButton = (option: string) => this.modPage.page.locator(`${option} .bbb-media-sharing__option-button`);
+    await expect(
+      optionButton(e.mediaAreaScreenShareOption),
+      'should name the screen share option',
+    ).toHaveAccessibleName('Screen share');
+    await expect(optionButton(e.managePresentations), 'should name the slides option').toHaveAccessibleName('Slides');
+    await expect(optionButton(e.shareExternalVideoBtn), 'should name the external video option').toHaveAccessibleName(
+      'Play video from link',
+    );
+    await expect(optionButton(e.shareCameraAsContent), 'should name the camera as content option').toHaveAccessibleName(
+      'Share camera as content',
+    );
+    await expect(
+      this.modPage.page.locator(e.mediaAreaCloseButton),
+      'should name the media sharing close button',
+    ).toHaveAccessibleName('Close');
+  }
+
   async startExternalVideo() {
     const { externalVideoPlayer } = this.modPage.settings || {};
 
@@ -252,11 +274,16 @@ export class Presentation extends MultiUsers {
       return;
     }
     await routeExternalVideo(this.context);
+    await this.expectMediaSharingOptionNames();
     await this.modPage.waitAndClick(e.shareExternalVideoBtn);
     await this.modPage.hasElement(
       e.closeIcon,
       'should display the close modal button after the moderator opens the modal for sharing external video',
     );
+    await expect(
+      this.modPage.page.locator(e.mediaAreaBackButton),
+      'should name the media sharing back button',
+    ).toHaveAccessibleName('Back');
     await this.modPage.fill(e.videoModalInput, EXTERNAL_VIDEO_URL);
     await this.modPage.waitAndClick(e.startShareVideoBtn);
     await this.modPage.press('Escape'); // close the media sharing menu
@@ -280,6 +307,22 @@ export class Presentation extends MultiUsers {
       ELEMENT_WAIT_EXTRA_LONG_TIME,
     );
     await expectExternalVideoPlaying(this.userPage2, 'should play the shared video for the attendee who joined later');
+  }
+
+  // The iframe of the PeerTube player is announced by the title it carries
+  async checkPeerTubeTitle() {
+    await routePeerTube(this.context);
+    await this.modPage.hasElement(e.whiteboard, 'should display the whiteboard when the moderator joins the meeting');
+    await this.modPage.waitAndClick(e.mediaAreaButton);
+    await this.modPage.waitAndClick(e.shareExternalVideoBtn);
+    await this.modPage.fill(e.videoModalInput, PEERTUBE_VIDEO_URL);
+    await this.modPage.waitAndClick(e.startShareVideoBtn);
+    await this.modPage.press('Escape'); // close the media sharing menu
+
+    await expect(
+      this.userPage.page.locator(e.peerTubeIframe),
+      'should title the PeerTube iframe for the attendee',
+    ).toHaveAttribute('title', 'Video Player', { timeout: ELEMENT_WAIT_LONGER_TIME });
   }
 
   async pauseExternalVideo() {
