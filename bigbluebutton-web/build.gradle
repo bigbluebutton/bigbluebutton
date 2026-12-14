@@ -38,6 +38,8 @@ ext['commons-codec.version'] = '1.23.0'
 ext['spring-framework.version'] = '7.0.11'
 // TODO: remove once grailsVersion manages asm >= 9.11.1 (8.0.0 manages 9.10.1).
 ext['asm.version'] = '9.11.1'
+// TODO: remove once springVersion manages netty >= 4.2.19.Final (4.1.1 manages 4.2.17.Final).
+ext['netty.version'] = '4.2.19.Final'
 
 apply plugin: "eclipse"
 apply plugin: "idea"

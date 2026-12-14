@@ -14,6 +14,8 @@ is the same file, with the request recorded under `<key>`.
   - `two-pages.pdf` (`pdf-text-order-poll-2p.pdf`): a PDF of two pages;
   - `image.png` (`img-png-alpha.png`): an image, which converts to one page;
   - `slides.odp` (`off-odp-one-slide.odp`): an Office document of one slide;
+  - `slides-notes.odp`: `slides.odp` with the speaker note "Speaker note
+    marker" on its slide, saved by LibreOffice;
   - `drawing.svg` (`img-svg-upload.svg`): a type bbb-web doesn't accept;
   - `hidden-slides.pptx` (`off-pptx-one-slide.pptx` with its slide
     hidden): a deck bbb-web's Office pre-check refuses, since it shows no
