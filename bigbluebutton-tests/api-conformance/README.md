@@ -1560,7 +1560,7 @@ methods:                     # one entry per method in scope the suite doesn't r
   - classes: "org.bigbluebutton.api2.domain.{User2,Users}{,$}"   # a group
     methods: "remove|save"                    # optional: all of their methods
     outcome: leftover
-    ref: coverage/leftovers.md#user2-model
+    ref: coverage/leftovers.md#<section>
 ```
 
 An ignore rule leaves out methods compilers generate, and methods no run

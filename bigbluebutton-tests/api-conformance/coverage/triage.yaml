@@ -59,22 +59,6 @@ ignore:
 # Notes describe behaviour, never a weakness.
 methods:
   # --- api2: bbb-common-web's Scala code ---
-  - classes: "org.bigbluebutton.api2.meeting.{MeetingsManager,MeetingsManagerActor,RunningMeeting,MeetingActor,Meeting,CreateMeetingMsg,AddUserSession,CreateBreakoutRoomMsg}{,$,$$anonfun$receive$1}"
-    outcome: leftover
-    ref: coverage/leftovers.md#old-meetings-manager
-  - classes: "org.bigbluebutton.api2.meeting.{FromAkkaAppsHandlersTrait,ToAkkaAppsSendersTrait}"
-    outcome: leftover
-    ref: coverage/leftovers.md#old-meetings-manager
-  - class: org.bigbluebutton.api2.util.Util2$
-    method: getFirstPartOfMeetingId
-    outcome: leftover
-    ref: coverage/leftovers.md#old-meetings-manager
-  - classes: "org.bigbluebutton.api2.domain.{User2,Users,RegisteredUser2,RegisteredUsers,UserCustomData,UsersCustomData,VoiceUser,CallerId,Config2,Configs}{,$}"
-    outcome: leftover
-    ref: coverage/leftovers.md#user2-model
-  - classes: "org.bigbluebutton.api2.domain.*Prop2"
-    outcome: leftover
-    ref: coverage/leftovers.md#prop2-classes
   - classes: "org.bigbluebutton.api2.domain.CaptionsDirPaths{,$}"
     outcome: leftover
     ref: coverage/leftovers.md#unused-classes
@@ -112,34 +96,10 @@ methods:
     method: toBbbCoreMessageFromClient
     outcome: leftover
     ref: coverage/leftovers.md#unread-members
-  - classes: "org.bigbluebutton.api2.bus.OldMessageJsonReceiverActor$$anonfun$receive$1"
-    outcome: leftover
-    ref: coverage/leftovers.md#old-json-channel
-  - classes: "org.bigbluebutton.api2.SystemConfiguration"
-    methods: "(fromClient|toClient)Channel(=>)?"
-    outcome: leftover
-    ref: coverage/leftovers.md#system-configuration
-  - classes: "org.bigbluebutton.api2.**"
-    methods: "(from|to)\\w*Channel(\\$lzycompute)?"
-    outcome: leftover
-    ref: coverage/leftovers.md#system-configuration
-  - classes: "org.bigbluebutton.api2.SystemConfiguration"
+  - classes: "org.bigbluebutton.api2.SystemConfiguration$"
     methods: "\\w+Channel=>"
     outcome: excluded
-    reason: the channel's built-in name, used only when bbb-web.conf lacks the setting
-  - class: org.bigbluebutton.api2.endpoint.redis.WebRedisSubscriberActor$$anon$1
-    method: message
-    desc: (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
-    outcome: leftover
-    ref: coverage/leftovers.md#old-json-channel
-  - classes: "org.bigbluebutton.api2.endpoint.redis.WebRedisSubscriberActor$$anon$1"
-    methods: "psubscribed|punsubscribed"
-    outcome: leftover
-    ref: coverage/leftovers.md#old-json-channel
-  - classes: "org.bigbluebutton.api2.endpoint.redis.WebRedisSubscriberActor$$anon$1"
-    methods: "smessage|ssubscribed|sunsubscribed"
-    outcome: excluded
-    reason: the Redis client's callbacks for sharded Pub/Sub, which bbb-web doesn't use
+    reason: reads the channel's setting from bbb-web.conf, which isn't shipped, so the read throws and JaCoCo never counts it as run; the built-in name is used
   - classes: "org.bigbluebutton.api2.endpoint.redis.WebRedisSubscriberActor$$anon$1"
     methods: "unsubscribed"
     outcome: excluded
@@ -209,28 +169,6 @@ methods:
   - classes: "org.bigbluebutton.api.model.{constraint.Pattern$Flag,validator.GuestPolicyValidator}"
     outcome: leftover
     ref: coverage/leftovers.md#unused-constraints
-  - classes: "org.bigbluebutton.api.messaging.messages.UnmuteRequestAnswer"
-    outcome: leftover
-    ref: coverage/leftovers.md#unrouted-messages
-  - classes: "org.bigbluebutton.api2.meeting.OldMeetingMsgHdlrActor"
-    methods: "handleUnmuteRequestAnswerEvtMsg"
-    outcome: leftover
-    ref: coverage/leftovers.md#unrouted-messages
-  - classes: "org.bigbluebutton.api.messaging.messages.WebcamsOnlyForModeratorChanged"
-    outcome: leftover
-    ref: coverage/leftovers.md#unread-state
-  - classes: "org.bigbluebutton.api2.meeting.OldMeetingMsgHdlrActor"
-    methods: "handleWebcamsOnlyForModeratorChangedEvtMsg"
-    outcome: leftover
-    ref: coverage/leftovers.md#unread-state
-  - classes: "org.bigbluebutton.api.MeetingService"
-    methods: "processWebcamsOnlyForModeratorChanged"
-    outcome: leftover
-    ref: coverage/leftovers.md#unread-state
-  - classes: "org.bigbluebutton.api.domain.Meeting"
-    methods: "setWebcamsOnlyForModerator"
-    outcome: leftover
-    ref: coverage/leftovers.md#unread-state
   - classes: "org.bigbluebutton.api.messaging.messages.{UserJoinedVoice,UserLeftVoice,UserListeningOnly}"
     outcome: excluded
     reason: needs a voice conference (FreeSWITCH), which Tier 1 doesn't run
@@ -397,11 +335,6 @@ methods:
     method: expire
     outcome: excluded
     reason: forgets a refused document an hour after the refusal, and deletes its directory again
-  - class: org.bigbluebutton.api2.MsgBuilder$
-    method: generatePresentationPage=>
-    desc: "{4}"
-    outcome: excluded
-    reason: the fallback for a page's text file that can't be read; conversion always writes one, blank when it extracts no text
   - classes: "org.bigbluebutton.presentation.imp.S3FileManager"
     methods: "getAccessKeyId|getAccessKeySecret|getBucketName|getEndpointUrl|getRegion|isPathStyleAccess"
     outcome: leftover

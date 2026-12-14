@@ -21,8 +21,6 @@ runs:
       run: |
         git config --global advice.defaultBranchName false
         git config --global advice.detachedHead false
-    - run: ./build/get_external_dependencies.sh
-      shell: bash
     - name: Download all BBB artifacts
       uses: actions/download-artifact@v7
       with:

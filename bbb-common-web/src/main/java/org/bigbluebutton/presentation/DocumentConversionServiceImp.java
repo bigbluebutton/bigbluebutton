@@ -23,6 +23,8 @@ import java.io.File;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
+import org.bigbluebutton.api.MeetingService;
+import org.bigbluebutton.api.domain.Meeting;
 import org.bigbluebutton.api.util.ParamsUtil;
 import org.bigbluebutton.api.util.RequestRateLimiter;
 import org.bigbluebutton.api2.IBbbWebApiGWApp;
@@ -47,7 +49,7 @@ public class DocumentConversionServiceImp implements DocumentConversionService {
   private OfficeToPdfConversionService officeToPdfConversionService;
   private SlidesGenerationProgressNotifier notifier;
   private long maxPageConversionTime = 60L;
-  private boolean extractPresentationSpeakerNotes = true;
+  private MeetingService meetingService;
 
   private PresentationFileProcessor presentationFileProcessor;
 
@@ -114,7 +116,7 @@ public class DocumentConversionServiceImp implements DocumentConversionService {
       String fileType = pres.getFileType();
 
       if (SupportedFileTypes.isOfficeFile(fileType)) {
-        pres.setExtractSpeakerNotes(extractPresentationSpeakerNotes && SupportedFileTypes.isPresentationFile(fileType));
+        pres.setExtractSpeakerNotes(isSpeakerNotesExtractionEnabled(pres) && SupportedFileTypes.isPresentationFile(fileType));
         pres = officeToPdfConversionService.convertOfficeToPdf(pres);
         OfficeToPdfConversionSuccessFilter ocsf = new OfficeToPdfConversionSuccessFilter(gw);
         if (ocsf.didConversionSucceed(pres)) {
@@ -253,7 +255,15 @@ public class DocumentConversionServiceImp implements DocumentConversionService {
     this.maxPageConversionTime = maxPageConversionTime;
   }
 
-  public void setExtractPresentationSpeakerNotes(boolean extractPresentationSpeakerNotes) {
-    this.extractPresentationSpeakerNotes = extractPresentationSpeakerNotes;
+  // The meeting's extractPresentationSpeakerNotes, set on create (bbb-web's property by default).
+  // Notes are not extracted for a presentation whose meeting is gone.
+  private boolean isSpeakerNotesExtractionEnabled(UploadedPresentation pres) {
+    if (meetingService == null) return false;
+    Meeting meeting = meetingService.getMeeting(pres.getMeetingId());
+    return meeting != null && meeting.getExtractPresentationSpeakerNotes();
+  }
+
+  public void setMeetingService(MeetingService meetingService) {
+    this.meetingService = meetingService;
   }
 }
