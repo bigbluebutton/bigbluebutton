@@ -105,4 +105,80 @@ test.describe.parallel('Userdata and join parameters', { tag: '@nightly' }, () =
     await userdata.initModPage(page, { joinParameter: JOIN_PARAMETERS.defaultLayoutCamerasOnly, testInfo });
     await userdata.defaultLayoutCamerasOnly();
   });
+
+  test.describe.parallel('Values other than a lowercase true or false and a JSON list', () => {
+    const hidingControls = [
+      { value: 'True', joinParameter: JOIN_PARAMETERS.hideControlsCapitalized },
+      { value: '1', joinParameter: JOIN_PARAMETERS.hideControlsOne },
+    ];
+    hidingControls.forEach(({ value, joinParameter }) => {
+      test(`userdata-bbb_hide_controls=${value} is read as true`, async ({ browser, context, page }, testInfo) => {
+        const userdata = new UserdataParameters(browser, context);
+        await userdata.initModPage(page, { joinParameter, testInfo });
+        await userdata.hideControls();
+      });
+    });
+
+    const hidingLeaveButton = [
+      { value: 'FALSE', joinParameter: JOIN_PARAMETERS.directLeaveButtonOffUppercase },
+      { value: '0', joinParameter: JOIN_PARAMETERS.directLeaveButtonOffZero },
+    ];
+    hidingLeaveButton.forEach(({ value, joinParameter }) => {
+      test(`userdata-bbb_direct_leave_button=${value} is read as false`, async ({
+        browser,
+        context,
+        page,
+      }, testInfo) => {
+        const userdata = new UserdataParameters(browser, context);
+        await userdata.initModPage(page, { joinParameter, testInfo });
+        await userdata.directLeaveButtonOff();
+      });
+    });
+
+    test('userdata-bbb_hide_controls=abc is ignored and the controls stay', async ({
+      browser,
+      context,
+      page,
+    }, testInfo) => {
+      const userdata = new UserdataParameters(browser, context);
+      await userdata.initModPage(page, { joinParameter: JOIN_PARAMETERS.hideControlsNotBoolean, testInfo });
+      await userdata.controlsDisplayed();
+    });
+
+    test('userdata-bbb_direct_leave_button=null is ignored and the leave button stays', async ({
+      browser,
+      context,
+      page,
+    }, testInfo) => {
+      const userdata = new UserdataParameters(browser, context);
+      await userdata.initModPage(page, { joinParameter: JOIN_PARAMETERS.directLeaveButtonNotBoolean, testInfo });
+      await userdata.directLeaveButtonDisplayed();
+    });
+
+    test('userdata-bbb_presenter_tools written with single quotes is read as a list', async ({
+      browser,
+      context,
+      page,
+    }, testInfo) => {
+      const userdata = new UserdataParameters(browser, context);
+      await userdata.initModPage(page, { joinParameter: JOIN_PARAMETERS.presenterToolsSingleQuotes, testInfo });
+      await userdata.presenterToolsCount(3);
+    });
+
+    test('userdata-bbb_presenter_tools without brackets is ignored and the default tools stay', async ({
+      browser,
+      context,
+      page,
+    }, testInfo) => {
+      const userdata = new UserdataParameters(browser, context);
+      await userdata.initModPage(page, { joinParameter: JOIN_PARAMETERS.presenterToolsNoBrackets, testInfo });
+      await userdata.presenterToolsMoreThan(2);
+    });
+
+    test('userdata-bbb_default_layout sent as a list is ignored', async ({ browser, context, page }, testInfo) => {
+      const userdata = new UserdataParameters(browser, context);
+      await userdata.initModPage(page, { joinParameter: JOIN_PARAMETERS.defaultLayoutAsList, testInfo });
+      await userdata.defaultLayoutNotCamerasOnly();
+    });
+  });
 });

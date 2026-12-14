@@ -13,7 +13,7 @@ getRecordings finds a recording by its meeting's ID.
 
 | Meeting ID | Record ID | State, formats | For |
 |---|---|---|---|
-| `conform-rec-a` | `e633b943…-1700000000000` (A1) | published: presentation, video | everything a recording can have: preview images, `<data>`, two formats, caption tracks (en, fr-CA); blue, large |
+| `conform-rec-a` | `e633b943…-1700000000000` (A1) | published: presentation, video | everything a recording can have: preview images, `<data>`, two formats, caption tracks (en uploaded, fr-CA live); blue, large |
 | `conform-rec-a` | `e633b943…-1700003600000` (A2) | unpublished: presentation | a second session of one meeting; green; its video format failed to process (a `.fail` marker) |
 | `conform-rec-b` | `e449065b…-1700007200000` (B1) | published: presentation | meta wildcards (`conform-tag` alpha-beta-gamma); a captions directory without captions.json |
 | `conform-rec-c` | `eb226ead…-1700010800000` | deleted: presentation | the deleted state |

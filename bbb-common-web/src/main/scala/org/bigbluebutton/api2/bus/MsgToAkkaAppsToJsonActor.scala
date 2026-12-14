@@ -1,7 +1,7 @@
 package org.bigbluebutton.api2.bus
 
 import org.apache.pekko.actor.{ Actor, ActorLogging, Props }
-import org.bigbluebutton.api2.SystemConfiguration
+import org.bigbluebutton.api2.SystemConfiguration.{ toAkkaAppsJsonChannel, toAkkaAppsRedisChannel }
 import org.bigbluebutton.common2.msgs.BbbCommonEnvCoreMsg
 import org.bigbluebutton.common2.util.JsonUtil
 
@@ -12,7 +12,7 @@ object MsgToAkkaAppsToJsonActor {
 }
 
 class MsgToAkkaAppsToJsonActor(jsonMsgToAkkaAppsBus: JsonMsgToAkkaAppsBus)
-  extends Actor with ActorLogging with SystemConfiguration {
+  extends Actor with ActorLogging {
 
   def receive = {
     case msg: BbbCommonEnvCoreMsg => handle(msg)

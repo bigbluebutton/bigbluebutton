@@ -10,10 +10,17 @@ import { getFirstVisibleLineHtml } from '/imports/ui/components/chat/chat-graphq
 import Auth from '/imports/ui/services/auth';
 import AttachmentPreview from '../chat-message-list/page/chat-message/message-content/attachments/preview/component';
 import { parseAttachments } from '../chat-message-list/page/chat-message/message-content/attachments/service';
+import VisuallyHiddenStyles from '/imports/ui/components/common/visually-hidden/styles';
+
+const { VisuallyHidden } = VisuallyHiddenStyles;
 
 const intlMessages = defineMessages({
   cancel: {
     id: 'app.chat.toolbar.reply.cancel',
+    description: '',
+  },
+  replyingTo: {
+    id: 'app.chat.reply.replyingTo',
     description: '',
   },
 });
@@ -92,7 +99,12 @@ const ChatReplyIntention = () => {
         );
       }}
     >
-      <Styled.Message>
+      <Styled.Message id={hidden ? undefined : 'chat-reply-intention-desc'}>
+        {!hidden && (
+          <VisuallyHidden>
+            {intl.formatMessage(intlMessages.replyingTo, { userName: username })}
+          </VisuallyHidden>
+        )}
         <AttachmentPreview messageMetadata={messageMetadata} />
         <Styled.HtmlContent
           // eslint-disable-next-line react/no-danger
