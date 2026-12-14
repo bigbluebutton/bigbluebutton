@@ -619,6 +619,67 @@ export class MessageActions extends Chat {
     ).toBeInViewport();
   }
 
+  async scrollToRepliedMessageWithKeyboard(key: 'Enter' | 'Space') {
+    await openPublicChat(this.modPage);
+    await this.modPage.fill(e.chatBox, e.message);
+    await this.modPage.waitAndClick(e.sendButton);
+    await this.modPage.hasElement(
+      e.chatUserMessageText,
+      'should display the first message sent by the moderator on the public chat',
+    );
+    const targetMessage = this.modPage.page.locator(e.chatMessageItem, { hasText: e.message }).first();
+    // reply to the first message, then bury it under newer ones
+    await targetMessage.hover();
+    await this.modPage.waitAndClick(e.replyMessageButton);
+    await this.modPage.fill(e.chatBox, e.testMessage);
+    await this.modPage.waitAndClick(e.sendButton);
+    await this.modPage.hasElement(e.chatMessageReplied, 'should display the message replied intention container');
+    const MESSAGES_COUNT = 20;
+    for (let i = 1; i <= MESSAGES_COUNT; i += 1) {
+      await this.modPage.fill(e.chatBox, `message ${i}`);
+      await this.modPage.waitAndClick(e.sendButton);
+      await this.modPage.hasElementCount(
+        e.chatUserMessageText,
+        i + 2,
+        'should display the last message sent by the moderator on the public chat',
+      );
+    }
+    await expect(
+      targetMessage,
+      'should not display the first message in viewport after multiple messages sent',
+    ).not.toBeInViewport();
+    // reach the quote with the keyboard only: focus the replying message, Tab activates its focus trap
+    const replyingMessage = this.modPage.page
+      .locator(e.chatMessageItem)
+      .filter({ has: this.modPage.page.locator(e.chatMessageReplied) });
+    const messageReplied = replyingMessage.locator(e.chatMessageReplied);
+    await expect(messageReplied, 'should expose the quote as a button').toHaveAttribute('role', 'button');
+    await expect(
+      messageReplied,
+      'should keep the quote out of the tab order until the message is entered',
+    ).toHaveAttribute('tabindex', '-1');
+    await replyingMessage.focus();
+    await replyingMessage.press('Tab');
+    await this.modPage.hasElement(
+      e.chatMessageItemKeyboardFocused,
+      'should activate the keyboard focus on the replying message',
+    );
+    await expect(messageReplied, 'should make the quote a tab stop inside the entered message').toHaveAttribute(
+      'tabindex',
+      '0',
+    );
+    for (let i = 0; i < 6; i += 1) {
+      if (await messageReplied.evaluate((el) => el === document.activeElement)) break;
+      await this.modPage.page.keyboard.press('Tab');
+    }
+    await expect(messageReplied, 'should reach the quote with Tab').toBeFocused();
+    await this.modPage.page.keyboard.press(key);
+    await expect(
+      targetMessage,
+      `should display the first message in viewport after pressing ${key} on the quote`,
+    ).toBeInViewport();
+  }
+
   async pinAndUnpinMessage(onlyPin = false) {
     await openPublicChat(this.userPage);
     await this.userPage.fill(e.chatBox, e.message);

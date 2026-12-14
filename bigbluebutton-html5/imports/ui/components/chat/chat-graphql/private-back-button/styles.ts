@@ -8,7 +8,7 @@ const Form = styled.div`
   margin-top: .2rem;
 `;
 
-const ArrowWrapper = styled.div`
+const ArrowWrapper = styled.span`
   display: flex; 
   align-items: center;
   background-color: #E3F2FD;
@@ -25,7 +25,14 @@ const ArrowWrapper = styled.div`
   cursor: pointer;
 `;
 
-const InputWrapper = styled.div`
+const InputWrapper = styled.button`
+  appearance: none;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: start;
   display: flex; 
   align-items: center;
   border-radius: 0.75rem;

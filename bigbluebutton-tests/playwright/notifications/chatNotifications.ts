@@ -23,6 +23,28 @@ export class ChatNotifications extends MultiUsers {
     await util.checkNotificationText(this.modPage, e.publicChatToast);
   }
 
+  async publicChatToastKeyboard(key: 'Enter' | 'Space') {
+    await this.modPage.closeAllToastNotifications();
+    await this.userPage.closeAllToastNotifications();
+    await this.modPage.waitAndClick(e.settingsSidebarButton);
+    await util.enableChatPopup(this.modPage);
+    await this.modPage.waitAndClick(e.saveSettingsButton);
+    await this.modPage.closeAllToastNotifications();
+    await this.modPage.page.waitForTimeout(1000);
+    // the moderator is in a private chat, so a public message raises the toast
+    await util.publicChatMessageToast(this.modPage, this.userPage);
+    const toastTitle = this.modPage.page.getByRole('button', { name: e.publicChatToast });
+    await expect(toastTitle, 'should display the toast title as a button').toBeVisible();
+    await expect(toastTitle, 'should be a native button').toHaveJSProperty('tagName', 'BUTTON');
+    await toastTitle.focus();
+    await this.modPage.page.keyboard.press(key);
+    await this.modPage.wasRemoved(
+      e.privateChatBackButton,
+      `should leave the private chat and open the public chat when ${key} is pressed on the toast`,
+    );
+    await this.modPage.hasElement(e.chatBox, 'should display the public chat box');
+  }
+
   async privateChatNotification() {
     await this.modPage.closeAllToastNotifications();
     await this.userPage.closeAllToastNotifications();

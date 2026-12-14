@@ -29,7 +29,7 @@ const ExternalPinnedApp: React.FC<PinnedAppProps> = (props) => {
       badgeLabel={badgeContent}
     >
       {badgeContent && (
-        <NotificationBadgeStyled.NotificationBadge $anchored data-test={`${appKey}Badge`}>
+        <NotificationBadgeStyled.NotificationBadge as="span" $anchored data-test={`${appKey}Badge`}>
           <NotificationBadgeStyled.NotificationBadgeLabel>
             {badgeContent}
           </NotificationBadgeStyled.NotificationBadgeLabel>

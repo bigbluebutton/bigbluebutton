@@ -889,6 +889,15 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
     }
   }, [messageId, chatId, message, deactivateFocusTrap, keyboardFocused]);
 
+  const onNavigateToReplied = useCallback((jump: () => void) => {
+    if (keyboardFocused) {
+      onFocusTrapDeactivation.current = jump;
+      deactivateFocusTrap();
+    } else {
+      jump();
+    }
+  }, [deactivateFocusTrap, keyboardFocused]);
+
   const togglePin = useCallback((e: React.MouseEvent<HTMLButtonElement, MouseEvent>) => {
     e.stopPropagation();
     if (isPinned) {
@@ -1004,6 +1013,8 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
           sequence={message.replyToMessage.messageSequence}
           deletedByUser={message.replyToMessage.deletedBy?.name ?? null}
           userName={message.replyToMessage.user?.name ?? ''}
+          keyboardFocused={keyboardFocused}
+          onNavigate={onNavigateToReplied}
         />
       )}
       {!deleteTime && (

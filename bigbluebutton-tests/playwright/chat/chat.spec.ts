@@ -294,6 +294,14 @@ test.describe.parallel('Chat', { tag: '@ci' }, () => {
         await message.initPages(page, testInfo);
         await message.scrollToRepliedMessage();
       });
+
+      for (const key of ['Enter', 'Space'] as const) {
+        test(`Scroll to replied message with ${key} on the quote`, async ({ browser, context, page }, testInfo) => {
+          const message = new MessageActions(browser, context);
+          await message.initModPage(page, { testInfo });
+          await message.scrollToRepliedMessageWithKeyboard(key);
+        });
+      }
     });
 
     test.describe('Pin', () => {

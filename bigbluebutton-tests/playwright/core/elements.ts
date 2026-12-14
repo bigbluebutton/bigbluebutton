@@ -78,7 +78,7 @@ export const elements = {
   closePopup: 'button[data-test="closePopup"]',
   restoreWelcomeMessages: 'li[data-test="restoreWelcomeMessages"]',
   navigationSidebarContainer: 'div[data-test="navigationSidebarContainer"]',
-  appsGallerySidebarButton: 'div[data-test="appsGallerySidebarButton"]',
+  appsGallerySidebarButton: 'button[data-test="appsGallerySidebarButton"]',
   // the gallery items and their pin toggles carry no data-test: an item is the
   // button named after the app, its pin toggle the pressable button next to it
   appsGalleryTitle: 'header[data-test="appsGalleryTitle"]',
@@ -141,7 +141,7 @@ export const elements = {
   // Breakout
   createBreakoutRoomsButton: 'button[data-test="createBreakoutRoomsButton"]',
   updateBreakoutRoomsButton: 'button[data-test="updateBreakoutRoomsButton"]',
-  breakoutRoomSidebarButton: 'div[data-test="breakoutroomSidebarButton"]',
+  breakoutRoomSidebarButton: 'button[data-test="breakoutroomSidebarButton"]',
   randomlyAssign: 'button[data-test="randomlyAssign"]',
   resetAssignments: 'button[data-test="resetAssignments"]',
   breakoutRoomsItem: 'div[data-test="breakoutRoomsItem"]',
@@ -234,7 +234,7 @@ export const elements = {
   chatMessageFooterEditedLabel: 'span[data-test="chatMessageFooterEditedLabel"]',
   partnerDisconnectedMessage: 'span[data-test="partnerDisconnected"]',
   chatButton: 'button[data-test*="ChatButton"]',
-  messagesSidebarButton: 'div[data-test="messagesSidebarButton"]',
+  messagesSidebarButton: 'button[data-test="messagesSidebarButton"]',
   sendButton: 'button[data-test="sendMessageButton"]',
   chatPollMessageText: 'div[data-test="chatPollMessageText"]',
   chatMessages: 'div[data-test="chatMessages"]',
@@ -255,7 +255,7 @@ export const elements = {
   hidePublicChat: 'button[data-test="hidePublicChat"]',
   hidePrivateChat: 'button[data-test="hidePrivateChat"]',
   hideMessagesButton: 'button[data-test="hideMessagesButton"]',
-  privateChatBackButton: 'div[data-test="privateChatBackButton"]',
+  privateChatBackButton: 'button[data-test="privateChatBackButton"]',
   typingIndicator: 'span[data-test="typingIndicator"]',
   errorTypingIndicator: 'div[data-test="errorTypingIndicator"]',
   chatUserMessageText: 'div[data-test="messageContent"] p',
@@ -375,7 +375,7 @@ export const elements = {
   virtualBackgroundToggle: 'input[data-test="virtualBackgroundToggle"]',
 
   // Timer
-  timerStopwatchFeature: 'div[data-test="timerSidebarButton"]',
+  timerStopwatchFeature: 'button[data-test="timerSidebarButton"]',
   stopwatchCurrent: 'span[data-test="stopwatchCurrent"]',
   stopwatchAccessibleTime: 'span[data-test="stopwatchAccessibleTime"]',
   startStopTimer: 'button[data-test="startStopTimer"]',
@@ -397,7 +397,7 @@ export const elements = {
   timerHeader: 'header[data-test="timerHeader"]',
 
   // Notes
-  sharedNotesSidebarButton: 'div[data-test="sharedNotesSidebarButton"]',
+  sharedNotesSidebarButton: 'button[data-test="sharedNotesSidebarButton"]',
   hideNotesLabel: 'button[data-test="hideNotesLabel"]',
   sendNotesToWhiteboard: 'li[data-test="moveNotesToWhiteboard"]',
   presentationUploadProgressToast: 'div[data-test="presentationUploadProgressToast"]',
@@ -498,7 +498,7 @@ export const elements = {
   pollQuestion: 'Are we good ?',
   answerMessage: 'All good!',
   questionSlideFileName: 'mockPollSlide.pdf',
-  pollSidebarButton: 'div[data-test="pollSidebarButton"]',
+  pollSidebarButton: 'button[data-test="pollSidebarButton"]',
   pollPaneTitle: 'header[data-test="pollPaneTitle"]',
   minimizePolling: 'button[data-test="minimizePolling"]',
   startPoll: 'button[data-test="startPoll"]',
@@ -636,7 +636,7 @@ export const elements = {
   helpLinkToastButton: 'button[data-test="helpLinkToastButton"]',
 
   // Settings
-  settingsSidebarButton: 'div[data-test="settingsSidebarButton"]',
+  settingsSidebarButton: 'button[data-test="settingsSidebarButton"]',
   saveSettingsButton: 'button[data-test="saveSettingsButton"]',
   unsavedChangesCancel: 'button[data-test="unsavedChangesCancel"]',
   unsavedChangesIgnore: 'button[data-test="unsavedChangesIgnore"]',
@@ -662,8 +662,8 @@ export const elements = {
   moderatorAvatar: 'div[data-test="moderatorAvatar"]',
   viewerAvatar: 'div[data-test="viewerAvatar"]',
   userListItem: 'div[data-test="userListItem"]',
-  usersListSidebarButton: 'div[data-test="usersListSidebarButton"]',
-  audioCaptionsSidebarButton: 'div[data-test="audioCaptionsSidebarButton"]',
+  usersListSidebarButton: 'button[data-test="usersListSidebarButton"]',
+  audioCaptionsSidebarButton: 'button[data-test="audioCaptionsSidebarButton"]',
   audioCaptionsPanel: '[data-test="audioCaptionsTitle"]',
   transcriptionToggle: 'input[data-test="transcriptionToggle"]',
   transcriptionPanelLanguageSelect: 'div[id="speechSelect"]',
@@ -868,7 +868,7 @@ export const elements = {
   dropAreaTop: 'div[data-test="dropArea-contentTop"]',
   dropAreaSidebarBottom: 'div[data-test="dropArea-sidebarContentBottom"]',
   selfViewDisableBtn: 'li[data-test="selfViewDisableBtn"]',
-  profileSidebarButton: 'div[data-test="profileSidebarButton"]',
+  profileSidebarButton: 'button[data-test="profileSidebarButton"]',
   profileStatusDropdown: 'div[role="combobox"][aria-labelledby~="status-label-id"]',
   profileStatusOption: 'ul[role="listbox"] li[role="option"]',
   nextPageVideoPagination: 'button[data-test="nextPageVideoPaginationBtn"]',
@@ -967,7 +967,7 @@ export const elements = {
   decreaseFontSize: 'button[data-test="decreaseFontSize"]',
 
   // Learning dashboard
-  learningDashboardSidebarButton: 'div[data-test="learningDashboardSidebarButton"]',
+  learningDashboardSidebarButton: 'button[data-test="learningDashboardSidebarButton"]',
   panels: 'div[role="tablist"]',
   messageLearningDashboard: 'td[data-test="userTotalMessagesDashboard"]',
   sharedNotesLearningDashboard: 'td[data-test="userTotalOfSharedNotesDashboard"]',

@@ -48,6 +48,14 @@ test.describe.parallel('Notifications', { tag: '@ci' }, () => {
       await chatNotifications.publicChatNotification();
     });
 
+    for (const key of ['Enter', 'Space'] as const) {
+      test(`Public chat toast opens the chat with ${key}`, async ({ browser, context, page }, testInfo) => {
+        const chatNotifications = new ChatNotifications(browser, context);
+        await chatNotifications.initPages(page, testInfo);
+        await chatNotifications.publicChatToastKeyboard(key);
+      });
+    }
+
     test('Private Chat notification', async ({ browser, context, page }, testInfo) => {
       const chatNotifications = new ChatNotifications(browser, context);
       await chatNotifications.initPages(page, testInfo);

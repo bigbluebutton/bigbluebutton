@@ -17,6 +17,11 @@ const Container = styled.div`
   overflow: hidden;
   cursor: pointer;
 
+  &:focus-visible {
+    outline: 2px solid ${colorPrimary};
+    outline-offset: -2px;
+  }
+
   [dir='ltr'] & {
     border-right: 0.5rem solid ${colorPrimary};
   }

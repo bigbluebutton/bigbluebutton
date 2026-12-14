@@ -21,7 +21,6 @@ export interface SidebarNavigationButtonProps {
   dataTest?: string;
   id?: string;
   onClick?: () => void;
-  onKeyDown?: (e: React.KeyboardEvent) => void;
   onToggle?: (isOpening: boolean) => void;
   children?: ReactNode;
   ariaDescribedBy?: string;
