@@ -1084,10 +1084,9 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
               onKeyDown={handleMessageKeyDown}
               onPaste={(e) => {
                 e.stopPropagation();
-                if (attachmentsEnabled && e.clipboardData.files.length > 0) {
-                  const staged = stageFiles(e.clipboardData.files);
-                  if (staged && !e.clipboardData.getData('text/plain')) e.preventDefault();
-                }
+                const { clipboardData } = e;
+                if (!attachmentsEnabled || !clipboardData.files.length || clipboardData.getData('text/plain')) return;
+                if (stageFiles(clipboardData.files)) e.preventDefault();
               }}
               onCut={(e) => { e.stopPropagation(); }}
               onCopy={(e) => { e.stopPropagation(); }}
