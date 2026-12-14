@@ -199,12 +199,6 @@ const ModeOptionDescription = styled.span`
   font-size: 0.75rem;
 `;
 
-const Actions = styled.div`
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
-`;
-
 export default {
   Container,
   Dropzone: DropzoneRoot,
@@ -225,5 +219,4 @@ export default {
   ModeText,
   ModeOptionLabel,
   ModeOptionDescription,
-  Actions,
 };

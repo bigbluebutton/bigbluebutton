@@ -274,7 +274,7 @@ export class MarkdownSharedNotes extends MultiUsers {
     await expect(
       this.modPage.page.locator(e.notesImportMarkdownConfirm),
       'import should stay disabled for a rejected file',
-    ).toHaveAttribute('aria-disabled', 'true');
+    ).toBeDisabled();
   }
 
   // Feature: uploading an empty markdown file shows the chip but keeps import disabled.
@@ -292,7 +292,7 @@ export class MarkdownSharedNotes extends MultiUsers {
     await expect(
       this.modPage.page.locator(e.notesImportMarkdownConfirm),
       'import should be disabled for an empty file',
-    ).toHaveAttribute('aria-disabled', 'true');
+    ).toBeDisabled();
   }
 
   // Creates a meeting with the given modules/params, then joins as moderator.
