@@ -14,7 +14,6 @@ export interface MediaButtonProps {
   /** The main icon to be rendered in the button */
   icon?: React.ReactElement;
   tooltip?: string;
-  disabled?: boolean;
 }
 
 export const MediaButton: FunctionComponent<MediaButtonProps> = ({
@@ -25,7 +24,6 @@ export const MediaButton: FunctionComponent<MediaButtonProps> = ({
   onClick,
   icon,
   tooltip,
-  disabled,
 }) => {
   let settingsIconColor = 'inherit';
   if (color === 'active') {
@@ -43,7 +41,6 @@ export const MediaButton: FunctionComponent<MediaButtonProps> = ({
         aria-label={text}
         className="bbb-media-sharing__option-button"
         color={color}
-        disabled={disabled}
         onClick={onClick}
       >
         {showSettingsIcon && (

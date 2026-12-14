@@ -1,18 +1,5 @@
 import React, { Component } from 'react';
-import PropTypes from 'prop-types';
-import { defineMessages, injectIntl } from 'react-intl';
 import Styled from './styles';
-
-const intlMessages = defineMessages({
-  muteLabel: {
-    id: 'app.externalVideo.muteLabel',
-    description: 'Accessible label for the screen share audio mute button',
-  },
-  volumeLabel: {
-    id: 'app.externalVideo.volumeLabel',
-    description: 'Accessible label for the screen share audio volume slider',
-  },
-});
 
 class VolumeSlider extends Component {
   constructor(props) {
@@ -73,7 +60,7 @@ class VolumeSlider extends Component {
 
   render() {
     const { muted, volume } = this.state;
-    const { hideVolume, intl } = this.props;
+    const { hideVolume } = this.props;
 
     if (hideVolume) {
       return null;
@@ -82,22 +69,17 @@ class VolumeSlider extends Component {
     return (
       <Styled.Slider>
         <Styled.Volume
-          type="button"
-          aria-label={intl.formatMessage(intlMessages.muteLabel)}
-          aria-pressed={muted}
           data-test="volumeSliderToggle"
           onClick={() => this.setMuted(!muted)}
         >
           <i
-            aria-hidden="true"
+            tabIndex="-1"
             className={`icon-bbb-${this.getVolumeIcon()}`}
           />
         </Styled.Volume>
         <Styled.VolumeSlider
           data-test="volumeSlider"
           type="range"
-          aria-label={intl.formatMessage(intlMessages.volumeLabel)}
-          aria-valuetext={intl.formatNumber(muted ? 0 : volume, { style: 'percent' })}
           min={0}
           max={1}
           step={0.02}
@@ -109,20 +91,4 @@ class VolumeSlider extends Component {
   }
 }
 
-VolumeSlider.propTypes = {
-  hideVolume: PropTypes.bool,
-  intl: PropTypes.shape({
-    formatMessage: PropTypes.func.isRequired,
-    formatNumber: PropTypes.func.isRequired,
-  }).isRequired,
-  muted: PropTypes.bool.isRequired,
-  onMuted: PropTypes.func.isRequired,
-  onVolumeChanged: PropTypes.func.isRequired,
-  volume: PropTypes.number.isRequired,
-};
-
-VolumeSlider.defaultProps = {
-  hideVolume: false,
-};
-
-export default injectIntl(VolumeSlider);
+export default VolumeSlider;

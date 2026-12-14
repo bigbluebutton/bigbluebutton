@@ -20,11 +20,7 @@ const Slider = styled.div`
   z-index: 2;
 `;
 
-const Volume = styled.button`
-  border: 0;
-  background: none;
-  padding: 0;
-  color: inherit;
+const Volume = styled.span`
   margin-right: 0.5em;
   cursor: pointer;
 `;
