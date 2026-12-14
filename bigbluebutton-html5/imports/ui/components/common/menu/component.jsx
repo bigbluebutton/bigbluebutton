@@ -260,6 +260,9 @@ class BBBMenu extends React.Component {
               }
               onClick(event);
               if (close) {
+                if (!document.activeElement || document.activeElement === document.body) {
+                  this.restoreTriggerFocus();
+                }
                 this.previousFocus = null;
                 this.activatingTrigger = null;
               }

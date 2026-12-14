@@ -200,8 +200,12 @@ const MediaSharingModal: React.FC<MediaSharingModalProps> = ({
     const becamePresenter = !wasPresenter.current && amIPresenter;
     wasWaitingPresenter.current = isWaitingPresenter;
     wasPresenter.current = amIPresenter;
-    if (!open || (!viewChanged && !isWaitingPresenter && !presenterRequestResolved && !becamePresenter)) return;
-    requestAnimationFrame(() => {
+    if (!open) {
+      previousView.current = currentView;
+      return undefined;
+    }
+    if (!viewChanged && !isWaitingPresenter && !presenterRequestResolved && !becamePresenter) return undefined;
+    const frame = requestAnimationFrame(() => {
       let focusTarget: HTMLElement | null = null;
       const presenterContentTarget = currentView === 'main'
         ? '.bbb-media-sharing__options button'
@@ -228,6 +232,7 @@ const MediaSharingModal: React.FC<MediaSharingModalProps> = ({
       focusTarget?.focus();
       previousView.current = currentView;
     });
+    return () => cancelAnimationFrame(frame);
   }, [amIPresenter, currentView, isWaitingPresenter, open]);
 
   const handleRequestPresenterWithFeedback = () => {

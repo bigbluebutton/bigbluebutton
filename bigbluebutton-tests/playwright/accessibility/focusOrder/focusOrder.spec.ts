@@ -5,6 +5,7 @@ import { elements as e } from '../../core/elements';
 import { linkIssue } from '../../core/helpers';
 import { test } from '../../core/setup/fixtures';
 import { openSettings } from '../../options/util';
+import { EXTERNAL_VIDEO_URL, routeExternalVideo } from '../../presentation/util';
 import { MultiUsers } from '../../user/multiusers';
 import { openUserListIfClosed } from '../../user/util';
 
@@ -143,6 +144,40 @@ test.describe.parallel('Keyboard focus order', { tag: '@ci' }, () => {
     await expect(modPage.page.locator(e.increaseFontSize)).toBeFocused();
   });
 
+  test('restores focus after entering application fullscreen', async ({ browser, context, page }, testInfo) => {
+    const session = new MultiUsers(browser, context);
+    await session.initModPage(page, { testInfo });
+    const options = page.locator(e.optionsButton);
+
+    await activateWithKeyboard(options);
+    await activateWithKeyboard(page.getByRole('menuitem', { name: 'Fullscreen Application' }));
+    await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+    await expect(options).toBeFocused();
+  });
+
+  test('keeps focus on Media Area when reopening after Escape', async ({ browser, context, page }, testInfo) => {
+    const session = new MultiUsers(browser, context);
+    await session.initModPage(page, { testInfo });
+    const media = page.locator(e.mediaAreaButton);
+    const slides = page.locator(`${e.managePresentations} button`);
+
+    await activateWithKeyboard(media);
+    await activateWithKeyboard(slides);
+    await expect(page.locator('[data-test="mediaSharingSubviewTitle"]')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(slides).toBeHidden();
+    await expect(media).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(slides).toBeVisible();
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        }),
+    );
+    await expect(media).toBeFocused();
+  });
+
   test('moves focus to the request-to-present waiting status', async ({ browser, context, page }, testInfo) => {
     const session = new MultiUsers(browser, context);
     await session.initModPage(page, { testInfo });
@@ -255,15 +290,14 @@ test.describe.parallel('Keyboard focus order', { tag: '@ci' }, () => {
     context,
     page,
   }, testInfo) => {
+    await routeExternalVideo(context);
     const session = new MultiUsers(browser, context);
     await session.initModPage(page, { testInfo });
     const { modPage } = session;
 
     await activateWithKeyboard(modPage.page.locator(e.mediaAreaButton));
     await activateWithKeyboard(modPage.page.locator('[data-test="shareExternalVideo"] button'));
-    await modPage.page
-      .locator('input[data-test="externalVideoUrlInput"]')
-      .fill('https://www.youtube.com/watch?v=jNQXAC9IVRw');
+    await modPage.page.locator('input[data-test="externalVideoUrlInput"]').fill(EXTERNAL_VIDEO_URL);
     await activateWithKeyboard(modPage.page.locator('button[data-test="ShareExternalVideo"]'));
     await expect(modPage.page.locator('#mediaAreaDropUp')).toBeVisible();
     await activateWithKeyboard(modPage.page.locator('button[data-test="StopSharing"]'));
