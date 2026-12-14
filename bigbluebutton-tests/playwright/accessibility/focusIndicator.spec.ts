@@ -35,7 +35,6 @@ test.describe.parallel('Accessibility', { tag: '@need-update' }, () => {
         const controlStyle = getComputedStyle(indicator);
         const outlineIsTransparent = /^rgba\([^)]*,\s*0\)$/.test(controlStyle.outlineColor);
         const usesBoxShadow = controlStyle.outlineStyle === 'none' || outlineIsTransparent;
-        const shadowColors = controlStyle.boxShadow.match(/rgba?\([^)]*\)/g) ?? [];
         let adjacentElement = element.parentElement;
         while (adjacentElement && getComputedStyle(adjacentElement).backgroundColor === 'rgba(0, 0, 0, 0)') {
           adjacentElement = adjacentElement.parentElement;
@@ -43,12 +42,19 @@ test.describe.parallel('Accessibility', { tag: '@need-update' }, () => {
         const adjacentColor = adjacentElement
           ? getComputedStyle(adjacentElement).backgroundColor
           : 'rgb(255, 255, 255)';
+        const fillColor =
+          controlStyle.backgroundColor === 'rgba(0, 0, 0, 0)' ? adjacentColor : controlStyle.backgroundColor;
+        const indicators = usesBoxShadow
+          ? controlStyle.boxShadow.split(/,(?![^()]*\))/).flatMap((layer) => {
+              const color = layer.match(/rgba?\([^)]*\)/)?.[0];
+              return color ? [{ color, background: /\binset\b/.test(layer) ? fillColor : adjacentColor }] : [];
+            })
+          : [{ color: controlStyle.outlineColor, background: adjacentColor }];
         return {
-          indicatorColors: usesBoxShadow ? shadowColors : [controlStyle.outlineColor],
+          indicators,
           outlineStyle: controlStyle.outlineStyle,
           outlineWidth: parseFloat(controlStyle.outlineWidth),
           boxShadow: controlStyle.boxShadow,
-          adjacentColor: usesBoxShadow ? controlStyle.backgroundColor : adjacentColor,
           effectiveOpacity: element.matches('[aria-disabled="true"]') ? parseFloat(controlStyle.opacity) : 1,
           focusVisible: document.querySelector(focusSelector)?.matches(':focus-visible') ?? false,
           usesBoxShadow,
@@ -62,18 +68,19 @@ test.describe.parallel('Accessibility', { tag: '@need-update' }, () => {
         expect(styles.outlineStyle, `${selector} should have a visible outline`).not.toBe('none');
         expect(styles.outlineWidth, `${selector} should have a visible outline`).toBeGreaterThan(0);
       }
-      expect(styles.indicatorColors, `${selector} should have a parseable focus indicator color`).not.toHaveLength(0);
+      expect(styles.indicators, `${selector} should have a parseable focus indicator color`).not.toHaveLength(0);
       const indicatorContrast = Math.max(
-        ...styles.indicatorColors.map((color) =>
+        ...styles.indicators.map(({ color, background }) =>
           contrastRatioForCssColors(
-            blendCssColorWithBackground(color, styles.adjacentColor, styles.effectiveOpacity),
-            styles.adjacentColor,
+            blendCssColorWithBackground(color, background, styles.effectiveOpacity),
+            background,
           ),
         ),
       );
-      expect(indicatorContrast, `${selector} focus indicator should have at least 3:1 contrast`).toBeGreaterThanOrEqual(
-        MIN_NON_TEXT_CONTRAST_RATIO,
-      );
+      expect(
+        indicatorContrast,
+        `${selector} focus indicator should have at least 3:1 contrast (${JSON.stringify(styles.indicators)})`,
+      ).toBeGreaterThanOrEqual(MIN_NON_TEXT_CONTRAST_RATIO);
     };
 
     for (const selector of FOCUSABLE_CONTROLS) {

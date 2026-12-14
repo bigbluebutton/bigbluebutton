@@ -270,7 +270,17 @@ for (const [width, height] of [
               } else {
                 await trigger.focus();
               }
-              await expect(tooltip, `tooltip on ${trigger}, keyboard=${viaKeyboard}`).toHaveCount(1);
+              await expect
+                .poll(
+                  () =>
+                    trigger.evaluate((element, selector) => {
+                      const { _tippy: tippy } = element as HTMLElement & { _tippy?: { popper: HTMLElement } };
+                      const visible = document.querySelectorAll(selector);
+                      return visible.length === 1 && visible[0] === tippy?.popper;
+                    }, e.visibleTooltip),
+                  { message: `tooltip on ${trigger}, keyboard=${viaKeyboard}` },
+                )
+                .toBe(true);
 
               for (const settled of [false, true]) {
                 if (settled) await expect(tooltip.locator('.tippy-box')).toHaveCSS('opacity', '1');

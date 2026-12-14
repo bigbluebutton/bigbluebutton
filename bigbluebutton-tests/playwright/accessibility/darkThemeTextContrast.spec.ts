@@ -17,6 +17,24 @@ type FocusMeasurement = {
   adjacent: string;
 };
 
+const focusIndicatorStyles = (element: Element) =>
+  [null, '::before', '::after'].map((pseudo) => {
+    const style = getComputedStyle(element, pseudo);
+    if (pseudo && ['none', 'normal'].includes(style.content)) return null;
+    return {
+      outline: style.outline,
+      outlineColor: style.outlineColor,
+      outlineOffset: style.outlineOffset,
+      outlineStyle: style.outlineStyle,
+      outlineWidth: style.outlineWidth,
+      border: style.borderTop,
+      borderColor: style.borderTopColor,
+      borderStyle: style.borderTopStyle,
+      borderWidth: style.borderTopWidth,
+      boxShadow: style.boxShadow,
+    };
+  });
+
 async function focusContrastRatio(
   name: string,
   focusTarget: Locator,
@@ -24,6 +42,8 @@ async function focusContrastRatio(
   requireFocusVisible = false,
 ) {
   await expect(focusTarget).toBeVisible();
+  await focusTarget.blur();
+  const resting = await indicatorTarget.evaluate(focusIndicatorStyles);
   await focusTarget.press('Tab');
   await focusTarget.focus();
   await expect(focusTarget).toBeFocused();
@@ -31,7 +51,9 @@ async function focusContrastRatio(
     expect(await focusTarget.evaluate((element) => element.matches(':focus-visible'))).toBe(true);
   }
 
-  return indicatorTarget.evaluate((element, controlName): FocusMeasurement => {
+  const focused = await indicatorTarget.evaluate(focusIndicatorStyles);
+  const snapshots = { name, resting, focused };
+  return indicatorTarget.evaluate((element, { name, resting, focused }): FocusMeasurement => {
     type Rgba = { r: number; g: number; b: number; a: number };
     const parse = (color: string): Rgba | null => {
       const values = color.match(/[\d.]+/g)?.map(Number);
@@ -68,26 +90,32 @@ async function focusContrastRatio(
       }
       return { r: 255, g: 255, b: 255, a: 1 };
     };
-    const styles = [
-      getComputedStyle(element),
-      getComputedStyle(element, '::before'),
-      getComputedStyle(element, '::after'),
-    ];
     const inner = backgroundFor(element);
     const outer = backgroundFor(element.parentElement);
     const candidates: Array<{ color: string; background: Rgba }> = [];
-    styles.forEach((style) => {
-      if (parseFloat(style.outlineWidth) >= 1 && style.outlineStyle !== 'none') {
-        candidates.push({ color: style.outlineColor, background: parseFloat(style.outlineOffset) < 0 ? inner : outer });
+    focused.forEach((style, index) => {
+      if (!style) return;
+      const before = resting[index];
+      const { outline, outlineColor, outlineOffset, outlineStyle, outlineWidth } = style;
+      if (
+        (outline !== before?.outline || outlineOffset !== before?.outlineOffset) &&
+        parseFloat(outlineWidth) >= 1 &&
+        outlineStyle !== 'none'
+      ) {
+        candidates.push({ color: outlineColor, background: parseFloat(outlineOffset) < 0 ? inner : outer });
       }
-      if (parseFloat(style.borderTopWidth) >= 1 && style.borderTopStyle !== 'none') {
-        candidates.push({ color: style.borderTopColor, background: outer });
-        candidates.push({ color: style.borderTopColor, background: inner });
+      if (style.border !== before?.border && parseFloat(style.borderWidth) >= 1 && style.borderStyle !== 'none') {
+        candidates.push({ color: style.borderColor, background: outer });
+        candidates.push({ color: style.borderColor, background: inner });
       }
-      const shadowColors = style.boxShadow.match(/rgba?\([^)]*\)/g) ?? [];
-      shadowColors.forEach((color) =>
-        candidates.push({ color, background: style.boxShadow.includes('inset') ? inner : outer }),
-      );
+      const shadowLayers = style.boxShadow.split(/,(?![^()]*\))/);
+      const restingLayers = before?.boxShadow.split(/,(?![^()]*\))/).map((layer) => layer.trim()) ?? [];
+      shadowLayers.forEach((layer) => {
+        const color = layer.match(/rgba?\([^)]*\)/)?.[0];
+        if (color && !restingLayers.includes(layer.trim())) {
+          candidates.push({ color, background: /\binset\b/.test(layer) ? inner : outer });
+        }
+      });
     });
     const opacity = parseFloat(getComputedStyle(element).opacity) || 1;
     const measured = candidates
@@ -101,12 +129,12 @@ async function focusContrastRatio(
       .sort((first, second) => second.ratio - first.ratio)[0];
     const rgb = (color: Rgba) => `rgb(${Math.round(color.r)}, ${Math.round(color.g)}, ${Math.round(color.b)})`;
     return {
-      name: controlName,
-      ratio: Number((measured?.ratio ?? 1).toFixed(2)),
+      name,
+      ratio: measured?.ratio ?? 1,
       indicator: measured?.color ?? 'none',
       adjacent: measured ? rgb(measured.background) : rgb(outer),
     };
-  }, name);
+  }, snapshots);
 }
 
 async function textContrastRatio(locator: Locator) {
@@ -184,11 +212,15 @@ test.describe.parallel('Dark theme text contrast', { tag: '@ci' }, () => {
       ),
     );
 
+    const displayMeasurements = measurements.map(({ ratio, ...measurement }) => ({
+      ...measurement,
+      ratio: Number(ratio.toFixed(2)),
+    }));
     await testInfo.attach('dark-focus-contrast.json', {
-      body: JSON.stringify(measurements, null, 2),
+      body: JSON.stringify(displayMeasurements, null, 2),
       contentType: 'application/json',
     });
-    console.log(`DARK_FOCUS_CONTRAST=${JSON.stringify(measurements)}`);
+    console.log(`DARK_FOCUS_CONTRAST=${JSON.stringify(displayMeasurements)}`);
     measurements
       .filter(({ name }) => BBB_FOCUS_CONTROLS.includes(name))
       .forEach(({ name, ratio }) => {

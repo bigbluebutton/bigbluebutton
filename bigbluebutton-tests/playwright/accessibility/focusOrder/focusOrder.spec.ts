@@ -324,21 +324,29 @@ test.describe.parallel('Keyboard focus order', { tag: '@ci' }, () => {
     await modPage.page.keyboard.press('Enter');
     const reopenedCancel = modPage.page.locator(e.cancelRecordingButton).last();
     await expect(reopenedCancel).toBeFocused();
-    const reopenedToastId = await reopenedCancel.evaluate((element) => element.closest('[id]')?.id);
-    expect(reopenedToastId).toBeTruthy();
-    for (let elapsed = 0; elapsed < 1500; elapsed += 100) {
-      await modPage.page.waitForTimeout(100);
-      expect(
-        await modPage.page.evaluate((toastId) => {
-          const { activeElement } = document;
-          return (
-            activeElement !== document.body &&
-            activeElement?.closest('[id]')?.id === toastId &&
-            !activeElement?.closest('[class*="exit"]')
-          );
-        }, reopenedToastId),
-      ).toBeTruthy();
-    }
+    const unexpectedFocus = await reopenedCancel.evaluate((button) => {
+      const toast = button.closest('[id]');
+      if (!toast) throw new Error('The confirmation toast has no ID');
+      const changes: string[] = [];
+      const log = (target: EventTarget | null, event: string) => {
+        if (!(target instanceof Element) || !toast.contains(target) || target.closest('[class*="exit"]')) {
+          changes.push(`${event}: ${target instanceof Element ? target.outerHTML.slice(0, 200) : String(target)}`);
+        }
+      };
+      return new Promise<string[]>((resolve) => {
+        const onFocusIn = (event: FocusEvent) => log(event.target, event.type);
+        const onFocusOut = (event: FocusEvent) => log(event.relatedTarget, event.type);
+        document.addEventListener('focusin', onFocusIn, true);
+        document.addEventListener('focusout', onFocusOut, true);
+        setTimeout(() => {
+          document.removeEventListener('focusin', onFocusIn, true);
+          document.removeEventListener('focusout', onFocusOut, true);
+          log(document.activeElement, 'end of observation');
+          resolve(changes);
+        }, 1500);
+      });
+    });
+    expect(unexpectedFocus).toEqual([]);
 
     await modPage.page.locator(e.leaveMeetingDropdown).focus();
     await activateWithKeyboard(modPage2.page.locator(e.recordingIndicator).locator('button').first());
@@ -406,7 +414,7 @@ test.describe.parallel('Keyboard focus order', { tag: '@ci' }, () => {
     await joinMutedMicrophone(userPage);
     await activateWithKeyboard(userPage.page.locator(e.raiseHandBtn));
     await activateWithKeyboard(userPage.page.locator(e.lowerHandBtn));
-    await modPage.waitAndClick(e.usersListSidebarButton);
+    await openUserListIfClosed(modPage);
     await modPage.page.locator(e.userListItem, { hasText: userPage.username }).locator(e.unmuteUser).click();
     await expect(userPage.page.locator(e.confirmUnmuteButton)).toBeVisible();
     await activateWithKeyboard(userPage.page.locator(e.confirmUnmuteButton));

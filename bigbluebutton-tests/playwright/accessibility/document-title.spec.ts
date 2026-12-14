@@ -6,6 +6,7 @@ import { endMeetings } from '../core/helpers';
 import { test } from '../core/setup/fixtures';
 import { openSettings } from '../options/util';
 import { MultiUsers } from '../user/multiusers';
+import { openUserListIfClosed } from '../user/util';
 
 test.describe.parallel('Accessible routing', { tag: '@ci' }, () => {
   test('exposes media sharing as a named dialog for presenters and viewers', async ({
@@ -129,7 +130,7 @@ test.describe.parallel('Session ended title', { tag: '@ci' }, () => {
     await session.initPages(page, testInfo);
     const { modPage, userPage } = session;
 
-    await modPage.waitAndClick(e.usersListSidebarButton);
+    await openUserListIfClosed(modPage);
     const attendeeRow = modPage.page.locator(e.userListItem).filter({ hasText: userPage.username });
     await attendeeRow.locator(e.moreOptionsUserItemButton).click();
     // every row renders its own copy of the menu and the closed ones stay in the DOM

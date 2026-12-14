@@ -124,11 +124,12 @@ test.describe.parallel('Sidebar landmarks', { tag: '@ci' }, () => {
       await session.initModPage(page, { testInfo });
       const { modPage } = session;
 
-      if (!(await modPage.checkElement(`${e.sidebarContentMain} [role="region"]`))) {
+      const messagesRegion = modPage.page.locator(
+        `${e.sidebarContentMain} [role="region"][aria-labelledby="bbb-panel-title-main-chat"]`,
+      );
+      if (!(await messagesRegion.isVisible())) {
         await modPage.waitAndClick(e.messagesSidebarButton);
       }
-
-      const messagesRegion = modPage.page.locator(`${e.sidebarContentMain} [role="region"]`);
       await expect(messagesRegion).toHaveAttribute('aria-labelledby', 'bbb-panel-title-main-chat');
       await expect(messagesRegion).toHaveAccessibleName(/messages/i);
       await expect(messagesRegion.getByRole('heading', { level: 2 })).toHaveCount(1);

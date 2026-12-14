@@ -72,8 +72,16 @@ async function joinWithMicrophoneAndCamera(
 }
 
 // A click on the arrow opens its menu and leaves the big button as it was.
-async function expectArrowOpensMenu(page: PlaywrightPage, arrow: string, big: string, x: number, y: number) {
-  await page.mouse.click(x, y);
+async function expectArrowOpensMenu(
+  page: PlaywrightPage,
+  arrow: string,
+  big: string,
+  x: number,
+  y: number,
+  touch = false,
+) {
+  if (touch) await page.touchscreen.tap(x, y);
+  else await page.mouse.click(x, y);
   await expect(page.locator(arrow)).toHaveAttribute('aria-expanded', 'true');
   await page.keyboard.press('Escape');
   await expect(page.locator(arrow)).toHaveAttribute('aria-expanded', 'false');
@@ -145,10 +153,10 @@ async function expectPhoneTargets(page: PlaywrightPage) {
       bigId,
     );
     // the corner of the box farthest from the drawing: inside the big button, below the drawing
-    await expectArrowOpensMenu(page, arrow, big, arrowBox.x + 2, arrowBox.y + arrowBox.height - 2);
+    await expectArrowOpensMenu(page, arrow, big, arrowBox.x + 2, arrowBox.y + arrowBox.height - 2, true);
   }
   const captions = await centerOf(page, e.startClosedCaptions);
-  await page.mouse.click(captions.x, captions.y);
+  await page.touchscreen.tap(captions.x, captions.y);
   await expect(page.locator(e.stopClosedCaptions)).toBeVisible();
 }
 
