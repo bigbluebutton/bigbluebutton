@@ -580,17 +580,21 @@ jobs:
           node-version: 24
           cache: "npm"
           cache-dependency-path: bigbluebutton-tests/playwright/package-lock.json
+      - name: Install core test packages
+        working-directory: ./bigbluebutton-tests/playwright
+        timeout-minutes: 25
+        run: npm ci
+      # Playwright pins its browser and FFmpeg revisions in the installed manifest.
       - name: PLAYWRIGHT CACHE - Restore Playwright binaries from cache
         id: cache
         uses: actions/cache/restore@v5
         with:
           path: ~/.cache/ms-playwright/
-          key: ${{ runner.os }}-playwright-chromium-bins-${{ hashFiles('bigbluebutton-tests/playwright/package-lock.json') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-chromium-${{ hashFiles('bigbluebutton-tests/playwright/node_modules/playwright-core/browsers.json') || hashFiles('bigbluebutton-tests/playwright/package-lock.json') }}
       - name: Install test dependencies
         working-directory: ./bigbluebutton-tests/playwright
         timeout-minutes: 25
         run: |
-          npm ci
           npx playwright install-deps chromium
           npx playwright install chromium
       - name: Serve a stub plugin manifest for the plugin content tests
