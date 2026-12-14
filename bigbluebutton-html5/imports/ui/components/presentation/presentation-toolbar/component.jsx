@@ -270,7 +270,7 @@ class PresentationToolbar extends PureComponent {
       return;
     }
 
-    if (isBody) {
+    if (isBody || target.closest?.('[data-test="prevSlide"], [data-test="nextSlide"]')) {
       switch (key) {
         case KEYS.ARROW_LEFT:
         case KEYS.PAGE_UP:

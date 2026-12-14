@@ -15,6 +15,30 @@ const activateWithKeyboard = async (locator: Locator) => {
 test.describe.parallel('Keyboard focus order', { tag: '@ci' }, () => {
   test.beforeEach(() => linkIssue(26772));
 
+  test('keeps slide shortcuts working while the next slide button has focus', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    const session = new MultiUsers(browser, context);
+    await session.initModPage(page, { testInfo });
+    const next = page.locator(e.nextSlide);
+    const slide = page.locator(e.skipSlide);
+
+    await expect(slide).toHaveValue('1');
+    await next.click();
+    await expect(slide).toHaveValue('2');
+    await expect(next).toBeFocused();
+
+    await page.keyboard.press('ArrowRight');
+    await expect(slide).toHaveValue('3');
+    await expect(next).toBeFocused();
+
+    await page.keyboard.press('ArrowLeft');
+    await expect(slide).toHaveValue('2');
+    await expect(next).toBeFocused();
+  });
+
   test('does not leave a keyboard focus ring after a mouse click', async ({ browser, context, page }, testInfo) => {
     const session = new MultiUsers(browser, context);
     await session.initModPage(page, { testInfo });
