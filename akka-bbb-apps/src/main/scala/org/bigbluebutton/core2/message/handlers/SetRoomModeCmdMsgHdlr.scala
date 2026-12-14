@@ -16,8 +16,8 @@ object SetRoomModeCmdMsgHdlr {
 
   def isValidRoomMode(roomMode: String): Boolean = RoomModePattern.matches(roomMode)
 
-  // The room's settings a mode controls, as they are now. The client applies them
-  // before it sets the mode, through this same actor, so they are already in place.
+  // The room's settings a mode controls, as they are now. ApplyRoomModeCmdMsgHdlr sets
+  // them before the mode, in the same message of this actor, so they are already in place.
   def appliedSettings(liveMeeting: LiveMeeting): RoomModeSettings = {
     val status = liveMeeting.status
     val permissions = MeetingStatus2x.getPermissions(status)

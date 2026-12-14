@@ -348,6 +348,14 @@ type Mutation {
 }
 
 type Mutation {
+  meetingApplyRoomMode(
+    roomMode: String!
+    expectedRoomMode: String
+    settings: json!
+  ): Boolean
+}
+
+type Mutation {
   pluginDataChannelDeleteEntry(
     pluginName: String!
     channelName: String!
