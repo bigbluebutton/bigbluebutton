@@ -4,11 +4,14 @@ import { CURRENT_PRESENTATION_PAGE_SUBSCRIPTION, CurrentPresentationPageSubscrip
 import { useMutation } from '@apollo/client';
 import { PRESENTATION_SET_FIT_TO_WIDTH } from '../mutations';
 import useCurrentUser from '/imports/ui/core/hooks/useCurrentUser';
+import { User } from '/imports/ui/Types/user';
+
+const projectCurrentUserForFitToWidth = (u: Partial<User>) => ({
+  presenter: u.presenter,
+});
 
 const usePresentationFitToWidth = (): [boolean, (fitToWidth: boolean) => void] => {
-  const { data: currentUser } = useCurrentUser((u) => ({
-    presenter: u.presenter,
-  }));
+  const { data: currentUser } = useCurrentUser(projectCurrentUserForFitToWidth);
   const { data: currentPageInfo } = useDeduplicatedSubscription<CurrentPresentationPageSubscriptionResponse>(
     CURRENT_PRESENTATION_PAGE_SUBSCRIPTION,
     { skip: !currentUser?.presenter },

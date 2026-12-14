@@ -1,6 +1,6 @@
-import React, { Component } from 'react';
+import React, { PureComponent } from 'react';
 
-const injectWbResizeEvent = (WrappedComponent) => class Resize extends Component {
+const injectWbResizeEvent = (WrappedComponent) => class Resize extends PureComponent {
   componentDidMount() {
     window.dispatchEvent(new Event('resize'));
   }
