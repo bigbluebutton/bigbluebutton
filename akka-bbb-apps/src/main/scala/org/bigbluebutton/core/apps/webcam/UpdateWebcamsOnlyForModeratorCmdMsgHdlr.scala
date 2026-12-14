@@ -10,12 +10,19 @@ import org.bigbluebutton.core2.message.senders.MsgBuilder
 trait UpdateWebcamsOnlyForModeratorCmdMsgHdlr {
   this: WebcamApp2x =>
 
+  // notify = false: see ApplyRoomModeCmdMsgHdlr.
   def handle(
       msg:         UpdateWebcamsOnlyForModeratorCmdMsg,
       liveMeeting: LiveMeeting,
-      bus:         MessageBus
+      bus:         MessageBus,
+      notify:      Boolean     = true
   ) {
     val meetingId = liveMeeting.props.meetingProp.intId
+
+    def sendNotice(notifyEvent: BbbCommonEnvCoreMsg): Unit = if (notify) {
+      bus.outGW.send(notifyEvent)
+      NotificationDAO.insert(notifyEvent)
+    }
 
     def broadcastEvent(meetingId: String, userId: String, webcamsOnlyForModerator: Boolean) {
       val routing = Routing.addMsgToClientRouting(MessageTypes.BROADCAST_TO_MEETING, meetingId, userId)
@@ -67,8 +74,7 @@ trait UpdateWebcamsOnlyForModeratorCmdMsgHdlr {
                 "Label to disable all webcams except for the moderators cam",
                 Map()
               )
-              bus.outGW.send(notifyEvent)
-              NotificationDAO.insert(notifyEvent)
+              sendNotice(notifyEvent)
             } else {
               val notifyEvent = MsgBuilder.buildNotifyAllInMeetingEvtMsg(
                 meetingId,
@@ -78,8 +84,7 @@ trait UpdateWebcamsOnlyForModeratorCmdMsgHdlr {
                 "Label to enable all webcams except for the moderators cam",
                 Map()
               )
-              bus.outGW.send(notifyEvent)
-              NotificationDAO.insert(notifyEvent)
+              sendNotice(notifyEvent)
             }
 
             broadcastEvent(meetingId, msg.body.setBy, value)

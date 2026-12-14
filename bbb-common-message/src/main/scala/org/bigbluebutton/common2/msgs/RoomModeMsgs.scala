@@ -24,6 +24,42 @@ case class RoomModeChangedEvtMsg(
 case class RoomModeChangedEvtMsgBody(roomMode: String, setBy: String)
 
 /**
+ * Message from a moderator to apply a room mode and every setting it changes as one
+ * change of the room. With expectedRoomMode, it lands only while the room still has
+ * that mode; "" claims a room that has none. A setting sent as null is left as it is.
+ */
+object ApplyRoomModeCmdMsg { val NAME = "ApplyRoomModeCmdMsg" }
+case class ApplyRoomModeCmdMsg(
+    header: BbbClientMsgHeader,
+    body:   ApplyRoomModeCmdMsgBody
+) extends StandardMsg
+case class ApplyRoomModeCmdMsgBody(
+    roomMode:                String,
+    expectedRoomMode:        Option[String],
+    lockSettings:            Option[ApplyRoomModeLockSettings],
+    webcamsOnlyForModerator: Option[Boolean],
+    guestPolicy:             Option[String],
+    muteOnStart:             Option[Boolean],
+    multiUserWhiteboard:     Option[Boolean],
+    roomConfig:              Option[Map[String, Boolean]],
+    setBy:                   String
+)
+// Named as in ChangeLockSettingsInMeetingCmdMsgBody, which they are applied through.
+case class ApplyRoomModeLockSettings(
+    disableCam:             Boolean,
+    disableMic:             Boolean,
+    disablePrivChat:        Boolean,
+    disablePubChat:         Boolean,
+    disableNotes:           Boolean,
+    hideUserList:           Boolean,
+    lockOnJoin:             Boolean,
+    lockOnJoinConfigurable: Boolean,
+    hideViewersCursor:      Boolean,
+    hideViewersAnnotation:  Boolean,
+    presenterPolicy:        String
+)
+
+/**
  * The settings a room mode controls, shaped like the room's base (the values it was
  * created with, meeting.roomBaseSettings), so the two can be compared field by field.
  */
