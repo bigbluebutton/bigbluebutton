@@ -150,6 +150,7 @@ const MusicMuteButton = styled.button`
   @media ${phoneLandscape} {
     width: 1rem;
     height: 1rem;
+    margin-inline-start: 0.25rem;
     font-size: ${fontSizeXS};
   }
 `;
