@@ -67,10 +67,6 @@ const intlMessages = defineMessages({
     id: 'app.settings.roomMode.fixed.autoStartRecording',
     description: 'Fixed room setting: the recording starts on its own',
   },
-  changed: {
-    id: 'app.settings.roomMode.changed',
-    description: 'Toast once the room mode was changed from the settings window',
-  },
   changeFailed: {
     id: 'app.settings.roomMode.changeFailed',
     description: 'Toast when the room mode could not be changed from the settings window',
@@ -220,7 +216,6 @@ const RoomModeTab: React.FC<RoomModeTabProps> = ({
         logCode: 'room_mode_changed',
         extraInfo: { modeId: mode.id, from: currentMode, settings },
       }, 'Room mode changed from the settings');
-      notify(intl.formatMessage(intlMessages.changed, { 0: intl.formatMessage(mode.name) }), 'info', 'settings');
     });
     return () => registerApply(null);
   }, [change, roomValues, apply, currentMode]);
