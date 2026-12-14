@@ -388,6 +388,146 @@ test.describe('Breakout room keyboard accessibility', { tag: '@ci' }, () => {
     );
   });
 
+  test('reports zero seconds when the breakout countdown reaches zero', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    const session = new MultiUsers(browser, context);
+    await page.clock.install();
+    await session.initPages(page, testInfo);
+    await session.modPage.waitAndClick(e.breakoutRoomSidebarButton);
+    await page.locator(e.unassignedUser, { hasText: session.userPage.username }).dragTo(page.locator(e.breakoutBox1));
+    await session.modPage.waitAndClick(e.createBreakoutRoomsButton);
+    const seconds = page.locator(e.breakoutRoomTimerSecondsInput);
+    await expect(seconds).toBeVisible();
+    await page.clock.fastForward(14 * 60 * 1000 + 5000);
+    await expect(page.locator(e.breakoutRoomTimerMinutesInput)).toHaveAttribute('aria-valuetext', '0');
+    await expect(seconds).not.toHaveAttribute('aria-valuetext', '0');
+    await page.clock.fastForward(60000);
+    await expect(page.locator(e.breakoutRoomTimerSecondsDisplay)).toHaveText('00');
+    await expect(seconds).toHaveAttribute('aria-valuetext', '0');
+  });
+
+  test('focuses the breakout heading after the room subscription loads', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    const session = new MultiUsers(browser, context);
+    await session.initPages(page, testInfo);
+    await session.modPage.waitAndClick(e.breakoutRoomSidebarButton);
+    await page.locator(e.unassignedUser, { hasText: session.userPage.username }).dragTo(page.locator(e.breakoutBox1));
+    await session.modPage.waitAndClick(e.createBreakoutRoomsButton);
+    await expect(page.locator('[data-test="breakoutRoomManagerHeader"]')).toBeVisible();
+
+    const delayedContext = await browser.newContext();
+    let release: () => void = () => undefined;
+    const loading = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let responseHeld = false;
+    await delayedContext.routeWebSocket(/\/graphql$/, (socket) => {
+      const server = socket.connectToServer();
+      let subscriptionId: string | undefined;
+      socket.onMessage((message) => {
+        const parsed = JSON.parse(message.toString());
+        if (parsed.payload?.operationName === 'Patched_getBreakoutData') subscriptionId = parsed.id;
+        server.send(message);
+      });
+      server.onMessage(async (message) => {
+        const parsed = JSON.parse(message.toString());
+        if (subscriptionId && parsed.id === subscriptionId && parsed.type === 'next') {
+          responseHeld = true;
+          await loading;
+        }
+        socket.send(message);
+      });
+    });
+    await session.initModPage2(delayedContext, { testInfo });
+    await session.modPage2.waitAndClick(e.breakoutRoomSidebarButton);
+    const heading = session.modPage2.page.locator('[data-test="breakoutRoomManagerHeader"]');
+    try {
+      await expect.poll(() => responseHeld).toBe(true);
+      await expect(heading).toBeHidden();
+      await session.modPage2.page.evaluate(
+        () =>
+          new Promise<void>((resolve) => {
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+          }),
+      );
+    } finally {
+      release();
+    }
+    await expect(heading).toBeFocused();
+  });
+
+  test('does not announce a participant as unassigned while they remain in another room', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    type Participant = { userId: string; isAudioOnly: boolean; user: { name: string } };
+    type Room = { participants: Participant[] };
+    let attendee: Participant | undefined;
+    await page.routeWebSocket(/\/graphql$/, (socket) => {
+      const server = socket.connectToServer();
+      socket.onMessage((message) => {
+        const parsed = JSON.parse(message.toString());
+        if (parsed.payload?.operationName === 'Patched_getBreakoutData') {
+          parsed.payload.operationName = 'getBreakoutData';
+          parsed.payload.query = parsed.payload.query.replace('Patched_getBreakoutData', 'getBreakoutData');
+          server.send(JSON.stringify(parsed));
+        } else {
+          server.send(message);
+        }
+      });
+      server.onMessage((message) => {
+        const parsed = JSON.parse(message.toString()) as { payload?: { data?: { breakoutRoom?: Room[] } } };
+        const rooms = parsed.payload?.data?.breakoutRoom;
+        const [first, second] = rooms ?? [];
+        attendee =
+          first?.participants?.find((person) => !person.isAudioOnly && person.user.name === 'Attendee') ?? attendee;
+        if (second && attendee && !second.participants.some(({ userId }) => attendee?.userId === userId)) {
+          second.participants.push(attendee);
+          socket.send(JSON.stringify(parsed));
+        } else {
+          socket.send(message);
+        }
+      });
+    });
+
+    const session = new MultiUsers(browser, context);
+    await session.initPages(page, testInfo);
+    await session.modPage.waitAndClick(e.breakoutRoomSidebarButton);
+    await page.getByLabel('Attendee, Unassigned Users').locator(e.moveUserMenuButton).press('ArrowRight');
+    await session.modPage.waitAndClick(e.createBreakoutRoomsButton);
+    await session.userPage.waitAndClick(e.modalConfirmButton);
+    await page.bringToFront();
+
+    const removeAttendee = page.locator(e.unassignUserFromRoom1);
+    await expect(removeAttendee).toBeVisible({ timeout: ELEMENT_WAIT_EXTRA_LONG_TIME });
+    await expect(page.locator(e.breakoutBox2)).toContainText('Attendee');
+    await removeAttendee.press('Enter');
+    await expect(removeAttendee).toHaveCount(0);
+    await expect(page.locator(e.breakoutBox2)).toContainText('Attendee');
+
+    const messages = await getLocaleValues(breakoutMessages, 'en');
+    const announcement = formatMessage(messages.unassigned, { userName: 'Attendee', count: 0 });
+    const appeared = await page
+      .locator(politeAlert)
+      .getByText(announcement, { exact: true })
+      .waitFor({ state: 'visible', timeout: 1500 })
+      .then(
+        () => true,
+        (error: Error) => {
+          if (error.name !== 'TimeoutError') throw error;
+          return false;
+        },
+      );
+    expect(appeared, 'should not announce the attendee as unassigned').toBe(false);
+  });
+
   test('keeps focus when a participant is unassigned from a running room', async ({
     browser,
     context,

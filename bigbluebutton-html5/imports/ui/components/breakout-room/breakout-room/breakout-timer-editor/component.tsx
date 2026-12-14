@@ -90,7 +90,8 @@ const BreakoutTimerEditorComponent: React.FC<BreakoutTimerEditorProps> = ({
       setRemainingTime(nextRemaining);
       if (canRefreshInputTime.current) {
         setInputTime((previous) => (
-          Math.floor(previous / 60) === Math.floor(nextRemaining / 60) ? previous : nextRemaining
+          nextRemaining === 0 || Math.floor(previous / 60) !== Math.floor(nextRemaining / 60)
+            ? nextRemaining : previous
         ));
       }
     }, 1000);

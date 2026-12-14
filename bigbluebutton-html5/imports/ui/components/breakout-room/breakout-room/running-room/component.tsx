@@ -247,11 +247,12 @@ const RunningBreakoutRoom: React.FC<RunningBreakoutRoomProps> = ({
       if (room?.participants.some((p) => p.userId === unassignedUserId && !p.isAudioOnly)) return;
 
       pending.delete(unassignedUserId);
+      if (assignedUserIds.has(unassignedUserId)) return;
       addAlert(intl.formatMessage(intlMessages.movedToUnassignedAnnouncement, {
         userName, count: unassignedUsers.length,
       }));
     });
-  }, [breakouts, intl, unassignedUsers]);
+  }, [assignedUserIds, breakouts, intl, unassignedUsers]);
 
   useEffect(() => {
     const pending = pendingUnassignFocus.current;

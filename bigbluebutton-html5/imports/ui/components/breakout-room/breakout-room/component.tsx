@@ -1,5 +1,6 @@
 import React, {
   useEffect,
+  useRef,
 } from 'react';
 import {
   GetBreakoutDataResponse,
@@ -42,16 +43,14 @@ const BreakoutRoomContainer: React.FC = () => {
 
   const hasBreakoutRoom = meetingData?.componentsFlags?.hasBreakoutRoom ?? false;
   const prevHasBreakoutRoom = usePreviousValue(hasBreakoutRoom);
+  const pendingFocus = useRef(false);
 
   useEffect(() => {
     if (hasBreakoutRoom && !prevHasBreakoutRoom) {
-      requestAnimationFrame(() => {
-        const heading = document.querySelector<HTMLElement>('[data-test="breakoutRoomManagerHeader"]');
-        heading?.setAttribute('tabindex', '-1');
-        heading?.focus();
-      });
+      pendingFocus.current = true;
     }
     if (prevHasBreakoutRoom && !hasBreakoutRoom) {
+      pendingFocus.current = false;
       closePanel();
     }
   }, [hasBreakoutRoom, prevHasBreakoutRoom, closePanel]);
@@ -61,6 +60,16 @@ const BreakoutRoomContainer: React.FC = () => {
     loading: breakoutLoading,
     error: breakoutError,
   } = useDeduplicatedSubscription<GetBreakoutDataResponse>(getBreakoutData);
+
+  useEffect(() => {
+    if (!pendingFocus.current || breakoutLoading || currentUserLoading
+      || breakoutError || !currentUserData || !breakoutData || !meetingData) return;
+
+    pendingFocus.current = false;
+    const heading = document.querySelector<HTMLElement>('[data-test="breakoutRoomManagerHeader"]');
+    heading?.setAttribute('tabindex', '-1');
+    heading?.focus();
+  });
 
   if (
     breakoutLoading
