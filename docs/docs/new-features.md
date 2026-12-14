@@ -96,6 +96,7 @@ The archive step copies meeting uploads referenced anywhere in `events.xml` into
 Published recordings do not include the uploads. The shared client settings
 `public.fileUpload.maxFileSizeKb` and `public.fileUpload.maxConcurrentUploads` control the per-file size
 shown by the client and the number of simultaneous browser uploads.
+`public.fileUpload.uploadTimeoutMs` sets the deadline for each active upload POST, including reading its response.
 
 Recent releases:
 
@@ -176,6 +177,7 @@ These changes apply to the client configuration file (`/etc/bigbluebutton/bbb-ht
 - `public.presentation.insertPagesEnabled` (default `true`; absent counts as `false`) - allows the presenter to insert pages into the open presentation; bbb-apps-akka checks it on every request. See [Insert pages into a presentation](#insert-pages-into-a-presentation).
 - `public.fileUpload.maxFileSizeKb` (default `5120`) - the maximum file size the client accepts before upload, in kilobytes.
 - `public.fileUpload.maxConcurrentUploads` (default `2`) - the maximum number of uploads the client starts at the same time.
+- `public.fileUpload.uploadTimeoutMs` (default `120000`) - the deadline in milliseconds for an active upload POST and its response body.
 
 ### Override file location changes
 

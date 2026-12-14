@@ -3,6 +3,8 @@ public:
     # Copies of bbb-file-upload limits.maxFileSizeKb and limits.maxConcurrentUploadsPerUser; change them together.
     maxFileSizeKb: 5120
     maxConcurrentUploads: 2
+    # Deadline for an active upload POST and its response body, in milliseconds.
+    uploadTimeoutMs: 120000
   app:
     mobileFontSize: 16px
     desktopFontSize: 14px
