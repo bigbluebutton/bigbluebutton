@@ -494,8 +494,8 @@ class ScreenshareComponent extends React.Component {
           muteLabel={intl.formatMessage(volumeIntlMessages.muteLabel)}
           unmuteLabel={intl.formatMessage(volumeIntlMessages.unmuteLabel)}
           volumeLabel={intl.formatMessage(volumeIntlMessages.volumeLabel)}
-          muteButtonDataTest="screenshareMuteButton"
-          volumeSliderDataTest="screenshareVolumeSlider"
+          muteButtonDataTest="volumeSliderToggle"
+          volumeSliderDataTest="volumeSlider"
         />
       </Styled.HoverToolbar>
     ),
