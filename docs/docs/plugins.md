@@ -1529,8 +1529,6 @@ Instead, the hook provided can be used to modify how messages are presented — 
 
 Since BigBlueButton 4.0.8 the client sets the `data-bbb-theme` attribute of the document element (`<html>`) to `light` or `dark`, and updates it whenever the theme changes, whether the user switched it in the settings or the client followed the operating system preference. A plugin can read it (`document.documentElement.dataset.bbbTheme`), or select on it in its CSS, to use its own colors for each theme.
 
-In the dark theme the client also adjusts the colors that elements set in their inline `style`. An element with the `data-ignore-dark-theme-inline` attribute, and everything inside it, keeps its inline styles as they are. Use it for content whose colors have to stay the ones an author chose (formatted speaker notes, for example), and follow the theme there yourself with `data-bbb-theme`.
-
 ### Localization
 
 The Plugin SDK provides the `useLocaleMessages` hook, described in the [auxiliary functions](#auxiliaries) section. While its use is not mandatory, we highly recommend it because it handles certain edge cases that are otherwise difficult to predict.
