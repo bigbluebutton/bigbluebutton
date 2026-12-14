@@ -285,9 +285,12 @@ test.describe('Breakout room keyboard accessibility', { tag: '@ci' }, () => {
     await otherMoveButton.press('Enter');
     await expect(modPage.page.locator(firstMoveItem).first()).toBeFocused();
     await modPage.page.keyboard.press('Escape');
-    await modPage.page.evaluate(() => new Promise<void>((resolve) => {
-      requestAnimationFrame(() => resolve());
-    }));
+    await modPage.page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => resolve());
+        }),
+    );
     await expect(otherMoveButton).toBeFocused();
 
     const roomTwoRow = modPage.page.locator(`${e.breakoutBox2} [data-test="draggableUser"]`).first();
