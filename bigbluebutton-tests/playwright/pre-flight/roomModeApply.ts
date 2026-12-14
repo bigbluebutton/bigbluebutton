@@ -17,7 +17,7 @@ import {
   switchToMeeting,
 } from './roomMode';
 import { hasPanel, pickOption, reloadsIntoRoom, RoomModePanel, startsRoom } from './roomModePanel';
-import { NO_PRE_FLIGHT_INIT_OPTIONS, PRE_FLIGHT_CREATE_PARAMETER } from './util';
+import { NO_PRE_FLIGHT_INIT_OPTIONS, NO_ROOM_MODE_PANEL_INIT_OPTIONS, PRE_FLIGHT_CREATE_PARAMETER } from './util';
 
 const MEETING_CREATE_PARAMETER = [
   PRE_FLIGHT_CREATE_PARAMETER,
@@ -90,6 +90,93 @@ export const setMuted = (page: Page, muted: boolean) =>
 const setRoomMode = (page: Page, roomMode: string) =>
   runMutation(page.page, stringVarMutation('meetingSetRoomMode', { roomMode }));
 
+// The applier sends a mode and every setting it changes in this one request.
+export const APPLY_ROOM_MODE_OPERATION = 'ApplyRoomMode';
+
+export interface ApplyRoomModeSettings {
+  lockSettings?: Record<string, boolean | string>;
+  webcamsOnlyForModerator?: boolean;
+  guestPolicy?: string;
+  muteOnStart?: boolean;
+  multiUserWhiteboard?: boolean;
+  roomConfig?: Record<string, boolean>;
+}
+
+// A room mode applied straight through the API; `expectedRoomMode` is the claim
+// ApplyRoomModeCmdMsg describes.
+export const applyRoomMode = (
+  page: Page,
+  roomMode: string,
+  settings: ApplyRoomModeSettings,
+  expectedRoomMode?: string,
+) =>
+  runMutation(
+    page.page,
+    typedVarMutation('meetingApplyRoomMode', {
+      roomMode: { type: 'String!', value: roomMode },
+      ...(expectedRoomMode === undefined ? {} : { expectedRoomMode: { type: 'String', value: expectedRoomMode } }),
+      settings: { type: 'json!', value: settings },
+    }),
+  );
+
+interface ApplyRoomModeVariables {
+  roomMode: string;
+  expectedRoomMode?: string;
+  settings: ApplyRoomModeSettings;
+}
+
+// The variables of an apply caught on its way to the server.
+export const applyVariablesOf = (message: string | Buffer): ApplyRoomModeVariables =>
+  (JSON.parse(message.toString()) as { payload: { variables: ApplyRoomModeVariables } }).payload.variables;
+
+declare global {
+  interface Window {
+    recordedToasts?: string[];
+  }
+}
+
+// Keeps the text of every toast attached from now on, so a toast that closes before a
+// read still counts. Each toast is counted once, however often its node is attached.
+export const recordToasts = (page: Page) =>
+  page.page.evaluate((selector) => {
+    window.recordedToasts = [];
+    const seen = new WeakSet<Element>();
+    new MutationObserver((mutations) => {
+      mutations.forEach(({ addedNodes }) =>
+        addedNodes.forEach((node) => {
+          if (!(node instanceof Element)) return;
+          const toasts = node.matches(selector) ? [node] : Array.from(node.querySelectorAll(selector));
+          toasts.forEach((toast) => {
+            if (seen.has(toast)) return;
+            seen.add(toast);
+            window.recordedToasts?.push(toast.textContent ?? '');
+          });
+        }),
+      );
+    }).observe(document.body, { childList: true, subtree: true });
+  }, e.toastContainer);
+
+export const ROOM_MODE_NOTICE = 'Room mode changed to ';
+export const MODE_SET_NOTICE = 'Another moderator set the room mode first';
+export const MODE_IN_USE_NOTICE = 'This room mode is already in use';
+
+// One notice for the whole apply, and none for the settings it changed. akka sends the room
+// mode's notice last, on the same stream: once it shows, nothing more of that apply arrives.
+export const expectOneRoomModeNotice = async (page: Page, modeName: string, message: string) => {
+  await expect
+    .poll(
+      async () => {
+        const toasts = await page.page.evaluate(() => window.recordedToasts ?? []);
+        return {
+          roomMode: toasts.filter((text) => text.includes(`${ROOM_MODE_NOTICE}${modeName}`)).length,
+          settings: toasts.filter((text) => !text.includes(ROOM_MODE_NOTICE)),
+        };
+      },
+      { message, timeout: ELEMENT_WAIT_LONGER_TIME },
+    )
+    .toEqual({ roomMode: 1, settings: [] });
+};
+
 interface RoutedOperation {
   id: string;
   client: WebSocketRoute;
@@ -143,9 +230,9 @@ export class RoomModeApply extends RoomModePanel {
   // Applied once from the pre-flight: the moderator gets the class preset, a viewer who
   // joins later gets it too, and a reload applies nothing again.
   async appliesClassPresetOnce(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
-    let guestPolicySent = 0;
-    await routeOperation(page, 'SetPolicy', ({ server, message }) => {
-      guestPolicySent += 1;
+    const applied: ApplyRoomModeSettings[] = [];
+    await routeOperation(page, APPLY_ROOM_MODE_OPERATION, ({ server, message }) => {
+      applied.push(applyVariablesOf(message).settings);
       server.send(message);
     });
 
@@ -157,7 +244,10 @@ export class RoomModeApply extends RoomModePanel {
       expect(await readRoomSettings(this.modPage), 'should apply the class preset once the room starts').toEqual(
         CLASS_APPLIED,
       );
-      expect(guestPolicySent, 'should not send the guest policy the moderator left as it was').toBe(0);
+      expect(applied, 'should apply the class mode in one request').toHaveLength(1);
+      expect(applied[0], 'should not send the guest policy the moderator left as it was').not.toHaveProperty(
+        'guestPolicy',
+      );
     });
 
     await test.step('A viewer who joins later gets the applied settings', async () => {
@@ -233,11 +323,12 @@ export class RoomModeApply extends RoomModePanel {
   // With lock settings disabled the room is created with every lock off, and the server ignores lock
   // changes. The summaries leave the locks out, and no mode sends them.
   async leavesLockSettingsOutWhenDisabled(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
-    let lockSettingsSent = 0;
-    await routeOperation(page, 'SetLockSettings', ({ server, message }) => {
-      lockSettingsSent += 1;
+    const applied: ApplyRoomModeSettings[] = [];
+    await routeOperation(page, APPLY_ROOM_MODE_OPERATION, ({ server, message }) => {
+      applied.push(applyVariablesOf(message).settings);
       server.send(message);
     });
+    const lockSettingsSent = () => applied.filter((settings) => 'lockSettings' in settings).length;
 
     await this.picksMode(page, 'class', `${CLASS_CREATE_PARAMETER}&disabledFeatures=lockSettings`, options);
     await this.modPage.hasElement(e.preFlightRoomModeJoinMuted, 'should list the settings the class mode applies');
@@ -257,7 +348,8 @@ export class RoomModeApply extends RoomModePanel {
       ...CLASS_APPLIED,
       lockOnJoin: false,
     });
-    expect(lockSettingsSent, 'should not send lock settings the room ignores').toBe(0);
+    expect(applied, 'should apply the class mode').toHaveLength(1);
+    expect(lockSettingsSent(), 'should not send lock settings the room ignores').toBe(0);
 
     await switchToMeeting(this.modPage);
     expect(await readRoomSettings(this.modPage), 'should apply the meeting preset without its locks').toEqual({
@@ -265,7 +357,8 @@ export class RoomModeApply extends RoomModePanel {
       presenterPolicy: 'requireApproval',
       lockOnJoin: false,
     });
-    expect(lockSettingsSent, 'should not send lock settings from the tab either').toBe(0);
+    expect(applied, 'should apply the meeting mode from the tab').toHaveLength(2);
+    expect(lockSettingsSent(), 'should not send lock settings from the tab either').toBe(0);
 
     await openRoomModeTab(this.modPage);
     await this.modPage.waitAndClick(e.settingsRoomModeEditMeeting);
@@ -290,63 +383,57 @@ export class RoomModeApply extends RoomModePanel {
     );
   }
 
-  // The room mode is sent last: held back, every setting must already show in the
-  // read that shows no mode, the pre-flight stays up, and the mode is recorded once
-  // released, with nothing started recording.
-  async holdsRoomUntilModeRecorded(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
+  // The mode and its settings go in one request. Held back, nothing of the mode shows and the
+  // pre-flight stays up. Released, every setting lands with the mode and the room opens.
+  async holdsRoomUntilModeApplied(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
     const held: RoutedOperation[] = [];
-    await routeOperation(page, 'SetRoomMode', (operation) => {
+    await routeOperation(page, APPLY_ROOM_MODE_OPERATION, (operation) => {
       held.push(operation);
     });
 
     await this.picksMode(page, 'class', CLASS_CREATE_PARAMETER, options);
     await ensureProbe(this.modPage);
     await this.modPage.waitAndClick(e.preFlightJoinButton);
-    // The probe reads only once the join is confirmed: the held request shows the
-    // applier has reached its last step.
+    // The apply is sent only once the join is confirmed.
     await expect
       .poll(() => held.length, {
-        message: 'should hold the room mode request back',
+        message: 'should hold the apply back',
         timeout: ELEMENT_WAIT_LONGER_TIME,
       })
       .toBeGreaterThan(0);
 
-    await test.step('Settings land before the room mode is recorded', async () => {
-      await expect(async () => {
-        expect(
-          await sampleRoomSettings(this.modPage),
-          'should apply every class setting while the room mode is still unset',
-        ).toEqual({ ...CLASS_APPLIED, roomMode: '' });
-      }).toPass({ timeout: ELEMENT_WAIT_EXTRA_LONG_TIME });
-    });
-
-    await test.step('The pre-flight stays up until the mode is recorded', async () => {
+    await test.step('Nothing lands and the pre-flight stays up while the apply is held', async () => {
       await this.modPage.page.waitForTimeout(ROOM_MODE_HOLD_TIME);
       await this.modPage.hasElement(
         e.preFlightRoomModePanel,
-        'should keep the room mode panel up until the mode is recorded',
+        'should keep the room mode panel up until the mode is applied',
       );
       expect(
         await this.modPage.checkElement(e.layoutContainer),
-        'should not open the room before the mode is recorded',
+        'should not open the room before the mode is applied',
       ).toBeFalsy();
+      expect(
+        await sampleRoomSettings(this.modPage),
+        'should apply nothing of the class mode while its request is held',
+      ).toEqual(CLASS_ROOM_AS_CREATED);
     });
 
-    await test.step('The mode is recorded once released', async () => {
+    await test.step('The mode and its settings land together once released', async () => {
       held.splice(0).forEach(({ server, message }) => server.send(message));
       await expectRoomMode(this.modPage, 'class', 'should record the class mode once the request is released');
       await this.modPage.waitForSelector(e.layoutContainer, ELEMENT_WAIT_EXTRA_LONG_TIME);
-      await this.modPage.wasRemoved(e.preFlight, 'should remove the pre-flight screen once the mode is recorded');
-      const settings = await readRoomSettings(this.modPage);
-      expect(settings, 'should keep the class settings once the room opens').toEqual(CLASS_APPLIED);
-      expect(settings, 'should open the room with the class settings and no recording started').toEqual(CLASS_APPLIED);
+      await this.modPage.wasRemoved(e.preFlight, 'should remove the pre-flight screen once the mode is applied');
+      expect(
+        await readRoomSettings(this.modPage),
+        'should open the room with the class settings and no recording started',
+      ).toEqual(CLASS_APPLIED);
     });
   }
 
-  // The applier's first SetMuted is refused by the server: the room still opens, with no mode.
+  // The apply is refused: the room still opens, with no mode and nothing of it applied.
   async opensRoomWhenApplyFails(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
     let refused = 0;
-    await routeOperation(page, 'SetMuted', ({ id, client }) => {
+    await routeOperation(page, APPLY_ROOM_MODE_OPERATION, ({ id, client }) => {
       refused += 1;
       client.send(JSON.stringify({ id, type: 'next', payload: { errors: [{ message: 'forced' }] } }));
       client.send(JSON.stringify({ id, type: 'complete' }));
@@ -358,16 +445,19 @@ export class RoomModeApply extends RoomModePanel {
     await this.modPage.wasRemoved(e.preFlight, 'should remove the pre-flight screen when the apply fails');
     await ensureProbe(this.modPage);
 
-    expect(refused, 'should have refused the applier SetMuted').toBeGreaterThan(0);
-    // The room opens only once the applier stops, and it sends nothing after a failed step.
+    expect(refused, 'should have refused the apply').toBeGreaterThan(0);
+    // The room opens only once the applier stops.
     await expectRoomMode(this.modPage, '', 'should leave the room mode unset when the apply fails');
+    expect(await readRoomSettings(this.modPage), 'should apply nothing of a refused apply').toEqual(
+      CLASS_ROOM_AS_CREATED,
+    );
   }
 
-  // The room mode request is never answered: the room opens with no mode once the
-  // apply's deadline passes, after the join.
+  // The apply is never answered: the room opens with no mode once the apply's deadline
+  // passes, after the join.
   async opensRoomWhenApplyHangs(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
     const held: RoutedOperation[] = [];
-    await routeOperation(page, 'SetRoomMode', (operation) => {
+    await routeOperation(page, APPLY_ROOM_MODE_OPERATION, (operation) => {
       // Held and never released.
       held.push(operation);
     });
@@ -376,7 +466,7 @@ export class RoomModeApply extends RoomModePanel {
     await this.modPage.waitAndClick(e.preFlightJoinButton);
     await expect
       .poll(() => held.length, {
-        message: 'should hold the room mode request back',
+        message: 'should hold the apply back',
         timeout: ELEMENT_WAIT_LONGER_TIME,
       })
       .toBeGreaterThan(0);
@@ -391,11 +481,11 @@ export class RoomModeApply extends RoomModePanel {
     await expectRoomModeStable(this.modPage, '', 'should leave the room mode unset when the apply times out');
   }
 
-  // A step still unanswered when the deadline passes may land later, but nothing
-  // after it is sent: the room keeps no mode and the later settings as created.
-  async sendsNothingAfterDeadline(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
+  // The room opens with no mode once the deadline passes. An apply still on its way lands
+  // whole or not at all: released late, the mode and every one of its settings land together.
+  async landsWholeAfterDeadline(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
     const held: RoutedOperation[] = [];
-    await routeOperation(page, 'SetLockSettings', (operation) => {
+    await routeOperation(page, APPLY_ROOM_MODE_OPERATION, (operation) => {
       held.push(operation);
     });
 
@@ -403,26 +493,23 @@ export class RoomModeApply extends RoomModePanel {
     await this.modPage.waitAndClick(e.preFlightJoinButton);
     await expect
       .poll(() => held.length, {
-        message: 'should hold the lock settings request back',
+        message: 'should hold the apply back',
         timeout: ELEMENT_WAIT_LONGER_TIME,
       })
       .toBeGreaterThan(0);
     await this.modPage.waitForSelector(e.layoutContainer, ROOM_OPEN_AFTER_DEADLINE_TIME);
     await ensureProbe(this.modPage);
+    expect(await readRoomSettings(this.modPage), 'should open the room as created while the apply is held').toEqual(
+      CLASS_ROOM_AS_CREATED,
+    );
 
     held.splice(0).forEach(({ server, message }) => server.send(message));
-    // The released lock settings land, while the steps after them are never sent.
+    await expectRoomMode(this.modPage, 'class', 'should record the mode once the late apply lands');
     await expect(async () => {
-      expect(await readRoomSettings(this.modPage), 'should apply the released lock settings').toMatchObject({
-        disablePublicChat: false,
-        presenterPolicy: 'requireApproval',
-        lockOnJoin: true,
-      });
+      expect(await readRoomSettings(this.modPage), 'should land every class setting with the mode').toEqual(
+        CLASS_APPLIED,
+      );
     }).toPass({ timeout: ELEMENT_WAIT_LONGER_TIME });
-    await expectRoomModeStable(this.modPage, '', 'should not record the mode after the deadline');
-    const settled = await readRoomSettings(this.modPage);
-    expect(settled.webcamsOnlyForModerator, 'should keep the webcams as created after the deadline').toBe(true);
-    expect(settled.muteOnStart, 'should not send the steps after the deadline').toBe(false);
   }
 
   // The pick goes away with its panel once another moderator sets the mode: joining
@@ -489,15 +576,22 @@ export class RoomModeApply extends RoomModePanel {
   }
 
   // The second moderator sets the mode while the first one's join is held, so the join lands on a
-  // room that already has one. If the join-time check were missing, the apply would start and the
-  // running-room check would stop it with its own notice: the notice tells which guard fired.
-  async keepsModeSetDuringJoin(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
+  // room that already has one. Without the join-time check, the running-room check would stop the
+  // apply with its own notice. The notice tells which guard fired, and says "in use" for the
+  // mode that was picked.
+  async keepsModeSetDuringJoin(
+    page: PlaywrightPage,
+    options: InitExtraPageOptionsProps = {},
+    otherMode: 'meeting' | 'class' = 'meeting',
+    withEdits = false,
+  ) {
     const held: RoutedOperation[] = [];
     await routeOperation(page, 'UserJoin', (operation) => {
       held.push(operation);
     });
 
     await this.picksMode(page, 'class', CLASS_CREATE_PARAMETER, options);
+    if (withEdits) await pickOption(this.modPage, e.preFlightRoomModeGuestPolicy, 'ASK_MODERATOR');
     await this.modPage.waitAndClick(e.preFlightJoinButton);
     await expect
       .poll(() => held.length, {
@@ -509,24 +603,40 @@ export class RoomModeApply extends RoomModePanel {
     await this.initModPage2(this.context, NO_PRE_FLIGHT_INIT_OPTIONS);
     await this.modPage2.waitForSelector(e.layoutContainer, ELEMENT_WAIT_EXTRA_LONG_TIME);
     await ensureProbe(this.modPage2);
-    const result = await setRoomMode(this.modPage2, 'meeting');
+    const result = await setRoomMode(this.modPage2, otherMode);
     expect(result.errors, 'should accept the room mode from the second moderator').toEqual([]);
     expect(result.data?.meetingSetRoomMode, 'should accept the room mode from the second moderator').toBe(true);
 
     held.splice(0).forEach(({ server, message }) => server.send(message));
     await this.modPage.waitForSelector(e.layoutContainer, ELEMENT_WAIT_EXTRA_LONG_TIME);
+    const [notice, otherNotice] =
+      otherMode === 'class' ? [MODE_IN_USE_NOTICE, MODE_SET_NOTICE] : [MODE_SET_NOTICE, MODE_IN_USE_NOTICE];
     await this.modPage.hasText(
       e.toastContainer,
-      'Another moderator set the room mode first',
-      'should say another moderator set the room mode first',
+      notice,
+      'should say why the pick was not applied',
       ELEMENT_WAIT_LONGER_TIME,
     );
+    await expect(
+      this.modPage.page.locator(e.toastContainer, { hasText: otherNotice }),
+      'should give only the notice for the mode set',
+    ).toHaveCount(0);
+    const handsOver = otherMode !== 'class' || withEdits;
+    if (handsOver) {
+      await this.modPage.hasElement(e.roomModeHandoffButton, 'should offer the pick to the room modes tab');
+    }
     await expect(
       this.modPage.page.locator(e.toastContainer, { hasText: 'Another moderator is already in the room' }),
       'should not reach the running-room check',
     ).toHaveCount(0);
     await ensureProbe(this.modPage);
-    await expectRoomModeStable(this.modPage, 'meeting', 'should keep the mode set while the moderator joined');
+    await expectRoomModeStable(this.modPage, otherMode, 'should keep the mode set while the moderator joined');
+    // roomModeHandoff decides the button. Checked after the stable sample, by when the settings
+    // entry that takes the pick has mounted and an offered button would show.
+    if (!handsOver) {
+      await this.modPage.waitForSelector(e.settingsSidebarButton, ELEMENT_WAIT_LONGER_TIME);
+      await expect(this.modPage.page.locator(e.roomModeHandoffButton), 'should hand nothing over').toHaveCount(0);
+    }
     expect(
       await readRoomSettings(this.modPage),
       'should keep the settings the room was created with, not the pick',
@@ -535,6 +645,102 @@ export class RoomModeApply extends RoomModePanel {
       lockOnJoin: false,
       webcamsOnlyForModerator: true,
       disablePublicChat: true,
+      guestPolicy: 'ALWAYS_ACCEPT',
     });
+    if (!withEdits) return;
+
+    // The pick is already the room's mode, so only its edits leave a change to apply in the tab.
+    await this.modPage.waitAndClick(e.roomModeHandoffButton);
+    await this.modPage.hasElement(e.settingsRoomModePanel, 'should open the room modes tab');
+    await expect(
+      this.modPage.page.locator(e.settingsRoomModeChangeButton),
+      'should keep the edits of the pick for the tab to apply',
+    ).toBeEnabled();
+    expect(
+      (await readRoomSettings(this.modPage)).guestPolicy,
+      'should not apply the edits before the change is clicked',
+    ).toBe('ALWAYS_ACCEPT');
+    await this.modPage.waitAndClick(e.settingsRoomModeChangeButton);
+    await this.modPage.wasRemoved(e.settingsRoomModePanel, 'should close the settings once the change is sent');
+    await expect(async () => {
+      expect(
+        await readRoomSettings(this.modPage),
+        'should apply the class preset with the edited guest policy from the tab',
+      ).toEqual({ ...CLASS_APPLIED, guestPolicy: 'ASK_MODERATOR' });
+    }).toPass({ timeout: ELEMENT_WAIT_LONGER_TIME });
+  }
+
+  // A viewer already in the room gets one notice for the whole mode, and none for its settings.
+  // The moderator who started the room gets none: notices are streamed live only, and their
+  // room opens once the mode is in place.
+  async noticesApplyOnce(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
+    await this.picksMode(page, 'class', CLASS_CREATE_PARAMETER, options);
+    await this.initJoinedViewer();
+    await recordToasts(this.userPage);
+
+    await startsRoom(this.modPage);
+    await ensureProbe(this.modPage);
+    // Each setting the class mode changes sends a notice when set on its own.
+    expect(await readRoomSettings(this.modPage), 'should apply the class preset').toEqual(CLASS_APPLIED);
+    await expectOneRoomModeNotice(
+      this.userPage,
+      'Class',
+      'should show a viewer in the room one notice for the class mode',
+    );
+  }
+
+  // This moderator's apply is on its way when another moderator's claim lands first. The server
+  // keeps the first claim and changes nothing for the second, and the pick is handed to the tab.
+  async refusesLosingClaim(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
+    const held: RoutedOperation[] = [];
+    await routeOperation(page, APPLY_ROOM_MODE_OPERATION, (operation) => {
+      held.push(operation);
+    });
+    await this.picksMode(page, 'class', CLASS_CREATE_PARAMETER, options);
+    // Up on its own pre-flight before this moderator joins. A moderator still on the pre-flight
+    // is not in the room, so this apply is not skipped for a running room.
+    await this.initModPage2(this.context, NO_ROOM_MODE_PANEL_INIT_OPTIONS);
+    await this.modPage2.hasElement(e.preFlight, 'should display the pre-flight', ELEMENT_WAIT_EXTRA_LONG_TIME);
+
+    await this.modPage.waitAndClick(e.preFlightJoinButton);
+    await expect
+      .poll(() => held.length, {
+        message: 'should hold the class apply back',
+        timeout: ELEMENT_WAIT_LONGER_TIME,
+      })
+      .toBeGreaterThan(0);
+    expect(applyVariablesOf(held[0].message).expectedRoomMode, 'should claim the room only while it has no mode').toBe(
+      '',
+    );
+
+    // Released within ROOM_MODE_APPLY_TIMEOUT (15 s) of the join: only the second moderator's
+    // join and one request sit in between.
+    await this.modPage2.waitAndClick(e.preFlightJoinButton);
+    await this.modPage2.waitForSelector(e.layoutContainer, ELEMENT_WAIT_EXTRA_LONG_TIME);
+    await ensureProbe(this.modPage2);
+    const result = await applyRoomMode(this.modPage2, 'meeting', { muteOnStart: true }, '');
+    expect(result.errors, 'should take the claim of the second moderator').toEqual([]);
+    await expectRoomMode(this.modPage2, 'meeting', 'should apply the claim that lands first');
+    // Past the deadline the room opens without the apply, and the refusal comes only as the
+    // server's notice, which hands nothing over.
+    await this.modPage.hasElement(
+      e.preFlight,
+      'should still be applying: the second join took longer than the 15 s apply deadline',
+    );
+
+    held.splice(0).forEach(({ server, message }) => server.send(message));
+    await this.modPage.hasText(
+      e.toastContainer,
+      'Another moderator set the room mode first',
+      'should tell the moderator whose claim lost',
+      ELEMENT_WAIT_LONGER_TIME,
+    );
+    await this.modPage.hasElement(e.roomModeHandoffButton, 'should offer the pick to the room modes tab');
+    await ensureProbe(this.modPage);
+    await expectRoomModeStable(this.modPage, 'meeting', 'should keep the mode of the claim that landed first');
+    expect(
+      await readRoomSettings(this.modPage),
+      'should keep the settings of the claim that landed first, none of the class pick',
+    ).toEqual({ ...CLASS_ROOM_AS_CREATED, roomMode: 'meeting', muteOnStart: true });
   }
 }

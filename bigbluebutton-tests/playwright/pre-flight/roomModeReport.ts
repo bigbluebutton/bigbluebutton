@@ -9,6 +9,7 @@ import { readArchivedEvents, readRecordedEvents, type RecordedEvent } from '../c
 import { InitExtraPageOptionsProps } from '../user/multiusers';
 import {
   CLASS_CREATE_PARAMETER,
+  CLASS_ROOM_AS_CREATED,
   ensureProbe,
   expectRoomMode,
   expectRoomModeRefusedWhenDisabled,
@@ -16,10 +17,11 @@ import {
   readRoomSettings,
   switchToMeeting,
 } from './roomMode';
-import { MEETING_APPLIED } from './roomModeApply';
+import { applyRoomMode, MEETING_APPLIED, MODE_IN_USE_NOTICE, MODE_SET_NOTICE } from './roomModeApply';
 import { hasNoPanel, reloadsIntoRoom, startsRoom } from './roomModePanel';
 import { expectRoomSettings, readLockSettings, RoomModeSwitch } from './roomModeSwitch';
 import {
+  NO_PRE_FLIGHT_INIT_OPTIONS,
   PRE_FLIGHT_DISABLED_CREATE_PARAMETER,
   ROOM_MODE_PANEL_INIT_OPTIONS,
   ROOM_MODES_DISABLED_CREATE_PARAMETER,
@@ -270,5 +272,52 @@ export class RoomModeReport extends RoomModeSwitch {
         ).toEqual(['class']);
       }).toPass({ timeout: ELEMENT_WAIT_TIME });
     });
+  }
+
+  // Two moderators claim a room that has no mode. The first claim is applied and recorded; the
+  // second changes nothing, records nothing, and its moderator is told. Sent one after the
+  // other, the claims reach akka in that order.
+  //
+  // The second claim asks for another mode, or for the one the first claim set. For the
+  // same one, the moderator is told the mode is in use.
+  async recordsOnlyTheWinningClaim(
+    page: PlaywrightPage,
+    options: InitExtraPageOptionsProps = {},
+    secondMode: 'meeting' | 'class' = 'meeting',
+  ) {
+    await this.initModPageWithPanel(page, { createParameter: KEEP_EVENTS_CREATE_PARAMETER, ...options });
+    await startsRoom(this.modPage);
+    await ensureProbe(this.modPage);
+    await expectRoomMode(this.modPage, '', 'should start the room with no mode');
+    const { userId, meetingId } = await readIds(this.modPage);
+    test.skip(!readRecordedEvents(meetingId), READ_EVENTS_SKIP_REASON);
+    await this.initModPage2(this.context, NO_PRE_FLIGHT_INIT_OPTIONS);
+    await this.modPage2.waitForSelector(e.layoutContainer, ELEMENT_WAIT_EXTRA_LONG_TIME);
+    await ensureProbe(this.modPage2);
+
+    const first = await applyRoomMode(this.modPage, 'class', { muteOnStart: true }, '');
+    expect(first.errors, 'should take the first claim').toEqual([]);
+    const second = await applyRoomMode(this.modPage2, secondMode, { multiUserWhiteboard: true }, '');
+    expect(second.errors, 'should take the second claim, which only the server can refuse').toEqual([]);
+
+    await expectRoomMode(this.modPage, 'class', 'should apply the first claim');
+    const [notice, otherNotice] =
+      secondMode === 'class' ? [MODE_IN_USE_NOTICE, MODE_SET_NOTICE] : [MODE_SET_NOTICE, MODE_IN_USE_NOTICE];
+    await this.modPage2.hasText(
+      e.toastContainer,
+      notice,
+      'should tell the moderator whose claim lost why',
+      ELEMENT_WAIT_LONGER_TIME,
+    );
+    await expect(
+      this.modPage2.page.locator(e.toastContainer, { hasText: otherNotice }),
+      'should give only the notice for the mode that won',
+    ).toHaveCount(0);
+    await expectRoomConfiguredCountStable(this.modPage, meetingId, 1, 'should record only the claim that won');
+    expectRecordedAs(readRoomConfigured(meetingId)[0], { roomMode: 'class', userId, meetingId });
+    expect(
+      await readRoomSettings(this.modPage),
+      'should keep the settings of the first claim, none of the second',
+    ).toEqual({ ...CLASS_ROOM_AS_CREATED, roomMode: 'class', muteOnStart: true });
   }
 }
