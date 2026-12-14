@@ -6,6 +6,7 @@ import { linkIssue } from '../../core/helpers';
 import { test } from '../../core/setup/fixtures';
 import { openSettings } from '../../options/util';
 import { MultiUsers } from '../../user/multiusers';
+import { openUserListIfClosed } from '../../user/util';
 
 const activateWithKeyboard = async (locator: Locator) => {
   await locator.focus();
@@ -341,6 +342,22 @@ test.describe.parallel('Keyboard focus order', { tag: '@ci' }, () => {
       .dragTo(modPage.page.locator(e.breakoutBox1));
     await activateWithKeyboard(modPage.page.locator(e.createBreakoutRoomsButton));
     await expect(modPage.page.locator('[data-test="breakoutRoomManagerHeader"]')).toBeFocused();
+  });
+
+  test('returns focus after canceling Remove user', async ({ browser, context, page }, testInfo) => {
+    const session = new MultiUsers(browser, context);
+    await session.initModPage(page, { testInfo });
+    await session.initUserPage(context, { testInfo });
+    await openUserListIfClosed(session.modPage);
+
+    const trigger = page
+      .getByRole('listitem', { name: session.userPage.username, exact: true })
+      .locator(e.moreOptionsUserItemButton);
+    await activateWithKeyboard(trigger);
+    await activateWithKeyboard(page.locator('li[data-test="removeUser"]:visible'));
+    await expect(page.locator(e.confirmationModalCancel)).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
   });
 
   test('returns focus after an unmute request', async ({ browser, context, page }, testInfo) => {

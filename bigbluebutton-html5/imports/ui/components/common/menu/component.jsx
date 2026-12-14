@@ -248,12 +248,17 @@ class BBBMenu extends React.Component {
               // prevent menu close for sub menu actions
               if (close) {
                 const { onCloseCallback } = this.props;
-                flushSync(() => this.setState({ anchorEl: null }));
-                if (onCloseCallback) onCloseCallback();
+                flushSync(() => {
+                  this.setState({ anchorEl: null });
+                  if (onCloseCallback) onCloseCallback();
+                });
                 this.restoreTriggerFocus();
               }
               onClick(event);
-              if (close) this.previousFocus = null;
+              if (close) {
+                this.previousFocus = null;
+                this.activatingTrigger = null;
+              }
               event.stopPropagation();
             }}
           >
