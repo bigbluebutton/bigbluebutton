@@ -177,7 +177,7 @@ const RunningBreakoutRoom: React.FC<RunningBreakoutRoomProps> = ({
   const [editingRoomId, setEditingRoomId] = useState<string | null>(null);
   const roomNameRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const focusRoomNameId = useRef<string | null>(null);
-  const moveFocusTarget = useRef<string | null>(null);
+  const moveFocusTargets = useRef(new Map<string, string>());
   const pendingUnassignAnnouncements = useRef(new Map<string, { roomId: string; userName: string }>());
   const pendingUnassignFocus = useRef<{ userId: string; roomId: string } | null>(null);
 
@@ -495,12 +495,13 @@ const RunningBreakoutRoom: React.FC<RunningBreakoutRoomProps> = ({
     focusRoomNameFromCard,
   );
   const closeMoveMenu = (triggerId: string) => {
-    const destination = moveFocusTarget.current;
-    moveFocusTarget.current = null;
-    if (!destination) return;
-
-    const trigger = document.getElementById(triggerId);
+    // The menu can call its close callback before running the selected action.
     requestAnimationFrame(() => {
+      const destination = moveFocusTargets.current.get(triggerId);
+      moveFocusTargets.current.delete(triggerId);
+      if (!destination) return;
+
+      const trigger = document.getElementById(triggerId);
       const { activeElement } = document;
       if (activeElement === document.body || activeElement === trigger) {
         document.getElementById(destination)?.focus();
@@ -624,7 +625,10 @@ const RunningBreakoutRoom: React.FC<RunningBreakoutRoomProps> = ({
                       ),
                       dataTest: `moveUserToRoom${room.sequence}`,
                       onClick: () => {
-                        moveFocusTarget.current = `breakoutBox-${room.sequence}`;
+                        moveFocusTargets.current.set(
+                          `running-${user.userId}-main-move-button`,
+                          `breakoutBox-${room.sequence}`,
+                        );
                         moveUserBetweenRooms(
                           user.userId,
                           meetingId,
@@ -817,7 +821,10 @@ const RunningBreakoutRoom: React.FC<RunningBreakoutRoomProps> = ({
                                   ),
                                   dataTest: `moveUserToRoom${room.sequence}`,
                                   onClick: () => {
-                                    moveFocusTarget.current = `breakoutBox-${room.sequence}`;
+                                    moveFocusTargets.current.set(
+                                      `running-${participant.userId}-${breakout.breakoutRoomMeetingId}-move-button`,
+                                      `breakoutBox-${room.sequence}`,
+                                    );
                                     moveUserBetweenRooms(
                                       participant.userId,
                                       breakout.breakoutRoomMeetingId,
@@ -831,7 +838,10 @@ const RunningBreakoutRoom: React.FC<RunningBreakoutRoomProps> = ({
                                 label: intl.formatMessage(intlMessages.moveToMainRoom),
                                 dataTest: 'moveUserToMainRoom',
                                 onClick: () => {
-                                  moveFocusTarget.current = 'breakoutBox-0';
+                                  moveFocusTargets.current.set(
+                                    `running-${participant.userId}-${breakout.breakoutRoomMeetingId}-move-button`,
+                                    'breakoutBox-0',
+                                  );
                                   moveUserBetweenRooms(
                                     participant.userId,
                                     breakout.breakoutRoomMeetingId,

@@ -281,6 +281,13 @@ test.describe('Breakout room keyboard accessibility', { tag: '@ci' }, () => {
     await expect(modPage.page.locator(e.breakoutBox2)).toBeFocused();
     await expect.poll(() => modPage.page.evaluate(() => document.activeElement?.tagName)).not.toBe('BODY');
 
+    const otherMoveButton = unassignedCard.locator('[data-test="moveUserMenuButton"]').first();
+    await otherMoveButton.press('Enter');
+    await expect(modPage.page.locator(firstMoveItem).first()).toBeFocused();
+    await modPage.page.keyboard.press('Escape');
+    await modPage.page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+    await expect(otherMoveButton).toBeFocused();
+
     const roomTwoRow = modPage.page.locator(`${e.breakoutBox2} [data-test="draggableUser"]`).first();
     await expect(roomTwoRow.locator(':scope > span')).toHaveText('Attendee');
     const roomTwoMoveButton = roomTwoRow.locator('[data-test="moveUserMenuButton"]');
