@@ -274,6 +274,7 @@ For full details on what is new in BigBlueButton 4.0, see the release notes.
 
 Recent releases:
 
+- [4.0.8](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v4.0.8)
 - [4.0.7](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v4.0.7)
 - [4.0.6](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v4.0.6)
 - [4.0.5](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v4.0.5)
@@ -408,6 +409,12 @@ $ curl -s -H "Authorization: Bearer $SECRET" http://127.0.0.1:8085/v1/metrics
 
 The secret can be changed at any time in that file; restart BigBlueButton afterwards.
 
+#### Speaker notes of uploaded presentations
+
+Added in BigBlueButton 4.0.8 and off by default. In a meeting created with `extractPresentationSpeakerNotes=true`, the LibreOffice run that converts an uploaded PowerPoint (`.ppt`, `.pptx`) or OpenDocument (`.odp`) presentation to PDF also saves the speaker notes of each visible slide, as plain text and with their formatting (lists, bold, italic, underline, strikethrough, superscript, subscript, text color and highlight), and the title of the slide. The current presenter and the moderators of the meeting can read them through the new GraphQL type `pres_page_speakerNotes` (fields `speakerNotes`, `speakerNotesJson` and `slideTitle`). The bundled client does not display the notes; they are there for plugins and other integrations.
+
+The `create` parameter takes its default from the new bbb-web property of the same name (`false`), which can be overridden in `/etc/bigbluebutton/bbb-web.properties`, and breakout rooms inherit the value of their parent meeting. The notes are saved by the default local conversion (`convert-local.sh`) only, and they never hold back the slides: when they cannot be read, or reading them takes longer than half of `officeToPdfConversionTimeout`, the presentation is converted without them. In a meeting with extraction on, bbb-web calls the conversion script (`presOfficeConversionExec`) with a fifth argument for these file types, the directory to save the notes in. A script that only creates the PDF, such as `convert-remote.sh`, ignores it; if you use a conversion script of your own, make sure it accepts the extra argument. See [Enable the extraction of presentation speaker notes](/administration/customize#enable-the-extraction-of-presentation-speaker-notes).
+
 #### New administration tool: bbbctl
 
 The `bbb-config` package now ships [bbbctl](https://github.com/defnull/bbbctl) (v0.5.1), a community-maintained command-line tool by [@defnull](https://github.com/defnull) for interacting with a BigBlueButton server from the shell. Installed as `/usr/bin/bbbctl`, it talks to the server's own API and lets administrators list, inspect, and end meetings and work with recordings without crafting signed API calls by hand. Thank you for developing it, defnull!
@@ -492,6 +499,7 @@ The deprecated REST endpoint `/api/rest/clientSettings` has been removed. Client
 - `presentationConversionMaxRequests` and `presentationConversionRateWindowSec` added in BBB 4.0.1 (default `20` per `60` seconds; `0` = disabled). Per-meeting cap on presentations entering the conversion pipeline from participant and API uploads; breakout-room captures are exempt. See [Rate limit presentation uploads](/administration/customize#rate-limit-presentation-uploads).
 - `presentationUploadStartTimeout` added in BBB 4.0.5 (default `300` seconds; `0` = disabled). Time a client has to start sending a presentation once it was given the upload token. An upload that has not started by then is shown to its uploader as failed at the next check (bbb-web checks every 15 seconds), instead of as uploading until the meeting ends ([#26518](https://github.com/bigbluebutton/bigbluebutton/issues/26518)). An upload that has started is not limited by this. See [Change how long a presentation upload may take to start](/administration/customize#change-how-long-a-presentation-upload-may-take-to-start).
 - `filterTagThreshold` added (default `1`; `0` = disabled). Slides whose generated SVG contains `N` or more `<filter>` tags (which `pdftocairo` emits for soft masks) are rendered with both `pdftocairo` and `pdftoppm`, and are rasterized only when the two renders noticeably differ. This fixes slides that showed up blank or with missing images ([#23953](https://github.com/bigbluebutton/bigbluebutton/issues/23953)); see [Verify slides with soft masks](/administration/customize#verify-slides-with-soft-masks).
+- `extractPresentationSpeakerNotes` added in BBB 4.0.8 (default `false`). The default of the `create` parameter of the same name: in a meeting with it set to `true`, the conversion of an uploaded `.ppt`, `.pptx` or `.odp` presentation also saves the speaker notes of its slides, which the current presenter and the moderators can read through GraphQL. See [Enable the extraction of presentation speaker notes](/administration/customize#enable-the-extraction-of-presentation-speaker-notes).
 
 ### bbb-apps-akka settings changes
 
