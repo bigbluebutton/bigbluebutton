@@ -18,7 +18,7 @@ object Dependencies {
     val jackson = "2.22.4"
     // jackson-annotations drops the patch component from 2.20 on: the 2.22.3 suite pins it at 2.22.
     val jacksonAnnotations = "2.22"
-    val netty = "4.2.17.Final"
+    val netty = "4.2.19.Final"
     val slf4j = "2.0.17"
 
     // Apache Commons

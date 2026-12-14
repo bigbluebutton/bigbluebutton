@@ -8,10 +8,17 @@ import { ChatEvents } from '/imports/ui/core/enums/chat';
 import Tooltip from '/imports/ui/components/common/tooltip/container';
 import { getFirstVisibleLineHtml } from '/imports/ui/components/chat/chat-graphql/service';
 import Auth from '/imports/ui/services/auth';
+import VisuallyHiddenStyles from '/imports/ui/components/common/visually-hidden/styles';
+
+const { VisuallyHidden } = VisuallyHiddenStyles;
 
 const intlMessages = defineMessages({
   cancel: {
     id: 'app.chat.toolbar.reply.cancel',
+    description: '',
+  },
+  replyingTo: {
+    id: 'app.chat.reply.replyingTo',
     description: '',
   },
 });
@@ -87,7 +94,12 @@ const ChatReplyIntention = () => {
         );
       }}
     >
-      <Styled.Message>
+      <Styled.Message id={hidden ? undefined : 'chat-reply-intention-desc'}>
+        {!hidden && (
+          <VisuallyHidden>
+            {intl.formatMessage(intlMessages.replyingTo, { userName: username })}
+          </VisuallyHidden>
+        )}
         <Styled.HtmlContent
           // eslint-disable-next-line react/no-danger
           dangerouslySetInnerHTML={{ __html: getFirstVisibleLineHtml(message || '') }}

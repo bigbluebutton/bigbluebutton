@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Every meeting gets the plugin manifests the pluginManifests setting lists
+# (shipped none) as well as create's. Under the server-documents profile
+# the setting lists second.json from the sink, under %%MEETING_ID%%, the
+# meeting's external ID, which is this case's sink key; create's param
+# lists basic.json.
+id: create.plugins.server-wide
+title: create adds the server's plugin manifests to its own
+endpoint: create
+class: contract
+tags: [ci, disruptive]
+profile: server-documents
+requires: [akka, bus, callbacks]
+steps:
+  - call: create
+    params:
+      meetingID: "${uid}"
+      name: Plugins
+      pluginManifests: '[{"url":"${sinkUrl}/${uid}/fixtures/plugins/basic.json"}]'
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  - bus: {name: MeetingCreatedEvtMsg, meetingId: "${intId}", within: 10s}
+    select: [$.core.body.props.pluginProp]
+    expect:
+      jsonpath:
+        $.core.body.props.pluginProp.ConformBasic.manifest.content.name: ConformBasic
+        $.core.body.props.pluginProp.ConformSecond.manifest.content.name: ConformSecond
+  - sink: {key: "${uid}", within: 2s}
+    golden: off
+    expect: {path: "/${uid}/fixtures/plugins/second.json", count: {between: [1, 2]}}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

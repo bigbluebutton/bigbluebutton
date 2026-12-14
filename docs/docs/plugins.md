@@ -201,7 +201,7 @@ example, `^1.0.0` accepts compatible `1.x` releases and rejects `2.0.0`.
 
 Pre-release SDK versions follow npm's pre-release rule: a pre-release only
 satisfies a range in which some comparator names a pre-release of the same
-`major.minor.patch`. While the server runs `1.0.0-beta.3`, `^1.0.0`, `0.x` and
+`major.minor.patch`. While the server runs `1.0.0-beta.4`, `^1.0.0`, `0.x` and
 `>=0.1.5` all reject it, because none of them names a `1.0.0` pre-release. To
 load on a pre-release SDK and still support the stable line, declare both, for
 example `^0.1.5 || ^1.0.0-beta.1`. `^1.0.0-beta.1` also accepts the final
@@ -925,7 +925,7 @@ export const { logger: pluginLogger } = BbbPluginSdk.getPluginApi(uuid);
 - `useLoadedUserList` hook: provides information regarding the loaded user list (displayed in the screen);
 - `useCurrentUser` hook: provides information regarding the current user;
 - `useUsersBasicInfo` hook: provides information regarding all users (only crucial information: userId, name and role);
-- `useLoadedChatMessages` hook: provides information regarding the loaded chat messages. Each message carries `senderUserId` and, since BigBlueButton 3.0.33, `senderRole` — the role the sender had when the message was sent (it stays as it was, even if the user's role changes later in the meeting);
+- `useLoadedChatMessages` hook: provides information regarding the loaded chat messages. Each message carries `senderUserId` and, since BigBlueButton 3.0.33, `senderRole` — the role the sender had when the message was sent (it stays as it was, even if the user's role changes later in the meeting). Since BigBlueButton 4.0.8 (plugin SDK `1.0.0-beta.4`) each message also carries `deletedAt` and `deletedBy`, both `null` until the message is deleted; a deleted message has a `null` `message` and keeps its `messageMetadata`;
 - `useCustomSubscription` hook: with this hook, the developer can query pretty much anything graphql can provide. Note: Make sure that, on BBB version change, the custom subscriptions you make will work as expected.
 - `usePluginSettings` hook: it provides all the specific settings regarding the current plugin it's been loaded from.
 - `useTalkingIndicator` hook: it gives you information on the user-voice data, that is, who is talking or muted.
@@ -1524,6 +1524,10 @@ Since plugins are loaded directly into the client, there is no technical restric
 To emphasize: Do not alter the text content of chat messages. Doing so can cause severe reliability and accountability problems.
 
 Instead, the hook provided can be used to modify how messages are presented — for example, by changing the style to emphasize certain word(s), rendering a special layout for "notification" type messages (similar to the "change presenter" message), or even displaying both the original message text and additional custom-rendered UI elements.
+
+### Following the client theme
+
+Since BigBlueButton 4.0.8 the client sets the `data-bbb-theme` attribute of the document element (`<html>`) to `light` or `dark`, and updates it whenever the theme changes, whether the user switched it in the settings or the client followed the operating system preference. A plugin can read it (`document.documentElement.dataset.bbbTheme`), or select on it in its CSS, to use its own colors for each theme.
 
 ### Localization
 
