@@ -139,6 +139,7 @@ SetRaiseHand
 SetReactionEmoji
 SetRecordingStatus
 SetRole
+SetRoomMode
 SetSpeechLocale
 SetSyncWithPresenterLayout
 SetUserLocked
