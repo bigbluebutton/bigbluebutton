@@ -9,6 +9,7 @@ import {
   registerDocumentTitleView,
   unregisterDocumentTitleView,
 } from '/imports/ui/components/app/document-title-manager/service';
+import { ms, originFromTrigger } from '/imports/ui/services/motion';
 
 export type { ModalPriority };
 
@@ -192,6 +193,9 @@ const GenericModal: React.FC<GenericModalProps> = ({
 
     applyStyles();
     if (anchorElement) window.addEventListener('resize', applyStyles);
+    // Motion: the dialog grows from the button that opened it.
+    const origin = originFromTrigger(contentNode);
+    if (origin) style.setProperty('--bbb-motion-origin', origin);
 
     return () => {
       window.removeEventListener('resize', applyStyles);
@@ -236,6 +240,7 @@ const GenericModal: React.FC<GenericModalProps> = ({
       footerContent={footerContent}
       stickyFooter={stickyFooter}
       contentRef={setContentNode}
+      closeTimeoutMS={ms('modalOut')}
       parentSelector={() => document.querySelector<HTMLElement>('#modals-container') ?? document.body}
       portalClassName={`generic-modal modal-${priority ?? 'low'}`}
       testId={dataTest}

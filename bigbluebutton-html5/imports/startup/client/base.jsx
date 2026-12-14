@@ -1,4 +1,5 @@
 import React, { Component } from 'react';
+import { initMotion, applyMotion } from '/imports/ui/services/motion';
 import AppContainer from '/imports/ui/components/app/container';
 import Session from '/imports/ui/services/storage/in-memory';
 import DebugWindow from '/imports/ui/components/debug-window/component';
@@ -33,6 +34,7 @@ class Base extends Component {
 
     if (animations) HTML.classList.add('animationsEnabled');
     if (!animations) HTML.classList.add('animationsDisabled');
+    initMotion();
 
     fullscreenChangedEvents.forEach((event) => {
       document.addEventListener(event, this.handleFullscreenChange);
@@ -59,6 +61,7 @@ class Base extends Component {
       if (enabled) HTML.classList.remove('animationsEnabled');
       HTML.classList.add('animationsDisabled');
     }
+    if (animations !== prevProps.animations) applyMotion();
   }
 
   componentWillUnmount() {

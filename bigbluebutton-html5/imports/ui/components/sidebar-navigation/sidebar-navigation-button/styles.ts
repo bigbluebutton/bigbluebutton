@@ -23,6 +23,11 @@ import { ListItemProps } from './types';
 const smallHeight = '(max-height: 40em)';
 
 export const ListItem = styled.div<ListItemProps>`
+  /* With the auxiliary panel open two buttons are active, and a name must be unique. */
+  html[data-bbb-vt]:not(:has(.bbb-sidebar-content-auxiliary)) &[aria-expanded='true'] {
+    view-transition-name: bbb-nav-active;
+  }
+
   position: relative;
   display: flex;
   flex-flow: column;

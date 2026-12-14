@@ -47,6 +47,8 @@ export const setBridge = (bridgeName) => {
   return screenShareBridge;
 };
 
+export const isLiveKitScreenshareBridge = () => screenShareBridge?.bridgeName === 'livekit';
+
 export const SCREENSHARE_MEDIA_ELEMENT_NAME = 'screenshareVideo';
 
 export const CONTENT_TYPE_CAMERA = 'camera';
@@ -56,13 +58,20 @@ export const isSharingVar = makeVar(false);
 export const sharingContentTypeVar = makeVar(false);
 export const cameraAsContentDeviceIdTypeVar = makeVar('');
 
+const projectMeetingForScreenshare = (m) => ({
+  componentsFlags: m.componentsFlags
+    ? {
+      hasScreenshare: m.componentsFlags.hasScreenshare,
+      hasCameraAsContent: m.componentsFlags.hasCameraAsContent,
+    }
+    : m.componentsFlags,
+});
+
 export const useScreenshare = () => {
   const {
     data: meeting,
     loading: meetingLoading,
-  } = useMeeting((m) => ({
-    componentsFlags: m.componentsFlags,
-  }));
+  } = useMeeting(projectMeetingForScreenshare);
 
   const { data, loading, error } = useDeduplicatedSubscription(
     SCREENSHARE_SUBSCRIPTION,

@@ -432,7 +432,11 @@ export async function initializePages(
   initOptions?: InitOptions,
 ): Promise<void> {
   const { isMultiUser, createParameter, joinParameter, testInfo, recordVideo } = initOptions || {};
-  const context = await browser.newContext(recordVideo ? { recordVideo: { dir: 'test-results/' } } : {});
+  // A context made here skips the config's contextOptions: reduced motion is set again.
+  const context = await browser.newContext({
+    reducedMotion: 'reduce',
+    ...(recordVideo ? { recordVideo: { dir: 'test-results/' } } : {}),
+  });
   const page = await context.newPage();
   await testInstance.initModPage(page, { createParameter, joinParameter, testInfo });
   if (isMultiUser) await testInstance.initUserPage(context, { createParameter, joinParameter, testInfo });

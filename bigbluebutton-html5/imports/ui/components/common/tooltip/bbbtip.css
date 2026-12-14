@@ -16,3 +16,11 @@
     /* allow multi-line tooltips through "\n" in the title */
     white-space: pre-line;
 }
+
+/* Motion (component.jsx): a fade with 4px toward the trigger, under html.bbbMotion. */
+.tippy-box[data-animation=bbb-motion] { transition-timing-function: var(--bbb-ease-out); }
+.tippy-box[data-animation=bbb-motion][data-state=hidden] { opacity: 0; }
+.tippy-box[data-animation=bbb-motion][data-placement^=top][data-state=hidden] { transform: translateY(4px); }
+.tippy-box[data-animation=bbb-motion][data-placement^=bottom][data-state=hidden] { transform: translateY(-4px); }
+.tippy-box[data-animation=bbb-motion][data-placement^=left][data-state=hidden] { transform: translateX(4px); }
+.tippy-box[data-animation=bbb-motion][data-placement^=right][data-state=hidden] { transform: translateX(-4px); }

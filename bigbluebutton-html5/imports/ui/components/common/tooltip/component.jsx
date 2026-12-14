@@ -2,24 +2,29 @@ import React, { Component } from 'react';
 import PropTypes from 'prop-types';
 import cx from 'classnames';
 import { ESCAPE } from '/imports/utils/keys';
-import { getSettingsSingletonInstance } from '/imports/ui/services/settings';
 import Tippy, { roundArrow } from 'tippy.js';
 import 'tippy.js/dist/svg-arrow.css';
-import 'tippy.js/animations/shift-away.css';
 import './bbbtip.css';
 import BaseButton from '/imports/ui/components/common/button/base/component';
 import ButtonEmoji from '/imports/ui/components/common/button/button-emoji/ButtonEmoji';
 import { uniqueId } from '/imports/utils/string-utils';
+import { DURATIONS, isMotionEnabled } from '/imports/ui/services/motion';
 
-const ANIMATION_DURATION = 350;
-const ANIMATION_DELAY = [150, 50];
-const DEFAULT_ANIMATION = 'shift-away';
 const ANIMATION_NONE = 'none';
+const MOTION_ANIMATION = 'bbb-motion';
+const SHOW_DELAY = 150;
 const TIP_OFFSET = [0, 10];
 
-// Every tooltip updates on its parent's renders; the animation setting only
-// changes when the user edits it, so the document-wide re-sync runs once per change.
-let syncedAnimations;
+// Tippy animation props: with interface motion on, a short fade after a longer wait (bbbtip.css);
+// otherwise none.
+const animationProps = () => (isMotionEnabled()
+  ? { animation: MOTION_ANIMATION, duration: DURATIONS.tooltip, delay: [DURATIONS.tooltipDelay, 0] }
+  : { animation: ANIMATION_NONE, duration: 0, delay: [SHOW_DELAY, 0] });
+
+// Every tooltip updates on its parent's renders; interface motion only changes with the
+// animations setting or the system's reduced-motion setting, so the document-wide re-sync runs
+// once per change.
+let syncedMotion;
 
 const propTypes = {
   title: PropTypes.string,
@@ -68,21 +73,14 @@ class Tooltip extends Component {
       trigger,
     } = this.props;
 
-    const Settings = getSettingsSingletonInstance();
-    const { animations } = Settings.application;
-
     const overridePlacement = placement ? placement : position;
-    let overrideDelay;
-    if (animations) {
-      overrideDelay = delay ? [delay, ANIMATION_DELAY[1]] : ANIMATION_DELAY;
-    } else {
-      overrideDelay = delay ? [delay, 0] : [ANIMATION_DELAY[0], 0];
-    }
+    const { animation, duration, delay: defaultDelay } = animationProps();
+    const overrideDelay = delay ? [delay, defaultDelay[1]] : defaultDelay;
 
     const options = {
       aria: null,
       allowHTML: false,
-      animation: animations ? DEFAULT_ANIMATION : ANIMATION_NONE,
+      animation,
       appendTo: document.body,
       arrow: roundArrow,
       popperOptions: {
@@ -98,7 +96,7 @@ class Tooltip extends Component {
       },
       content: title,
       delay: overrideDelay,
-      duration: animations ? ANIMATION_DURATION : 0,
+      duration,
       interactive: false,
       interactiveBorder: 10,
       onShow: this.onShow,
@@ -114,8 +112,6 @@ class Tooltip extends Component {
   }
 
   componentDidUpdate(prevProps) {
-    const Settings = getSettingsSingletonInstance();
-    const { animations } = Settings.application;
     const { title } = this.props;
 
     const elem = document.getElementById(this.tippySelectorId);
@@ -128,8 +124,9 @@ class Tooltip extends Component {
       ownTippy.popperInstance.update();
     }
 
-    if (animations === syncedAnimations) return;
-    syncedAnimations = animations;
+    const motion = isMotionEnabled();
+    if (motion === syncedMotion) return;
+    syncedMotion = motion;
 
     const elements = document.querySelectorAll('[id^="tippy-"]');
 
@@ -138,20 +135,16 @@ class Tooltip extends Component {
 
       if (!instance) return false;
 
-      const animation = animations ? DEFAULT_ANIMATION : ANIMATION_NONE;
+      const { animation } = animationProps();
 
       if (animation === instance.props.animation) return false;
 
       return true;
     }).forEach((e) => {
       const instance = e._tippy;
-      const newProps = {
-        animation: animations
-          ? DEFAULT_ANIMATION : ANIMATION_NONE,
-        duration: animations ? ANIMATION_DURATION : 0,
-      };
+      const { delay, ...newProps } = animationProps();
       if (!e.getAttribute("delay")) {
-        newProps["delay"] = animations ? ANIMATION_DELAY : [ANIMATION_DELAY[0], 0];
+        newProps.delay = delay;
       }
       instance.setProps(newProps);
     });

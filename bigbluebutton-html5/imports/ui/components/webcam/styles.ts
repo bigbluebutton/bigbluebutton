@@ -4,6 +4,10 @@ const Draggable = styled.div<{
   $isDraggable: boolean;
   $isDragging: boolean;
 }>`
+  html[data-bbb-vt] & {
+    view-transition-name: bbb-cameras;
+  }
+
   ${({ $isDraggable }) => $isDraggable && css`
     & > video {
       cursor: grabbing;

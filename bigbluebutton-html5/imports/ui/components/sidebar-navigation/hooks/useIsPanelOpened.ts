@@ -10,21 +10,23 @@ import { Input } from '/imports/ui/components/layout/layoutTypes';
 // useIsSpecificPanelOpened instead, which avoids re-rendering on unrelated
 // panel toggles.
 const useIsPanelOpened = () => {
-  const {
-    sidebarContentPanel,
-    isOpen: sidebarContentIsOpened,
-  } = layoutSelectInput((i: Input) => i.sidebarContent);
-  const {
-    sidebarContentPanel: sidebarContentPanelAuxiliary,
-    isOpen: sidebarContentPanelAuxiliaryIsOpened,
-  } = layoutSelectInput((i: Input) => i.sidebarContentAuxiliary);
+  const sidebarContentPanel = layoutSelectInput(
+    (i: Input) => i.sidebarContent.sidebarContentPanel,
+  );
+  const sidebarContentIsOpened = layoutSelectInput(
+    (i: Input) => i.sidebarContent.isOpen,
+  );
+  const sidebarContentPanelAuxiliary = layoutSelectInput(
+    (i: Input) => i.sidebarContentAuxiliary.sidebarContentPanel,
+  );
+  const sidebarContentPanelAuxiliaryIsOpened = layoutSelectInput(
+    (i: Input) => i.sidebarContentAuxiliary.isOpen,
+  );
 
-  return useCallback((panelId: string) => {
-    return (
-      (sidebarContentIsOpened === true && sidebarContentPanel === panelId)
-      || (sidebarContentPanelAuxiliaryIsOpened === true && sidebarContentPanelAuxiliary === panelId)
-    );
-  }, [
+  return useCallback((panelId: string) => (
+    (sidebarContentIsOpened === true && sidebarContentPanel === panelId)
+    || (sidebarContentPanelAuxiliaryIsOpened === true && sidebarContentPanelAuxiliary === panelId)
+  ), [
     sidebarContentPanel,
     sidebarContentIsOpened,
     sidebarContentPanelAuxiliary,

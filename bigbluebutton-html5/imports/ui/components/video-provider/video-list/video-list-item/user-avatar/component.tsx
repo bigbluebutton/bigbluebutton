@@ -40,6 +40,7 @@ const UserAvatarVideo: React.FC<UserAvatarVideoProps> = (props) => {
 
   return (
     <Styled.UserAvatarStyled
+      data-motion-avatar
       moderator={isModerator}
       presenter={presenter}
       dialIn={clientType === 'dial-in-user'}

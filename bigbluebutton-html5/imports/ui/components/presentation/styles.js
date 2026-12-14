@@ -1,4 +1,4 @@
-import styled from 'styled-components';
+import styled, { keyframes } from 'styled-components';
 import {
   innerToastWidth,
   toastIconSide,
@@ -120,7 +120,31 @@ const ToastDownload = styled.span`
   }
 `;
 
+const presentationWait = keyframes`from { opacity: 0; } to { opacity: 1; }`;
+
 const PresentationContainer = styled.div`
+  html[data-bbb-vt] & {
+    view-transition-name: bbb-presentation;
+  }
+
+  /* Restored or switched (services/motion/presentation.ts): the slide's box shows at once as a
+     panel surface, breathing if the wait runs long, and the slide fades in over it once the
+     whiteboard has it ready. The dark theme maps panels to its own var (app/styles.js). */
+  .bbbMotion &[data-motion-loading] #presentationInnerWrapper {
+    background-color: var(--darkreader-bg--color-white, ${colorWhite}) !important;
+  }
+  .bbbMotion &[data-motion-loading] :is(#presentationInnerWrapper > *, #presentationToolbarWrapper) {
+    opacity: 0;
+  }
+  .bbbMotion &[data-motion-loading] #presentationInnerWrapper::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: rgb(127 127 127 / 8%);
+    animation: ${presentationWait} 700ms var(--bbb-ease-in-out) 300ms infinite alternate both;
+  }
+
   display: flex;
   flex-direction: column;
   position: absolute;

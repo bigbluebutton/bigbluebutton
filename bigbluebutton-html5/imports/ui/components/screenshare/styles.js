@@ -27,6 +27,10 @@ const ScreenshareVideo = styled.video`
 `;
 
 const ScreenshareContainer = styled.div`
+  html[data-bbb-vt] & {
+    view-transition-name: bbb-screenshare;
+  }
+
   position: relative;
   background-color: ${colorContentBackground};
   width: 100%;

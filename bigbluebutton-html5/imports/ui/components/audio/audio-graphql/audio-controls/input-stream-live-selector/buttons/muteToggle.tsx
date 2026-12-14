@@ -89,8 +89,6 @@ export const MuteToggle: React.FC<MuteToggleProps> = ({
     ? `${intl.formatMessage(intlMessages.pushToTalk)}: M`
     : undefined;
   const tooltipLabel = withShortcut(label, toggleMuteShourtcut, pushToTalkHint);
-  const Settings = getSettingsSingletonInstance();
-  const animations = Settings?.application?.animations;
   const isKeyDown = useRef<boolean>(false);
   const cooldownActive = useRef<boolean>(false);
   const cooldownTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -198,7 +196,8 @@ export const MuteToggle: React.FC<MuteToggleProps> = ({
         circle
         accessKey={toggleMuteShourtcut}
         $talking={(talking && !mediaInterrupted) || undefined}
-        animations={animations}
+        data-talking={(talking && !mediaInterrupted) || undefined}
+        data-muted={muted || undefined}
         loading={isMuteLoading}
         data-test={muted ? 'unmuteMicButton' : 'muteMicButton'}
         hoverColor={listItemBgHover}
