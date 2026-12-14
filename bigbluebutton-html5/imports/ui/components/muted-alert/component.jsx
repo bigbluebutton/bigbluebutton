@@ -121,7 +121,11 @@ class MutedAlert extends Component {
     if (e.key !== ESCAPE) return;
     // Focus elsewhere (e.g. typing in the chat) stays where it is
     const warning = this.warningRef.current;
-    this.closeAlert(!!warning && warning.contains(document.activeElement));
+    if (warning?.contains(document.activeElement)) {
+      this.closeAlert(true);
+    } else {
+      this.hideAlert();
+    }
   }
 
   cloneMediaStream() {
