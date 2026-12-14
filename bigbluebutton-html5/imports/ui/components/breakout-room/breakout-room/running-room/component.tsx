@@ -26,6 +26,7 @@ import PanelHeader from '/imports/ui/components/common/panel-header/component';
 import { setBreakoutWindowRef } from '../service';
 import { useRoverNavigation, useStopMediaOnMainRoom } from '/imports/ui/components/breakout-room/hooks';
 import { notify } from '/imports/ui/services/notification';
+import { addAlert } from '/imports/ui/components/screenreader-alert/service';
 import logger from '/imports/startup/client/logger';
 import { useUserLiveKitMemberships } from '/imports/ui/components/livekit/memberships-manager/hooks';
 
@@ -77,6 +78,14 @@ const intlMessages = defineMessages({
   alreadyConnected: {
     id: 'app.createBreakoutRoom.alreadyConnected',
     description: 'Already in room label',
+  },
+  removedAndInvitedToast: {
+    id: 'app.createBreakoutRoom.removedAndInvitedToast',
+    description: 'Toast after removing a participant from one room and inviting them to another',
+  },
+  movedToUnassignedAnnouncement: {
+    id: 'app.createBreakoutRoom.movedToUnassignedAnnouncement',
+    description: 'Screen reader announcement after moving a participant to unassigned users',
   },
   inviteSentToast: {
     id: 'app.createBreakoutRoom.inviteSentToast',
@@ -134,9 +143,13 @@ const intlMessages = defineMessages({
     id: 'app.createBreakoutRoom.roomCardKeyboardInstructions',
     description: 'Keyboard instructions for navigating a running breakout room card',
   },
-  participants: {
-    id: 'app.userList.participantsTitle',
-    description: 'Participants label',
+  roomCardLabel: {
+    id: 'app.createBreakoutRoom.roomCardLabel',
+    description: 'Accessible room card label with participant count',
+  },
+  unassignedUsersCardLabel: {
+    id: 'app.createBreakoutRoom.unassignedUsersCardLabel',
+    description: 'Accessible unassigned users card label with participant count',
   },
 });
 
@@ -162,10 +175,11 @@ const RunningBreakoutRoom: React.FC<RunningBreakoutRoomProps> = ({
   const [megaphoneMessage, setMegaphoneMessage] = useState('');
 
   const [editingRoomId, setEditingRoomId] = useState<string | null>(null);
-  const [openMoveMenu, setOpenMoveMenu] = useState<string | null>(null);
   const roomNameRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const focusRoomNameId = useRef<string | null>(null);
-  const moveFocusTarget = useRef('breakoutBox-0');
+  const moveFocusTargets = useRef(new Map<string, string>());
+  const pendingUnassignAnnouncements = useRef(new Map<string, { roomId: string; userName: string }>());
+  const pendingUnassignFocus = useRef<{ userId: string; roomId: string } | null>(null);
 
   const [localRoomNames, setLocalRoomNames] = useState<Record<string, string>>({});
   const [requestingJoinForRoomId, setRequestingJoinForRoomId] = useState<string | null>(null);
@@ -225,6 +239,34 @@ const RunningBreakoutRoom: React.FC<RunningBreakoutRoomProps> = ({
       !u.isModerator || sendInvitationToModerators) && !assignedUserIds.has(u.userId)),
     [allUsers, assignedUserIds, sendInvitationToModerators],
   );
+
+  useEffect(() => {
+    const pending = pendingUnassignAnnouncements.current;
+    pending.forEach(({ roomId, userName }, unassignedUserId) => {
+      const room = breakouts.find((b) => b.breakoutRoomMeetingId === roomId);
+      if (room?.participants.some((p) => p.userId === unassignedUserId && !p.isAudioOnly)) return;
+
+      pending.delete(unassignedUserId);
+      addAlert(intl.formatMessage(intlMessages.movedToUnassignedAnnouncement, {
+        userName, count: unassignedUsers.length,
+      }));
+    });
+  }, [breakouts, intl, unassignedUsers]);
+
+  useEffect(() => {
+    const pending = pendingUnassignFocus.current;
+    if (!pending) return;
+
+    const room = breakouts.find((b) => b.breakoutRoomMeetingId === pending.roomId);
+    if (room?.participants.some((p) => p.userId === pending.userId && !p.isAudioOnly)) return;
+
+    pendingUnassignFocus.current = null;
+    if (document.activeElement === document.body) {
+      const target = document.getElementById(`running-${pending.userId}-main-move-button`)
+        ?? document.getElementById('breakoutBox-0');
+      target?.focus();
+    }
+  }, [breakouts]);
 
   useEffect(() => {
     if (!requestingJoinForRoomId) return;
@@ -326,13 +368,32 @@ const RunningBreakoutRoom: React.FC<RunningBreakoutRoomProps> = ({
     requestAnimationFrame(() => ghost.remove());
   };
 
-  const handleUnassignUser = useCallback((unassignedUserId: string, breakoutRoomMeetingId: string) => {
+  const handleUnassignUser = useCallback((
+    unassignedUserId: string,
+    breakoutRoomMeetingId: string,
+    userName: string,
+    restoreFocus = false,
+  ) => {
+    const focusRequest = restoreFocus
+      ? { userId: unassignedUserId, roomId: breakoutRoomMeetingId }
+      : null;
+    if (focusRequest) pendingUnassignFocus.current = focusRequest;
+    const pending = pendingUnassignAnnouncements.current;
+    const announcement = { roomId: breakoutRoomMeetingId, userName };
+    pending.set(unassignedUserId, announcement);
+
     breakoutRoomUnassignUser({
       variables: {
         userId: unassignedUserId,
         breakoutRoomMeetingId,
       },
     }).catch((err: unknown) => {
+      if (pending.get(unassignedUserId) === announcement) {
+        pending.delete(unassignedUserId);
+      }
+      if (focusRequest && pendingUnassignFocus.current === focusRequest) {
+        pendingUnassignFocus.current = null;
+      }
       logger.error(
         { logCode: 'breakout_unassign_user_failed', extraInfo: { error: err } },
         'Failed to unassign user from breakout room',
@@ -355,7 +416,7 @@ const RunningBreakoutRoom: React.FC<RunningBreakoutRoomProps> = ({
   ), [intl]);
 
   const roomCardLabel = useCallback((roomName: string, participantCount: number) => (
-    `${roomName}, ${intl.formatMessage(intlMessages.participants)}: ${participantCount}`
+    intl.formatMessage(intlMessages.roomCardLabel, { roomName, count: participantCount })
   ), [intl]);
 
   const moveUserBetweenRooms = useCallback((
@@ -366,7 +427,7 @@ const RunningBreakoutRoom: React.FC<RunningBreakoutRoomProps> = ({
   ) => {
     if (fromRoomMeetingId === toRoomMeetingId) return;
     if (toRoomMeetingId === meetingId) {
-      handleUnassignUser(movedUserId, fromRoomMeetingId);
+      handleUnassignUser(movedUserId, fromRoomMeetingId, userName);
       return;
     }
     breakoutRoomMoveUser({
@@ -378,10 +439,18 @@ const RunningBreakoutRoom: React.FC<RunningBreakoutRoomProps> = ({
     }).then(() => {
       const targetRoom = breakouts.find((b) => b.breakoutRoomMeetingId === toRoomMeetingId);
       const targetRoomName = targetRoom ? displayedRoomName(targetRoom) : '';
-      notify(intl.formatMessage(intlMessages.inviteSentToast, {
-        userName: userName || movedUserId,
-        roomName: targetRoomName,
-      }), 'success', 'user');
+      const sourceRoom = breakouts.find((b) => b.breakoutRoomMeetingId === fromRoomMeetingId);
+      const name = userName || movedUserId;
+      const message = sourceRoom
+        ? intl.formatMessage(intlMessages.removedAndInvitedToast, {
+          userName: name,
+          fromRoomName: displayedRoomName(sourceRoom),
+          toRoomName: targetRoomName,
+        })
+        : intl.formatMessage(intlMessages.inviteSentToast, {
+          userName: name, roomName: targetRoomName,
+        });
+      notify(message, 'success', 'user');
     }).catch((err: unknown) => logger.error(
       { logCode: 'breakout_move_user_failed', extraInfo: { error: err } },
       'Failed to move user between breakout rooms',
@@ -425,10 +494,18 @@ const RunningBreakoutRoom: React.FC<RunningBreakoutRoomProps> = ({
     'moveUserMenuButton',
     focusRoomNameFromCard,
   );
-  const closeMoveMenu = () => {
-    setOpenMoveMenu(null);
+  const closeMoveMenu = (triggerId: string) => {
+    // The menu can call its close callback before running the selected action.
     requestAnimationFrame(() => {
-      document.getElementById(moveFocusTarget.current)?.focus();
+      const destination = moveFocusTargets.current.get(triggerId);
+      moveFocusTargets.current.delete(triggerId);
+      if (!destination) return;
+
+      const trigger = document.getElementById(triggerId);
+      const { activeElement } = document;
+      if (activeElement === document.body || activeElement === trigger) {
+        document.getElementById(destination)?.focus();
+      }
     });
   };
 
@@ -497,13 +574,17 @@ const RunningBreakoutRoom: React.FC<RunningBreakoutRoomProps> = ({
           }}
           onDrop={handleDrop(meetingId)}
           id="breakoutBox-0"
+          role="group"
+          aria-label={intl.formatMessage(intlMessages.unassignedUsersCardLabel, {
+            count: unassignedUsers.length,
+          })}
           tabIndex={0}
           onKeyDown={rover}
           aria-describedby={RUNNING_KEYBOARD_INSTRUCTIONS_ID}
         >
           <Styled.UsersSectionHeader>
             <span>{intl.formatMessage(intlMessages.unassignedUsers)}</span>
-            <Styled.UserCount>{padNum(unassignedUsers.length)}</Styled.UserCount>
+            <Styled.UserCount aria-hidden="true">{padNum(unassignedUsers.length)}</Styled.UserCount>
           </Styled.UsersSectionHeader>
           <Styled.UsersList>
             {unassignedUsers
@@ -522,8 +603,7 @@ const RunningBreakoutRoom: React.FC<RunningBreakoutRoomProps> = ({
                     {user.userId === userId ? ` (${intl.formatMessage(intlMessages.you)})` : ''}
                   </span>
                   <BBBMenu
-                    open={openMoveMenu === `running-${user.userId}-main`}
-                    onCloseCallback={closeMoveMenu}
+                    onCloseCallback={() => closeMoveMenu(`running-${user.userId}-main-move-button`)}
                     trigger={(
                       <Styled.MoveUserBtn
                         id={`running-${user.userId}-main-move-button`}
@@ -534,12 +614,7 @@ const RunningBreakoutRoom: React.FC<RunningBreakoutRoomProps> = ({
                           intl.formatMessage(intlMessages.unassignedUsers),
                         )}
                         aria-haspopup="menu"
-                        aria-expanded={openMoveMenu === `running-${user.userId}-main`}
                         data-test="moveUserMenuButton"
-                        onClick={() => {
-                          moveFocusTarget.current = `running-${user.userId}-main-move-button`;
-                          setOpenMoveMenu(`running-${user.userId}-main`);
-                        }}
                       />
                     )}
                     actions={breakouts.map((room) => ({
@@ -550,7 +625,10 @@ const RunningBreakoutRoom: React.FC<RunningBreakoutRoomProps> = ({
                       ),
                       dataTest: `moveUserToRoom${room.sequence}`,
                       onClick: () => {
-                        moveFocusTarget.current = `breakoutBox-${room.sequence}`;
+                        moveFocusTargets.current.set(
+                          `running-${user.userId}-main-move-button`,
+                          `breakoutBox-${room.sequence}`,
+                        );
                         moveUserBetweenRooms(
                           user.userId,
                           meetingId,
@@ -637,7 +715,7 @@ const RunningBreakoutRoom: React.FC<RunningBreakoutRoomProps> = ({
                         {displayName}
                       </Styled.RoomCardName>
                     )}
-                    <Styled.RoomCardCountLeft>
+                    <Styled.RoomCardCountLeft aria-hidden="true">
                       {padNum(totalRoomUsers)}
                       <Icon iconName="user_list" />
                     </Styled.RoomCardCountLeft>
@@ -715,10 +793,9 @@ const RunningBreakoutRoom: React.FC<RunningBreakoutRoomProps> = ({
                               : ''}
                           </span>
                           <BBBMenu
-                            open={openMoveMenu === (
-                              `running-${participant.userId}-${breakout.breakoutRoomMeetingId}`
+                            onCloseCallback={() => closeMoveMenu(
+                              `running-${participant.userId}-${breakout.breakoutRoomMeetingId}-move-button`,
                             )}
-                            onCloseCallback={closeMoveMenu}
                             trigger={(
                               <Styled.MoveUserBtn
                                 id={(
@@ -728,18 +805,7 @@ const RunningBreakoutRoom: React.FC<RunningBreakoutRoomProps> = ({
                                 tabIndex={-1}
                                 aria-label={moveUserLabel(participant.user.name, displayName)}
                                 aria-haspopup="menu"
-                                aria-expanded={openMoveMenu === (
-                                  `running-${participant.userId}-${breakout.breakoutRoomMeetingId}`
-                                )}
                                 data-test="moveUserMenuButton"
-                                onClick={() => {
-                                  moveFocusTarget.current = (
-                                    `running-${participant.userId}-${breakout.breakoutRoomMeetingId}-move-button`
-                                  );
-                                  setOpenMoveMenu(
-                                    `running-${participant.userId}-${breakout.breakoutRoomMeetingId}`,
-                                  );
-                                }}
                               />
                             )}
                             actions={[
@@ -755,7 +821,10 @@ const RunningBreakoutRoom: React.FC<RunningBreakoutRoomProps> = ({
                                   ),
                                   dataTest: `moveUserToRoom${room.sequence}`,
                                   onClick: () => {
-                                    moveFocusTarget.current = `breakoutBox-${room.sequence}`;
+                                    moveFocusTargets.current.set(
+                                      `running-${participant.userId}-${breakout.breakoutRoomMeetingId}-move-button`,
+                                      `breakoutBox-${room.sequence}`,
+                                    );
                                     moveUserBetweenRooms(
                                       participant.userId,
                                       breakout.breakoutRoomMeetingId,
@@ -769,7 +838,10 @@ const RunningBreakoutRoom: React.FC<RunningBreakoutRoomProps> = ({
                                 label: intl.formatMessage(intlMessages.moveToMainRoom),
                                 dataTest: 'moveUserToMainRoom',
                                 onClick: () => {
-                                  moveFocusTarget.current = 'breakoutBox-0';
+                                  moveFocusTargets.current.set(
+                                    `running-${participant.userId}-${breakout.breakoutRoomMeetingId}-move-button`,
+                                    'breakoutBox-0',
+                                  );
                                   moveUserBetweenRooms(
                                     participant.userId,
                                     breakout.breakoutRoomMeetingId,
@@ -787,7 +859,12 @@ const RunningBreakoutRoom: React.FC<RunningBreakoutRoomProps> = ({
                             data-test="unassignUserFromBreakoutRoom"
                             onClick={(e: React.MouseEvent) => {
                               e.stopPropagation();
-                              handleUnassignUser(participant.userId, breakout.breakoutRoomMeetingId);
+                              handleUnassignUser(
+                                participant.userId,
+                                breakout.breakoutRoomMeetingId,
+                                participant.user.name,
+                                e.detail === 0,
+                              );
                             }}
                           >
                             ✕

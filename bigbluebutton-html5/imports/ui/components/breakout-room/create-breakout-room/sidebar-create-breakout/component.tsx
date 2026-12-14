@@ -666,7 +666,7 @@ const SidebarCreateBreakout: React.FC<SidebarCreateBreakoutProps> = ({
               ‹
             </Styled.RoomCountArrow>
           </TooltipContainer>
-          <Styled.RoomCountValue>
+          <Styled.RoomCountValue role="status">
             {roomPadNum(numberOfRooms)}
           </Styled.RoomCountValue>
           <TooltipContainer title={intl.formatMessage(intlMessages.increaseRooms)}>

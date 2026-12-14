@@ -433,6 +433,9 @@ export const UsersList = styled.div`
 `;
 
 export const UserItem = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   padding: 0.3rem 0;
   font-size: ${fontSizeBase};
   color: ${colorText};
@@ -540,7 +543,16 @@ export const RoomCardUserItem = styled.div`
   border-radius: 0.25rem;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+
+  & > span {
+    min-width: 0;
+    margin-inline-end: auto;
+    overflow-wrap: anywhere;
+  }
+
+  & > div {
+    flex-shrink: 0;
+  }
 
   &:hover {
     background: ${colorGrayUserListToolbar};
