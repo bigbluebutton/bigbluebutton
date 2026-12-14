@@ -804,6 +804,8 @@ jobs:
     strategy:
       fail-fast: false
     env:
+      # Later plugins can need browser revisions that the SDK does not use.
+      PLAYWRIGHT_SKIP_BROWSER_GC: "1"
       # --- Official plugin testing knobs (see .github/ci-tested-plugins.md) ---
       # How many official plugins are downloaded, built and tested at once. They are
       # independent of each other (each suite injects only its own manifest URL and
@@ -848,6 +850,8 @@ jobs:
           wget -O bigbluebutton-html-plugin-sdk.tar.gz $SDK_URL
           mkdir -p bigbluebutton-html-plugin-sdk
           tar -xzf bigbluebutton-html-plugin-sdk.tar.gz -C bigbluebutton-html-plugin-sdk --strip-components=1
+          # Override the SDK's local browser path so installs and tests use the restored cache.
+          echo "PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright" >> "$GITHUB_ENV"
           # the later steps build and serve every sample of this SDK version that has tests
           samples=""
           for dir in bigbluebutton-html-plugin-sdk/samples/*/tests; do
@@ -865,12 +869,13 @@ jobs:
           cache-dependency-path: |
             bigbluebutton-tests/bigbluebutton-html-plugin-sdk/package-lock.json
             bigbluebutton-tests/bigbluebutton-html-plugin-sdk/samples/**/package-lock.json
+            .github/ci-tested-plugins.json
       - name: PLAYWRIGHT CACHE - Restore Playwright binaries from cache
         id: cache
         uses: actions/cache/restore@v5
         with:
           path: ~/.cache/ms-playwright/
-          key: ${{ runner.os }}-playwright-chromium-bins-${{ hashFiles('bigbluebutton-tests/bigbluebutton-html-plugin-sdk/package-lock.json') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-playwright-plugins-${{ hashFiles('bigbluebutton-tests/bigbluebutton-html-plugin-sdk/package-lock.json', '.github/ci-tested-plugins.json') }}
       - name: Plugins SDK - Install node dependencies
         working-directory: ./bigbluebutton-tests/bigbluebutton-html-plugin-sdk
         run: |
@@ -893,7 +898,6 @@ jobs:
       - name: Build plugins SDK and publish to samples
         working-directory: ./bigbluebutton-tests/bigbluebutton-html-plugin-sdk
         run: |
-          npm ci
           npm run build
           ./scripts/publish-to-samples.sh
       - name: Build sample plugins (that contain tests) and copy built files to the plugin assets directory
@@ -916,7 +920,6 @@ jobs:
         working-directory: ./bigbluebutton-tests/bigbluebutton-html-plugin-sdk
         timeout-minutes: 25
         run: |
-          npm ci
           npx playwright install-deps chromium
           npx playwright install chromium
       - name: Prepare flaky test exclusions
