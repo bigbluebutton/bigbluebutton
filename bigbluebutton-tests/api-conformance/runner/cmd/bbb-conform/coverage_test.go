@@ -57,8 +57,9 @@ func TestCoverage(t *testing.T) {
 		// The baseline below reached endMeeting, which the run doesn't.
 		{"drop", []string{"--report", report, "--triage", triage, "--baseline", dropped, "--fail-on-drop"}, exitFailed,
 			"org.bigbluebutton.api.MeetingService#endMeeting", "more than the allowance of 0"},
+		// The whole line, which CI's coverage step reads for its annotation.
 		{"drop within the allowance", []string{"--report", report, "--triage", triage, "--baseline", dropped, "--fail-on-drop", "--drop-allowance", "1"}, exitOK,
-			"the allowance is 1", ""},
+			"\nwarning: 1 method(s) the baseline reached aren't reached now (the allowance is 1):\n", ""},
 		{"drop, warning only", []string{"--report", report, "--triage", triage, "--baseline", dropped}, exitOK, "aren't reached now", ""},
 		// The problems it gives are warnings, as in CI, but it loses what
 		// the baseline reached.
@@ -73,6 +74,18 @@ func TestCoverage(t *testing.T) {
 				t.Errorf("exit %d, stdout %q, stderr %q", code, stdout.String(), stderr.String())
 			}
 		})
+	}
+	// A run that fails on a drop still writes its own baseline, which CI
+	// puts in its artifact: here the same as the one written above.
+	afterDrop := filepath.Join(out, "after-drop.json")
+	var dropOut, dropErr bytes.Buffer
+	if code := run([]string{"coverage", "--report", report, "--triage", triage, "--baseline", dropped, "--fail-on-drop", "--write-baseline", afterDrop}, &dropOut, &dropErr); code != exitFailed {
+		t.Errorf("drop with --write-baseline: exit %d, stderr %q", code, dropErr.String())
+	}
+	if got, err := os.ReadFile(afterDrop); err != nil {
+		t.Errorf("drop with --write-baseline: %v", err)
+	} else if want, err := os.ReadFile(baseline); err != nil || !bytes.Equal(got, want) {
+		t.Errorf("drop with --write-baseline: wrote %s, want the run's own baseline", got)
 	}
 	// A triage entry the report doesn't have fails the run, which leaves
 	// the baseline as it was and still writes the summary.

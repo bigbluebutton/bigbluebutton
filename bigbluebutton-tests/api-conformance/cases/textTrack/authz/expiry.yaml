@@ -22,10 +22,10 @@ steps:
       returncode: SUCCESS
       jsonpath:
         $.response.tracks[0].href: {regex: '/subtitles_en\.vtt$'}
-        $.response.tracks[1].href: {regex: '/captions_fr-CA\.vtt$'}
+        $.response.tracks[1].href: {regex: '/caption_fr-CA\.vtt$'}
     capture: {en: "$.response.tracks[0].href", fr: "$.response.tracks[1].href"}
   - route: texttrack-authz
-    headers: {x-textTrack-token: '${match(fr, "/textTrack/([0-9a-f]{40})/")}', x-textTrack-recordId: *rid, x-textTrack-track: captions_fr-CA.vtt}
+    headers: {x-textTrack-token: '${match(fr, "/textTrack/([0-9a-f]{40})/")}', x-textTrack-recordId: *rid, x-textTrack-track: caption_fr-CA.vtt}
     expect: {status: 200, body: authorized}
   - wait: 61m
   - route: texttrack-authz

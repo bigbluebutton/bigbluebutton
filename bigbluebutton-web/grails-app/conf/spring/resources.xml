@@ -281,6 +281,7 @@ with BigBlueButton; if not, see <http://www.gnu.org/licenses/>.
         <property name="endWhenNoModeratorDelayInMinutes" value="${endWhenNoModeratorDelayInMinutes}"/>
         <property name="disabledFeatures" value="${disabledFeatures}"/>
         <property name="notifyRecordingIsOn" value="${notifyRecordingIsOn}"/>
+        <property name="extractPresentationSpeakerNotes" value="${extractPresentationSpeakerNotes:false}"/>
         <property name="defaultKeepEvents" value="${defaultKeepEvents}"/>
         <property name="allowRevealOfBBBVersion" value="${allowRevealOfBBBVersion}"/>
         <property name="allowOverrideClientSettingsOnCreateCall" value="${allowOverrideClientSettingsOnCreateCall}"/>

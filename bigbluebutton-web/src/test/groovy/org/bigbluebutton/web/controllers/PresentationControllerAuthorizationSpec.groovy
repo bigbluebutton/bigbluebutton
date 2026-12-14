@@ -26,6 +26,7 @@ class PresentationControllerAuthorizationSpec extends Specification implements C
     def meetingService = new MeetingService()
     meetingService.addUserSession(SESSION, userSession)
     controller.meetingService = meetingService
+    controller.pageTokenKey = SECRET
     controller.presentationService = new PresentationService(
       presentationDir: presentationDir.absolutePath,
       pageTokenSecret: SECRET

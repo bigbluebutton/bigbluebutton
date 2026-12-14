@@ -14,19 +14,38 @@ const ToolbarContainer = styled.div`
   align-items: center;
 `;
 
-const ToolbarItem = styled.div<{ disabled?: boolean, hasText?: boolean }>`
-  cursor: pointer;
-  color: ${({ hasText }) => (hasText ? colorPrimary : colorGrayIcons)};
-
+const buttonReset = `
+  appearance: none;
+  background: none;
+  border: none;
+  margin: 0;
+  padding: 0;
+  font: inherit;
   line-height: 1;
+  border-radius: 0.25rem;
+  cursor: pointer;
 
-  ${({ disabled }) => disabled && `
-    cursor: not-allowed;
-  `}
+  &:focus-visible {
+    outline: 2px solid ${colorPrimary};
+    outline-offset: 2px;
+  }
 `;
 
-const MoreItems = styled.div`
-  cursor: pointer;
+const ToolbarItemAnchor = styled.span`
+  display: inline-flex;
+`;
+
+const ToolbarItem = styled.button<{ hasText?: boolean }>`
+  ${buttonReset}
+  color: ${({ hasText }) => (hasText ? colorPrimary : colorGrayIcons)};
+
+  &:disabled {
+    cursor: not-allowed;
+  }
+`;
+
+const MoreItems = styled.button`
+  ${buttonReset}
   color: ${colorGrayIcons};
 `;
 
@@ -36,6 +55,7 @@ const Pipe = styled.span`
 
 export default {
   ToolbarContainer,
+  ToolbarItemAnchor,
   ToolbarItem,
   MoreItems,
   Pipe,

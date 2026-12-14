@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Route presentation-slides, XML",
+  "description": "Every recorded answer of this shape, as the recordings hold it: normalized, so masked values read <time>, <random> and so on. Made by bbb-conform schemas from the recordings: record the cases again and run it, rather than edit this file.",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/success"
+    }
+  ],
+  "$defs": {
+    "success": {
+      "type": "object",
+      "properties": {
+        "conference": {
+          "type": "object",
+          "properties": {
+            "@id": {
+              "type": "string",
+              "enum": [
+                "<sha1(meetingID)>-<time>"
+              ]
+            },
+            "@room": {
+              "type": "string",
+              "enum": [
+                "<sha1(meetingID)>-<time>"
+              ]
+            },
+            "presentation": {
+              "type": "object",
+              "properties": {
+                "@name": {
+                  "type": "string",
+                  "enum": [
+                    "<sha1(?)>-<time>"
+                  ]
+                },
+                "slides": {
+                  "type": "object",
+                  "properties": {
+                    "@count": {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+$"
+                    },
+                    "slide": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "@name": {
+                            "type": "string"
+                          },
+                          "@number": {
+                            "type": "string",
+                            "pattern": "^-?[0-9]+$"
+                          },
+                          "@textfile": {
+                            "type": "string"
+                          },
+                          "@thumb": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "@name",
+                          "@number",
+                          "@textfile",
+                          "@thumb"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "@count",
+                    "slide"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "@name",
+                "slides"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "@id",
+            "@room",
+            "presentation"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "conference"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

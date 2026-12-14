@@ -19,6 +19,19 @@ vars:
   # CLAMAV=1), which gives the target the clamav capability: the cases that
   # scan presentations need one. Without it, they are skipped.
   clamav: {env: BBB_CLAMAV, capability: clamav}
+  # Set where bbb-web runs the shipped value of each setting that no profile
+  # switches, apart from the host, the salt and fetchUrlAllowedLocalHosts:
+  # Tier 1 sets BBB_SHIPPED_SETTINGS. A full install made for testing may
+  # not: .github/actions/install-bbb turns
+  # allowOverrideClientSettingsOnCreateCall on for the Playwright suite. A
+  # case that checks the shipped value of a setting such a server changes
+  # requires shipped-settings, and is skipped there.
+  shippedSettings: {env: BBB_SHIPPED_SETTINGS, capability: shipped-settings}
+  # Set where nothing processes recordings, so a recorded meeting is never
+  # archived: Tier 1, which has no record-and-playback, sets
+  # BBB_RECORDINGS_UNPROCESSED. On a full install, record-and-playback
+  # archives each recorded meeting once it ends.
+  recordingsUnprocessed: {env: BBB_RECORDINGS_UNPROCESSED, capability: recordings-unprocessed}
 # Routes come from UrlMappings.groovy and bbb-web.nginx. The nginx-internal
 # authorization hooks can't be reached through nginx, so cases call them on
 # bbb-web itself: set BBB_WEB_DIRECT_URL (e.g. http://127.0.0.1:8090) to run
@@ -30,6 +43,8 @@ routes:
   # Like the routes below, it assumes bbb-web under /bigbluebutton/, so it
   # matches the API prefix BBB_URL gives only when BBB_URL ends there.
   api-root:                  {path: "/bigbluebutton/api/"}
+  # bbb-web's root, which UrlMappings.groovy maps to the version response.
+  root:                      {path: "/bigbluebutton/"}
   presentation-upload:       {path: "/bigbluebutton/presentation/{authzToken}/upload"}
   presentation-test-convert: {path: "/bigbluebutton/presentation/test-convert"}
   presentation-slides:       {path: "/bigbluebutton/presentation/{conference}/{room}/{presentationName}/slides"}
@@ -81,4 +96,9 @@ profiles:
   leftover-page-token-keys: {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" leftover-page-token-keys'}
   clamav-scan-unreachable: {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" clamav-scan-unreachable'}
   pod-limit:             {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" pod-limit'}
+  short-rate-windows:    {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" short-rate-windows'}
+  short-keepalive:       {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" short-keepalive'}
+  short-sessions-cleanup: {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" short-sessions-cleanup'}
+  plugin-manifest-refresh: {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" plugin-manifest-refresh'}
+  server-documents:      {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" server-documents'}
   default:               {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" default'}

@@ -202,6 +202,8 @@ const MediaSharingModal: React.FC<MediaSharingModalProps> = ({
   };
 
   useEffect(() => {
+    if (!open) return undefined;
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === KEYS.ESCAPE) {
         handleClose();
@@ -462,6 +464,9 @@ const MediaSharingModal: React.FC<MediaSharingModalProps> = ({
     <Styled.Overlay onClick={handleClose}>
       {/* Stop propagation so that clicking inside the modal doesn't close it */}
       <Styled.ModalContainer
+        role="dialog"
+        aria-labelledby={amIPresenter ? 'media-sharing-title' : undefined}
+        aria-label={!amIPresenter ? intl.formatMessage(intlMessages.mediaSharingTitle) : undefined}
         onClick={(e) => e.stopPropagation()}
         isMobile={isMobile}
         isRTL={isRTL}
@@ -474,7 +479,7 @@ const MediaSharingModal: React.FC<MediaSharingModalProps> = ({
           : (
             <>
               <Styled.HeaderContainer className="bbb-media-sharing__header">
-                <h2>{intl.formatMessage(intlMessages.mediaSharingTitle)}</h2>
+                <h2 id="media-sharing-title">{intl.formatMessage(intlMessages.mediaSharingTitle)}</h2>
                 <IconButton onClick={handleClose} size="small">
                   <CloseIcon />
                 </IconButton>

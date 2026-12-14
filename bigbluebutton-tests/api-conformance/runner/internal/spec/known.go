@@ -6,6 +6,7 @@ package spec
 var knownCapabilities = set(
 	"akka", "presence", "recordings-fs", "callbacks", "presentation-conversion",
 	"bus", "fs", "redis", "clamav", "full-stack", "turn",
+	"shipped-settings", "recordings-unprocessed",
 )
 
 // KnownCapabilities lists the capabilities cases can require, sorted.

@@ -7,9 +7,9 @@ import java.security.MessageDigest
 
 class BootStrapSpec extends Specification {
 
-  def "startup rejects unusable effective secrets"() {
+  def "startup rejects an unusable API secret"() {
     given:
-    def bootstrap = new BootStrap(securitySalt: apiSecret, pageTokenSecret: pageSecret)
+    def bootstrap = new BootStrap(securitySalt: apiSecret)
 
     when:
     bootstrap.init(null)
@@ -18,25 +18,23 @@ class BootStrapSpec extends Specification {
     def error = thrown(IllegalStateException)
     error.message.contains('bbb-conf --setsecret')
     !error.message.contains(apiSecret ?: 'value-not-present')
-    !error.message.contains(pageSecret ?: 'value-not-present')
 
     where:
-    apiSecret              | pageSecret
-    ''                     | 'proper-page-secret'
-    'proper-api-secret'    | ''
-    'CHANGE_ME_API_SECRET' | 'proper-page-secret'
-    'proper-api-secret'    | 'CHANGE_ME_PAGE_TOKEN_SECRET'
+    apiSecret << ['', 'CHANGE_ME_API_SECRET']
   }
 
-  def "startup accepts independent configured secrets"() {
+  def "startup accepts a usable API secret whatever an old pageTokenSecret holds"() {
     given:
-    def bootstrap = new BootStrap(
-      securitySalt: 'proper-api-secret',
-      pageTokenSecret: 'proper-page-secret'
-    )
+    def bootstrap = new BootStrap(securitySalt: 'proper-api-secret', pageTokenSecret: pageSecret)
 
-    expect:
-    bootstrap.init(null) == null
+    when:
+    bootstrap.init(null)
+
+    then:
+    noExceptionThrown()
+
+    where:
+    pageSecret << ['', 'CHANGE_ME_PAGE_TOKEN_SECRET', 'proper-page-secret']
   }
 
   def "startup rejects a value matching the configured retired fingerprint"() {
@@ -60,14 +58,14 @@ class BootStrapSpec extends Specification {
     new BootStrap().retiredDefaultSha256 == 'f85c8c2934b5a89cea99f26c887ecef1216d900e8652bba4ac9a7982d68ec96a'
   }
 
-  def "source properties contain distinct unusable defaults"() {
+  def "source properties ship the unusable API secret default and no pageTokenSecret"() {
     given:
     Properties properties = new Properties()
     new File('grails-app/conf/bigbluebutton.properties').withInputStream { properties.load(it) }
 
     expect:
     properties.getProperty('securitySalt') == 'CHANGE_ME_API_SECRET'
-    properties.getProperty('pageTokenSecret') == 'CHANGE_ME_PAGE_TOKEN_SECRET'
+    properties.getProperty('pageTokenSecret') == null
   }
 
   private static String sha256(String value) {
