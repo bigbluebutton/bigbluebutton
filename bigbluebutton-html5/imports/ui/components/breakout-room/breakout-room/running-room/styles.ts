@@ -271,6 +271,11 @@ export const UserItem = styled.div`
   user-select: none;
   border-radius: 0.25rem;
 
+  & > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
   &:hover {
     background: ${colorGrayUserListToolbar};
   }
@@ -388,13 +393,22 @@ export const RoomCardUserList = styled.div`
 export const RoomCardUserItem = styled.div`
   display: flex;
   align-items: center;
-  justify-content: space-between;
   padding: 0.25rem 0.25rem;
   font-size: ${fontSizeBase};
   color: ${colorText};
   cursor: grab;
   user-select: none;
   border-radius: 0.25rem;
+
+  & > span {
+    min-width: 0;
+    margin-inline-end: auto;
+    overflow-wrap: anywhere;
+  }
+
+  & > div {
+    flex-shrink: 0;
+  }
 
   &:hover {
     background: ${colorGrayUserListToolbar};
