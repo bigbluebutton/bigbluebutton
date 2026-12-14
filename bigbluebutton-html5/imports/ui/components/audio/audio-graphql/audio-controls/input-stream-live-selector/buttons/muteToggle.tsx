@@ -100,15 +100,7 @@ export const MuteToggle: React.FC<MuteToggleProps> = ({
   // from the keyboard or its close button, instead of dropping it
   const focusMuteToggle = useCallback(() => {
     const button = containerRef.current?.querySelector<HTMLButtonElement>('.bbb-mute-toggle');
-    if (button && !button.disabled) {
-      button.focus();
-      return;
-    }
-
-    containerRef.current
-      ?.closest('#ActionsBar')
-      ?.querySelector<HTMLElement>('.bbb-audio-dropdown')
-      ?.focus();
+    if (button && !button.disabled) button.focus();
   }, []);
 
   const COOLDOWN_TIME = 800;

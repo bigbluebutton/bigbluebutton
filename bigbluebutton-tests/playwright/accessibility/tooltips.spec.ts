@@ -1,4 +1,4 @@
-import { devices, expect, Locator, Page as PlaywrightPage, TestInfo } from '@playwright/test';
+import { expect, Locator, Page as PlaywrightPage, TestInfo } from '@playwright/test';
 
 import { ELEMENT_WAIT_EXTRA_LONG_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
@@ -119,31 +119,6 @@ test.describe.parallel('Accessible muted alert', { tag: ['@ci', '@media'] }, () 
     await expect(modPage.locator(e.closeMutedAlert)).toBeHidden();
     await expect(modPage.locator(e.unmuteMicButton)).toBeFocused();
   });
-
-  for (const layout of ['desktop', 'phone', 'phone landscape'] as const) {
-    test(`closing the alert focuses the audio menu when mute is disabled (${layout})`, async ({
-      browser,
-      context,
-      page,
-    }, testInfo) => {
-      const meetingContext =
-        layout === 'desktop'
-          ? context
-          : await browser.newContext(layout === 'phone' ? devices['Pixel 7'] : devices['Pixel 7 landscape']);
-      const meetingPage = layout === 'desktop' ? page : await meetingContext.newPage();
-      const session = new MultiUsers(browser, meetingContext);
-      await joinWithMutedAlert(session, meetingPage, testInfo);
-      const modPage = session.modPage.page;
-
-      await modPage.locator(e.closeMutedAlert).focus();
-      await modPage.locator('.bbb-mute-toggle').evaluate((button) => {
-        button.setAttribute('disabled', '');
-      });
-      await modPage.keyboard.press('Enter');
-      await expect(modPage.locator(e.closeMutedAlert)).toBeHidden();
-      await expect(modPage.locator('[data-test="audioDropdownMenu"]')).toBeFocused();
-    });
-  }
 
   test('Esc on the alert gives the focus back to the microphone', async ({ browser, context, page }, testInfo) => {
     const session = new MultiUsers(browser, context);
