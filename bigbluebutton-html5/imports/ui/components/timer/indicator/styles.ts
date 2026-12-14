@@ -53,8 +53,13 @@ const hiddenStyle = `
   }
 `;
 
-const TimerButton = styled.div<TimerButtonProps>`
+const TimerButton = styled.button<TimerButtonProps>`
   @include highContrastOutline();
+  appearance: none;
+  padding: 0;
+  font-family: inherit;
+  line-height: inherit;
+  text-align: inherit;
   cursor: pointer;
   color: white;
   font-weight: ${timerFontWeight};

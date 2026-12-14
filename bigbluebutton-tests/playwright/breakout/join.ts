@@ -5,6 +5,7 @@ import { elements as e } from '../core/elements';
 import { getMeetingInfo } from '../core/endpoints';
 import { graphql, readRows } from '../core/graphql';
 import { Page } from '../core/page';
+import { getDefaultLocaleValue } from '../core/util';
 import {
   getCurrentSlideSrc,
   hasCurrentPresentationToastElement,
@@ -72,6 +73,36 @@ async function confirmRedirectClosesBreakout(breakoutUserPage: Page) {
 }
 
 export class Join extends Create {
+  // The attendee's panel reads the remaining time as one phrase tied to its label, and the card with the
+  // assigned room is a named group whose room number square is not read on its own.
+  async panelAccessibilityTest() {
+    if (!this?.userPage) throw new Error('userPage not initialized');
+
+    const { page } = this.userPage;
+    await this.userPage.waitAndClick(e.breakoutRoomSidebarButton);
+
+    const durationLabel = getDefaultLocaleValue('app.createBreakoutRoom.durationOfBreakout');
+    const countdown = page.getByRole('group', { name: durationLabel });
+    await expect(countdown, 'should group the remaining time under its label').toBeVisible();
+    await expect(page.locator(e.breakoutRemainingTime)).toHaveAttribute('aria-hidden', 'true');
+    await expect(
+      countdown,
+      'should describe the remaining time as a phrase instead of separate pieces',
+    ).toHaveAccessibleDescription(/^(\d+ hours?, )?(\d+ minutes?, )?\d+ seconds?$/);
+    await expect(page.locator(e.breakoutRemainingAccessibleTime)).toHaveText(
+      /^(\d+ hours?(, | )?)?(\d+ minutes?(, | )?)?(\d+ seconds?)?$/,
+    );
+
+    const roomName = getDefaultLocaleValue('app.createBreakoutRoom.room').replace('{roomNumber}', '1');
+    const cardName = getDefaultLocaleValue('app.createBreakoutRoom.youAreInRoom').replace('{roomName}', roomName);
+    const card = page.getByRole('group', { name: cardName });
+    await expect(card, 'should expose the room card as a named group').toBeVisible();
+    await expect(
+      card.getByText('1', { exact: true }),
+      'should not expose the room number square on its own',
+    ).toHaveAttribute('aria-hidden', 'true');
+  }
+
   async joinRoom(shouldJoinAudio = false, shouldJoinVideo = false) {
     if (!this?.modPage) throw new Error('modPage not initialized');
     if (!this?.userPage) throw new Error('userPage not initialized');

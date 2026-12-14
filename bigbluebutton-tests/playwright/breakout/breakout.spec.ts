@@ -252,6 +252,13 @@ test.describe.parallel('Breakout', { tag: '@ci' }, () => {
       await join.joinRoom();
     });
 
+    test('Breakout panel reads the remaining time and the room card', async ({ browser, context, page }, testInfo) => {
+      const join = new Join(browser, context);
+      await join.initPages(page, testInfo);
+      await join.create();
+      await join.panelAccessibilityTest();
+    });
+
     test('Join Breakout room and share webcam', { tag: '@media' }, async ({ browser, context, page }, testInfo) => {
       const join = new Join(browser, context);
       await join.initPages(page, testInfo);

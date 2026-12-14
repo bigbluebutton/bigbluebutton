@@ -390,6 +390,37 @@ export class Timer extends MultiUsers {
     expect(pageErrors, 'role changes should not cause uncaught timer errors').toEqual([]);
   }
 
+  // The indicator is a native button: Enter and Space start and pause the timer for the moderator,
+  // and do nothing for the attendee, whose indicator stays focusable (aria-disabled, not disabled).
+  async timerIndicatorKeyboardTest() {
+    await this.openTimerAndStopwatch();
+    await this.modPage.hasElementDisabled(e.timerButton, 'should open the panel in timer mode');
+    const moderatorIndicator = this.modPage.page.locator(e.timerIndicator);
+    const attendeeIndicator = this.userPage.page.locator(e.timerIndicator);
+    await expect(moderatorIndicator).toHaveAccessibleName('Start timer');
+
+    await moderatorIndicator.focus();
+    await this.modPage.page.keyboard.press('Enter');
+    await expect(moderatorIndicator, 'should start the timer with Enter').toHaveAccessibleName('Pause timer');
+    await expect(attendeeIndicator).toHaveAccessibleName('Timer running');
+    await this.modPage.page.keyboard.press('Space');
+    await expect(moderatorIndicator, 'should pause the timer with Space').toHaveAccessibleName('Start timer');
+    await this.modPage.page.keyboard.press('Space');
+    await expect(moderatorIndicator, 'should start the timer with Space').toHaveAccessibleName('Pause timer');
+    await this.modPage.page.keyboard.press('Enter');
+    await expect(moderatorIndicator, 'should pause the timer with Enter').toHaveAccessibleName('Start timer');
+
+    await attendeeIndicator.focus();
+    await expect(attendeeIndicator, 'should keep the attendee indicator focusable').toBeFocused();
+    await expect(attendeeIndicator).toHaveAttribute('aria-disabled', 'true');
+    await this.userPage.page.keyboard.press('Enter');
+    await this.userPage.page.keyboard.press('Space');
+    await expect(attendeeIndicator, 'should not let the attendee start the timer').toHaveAccessibleName(
+      'Timer stopped',
+    );
+    await expect(moderatorIndicator).toHaveAccessibleName('Start timer');
+  }
+
   async openTimerAndStopwatch() {
     await this.modPage.waitForSelector(e.whiteboard);
     await this.modPage.waitAndClick(e.timerStopwatchFeature);

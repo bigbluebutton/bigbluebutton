@@ -296,10 +296,9 @@ const UserActions: React.FC<UserActionProps> = (props) => {
             trigger={(
               <Styled.DropdownTrigger
                 className="bbb-webcam__name"
-                tabIndex={0}
+                type="button"
                 data-test="dropdownWebcamButton"
                 $isRTL={isRTL}
-                role="button"
               >
                 {displayName}
               </Styled.DropdownTrigger>

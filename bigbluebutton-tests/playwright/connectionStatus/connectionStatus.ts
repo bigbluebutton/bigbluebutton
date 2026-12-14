@@ -3,10 +3,12 @@ import { expect } from '@playwright/test';
 import { ELEMENT_WAIT_EXTRA_LONG_TIME, ELEMENT_WAIT_LONGER_TIME, ELEMENT_WAIT_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
 import { readRows } from '../core/graphql';
+import { getDefaultLocaleValue } from '../core/util';
 import { MultiUsers } from '../user/multiusers';
 import { checkNetworkStatus, expectHeartbeatsAccepted, type HeartbeatFrames, openConnectionStatus } from './util';
 
 // public.stats.lastEntriesCap in settings.yml
+const MAX_TAB_PRESSES = 40;
 const HISTORY_CAP = 20;
 const HISTORY_FILL_TIMEOUT = 60000;
 const HISTORY_QUERY =
@@ -63,6 +65,39 @@ export class ConnectionStatus extends MultiUsers {
       );
       await expect(connectionStatusButton).not.toHaveAttribute('aria-label', normalAccessibleName || '');
       await this.modPage.hasElement(e.connectionStatusLevel, 'should expose the connection level as text');
+    } finally {
+      await this.modPage.page.unroute('**/rtt-check**');
+    }
+  }
+
+  // The link is a native button: it is reachable with Tab and Enter or Space open the data savings settings.
+  async linkToSettingsKeyboardTest(key: 'Enter' | 'Space') {
+    await this.modPage.page.route('**/rtt-check**', async (route) => {
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 1500);
+      });
+      await route.continue();
+    });
+
+    try {
+      await openConnectionStatus(this.modPage);
+      await this.modPage.hasElement(
+        e.connectionStatusLinkToSettings,
+        'should display the link to settings',
+        ELEMENT_WAIT_EXTRA_LONG_TIME,
+      );
+      const link = this.modPage.page.locator(e.connectionStatusLinkToSettings);
+      await expect(link).toHaveAccessibleName(getDefaultLocaleValue('app.connection-status.settings'));
+
+      let reachedByTab = false;
+      for (let i = 0; i < MAX_TAB_PRESSES && !reachedByTab; i += 1) {
+        await this.modPage.page.keyboard.press('Tab');
+        reachedByTab = await link.evaluate((element) => element === document.activeElement);
+      }
+      expect(reachedByTab, 'should reach the link to settings with Tab').toBe(true);
+
+      await this.modPage.page.keyboard.press(key);
+      await this.modPage.waitForSelector(e.dataSavingsTab);
     } finally {
       await this.modPage.page.unroute('**/rtt-check**');
     }

@@ -34,7 +34,52 @@ export const CONSTRAINT_OBJECT_PROFILES_MODULE = [
   ']]></module></modules>',
 ].join('');
 
+// Long enough for a key that is still down when the menu opens to reach the first item on keyup.
+const KEY_HOLD_TIME = 250;
+
 export class Webcam extends Page {
+  // The webcam name is a native button. Holding Space or Enter opens the menu, focuses its first item
+  // and runs no action: the first item of the own webcam is "disable self view".
+  async keyboardOpensWebcamMenu() {
+    const { skipVideoPreview, skipVideoPreviewOnFirstJoin, videoPreviewTimeout } = this.settings || {};
+    await this.shareWebcam({
+      shouldConfirmSharing: !(skipVideoPreview || skipVideoPreviewOnFirstJoin),
+      videoPreviewTimeout,
+    });
+    const trigger = this.page.locator(e.dropdownWebcamButton).filter({ hasText: this.username });
+    const firstItem = this.page.locator(e.selfViewDisableBtn);
+
+    for (const key of ['Space', 'Enter']) {
+      await trigger.focus();
+      await this.page.keyboard.down(key);
+      await this.page.waitForTimeout(KEY_HOLD_TIME);
+      await this.page.keyboard.up(key);
+      await expect(trigger, `should open the webcam menu with ${key}`).toHaveAttribute('aria-expanded', 'true');
+      await expect(firstItem, `should focus the first item after opening with ${key}`).toBeFocused();
+      await this.page.waitForTimeout(KEY_HOLD_TIME);
+      await expect(firstItem, `should keep the menu open after releasing ${key}`).toBeVisible();
+      await expect(
+        this.page.locator(e.webcamMirroredVideoContainer),
+        `should not run the first item (disable self view) when opening the menu with ${key}`,
+      ).toBeVisible();
+      await this.page.keyboard.press('Escape');
+      await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    }
+  }
+
+  // Same held-key check on a menu whose trigger is a native button already (the options menu).
+  async keyboardOpensOptionsMenu() {
+    const trigger = this.page.locator(e.optionsButton);
+    const firstItem = this.page.locator('#app-settings-dropdown-menu li[role="menuitem"]:has(.icon-bbb-fullscreen)');
+    await trigger.focus();
+    await this.page.keyboard.down('Space');
+    await this.page.waitForTimeout(KEY_HOLD_TIME);
+    await this.page.keyboard.up('Space');
+    await expect(firstItem, 'should focus the first item after opening the options menu with Space').toBeFocused();
+    await this.page.waitForTimeout(KEY_HOLD_TIME);
+    await expect(firstItem, 'should keep the options menu open after releasing Space').toBeVisible();
+  }
+
   async share() {
     const { skipVideoPreview, skipVideoPreviewOnFirstJoin, videoPreviewTimeout } = this.settings || {};
 

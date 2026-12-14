@@ -218,11 +218,10 @@ const TimerIndicator: React.FC<TimerIndicatorProps> = ({
           running={running}
           $disabled={!isModerator}
           hide={sidebarNavigationIsOpen && sidebarContentIsOpen && !running}
-          role="button"
+          type="button"
           aria-label={accessibleName}
           aria-describedby="timerIndicatorAccessibleTime"
           aria-disabled={!isModerator}
-          tabIndex={0}
           onClick={isModerator ? onClick : () => {}}
           className="bbb-timer-indicator__button"
           data-test="timeIndicator"

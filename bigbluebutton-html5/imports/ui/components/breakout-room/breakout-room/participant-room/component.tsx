@@ -258,8 +258,11 @@ const ParticipantBreakoutRoom: React.FC<ParticipantBreakoutRoomProps> = ({
   const renderRoomInfo = () => {
     if (isInBreakout) {
       return (
-        <Styled.InfoCard>
-          <Styled.RoomNumberSquare>
+        <Styled.InfoCard
+          role="group"
+          aria-label={intl.formatMessage(intlMessages.youAreInRoom, { roomName: selfRoomName })}
+        >
+          <Styled.RoomNumberSquare aria-hidden>
             {selfRoomSequence}
           </Styled.RoomNumberSquare>
           <Styled.InfoText>
@@ -271,8 +274,11 @@ const ParticipantBreakoutRoom: React.FC<ParticipantBreakoutRoomProps> = ({
     if (userRoom) {
       const isCurrentlyInRoom = userRoom.isUserCurrentlyInRoom;
       return (
-        <Styled.InfoCard>
-          <Styled.RoomNumberSquare>
+        <Styled.InfoCard
+          role="group"
+          aria-label={intl.formatMessage(intlMessages.youAreInRoom, { roomName: userRoomName })}
+        >
+          <Styled.RoomNumberSquare aria-hidden>
             {userRoom.sequence}
           </Styled.RoomNumberSquare>
           <Styled.InfoText>

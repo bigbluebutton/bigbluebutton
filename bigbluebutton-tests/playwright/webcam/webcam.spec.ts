@@ -21,6 +21,13 @@ test.describe.parallel('Webcam', { tag: ['@ci', '@media'] }, () => {
     await webcam.share();
   });
 
+  test('Webcam menu opens with Space and Enter without running an action', async ({ browser, page }, testInfo) => {
+    const webcam = new Webcam(browser, page);
+    await webcam.init(true, { testInfo });
+    await webcam.keyboardOpensWebcamMenu();
+    await webcam.keyboardOpensOptionsMenu();
+  });
+
   test('Checks content of webcam', async ({ browser, page }, testInfo) => {
     const webcam = new Webcam(browser, page);
     await webcam.init(true, { testInfo });

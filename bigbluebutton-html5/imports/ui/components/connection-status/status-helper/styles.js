@@ -34,7 +34,12 @@ const Label = styled.div`
   margin: .25rem 0 .5rem;
 `;
 
-const Settings = styled.span`
+const Settings = styled.button`
+  appearance: none;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
   color: ${colorPrimary};
   cursor: pointer;
 

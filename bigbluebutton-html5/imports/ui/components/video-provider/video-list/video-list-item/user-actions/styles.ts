@@ -4,12 +4,20 @@ import styled from 'styled-components';
 import { colorOffWhite } from '/imports/ui/stylesheets/styled-components/palette';
 import { fontSizeSmaller } from '/imports/ui/stylesheets/styled-components/typography';
 import Button from '/imports/ui/components/common/button/component';
-import { TextElipsis, DivElipsis } from '/imports/ui/stylesheets/styled-components/placeholders';
+import { TextElipsis } from '/imports/ui/stylesheets/styled-components/placeholders';
 import { landscape, mediumUp } from '/imports/ui/stylesheets/styled-components/breakpoints';
 
-const DropdownTrigger = styled(DivElipsis)<{
+const DropdownTrigger = styled.button<{
   $isRTL: boolean;
 }>`
+  min-width: 0;
+  display: inline-block;
+  appearance: none;
+  border: none;
+  margin: 0;
+  font-family: inherit;
+  line-height: inherit;
+  text-align: start;
   user-select: none;
   position: relative;
   // Keep the background with 0.5 opacity, but leave the text with 1

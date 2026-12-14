@@ -105,7 +105,8 @@ class ConnectionStatusIcon extends PureComponent {
               <Styled.Settings
                 // eslint-disable-next-line
                 onClick={this.openAdjustSettings.bind(this)}
-                role="button"
+                type="button"
+                data-test="connectionStatusLinkToSettings"
               >
                 {intl.formatMessage(intlMessages.settings)}
               </Styled.Settings>

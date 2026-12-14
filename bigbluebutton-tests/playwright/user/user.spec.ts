@@ -274,6 +274,12 @@ test.describe.parallel('User', { tag: '@ci' }, () => {
       await timer.timerCountdownForAttendeeTest();
     });
 
+    test('Timer indicator works with Enter and Space', async ({ browser, context, page }, testInfo) => {
+      const timer = new Timer(browser, context);
+      await timer.initPages(page, testInfo);
+      await timer.timerIndicatorKeyboardTest();
+    });
+
     test('Closes timer panel on demotion', async ({ browser, context, page }, testInfo) => {
       const timer = new Timer(browser, context);
       await timer.initPages(page, testInfo);
