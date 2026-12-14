@@ -1,0 +1,356 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "getMeetingInfo, XML",
+  "description": "Every recorded answer of this shape, as the recordings hold it: normalized, so masked values read <time>, <random> and so on. Made by bbb-conform schemas from the recordings: record the cases again and run it, rather than edit this file.",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/success"
+    },
+    {
+      "$ref": "#/$defs/error"
+    }
+  ],
+  "$defs": {
+    "success": {
+      "type": "object",
+      "properties": {
+        "response": {
+          "type": "object",
+          "properties": {
+            "returncode": {
+              "type": "string",
+              "enum": [
+                "SUCCESS"
+              ]
+            },
+            "meetingName": {
+              "type": "string"
+            },
+            "meetingID": {
+              "type": "string"
+            },
+            "internalMeetingID": {
+              "type": "string",
+              "enum": [
+                "<sha1(meetingID)>-<time>"
+              ]
+            },
+            "createTime": {
+              "type": "string",
+              "enum": [
+                "<time>"
+              ]
+            },
+            "createDate": {
+              "type": "string",
+              "enum": [
+                "<date>"
+              ]
+            },
+            "voiceBridge": {
+              "type": "string",
+              "enum": [
+                "<random>"
+              ]
+            },
+            "dialNumber": {
+              "type": "string"
+            },
+            "attendeePW": {
+              "type": "string"
+            },
+            "moderatorPW": {
+              "type": "string"
+            },
+            "running": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "duration": {
+              "type": "string",
+              "pattern": "^-?[0-9]+$"
+            },
+            "hasUserJoined": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "recording": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "hasBeenForciblyEnded": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "startTime": {
+              "type": "string",
+              "enum": [
+                "<time>"
+              ]
+            },
+            "endTime": {
+              "type": "string",
+              "enum": [
+                "<time>"
+              ]
+            },
+            "participantCount": {
+              "type": "string",
+              "pattern": "^-?[0-9]+$"
+            },
+            "listenerCount": {
+              "type": "string",
+              "pattern": "^-?[0-9]+$"
+            },
+            "voiceParticipantCount": {
+              "type": "string",
+              "pattern": "^-?[0-9]+$"
+            },
+            "videoCount": {
+              "type": "string",
+              "pattern": "^-?[0-9]+$"
+            },
+            "maxUsers": {
+              "type": "string",
+              "pattern": "^-?[0-9]+$"
+            },
+            "moderatorCount": {
+              "type": "string",
+              "pattern": "^-?[0-9]+$"
+            },
+            "attendees": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "attendee": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "userID": {
+                            "type": "string"
+                          },
+                          "fullName": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "type": "string"
+                          },
+                          "isPresenter": {
+                            "type": "string",
+                            "enum": [
+                              "true",
+                              "false"
+                            ]
+                          },
+                          "isListeningOnly": {
+                            "type": "string",
+                            "enum": [
+                              "true",
+                              "false"
+                            ]
+                          },
+                          "hasJoinedVoice": {
+                            "type": "string",
+                            "enum": [
+                              "true",
+                              "false"
+                            ]
+                          },
+                          "hasVideo": {
+                            "type": "string",
+                            "enum": [
+                              "true",
+                              "false"
+                            ]
+                          },
+                          "clientType": {
+                            "type": "string"
+                          },
+                          "customdata": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "string"
+                                }
+                              },
+                              {
+                                "type": "string",
+                                "enum": [
+                                  ""
+                                ]
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "userID",
+                          "fullName",
+                          "role",
+                          "isPresenter",
+                          "isListeningOnly",
+                          "hasJoinedVoice",
+                          "hasVideo",
+                          "clientType",
+                          "customdata"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "attendee"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    ""
+                  ]
+                }
+              ]
+            },
+            "metadata": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    ""
+                  ]
+                }
+              ]
+            },
+            "isBreakout": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "breakoutRooms": {
+              "type": "object",
+              "properties": {
+                "breakout": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "<sha1(?)>-<time>"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "breakout"
+              ],
+              "additionalProperties": false
+            },
+            "parentMeetingID": {
+              "type": "string",
+              "enum": [
+                "<sha1(meetingID)>-<time>"
+              ]
+            },
+            "sequence": {
+              "type": "string",
+              "pattern": "^-?[0-9]+$"
+            },
+            "freeJoin": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          "required": [
+            "returncode",
+            "meetingName",
+            "meetingID",
+            "internalMeetingID",
+            "createTime",
+            "createDate",
+            "voiceBridge",
+            "dialNumber",
+            "attendeePW",
+            "moderatorPW",
+            "running",
+            "duration",
+            "hasUserJoined",
+            "recording",
+            "hasBeenForciblyEnded",
+            "startTime",
+            "endTime",
+            "participantCount",
+            "listenerCount",
+            "voiceParticipantCount",
+            "videoCount",
+            "maxUsers",
+            "moderatorCount",
+            "attendees",
+            "metadata",
+            "isBreakout"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "response"
+      ],
+      "additionalProperties": false
+    },
+    "error": {
+      "type": "object",
+      "properties": {
+        "response": {
+          "type": "object",
+          "properties": {
+            "returncode": {
+              "type": "string",
+              "enum": [
+                "FAILED"
+              ]
+            },
+            "messageKey": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "returncode",
+            "messageKey",
+            "message"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "response"
+      ],
+      "additionalProperties": false
+    }
+  }
+}
