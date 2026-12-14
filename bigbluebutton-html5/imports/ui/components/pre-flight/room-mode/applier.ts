@@ -3,12 +3,8 @@ import { useMutation } from '@apollo/client';
 import logger from '/imports/startup/client/logger';
 import useCurrentUser from '/imports/ui/core/hooks/useCurrentUser';
 import useMeeting from '/imports/ui/core/hooks/useMeeting';
-import { SET_LOCK_SETTINGS_PROPS, SET_WEBCAM_ONLY_FOR_MODERATOR } from '/imports/ui/components/lock-viewers/mutations';
 import { lockSettingsVariables } from '/imports/ui/components/lock-viewers/service';
-import { SET_POLICY } from '/imports/ui/components/user-list/guest-management/waiting-users/mutations';
-import { SET_MUTED } from '/imports/ui/components/user-list/crowd-action-buttons/mutations';
-import { USER_SET_WHITEBOARD_WRITE_ACCESS } from '/imports/ui/components/presentation/mutations';
-import { SET_ROOM_MODE, UPDATE_ROOM_CONFIG } from './mutations';
+import { APPLY_ROOM_MODE } from './mutations';
 import { getRoomMode, RoomModeDefinition } from './modes';
 import {
   ResolvedRoomModeSettings,
@@ -19,7 +15,7 @@ import {
 import useRoomModeBase from './base';
 import { isLockSettingsAvailable } from '../features';
 
-// How long the room waits for the mode after SetRoomMode.
+// How long the room waits for the mode after the apply.
 export const ROOM_MODE_WAIT_TIMEOUT = 10000;
 // The longest the room waits after the join, from the meeting data to the mode
 // showing.
@@ -28,11 +24,33 @@ const ROOM_MODE_POLL_INTERVAL = 100;
 
 type LockSettingsVariables = ReturnType<typeof lockSettingsVariables>;
 
+interface ApplyRoomModeSettings {
+  lockSettings?: LockSettingsVariables;
+  webcamsOnlyForModerator?: boolean;
+  guestPolicy?: string;
+  muteOnStart?: boolean;
+  multiUserWhiteboard?: boolean;
+  roomConfig?: Record<string, boolean>;
+}
+
+// Another moderator set a mode first: the server leaves the room as they set it.
+export class RoomModeClaimLostError extends Error {
+  // The mode that won.
+  roomMode: string | undefined;
+
+  constructor(roomMode: string | undefined) {
+    super('another moderator set the room mode first');
+    this.name = 'RoomModeClaimLostError';
+    this.roomMode = roomMode;
+  }
+}
+
 // Names the step that failed, so the log says where the apply stopped.
 const inStep = async (step: string, run: () => Promise<unknown>): Promise<void> => {
   try {
     await run();
   } catch (error) {
+    if (error instanceof RoomModeClaimLostError) throw error;
     throw new Error(`${step}: ${(error as Error).message}`);
   }
 };
@@ -40,11 +58,16 @@ const inStep = async (step: string, run: () => Promise<unknown>): Promise<void> 
 const waitForRoomMode = (
   roomModeRef: MutableRefObject<string | undefined>,
   modeId: string,
+  expectedRoomMode?: string,
 ) => new Promise<void>((resolve, reject) => {
   const deadline = Date.now() + ROOM_MODE_WAIT_TIMEOUT;
   const check = () => {
-    if (roomModeRef.current === modeId) {
+    const roomMode = roomModeRef.current;
+    if (roomMode === modeId) {
       resolve();
+    } else if (expectedRoomMode !== undefined && roomMode !== undefined && roomMode !== expectedRoomMode) {
+      // Any other mode showing on a claimed room is the one that won.
+      reject(new RoomModeClaimLostError(roomMode));
     } else if (Date.now() >= deadline) {
       reject(new Error('the room did not show the mode'));
     } else {
@@ -56,12 +79,13 @@ const waitForRoomMode = (
 
 export interface RoomModeApplier {
   ready: boolean;
-  // isCancelled is checked before each step: once true, the steps not yet sent
-  // are skipped, though one already sent may still land.
+  // isCancelled is read before sending: an apply already sent lands whole.
+  // expectedRoomMode claims the room; RoomModeClaimLostError says another mode won.
   apply: (
     mode: RoomModeDefinition,
     settings: ResolvedRoomModeSettings,
     isCancelled?: () => boolean,
+    expectedRoomMode?: string,
   ) => Promise<void>;
 }
 
@@ -71,12 +95,12 @@ export interface RoomModeApplier {
  * new mode's preset leaves out goes back to the room as it was created;
  * everything else stays as the room has it: a lock no mode sets, a change made
  * by hand, and an edit applied with the previous mode, which counts as one. A
- * room feature goes back to allowed, as every room is created. Only
- * what differs from the room's state is sent, in order, and the mode last. The
- * mode showing on the user is the proof: the server answers only after
- * publishing, and these commands run in order on the same meeting actor, so
- * the earlier ones have landed. In a room created before the server kept its
- * base, what the previous mode set stays as it is.
+ * room feature goes back to allowed, as every room is created. Only what
+ * differs from the room is sent, in one command with the mode. The server
+ * applies it all at once, the mode last, and notices the room only when the
+ * mode changed. The mode showing on the user is the proof the apply landed.
+ * In a room created before the server kept its base, what the previous mode
+ * set stays as it is.
  */
 export const useRoomModeApplier = (): RoomModeApplier => {
   const { data: meeting } = useMeeting((m) => ({
@@ -90,13 +114,7 @@ export const useRoomModeApplier = (): RoomModeApplier => {
   const roomModeRef = useRef<string | undefined>(undefined);
   roomModeRef.current = currentUser?.meeting?.roomMode;
 
-  const [setLockSettingsProps] = useMutation(SET_LOCK_SETTINGS_PROPS);
-  const [setWebcamOnlyForModerator] = useMutation(SET_WEBCAM_ONLY_FOR_MODERATOR);
-  const [setPolicy] = useMutation(SET_POLICY);
-  const [setMuted] = useMutation(SET_MUTED);
-  const [setWhiteboardWriteAccess] = useMutation(USER_SET_WHITEBOARD_WRITE_ACCESS);
-  const [setRoomModeMutation] = useMutation(SET_ROOM_MODE);
-  const [updateRoomConfig] = useMutation(UPDATE_ROOM_CONFIG);
+  const [applyRoomMode] = useMutation(APPLY_ROOM_MODE);
 
   const lockSettings = meeting?.lockSettings;
   // The static snapshot carries usersPolicies too, without the whiteboard flag:
@@ -113,6 +131,7 @@ export const useRoomModeApplier = (): RoomModeApplier => {
     mode: RoomModeDefinition,
     settings: ResolvedRoomModeSettings,
     isCancelled: () => boolean = () => false,
+    expectedRoomMode?: string,
   ) => {
     const step = (name: string, run: () => Promise<unknown>) => {
       if (isCancelled()) throw new Error(`${name}: cancelled`);
@@ -121,6 +140,11 @@ export const useRoomModeApplier = (): RoomModeApplier => {
 
     if (isBreakout) throw new Error('room modes do not apply to breakout rooms');
     if (!lockSettings || !usersPolicies) throw new Error('the meeting data has not arrived');
+    // The server would refuse it: nothing is sent.
+    if (expectedRoomMode !== undefined && roomModeRef.current !== expectedRoomMode) {
+      throw new RoomModeClaimLostError(roomModeRef.current);
+    }
+    const applySettings: ApplyRoomModeSettings = {};
 
     // A setting the mode and the edits leave out goes back to the base only
     // when the previous mode set it and the new one does not (one it sets but
@@ -162,32 +186,22 @@ export const useRoomModeApplier = (): RoomModeApplier => {
       .some((key) => next[key] !== current[key]);
     // A room with lock settings disabled ignores them, webcams only for moderator included.
     const lockSettingsAvailable = isLockSettingsAvailable();
-    if (lockChanged && lockSettingsAvailable) {
-      await step('lock settings', () => setLockSettingsProps({ variables: next }));
-    }
+    if (lockChanged && lockSettingsAvailable) applySettings.lockSettings = next;
 
     const { webcamsOnlyForModerator } = mode.preset.automatic;
     if (lockSettingsAvailable && webcamsOnlyForModerator !== usersPolicies.webcamsOnlyForModerator) {
-      await step('webcams only for moderator', () => setWebcamOnlyForModerator({
-        variables: { webcamsOnlyForModerator },
-      }));
+      applySettings.webcamsOnlyForModerator = webcamsOnlyForModerator;
     }
 
     if (guestPolicy !== undefined && guestPolicy !== usersPolicies.guestPolicy) {
-      await step('guest policy', () => setPolicy({ variables: { guestPolicy } }));
+      applySettings.guestPolicy = guestPolicy;
     }
 
-    // exceptPresenter stays false: the mute-all button's true does not store muteOnStart.
-    if (joinMuted !== undefined) {
-      await step('join muted', () => setMuted({
-        variables: { muted: joinMuted, exceptPresenter: false },
-      }));
-    }
+    // Always sent: the server changes it only when it differs from the room's.
+    if (joinMuted !== undefined) applySettings.muteOnStart = joinMuted;
 
     if (whiteboard !== undefined && whiteboard !== usersPolicies.multiUserWhiteboardEnabled) {
-      await step('whiteboard', () => setWhiteboardWriteAccess({
-        variables: { userIds: [], allUsers: true, whiteboardWriteAccess: whiteboard },
-      }));
+      applySettings.multiUserWhiteboard = whiteboard;
     }
 
     // Only the keys the create left on, and only those that differ from the room's.
@@ -200,25 +214,19 @@ export const useRoomModeApplier = (): RoomModeApplier => {
         if ((roomConfig?.[key] ?? true) !== value) roomConfigChanges[key] = value;
       });
     });
-    if (Object.keys(roomConfigChanges).length > 0) {
-      await step('room config', () => updateRoomConfig({ variables: { roomConfig: roomConfigChanges } }));
-    }
+    if (Object.keys(roomConfigChanges).length > 0) applySettings.roomConfig = roomConfigChanges;
 
-    await step('set room mode', () => setRoomModeMutation({ variables: { roomMode: mode.id } }));
-    await step('wait for room mode', () => waitForRoomMode(roomModeRef, mode.id));
+    await step('apply room mode', () => applyRoomMode({
+      variables: { roomMode: mode.id, expectedRoomMode, settings: applySettings },
+    }));
+    await step('wait for room mode', () => waitForRoomMode(roomModeRef, mode.id, expectedRoomMode));
   }, [
     isBreakout,
     lockSettings,
     usersPolicies,
     base,
     roomConfig,
-    setLockSettingsProps,
-    setWebcamOnlyForModerator,
-    setPolicy,
-    setMuted,
-    setWhiteboardWriteAccess,
-    setRoomModeMutation,
-    updateRoomConfig,
+    applyRoomMode,
   ]);
 
   return { ready, apply };

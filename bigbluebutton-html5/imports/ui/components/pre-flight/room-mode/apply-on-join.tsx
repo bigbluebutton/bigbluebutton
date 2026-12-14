@@ -13,7 +13,7 @@ import {
 } from '/imports/ui/components/user-list/user-list-participants/queries';
 import { getRoomMode } from './modes';
 import roomModeHandoffVar, { roomModeHandoffTakerVar } from './handoff';
-import { ROOM_MODE_APPLY_TIMEOUT, useRoomModeApplier } from './applier';
+import { ROOM_MODE_APPLY_TIMEOUT, RoomModeClaimLostError, useRoomModeApplier } from './applier';
 import {
   ResolvedRoomModeSettings,
   RoomModeChoice,
@@ -29,6 +29,10 @@ const intlMessages = defineMessages({
   notAppliedModeSet: {
     id: 'app.preFlight.roomMode.notAppliedModeSet',
     description: 'Toast when the picked room mode is not applied because another moderator set one during the join',
+  },
+  notAppliedModeInUse: {
+    id: 'app.preFlight.roomMode.notAppliedModeInUse',
+    description: 'Toast when another moderator set the picked room mode during the join',
   },
   openRoomModes: {
     id: 'app.preFlight.roomMode.openRoomModes',
@@ -63,19 +67,31 @@ const RoomModeHandoffAction: React.FC<RoomModeHandoffActionProps> = ({ label, ha
   );
 };
 
+const NOT_APPLIED_MESSAGES = {
+  roomRunning: intlMessages.notAppliedRoomRunning,
+  modeSet: intlMessages.notAppliedModeSet,
+  modeInUse: intlMessages.notAppliedModeInUse,
+};
+
+// A pick for the mode in use is handed over only for its edits: without them
+// there is nothing left to apply.
+export const roomModeHandoff = (choice: RoomModeChoice, inUse: boolean): RoomModeChoice | undefined => (
+  !inUse || Object.keys(choice.edits).length > 0 ? choice : undefined
+);
+
 /**
- * The pick never reaches the room in either case, so the moderator is told
- * why. Given a pick to hand over, the notice also offers the settings
- * window's Room modes tab, with that pick pre-selected.
+ * The pick never reaches the room, so the moderator is told why. Given a pick
+ * to hand over, the notice also offers the Room modes tab with it pre-selected.
  */
 export const notifyRoomModeNotApplied = (
   intl: IntlShape,
-  reason: 'roomRunning' | 'modeSet',
+  reason: keyof typeof NOT_APPLIED_MESSAGES,
   handoff?: RoomModeChoice,
 ) => {
-  const message = reason === 'roomRunning'
-    ? intlMessages.notAppliedRoomRunning
-    : intlMessages.notAppliedModeSet;
+  // The server's notice for a lost claim carries no pick: it never replaces
+  // the one that does.
+  if (!handoff && toast.isActive(NOT_APPLIED_TOAST_ID)) return;
+  const message = NOT_APPLIED_MESSAGES[reason];
   const action = handoff && (
     <RoomModeHandoffAction
       label={intl.formatMessage(intlMessages.openRoomModes)}
@@ -119,8 +135,7 @@ const RoomModeApplyOnJoin: React.FC<RoomModeApplyOnJoinProps> = ({
   const { data: currentUser } = useCurrentUser((u) => ({ userId: u.userId }));
   const userId = currentUser?.userId;
   // Another moderator in the room means it is already running: a mode is never
-  // applied over a running room, since what they changed would be undone and
-  // everyone would get a toast per setting.
+  // applied over a running room, since what they changed would be undone.
   const otherModeratorsWhere = useMemo(() => ({
     isModerator: { _eq: true },
     bot: { _eq: false },
@@ -168,6 +183,20 @@ const RoomModeApplyOnJoin: React.FC<RoomModeApplyOnJoinProps> = ({
     onDoneRef.current();
   };
 
+  const lose = (winner: string | undefined) => {
+    if (doneRef.current) return;
+    doneRef.current = true;
+
+    const { modeId, edits } = choiceRef.current;
+    const inUse = winner === modeId;
+    logger.info({
+      logCode: 'pre_flight_room_mode_apply_skipped',
+      extraInfo: { modeId, reason: inUse ? 'same room mode already set' : 'room mode already set' },
+    }, 'Room mode not applied: another moderator set one first');
+    notifyRoomModeNotApplied(intl, inUse ? 'modeInUse' : 'modeSet', roomModeHandoff({ modeId, edits }, inUse));
+    onDoneRef.current();
+  };
+
   useEffect(() => {
     // Covers the meeting data that never arrives and a mutation that never answers.
     const timer = setTimeout(() => finish('timed out'), ROOM_MODE_APPLY_TIMEOUT);
@@ -192,9 +221,14 @@ const RoomModeApplyOnJoin: React.FC<RoomModeApplyOnJoinProps> = ({
     }
 
     const settings = settingsToApply(mode, edits, roomValuesRef.current);
-    apply(mode, settings, () => doneRef.current)
+    // Claims the room without a mode: one claim lands, and the server leaves
+    // the others out.
+    apply(mode, settings, () => doneRef.current, '')
       .then(() => finish(undefined, settings))
-      .catch((error) => finish((error as Error).message || 'unknown error'));
+      .catch((error) => {
+        if (error instanceof RoomModeClaimLostError) lose(error.roomMode);
+        else finish((error as Error).message || 'unknown error');
+      });
   }, [ready, otherModerators]);
 
   return null;

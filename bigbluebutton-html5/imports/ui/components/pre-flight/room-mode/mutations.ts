@@ -1,16 +1,13 @@
 import { gql } from '@apollo/client';
 
-export const SET_ROOM_MODE = gql`
-  mutation SetRoomMode($roomMode: String!) {
-    meetingSetRoomMode(roomMode: $roomMode)
+// The mode and every setting it changes, in one command: the server applies
+// them together and notices the room only when the mode changes. settings
+// carries only what changes; expectedRoomMode, when sent, is the mode the room
+// must still have for the apply to land.
+export const APPLY_ROOM_MODE = gql`
+  mutation ApplyRoomMode($roomMode: String!, $expectedRoomMode: String, $settings: json!) {
+    meetingApplyRoomMode(roomMode: $roomMode, expectedRoomMode: $expectedRoomMode, settings: $settings)
   }
 `;
 
-// Takes only the keys to change; the server keeps the others.
-export const UPDATE_ROOM_CONFIG = gql`
-  mutation UpdateRoomConfig($roomConfig: json!) {
-    meetingUpdateRoomConfig(roomConfig: $roomConfig)
-  }
-`;
-
-export default { SET_ROOM_MODE, UPDATE_ROOM_CONFIG };
+export default { APPLY_ROOM_MODE };
