@@ -3,19 +3,22 @@
 Measured on 2026-10-09 against BBB 4.0.0-rc.5 (bbb-web built from 0a2ccd433e, poppler 24.02.0,
 LibreOffice 25.8). A fixture keeps `expect: measure` until it appears here; when the server's
 behaviour changes on purpose, update the entry and regenerate.
+
+Since #26813 (2026-11-30), bbb-web refuses a document given to create or insertDocument whose type
+it doesn't take with INVALID_MIME_TYPE, instead of dropping it in silence.
 """
 
 OBSERVED = {
-    "pdf-zero-byte": {"expect": "dropped", "pages": 0, "checks": ["outcome"]},
+    "pdf-zero-byte": {"expect": "rejected:INVALID_MIME_TYPE", "pages": 0, "checks": ["outcome"]},
     "pdf-truncated-1000b": {"expect": "rejected:PAGE_COUNT_FAILED", "pages": 0, "checks": ["outcome"]},
     "pdf-header-only": {"expect": "rejected:PAGE_COUNT_FAILED", "pages": 0, "checks": ["outcome"]},
     "pdf-encrypted-user-pw": {"expect": "rejected:PAGE_COUNT_FAILED", "pages": 0, "checks": ["outcome"]},
     "pdf-encrypted-owner-only": {"expect": "converted", "pages": 3, "kind": "vector"},
     "pdf-recursive-dicts": {"expect": "converted", "pages": 2, "kind": "vector"},
     "img-webp-lossless": {"expect": "converted", "pages": 1, "kind": "vector"},
-    "img-svg-upload": {"expect": "dropped", "pages": 0, "checks": ["outcome"]},
-    "img-gif-2frame": {"expect": "dropped", "pages": 0, "checks": ["outcome"]},
-    "img-tiff-2page": {"expect": "dropped", "pages": 0, "checks": ["outcome"]},
+    "img-svg-upload": {"expect": "rejected:INVALID_MIME_TYPE", "pages": 0, "checks": ["outcome"]},
+    "img-gif-2frame": {"expect": "rejected:INVALID_MIME_TYPE", "pages": 0, "checks": ["outcome"]},
+    "img-tiff-2page": {"expect": "rejected:INVALID_MIME_TYPE", "pages": 0, "checks": ["outcome"]},
     "off-odg-one-page": {"expect": "converted", "pages": 1, "kind": "vector"},
     # pages that only had to be "any" because a <filter> triggers the cairo-vs-splash comparison
     "pdf-smask-luminosity": {"kind": {"defaults": "vector", "low-thresholds": "raster"}},

@@ -33,7 +33,7 @@ cd bigbluebutton && docker compose up -d
 
 `docker/compose/install.sh` checks the Docker versions, downloads `docker-compose.yml`, `.env.sample` and `docker/compose/` into `./bigbluebutton` and writes `.env` with the domain, its IPv4 address, the email and new secrets; an existing `.env` is kept. `BBB_REPO` and `BBB_BRANCH` choose the GitHub repository and the branch, tag or commit to download from (default `bigbluebutton/bigbluebutton` and `v4.1.x-develop`), `BBB_DIR` the target directory (default `bigbluebutton`), e.g. `curl ... | BBB_DIR=bbb sh -s -- <domain>`. Without the script: copy these files from the repository, `cp .env.sample .env` and set every value.
 
-The images come from the registry (`docker compose pull`, or the first `up`); no local build is needed. `BBB_IMAGE_TAG` is a branch tag such as `v4.1.x-develop`, or `v4.1.x-develop-<commit>` to pin a set of images built together. `BBB_IMAGE_REGISTRY` (default `ghcr.io/bigbluebutton/bigbluebutton`) points to another registry with the same image names, e.g. a mirror.
+The images come from the registry (`docker compose pull`, or the first `up`); no local build is needed. `BBB_IMAGE_TAG` is a release tag such as `v4.1.0-alpha.1`, a branch tag such as `v4.1.x-develop`, or `v4.1.x-develop-<commit>` to pin a set of images built together. `BBB_IMAGE_REGISTRY` (default `ghcr.io/bigbluebutton/bigbluebutton`) points to another registry with the same image names, e.g. a mirror.
 
 `COMPOSE_PROFILES` in `.env` selects the optional parts: `recording` (on by default, as in a bare-metal install: the recorder, the processing and the player) and `webhooks`. Without `recording`, meetings are not recorded, even when they are created with `record=true`. To turn a profile off, remove it from `COMPOSE_PROFILES` and remove its containers, which `up -d` leaves running, e.g. for webhooks `docker compose rm -sf webhooks`, for recording `docker compose rm -sf webrtc-recorder recording-workers recording-archive-worker recording-starter recording-caption-inbox recording-cleanup playback`.
 
@@ -60,11 +60,7 @@ docker compose up -d --force-recreate
 
 Every service restarts, as in a package upgrade. When a schema changed, its database is recreated, so meetings that are running end.
 
-A newer `docker-compose.yml` can need a new value in `.env`; compose then stops and names the variable. `BBB_PAGE_TOKEN_SECRET` (bbb-web's `pageTokenSecret`, separate from `BBB_SHARED_SECRET`) is such a value for installs from before it was added. Add it with
-
-```bash
-echo "BBB_PAGE_TOKEN_SECRET=$(openssl rand -hex 32)" >> .env
-```
+A newer `docker-compose.yml` can need a new value in `.env`; compose then stops and names the variable. A value it no longer uses can stay in `.env`: `BBB_PAGE_TOKEN_SECRET`, bbb-web's `pageTokenSecret`, is no longer passed on, since bbb-web makes a new page-token key each time it starts. It can be removed.
 
 ## Run another version of one component
 

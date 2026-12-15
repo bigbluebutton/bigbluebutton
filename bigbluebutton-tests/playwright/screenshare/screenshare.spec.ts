@@ -1,6 +1,6 @@
 import { devices } from '@playwright/test';
 
-import { exposeLiveKitRooms, isLiveKit } from '../core/livekit';
+import { exposeLiveKitRooms, isLegacy, isLiveKit } from '../core/livekit';
 import { refuseMedia } from '../core/mediaPermissions';
 import { trackPeerConnections } from '../core/rtcStatsProbe';
 import { test } from '../core/setup/fixtures';
@@ -72,6 +72,26 @@ test.describe.parallel('Screenshare', { tag: ['@ci', '@media'] }, () => {
     await screenshare.initUserPage(context, { testInfo });
     await screenshare.keepSharingAcrossLiveKitDrop();
   });
+
+  for (const bridge of ['livekit', 'bbb-webrtc-sfu'] as const) {
+    test(`Viewer volume survives icon mute and hiding the screen share (${bridge})`, async ({
+      browser,
+      context,
+      browserName,
+      page,
+    }, testInfo) => {
+      test.skip(browserName === 'firefox', 'Screenshare tests not able in Firefox browser without desktop');
+      test.skip(isLegacy && bridge === 'livekit', 'the legacy run puts every media type on bbb-webrtc-sfu');
+      const screenshare = new ScreenShare(browser, context);
+      // The legacy run already creates the meeting with screenShareBridge=bbb-webrtc-sfu
+      await screenshare.initModPage(page, {
+        testInfo,
+        createParameter: isLegacy ? undefined : `screenShareBridge=${bridge}`,
+      });
+      await screenshare.initUserPage(context, { testInfo, shouldCloseAudioModal: false });
+      await screenshare.viewerVolumeSurvivesMuteAndHide(bridge);
+    });
+  }
 
   test('Screenshare stops when the presenter leaves', async ({ browser, context, browserName, page }, testInfo) => {
     test.skip(browserName === 'firefox', 'Screenshare tests not able in Firefox browser without desktop');

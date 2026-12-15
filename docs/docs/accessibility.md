@@ -76,6 +76,8 @@ elements.
 
 The HTML5 Client has made several improvements to the default keyboard navigation. The most notable addition being breakout room management, assigning users to various rooms is now possible.
 
+In the user list (and in the raised hands section), press Tab to focus the list, use the Up and Down arrows to move between users, and the arrow that points to the actions of the user (Right in left-to-right languages, Left in right-to-left ones) to move into the private chat, mute, whiteboard access and more options buttons. Enter or Space activates the focused button, and Escape returns to the user.
+
 ![Animated image showing assignment of users to different rooms](/img/accessibility-br-manage.gif)
 
 #### Keyboard Shortcuts

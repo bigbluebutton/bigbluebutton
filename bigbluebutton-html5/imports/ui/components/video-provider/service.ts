@@ -2,7 +2,7 @@ import Auth from '/imports/ui/services/auth';
 import { notify } from '/imports/ui/services/notification';
 import deviceInfo from '/imports/utils/deviceInfo';
 import browserInfo from '/imports/utils/browserInfo';
-import getFromUserSettings from '/imports/ui/services/users-settings';
+import getFromUserSettings, { getRestrictiveBooleanFromUserSettings, getTextFromUserSettings } from '/imports/ui/services/users-settings';
 import VideoPreviewService from '/imports/ui/components/video-preview/service';
 import Storage from '/imports/ui/services/storage/session';
 import { getStorageSingletonInstance } from '/imports/ui/services/storage';
@@ -222,7 +222,7 @@ class VideoService {
 
   getRecord() {
     if (this.record === null) {
-      this.record = getFromUserSettings('bbb_record_video', true);
+      this.record = getRestrictiveBooleanFromUserSettings('bbb_record_video', true);
     }
 
     return this.record;
@@ -298,10 +298,9 @@ class VideoService {
   getUserParameterProfile() {
     const CAMERA_PROFILES = VideoService.getCameraProfiles();
     if (this.userParameterProfile === null) {
-      this.userParameterProfile = getFromUserSettings(
-        'bbb_preferred_camera_profile',
-        (CAMERA_PROFILES.find((i) => i.default) || {}).id || null,
-      );
+      this.userParameterProfile = getTextFromUserSettings('bbb_preferred_camera_profile')
+        ?? CAMERA_PROFILES.find((i) => i.default)?.id
+        ?? null;
     }
 
     return this.userParameterProfile;

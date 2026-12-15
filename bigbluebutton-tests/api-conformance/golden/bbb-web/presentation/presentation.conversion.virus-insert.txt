@@ -2,7 +2,14 @@
 case presentation.conversion.virus-insert
 target bbb-web
 
-== step 5: bus PresentationUploadedFileVirusErrorEvtMsg select $.core.body.messageKey, $.core.body.presentationName, $.core.body.temporaryPresentationId
+== step 6: bus PresentationUploadedFileVirusErrorEvtMsg select $.core.body.messageKey, $.core.body.presentationName, $.core.body.temporaryPresentationId
 $.core.body.messageKey "FILE_VIRUS"
 $.core.body.presentationName "eicar.txt"
 $.core.body.temporaryPresentationId ""
+
+== step 8: graphql query Row as ann
+$.data.pres_presentation[].name "eicar.txt"
+$.data.pres_presentation[].totalPages 0
+$.data.pres_presentation[].uploadCompleted false
+$.data.pres_presentation[].uploadErrorMsgKey "FILE_VIRUS"
+$.data.pres_presentation[].uploadInProgress false

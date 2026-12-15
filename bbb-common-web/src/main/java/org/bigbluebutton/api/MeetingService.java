@@ -71,8 +71,6 @@ import org.slf4j.LoggerFactory;
 
 import com.google.gson.Gson;
 
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
 
 import org.springframework.data.domain.*;
 
@@ -843,6 +841,12 @@ public class MeetingService implements MessageListener {
     return m.getDisabledFeatures().contains("presentation");
   }
 
+  public boolean isMeetingWithDisabledFeature(String meetingId, String feature) {
+    // A feature counts as disabled unless the exact meeting is known and allows it.
+    Meeting m = meetingId == null ? null : meetings.get(meetingId);
+    return m == null || m.getDisabledFeatures().contains(feature);
+  }
+
   public String getRecordings2x(List<String> idList, List<String> states, Map<String, String> metadataFilters, String offset, String limit) {
     Pageable pageable = null;
     int o = -1;
@@ -955,6 +959,7 @@ public class MeetingService implements MessageListener {
       params.put(ApiParams.SCREEN_SHARE_BRIDGE, message.screenShareBridge);
       params.put(ApiParams.NOTIFY_RECORDING_IS_ON,parentMeeting.getNotifyRecordingIsOn().toString());
       params.put(ApiParams.NOTIFY_RECORDING_APPEND, parentMeeting.getNotifyRecordingAppend());
+      params.put(ApiParams.EXTRACT_PRESENTATION_SPEAKER_NOTES, Boolean.toString(parentMeeting.getExtractPresentationSpeakerNotes()));
       params.put(ApiParams.DISABLED_FEATURES,String.join(",", message.disabledFeatures));
       params.put(ApiParams.GUEST_POLICY, GuestPolicy.ALWAYS_ACCEPT);
 
@@ -1595,8 +1600,6 @@ public class MeetingService implements MessageListener {
           processGuestPolicyChanged((GuestPolicyChanged) message);
         } else if (message instanceof LockSettingsChanged) {
           processLockSettingsChanged((LockSettingsChanged) message);
-        } else if (message instanceof WebcamsOnlyForModeratorChanged) {
-          processWebcamsOnlyForModeratorChanged((WebcamsOnlyForModeratorChanged) message);
         } else if (message instanceof RecordChapterBreak) {
           processRecordingChapterBreak((RecordChapterBreak) message);
         } else if (message instanceof MakePresentationDownloadableMsg) {
@@ -1645,13 +1648,6 @@ public class MeetingService implements MessageListener {
     }
   }
 
-  public void processWebcamsOnlyForModeratorChanged(WebcamsOnlyForModeratorChanged msg) {
-    Meeting m = getMeeting(msg.meetingId);
-    if (m != null) {
-      m.setWebcamsOnlyForModerator(msg.webcamsOnlyForModerator);
-    }
-  }
-
   public void processRecordingChapterBreak(RecordChapterBreak msg) {
     recordingService.kickOffRecordingChapterBreak(msg.meetingId, msg.timestamp);
   }
@@ -1664,15 +1660,34 @@ public class MeetingService implements MessageListener {
     return recordingService.getDownloadablePresentationFile(meetingId, presId, presFilename);
   }
 
+  /**
+   * Reads the BigBlueButton version from the release file.
+   *
+   * @param releaseFile path to the release file, which contains a line like {@code BIGBLUEBUTTON_RELEASE=3.0.0}
+   * @return the version, or an empty string if the file cannot be read or has no such line; never {@code null}
+   */
+  static String readBbbVersion(java.nio.file.Path releaseFile) {
+    try {
+      String content = java.nio.file.Files.readString(releaseFile);
+      Optional<String> version = content.lines()
+          .filter(line -> line.startsWith("BIGBLUEBUTTON_RELEASE="))
+          .findFirst()
+          .map(line -> StringUtils.substringAfter(line, "=").trim());
+      if (version.isEmpty()) {
+        log.error("No BIGBLUEBUTTON_RELEASE line in {}", releaseFile);
+      }
+      return version.orElse("");
+    } catch (IOException e) {
+      log.error("Could not read BigBlueButton version from {}", releaseFile, e);
+      return "";
+    }
+  }
+
   public void start() {
     log.info("Starting Meeting Service.");
     try {
       processMessage = true;
-      Process p = Runtime.getRuntime().exec(new String[]{"/bin/sh", "-c", "cat /etc/bigbluebutton/bigbluebutton-release | cut -d '=' -f2"});
-
-      BufferedReader reader = new BufferedReader(new InputStreamReader(p.getInputStream()));
-
-      String apiVersionFromFile = reader.readLine();
+      String apiVersionFromFile = readBbbVersion(java.nio.file.Path.of("/etc/bigbluebutton/bigbluebutton-release"));
 
       paramsProcessorUtil.setBbbVersion(apiVersionFromFile);
       PluginUtils.setBbbVersion(apiVersionFromFile);

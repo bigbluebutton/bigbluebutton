@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Accept: application/xml gets the same XML answer as any other Accept: the
+# new meeting, and the error list for a voiceBridge another meeting uses
+# (create.duplicates.voice-bridge).
+id: create.format.accept-xml
+title: create answers XML to Accept application/xml
+endpoint: create
+class: contract
+tags: [ci]
+requires: [akka]
+steps:
+  - call: create
+    params: {meetingID: "${uid}", name: Accept XML}
+    headers: {Accept: application/xml}
+    expect: {format: xml, returncode: SUCCESS}
+    capture: {voiceBridge: /response/voiceBridge}
+  - call: create
+    params: {meetingID: "${uid}-b", name: Second, voiceBridge: "${voiceBridge}"}
+    headers: {Accept: application/xml}
+    expect:
+      format: xml
+      returncode: FAILED
+      xpath: {/response/errors/error/key: nonUniqueVoiceBridge}
+teardown:
+  # Again until bbb-web no longer knows each meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    params: {meetingID: "${uid}-b"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

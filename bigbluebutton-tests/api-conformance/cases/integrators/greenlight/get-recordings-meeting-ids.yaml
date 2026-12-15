@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Greenlight v3 re-syncs its recordings by asking for up to 25 rooms'
+# meeting IDs at once, comma-separated (bigbluebutton/greenlight@8650a22aee,
+# lib/tasks/server_recordings_sync.rake:28-31, app/services/recordings_sync.rb:30),
+# through bigbluebutton-api-ruby 2.0.0: SHA-1, meetingID only, no state. It
+# gets every published and unpublished recording of those meetings: A1 and
+# A2 for conform-rec-a, B1 for conform-rec-b.
+id: getRecordings.greenlight.meeting-ids
+title: Greenlight's getRecordings for several rooms lists all their recordings
+endpoint: getRecordings
+class: contract
+tags: [ci]
+requires: [recordings-fs]
+steps:
+  - call: getRecordings
+    sign: sha1
+    params: {meetingID: "conform-rec-a,conform-rec-b"}
+    expect:
+      returncode: SUCCESS
+      xpath:
+        /response/recordings/recording: {count: 3}
+        "/response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000']/published": "true"
+        "/response/recordings/recording[recordID='e633b9434f359d31c1be30832b42a91ac0fb0e92-1700003600000']/published": "false"
+        "/response/recordings/recording[recordID='e449065b81c433bf7e5aae59e5854db148d5fa28-1700007200000']/metadata/meetingId": conform-rec-b

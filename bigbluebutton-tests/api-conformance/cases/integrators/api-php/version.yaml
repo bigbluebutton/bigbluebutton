@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# bigbluebutton-api-php's getApiVersion asks for the API prefix itself:
+# the call name is empty and so are the params, so the URL is
+# api/?&checksum= with the checksum over the secret alone
+# (bigbluebutton/bigbluebutton-api-php@7152515e23, src/BigBlueButton.php:173-178,
+# src/Util/UrlBuilder.php:166-179; SHA-256 by default). Its
+# ApiVersionResponse reads version, apiVersion, bbbVersion,
+# html5PluginSdkVersion, graphqlWebsocketUrl and graphqlApiUrl.
+id: version.api-php.get-api-version
+title: bigbluebutton-api-php's getApiVersion is answered with each field it reads
+endpoint: version
+class: contract
+tags: [ci]
+steps:
+  - route: api-root
+    raw_query: '&checksum=${checksum("sha256","","")}'
+    expect:
+      returncode: SUCCESS
+      xpath:
+        /response/version: "2.0"
+        /response/apiVersion: "2.0"
+        /response/bbbVersion: {exists: true}
+        /response/html5PluginSdkVersion: {exists: true}
+        /response/graphqlWebsocketUrl: {exists: true}
+        /response/graphqlApiUrl: {exists: true}

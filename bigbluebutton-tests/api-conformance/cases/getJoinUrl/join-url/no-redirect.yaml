@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# The join a getJoinUrl link makes (existingUserID, the user's own ID), signed
+# by the integrator with redirect=false instead, answers XML with the same
+# user's ID and a new session token, as any join with redirect=false does,
+# whatever the Accept header.
+id: getJoinUrl.join-url.no-redirect
+title: The join a getJoinUrl link makes, with redirect=false, answers XML (${accept})
+endpoint: getJoinUrl
+class: contract
+tags: [ci, presence]
+requires: [akka, presence]
+variants:
+  - id: accept-any
+    vars: {accept: '*/*'}
+  - id: accept-xml
+    vars: {accept: application/xml}
+steps:
+  - call: create
+    params: {meetingID: "${uid}", name: Join link}
+    golden: off
+    expect: {returncode: SUCCESS}
+  - presence: {action: join, as: ann, args: {meetingID: "${uid}", fullName: Ann, role: viewer}}
+    golden: off
+    capture: {annId: $.userId, annToken: $.sessionToken}
+  # bbb-web learns of the join from akka-apps a moment later.
+  - call: getJoinUrl
+    client: ann
+    params: {sessionToken: "${annToken}"}
+    eventually: {within: 10s, every: 200ms, until: {returncode: SUCCESS}}
+    golden: off
+    expect: {format: json, returncode: SUCCESS}
+  - call: join
+    params: {fullName: Ann, meetingID: "${uid}", role: VIEWER, redirect: "false", existingUserID: "${annId}"}
+    headers: {Accept: "${accept}"}
+    expect:
+      format: xml
+      returncode: SUCCESS
+      messageKey: successfullyJoined
+      xpath:
+        /response/user_id: "${annId}"
+        /response/session_token: {noneOf: ["${annToken}"]}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

@@ -208,7 +208,6 @@ services:
     environment:
       BIGBLUEBUTTON_WEB_SERVERURL: https://${BBB_DOMAIN}
       SECURITYSALT: ${BBB_SHARED_SECRET}
-      PAGETOKENSECRET: ${BBB_PAGE_TOKEN_SECRET:?}
       REDISHOST: redis
       # office documents are converted to PDF by office-conversion, with the image's client for it
       PRESOFFICECONVERSIONEXEC: /usr/share/bbb-libreoffice-conversion/convert-cool.sh

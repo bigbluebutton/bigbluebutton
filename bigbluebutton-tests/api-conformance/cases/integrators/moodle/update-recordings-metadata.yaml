@@ -1,0 +1,62 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# When a teacher renames a recording, Moodle's BigBlueButton activity sends
+# the whole recording back as updateRecordings params: what getRecordings
+# gave it, in that order, with the new name in meta_bbb-recording-name
+# (moodle/moodle@7e0fe78324, public/mod/bigbluebuttonbn/classes/recording.php:
+# 401-413, 539-564, 677-690, 772-785, classes/local/proxy/
+# recording_proxy.php:117-125, 336-385). That includes meta_meetingId,
+# meta_meetingName and meta_isBreakout, the camel-case keys the recording
+# already has, with their values unchanged. Each should update its own key.
+# A defect: bbb-web lower-cases the names and adds meetingid, meetingname
+# and isbreakout beside them, so this case fails on bbb-web
+# (expectations/bbb-web.yaml). The recording is conform-rec-mut-meta;
+# serial, with it put back before and after.
+id: updateRecordings.moodle.metadata
+title: Moodle's updateRecordings with a recording's metadata sent back renames it and keeps each key once
+endpoint: updateRecordings
+class: defect
+tags: [ci, serial]
+requires: [recordings-fs]
+defs:
+  rec: &rec 13ed80f250c8d538c9570d0240900f30c9867b0b-1700028800000
+steps:
+  - restore: {recordings: [*rec]}
+  - call: updateRecordings
+    sign: sha256
+    params:
+      recordID: *rec
+      meetingID: conform-rec-mut-meta
+      meetingName: Conform Recordings Meta
+      published: "true"
+      state: published
+      startTime: "1700028800000"
+      endTime: "1700028900000"
+      playbacks[presentation][type]: presentation
+      playbacks[presentation][url]: https://recordings.test/playback/presentation/2.3/13ed80f250c8d538c9570d0240900f30c9867b0b-1700028800000
+      playbacks[presentation][length]: "1"
+      meta_conform-color: blue
+      meta_conform-size: large
+      meta_isBreakout: "false"
+      meta_meetingId: conform-rec-mut-meta
+      meta_meetingName: Conform Recordings Meta
+      meta_bbb-recording-name: Renamed seminar
+    expect:
+      returncode: SUCCESS
+      xpath: {/response/updated: "true"}
+  - call: getRecordings
+    sign: sha256
+    params: {recordID: *rec, state: any}
+    expect:
+      returncode: SUCCESS
+      xpath:
+        /response/recordings/recording/published: "true"
+        /response/recordings/recording/metadata/bbb-recording-name: Renamed seminar
+        /response/recordings/recording/metadata/conform-color: blue
+        /response/recordings/recording/metadata/meetingId: conform-rec-mut-meta
+        /response/recordings/recording/metadata/meetingName: Conform Recordings Meta
+        /response/recordings/recording/metadata/isBreakout: "false"
+        /response/recordings/recording/metadata/meetingid: {absent: true}
+        /response/recordings/recording/metadata/meetingname: {absent: true}
+        /response/recordings/recording/metadata/isbreakout: {absent: true}
+teardown:
+  - restore: {recordings: [*rec]}

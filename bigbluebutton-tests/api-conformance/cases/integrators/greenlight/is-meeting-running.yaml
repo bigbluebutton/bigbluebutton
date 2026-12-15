@@ -1,0 +1,41 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Greenlight v3 asks whether a room's meeting is running before it offers
+# to join or start it (bigbluebutton/greenlight@8650a22aee,
+# app/services/big_blue_button_api.rb:61-63, meetings_controller.rb:67, 97),
+# through bigbluebutton-api-ruby 2.0.0: SHA-1, meetingID only. It reads
+# running: false until someone is in the meeting, then true.
+id: isMeetingRunning.greenlight.room
+title: Greenlight's isMeetingRunning shows the room running once a user is in it
+endpoint: isMeetingRunning
+class: contract
+tags: [ci, presence]
+requires: [akka, presence]
+steps:
+  - call: create
+    sign: sha1
+    params: {guestPolicy: ALWAYS_ACCEPT, meetingID: "${uid}", muteOnStart: "true", name: Ann's Room, record: "true"}
+    golden: off
+    expect: {returncode: SUCCESS}
+  - call: isMeetingRunning
+    sign: sha1
+    params: {meetingID: "${uid}"}
+    expect:
+      returncode: SUCCESS
+      xpath: {/response/running: "false"}
+  - presence: {action: join, as: ann, args: {meetingID: "${uid}", fullName: Ann Example, role: moderator}}
+    golden: off
+  # bbb-web learns of the join from akka-apps a moment later.
+  - call: isMeetingRunning
+    sign: sha1
+    params: {meetingID: "${uid}"}
+    eventually: {within: 10s, every: 200ms, until: {xpath: {/response/running: "true"}}}
+    expect:
+      returncode: SUCCESS
+      xpath: {/response/running: "true"}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

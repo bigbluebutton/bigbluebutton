@@ -22,7 +22,9 @@ case "$1" in
       rm /var/bigbluebutton/published/notes/index.html
     fi
     
-    systemctl reload nginx
+    if nginxConfigIsValid; then
+      systemctl reload nginx
+    fi
   ;;
   
   failed-upgrade)

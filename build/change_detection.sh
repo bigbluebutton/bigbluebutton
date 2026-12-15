@@ -21,7 +21,13 @@ do
 	if [ "$SOURCEDIR" == "do_not_copy_anything" ] ; then
 		SOURCEDIR=""
 	fi
-	LAST_CHANGE="$(git log -n1 --format=format:%H -- ${SOURCEDIR} "build/packages-template/$DEBNAME" "$DEBNAME.placeholder.sh" .gitlab-ci.yml build/*.sh)"
+	# A source dir that a placeholder downloads (e.g. hasura-graphql-engine) is not in git:
+	# its <dir>.placeholder.sh is what changes when it is bumped
+	PLACEHOLDERS=""
+	for ITEM in ${SOURCEDIR}; do
+		PLACEHOLDERS="${PLACEHOLDERS} ${ITEM}.placeholder.sh"
+	done
+	LAST_CHANGE="$(git log -n1 --format=format:%H -- ${SOURCEDIR} ${PLACEHOLDERS} "build/packages-template/$DEBNAME" "$DEBNAME.placeholder.sh" .gitlab-ci.yml build/*.sh)"
 	VALID_PACKAGE_VERSIONS="$(git log --format=%H "${LAST_CHANGE}^..HEAD")"
 	VALID_PACKAGE_VERSIONS="$(for HASH in $VALID_PACKAGE_VERSIONS; do echo -n "${HASH::10} "; done)"
 	VALID_PACKAGE_VERSIONS="${VALID_PACKAGE_VERSIONS::-1}"

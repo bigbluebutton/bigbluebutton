@@ -1,0 +1,53 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Scalelite asks each server for getMeetings, with no params, both to
+# work out its load and to answer a front end's getMeetings
+# (blindsidenetworks/scalelite@86bc1df883, lib/tasks/poll.rake:38-60,
+# app/controllers/bigbluebutton_api_controller.rb:107-163). For load it
+# reads each meeting's createTime, participantCount, moderatorCount,
+# videoCount and isBreakout; for a front end it keeps only the meetings
+# whose metadata/tenant-id is the front end's tenant, which it added at
+# create (lines 218-221). The meeting here has the tenant metadata
+# Scalelite adds, and one moderator in it.
+id: getMeetings.scalelite.poll
+title: Scalelite's getMeetings gives each meeting's counts and tenant-id
+endpoint: getMeetings
+class: contract
+tags: [ci, presence]
+requires: [akka, presence]
+steps:
+  - call: create
+    sign: sha256
+    params:
+      meetingID: "${uid}"
+      name: Ann's Room
+      record: "true"
+      moderatorPW: Q7mZ2kXp
+      meta_tenant-id: 2c5e8f0a-9d4b-4c6e-a1f3-7b8d9e0c1a2b
+      meta_tenant-name: school
+    golden: off
+    expect: {returncode: SUCCESS}
+  - presence: {action: join, as: ann, args: {meetingID: "${uid}", fullName: Ann Example, role: MODERATOR}}
+    golden: off
+  # Other cases' meetings may be listed too, so this step isn't recorded.
+  # bbb-web learns of the join from akka-apps a moment later.
+  - call: getMeetings
+    sign: sha256
+    golden: off
+    eventually: {within: 10s, every: 200ms, until: {xpath: {"/response/meetings/meeting[meetingID='${uid}']/moderatorCount": "1"}}}
+    expect:
+      returncode: SUCCESS
+      xpath:
+        "/response/meetings/meeting[meetingID='${uid}']/createTime": {type: int}
+        "/response/meetings/meeting[meetingID='${uid}']/participantCount": "1"
+        "/response/meetings/meeting[meetingID='${uid}']/moderatorCount": "1"
+        "/response/meetings/meeting[meetingID='${uid}']/videoCount": "0"
+        "/response/meetings/meeting[meetingID='${uid}']/isBreakout": "false"
+        "/response/meetings/meeting[meetingID='${uid}']/metadata/tenant-id": 2c5e8f0a-9d4b-4c6e-a1f3-7b8d9e0c1a2b
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    sign: sha256
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

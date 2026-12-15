@@ -2,9 +2,10 @@
 # When a meeting ends, bbb-web removes its learning-dashboard data after
 # learningDashboardCleanupDelayInMinutes: the create param, else the
 # setting (shipped 2). It looks again every minute after that, so the data
-# is gone within the delay plus a minute and a half. The meeting isn't
-# recorded: a recorded meeting's data waits for its recording to be
-# archived (end.dashboard.kept).
+# is still there most of the delay after the end (45 seconds of the
+# minute, 105 of the two), and gone within the delay plus a minute and a
+# half. The meeting isn't recorded: a recorded meeting's data waits for
+# its recording to be archived (end.dashboard.kept).
 id: end.dashboard.cleanup
 title: An ended meeting's learning-dashboard data is removed after ${delay}
 endpoint: end
@@ -12,8 +13,8 @@ class: contract
 tags: [slow]
 requires: [akka, bus, fs]
 variants:
-  - {id: param, vars: {delay: a minute (the create param), minutes: "1", within: 150s}}
-  - {id: shipped, vars: {delay: the shipped two minutes, minutes: null, within: 210s}}
+  - {id: param, vars: {delay: a minute (the create param), minutes: "1", before: 45s, within: 105s}}
+  - {id: shipped, vars: {delay: the shipped two minutes, minutes: null, before: 105s, within: 105s}}
 steps:
   - call: create
     params: {meetingID: "${uid}", name: Dashboard, record: "false", learningDashboardCleanupDelayInMinutes: "${minutes}"}
@@ -27,6 +28,12 @@ steps:
     params: {meetingID: "${uid}"}
     golden: off
     expect: {returncode: SUCCESS}
+  # Most of the delay later, still there. Asking for its contents makes
+  # the step look at the files there now, not at one that came and went.
+  - wait: "${before}"
+  - fs: {path: "learning-dashboard/${intId}/*/learning_dashboard_data.json"}
+    golden: off
+    expect: {contents: {regex: .}}
   - fs: {path: "learning-dashboard/${intId}/*/learning_dashboard_data.json", within: "${within}"}
     expect: {exists: false}
 teardown:

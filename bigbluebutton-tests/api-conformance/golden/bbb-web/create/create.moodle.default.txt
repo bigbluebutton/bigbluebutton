@@ -1,0 +1,71 @@
+# Recorded by bbb-conform record. Review it with bbb-conform review before committing.
+case create.moodle.default
+target bbb-web
+
+== step 1: call create
+status 200
+header Cache-Control no-cache
+header Content-Type text/xml;charset=utf-8
+body xml
+/response/returncode "SUCCESS"
+/response/meetingID "${uid}-2-5[0]"
+/response/internalMeetingID "<sha1(meetingID)>-<time>"
+/response/parentMeetingID "bbb-none"
+/response/attendeePW "Vp3kQ8sW2mRt"
+/response/moderatorPW "Mx7nB4cZ9hLd"
+/response/createTime "<time>"
+/response/voiceBridge "<random>"
+/response/dialNumber "613-555-1234"
+/response/createDate "<date>"
+/response/hasUserJoined "false"
+/response/duration "0"
+/response/hasBeenForciblyEnded "false"
+/response/messageKey
+/response/message
+
+== step 2: bus MeetingCreatedEvtMsg select $.core.body.props.welcomeProp.welcomeMsg, $.core.body.props.recordProp.record, $.core.body.props.systemProps.logoutUrl
+$.core.body.props.recordProp.record true
+$.core.body.props.systemProps.logoutUrl "https://moodle.test/mod/bigbluebuttonbn/bbb_view.php?action=logout&id=12&courseid=2"
+$.core.body.props.welcomeProp.welcomeMsg "Welcome to Weekly seminar.\n<br>\n<br>\nThis session may be recorded.\n<br>\n<br>\nThis server is running <a href=\"https://bigbluebutton.org/\" target=\"_blank\"><u>BigBlueButton</u></a>."
+
+== step 3: call getMeetingInfo
+status 200
+header Content-Type text/xml;charset=utf-8
+body xml
+/response/returncode "SUCCESS"
+/response/meetingName "Weekly seminar"
+/response/meetingID "${uid}-2-5[0]"
+/response/internalMeetingID "<sha1(meetingID)>-<time>"
+/response/createTime "<time>"
+/response/createDate "<date>"
+/response/voiceBridge "<random>"
+/response/dialNumber "613-555-1234"
+/response/attendeePW "Vp3kQ8sW2mRt"
+/response/moderatorPW "Mx7nB4cZ9hLd"
+/response/running "false"
+/response/duration "0"
+/response/hasUserJoined "false"
+/response/recording "true"
+/response/hasBeenForciblyEnded "false"
+/response/startTime "<time>"
+/response/endTime "<time>"
+/response/participantCount "0"
+/response/listenerCount "0"
+/response/voiceParticipantCount "0"
+/response/videoCount "0"
+/response/maxUsers "0"
+/response/moderatorCount "0"
+/response/attendees
+/response/metadata/bbb-context "Introduction to Testing"
+/response/metadata/bbb-context-id "2"
+/response/metadata/bbb-context-label "TEST101"
+/response/metadata/bbb-context-name "Introduction to Testing"
+/response/metadata/bbb-origin "Moodle"
+/response/metadata/bbb-origin-server-common-name
+/response/metadata/bbb-origin-server-name "moodle.test"
+/response/metadata/bbb-origin-tag "moodle-mod_bigbluebuttonbn (2026100500)"
+/response/metadata/bbb-origin-version "5.2dev (Build: 20261124)"
+/response/metadata/bbb-recording-description "Ask questions about this week's material."
+/response/metadata/bbb-recording-name "Weekly seminar"
+/response/metadata/bbb-recording-tags
+/response/isBreakout "false"
