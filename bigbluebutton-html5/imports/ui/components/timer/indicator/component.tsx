@@ -37,6 +37,38 @@ const intlMessages = defineMessages({
     id: 'app.timer.aria.secondsPlural',
     description: 'Accessible timer duration in seconds, plural',
   },
+  timerRunningModerator: {
+    id: 'app.timer.aria.timerRunningModerator',
+    description: 'Accessible name for a running timer that a moderator can pause',
+  },
+  timerStoppedModerator: {
+    id: 'app.timer.aria.timerStoppedModerator',
+    description: 'Accessible name for a stopped timer that a moderator can start',
+  },
+  stopwatchRunningModerator: {
+    id: 'app.timer.aria.stopwatchRunningModerator',
+    description: 'Accessible name for a running stopwatch that a moderator can pause',
+  },
+  stopwatchStoppedModerator: {
+    id: 'app.timer.aria.stopwatchStoppedModerator',
+    description: 'Accessible name for a stopped stopwatch that a moderator can start',
+  },
+  timerRunningAttendee: {
+    id: 'app.timer.aria.timerRunningAttendee',
+    description: 'Accessible name for a running timer shown to an attendee',
+  },
+  timerStoppedAttendee: {
+    id: 'app.timer.aria.timerStoppedAttendee',
+    description: 'Accessible name for a stopped timer shown to an attendee',
+  },
+  stopwatchRunningAttendee: {
+    id: 'app.timer.aria.stopwatchRunningAttendee',
+    description: 'Accessible name for a running stopwatch shown to an attendee',
+  },
+  stopwatchStoppedAttendee: {
+    id: 'app.timer.aria.stopwatchStoppedAttendee',
+    description: 'Accessible name for a stopped stopwatch shown to an attendee',
+  },
 });
 
 interface TimerIndicatorProps {
@@ -44,6 +76,7 @@ interface TimerIndicatorProps {
   songTrack: string;
   elapsed?: boolean;
   running: boolean;
+  stopwatch: boolean;
   isModerator: boolean;
   sidebarNavigationIsOpen: boolean;
   sidebarContentIsOpen: boolean;
@@ -54,6 +87,7 @@ const TimerIndicator: React.FC<TimerIndicatorProps> = ({
   songTrack,
   elapsed,
   running,
+  stopwatch,
   isModerator,
   sidebarNavigationIsOpen,
   sidebarContentIsOpen,
@@ -165,6 +199,15 @@ const TimerIndicator: React.FC<TimerIndicatorProps> = ({
     ),
   ].filter((part): part is string => Boolean(part));
   const accessibleTime = intl.formatList(timeParts, { type: 'unit' });
+  let accessibleMessage = intlMessages.timerStoppedAttendee;
+  if (stopwatch && running && isModerator) accessibleMessage = intlMessages.stopwatchRunningModerator;
+  else if (stopwatch && running) accessibleMessage = intlMessages.stopwatchRunningAttendee;
+  else if (stopwatch && isModerator) accessibleMessage = intlMessages.stopwatchStoppedModerator;
+  else if (stopwatch) accessibleMessage = intlMessages.stopwatchStoppedAttendee;
+  else if (running && isModerator) accessibleMessage = intlMessages.timerRunningModerator;
+  else if (running) accessibleMessage = intlMessages.timerRunningAttendee;
+  else if (isModerator) accessibleMessage = intlMessages.timerStoppedModerator;
+  const accessibleName = intl.formatMessage(accessibleMessage);
 
   return (
     <Styled.TimerWrapper
@@ -173,9 +216,12 @@ const TimerIndicator: React.FC<TimerIndicatorProps> = ({
       <Styled.Timer>
         <Styled.TimerButton
           running={running}
-          disabled={!isModerator}
+          $disabled={!isModerator}
           hide={sidebarNavigationIsOpen && sidebarContentIsOpen && !running}
           role="button"
+          aria-label={accessibleName}
+          aria-describedby="timerIndicatorAccessibleTime"
+          aria-disabled={!isModerator}
           tabIndex={0}
           onClick={isModerator ? onClick : () => {}}
           className="bbb-timer-indicator__button"
@@ -193,7 +239,9 @@ const TimerIndicator: React.FC<TimerIndicatorProps> = ({
             </Styled.TimerTime>
           </Styled.TimerContent>
         </Styled.TimerButton>
-        <span className="sr-only" data-test="timerIndicatorAccessibleTime">{accessibleTime}</span>
+        <span id="timerIndicatorAccessibleTime" className="sr-only" data-test="timerIndicatorAccessibleTime">
+          {accessibleTime}
+        </span>
       </Styled.Timer>
     </Styled.TimerWrapper>
   );
@@ -220,6 +268,7 @@ const TimerIndicatorContainer: React.FC = () => {
     songTrack,
     elapsed,
     running,
+    stopwatch,
   } = currentTimer;
 
   return (
@@ -228,6 +277,7 @@ const TimerIndicatorContainer: React.FC = () => {
       songTrack={songTrack}
       elapsed={elapsed}
       running={running}
+      stopwatch={stopwatch}
       isModerator={currentUser?.isModerator ?? false}
       sidebarNavigationIsOpen={sidebarNavigationIsOpen}
       sidebarContentIsOpen={sidebarContentIsOpen}
