@@ -384,9 +384,10 @@ class VideoList extends Component<VideoListProps, VideoListState> {
     const gridGutter = parseInt(window.getComputedStyle(this.grid)
       .getPropertyValue('grid-row-gap'), 10);
 
+    // Same threshold as renderVideoList's canFocus: the overflow tile doesn't count.
     const hasFocusedItem = visibleStreams.filter(
       (s) => s.type !== VIDEO_TYPES.GRID && s.stream === focusedId,
-    ).length && numItems > 2;
+    ).length && visibleStreams.length > 2;
 
     // Has a focused item so we need +3 cells
     if (hasFocusedItem) {
