@@ -280,6 +280,23 @@ class CaptionUpdatedEvents(unittest.TestCase):
         self.assertNotIn('slid', text)
         self.assertEqual(count_sentence(text, 'after the pause'), 1, text)
 
+    def test_words_added_during_a_pause_are_left_out_of_a_revision(self):
+        # Final results that arrive while the recording is paused correct what was heard
+        # before the pause and add what was said since. The corrected words stay; the
+        # added ones are left out, also when the old text ended in punctuation ('Hello.')
+        # or one of its words turns up again among them ('at' of 'meat', 'that')
+        run = GenWebvttRun('segments-revised-words-during-pause', names={**NAMES, 'w_carol': 'Carol'})
+        self.assertEqual(run.returncode, 0, run.failure_details())
+        self.assertEqual(
+            cue_texts(os.path.join(run.outdir, 'caption_en-US.vtt')),
+            ['Alice: we will meet', 'Bob: Hello', 'Carol: I said', 'Alice: after the pause'],
+        )
+
+    def test_words_of_a_language_written_without_spaces_are_compared_too(self):
+        run = GenWebvttRun('segments-revised-words-during-pause-zh', names=NAMES)
+        self.assertEqual(run.returncode, 0, run.failure_details())
+        self.assertEqual(run.text('zh-CN'), 'Alice: 我们明天 暂停以后')
+
     def test_long_typed_caption_is_shown_whole(self):
         # A typed caption arrives whole, so all its lines start at the same time; each
         # pair of lines must still get its reading time, rather than every cue but the

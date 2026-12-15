@@ -431,59 +431,98 @@ class Segment:
         return len(text.encode("utf-16-le")) // 2
 
     @staticmethod
-    def align_timestamps(prev_text, prev_timestamps, text, timestamp):
-        """Timestamps (one per code point) for `text`, the update of `prev_text`
-        recorded at `timestamp`. Characters that were already there keep their
-        time, and so do revised ones (a recognizer capitalising or punctuating
-        what it heard earlier); only text added at the end is new speech."""
-        if not prev_text:
-            return [timestamp] * len(text)
+    def word_spans(breaks, text):
+        """The words of `text` as (start, end) code point ranges, found by the
+        ICU word BreakIterator `breaks`, which also splits text written without
+        spaces. Spaces and punctuation are not words."""
+        utext = UnicodeString(text)
+        breaks.setText(utext)
+        index = None  # code point index of each UTF-16 offset, when they differ
+        if len(utext) != len(text):
+            index = {}
+            offset = 0
+            for i, char in enumerate(text):
+                index[offset] = i
+                offset += Segment.utf16_length(char)
+            index[offset] = len(text)
+        spans = list()
+        start = breaks.first()
+        for end in breaks:
+            # Statuses from 100 (UBRK_WORD_NONE_LIMIT) up are numbers, letters,
+            # kana and ideographs
+            if breaks.getRuleStatus() >= 100:
+                spans.append((start, end) if index is None else (index[start], index[end]))
+            start = end
+        return spans
 
-        a = [char.casefold() for char in prev_text]
-        b = [char.casefold() for char in text]
-        timestamps = list()
-        matcher = difflib.SequenceMatcher(None, a, b, autojunk=False)
+    @staticmethod
+    def align_words(prev_words, prev_timestamps, words, timestamp):
+        """Timestamps (one per word) for `words`, the update of `prev_words`
+        recorded at `timestamp`. A word that was already there keeps its time,
+        and so does one that takes the place of an earlier word (a recognizer
+        correcting what it heard), but no more words than it replaced: the
+        rest is new speech."""
+        # Most updates only add words at the end
+        common = 0
+        limit = min(len(prev_words), len(words))
+        while common < limit and prev_words[common] == words[common]:
+            common += 1
+        timestamps = prev_timestamps[:common]
+
+        matcher = difflib.SequenceMatcher(None, prev_words[common:], words[common:], autojunk=False)
         for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+            i1 += common
+            i2 += common
             if tag == "equal":
                 timestamps.extend(prev_timestamps[i1:i2])
-            elif tag == "delete":
-                continue
-            elif i1 == len(a):
-                timestamps.extend([timestamp] * (j2 - j1))
-            else:
-                revised = min(prev_timestamps[i1:i2]) if tag == "replace" else prev_timestamps[i1]
-                kept = j2 - j1
-                if tag == "replace" and i2 == len(a):
-                    # a revised ending can also carry new words
-                    kept = min(i2 - i1, j2 - j1)
-                timestamps.extend([revised] * kept + [timestamp] * (j2 - j1 - kept))
+            elif tag != "delete":
+                kept = min(i2 - i1, j2 - j1)
+                timestamps.extend(prev_timestamps[i1:i1 + kept])
+                timestamps.extend([timestamp] * (j2 - j1 - kept))
         return timestamps
 
     def to_caption(self, speaker):
-        """A Caption whose code units carry the time they first appeared (see
-        align_timestamps)."""
+        """A Caption whose code units carry the time their word first appeared
+        (see align_words). Words are compared case-insensitively, without the
+        spaces and punctuation around them, which take the time of the word
+        before them."""
         caption = Caption(self.locale, speaker, self.user_id)
+        breaks = BreakIterator.createWordInstance(Locale(self.locale))
 
-        prev_text = ""
-        prev_timestamps = list()  # per code point
+        text = ""
+        spans = list()
+        words = list()
+        word_timestamps = list()
         for timestamp, text in self.updates:
-            prev_timestamps = self.align_timestamps(prev_text, prev_timestamps, text, timestamp)
-            prev_text = text
+            spans = self.word_spans(breaks, text)
+            update_words = [text[start:end].casefold() for start, end in spans]
+            word_timestamps = self.align_words(words, word_timestamps, update_words, timestamp)
+            words = update_words
+
+        char_timestamps = [None] * len(text)
+        for (start, end), timestamp in zip(spans, word_timestamps):
+            char_timestamps[start:end] = [timestamp] * (end - start)
+        # Before the first word, and in a text without words, the segment's start
+        fill = word_timestamps[0] if word_timestamps else self.updates[0][0]
+        for i, timestamp in enumerate(char_timestamps):
+            if timestamp is None:
+                char_timestamps[i] = fill
+            else:
+                fill = timestamp
 
         # Surrounding whitespace carries no information (browsers prefix
         # follow-up results with a space)
         start = 0
-        end = len(prev_text)
-        while start < end and prev_text[start].isspace():
+        end = len(text)
+        while start < end and text[start].isspace():
             start += 1
-        while end > start and prev_text[end - 1].isspace():
+        while end > start and text[end - 1].isspace():
             end -= 1
-        text = prev_text[start:end]
         timestamps = list()
-        for char, timestamp in zip(text, prev_timestamps[start:end]):
+        for char, timestamp in zip(text[start:end], char_timestamps[start:end]):
             timestamps.extend([timestamp] * self.utf16_length(char))
 
-        caption.set_timed_text(text, timestamps)
+        caption.set_timed_text(text[start:end], timestamps)
         return caption
 
 
