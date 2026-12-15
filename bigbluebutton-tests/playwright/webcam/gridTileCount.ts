@@ -116,6 +116,16 @@ export const THREE_SLOT_GRID_CLIENT_SETTINGS_OVERRIDE: ClientSettingsOverrides =
   },
 };
 
+// Four slots: two webcams and two avatars fill the grid.
+export const FOUR_SLOT_GRID_CLIENT_SETTINGS_OVERRIDE: ClientSettingsOverrides = {
+  public: {
+    kurento: {
+      pagination: { desktopGridSizes: { moderator: 4, viewer: 4 } },
+      paginationThresholds: { enabled: false },
+    },
+  },
+};
+
 export const USER_LIST_LOCK_CREATE_PARAMETER = `${c.lockSettingsHideUserList}&lockSettingsLockOnJoin=true`;
 
 async function shareCamera(participant: Page): Promise<void> {
@@ -703,5 +713,30 @@ export class GridTileCount extends MultiUsers {
         timeout: ELEMENT_WAIT_LONGER_TIME,
       })
       .toEqual({ streams: [this.modPage.username], avatars: [this.userPage.username], overflow: 2 });
+  }
+
+  // Under the user-list lock other viewers' webcams are still shown. They count in "+N"
+  // too, so when the grid is full the viewer cut by name order is in the overflow tile.
+  async checkOverflowUnderUserListLockWithViewerWebcams(): Promise<void> {
+    await this.initModPage2(undefined, { fullName: 'Moderator2' });
+    await this.initUserPage(undefined, { fullName: 'Viewer1' });
+    await shareCamera(this.userPage);
+    await this.initUserPage2(undefined, { fullName: 'Viewer2' });
+    await shareCamera(this.userPage2);
+    // Named to sort after the moderators, so the full grid leaves them out.
+    const zoe = new Page(this.browser, await this.context.newPage(), this.modPage.testInfo);
+    await zoe.init(false, { fullName: 'Zoe', meetingId: this.modPage.meetingId });
+
+    await minimizePresentation(zoe);
+    await expect
+      .poll(() => gridSummary(zoe.page), {
+        message: 'the overflow tile must count the locked viewer and the moderator it hides',
+        timeout: ELEMENT_WAIT_LONGER_TIME,
+      })
+      .toEqual({
+        streams: [this.userPage.username, this.userPage2.username].sort(),
+        avatars: [this.modPage.username],
+        overflow: 2,
+      });
   }
 }

@@ -1,6 +1,7 @@
 import { test } from '../core/setup/fixtures';
 import {
   BOT_LABEL_SETTINGS,
+  FOUR_SLOT_GRID_CLIENT_SETTINGS_OVERRIDE,
   GEOMETRY_CLIENT_SETTINGS_OVERRIDE,
   GridTileCount,
   LOCKED_VIEWER_CLIENT_SETTINGS_OVERRIDE,
@@ -228,5 +229,20 @@ test.describe("Grid layout keeps the viewer's own avatar", { tag: '@ci' }, () =>
       createClientSettingsOverride: THREE_SLOT_GRID_CLIENT_SETTINGS_OVERRIDE,
     });
     await grid.checkOwnAvatarUnderUserListLock();
+  });
+
+  test("other viewers' webcams count in the overflow tile under the user-list lock", async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    test.setTimeout(3 * 60_000);
+    const grid = new GridTileCount(browser, context);
+    await grid.initModPage(page, {
+      testInfo,
+      createParameter: USER_LIST_LOCK_CREATE_PARAMETER,
+      createClientSettingsOverride: FOUR_SLOT_GRID_CLIENT_SETTINGS_OVERRIDE,
+    });
+    await grid.checkOverflowUnderUserListLockWithViewerWebcams();
   });
 });

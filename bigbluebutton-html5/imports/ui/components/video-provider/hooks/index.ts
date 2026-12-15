@@ -369,6 +369,7 @@ export const useGridUsers = (
   visibleStreamCount: number,
   visibleUserCount: number,
   streamUserIds: Set<string>,
+  viewerCameraUserCount: number,
 ) => {
   const gridSize = useGridSize();
   const isGridEnabled = useIsGridEnabled();
@@ -409,13 +410,15 @@ export const useGridUsers = (
   }));
 
   // Under the user-list lock, v_user hides every viewer from a locked viewer, the current
-  // user included, so the count misses the current user. The grid still shows them (their
-  // camera or the avatar re-added below), so count them back in.
+  // user included, so the count misses them. The grid still shows the current user (their
+  // camera or the avatar re-added below) and other viewers' webcams, so count them back in.
   const isSelfMissingFromCount = isUserListHidden
     && !!currentUser
     && !currentUser.isModerator
     && (!currentUser.bot || (currentUser.cameras?.length ?? 0) > 0);
-  const userCount = countedUsers + (isSelfMissingFromCount ? 1 : 0);
+  const userCount = countedUsers
+    + (isSelfMissingFromCount ? 1 : 0)
+    + (isUserListHidden ? viewerCameraUserCount : 0);
 
   const baseGridUserLimit = Math.max(gridSize - visibleStreamCount, 0);
   const hasOverflow = userCount > gridSize;
@@ -941,10 +944,19 @@ export const useVideoStreams = () => {
   // hidden math is per-user (distinct userIds).
   const renderedStreams = streams.filter((s) => !('render' in s) || s.render !== false);
   const renderedUserIds = new Set(renderedStreams.map((s) => s.userId));
+  // Other viewers with a webcam this user may see, on any page.
+  const viewerCameraUserIds = new Set(
+    allowedStreams
+      .filter((s) => s.type === VIDEO_TYPES.STREAM
+        && !s.user?.isModerator
+        && !videoService.isLocalStream(s.stream))
+      .map((s) => s.userId),
+  );
   const { gridUsers, overflowCount, overflowUsers } = useGridUsers(
     renderedStreams.length,
     renderedUserIds.size,
     new Set(streams.map((s) => s.userId)),
+    viewerCameraUserIds.size,
   );
 
   // GRID_USERS_SUBSCRIPTION excludes camera-sharers, so hidden webcam users never reach
