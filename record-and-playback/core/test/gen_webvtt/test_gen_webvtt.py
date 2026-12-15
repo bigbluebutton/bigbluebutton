@@ -26,6 +26,7 @@ GEN_WEBVTT = os.path.normpath(os.path.join(HERE, '..', '..', 'scripts', 'utils',
 ALICE_1 = 'the birch canoe slid on the smooth planks'
 BOB_1 = 'glue the sheet to the dark blue background'
 ALICE_2 = 'it is easy to tell the depth of a well'
+ALICE_3 = 'help the woman get back to her feet'
 TYPED_1 = 'typed caption one'
 BOB_PT = 'o rato roeu a roupa do rei de roma'
 BEFORE_START = 'this was said before the recording started'
@@ -179,6 +180,16 @@ class CaptionUpdatedEvents(unittest.TestCase):
                 {'locale': 'pt-BR', 'localeName': 'português (Brasil)'},
             ],
         )
+
+    def test_cues_of_one_speaker_do_not_overlap(self):
+        # Each utterance would stay on screen for longer than the pause before the
+        # next one, and the player would draw the next one above it
+        run = GenWebvttRun('segments-one-speaker-consecutive', names=NAMES)
+        self.assertEqual(run.returncode, 0, run.failure_details())
+        self.assertEqual(run.text('en-US'), f'Alice: {ALICE_1} {ALICE_2} {ALICE_3}')
+        cues = timed_cues(os.path.join(run.outdir, 'caption_en-US.vtt'))
+        for (start, end, text), (next_start, _, next_text) in zip(cues, cues[1:]):
+            self.assertLessEqual(end, next_start, f'{text!r} is still shown when {next_text!r} starts: {cues}')
 
     def test_cue_timing_follows_the_utterance(self):
         run = GenWebvttRun('segments-two-speakers', names=NAMES)

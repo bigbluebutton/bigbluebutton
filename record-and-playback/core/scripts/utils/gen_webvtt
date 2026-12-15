@@ -25,10 +25,11 @@
 #   segment, i.e. an utterance of a speaker as the live transcription produces
 #   it, or a typed caption. Every event carries the whole text of the segment,
 #   its captionId, userId, locale and captionType; a segment is identified by
-#   its userId and captionId. Each segment becomes its own run of cues, so
-#   several people speaking the same language at the same time no longer share
-#   one text buffer. With --speaker-names, a cue names its speaker whenever the
-#   speaker changes.
+#   its userId and captionId. Each segment starts on a line of its own, and the
+#   lines of each speaker become one run of cues, so several people speaking
+#   the same language at the same time no longer share one text buffer: cues
+#   of different speakers may overlap in time, a speaker's own never do. With
+#   --speaker-names, a cue names its speaker whenever the speaker changes.
 # - EditCaptionHistoryEvent (older recordings): character-index edits of one
 #   text per locale. Replayed as before, without speaker labels.
 
@@ -104,11 +105,13 @@ class Caption:
     """A run of text with a timestamp per UTF-16 code unit.
 
     Either the whole legacy per-locale stream, or one segment (utterance) of the
-    per-segment format, in which case `speaker` names who said it."""
+    per-segment format, in which case `user_id` is who said it and `speaker`
+    their name."""
 
-    def __init__(self, locale, speaker=None):
+    def __init__(self, locale, speaker=None, user_id=None):
         self.locale = locale
         self.speaker = speaker
+        self.user_id = user_id
         self.text = UnicodeString()
         self.timestamps = list()
         self._del_timestamps = list()
@@ -349,14 +352,15 @@ class Caption:
                     offset += duration
             i = j
 
-    def cues(self):
-        """The lines of this caption as timed cues, with the duration cleanup
-        heuristics applied."""
-        lines = self.split_lines()
-
+    def lines(self):
         # Don't generate cues for empty lines
-        lines = [line for line in lines if len(line.text.strip()) > 0]
-        self.page_simultaneous_lines(lines)
+        return [line for line in self.split_lines() if len(line.text.strip()) > 0]
+
+    @classmethod
+    def cues_of_lines(cls, lines, speaker):
+        """Lines in time order as timed cues that do not overlap each other,
+        with the duration cleanup heuristics applied."""
+        cls.page_simultaneous_lines(lines)
 
         cues = list()
         i = 0
@@ -392,7 +396,7 @@ class Caption:
                 if next_start_time - end_time < 500:
                     end_time = next_start_time
 
-            cues.append(Cue(start_time, end_time, text, self.speaker))
+            cues.append(Cue(start_time, end_time, text, speaker))
 
         return cues
 
@@ -458,7 +462,7 @@ class Segment:
     def to_caption(self, speaker):
         """A Caption whose code units carry the time they first appeared (see
         align_timestamps)."""
-        caption = Caption(self.locale, speaker)
+        caption = Caption(self.locale, speaker, self.user_id)
 
         prev_text = ""
         prev_timestamps = list()  # per code point
@@ -526,15 +530,28 @@ def captions_by_locale(events, speaker_names):
     return captions
 
 
+def speaker_cues(captions):
+    """The cues of the Captions of one speaker: their lines go through the cue
+    heuristics as one run, so the speaker's cues do not overlap each other."""
+    lines = heapq.merge(*[caption.lines() for caption in captions], key=lambda line: line.start_time)
+    return Caption.cues_of_lines(list(lines), captions[0].speaker)
+
+
 def write_webvtt(f, captions):
     """One WebVTT file for the Captions of a locale, cues in time order. Cues of
     different speakers may overlap in time; players show them together. A cue
     names its speaker whenever the speaker differs from the previous cue's."""
     f.write("WEBVTT\n\n".encode("utf-8"))
 
-    # Each caption's cues are in order already; merging keeps a single
-    # (legacy) stream exactly as it was
-    cues = heapq.merge(*[caption.cues() for caption in captions], key=lambda cue: cue.start_time)
+    # The legacy stream is a run of its own, segments are grouped by user
+    speakers = {}
+    for caption in captions:
+        key = ("user", caption.user_id) if caption.user_id is not None else ("stream", id(caption))
+        speakers.setdefault(key, []).append(caption)
+
+    # Each run's cues are in order already; merging keeps a single (legacy)
+    # stream exactly as it was
+    cues = heapq.merge(*[speaker_cues(run) for run in speakers.values()], key=lambda cue: cue.start_time)
 
     previous_speaker = None
     for cue in cues:
