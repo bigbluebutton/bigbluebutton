@@ -1,7 +1,6 @@
 import React from 'react';
 import { BBBToggle } from '@bigbluebutton/bbb-ui-components-react/Toggle';
 import { BBBTypography } from '@bigbluebutton/bbb-ui-components-react/Typography';
-import Button from '/imports/ui/components/common/button/component';
 import SubMenusStyle from '../styles';
 import LocalesDropdown from '/imports/ui/components/common/locales-dropdown/component';
 import { defineMessages, injectIntl } from 'react-intl';
@@ -289,9 +288,8 @@ class ApplicationMenu extends BaseMenu {
         <Styled.ExampleText style={{ fontSize: settings.fontSize }}>
           {intl.formatMessage(intlMessages.exampleTextLabel)}
         </Styled.ExampleText>
-        <Button
-          onClick={(e) => {
-            e.currentTarget.blur();
+        <Styled.FontSizeButton
+          onClick={() => {
             this.handleDecreaseFontSize();
           }}
           size="lg"
@@ -305,9 +303,8 @@ class ApplicationMenu extends BaseMenu {
         <Styled.BoldLabel>
           {`${pixelPercentage[settings.fontSize]}`}
         </Styled.BoldLabel>
-        <Button
-          onClick={(e) => {
-            e.currentTarget.blur();
+        <Styled.FontSizeButton
+          onClick={() => {
             this.handleIncreaseFontSize();
           }}
           size="lg"

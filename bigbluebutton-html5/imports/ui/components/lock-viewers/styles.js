@@ -3,7 +3,6 @@ import { styled as materialStyled } from '@mui/material/styles';
 import {
   Checkbox,
   Select,
-  Switch,
 } from '@mui/material';
 import {
   Tab, Tabs, TabList, TabPanel,
@@ -198,56 +197,6 @@ const LobbyMessageSection = styled.div`
   margin-top: 0.5rem;
 `;
 
-const SwitchRow = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-`;
-
-const SwitchLabel = styled.span`
-  color: ${colorText};
-  font-size: ${fontSizeBase};
-  cursor: pointer;
-  user-select: none;
-`;
-
-const MaterialSwitch = materialStyled(Switch)(({ theme }) => ({
-  width: '2.3rem',
-  height: '1.2rem',
-  padding: 0,
-  display: 'flex',
-  '&:active': {
-    '& .MuiSwitch-switchBase.Mui-checked': {
-      transform: 'translateX(1.2rem)',
-    },
-  },
-  '& .MuiSwitch-switchBase': {
-    padding: '0.2rem',
-    '&.Mui-checked': {
-      transform: 'translateX(1.2rem)',
-      color: '#fff',
-      '& + .MuiSwitch-track': {
-        opacity: 1,
-        backgroundColor: colorPrimary,
-      },
-    },
-  },
-  '& .MuiSwitch-thumb': {
-    boxShadow: '0 2px 4px 0 rgb(0 35 11 / 20%)',
-    width: '0.6rem',
-    height: '0.6rem',
-    borderRadius: '0.5rem',
-    transition: theme.transitions.create(['width'], { duration: 200 }),
-    transform: 'translateY(1px)',
-  },
-  '& .MuiSwitch-track': {
-    borderRadius: '0.6rem',
-    opacity: 1,
-    backgroundColor: 'rgba(0,0,0,.25)',
-    boxSizing: 'border-box',
-  },
-}));
-
 const CheckboxList = styled.div`
   display: flex;
   flex-direction: column;
@@ -318,9 +267,6 @@ export default {
   SectionDescription,
   GuestPolicySelector,
   LobbyMessageSection,
-  SwitchRow,
-  SwitchLabel,
-  MaterialSwitch,
   CheckboxList,
   CheckboxRow,
   CheckboxLabel,

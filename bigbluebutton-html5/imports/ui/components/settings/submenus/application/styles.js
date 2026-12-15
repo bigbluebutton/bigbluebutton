@@ -1,4 +1,5 @@
 import styled from 'styled-components';
+import Button from '/imports/ui/components/common/button/component';
 import { colorBlack, colorGrayLabel } from '/imports/ui/stylesheets/styled-components/palette';
 import SpinnerStyles from '/imports/ui/components/common/loading-screen/styles';
 import { fontSizeBase } from '/imports/ui/stylesheets/styled-components/typography';
@@ -21,10 +22,17 @@ const ExampleText = styled.p`
   color: ${colorGrayLabel};
 `;
 
+const FontSizeButton = styled(Button)`
+  &:focus:not(:focus-visible) {
+    box-shadow: none;
+  }
+`;
+
 export default {
   SpinnerOverlay,
   Bounce1: SpinnerStyles.Bounce1,
   Bounce2: SpinnerStyles.Bounce2,
   BoldLabel,
   ExampleText,
+  FontSizeButton,
 };

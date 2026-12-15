@@ -7,7 +7,11 @@ import { MessageRendering } from './messageRendering';
 import { ChatPluginDomElements } from './pluginDomElements';
 import { PrivateChatListPreview } from './privateChatListPreview';
 import { ReadConfirmation } from './readConfirmation';
-import { EMOJI_PICKER_SETTINGS_OVERRIDE } from './util';
+import {
+  CLEAR_CONFIRMATION_DISABLED_SETTINGS_OVERRIDE,
+  EMOJI_PICKER_SETTINGS_OVERRIDE,
+  holdChatHistoryExport,
+} from './util';
 
 test.describe.parallel('Chat', { tag: '@ci' }, () => {
   // https://docs.bigbluebutton.org/3.0/testing/release-testing/#public-message-automated
@@ -28,6 +32,41 @@ test.describe.parallel('Chat', { tag: '@ci' }, () => {
     const chat = new Chat(browser, context);
     await chat.initPages(page, testInfo);
     await chat.clearChat();
+  });
+
+  test('Cancel clearing the public chat keeps the messages', async ({ browser, context, page }, testInfo) => {
+    linkIssue(26949);
+    const chat = new Chat(browser, context);
+    await chat.initPages(page, testInfo);
+    await chat.clearChatCancel();
+  });
+
+  test('Failed chat export releases the clear confirmation', async ({ browser, context, page }, testInfo) => {
+    linkIssue(26949);
+    const chat = new Chat(browser, context);
+    const exportRequest = await holdChatHistoryExport(page);
+    await chat.initModPage(page, { testInfo });
+    await chat.clearConfirmationReleasedOnExportError(exportRequest);
+  });
+
+  test('Clear chat confirmation returns focus to chat options', async ({ browser, context, page }, testInfo) => {
+    linkIssue(26949);
+    const chat = new Chat(browser, context);
+    await chat.initModPage(page, { testInfo });
+    await chat.clearChatKeyboardFocus();
+  });
+
+  test('Clear chat without confirmation when the step is disabled', async ({ browser, context, page }, testInfo) => {
+    linkIssue(26949);
+    const chat = new Chat(browser, context);
+    await chat.initModPage(page, {
+      testInfo,
+      createClientSettingsOverride: CLEAR_CONFIRMATION_DISABLED_SETTINGS_OVERRIDE,
+    });
+    // joins the same meeting, so it gets the same settings
+    await chat.initUserPage(context, { testInfo });
+    // the step is off, so this takes its no-confirmation branch
+    await chat.clearChatCancel();
   });
 
   test('Copy chat', async ({ browser, context, page, browserName }, testInfo) => {
@@ -257,6 +296,12 @@ test.describe.parallel('Chat', { tag: '@ci' }, () => {
         await message.deleteOwnMessage();
       });
 
+      test('Deleted message is reachable by arrow keys', async ({ browser, context, page }, testInfo) => {
+        const message = new MessageActions(browser, context);
+        await message.initPages(page, testInfo);
+        await message.deletedMessageIsReachableByArrowKeys();
+      });
+
       test('Moderator can delete a message from another user', async ({ browser, context, page }, testInfo) => {
         const message = new MessageActions(browser, context);
         await message.initPages(page, testInfo);
@@ -271,6 +316,12 @@ test.describe.parallel('Chat', { tag: '@ci' }, () => {
     });
 
     test.describe('Reply', () => {
+      test('Message content precedes its action toolbar', async ({ browser, context, page }, testInfo) => {
+        const message = new MessageActions(browser, context);
+        await message.initModPage(page, { testInfo });
+        await message.messageContentPrecedesToolbar();
+      });
+
       test('Reply to a message', async ({ browser, context, page }, testInfo) => {
         const message = new MessageActions(browser, context);
         await message.initModPage(page, { testInfo });

@@ -1,9 +1,8 @@
 import styled from 'styled-components';
-import { styled as materialStyled } from '@mui/material/styles';
-import { Switch } from '@mui/material';
 import Select from '@mui/material/Select';
 import {
   colorPrimary,
+  colorBlueDark,
   colorGray,
   colorGrayLight,
   colorGrayLighter,
@@ -207,14 +206,22 @@ export const ControlsRow = styled.div`
 
 export const RoomCountControl = styled.div`
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
+  gap: 0.2rem 0.5rem;
   background: ${colorGrayUserListToolbar};
   border-radius: 2rem;
-  height: 2.75rem;
-  padding: 0 1rem;
+  min-height: 3.5rem;
+  padding: 0.35rem 1rem;
   flex: 1;
+
+  & > span:first-child {
+    flex-basis: 100%;
+    text-align: center;
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
 `;
 
 export const RoomCountArrow = styled.button`
@@ -321,14 +328,8 @@ export const MoreOptionsContent = styled.div<{ $expanded: boolean }>`
   flex-shrink: 0;
 `;
 
-export const OptionRow = styled.label`
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.35rem 0;
-  font-size: ${fontSizeBase};
-  color: ${colorText};
-  cursor: pointer;
+export const OptionRow = styled.div`
+  padding: 0.15rem 0;
 `;
 
 export const InfoBanner = styled.div`
@@ -391,14 +392,14 @@ export const InfoGotItBtn = styled.button`
   background: none;
   border: none;
   cursor: pointer;
-  color: ${colorPrimary};
+  color: ${colorBlueDark};
   font-size: ${fontSizeBase};
   font-weight: 600;
   padding: 0;
   text-decoration: underline;
 
   &:hover {
-    opacity: 0.8;
+    text-decoration-thickness: 2px;
   }
 `;
 
@@ -432,6 +433,9 @@ export const UsersList = styled.div`
 `;
 
 export const UserItem = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   padding: 0.3rem 0;
   font-size: ${fontSizeBase};
   color: ${colorText};
@@ -475,7 +479,13 @@ export const RoomCardHeader = styled.div`
   min-width: 0;
 `;
 
-export const RoomCardName = styled.span`
+export const RoomCardName = styled.button`
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
   font-size: ${fontSizeBase};
   font-weight: 500;
   color: ${colorText};
@@ -533,7 +543,16 @@ export const RoomCardUserItem = styled.div`
   border-radius: 0.25rem;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+
+  & > span {
+    min-width: 0;
+    margin-inline-end: auto;
+    overflow-wrap: anywhere;
+  }
+
+  & > div {
+    flex-shrink: 0;
+  }
 
   &:hover {
     background: ${colorGrayUserListToolbar};
@@ -558,12 +577,24 @@ export const UserRemoveBtn = styled.button`
   align-items: center;
   transition: opacity 0.1s, color 0.1s;
 
-  ${RoomCardUserItem}:hover & {
+  ${UserItem}:hover &, ${UserItem}:focus-within &, ${RoomCardUserItem}:hover &, ${RoomCardUserItem}:focus-within & {
     opacity: 1;
   }
 
   &:hover {
     color: ${colorDanger};
+  }
+`;
+
+export const MoveUserBtn = styled(UserRemoveBtn)`
+  color: ${colorPrimary};
+
+  &::before {
+    content: '↪';
+  }
+
+  &:hover {
+    color: ${colorPrimary};
   }
 `;
 
@@ -588,49 +619,6 @@ export const StartButtonWrapper = styled.div`
   padding: 0.75rem 1rem;
   margin-top: auto;
 `;
-
-export const MaterialSwitch = materialStyled(Switch)(({ theme }) => ({
-  width: 24,
-  height: 14,
-  padding: 0,
-  display: 'flex',
-  '&:active': {
-    '& .MuiSwitch-switchBase.Mui-checked': {
-      transform: 'translateX(9px)',
-    },
-  },
-  '& .MuiSwitch-switchBase': {
-    padding: 2,
-    '&.Mui-checked': {
-      transform: 'translateX(12px)',
-      color: '#fff',
-      '& + .MuiSwitch-track': {
-        opacity: 1,
-        backgroundColor: colorPrimary,
-        ...theme.applyStyles('dark', {
-          backgroundColor: colorPrimary,
-        }),
-      },
-    },
-  },
-  '& .MuiSwitch-thumb': {
-    boxShadow: '0 2px 4px 0 rgb(0 35 11 / 20%)',
-    width: 7,
-    height: 7,
-    borderRadius: 6,
-    transition: theme.transitions.create(['width'], { duration: 200 }),
-    transform: 'translateY(1px)',
-  },
-  '& .MuiSwitch-track': {
-    borderRadius: 16 / 2,
-    opacity: 1,
-    backgroundColor: 'rgba(0,0,0,.25)',
-    boxSizing: 'border-box',
-    ...theme.applyStyles('dark', {
-      backgroundColor: 'rgba(255,255,255,.35)',
-    }),
-  },
-}));
 
 export default {
   PanelContent,
@@ -676,7 +664,7 @@ export default {
   RoomCardUserList,
   RoomCardUserItem,
   UserRemoveBtn,
+  MoveUserBtn,
   PresentationSelect,
   StartButtonWrapper,
-  MaterialSwitch,
 };

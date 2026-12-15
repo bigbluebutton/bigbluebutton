@@ -435,6 +435,7 @@ export interface Poll {
   quiz: {
     enabled: boolean
     quickPollCorrectAnswerSuffix: string
+    answerConfirmationStep: boolean
   }
 }
 
@@ -477,6 +478,7 @@ export interface Chat {
   enabled: boolean
   itemsPerPage: number
   enableSaveAndCopyPublicChat: boolean
+  clearPublicChatConfirmationStep: boolean
   startClosed: boolean
   min_message_length: number
   max_message_length: number
