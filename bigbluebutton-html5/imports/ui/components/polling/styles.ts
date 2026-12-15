@@ -144,7 +144,7 @@ const PollingSecret = styled.div`
 // box to tick, both render as a row of rounded option boxes and nothing says more than one
 // answer is allowed. Sits left of the label and is decorative - the real checkbox below
 // carries the semantics - so it is aria-hidden at the call site.
-const MultipleChoiceIndicator = styled.span`
+const MultipleChoiceIndicator = styled.span<{ $single?: boolean }>`
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
@@ -152,7 +152,7 @@ const MultipleChoiceIndicator = styled.span`
   width: 1.25rem;
   height: 1.25rem;
   border: ${borderSize} solid currentColor;
-  border-radius: ${borderRadius};
+  border-radius: ${({ $single }) => ($single ? '50%' : borderRadius)};
   box-sizing: border-box;
 
   /* The tick: two borders of an empty box, rotated into a check. Hidden rather than
@@ -171,30 +171,52 @@ const MultipleChoiceIndicator = styled.span`
 // A one-line reminder that more than one answer may be picked. The container centres its
 // text and sets font-weight 600 for the question; this is help text, so it opts out of
 // both to read as a caption rather than a second heading.
-const MultipleChoiceHint = styled.div`
+const MultipleChoiceHint = styled.div<{ $singleResponse: boolean }>`
   margin-bottom: ${lgPadding};
-  text-align: left;
+  text-align: start;
   font-size: ${fontSizeSmall};
   font-weight: ${textFontWeight};
   color: ${colorText};
+  ${({ $singleResponse }) => $singleResponse && css`
+    width: 100%;
+    min-height: 3em;
+  `}
 `;
 
 // Multiple-response options are laid out two per row - a b / c d - and styled as toggle
 // boxes matching the creation panel: grey at rest, brand fill once picked. An odd option
 // count simply leaves the last one alone on its row.
-const MultipleChoiceGrid = styled.div`
+const MultipleChoiceGrid = styled.div<{
+  $single?: boolean;
+  $stacked?: boolean;
+  $removeColumns?: boolean;
+}>`
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: ${lgPadding};
   width: 100%;
   margin-bottom: ${jumboPaddingY};
+
+  ${({ $single }) => $single && css`
+    @media ${hasPhoneDimentions} {
+      grid-template-columns: repeat(1, 1fr);
+    }
+  `}
+
+  ${({ $single, $removeColumns }) => $single && $removeColumns && css`
+    grid-template-columns: auto;
+  `}
+
+  ${({ $single, $stacked }) => $single && $stacked && css`
+    grid-template-columns: repeat(1, 1fr);
+  `}
 `;
 
 const MultipleChoiceLabel = styled.label<{ $checked: boolean }>`
   ${pollOptionBox}
   justify-content: flex-start;
   gap: ${lgPadding};
-  text-align: left;
+  text-align: start;
 
   ${({ $checked }) => $checked && css`
     ${pollOptionBoxActive}

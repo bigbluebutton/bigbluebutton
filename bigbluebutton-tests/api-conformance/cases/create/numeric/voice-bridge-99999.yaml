@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# 99999 is a voiceBridge like any other: its meeting gets the usual internal
+# ID, so getMeetingInfo, join and end find it. bbb-web used to take a meeting
+# on 99999 (the testVoiceBridge setting) for a test meeting and give it an
+# internal ID that no call found (issue 26748). A voiceBridge must be unique
+# among the server's meetings, and this one is fixed, so the case runs alone.
+id: create.numeric.voice-bridge-99999
+title: a meeting on voiceBridge 99999 is found, joined and ended
+endpoint: create
+class: contract
+tags: [ci, serial]
+requires: [akka]
+steps:
+  - call: create
+    params: {meetingID: "${uid}", name: Voice bridge, voiceBridge: "99999"}
+    expect:
+      returncode: SUCCESS
+      xpath:
+        /response/voiceBridge: "99999"
+        /response/internalMeetingID: {regex: '^[0-9a-f]{40}-[0-9]+$'}
+  - call: getMeetingInfo
+    params: {meetingID: "${uid}"}
+    expect:
+      returncode: SUCCESS
+      xpath: {/response/voiceBridge: "99999"}
+  - call: join
+    params: {meetingID: "${uid}", fullName: Ann, role: viewer, redirect: "false"}
+    expect: {returncode: SUCCESS, messageKey: successfullyJoined}
+  - call: end
+    params: {meetingID: "${uid}"}
+    expect: {returncode: SUCCESS, messageKey: sentEndMeetingRequest}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

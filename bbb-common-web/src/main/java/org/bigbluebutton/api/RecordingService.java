@@ -35,7 +35,6 @@ public interface RecordingService {
     String getRecordingTextTracks(String recordId);
     String putRecordingTextTrack(UploadedTrack track);
     String getCaptionTrackInboxDir();
-    String getCaptionsDir();
     boolean isRecordingExist(String recordId);
     String getRecordings2x(List<String> idList, List<String> states, Map<String, String> metadataFilters, int offset, Pageable pageable);
     boolean existAnyRecording(List<String> idList);

@@ -133,6 +133,13 @@ place: its services share one network, and its certificate names
 handshake, would pass those cases too, so a target without
 `sinkLocalUrl` skips them.
 
+`ownPluginManifest` (`BBB_OWN_PLUGIN_MANIFEST`) is the URL of a plugin
+manifest the server serves under its own serverURL's `/plugins/`, and
+grants `own-plugin-manifest`. bbb-web takes a manifest from there even at
+a local address, and `create.plugins.own-server` checks it does. Tier 1's
+nginx serves one; on a server that serves none, leave it unset and the
+case is skipped.
+
 A target with a tap has the `bus`, `fs` and `redis` capabilities, and one
 with a sink the `callbacks` capability. Listing them without one is an
 error. The runner trusts the sink as it trusts the target (`tls`).
@@ -266,7 +273,7 @@ go run ./cmd/bbb-conform run --target ../targets/bbb-web.yaml --cases ../cases -
 |---|---|
 | `debs` | Builds the five packages the stack runs (bbb-web, bbb-apps-akka, bbb-graphql-server, bbb-graphql-middleware, bbb-graphql-actions) with their own build scripts, in the image CI builds them in. `PKGS=bbb-web` builds one. About 20 minutes cold. |
 | `up` | Renders the configuration, builds what changed and starts the stack, then waits until every service is healthy (about a minute). `CLAMAV=1` adds a ClamAV daemon. `COVERAGE=1` starts bbb-web with JaCoCo's agent (see [Coverage](#coverage-coverage)). |
-| `env` | Prints the variables the runner reads: `BBB_URL`, `BBB_SECRET`, `BBB_TAP_URL`, `BBB_TAP_TOKEN`, `BBB_SINK_URL`, `BBB_SINK_READ_URL`, `BBB_SINK_HTTP_URL`, `BBB_SINK_LOCAL_URL`, `BBB_SINK_TOKEN`, `BBB_FIXTURE_URL`, `BBB_WEB_DIRECT_URL`, `TURN_SECRET` (read from `env/bbb-web/turn-stun-servers.xml`), `BBB_PROFILE_CMD`, `BBB_SHIPPED_SETTINGS`, `BBB_RECORDINGS_UNPROCESSED` and `SSL_CERT_FILE`. The tokens are made once, in `env/.state/tokens.env`. |
+| `env` | Prints the variables the runner reads: `BBB_URL`, `BBB_SECRET`, `BBB_TAP_URL`, `BBB_TAP_TOKEN`, `BBB_SINK_URL`, `BBB_SINK_READ_URL`, `BBB_SINK_HTTP_URL`, `BBB_SINK_LOCAL_URL`, `BBB_SINK_TOKEN`, `BBB_FIXTURE_URL`, `BBB_WEB_DIRECT_URL`, `TURN_SECRET` (read from `env/bbb-web/turn-stun-servers.xml`), `BBB_PROFILE_CMD`, `BBB_SHIPPED_SETTINGS`, `BBB_RECORDINGS_UNPROCESSED`, `BBB_OWN_PLUGIN_MANIFEST` and `SSL_CERT_FILE`. The tokens are made once, in `env/.state/tokens.env`. |
 | `profile` | `NAME=reveal-version` switches bbb-web to a profile in `env/bbb-web/profiles/`, `NAME=default` back; without `NAME`, prints the one in force. Cases use it through `BBB_PROFILE_CMD`. |
 | `reset` | Starts again from nothing: no meetings, an empty data directory, the default profile. A profile switch waits until it is done. |
 | `check-copies` | Warns about the package files Tier 1 mirrors by hand that changed since it last followed them (see below). |
@@ -316,7 +323,9 @@ access for the first build.
     without its own container's limits, through `env/images/bbb-web/convert.sh`,
     which stands in for bbb-libreoffice-docker's `convert-local.sh` (that
     one starts a container through `sudo docker`);
-  - nginx terminates TLS itself, on port 8443;
+  - nginx terminates TLS itself, on port 8443, and serves a fixed plugin
+    manifest under `/plugins/conform/`, so `make env` sets
+    `BBB_OWN_PLUGIN_MANIFEST`;
   - there is no FreeSWITCH, LiveKit, shared notes or recording processing:
     messages for them go unanswered, and recording markers stay where
     bbb-web writes them, so `make env` sets `BBB_RECORDINGS_UNPROCESSED`;
@@ -922,7 +931,7 @@ after 2s with a warning.
 | `endpoint` | The endpoint the case is about. |
 | `class` | `contract` (documented or relied-on behaviour), `compat` (a bbb-web quirk clients may depend on) or `defect` (asserts the *correct* behaviour that bbb-web gets wrong). |
 | `tags` | Any of `ci`, `slow`, `disruptive`, `full-stack`, `presence`, `conversion`, `serial`, `triage`. `triage` marks behaviour still to be classified as contract, compat or defect: until then each of its steps (outside teardown) must say `golden: document` or `off`, which `validate` checks. |
-| `requires` | Capabilities the target must declare, or the case is skipped: `akka`, `presence`, `recordings-fs`, `callbacks`, `presentation-conversion`, `bus`, `fs`, `redis`, `clamav`, `full-stack`, `turn`, `shipped-settings`, `recordings-unprocessed`. A target var can grant one while it has a value, as `turnSecret` grants `turn`, `clamav` (`BBB_CLAMAV`) grants `clamav`, `shippedSettings` (`BBB_SHIPPED_SETTINGS`) grants `shipped-settings` and `recordingsUnprocessed` (`BBB_RECORDINGS_UNPROCESSED`) grants `recordings-unprocessed`. Step types add their own: `presence` and `graphql` add `presence`; `bus`, `fs` and `redis` add themselves; `sink` adds `callbacks`; `restore` adds `recordings-fs`, which a target also has when its tap has [fixture recordings](#fixture-recordings). |
+| `requires` | Capabilities the target must declare, or the case is skipped: `akka`, `presence`, `recordings-fs`, `callbacks`, `presentation-conversion`, `bus`, `fs`, `redis`, `clamav`, `full-stack`, `turn`, `shipped-settings`, `recordings-unprocessed`, `own-plugin-manifest`. A target var can grant one while it has a value, as `turnSecret` grants `turn`, `clamav` (`BBB_CLAMAV`) grants `clamav`, `shippedSettings` (`BBB_SHIPPED_SETTINGS`) grants `shipped-settings`, `recordingsUnprocessed` (`BBB_RECORDINGS_UNPROCESSED`) grants `recordings-unprocessed` and `ownPluginManifest` (`BBB_OWN_PLUGIN_MANIFEST`) grants `own-plugin-manifest`. Step types add their own: `presence` and `graphql` add `presence`; `bus`, `fs` and `redis` add themselves; `sink` adds `callbacks`; `restore` adds `recordings-fs`, which a target also has when its tap has [fixture recordings](#fixture-recordings). |
 | `profile` | A named config overlay the target must run with, e.g. one with short timeouts. |
 | `variants` | See below. |
 | `defs` | Ignored. A place to define YAML anchors. |
@@ -1560,7 +1569,7 @@ methods:                     # one entry per method in scope the suite doesn't r
   - classes: "org.bigbluebutton.api2.domain.{User2,Users}{,$}"   # a group
     methods: "remove|save"                    # optional: all of their methods
     outcome: leftover
-    ref: coverage/leftovers.md#user2-model
+    ref: coverage/leftovers.md#<section>
 ```
 
 An ignore rule leaves out methods compilers generate, and methods no run
@@ -1733,7 +1742,7 @@ A param row:
 | `call`, `name` | The docs' table (its file name) and the param's name there. The rows follow the tables, a table at a time, in file name order, and each param in its table's order. |
 | `pattern` | What the cases send for it, when that isn't its name: `meta_*` for `meta`, which stands for the `meta_<name>` params. It can only be the name followed by `_*`. A name with a `*`, such as `userdata-*`, is its own pattern. |
 | `effect` | What it changes that a client can see. |
-| `cases` | Cases that check that, each of which sends the param (its pattern) to the call: in the query, the raw query, a form or multipart body, an inline XML body's `<module name=...>`, or, for `join`, a presence step's join params. A `url:` step to `${baseUrl}/bigbluebutton/api/<call>` sends them too, and those in the URL's own query. |
+| `cases` | Cases that check that, each of which sends the param (its pattern) to the call: in the query, the raw query, a form or multipart body, an inline XML body's `<module name=...>`, or, for `join`, a presence step's join params. A `url:` step to `${baseUrl}/bigbluebutton/api/<call>` sends them too, and those in the URL's own query (a `?` after a `#` starts none: the runner drops the fragment). |
 | `outcome` | Instead of cases: `gap` (an effect no case checks yet: give `effect`, and the issue for its cases as `ref`), `no-effect` (it changes nothing: give `ref`) or `held` (see below). |
 | `ref`, `note` | As above. They fit any row but a held one. |
 
@@ -1749,7 +1758,7 @@ A key row:
 |---|---|
 | `key` | The key, as the code writes it. The rows are in alphabetical order, case ignored. |
 | `about` | What it tells a client: which calls answer with it, and when. |
-| `cases` | Cases that check a response carries it: a step expects it as the `messageKey` (or an `xpath` to `/response/messageKey`, a `jsonpath` to `$.response.messageKey`), as `/response/errors/error/key`, or in a join redirect's `errors` (`"key":"..."`, with `eq` or `contains`), or the compared recording of one of the case's steps holds it there (for a redirect, in its `errors` parameter). A `regex` that accepts it among others doesn't count, nor does a `golden: document` recording or a stale one. |
+| `cases` | Cases that check a response carries it: a step expects it as the `messageKey` (or an `xpath` to `/response/messageKey`, a `jsonpath` to `$.response.messageKey`), as `/response/errors/error/key`, or in a join redirect's `errors` (`"key":"..."`, with `eq` or `contains`), or the compared recording of one of the case's steps holds it there (for a redirect, in its `errors` parameter). A `regex` that accepts it among others doesn't count, nor does a `golden: document` recording or a stale one, nor a step in `teardown` or one with `ignoreResult`, expected or recorded: when such a step doesn't get what it expects, the run only warns. |
 | `outcome` | Instead of cases: `gap` (a key bbb-web answers with that no case checks yet: give `about`, and the issue for its cases as `ref`), `unreachable` (the code writes it, but no response carries it, or only in a race no case can time: give `note`, where the code writes it and why) or `held` (see below). |
 | `ref`, `note` | As above. They fit any row but a held one. |
 
@@ -1811,14 +1820,23 @@ must send the param, or check the key. The check fails on:
 It stops, exiting 2, at what it can't read rather than miss a route, a
 param or a key: in UrlMappings.groovy, a line that holds a quoted string
 starting with `/` but isn't `"path"(controller: "name") {` (such as
-`get "/x"(...)`, `'/x'(...)`, `name x: "/x"(...)` or a `group`), a
-mapping's path that is neither a literal starting with `/` nor a status
-code, or a catch-all other than
-`/bigbluebutton/$controller/$action?/$id?(.${format})?`; in a docs table,
-an entry whose `name` isn't on a line of its own; a directory of code it
-scans for keys that isn't there, or no key in any of them. Comments, `//`
-and `/* */`, are left out of UrlMappings.groovy and the docs' tables: a
-mapping or an entry in one isn't read.
+`get "/x"(...)`, `'/x'(...)`, `name x: "/x"(...)` or a `group`), or a
+quoted string followed by `(` or `{` (such as a whole mapping on one line,
+`"${prefix}/x"(...) { ... }`), a mapping's path that is neither a literal
+starting with `/` nor a status code, or a catch-all other than
+`/bigbluebutton/$controller/$action?/$id?(.${format})?`; another file
+under `grails-app/controllers` whose name ends in `UrlMappings`, whose
+routes Grails maps too (the check reads only `UrlMappings.groovy`); in a
+docs table, an entry whose `name` isn't on a line of its own; a directory
+of code it scans for keys that isn't there, or no key in any of them.
+Comments, `//` and `/* */`, are left out of UrlMappings.groovy and the
+docs' tables: a mapping or an entry in one isn't read.
+
+Comments are found past strings in quotes, but not past a slashy string
+or regex (`~/a\/*b/`), or a quoted string inside a GString's `${}`
+(`"m ${a ? "x/*" : "y"}"`): a `/*` in one is read as a comment's start,
+and the code up to the next `*/` is left out, so a mapping, docs entry or
+key there isn't found. The files the check reads have neither today.
 
 **A new route, documented param or key** gets its row in its source's
 order: say what it does, and name the cases that check it, or give it an

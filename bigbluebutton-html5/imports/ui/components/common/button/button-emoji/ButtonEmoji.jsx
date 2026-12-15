@@ -2,6 +2,7 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import Styled from './styles';
 import TooltipContainer from '/imports/ui/components/common/tooltip/container';
+import deviceInfo from '/imports/utils/deviceInfo';
 
 const propTypes = {
   /**
@@ -26,6 +27,7 @@ const propTypes = {
   className: PropTypes.string,
 
   rotate: PropTypes.bool,
+  avoidAdjacentControls: PropTypes.bool,
 };
 
 const ButtonEmoji = (props) => {
@@ -34,6 +36,7 @@ const ButtonEmoji = (props) => {
     className = '',
     hidden,
     rotate = false,
+    avoidAdjacentControls = false,
     ...newProps
   } = props;
 
@@ -51,11 +54,12 @@ const ButtonEmoji = (props) => {
   return (
     <span>
       <Styled.EmojiButtonSpace hidden={hidden} />
-      <TooltipContainer title={label}>
+      <TooltipContainer title={label} avoidAdjacentControls={avoidAdjacentControls}>
         <Styled.EmojiButton
           type="button"
           tabIndex={tabIndex}
           {...newProps}
+          isMobile={deviceInfo.isMobile}
           aria-label={label}
           onClick={onClick}
           onKeyDown={onKeyDown}

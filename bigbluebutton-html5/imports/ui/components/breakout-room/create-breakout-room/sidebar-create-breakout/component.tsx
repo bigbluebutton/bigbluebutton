@@ -6,6 +6,7 @@ import { useMutation } from '@apollo/client';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import TooltipContainer from '/imports/ui/components/common/tooltip/container';
 import { BBButton } from '@bigbluebutton/bbb-ui-components-react';
+import { BBBToggle } from '@bigbluebutton/bbb-ui-components-react/Toggle';
 import Styled from './styles';
 import {
   Rooms,
@@ -37,6 +38,10 @@ const CURRENT_SLIDE_PREFIX = 'current-';
 const SERVER_DEFAULT_CAPTURE_FILENAME = '%%CONFNAME%%';
 
 const intlMessages = defineMessages({
+  numberOfRooms: {
+    id: 'app.createBreakoutRoom.numberOfRooms',
+    description: 'Number of breakout rooms label',
+  },
   breakoutTitle: {
     id: 'app.createBreakoutRoom.title',
     description: 'breakout title',
@@ -208,17 +213,20 @@ const CreateTimerPicker = React.memo(({ minBreakoutTime, onDurationChange }: Cre
               setHours(Math.max(0, Math.min(23, Number(e.target.value))));
             }}
             aria-label={intl.formatMessage(intlMessages.timerHours)}
+            aria-valuetext={String(hours)}
           />
           <Styled.InputArrows>
             <Styled.InputArrowButton
               type="button"
               onClick={() => setHours((h) => Math.min(23, h + 1))}
-              aria-label={intl.formatMessage(intlMessages.increaseBreakoutTime)}
+              aria-label={`${intl.formatMessage(intlMessages.increaseBreakoutTime)}
+              ${intl.formatMessage(intlMessages.timerHours)}`}
             />
             <Styled.InputArrowButtonDown
               type="button"
               onClick={() => setHours((h) => Math.max(0, h - 1))}
-              aria-label={intl.formatMessage(intlMessages.decreaseBreakoutTime)}
+              aria-label={`${intl.formatMessage(intlMessages.decreaseBreakoutTime)}
+              ${intl.formatMessage(intlMessages.timerHours)}`}
             />
           </Styled.InputArrows>
           <Styled.TimeUnitLabel>
@@ -235,18 +243,21 @@ const CreateTimerPicker = React.memo(({ minBreakoutTime, onDurationChange }: Cre
               setMinutes(Math.max(0, Math.min(59, Number(e.target.value))));
             }}
             aria-label={intl.formatMessage(intlMessages.timerMinutes)}
+            aria-valuetext={String(minutes)}
             data-test="durationTime"
           />
           <Styled.InputArrows>
             <Styled.InputArrowButton
               type="button"
               onClick={() => setMinutes((m) => Math.min(59, m + 1))}
-              aria-label={intl.formatMessage(intlMessages.increaseBreakoutTime)}
+              aria-label={`${intl.formatMessage(intlMessages.increaseBreakoutTime)}
+              ${intl.formatMessage(intlMessages.timerMinutes)}`}
             />
             <Styled.InputArrowButtonDown
               type="button"
               onClick={() => setMinutes((m) => Math.max(0, m - 1))}
-              aria-label={intl.formatMessage(intlMessages.decreaseBreakoutTime)}
+              aria-label={`${intl.formatMessage(intlMessages.decreaseBreakoutTime)}
+              ${intl.formatMessage(intlMessages.timerMinutes)}`}
             />
           </Styled.InputArrows>
           <Styled.TimeUnitLabel>
@@ -263,17 +274,20 @@ const CreateTimerPicker = React.memo(({ minBreakoutTime, onDurationChange }: Cre
               setSeconds(Math.max(0, Math.min(59, Number(e.target.value))));
             }}
             aria-label={intl.formatMessage(intlMessages.timerSeconds)}
+            aria-valuetext={String(seconds)}
           />
           <Styled.InputArrows>
             <Styled.InputArrowButton
               type="button"
               onClick={() => setSeconds((s) => Math.min(59, s + 1))}
-              aria-label={intl.formatMessage(intlMessages.increaseBreakoutTime)}
+              aria-label={`${intl.formatMessage(intlMessages.increaseBreakoutTime)}
+              ${intl.formatMessage(intlMessages.timerSeconds)}`}
             />
             <Styled.InputArrowButtonDown
               type="button"
               onClick={() => setSeconds((s) => Math.max(0, s - 1))}
-              aria-label={intl.formatMessage(intlMessages.decreaseBreakoutTime)}
+              aria-label={`${intl.formatMessage(intlMessages.decreaseBreakoutTime)}
+              ${intl.formatMessage(intlMessages.timerSeconds)}`}
             />
           </Styled.InputArrows>
           <Styled.TimeUnitLabel>
@@ -636,7 +650,12 @@ const SidebarCreateBreakout: React.FC<SidebarCreateBreakoutProps> = ({
       <Styled.Separator />
 
       <Styled.ControlsRow>
-        <Styled.RoomCountControl className="bbb-breakout-room-count">
+        <Styled.RoomCountControl
+          className="bbb-breakout-room-count"
+          role="group"
+          aria-labelledby="breakoutRoomCountLabel"
+        >
+          <span id="breakoutRoomCountLabel">{intl.formatMessage(intlMessages.numberOfRooms)}</span>
           <TooltipContainer title={intl.formatMessage(intlMessages.decreaseRooms)}>
             <Styled.RoomCountArrow
               onClick={decreaseRooms}
@@ -647,7 +666,7 @@ const SidebarCreateBreakout: React.FC<SidebarCreateBreakoutProps> = ({
               ‹
             </Styled.RoomCountArrow>
           </TooltipContainer>
-          <Styled.RoomCountValue>
+          <Styled.RoomCountValue role="status">
             {roomPadNum(numberOfRooms)}
           </Styled.RoomCountValue>
           <TooltipContainer title={intl.formatMessage(intlMessages.increaseRooms)}>
@@ -689,15 +708,14 @@ const SidebarCreateBreakout: React.FC<SidebarCreateBreakoutProps> = ({
         {optionsConfig.filter((o) => o.allowed).map((opt) => {
           const switchId = (opt as { inputId?: string }).inputId ?? `opt-${opt.key}`;
           return (
-            <Styled.OptionRow key={opt.key} htmlFor={switchId}>
-              <Styled.MaterialSwitch
+            <Styled.OptionRow key={opt.key}>
+              <BBBToggle
                 id={switchId}
                 checked={opt.checked}
                 onChange={opt.onChange}
                 disabled={(opt as { disabled?: boolean }).disabled}
-                size="small"
+                label={opt.label}
               />
-              {opt.label}
             </Styled.OptionRow>
           );
         })}

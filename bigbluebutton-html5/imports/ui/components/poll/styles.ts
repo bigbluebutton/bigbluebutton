@@ -31,7 +31,6 @@ import {
 } from '/imports/ui/stylesheets/styled-components/general';
 import {
   colorText,
-  colorBlueLight,
   colorBorder,
   colorGrayIcons,
   colorGrayUserListToolbar,
@@ -257,7 +256,7 @@ const ResponseTypeButton = styled.div<{ $selected: boolean }>`
 
     & > button,
     & > button span {
-      color: ${colorGrayIcons} !important;
+      color: ${colorGray} !important;
     }
   `)}
 `;
@@ -683,7 +682,7 @@ const InfoBoxContainer = styled.div<InfoBoxContainerProps>`
   border-radius: .5rem;
   margin-bottom: 1rem;
 
-  color: ${colorBlueLight};
+  color: ${colorBlueDark};
   background-color: ${colorBlueLightest};
   border: 1px solid ${colorPrimary};
 

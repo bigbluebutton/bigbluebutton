@@ -21,7 +21,6 @@ package org.bigbluebutton.presentation.imp;
 import org.bigbluebutton.api.messaging.messages.PresentationUploadToken;
 import org.bigbluebutton.api2.IBbbWebApiGWApp;
 import org.bigbluebutton.presentation.ConversionMessageConstants;
-import org.bigbluebutton.presentation.GeneratedSlidesInfoHelper;
 import org.bigbluebutton.presentation.UploadedPresentation;
 import org.bigbluebutton.presentation.messages.*;
 import org.slf4j.Logger;
@@ -32,7 +31,6 @@ public class SlidesGenerationProgressNotifier {
 
   private IBbbWebApiGWApp messagingService;
   private int maxNumberOfAttempts = 3;
-  private GeneratedSlidesInfoHelper generatedSlidesInfoHelper;
 
 
   public void sendDocConversionProgress(IDocConversionMsg msg) {
@@ -169,10 +167,6 @@ public class SlidesGenerationProgressNotifier {
 
   public void sendConversionCompletedMessage(UploadedPresentation pres) {
     log.info("Sending conversion completed message for presentation [{}] in meeting [{}]", pres.getId(), pres.getMeetingId());
-    if (generatedSlidesInfoHelper == null) {
-      log.error("GeneratedSlidesInfoHelper was not set. Could not notify interested listeners.");
-      return;
-    }
     DocPageCompletedProgress progress = new DocPageCompletedProgress(pres.getPodId(), pres.getMeetingId(),
       pres.getId(), pres.getTemporaryPresentationId(), pres.getId(),
       pres.getName(), "notUsedYet", "notUsedYet",
@@ -191,10 +185,6 @@ public class SlidesGenerationProgressNotifier {
 
   public void setMaxNumberOfAttempts(int maxNumberOfAttempts) {
     this.maxNumberOfAttempts = maxNumberOfAttempts;
-  }
-
-  public void setGeneratedSlidesInfoHelper(GeneratedSlidesInfoHelper helper) {
-    generatedSlidesInfoHelper = helper;
   }
 
   public void sendCreatingTextFilesUpdateMessage(UploadedPresentation pres) {

@@ -12,8 +12,9 @@ import useUserChangedLocalSettings from '/imports/ui/services/settings/hooks/use
 import { localUserSettings } from '/imports/ui/core/local-states/useUserSettings';
 import { layoutDispatch } from '/imports/ui/components/layout/context';
 import { ACTIONS } from '/imports/ui/components/layout/enums';
+import { warnIgnored } from '/imports/ui/services/users-settings';
+import { applyDocumentLanguage, isRtlLocale } from '/imports/utils/document-language';
 
-const RTL_LANGUAGES = ['ar', 'dv', 'fa', 'he'];
 const LARGE_FONT_LANGUAGES = ['te', 'km'];
 
 interface IntlAdapterProps {
@@ -46,30 +47,18 @@ const IntlAdapter: React.FC<IntlAdapterProps> = ({
   };
   const setUp = () => {
     if (currentLocale) {
-      const { language, formattedLocale } = formatLocaleCode(currentLocale);
+      const { language } = formatLocaleCode(currentLocale);
+      const isRTL = isRtlLocale(currentLocale);
       // @ts-ignore - JS code
       Settings.application.locale = currentLocale;
-      if (RTL_LANGUAGES.includes(currentLocale.substring(0, 2))) {
-        // @ts-ignore - JS code
-        document.body.parentNode.setAttribute('dir', 'rtl');
-        // @ts-ignore - JS code
-        Settings.application.isRTL = true;
-        layoutContextDispatch({
-          type: ACTIONS.SET_IS_RTL,
-          value: true,
-        });
-      } else {
-        // @ts-ignore - JS code
-        document.body.parentNode.setAttribute('dir', 'ltr');
-        // @ts-ignore - JS code
-        Settings.application.isRTL = false;
-        layoutContextDispatch({
-          type: ACTIONS.SET_IS_RTL,
-          value: false,
-        });
-      }
+      // @ts-ignore - JS code
+      Settings.application.isRTL = isRTL;
+      layoutContextDispatch({
+        type: ACTIONS.SET_IS_RTL,
+        value: isRTL,
+      });
       Session.setItem('isLargeFont', LARGE_FONT_LANGUAGES.includes(currentLocale.substring(0, 2)));
-      document.getElementsByTagName('html')[0].lang = formattedLocale;
+      applyDocumentLanguage(currentLocale);
       document.body.classList.add(`lang-${language}`);
       Settings.save(setLocalSettings);
     }
@@ -86,13 +75,18 @@ const IntlAdapter: React.FC<IntlAdapterProps> = ({
     const { bbb_override_default_locale } = localUserSettings();
     if (typeof bbb_override_default_locale === 'string') {
       setCurrentLocale(bbb_override_default_locale);
-    } else if (
-      typeof locale === 'string'
-      && locale !== currentLocale
-    ) {
-      setCurrentLocale(overrideLocale || locale);
     } else {
-      setUp();
+      if (bbb_override_default_locale !== undefined) {
+        warnIgnored('bbb_override_default_locale', bbb_override_default_locale, 'text');
+      }
+      if (
+        typeof locale === 'string'
+        && locale !== currentLocale
+      ) {
+        setCurrentLocale(overrideLocale || locale);
+      } else {
+        setUp();
+      }
     }
     return () => {
       window.removeEventListener(

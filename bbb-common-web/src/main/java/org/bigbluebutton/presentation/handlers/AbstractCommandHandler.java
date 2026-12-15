@@ -94,10 +94,6 @@ public abstract class AbstractCommandHandler extends
     return stdoutBuilder.toString().trim().equals(value);
   }
 
-  protected Boolean stderrContains(String value) {
-    return stderrBuilder.indexOf(value) > -1;
-  }
-
   public Boolean isCommandSuccessful() {
     return !exitedWithError();
   }
@@ -106,19 +102,5 @@ public abstract class AbstractCommandHandler extends
     return exitCode == 124;
   }
 
-  public String getStdout() {
-    return stdoutBuilder.toString().trim();
-  }
-
-  public String getStdErr() {
-    return stderrBuilder.toString().trim();
-  }
-
-  protected String getIdTag() {
-    if (nuProcess != null) {
-      return String.valueOf(nuProcess.getPID());
-    } else {
-      return "unknown-pid";
-    }
-  }
+  protected abstract String getIdTag();
 }

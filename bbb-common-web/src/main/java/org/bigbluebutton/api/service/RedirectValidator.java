@@ -1,8 +1,6 @@
 package org.bigbluebutton.api.service;
 
 public interface RedirectValidator {
-    boolean isRedirectValid(String redirectURL);
-
     /**
      * Validates a URL and returns a ValidatedUrl with the resolved IP address pinned.
      * This prevents DNS rebinding attacks by resolving DNS once and using that IP

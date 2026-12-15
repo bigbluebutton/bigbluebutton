@@ -57,6 +57,18 @@ const Text = styled.div`
   }
 `;
 
+// the sentence after the countdown already has its own top padding
+const CountdownText = styled(Text)`
+  padding-bottom: 0;
+`;
+
+const Actions = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1rem;
+`;
+
 const Wrapper = styled.div`
   display: flex;
   flex-direction: column;
@@ -107,7 +119,9 @@ export default {
   Content,
   Title,
   Text,
+  CountdownText,
   MeetingEndedButton,
+  Actions,
   TextArea,
   Wrapper,
 };
