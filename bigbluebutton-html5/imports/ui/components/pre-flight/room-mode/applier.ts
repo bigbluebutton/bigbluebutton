@@ -157,6 +157,9 @@ export const useRoomModeApplier = (): RoomModeApplier => {
     // that is left out, such as public chat in a room without chat, stays).
     const previousId = roomModeRef.current;
     const previous = getRoomMode(previousId ?? null);
+    // The modes are fixed when the meeting is created. An undeclared one only
+    // comes from the create's roomMode, or a request the client never sends.
+    // No preset of it was applied, so there is nothing to bring back.
     if (previousId && !previous) {
       logger.warn({
         logCode: 'room_mode_previous_unknown',
