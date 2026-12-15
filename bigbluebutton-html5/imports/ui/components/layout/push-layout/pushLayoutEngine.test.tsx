@@ -54,7 +54,10 @@ vi.mock('/imports/ui/services/settings', () => ({
 }));
 vi.mock('/imports/ui/components/media/service', () => ({ default: { setPresentationIsOpen: vi.fn() } }));
 vi.mock('/imports/ui/services/features', () => ({ useIsChatEnabled: () => true }));
-vi.mock('/imports/ui/services/users-settings', () => ({ default: (_key: string, fallback: unknown) => fallback }));
+vi.mock('/imports/ui/services/users-settings', () => ({
+  default: (_key: string, fallback: unknown) => fallback,
+  getTextFromUserSettings: () => null,
+}));
 vi.mock('/imports/utils/deviceInfo', () => ({ default: { isPhone: false } }));
 vi.mock('/imports/ui/components/plugins-engine/ui-commands/layout/handler', () => ({ setEnforcedLayout: {} }));
 vi.mock('@apollo/client', async (original) => ({
