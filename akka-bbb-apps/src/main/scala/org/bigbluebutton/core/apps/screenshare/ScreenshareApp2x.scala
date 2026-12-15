@@ -3,6 +3,7 @@ package org.bigbluebutton.core.apps.screenshare
 import org.apache.pekko.actor.ActorContext
 import org.apache.pekko.event.Logging
 import org.bigbluebutton.core.apps.ScreenshareModel
+import org.bigbluebutton.core.db.ScreenshareDAO
 import org.bigbluebutton.core.running.{ LiveMeeting, OutMsgRouter }
 import org.bigbluebutton.core2.message.senders.MsgBuilder
 
@@ -31,6 +32,7 @@ object ScreenshareApp2x {
       val height = ScreenshareModel.getScreenshareVideoHeight(liveMeeting.screenshareModel)
       val ts = ScreenshareModel.getTimestamp(liveMeeting.screenshareModel)
 
+      ScreenshareDAO.updateStopped(liveMeeting.props.meetingProp.intId, url)
       ScreenshareModel.resetDesktopSharingParams(liveMeeting.screenshareModel)
 
       val event = MsgBuilder.buildStopScreenshareRtmpBroadcastEvtMsg(

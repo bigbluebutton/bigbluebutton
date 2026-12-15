@@ -3,7 +3,6 @@ package org.bigbluebutton.core.apps.users
 import org.bigbluebutton.common2.msgs._
 import org.bigbluebutton.core.apps.ScreenshareModel
 import org.bigbluebutton.core.apps.screenshare.ScreenshareApp2x
-import org.bigbluebutton.core.db.ScreenshareDAO
 import org.bigbluebutton.core.models.{ Users2x, VoiceUsers }
 import org.bigbluebutton.core.running.{ BaseMeetingActor, LiveMeeting, OutMsgRouter }
 import org.bigbluebutton.core2.MeetingStatus2x
@@ -59,10 +58,6 @@ trait LiveKitParticipantLeftEvtMsgHdlr {
       val isLiveKitScreenShare = liveMeeting.props.meetingProp.screenShareBridge == "livekit"
 
       if (isPresenter && isLiveKitScreenShare && ScreenshareModel.isBroadcastingRTMP(liveMeeting.screenshareModel)) {
-        ScreenshareDAO.updateStopped(
-          meetingId,
-          ScreenshareModel.getRTMPBroadcastingUrl(liveMeeting.screenshareModel)
-        )
         ScreenshareApp2x.broadcastStopped(outGW, liveMeeting)
       }
     }
