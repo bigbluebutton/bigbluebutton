@@ -213,6 +213,7 @@ These changes apply to the client configuration file (`/etc/bigbluebutton/bbb-ht
 #### Added
 
 - `public.app.preFlight.enabled` (default `false`) - shows the pre-flight screen, where users set up their devices before they join. While enabled it supersedes `skipCheck`, `skipCheckOnJoin` and `autoJoin`. Per user: `userdata-bbb_pre_flight`. See [Set up devices before joining](#set-up-devices-before-joining).
+- `public.app.preFlight.roomModes.modes` (default: `class` and `meeting`) - the room modes a moderator picks from, keyed by mode id. See the comments in `settings.yml`.
 - `public.chat.mentions.pickerLimit` (default `5`), `public.chat.mentions.pickerDebounceMs` (default `500`) and `public.chat.mentions.maxWords` (default `3`) - the mention list in the chat: how many participants it shows, the delay before a refined name is looked up, and how many words after the `@` still count as a name. See [Mention participants in the chat](#mention-participants-in-the-chat).
 - `public.layout.layoutViewEnabled` (default `true`) - whether moderators and the presenter get the Layout view button to hide participants without camera. Per meeting: `disabledFeatures=layoutView`. See [Hide participants without camera](#hide-participants-without-camera).
 - `public.presentation.insertPagesEnabled` (default `true`; absent counts as `false`) - allows the presenter to insert pages into the open presentation; bbb-apps-akka checks it on every request. See [Insert pages into a presentation](#insert-pages-into-a-presentation).

@@ -1111,6 +1111,28 @@ The room mode settings, in the panel and in the "Room modes" tab, list the room'
     - After "Start room", the session should be recording. The gear of "Class" in the "Room modes" tab should list the same five, with "Recording starts on its own" on under "Fixed for this session"
     - Turn "Raise hand" off there, click "Apply changes" and then "Change room mode": the recording should keep running
 
+### Room modes declared in the settings [(Automated)](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/bigbluebutton-tests/playwright/pre-flight/roomModeConfig.spec.ts)
+
+The modes come from `public.app.preFlight.roomModes.modes`, a map keyed by mode id. A deployment changes them in `/etc/bigbluebutton/bbb-html5.yml`, or a meeting in the create's `clientSettingsOverride`.
+
+1. Create a session whose `clientSettingsOverride` sets `public.app.preFlight.roomModes.modes` to `meeting: { enabled: false }` and a mode `defense`. Give `defense` `icon: gavel`, `name: Thesis defense`, a `hint`, and a `preset` with `editable` and `automatic`. Join it as a moderator with the room mode panel on
+
+    - The panel should show "Class" and then "Thesis defense", with its icon and hint, and no "Meeting"
+    - Pick "Thesis defense" and click "Start room": the room should get the values of its preset
+
+2. Add three broken modes to the same override: `bad_id` (ids take lowercase letters, digits and hyphens only), one with `icon: rocket`, and one whose preset has an unknown setting
+
+    - None of them should be listed; the client log should have one `room_mode_invalid` warning for each, and "Class" and "Thesis defense" should still be there
+
+3. Add a second mode, `live-webinar`, with `icon: cast-for-education`, `name: Live webinar`, a `hint` and a `preset`, and start the room with "Thesis defense"
+
+    - The "Room modes" tab should list "Class", "Thesis defense" and "Live webinar", in that order: the shipped modes first, then the others by id
+    - Change to "Live webinar": a viewer should get one notice, "Room mode changed to Live webinar"
+
+4. With `clientSettingsOverrideStrictValidation=true` in `/etc/bigbluebutton/bbb-web.properties`, repeat step 1
+
+    - The create should succeed: the keys under `public.app.preFlight.roomModes.modes` are not checked against `settings.yml`
+
 ### Room mode reported in the meeting's events [(Automated)](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/bigbluebutton-tests/playwright/pre-flight/roomModeReport.spec.ts)
 
 The spec reads the events with `redis-cli`, so it runs on the BBB host. Turn on `public.app.preFlight.enabled` and `public.app.preFlight.roomModes.enabled`. Create a session with `record=true`, join it as a moderator, pick "Class" and click "Start room".
