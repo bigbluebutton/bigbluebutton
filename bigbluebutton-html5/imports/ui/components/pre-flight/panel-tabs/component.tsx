@@ -15,6 +15,10 @@ interface PanelTabsProps {
   // Off outside a phone: no tab list, and the wrappers stay out of the
   // layout, so the panels sit in the page as if they were not wrapped.
   tabbed: boolean;
+  // The tab shown until the user picks one, once it is there; otherwise the
+  // first. A panel that arrives later can open in front this way, since with
+  // a single panel there is no tab list to have picked from.
+  initialTabId?: string;
 }
 
 /**
@@ -30,11 +34,19 @@ interface PanelTabsProps {
  * why the tab semantics are written here rather than taken from react-tabs,
  * whose panels always announce themselves as tab panels.
  */
-const PanelTabs: React.FC<PanelTabsProps> = ({ tabs, label, tabbed }) => {
-  const [selectedId, setSelectedId] = useState(tabs[0]?.id);
+const PanelTabs: React.FC<PanelTabsProps> = ({
+  tabs,
+  label,
+  tabbed,
+  initialTabId,
+}) => {
+  // Unset until the user picks a tab.
+  const [selectedId, setSelectedId] = useState<string>();
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const hasTabs = tabbed && tabs.length > 1;
-  const selected = tabs.find((tab) => tab.id === selectedId) ?? tabs[0];
+  const selected = tabs.find((tab) => tab.id === selectedId)
+    ?? tabs.find((tab) => tab.id === initialTabId)
+    ?? tabs[0];
 
   // Arrow keys move along the tab list and select, as the tabs pattern does.
   const handleKeyDown = useCallback((event: React.KeyboardEvent) => {
