@@ -26,6 +26,7 @@ import org.bigbluebutton.api2.domain.UploadedTrack;
 import java.io.File;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.springframework.data.domain.*;
 
@@ -40,6 +41,8 @@ public interface RecordingService {
     String getRecordings2x(List<String> idList, List<String> states, Map<String, String> metadataFilters, int offset, Pageable pageable);
     boolean existAnyRecording(List<String> idList);
     boolean changeState(String recordingId, String state);
+    // Like changeState(recordingId, state), but only for the given playback formats (null or empty means all formats).
+    boolean changeState(String recordingId, String state, Set<String> formats);
     void updateMetaParams(List<String> recordIDs, Map<String,String> metaParams);
     void startIngestAndProcessing(String meetingId);
     void markAsEnded(String meetingId);

@@ -881,13 +881,18 @@ public class MeetingService implements MessageListener {
   }
 
   public void setPublishRecording(List<String> idList, boolean publish) {
+    setPublishRecording(idList, publish, null);
+  }
+
+  // formats: playback formats to change (e.g. presentation, video); null or empty means all formats.
+  public void setPublishRecording(List<String> idList, boolean publish, Set<String> formats) {
     for (String id : idList) {
       if (publish) {
-        if (recordingService.changeState(id, Recording.STATE_PUBLISHED)) {
+        if (recordingService.changeState(id, Recording.STATE_PUBLISHED, formats)) {
           gw.publishedRecording(new PublishedRecordingMessage(id));
         }
       } else {
-        if (recordingService.changeState(id, Recording.STATE_UNPUBLISHED)) {
+        if (recordingService.changeState(id, Recording.STATE_UNPUBLISHED, formats)) {
           gw.unpublishedRecording(new UnpublishedRecordingMessage(id));
         }
       }
@@ -895,8 +900,13 @@ public class MeetingService implements MessageListener {
   }
 
   public void deleteRecordings(List<String> idList) {
+    deleteRecordings(idList, null);
+  }
+
+  // formats: playback formats to delete (e.g. presentation, video); null or empty means all formats.
+  public void deleteRecordings(List<String> idList, Set<String> formats) {
     for (String id : idList) {
-      if (recordingService.changeState(id, Recording.STATE_DELETED)) {
+      if (recordingService.changeState(id, Recording.STATE_DELETED, formats)) {
         gw.deletedRecording(new DeletedRecordingMessage(id));
       }
     }
