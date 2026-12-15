@@ -13,6 +13,7 @@ import {
   roomFeatureKeysAllowedAtCreate,
 } from './settings';
 import useRoomModeBase from './base';
+import RoomModeNotShownError from './not-shown-error';
 import { isLockSettingsAvailable } from '../features';
 
 // How long the room waits for the mode after the apply.
@@ -50,7 +51,7 @@ const inStep = async (step: string, run: () => Promise<unknown>): Promise<void> 
   try {
     await run();
   } catch (error) {
-    if (error instanceof RoomModeClaimLostError) throw error;
+    if (error instanceof RoomModeClaimLostError || error instanceof RoomModeNotShownError) throw error;
     throw new Error(`${step}: ${(error as Error).message}`);
   }
 };
@@ -69,7 +70,7 @@ const waitForRoomMode = (
       // Any other mode showing on a claimed room is the one that won.
       reject(new RoomModeClaimLostError(roomMode));
     } else if (Date.now() >= deadline) {
-      reject(new Error('the room did not show the mode'));
+      reject(new RoomModeNotShownError());
     } else {
       setTimeout(check, ROOM_MODE_POLL_INTERVAL);
     }
@@ -77,15 +78,21 @@ const waitForRoomMode = (
   check();
 });
 
+export interface RoomModeApplyOptions {
+  // Read before sending: an apply already sent lands whole.
+  isCancelled?: () => boolean;
+  // Claims the room; RoomModeClaimLostError says another mode won.
+  expectedRoomMode?: string;
+  // Called as the apply is sent: from then on it can land with no answer.
+  onSent?: () => void;
+}
+
 export interface RoomModeApplier {
   ready: boolean;
-  // isCancelled is read before sending: an apply already sent lands whole.
-  // expectedRoomMode claims the room; RoomModeClaimLostError says another mode won.
   apply: (
     mode: RoomModeDefinition,
     settings: ResolvedRoomModeSettings,
-    isCancelled?: () => boolean,
-    expectedRoomMode?: string,
+    options?: RoomModeApplyOptions,
   ) => Promise<void>;
 }
 
@@ -130,8 +137,7 @@ export const useRoomModeApplier = (): RoomModeApplier => {
   const apply = useCallback(async (
     mode: RoomModeDefinition,
     settings: ResolvedRoomModeSettings,
-    isCancelled: () => boolean = () => false,
-    expectedRoomMode?: string,
+    { isCancelled = () => false, expectedRoomMode, onSent }: RoomModeApplyOptions = {},
   ) => {
     const step = (name: string, run: () => Promise<unknown>) => {
       if (isCancelled()) throw new Error(`${name}: cancelled`);
@@ -216,9 +222,12 @@ export const useRoomModeApplier = (): RoomModeApplier => {
     });
     if (Object.keys(roomConfigChanges).length > 0) applySettings.roomConfig = roomConfigChanges;
 
-    await step('apply room mode', () => applyRoomMode({
-      variables: { roomMode: mode.id, expectedRoomMode, settings: applySettings },
-    }));
+    await step('apply room mode', () => {
+      onSent?.();
+      return applyRoomMode({
+        variables: { roomMode: mode.id, expectedRoomMode, settings: applySettings },
+      });
+    });
     await step('wait for room mode', () => waitForRoomMode(roomModeRef, mode.id, expectedRoomMode));
   }, [
     isBreakout,
