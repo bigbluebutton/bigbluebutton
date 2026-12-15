@@ -4,7 +4,7 @@ import scala.collection.JavaConverters._
 import org.bigbluebutton.common2.msgs._
 import org.bigbluebutton.common2.redis.{ RedisConfig, RedisStorageProvider }
 import org.bigbluebutton.common2.util.JsonUtil
-import org.bigbluebutton.core.apps.groupchats.GroupChatApp
+import org.bigbluebutton.core.apps.groupchats.{ ChatAttachment, GroupChatApp }
 import org.bigbluebutton.core.db.CaptionTypes
 import org.bigbluebutton.core.record.events._
 import org.apache.pekko.actor.Actor
@@ -170,6 +170,16 @@ class RedisRecorderActor(
       ev.setMessageId(msg.body.msg.id)
       ev.setSenderId(msg.body.msg.sender.id)
       ev.setMessage(msg.body.msg.messageAsHtml)
+      msg.body.msg.metadata.get("attachments").collect { case attachments: Seq[_] => attachments }.foreach { attachments =>
+        val validatedAttachments = attachments.flatMap {
+          case attachment: scala.collection.Map[_, _] =>
+            Some(attachment.asInstanceOf[scala.collection.Map[String, Any]].toMap)
+          case _ => None
+        }
+        if (validatedAttachments.nonEmpty) {
+          ev.setAttachments(ChatAttachment.recordingJson(validatedAttachments))
+        }
+      }
       ev.setSenderRole(msg.body.msg.sender.role)
       ev.setReplyToMessageId(msg.body.msg.replyToMessageId)
 

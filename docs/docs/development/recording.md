@@ -53,7 +53,15 @@ The Archive phase involves placing the captured media and events into a **raw** 
 Meeting uploads are archived selectively. The archive scans the complete `events.xml` and copies into
 `file-uploads/` only files whose canonical upload URL appears there. The directory is part of the raw
 recording format. Presentation processing copies `file-uploads/` into its process directory.
-No recording format includes those uploads in its published output.
+The presentation and video formats publish the files referenced by retained public chat messages
+under `file-uploads/` in their playback packages.
+
+Public chat messages record their attachment list with each attachment's meeting-scoped URL and display
+name. The presentation and video workflows render image attachments before the message text. Attachments
+from private chat are not recorded. An attachment from a deleted public message can remain in the raw
+archive because the archive scans the complete event stream. Each presentation and video package copies
+only the archived files referenced by the public chat messages that remain in its playback, so the deleted
+message's attachment is not published.
 
 ![Record and Playback - Archive](/img/diagrams/record-and-playback-service-diagram-rap-archive.png)
 

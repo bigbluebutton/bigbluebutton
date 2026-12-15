@@ -12,6 +12,8 @@ import {
   uploadFailureReason, type UploadFileType,
 } from './logic';
 
+export { lastExtension } from './logic';
+
 type FileGroup = 'image' | 'file';
 type FileType = UploadFileType;
 export type FileUploadReason = 'unsupported-type' | 'too-large' | 'image-too-large'
