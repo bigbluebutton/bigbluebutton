@@ -452,6 +452,7 @@ const RecordingIndicatorContainer: React.FC = () => {
     notifyRecordingIsOn: meeting.notifyRecordingIsOn,
     notifyRecordingAppend: meeting.notifyRecordingAppend,
     recordingPolicies: meeting.recordingPolicies,
+    roomConfig: meeting.roomConfig,
   }));
 
   const [timeSync] = useTimeSync();
@@ -498,7 +499,10 @@ const RecordingIndicatorContainer: React.FC = () => {
 
   return (
     <RecordingIndicator
-      allowStartStopRecording={currentMeeting?.recordingPolicies?.allowStartStopRecording ?? false}
+      allowStartStopRecording={Service.isStartStopRecordingAllowed(
+        currentMeeting?.recordingPolicies,
+        currentMeeting?.roomConfig,
+      )}
       autoStartRecording={currentMeeting?.recordingPolicies?.autoStartRecording ?? false}
       record={currentMeeting?.recordingPolicies?.record ?? false}
       recording={meetingRecording?.isRecording ?? false}
