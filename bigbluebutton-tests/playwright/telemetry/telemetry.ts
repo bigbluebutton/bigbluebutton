@@ -33,6 +33,7 @@ interface TrailAction {
   type: string;
   dataTest: string;
   operationName?: string;
+  key?: string;
 }
 
 declare global {
@@ -118,12 +119,18 @@ export class Telemetry extends MultiUsers {
 
   async reproTrailKeepsControlsNotContent() {
     await openPublicChat(this.modPage);
-    await this.modPage.fill(e.chatBox, TRAIL_PROBE_MESSAGE);
+    // Key by key: fill() fires no keydown, so the trail would never see the text
+    await this.modPage.page.locator(e.chatBox).pressSequentially(TRAIL_PROBE_MESSAGE);
     await this.modPage.waitAndClick(e.sendButton);
     await this.modPage.hasElementCount(e.chatUserMessageText, 1, 'should display the sent message');
 
     const trail = await this.modPage.page.evaluate(() => window.bbbTelemetry?.trail());
     expect(trail, 'should expose the repro trail').toBeDefined();
+    // A typed character is a one-character key; the trail may only name keys (Enter) and shortcuts (Ctrl+KeyK)
+    const typedKeys = (trail?.actions ?? [])
+      .filter((action) => action.type === 'keydown' && action.key?.length === 1)
+      .map((action) => action.key);
+    expect(typedKeys, 'should never record a typed character').toEqual([]);
     expect(JSON.stringify(trail), 'should never record typed text').not.toContain(TRAIL_PROBE_MESSAGE);
     expect(trail?.actions, 'should record the send button by its data-test').toContainEqual(
       expect.objectContaining({ type: 'click', dataTest: 'sendMessageButton' }),
