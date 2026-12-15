@@ -21,7 +21,7 @@ It also keeps a short, content-free **repro trail** of the last user actions, so
 can be turned into a test.
 
 Telemetry is **off by default**. When it is off, no observer is registered and nothing is sent. The
-code ships in the client bundle (about 4 KB gzipped) whether it is enabled or not.
+code ships in the main client bundle whether it is enabled or not: about 39 KB minified, 13 KB gzipped.
 
 ## Enabling it
 

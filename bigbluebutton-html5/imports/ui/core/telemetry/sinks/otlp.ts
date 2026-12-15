@@ -23,8 +23,9 @@ import {
 
 // OTLP/HTTP JSON without the OpenTelemetry SDK: the store already aggregates, so this only
 // serializes. Measured at ~1 KB gzip against ~20 KB for @opentelemetry/sdk-metrics.
-// index.ts loads it with import(), so it is its own chunk except in the single-bundle Safari build,
-// where every session downloads it even though only exporter "otlp" starts it. Keep it dependency-free.
+// index.ts loads it with import(), but it still ships in the main bundle (only Mermaid gets its own
+// chunk, #22817), so every session downloads it even though only exporter "otlp" starts it.
+// Keep it dependency-free.
 // Protocol: https://opentelemetry.io/docs/specs/otlp/#json-protobuf-encoding
 
 const AGGREGATION_TEMPORALITY_CUMULATIVE = 2;

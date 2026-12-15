@@ -107,8 +107,8 @@ export const startTelemetry = (): void => {
   startPluginOperationAttribution();
   if (config.logToServer) startSummaryEmitter();
   if (config.exporter === 'otlp') {
-    // import() keeps the sink out of the startup path: its own chunk, except in the single-bundle
-    // Safari build, which inlines it
+    // import() keeps the sink out of the startup path. It is not a separate chunk: the client bundle
+    // keeps every dynamic import except Mermaid in the main bundle (#22817)
     import('./sinks/otlp')
       .then(({ default: startOtlpSink }) => startOtlpSink())
       .catch((error: Error) => {
