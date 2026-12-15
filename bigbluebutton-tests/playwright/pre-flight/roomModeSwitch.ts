@@ -17,7 +17,18 @@ import {
   setGuestPolicy,
   switchToMeeting,
 } from './roomMode';
-import { CLASS_APPLIED, MEETING_APPLIED, readWhiteboardWriteAccess, routeOperation, setMuted } from './roomModeApply';
+import {
+  APPLY_ROOM_MODE_OPERATION,
+  applyRoomMode,
+  CLASS_APPLIED,
+  expectOneRoomModeNotice,
+  MEETING_APPLIED,
+  readWhiteboardWriteAccess,
+  recordToasts,
+  ROOM_MODE_NOTICE,
+  routeOperation,
+  setMuted,
+} from './roomModeApply';
 import { hasPanel, reloadsIntoRoom, RoomModePanel, startsRoom } from './roomModePanel';
 import { NO_PRE_FLIGHT_INIT_OPTIONS, NO_ROOM_MODE_PANEL_INIT_OPTIONS, ROOM_MODE_PANEL_INIT_OPTIONS } from './util';
 
@@ -90,6 +101,8 @@ export const expectRoomSettings = async (page: Page, expected: RoomSettings, mes
 // The tab gives up a change ROOM_MODE_APPLY_TIMEOUT (15 s) after the click; the constant
 // scales with the suite's timeout multiplier.
 const CHANGE_GIVEN_UP_TIME = ELEMENT_WAIT_EXTRA_LONG_TIME * 2;
+// The notice of users joining muted turned off on its own.
+const USERS_JOIN_UNMUTED_NOTICE = 'Users join muted have been disabled';
 
 export class RoomModeSwitch extends RoomModePanel {
   // A room created away from both presets, started with Class from the pre-flight.
@@ -149,14 +162,19 @@ export class RoomModeSwitch extends RoomModePanel {
       await expect(change, 'should not offer a change once back on the current mode').toBeDisabled();
     });
 
-    // Back leaves the summary without keeping its edits; settings fixed for the session show disabled.
+    // Back leaves the summary without keeping its edits. Auto-start shows disabled, fixed for the
+    // session; the room's features are switches.
     await test.step('Settings fixed for the session show disabled', async () => {
       await this.modPage.waitAndClick(e.settingsRoomModeEditClass);
       await this.modPage.hasElement(e.settingsRoomModeSummary, "should open the class mode's summary");
       await expect(
-        this.modPage.page.locator(e.settingsRoomModeFixedBreakoutRooms),
-        'should show breakout rooms as fixed for the session',
+        this.modPage.page.locator(e.settingsRoomModeFixedAutoStartRecording),
+        'should show auto-start as fixed for the session',
       ).toBeDisabled();
+      await expect(
+        this.modPage.page.locator(e.settingsRoomModeBreakoutRooms),
+        'should offer breakout rooms as a switch',
+      ).toBeEnabled();
       await this.modPage.waitAndClick(e.settingsRoomModeBackButton);
       await this.modPage.wasRemoved(e.settingsRoomModeSummary, 'should go back to the modes');
       await this.modPage.hasElement(e.settingsRoomModeMeeting, 'should list the modes again');
@@ -296,7 +314,7 @@ export class RoomModeSwitch extends RoomModePanel {
     // own room mode request goes through.
     let dropping = false;
     const dropped: string[] = [];
-    await routeOperation(page, 'SetRoomMode', ({ id, server, message }) => {
+    await routeOperation(page, APPLY_ROOM_MODE_OPERATION, ({ id, server, message }) => {
       if (!dropping) {
         server.send(message);
         return;
@@ -310,7 +328,7 @@ export class RoomModeSwitch extends RoomModePanel {
     await this.modPage.waitAndClick(e.settingsRoomModeChangeButton);
     await expect
       .poll(() => dropped.length, {
-        message: 'should drop the room mode request',
+        message: 'should drop the apply',
         timeout: ELEMENT_WAIT_LONGER_TIME,
       })
       .toBeGreaterThan(0);
@@ -357,5 +375,53 @@ export class RoomModeSwitch extends RoomModePanel {
       { ...MEETING_APPLIED, muteOnStart: false },
       'should keep the hand change once a second moderator joins',
     );
+  }
+
+  // A switch from the tab gives everyone one notice, the moderator who switched too. There is
+  // none for the settings it changes, nor the tab's own. Edits to the mode in place give none.
+  async noticesSwitchOnce(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
+    await this.startsClass(page, options);
+    await this.initJoinedViewer();
+    await recordToasts(this.modPage);
+    await recordToasts(this.userPage);
+
+    await switchToMeeting(this.modPage);
+    // The meeting mode changes the presenter policy and the whiteboard, each with its own notice
+    // when set on its own.
+    await expectRoomSettings(this.modPage, MEETING_APPLIED, 'should apply the meeting preset');
+    await expectOneRoomModeNotice(this.userPage, 'Meeting', 'should show a viewer one notice for the switch');
+    await expectOneRoomModeNotice(this.modPage, 'Meeting', 'should show the moderator who switched one notice');
+
+    // A notice with the message of one still shown updates it instead of adding a toast. Once
+    // that one closes on its own, each later notice is a toast of its own, and is counted.
+    await expect(
+      this.userPage.page.locator(e.toastContainer, { hasText: `${ROOM_MODE_NOTICE}Meeting` }),
+      'should close the notice for the switch',
+    ).toHaveCount(0, { timeout: ELEMENT_WAIT_LONGER_TIME });
+    const edit = await applyRoomMode(this.modPage, 'meeting', { multiUserWhiteboard: true });
+    expect(edit.errors, 'should take an edit to the mode in place').toEqual([]);
+    await expectRoomSettings(
+      this.modPage,
+      { ...MEETING_APPLIED, multiUserWhiteboardEnabled: true },
+      'should apply the edit to the mode in place',
+    );
+    // Notices arrive in order: once a later one shows, one for the edit would have too. The
+    // later one is of another kind, so a notice for the edit cannot merge into it.
+    expect((await setMuted(this.modPage, false)).errors, 'should take users joining unmuted').toEqual([]);
+    await expect
+      .poll(
+        async () => {
+          const toasts = await this.userPage.page.evaluate(() => window.recordedToasts ?? []);
+          return {
+            roomMode: toasts.filter((toast) => toast.includes(ROOM_MODE_NOTICE)),
+            settings: toasts.filter((toast) => !toast.includes(ROOM_MODE_NOTICE)),
+          };
+        },
+        { message: 'should show a viewer no notice for the edit', timeout: ELEMENT_WAIT_LONGER_TIME },
+      )
+      .toEqual({
+        roomMode: [expect.stringContaining(`${ROOM_MODE_NOTICE}Meeting`)],
+        settings: [expect.stringContaining(USERS_JOIN_UNMUTED_NOTICE)],
+      });
   }
 }
