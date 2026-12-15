@@ -2,7 +2,7 @@ package org.bigbluebutton.core.apps.breakout
 
 import org.bigbluebutton.ClientSettings.{ getConfigPropertyValueByPath, getConfigPropertyValueByPathAsIntOrElse }
 import org.bigbluebutton.common2.msgs._
-import org.bigbluebutton.core.apps.{ BreakoutModel, PermissionCheck, RightsManagementTrait }
+import org.bigbluebutton.core.apps.{ BreakoutModel, FeatureCheck, PermissionCheck, RightsManagementTrait }
 import org.bigbluebutton.core.db.BreakoutRoomDAO
 import org.bigbluebutton.core.domain.{ BreakoutRoom2x, MeetingState2x }
 import org.bigbluebutton.core.models.PluginModel.getPlugins
@@ -25,10 +25,8 @@ trait CreateBreakoutRoomsCmdMsgHdlr extends RightsManagementTrait {
     val minOfRooms = getConfigPropertyValueByPathAsIntOrElse(liveMeeting.clientSettings, "public.app.breakouts.breakoutRoomMinimum", 2)
     val maxOfRooms = getConfigPropertyValueByPathAsIntOrElse(liveMeeting.clientSettings, "public.app.breakouts.breakoutRoomLimit", 16)
 
-    if (liveMeeting.props.meetingProp.disabledFeatures.contains("breakoutRooms")) {
-      val meetingId = liveMeeting.props.meetingProp.intId
-      val reason = "Breakout rooms is disabled for this meeting."
-      PermissionCheck.ejectUserForFailedPermission(meetingId, msg.header.userId, reason, outGW, liveMeeting)
+    if (FeatureCheck.refuseIfOff(liveMeeting, "breakoutRooms", msg.header.userId, "Breakout rooms is disabled for this meeting.", outGW)) {
+      log.info("Breakout rooms refused: breakout rooms are off. meetingId={} userId={}", liveMeeting.props.meetingProp.intId, msg.header.userId)
       state
     } else if (permissionFailed(PermissionCheck.MOD_LEVEL, PermissionCheck.VIEWER_LEVEL, liveMeeting.users2x, msg.header.userId) || liveMeeting.props.meetingProp.isBreakout) {
       val meetingId = liveMeeting.props.meetingProp.intId
@@ -140,7 +138,8 @@ trait CreateBreakoutRoomsCmdMsgHdlr extends RightsManagementTrait {
         breakout.captureNotesFilename,
         breakout.captureSlidesFilename,
         pluginProp = filteredPluginProp,
-        disabledFeatures = new util.ArrayList[String](liveMeeting.props.meetingProp.disabledFeatures.asJava),
+        // What the parent turned off during the session too, so the room cannot bring it back.
+        disabledFeatures = new util.ArrayList[String](FeatureCheck.disabledFeatures(liveMeeting).asJava),
         liveMeeting.props.meetingProp.audioBridge,
         liveMeeting.props.meetingProp.cameraBridge,
         liveMeeting.props.meetingProp.screenShareBridge,
