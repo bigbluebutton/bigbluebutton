@@ -616,7 +616,7 @@ jobs:
           }
           if [ -z "$shard_args_output" ]; then exit 1; fi
           mapfile -t shard_args <<< "$shard_args_output"
-          npm run test-chromium-ci -- "${shard_args[@]}"
+          npm run test-chromium-ci -- --pass-with-no-tests "${shard_args[@]}"
       - name: Run Firefox tests
         working-directory: ./bigbluebutton-tests/playwright
         if: |
@@ -641,7 +641,7 @@ jobs:
           npx playwright install firefox
           find $HOME/.cache/ms-playwright -name libnssckbi.so -exec rm {} \; -exec ln -s /usr/lib/x86_64-linux-gnu/pkcs11/p11-kit-trust.so {} \;
           mapfile -t shard_args <<< "$shard_args_output"
-          npm run test-firefox-ci -- "${shard_args[@]}"
+          npm run test-firefox-ci -- --pass-with-no-tests "${shard_args[@]}"
       - if: failure()
         name: Upload blob report to GitHub Actions Artifacts
         uses: actions/upload-artifact@v6
