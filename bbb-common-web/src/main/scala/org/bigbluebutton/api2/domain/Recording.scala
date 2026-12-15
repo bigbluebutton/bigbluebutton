@@ -362,7 +362,7 @@ case class RecMetaResponse(
     breakoutRooms:     Vector[String]
 ) {
 
-  // Link a new playback if it exists
+  // Link a new playback if it exists, and take the breakout info from it if the formats before it had none
   def updateRecMeta(r: RecMeta): RecMetaResponse = {
     r.playback match {
       case Some(p) => this.playbacks += p
@@ -372,7 +372,10 @@ case class RecMetaResponse(
       case Some(p) => this.data += p
       case None    =>
     }
-    this
+    this.copy(
+      breakout = breakout.orElse(r.breakout),
+      breakoutRooms = if (breakoutRooms.nonEmpty) breakoutRooms else r.breakoutRooms
+    )
   }
 
   def toXml(): Elem = {
