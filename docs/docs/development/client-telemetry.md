@@ -344,8 +344,8 @@ the sessions export.
 ### Log summaries
 
 With `logToServer: true` and `public.clientLog.external.enabled: true`, the client adds one log record
-per kind (`logCode` `perf_render`, `perf_request`, `perf_graphql`, `perf_longtask` and
-`perf_interaction`) whenever that kind has new measurements. Each record has the count, p50, p95, max
+per kind (`logCode` `perf_render`, `perf_request`, `perf_graphql`, `perf_longtask`,
+`perf_interaction` and `perf_plugin`) whenever that kind has new measurements. Each record has the count, p50, p95, max
 and the five slowest entries.
 
 With `exporter: otlp` as well, the same summaries go to `<otlpUrl>/v1/logs` as OTLP log records, one
