@@ -1,0 +1,19 @@
+# Recorded by bbb-conform record. Review it with bbb-conform review before committing.
+case publishRecordings.state.format-one
+target bbb-web
+
+== step 2: call publishRecordings
+status 200
+header Content-Type text/xml;charset=utf-8
+body xml
+/response/returncode "SUCCESS"
+/response/published "false"
+
+== step 4: fs published/video/4d64ff980226cdc0de5d24362bf27a829e1a8ab2-1700025200000/metadata.xml
+$.found false
+$.path "published/video/<sha1(?)>-<time>/metadata.xml"
+
+== step 5: fs published/presentation/4d64ff980226cdc0de5d24362bf27a829e1a8ab2-1700025200000/metadata.xml
+$.contents "<?xml version=\"1.0\"?>\n<recording>\n  <id><sha1(?)>-<time></id>\n  <state>published</state>\n  <published>true</published>\n  <start_time>1700025200000</start_time>\n  <end_time>1700025300000</end_time>\n  <participants>1</participants>\n  <meeting id=\"<sha1(?)>-<time>\" externalId=\"conform-rec-mut-pub\" name=\"Conform Recordings Published\" breakout=\"false\"/>\n  <breakout/>\n  <breakoutRooms/>\n  <meta>\n    <conform-color>red</conform-color>\n    <isBreakout>false</isBreakout>\n    <meetingId>conform-rec-mut-pub</meetingId>\n    <meetingName>Conform Recordings Published</meetingName>\n  </meta>\n  <playback>\n    <format>presentation</format>\n    <link>https://recordings.test/playback/presentation/2.3/<sha1(?)>-<time></link>\n    <processing_time>6980</processing_time>\n    <duration>95000</duration>\n    <size>204800</size>\n  </playback>\n  <raw_size>102400</raw_size>\n</recording>\n"
+$.found true
+$.path "published/presentation/<sha1(?)>-<time>/metadata.xml"

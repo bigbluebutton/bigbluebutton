@@ -10,6 +10,7 @@ import org.bigbluebutton.api.ApiErrors
 import org.bigbluebutton.api.ApiParams
 import org.apache.commons.lang3.StringUtils
 import org.json.JSONArray
+import org.grails.web.util.GrailsApplicationAttributes
 import org.apache.commons.lang3.LocaleUtils
 
 class RecordingController {
@@ -262,6 +263,8 @@ class RecordingController {
       key, value -> params[key] = sanitizeInput(value)
     }
 
+    Set<String> playbackFormats = extractPlaybackFormats()
+
     // BEGIN - backward compatibility
     if (StringUtils.isEmpty(params.checksum)) {
       invalid("checksumError", "You did not pass the checksum security check")
@@ -327,7 +330,7 @@ class RecordingController {
 
     }
 
-    meetingService.setPublishRecording(recordIdList, publish.toBoolean());
+    meetingService.setPublishRecording(recordIdList, publish.toBoolean(), playbackFormats);
     withFormat {
       xml {
         // No need to use the response builder here until we have a more complex response
@@ -347,6 +350,8 @@ class RecordingController {
     params.each {
       key, value -> params[key] = sanitizeInput(value)
     }
+
+    Set<String> playbackFormats = extractPlaybackFormats()
 
     // BEGIN - backward compatibility
     if (StringUtils.isEmpty(params.checksum)) {
@@ -402,7 +407,7 @@ class RecordingController {
       // END - backward compatibility
     }
 
-    meetingService.deleteRecordings(recordIdList);
+    meetingService.deleteRecordings(recordIdList, playbackFormats);
     withFormat {
       xml {
         // No need to use the response builder here until we have a more complex response
@@ -656,6 +661,46 @@ class RecordingController {
 
     log.debug "Constructed logout URL {}", newUri.toString()
     redirect(url: newUri)
+  }
+
+  // Response formats a client can ask for with `format`, as Grails content negotiation does
+  private static final Set<String> RESPONSE_FORMATS = ["xml", "json"] as Set
+
+  // Reads the optional comma-separated `format` parameter of publishRecordings and
+  // deleteRecordings and returns the playback formats in it (such as "presentation,video").
+  // An empty set means all formats.
+  //
+  // Grails also reads `format` to pick the response format of withFormat, and callers
+  // already use format=json to get errors as JSON. So "xml" and "json" stay in params for
+  // Grails and are not playback formats; every other value is a playback format and is
+  // taken out of params so it doesn't take part in content negotiation. Must run before
+  // anything is rendered. The checksum is computed from the raw query string, unaffected.
+  private Set<String> extractPlaybackFormats() {
+    def raw = params.remove("format")
+    // A repeated parameter (format=a&format=b) arrives as an array
+    String value = (raw instanceof String[]) ? raw.join(",") : raw
+    Set<String> formats = new LinkedHashSet<String>()
+    String responseFormat = null
+    if (!StringUtils.isEmpty(value)) {
+      value.split(",").each { f ->
+        String trimmed = f.trim()
+        if (trimmed.isEmpty()) return
+        if (RESPONSE_FORMATS.contains(trimmed)) {
+          if (responseFormat == null) responseFormat = trimmed
+        } else {
+          formats.add(trimmed)
+        }
+      }
+    }
+    if (responseFormat != null) params.format = responseFormat
+    // Grails may already have resolved the response format from the raw value before this
+    // action (e.g. "json,podcast" matches no mime type and becomes the default) and caches it
+    // in the request; drop the cache so withFormat resolves it again from params.format.
+    [GrailsApplicationAttributes.RESPONSE_FORMAT, GrailsApplicationAttributes.RESPONSE_MIME_TYPE,
+     GrailsApplicationAttributes.RESPONSE_MIME_TYPES, GrailsApplicationAttributes.RESPONSE_FORMATS].each {
+      request.removeAttribute(it)
+    }
+    return formats
   }
 
   private def sanitizeInput (input) {

@@ -585,26 +585,33 @@ public class RecordingServiceFileImpl implements RecordingService {
     }
 
     public boolean changeState(String recordingId, String state) {
+        return changeState(recordingId, state, null);
+    }
+
+    public boolean changeState(String recordingId, String state, Set<String> formats) {
         boolean succeeded = false;
         if (state.equals(Recording.STATE_PUBLISHED)) {
             // It can only be published if it is unpublished
-            succeeded |= changeState(unpublishedDir, recordingId, state);
+            succeeded |= changeState(unpublishedDir, recordingId, state, formats);
         } else if (state.equals(Recording.STATE_UNPUBLISHED)) {
             // It can only be unpublished if it is published
-            succeeded |= changeState(publishedDir, recordingId, state);
+            succeeded |= changeState(publishedDir, recordingId, state, formats);
         } else if (state.equals(Recording.STATE_DELETED)) {
             // It can be deleted from any state
-            succeeded |= changeState(publishedDir, recordingId, state);
-            succeeded |= changeState(unpublishedDir, recordingId, state);
+            succeeded |= changeState(publishedDir, recordingId, state, formats);
+            succeeded |= changeState(unpublishedDir, recordingId, state, formats);
         }
         return succeeded;
     }
 
-    private boolean changeState(String path, String recordingId, String state) {
+    private boolean changeState(String path, String recordingId, String state, Set<String> formats) {
         boolean exists = false;
         boolean succeeded = true;
+        // Only format directories that exist on disk are considered, so a requested
+        // format can never be used to build an arbitrary path.
         String[] format = getPlaybackFormats(path);
         for (String aFormat : format) {
+            if (formats != null && !formats.isEmpty() && !formats.contains(aFormat)) continue;
             List<File> recordings = getDirectories(path + File.separatorChar + aFormat);
             for (File recording : recordings) {
                 if (recording.getName().equals(recordingId)) {

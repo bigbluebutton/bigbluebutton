@@ -12,6 +12,12 @@ const publishRecordingsEndpointTableData = [
     "required": true,
     "type": "Boolean",
     "description": (<>Either <code>true</code> to publish the recording(s), or <code>false</code> to unpublish the recording(s).</>)
+  },
+  {
+    "name": "format",
+    "required": false,
+    "type": "String",
+    "description": (<>Playback format to publish or unpublish, such as <code>presentation</code> or <code>video</code>. It can be a set of formats separated by commas. Formats the recording doesn't have are ignored. When absent, every format is published or unpublished. Added in 4.1.</>)
   }
 ];
 

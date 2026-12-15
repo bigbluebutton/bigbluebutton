@@ -169,6 +169,8 @@ Updated in 4.1:
   - **Added parameters:** `allowModsToRequestCameraShare` (when `true`, moderators may ask a participant to share their webcam and the participant accepts or declines), `hideUsersWithoutCamera` (when `true`, the meeting starts with participants without a camera hidden from the webcam grid), `fileUploadMeetingQuotaMb` (meeting file quota in MB, default 100) and `fileUploadUserQuotaMb` (participant file quota in MB, default 25). File quotas require positive integers and zero does not disable them. Breakout rooms inherit the limits and keep separate usage.
   - **Added parameter:** `roomMode` marks the room with a room mode, which the pre-flight's room mode panel shows already picked. It applies nothing by itself.
   - **Added options:** Parameter `disabledFeatures` supports the new option `layoutView` (hides the "Layout view" button, so the hide-participants-without-camera option keeps its initial value).
+- **publishRecordings** and **deleteRecordings**
+  - **Added parameter:** `format` (a playback format such as `presentation` or `video`, or a comma-separated list of them) acts on those formats only and leaves the recording's other formats as they are. See [publishRecordings](#get-publishrecordings) and [deleteRecordings](#get-deleterecordings).
 
 ## API Data Types
 
@@ -1368,6 +1370,7 @@ Publish and unpublish recordings for a given recordID (or set of record IDs).
 
 - http&#58;//yourserver.com/bigbluebutton/api/publishRecordings?recordID=record123&publish=true&checksum=1234
 - http&#58;//yourserver.com/bigbluebutton/api/publishRecordings?recordID=record123,recordABC&publish=true&checksum=wxyz
+- http&#58;//yourserver.com/bigbluebutton/api/publishRecordings?recordID=record123&publish=false&format=presentation&checksum=1234
 
 **Example Response:**
 
@@ -1396,6 +1399,7 @@ http&#58;//yourserver.com/bigbluebutton/api/deleteRecordings?[parameters]&checks
 
 - http&#58;//yourserver.com/bigbluebutton/api/deleteRecordings?recordID=record123&checksum=1234
 - http&#58;//yourserver.com/bigbluebutton/api/deleteRecordings?recordID=record123,recordABC&checksum=wxyz
+- http&#58;//yourserver.com/bigbluebutton/api/deleteRecordings?recordID=record123&format=presentation,podcast&checksum=1234
 
 **Example Response:**
 
