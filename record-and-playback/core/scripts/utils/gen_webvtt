@@ -188,10 +188,18 @@ class Caption:
                         start_pos += 1
 
                     logger.debug("Replacing characters %d:%d", stop_pos, start_pos)
-                    self.text[stop_pos:start_pos] = "\n"
-                    self.timestamps[stop_pos:start_pos] = [stop_ts - ts_offset]
-
-                    start_pos = stop_pos + 1
+                    if start_pos < len(self.timestamps):
+                        # The text before the cut goes on a line of its own,
+                        # shown until the recording stopped
+                        self.text[stop_pos:start_pos] = "\n"
+                        self.timestamps[stop_pos:start_pos] = [stop_ts - ts_offset]
+                        start_pos = stop_pos + 1
+                    else:
+                        # Nothing of this text follows the cut: what was said
+                        # before it ends when it ends
+                        self.text[stop_pos:start_pos] = ""
+                        self.timestamps[stop_pos:start_pos] = []
+                        start_pos = stop_pos
                     ts_offset += start_ts - stop_ts
                     logger.debug("Timestamp offset now %d", ts_offset)
 

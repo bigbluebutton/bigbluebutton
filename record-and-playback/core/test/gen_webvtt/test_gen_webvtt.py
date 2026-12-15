@@ -304,6 +304,21 @@ class CaptionUpdatedEvents(unittest.TestCase):
             [(4000, 'Alice: okay welcome everyone'), (18000, 'Bob: see you soon')],
         )
 
+    def test_captions_that_end_before_a_pause_are_not_shown_until_the_pause(self):
+        # Alice's 'ok' and Bob's sentences end long before the recording is paused;
+        # each is shown for as long as it would be without the pause
+        run = GenWebvttRun('segments-finished-before-pause', names=NAMES)
+        self.assertEqual(run.returncode, 0, run.failure_details())
+        self.assertEqual(
+            timed_cues(os.path.join(run.outdir, 'caption_en-US.vtt')),
+            [
+                (1000, 2000, 'Alice: ok'),
+                (1500, 5000, f'Bob: {ALICE_1}'),
+                (5000, 9200, BOB_1),
+                (61000, 62500, 'after the pause'),
+            ],
+        )
+
     def test_words_of_a_language_written_without_spaces_are_compared_too(self):
         run = GenWebvttRun('segments-revised-words-during-pause-zh', names=NAMES)
         self.assertEqual(run.returncode, 0, run.failure_details())
