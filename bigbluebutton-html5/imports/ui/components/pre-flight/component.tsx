@@ -20,7 +20,7 @@ import {
   RoomModeEditableValues,
   RoomModeEdits,
 } from './room-mode/settings';
-import { setPreFlightCompleted, setPreFlightShareCamera } from './service';
+import { getRoomModeOnCreate, setPreFlightCompleted, setPreFlightShareCamera } from './service';
 import { getAudioModeAvailability } from './audio-options';
 import { LoadingContext } from '/imports/ui/components/common/loading-screen/loading-screen-HOC/component';
 import AudioService, {
@@ -151,7 +151,8 @@ const PreFlight: React.FC<PreFlightProps> = ({
   // Where listen only is off, a denied microphone can still be passed over:
   // the user joins without audio and can join it from the session.
   const [microphoneSkipped, setMicrophoneSkipped] = useState(false);
-  const [roomMode, setRoomModeState] = useState<string | null>(null);
+  // Without the panel nothing reads this, so a mode from the create is never applied.
+  const [roomMode, setRoomModeState] = useState<string | null>(getRoomModeOnCreate);
   const [roomModeEdits, setRoomModeEdits] = useState<RoomModeEdits>({});
   // Edits belong to the mode they were made under: switching mode, or clearing
   // it, starts the next one from its preset.
@@ -389,6 +390,10 @@ const PreFlight: React.FC<PreFlightProps> = ({
             <PanelTabs
               label={intl.formatMessage(intlMessages.title)}
               tabbed={phoneLayout}
+              // A mode from the create is picked already, and Start room
+              // applies it from either tab: open on the room mode tab, so the
+              // moderator sees the mode before starting.
+              initialTabId={getRoomModeOnCreate() ? 'roomMode' : undefined}
               tabs={[
                 {
                   id: 'devices',
