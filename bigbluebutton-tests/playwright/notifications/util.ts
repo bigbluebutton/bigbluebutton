@@ -24,6 +24,14 @@ export async function enableUserLeavePopup(testPage: Page) {
   ).toBeChecked();
 }
 
+export async function enableUserJoinAndLeaveAudioAlerts(testPage: Page) {
+  await testPage.waitAndClick(e.notificationsTab);
+  for (const alert of [e.userJoinAudioAlerts, e.userLeaveAudioAlerts]) {
+    await testPage.waitAndClickElement(alert);
+    await expect(testPage.page.locator(alert), `should turn on ${alert}`).toBeChecked();
+  }
+}
+
 export async function saveSettings(testPage: Page) {
   // the settings modal footer uses saveSettingsButton, not the generic
   // modalConfirmButton (which other confirmation dialogs still use)
