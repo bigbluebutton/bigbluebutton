@@ -6,7 +6,7 @@ import { test } from '../core/setup/fixtures';
 import { routeGraphqlSockets } from '../reconnection/util';
 import { ExportedAnnotationsOverlap } from './exportedAnnotationsOverlap';
 import { Presentation } from './presentation';
-import { holdUploadTokenRequest, MASK_SAMPLE_PDF_BYTES } from './util';
+import { failSlidePreloads, holdUploadTokenRequest, MASK_SAMPLE_PDF_BYTES } from './util';
 
 test.describe.parallel('Presentation', { tag: '@ci' }, () => {
   // https://docs.bigbluebutton.org/3.0/testing/release-testing/#navigation-automated
@@ -20,6 +20,13 @@ test.describe.parallel('Presentation', { tag: '@ci' }, () => {
     const presentation = new Presentation(browser, context);
     await presentation.initModPage(page, { testInfo });
     await presentation.navigateSlidesWithKeys();
+  });
+
+  test('A slide that fails to preload does not reset the whiteboard', async ({ browser, context, page }, testInfo) => {
+    const presentation = new Presentation(browser, context);
+    const preloads = await failSlidePreloads(page);
+    await presentation.initModPage(page, { testInfo });
+    await presentation.failedSlidePreloadKeepsTheWhiteboard(preloads);
   });
 
   test('Share Camera As Content', { tag: '@media' }, async ({ browser, browserName }, testInfo) => {
