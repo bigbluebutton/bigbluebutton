@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import useStableThrottle from '/imports/ui/core/hooks/useStableThrottle';
+import { throttle } from '/imports/utils/throttle';
 import {
   layoutDispatch,
   layoutSelect,
@@ -327,10 +327,13 @@ const CamerasOnlyLayout = (props) => {
     });
   };
 
-  const throttledCalculatesLayout = useStableThrottle(() => calculatesLayout(), 50);
+  const throttledCalculatesLayout = throttle(() => calculatesLayout(), 50, {
+    trailing: true,
+    leading: true,
+  });
 
   useEffect(() => {
-    const handleWindowResize = () => {
+    window.addEventListener('resize', () => {
       layoutContextDispatch({
         type: ACTIONS.SET_BROWSER_SIZE,
         value: {
@@ -338,10 +341,7 @@ const CamerasOnlyLayout = (props) => {
           height: window.document.documentElement.clientHeight,
         },
       });
-    };
-    window.addEventListener('resize', handleWindowResize);
-    // Each layout switch mounts another layout manager; without this their listeners pile up
-    return () => window.removeEventListener('resize', handleWindowResize);
+    });
   }, []);
 
   const init = () => {
