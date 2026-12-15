@@ -325,6 +325,21 @@ sends only the series that changed since the previous one, and every tenth flush
 A full flush of 280 series is about 125 KB, and a first export carries two points per series (the
 zero point), so the `client_max_body_size` above leaves room for both.
 
+Plugins add `data-test` values to the page too, and an interaction with one becomes a
+`bbb.action.data_test` value. They pass the same shape check as core values, but how many there are
+is up to the plugin. Interaction series carry no plugin name, so they share the session's 200-series
+limit with the core series rather than the 80 reserved for plugin series.
+
+:::warning[Series count in Prometheus]
+Every tab, reload and reconnect has a new `service.instance.id`, and the collector's `prometheus`
+exporter turns it into the `instance` label, so each one starts its own set of series. Each histogram
+becomes 12 Prometheus series (buckets, sum and count). In one measured 30-second session of one user,
+62 OTLP series became 723 Prometheus series. A few hundred users means hundreds of thousands of series,
+and long sessions add more. Dropping the attribute in the collector is not a fix: the tabs' cumulative
+values would overwrite each other. Size the backend for this, or lower `sampleRate` so only a share of
+the sessions export.
+:::
+
 ### Log summaries
 
 With `logToServer: true` and `public.clientLog.external.enabled: true`, the client adds one log record
