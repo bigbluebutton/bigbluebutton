@@ -3,7 +3,7 @@
 import Session from '/imports/ui/services/storage/session';
 import meetingStaticData from '/imports/ui/core/singletons/meetingStaticData';
 import getFromUserSettings from '/imports/ui/services/users-settings';
-import { getRoomMode } from './room-mode/modes';
+import { getRoomMode, getRoomModes } from './room-mode/modes';
 
 const PRE_FLIGHT_COMPLETED_KEY = 'preFlightCompleted';
 const PRE_FLIGHT_SHARE_CAMERA_KEY = 'preFlightShareCamera';
@@ -45,7 +45,7 @@ export const isRoomModePanelEnabled = (): boolean => {
     window.meetingClientSettings?.public?.app?.preFlight?.roomModes?.enabled,
   );
 
-  return enabled === true;
+  return enabled === true && getRoomModes().length > 0;
 };
 
 // The mode the create call marked the room with, when the panel offers it: the
