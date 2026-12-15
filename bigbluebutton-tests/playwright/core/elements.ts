@@ -1,6 +1,6 @@
 const reactionsButton: string = 'button[data-test="reactionsButton"]';
 const baseBbbIcon: string = 'i.icon-bbb-';
-const pollOptionItem: string = 'input[data-test="pollOptionItem"]';
+const pollOptionItem: string = 'textarea[data-test="pollOptionItem"]';
 const pollAnswerOptionDesc: string = 'div[data-test="optionsAnswers"]';
 const pollAnswersOption: string = 'div[data-test="optionsAnswers"]';
 const networkDataContainer: string = 'div[data-test="networkDataContainer"]';
@@ -580,7 +580,7 @@ export const elements = {
   // Quiz
   pollQuizTab: 'button[id="quiz"]',
   // its tooltip replaces the id, so it is found next to the option input
-  quizCorrectAnswerCheckbox: 'div:has(input[data-test="pollOptionItem"]) > input[type="checkbox"]',
+  quizCorrectAnswerCheckbox: 'div:has(textarea[data-test="pollOptionItem"]) > input[type="checkbox"]',
   correctAnswerLabel: 'div[data-test="correctAnswerLabel"]',
   showCorrectAnswerCheckbox: 'label[data-test="showCorrectAnswerCheckbox"] input',
   pollLiveResultRow: 'tr:has(td[data-test="userVoteLiveResult"])',
