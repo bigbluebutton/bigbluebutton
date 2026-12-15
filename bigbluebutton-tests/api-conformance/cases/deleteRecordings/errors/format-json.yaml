@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Besides playback formats, format takes json, which bbb-web keeps for
+# choosing the response format: an error comes back as JSON when json is in
+# format, also next to a playback format, and as XML with playback formats
+# only.
+id: deleteRecordings.errors.format-json
+title: deleteRecordings answers an error as ${fmt} with format=${format}
+endpoint: deleteRecordings
+class: contract
+tags: [ci]
+variants:
+  - {id: json, vars: {format: json, fmt: json}}
+  - {id: json-in-list, vars: {format: "json,presentation", fmt: json}}
+  - {id: playback, vars: {format: presentation, fmt: xml}}
+steps:
+  - call: deleteRecordings
+    sign: none
+    params: {recordID: 4d64ff980226cdc0de5d24362bf27a829e1a8ab2-1700025200000, format: "${format}"}
+    expect: {returncode: FAILED, messageKey: checksumError, format: "${fmt}"}

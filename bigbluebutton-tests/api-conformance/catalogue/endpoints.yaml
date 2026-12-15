@@ -537,6 +537,10 @@ params:
     name: "recordID"
     effect: "the recordings to delete, by ID or a comma-separated list"
     cases: [deleteRecordings.state.delete, deleteRecordings.errors.params]
+  - call: deleteRecordings
+    name: "format"
+    effect: "deletes only these playback formats, one or a comma-separated list, and keeps the others; json in it answers errors as JSON"
+    cases: [deleteRecordings.state.format, deleteRecordings.errors.format-json]
   # end
   - call: end
     name: "meetingID"
@@ -700,6 +704,10 @@ params:
     name: "publish"
     effect: "publishes with true, y or 1, in any case; any other value unpublishes"
     cases: [publishRecordings.state.publish, publishRecordings.state.values]
+  - call: publishRecordings
+    name: "format"
+    effect: "publishes or unpublishes only these playback formats, one or a comma-separated list, and leaves the others; json in it answers errors as JSON"
+    cases: [publishRecordings.state.format, publishRecordings.errors.format-json]
   # putRecordingTextTrack
   - call: putRecordingTextTrack
     name: "recordID"
