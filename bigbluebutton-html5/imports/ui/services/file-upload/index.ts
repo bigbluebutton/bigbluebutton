@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { IntlShape } from 'react-intl';
 import { v4 as uuid } from 'uuid';
 import Auth from '/imports/ui/services/auth';
+import meetingClientSettingsInitialValues from '/imports/ui/core/initial-values/meetingClientSettings';
 import apolloContextHolder from '/imports/ui/core/graphql/apolloContextHolder/apolloContextHolder';
 import { signBbbWebPath } from '/imports/ui/services/signed-url';
 import { fileUploadRequestTokenMutation } from './mutation';
@@ -165,16 +166,25 @@ export const uploadFile = async (file: File, options: UploadOptions): Promise<Up
     throw new FileUploadError('too-large');
   }
   return schedule(async () => {
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
     try {
       const uploadToken = await requestToken(options);
       const path = `${window.meetingClientSettings.public.app.bbbWebBase}/fileUpload/upload`;
       const signature = await signBbbWebPath(pathnameOf(path, window.location.origin), uploadToken);
       const form = new FormData();
       form.append('file', file, file.name);
+      const { uploadTimeoutMs } = window.meetingClientSettings.public.fileUpload;
+      // Browser timers cannot represent delays above the signed 32-bit limit.
+      const timeoutMs = Number.isInteger(uploadTimeoutMs) && uploadTimeoutMs > 0 && uploadTimeoutMs <= 2147483647
+        ? uploadTimeoutMs
+        : meetingClientSettingsInitialValues.public.fileUpload.uploadTimeoutMs;
+      const controller = new AbortController();
+      timeoutId = setTimeout(() => controller.abort(), timeoutMs);
       const response = await fetch(`${path}?${signature}&uploadToken=${encodeURIComponent(uploadToken)}`, {
-        method: 'POST', credentials: 'include', body: form,
+        method: 'POST', credentials: 'include', body: form, signal: controller.signal,
       });
       const body = await response.json().catch(() => ({}));
+      if (controller.signal.aborted) throw new FileUploadError('upload-failed');
       if (!response.ok) {
         throw new FileUploadError(uploadFailureReason(response.status, body.code) as FileUploadReason, {
           dimensions: body.maxWidth && body.maxHeight
@@ -189,6 +199,8 @@ export const uploadFile = async (file: File, options: UploadOptions): Promise<Up
     } catch (error) {
       if (error instanceof FileUploadError) throw error;
       throw new FileUploadError('upload-failed');
+    } finally {
+      clearTimeout(timeoutId);
     }
   });
 };

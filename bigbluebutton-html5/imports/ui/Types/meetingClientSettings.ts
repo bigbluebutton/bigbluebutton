@@ -36,6 +36,7 @@ export interface Public {
 export interface FileUpload {
   maxFileSizeKb: number
   maxConcurrentUploads: number
+  uploadTimeoutMs: number
 }
 export interface Locales {
   locale: string
