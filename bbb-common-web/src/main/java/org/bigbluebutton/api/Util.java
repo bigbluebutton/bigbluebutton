@@ -11,7 +11,6 @@ import java.util.regex.Pattern;
 
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.io.FilenameUtils;
-import org.apache.commons.lang3.StringUtils;
 
 public final class Util {
 
@@ -87,18 +86,6 @@ public final class Util {
 		return null;
 	}
 
-	public static File getMeetingDirPath(String presentationBaseDir, String meetingId) {
-		if (Util.isMeetingIdValidFormat(meetingId)) {
-			String meetingPath = presentationBaseDir + File.separatorChar + meetingId + File.separatorChar + meetingId;
-			File dir = new File(meetingPath);
-			if (dir.isDirectory() && dir.exists()) {
-				return dir;
-			}
-		}
-
-		return null;
-	}
-
 	public static File getPresentationDir(String presentationBaseDir, String meetingId, String presentationId) {
 		if (Util.isMeetingIdValidFormat(meetingId) && Util.isPresIdValidFormat(presentationId)) {
 			String meetingPath = presentationBaseDir + File.separatorChar + meetingId + File.separatorChar + meetingId;
@@ -110,19 +97,6 @@ public final class Util {
 		}
 
 		return null;
-	}
-
-	public String stripPresBaseDirFromPath(String presentationBaseDir, String path) {
-		if (path.startsWith(presentationBaseDir)) {
-			String presBaseDir = presentationBaseDir;
-			if (! presBaseDir.endsWith("/")) {
-				presBaseDir = presBaseDir.concat("/");
-				return StringUtils.removeStart(path, presBaseDir);
-			} else {
-				return StringUtils.removeStart(path, presBaseDir);
-			}
-		}
-		return path;
 	}
 
 	public static File getPresFileDownloadMarker(File presBaseDir, String presId, String downloadableExtension) {

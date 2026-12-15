@@ -6,7 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
 
 @ContentTypeConstraint
-public class Stuns extends RequestWithSession<Stuns.Params> {
+public class Stuns extends RequestWithSession {
 
     public enum Params implements RequestParameters {
         SESSION_TOKEN("sessionToken");
@@ -30,10 +30,6 @@ public class Stuns extends RequestWithSession<Stuns.Params> {
     public Stuns(HttpServletRequest servletRequest) {
         super(servletRequest);
         sessionService = new SessionService();
-    }
-
-    public String getSessionToken() {
-        return sessionToken;
     }
 
     public void setSessionToken(String sessionToken) {
