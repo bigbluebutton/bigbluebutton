@@ -2,7 +2,6 @@ package org.bigbluebutton.api2
 
 import scala.collection.JavaConverters._
 import org.apache.pekko.actor.ActorSystem
-import org.apache.pekko.event.Logging
 import org.bigbluebutton.api.domain.{BreakoutRoomsParams, Group, LockSettingsParams}
 import org.bigbluebutton.api.messaging.converters.messages._
 import org.bigbluebutton.api.messaging.messages.{ChatMessageFromApi, RegisterUserSessionToken}
@@ -16,33 +15,28 @@ import org.bigbluebutton.common2.domain._
 import org.bigbluebutton.common2.util.JsonUtil
 import org.bigbluebutton.presentation.messages._
 
-import scala.concurrent.duration._
 import org.bigbluebutton.common2.redis._
 import org.bigbluebutton.common2.bus._
 
 import java.util
 
 class BbbWebApiGWApp(
-    val oldMessageReceivedGW: OldMessageReceivedGW,
+    oldMessageReceivedGW:     OldMessageReceivedGW,
     redisHost:                String,
     redisPort:                Int,
     redisPassword:            String,
-    redisExpireKey:           Int,
     val pageTokenSecret:      String = ""
 ) extends IBbbWebApiGWApp {
 
   implicit val system = ActorSystem("bbb-web-common")
 
-  implicit val timeout = org.apache.pekko.util.Timeout(3 seconds)
-
-  val log = Logging(system, getClass)
-
   private val jsonMsgToAkkaAppsBus = new JsonMsgToAkkaAppsBus
 
   val redisPass = if (redisPassword != "") Some(redisPassword) else None
-  val redisConfig = RedisConfig(redisHost, redisPort, redisPass, redisExpireKey)
+  // bbb-web stores no Redis key that expires
+  val redisConfig = RedisConfig(redisHost, redisPort, redisPass, 0)
 
-  var redisStorage = new RedisStorageService()
+  val redisStorage = new RedisStorageService()
   redisStorage.setHost(redisConfig.host)
   redisStorage.setPort(redisConfig.port)
   val redisPassStr = redisConfig.password match {
@@ -50,7 +44,6 @@ class BbbWebApiGWApp(
     case None       => ""
   }
   redisStorage.setPassword(redisPassStr)
-  redisStorage.setExpireKey(redisConfig.expireKey)
   redisStorage.setClientName("BbbWebRedisStore")
   redisStorage.start()
 
@@ -80,7 +73,7 @@ class BbbWebApiGWApp(
   val incomingJsonMessageBus = new IncomingJsonMessageBus
 
   val channelsToSubscribe = Seq(fromAkkaAppsRedisChannel)
-  private val appsRedisSubscriberActor = system.actorOf(
+  system.actorOf(
     WebRedisSubscriberActor.props(
       system,
       receivedJsonMsgBus,
@@ -101,11 +94,6 @@ class BbbWebApiGWApp(
 /*****
     * External APIs for Gateway
     */
-  def send(channel: String, json: String): Unit = {
-    log.debug("Sending msg. channel={} msg={}", channel, json)
-    jsonMsgToAkkaAppsBus.publish(JsonMsgToAkkaAppsBusMsg(toAkkaAppsJsonChannel, new JsonMsgToSendToAkkaApps(channel, json)))
-  }
-
   def createMeeting(meetingId: String, extMeetingId: String, parentMeetingId: String, meetingName: String,
                     recorded: java.lang.Boolean, voiceBridge: String, duration: java.lang.Integer,
                     autoStartRecording:      java.lang.Boolean,

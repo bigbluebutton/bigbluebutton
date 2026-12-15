@@ -472,7 +472,7 @@ class RecordingController {
       uploadedCaptionsFile.transferTo(captionsFile)
 
       String result = meetingService.putRecordingTextTrack(recordId, captionsKind,
-          captionsLang, captionsFile, captionsLabel, origFilename, trackId, fileContentType, tempFilename)
+          captionsLang, captionsLabel, origFilename, trackId, fileContentType, tempFilename)
 
       response.addHeader("Cache-Control", "no-cache")
       withFormat {

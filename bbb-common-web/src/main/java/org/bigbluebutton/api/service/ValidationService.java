@@ -55,12 +55,10 @@ public class ValidationService {
         }
 
         public String getName() { return this.name; }
-        public RequestType getRequestType() { return this.requestType; }
     }
 
     private String securitySalt;
     private String supportedChecksumAlgorithms;
-    private Boolean allowRequestsWithoutSession;
 
     private ValidatorFactory validatorFactory;
     private Validator validator;
@@ -197,57 +195,6 @@ public class ValidationService {
         return sanitizedParams;
     }
 
-    private String mapToString(Map<String, String[]> map) {
-        StringBuilder mapString = new StringBuilder();
-
-        for(Map.Entry<String, String[]> entry: map.entrySet()) {
-            StringBuilder entryString = new StringBuilder();
-            entryString.append(entry.getKey() + ": [");
-
-            for(int i = 0; i < entry.getValue().length; i++) {
-                if(i == entry.getValue().length - 1) {
-                    entryString.append(entry.getValue()[i]);
-                } else {
-                    entryString.append(entry.getValue()[i] + ", ");
-                }
-            }
-
-            entryString.append("], ");
-            mapString.append(entryString);
-        }
-
-        return mapString.toString();
-    }
-
-    public static String buildQueryStringFromParamsMap(Map<String, String[]> params) {
-        StringBuilder queryString = new StringBuilder();
-        SortedSet<String> keys = new TreeSet<>(params.keySet());
-
-        boolean firstParam = true;
-        for(String key: keys) {
-
-            if(key.equals("checksum")) {
-                continue;
-            }
-
-            for(String value: params.get(key)) {
-                if(firstParam) {
-                    firstParam = false;
-                } else {
-                    queryString.append("&");
-                }
-
-                queryString.append(key);
-                queryString.append("=");
-
-                String encodedValue = encodeString(value);
-                queryString.append(encodedValue);
-            }
-        }
-
-        return queryString.toString();
-    }
-
     private static String encodeString(String stringToEncode) {
         String encodedResult;
 
@@ -288,9 +235,4 @@ public class ValidationService {
             default: return DigestUtils.sha256Hex(data);
         }
     }
-
-    public void setAllowRequestsWithoutSession(Boolean allowRequestsWithoutSession) {
-        this.allowRequestsWithoutSession = allowRequestsWithoutSession;
-    }
-    public Boolean getAllowRequestsWithoutSession() { return allowRequestsWithoutSession; }
 }

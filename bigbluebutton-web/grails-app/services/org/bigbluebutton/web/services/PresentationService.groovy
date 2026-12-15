@@ -113,47 +113,6 @@ class PresentationService {
 		}
 	}
 
-	def deletePresentation = {conf, room, filename ->
-		def directory = presentationDirectory(conf, room, filename)
-		deleteDirectory(directory)
-	}
-
-	def deleteDirectory = {directory ->
-		log.debug "delete {}" directory
-		/**
-		 * Go through each directory and check if it's not empty.
-		 * We need to delete files inside a directory before a
-		 * directory can be deleted.
-		 **/
-		File[] files = directory.listFiles();
-		for (int i = 0; i < files.length; i++) {
-			if (files[i].isDirectory()) {
-				deleteDirectory(files[i])
-			} else {
-				files[i].delete()
-			}
-		}
-		// Now that the directory is empty. Delete it.
-		directory.delete()
-	}
-
-	def listPresentations = {conf, room ->
-		def presentationsList = []
-		def directory = roomDirectory(conf, room)
-		log.debug "directory ${directory.absolutePath}"
-		if( directory.exists() ){
-			directory.eachFile(){ file->
-				if( file.isDirectory() )
-					presentationsList.add( file.name )
-			}
-		}
-		return presentationsList
-	}
-
-	def getPresentationDir = {
-		return presentationDir
-	}
-
 	def processUploadedPresentation = { uploadedPres ->
 		// Run conversion on another thread to allow multiple conversions to run simultaneously
 		whenMeetingStarted(uploadedPres.getMeetingId()) {

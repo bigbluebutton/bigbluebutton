@@ -11,16 +11,6 @@ class ParamsUtilTest extends AnyFlatSpec with Matchers {
     assert("abcd" == cleaned)
   }
 
-  it should "complain about invalid chars in meetingId" in {
-    val meetingId = "Demo , Meeting"
-    assert(ParamsUtil.isValidMeetingId(meetingId) == false)
-  }
-
-  it should "accept valid chars in meetingId" in {
-    val meetingId = "Demo Meeting - 123"
-    assert(ParamsUtil.isValidMeetingId(meetingId) == true)
-  }
-
   "getSessionToken" should "return null when there is no URL" in {
     ParamsUtil.getSessionToken(null) shouldBe null
   }

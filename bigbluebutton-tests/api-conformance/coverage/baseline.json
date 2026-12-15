@@ -10,15 +10,15 @@
     "org.bigbluebutton.api": {
       "methods": {
         "covered": 295,
-        "missed": 42
+        "missed": 17
       },
       "lines": {
-        "covered": 1846,
-        "missed": 318
+        "covered": 1843,
+        "missed": 228
       },
       "branches": {
         "covered": 602,
-        "missed": 225
+        "missed": 183
       },
       "reached": [
         "ApiErrors#<init>",
@@ -321,11 +321,11 @@
     "org.bigbluebutton.api.domain": {
       "methods": {
         "covered": 280,
-        "missed": 51
+        "missed": 7
       },
       "lines": {
-        "covered": 680,
-        "missed": 86
+        "covered": 678,
+        "missed": 18
       },
       "branches": {
         "covered": 76,
@@ -617,11 +617,11 @@
     "org.bigbluebutton.api.exception": {
       "methods": {
         "covered": 6,
-        "missed": 6
+        "missed": 0
       },
       "lines": {
         "covered": 18,
-        "missed": 6
+        "missed": 0
       },
       "branches": {
         "covered": 0,
@@ -945,16 +945,16 @@
     },
     "org.bigbluebutton.api.service": {
       "methods": {
-        "covered": 44,
-        "missed": 10
+        "covered": 43,
+        "missed": 1
       },
       "lines": {
-        "covered": 263,
-        "missed": 63
+        "covered": 261,
+        "missed": 26
       },
       "branches": {
         "covered": 95,
-        "missed": 75
+        "missed": 57
       },
       "reached": [
         "DownloadResult#<clinit>",
@@ -993,7 +993,6 @@
         "ValidationService#isValidURL",
         "ValidationService#performValidation",
         "ValidationService#sanitizeParams",
-        "ValidationService#setAllowRequestsWithoutSession",
         "ValidationService#setSecuritySalt",
         "ValidationService#setSupportedChecksumAlgorithms",
         "ValidationService#validate",
@@ -1006,15 +1005,15 @@
     "org.bigbluebutton.api.service.impl": {
       "methods": {
         "covered": 88,
-        "missed": 18
+        "missed": 10
       },
       "lines": {
         "covered": 446,
-        "missed": 185
+        "missed": 119
       },
       "branches": {
         "covered": 221,
-        "missed": 131
+        "missed": 97
       },
       "reached": [
         "BaseUrlRedirectValidator#<clinit>",
@@ -1050,7 +1049,7 @@
         "RecordingServiceFileImpl#changeState(Ljava/lang/String;Ljava/lang/String;)Z",
         "RecordingServiceFileImpl#changeState(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z",
         "RecordingServiceFileImpl#createDoneFile",
-        "RecordingServiceFileImpl#deleteRecording(Ljava/io/File;Ljava/lang/String;Ljava/io/File;Ljava/lang/String;)Z",
+        "RecordingServiceFileImpl#deleteRecording",
         "RecordingServiceFileImpl#existAnyRecording",
         "RecordingServiceFileImpl#filterRecordingsByMetadata",
         "RecordingServiceFileImpl#forEachFile",
@@ -1110,15 +1109,15 @@
     "org.bigbluebutton.api.util": {
       "methods": {
         "covered": 95,
-        "missed": 12
+        "missed": 9
       },
       "lines": {
         "covered": 422,
-        "missed": 121
+        "missed": 117
       },
       "branches": {
         "covered": 112,
-        "missed": 34
+        "missed": 32
       },
       "reached": [
         "MeetingResponseDetail#<init>",
@@ -1221,11 +1220,11 @@
     "org.bigbluebutton.api2": {
       "methods": {
         "covered": 107,
-        "missed": 24
+        "missed": 18
       },
       "lines": {
-        "covered": 584,
-        "missed": 62
+        "covered": 580,
+        "missed": 60
       },
       "branches": {
         "covered": 87,
@@ -1424,10 +1423,10 @@
     "org.bigbluebutton.api2.domain": {
       "methods": {
         "covered": 133,
-        "missed": 26
+        "missed": 24
       },
       "lines": {
-        "covered": 304,
+        "covered": 302,
         "missed": 8
       },
       "branches": {
@@ -1658,12 +1657,12 @@
     },
     "org.bigbluebutton.api2.util": {
       "methods": {
-        "covered": 32,
-        "missed": 10
+        "covered": 31,
+        "missed": 8
       },
       "lines": {
-        "covered": 169,
-        "missed": 59
+        "covered": 167,
+        "missed": 48
       },
       "branches": {
         "covered": 29,
@@ -1691,7 +1690,6 @@
         "RecMetaXmlHelper#mergeRecMeta$1",
         "RecMetaXmlHelper#mv",
         "RecMetaXmlHelper#mv=>{1}",
-        "RecMetaXmlHelper#org$bigbluebutton$api2$util$LogHelper$_setter_$loggerName_$eq",
         "RecMetaXmlHelper#putRecordingTextTrack",
         "RecMetaXmlHelper#readCaptionJsonFile",
         "RecMetaXmlHelper#saveRecordingMetadata",
@@ -1706,22 +1704,18 @@
     },
     "org.bigbluebutton.presentation": {
       "methods": {
-        "covered": 119,
-        "missed": 27
+        "covered": 115,
+        "missed": 11
       },
       "lines": {
-        "covered": 442,
-        "missed": 108
+        "covered": 426,
+        "missed": 71
       },
       "branches": {
         "covered": 74,
-        "missed": 30
+        "missed": 26
       },
       "reached": [
-        "ConversionUpdateMessage$MessageBuilder#<init>",
-        "ConversionUpdateMessage$MessageBuilder#maxNumberPages",
-        "ConversionUpdateMessage$MessageBuilder#messageKey",
-        "ConversionUpdateMessage$MessageBuilder#numberOfPages",
         "DocumentConversionServiceImp#<clinit>",
         "DocumentConversionServiceImp#<init>",
         "DocumentConversionServiceImp#isRateLimited",
@@ -1842,15 +1836,15 @@
     "org.bigbluebutton.presentation.handlers": {
       "methods": {
         "covered": 48,
-        "missed": 8
+        "missed": 4
       },
       "lines": {
         "covered": 141,
-        "missed": 63
+        "missed": 57
       },
       "branches": {
         "covered": 26,
-        "missed": 28
+        "missed": 24
       },
       "reached": [
         "AbstractCommandHandler#<clinit>",
@@ -1905,16 +1899,16 @@
     },
     "org.bigbluebutton.presentation.imp": {
       "methods": {
-        "covered": 230,
-        "missed": 49
+        "covered": 227,
+        "missed": 30
       },
       "lines": {
-        "covered": 1261,
-        "missed": 527
+        "covered": 1256,
+        "missed": 471
       },
       "branches": {
-        "covered": 266,
-        "missed": 260
+        "covered": 270,
+        "missed": 246
       },
       "reached": [
         "CountingPageException#<init>",
@@ -2003,7 +1997,6 @@
         "PdfPageCounter#setWait",
         "PdfPageDownscaler#<init>",
         "PdfPageDownscaler#downscale",
-        "PdfPageDownscaler#setExecTimeout",
         "PdfSlidesGenerationService#<clinit>",
         "PdfSlidesGenerationService#<init>",
         "PdfSlidesGenerationService#process",
@@ -2050,7 +2043,6 @@
         "PresentationFileProcessor#processUploadedPresentation->{2}",
         "PresentationFileProcessor#sendDocPageConversionStartedProgress",
         "PresentationFileProcessor#sendFailedToCountPageMessage",
-        "PresentationFileProcessor#setBigPdfSize",
         "PresentationFileProcessor#setCounterService",
         "PresentationFileProcessor#setGeneratePngs",
         "PresentationFileProcessor#setImageSlidesGenerationService",
@@ -2096,7 +2088,6 @@
         "SlidesGenerationProgressNotifier#sendUploadFileScanFailed",
         "SlidesGenerationProgressNotifier#sendUploadFileTooLargeMessage(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;II)V",
         "SlidesGenerationProgressNotifier#sendUploadFileTooLargeMessage(Lorg/bigbluebutton/api/messaging/messages/PresentationUploadToken;II)V",
-        "SlidesGenerationProgressNotifier#setGeneratedSlidesInfoHelper",
         "SlidesGenerationProgressNotifier#setMaxNumberOfAttempts",
         "SlidesGenerationProgressNotifier#setMessagingService",
         "SvgImageCreatorImp#<clinit>",
@@ -2252,15 +2243,15 @@
     "org.bigbluebutton.web.controllers": {
       "methods": {
         "covered": 241,
-        "missed": 28
+        "missed": 20
       },
       "lines": {
-        "covered": 1731,
-        "missed": 336
+        "covered": 1726,
+        "missed": 298
       },
       "branches": {
-        "covered": 1111,
-        "missed": 1147
+        "covered": 1108,
+        "missed": 1126
       },
       "reached": [
         "ApiController#<clinit>",
@@ -2550,15 +2541,15 @@
     "org.bigbluebutton.web.services": {
       "methods": {
         "covered": 45,
-        "missed": 12
+        "missed": 5
       },
       "lines": {
-        "covered": 136,
-        "missed": 65
+        "covered": 138,
+        "missed": 41
       },
       "branches": {
         "covered": 47,
-        "missed": 99
+        "missed": 75
       },
       "reached": [
         "KeepAlivePing#<init>",
@@ -2680,16 +2671,16 @@
   },
   "total": {
     "methods": {
-      "covered": 2206,
-      "missed": 349
+      "covered": 2197,
+      "missed": 190
     },
     "lines": {
-      "covered": 9774,
-      "missed": 2148
+      "covered": 9735,
+      "missed": 1703
     },
     "branches": {
-      "covered": 3115,
-      "missed": 2371
+      "covered": 3116,
+      "missed": 2208
     }
   }
 }
