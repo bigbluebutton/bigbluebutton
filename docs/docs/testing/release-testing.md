@@ -972,6 +972,12 @@ Same settings as the room mode panel. Nothing here reaches the room before "Star
     - Once the join lands, the room should keep "Meeting" and the settings the session was created with, not the "Class" settings
     - A notice should say "Another moderator set the room mode first, so yours was not applied"
 
+15. Create a session with `lockSettingsDisablePublicChat=true&lockSettingsLockOnJoin=false&lockSettingsPresenterPolicy=freeForAll&webcamsOnlyForModerator=true&muteOnStart=false&record=true&disabledFeatures=lockSettings`, join it as a moderator and pick "Class"
+
+    - The summary should not list "Send public messages", "Presentation Policy" or "Locks also apply to people who join later": the session ignores lock settings
+    - Click "Start room": the room should open with users joining muted and "Whiteboard for everyone" on. The lock settings should stay as the session started them: public messages allowed, no locks for people who join later and webcams visible to everyone. "Presentation Policy" should stay on "Allow participants to present with moderator approval"
+    - Set the mode to "Meeting" from the "Room modes" tab of the settings window: "Whiteboard for everyone" should turn off and the lock settings should stay as they were. The "Meeting" summary in the tab should not list those three settings either
+
 ### Room mode change during the session [(Automated)](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/bigbluebutton-tests/playwright/pre-flight/roomModeSwitch.spec.ts)
 
 Moderators change the room mode from the settings window, in a "Room modes" tab. The new mode's settings are applied; a setting only the previous mode set goes back to how the session was created, and what no mode sets, such as the guest policy or a lock changed by hand, stays as it is. Same settings as the room mode panel.
@@ -1017,6 +1023,39 @@ Moderators change the room mode from the settings window, in a "Room modes" tab.
 
     - A notice should say the room mode was not applied, with an "Open room modes" action
     - The action should open the "Room modes" tab with "Class" picked; "Change room mode" should apply it
+
+### Room mode reported in the meeting's events [(Automated)](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/bigbluebutton-tests/playwright/pre-flight/roomModeReport.spec.ts)
+
+The spec reads the events with `redis-cli`, so it runs on the BBB host. Turn on `public.app.preFlight.enabled` and `public.app.preFlight.roomModes.enabled`. Create a session with `record=true`, join it as a moderator, pick "Class" and click "Start room".
+
+To list the room mode events of a meeting, use its internal meeting id:
+
+```bash
+ID=<internal meeting id>
+for n in $(redis-cli LRANGE meeting:$ID:recordings 0 -1); do
+  K=recording:$ID:$n
+  redis-cli HGET $K eventName | grep -q RoomConfigured \
+    && redis-cli HGETALL $K
+done
+```
+
+1. One event should be listed: `roomMode` is `class`, with the moderator's `userId` and the room's `settings`
+
+2. In "Room modes", pick "Meeting" and click "Change room mode"
+
+    - A second event should be listed
+
+3. Click the gear of "Meeting", switch "Whiteboard for everyone" on, click "Apply changes", then click "Change room mode"
+
+    - A third event should be listed
+
+4. Reload the page, then join the session as a second moderator
+
+    - No new event should be listed
+
+5. End the meeting and archive it
+
+    - The events should be in its raw `events.xml`
 
 ## Audio
 
