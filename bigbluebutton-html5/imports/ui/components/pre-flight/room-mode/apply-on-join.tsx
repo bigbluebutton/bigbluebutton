@@ -134,11 +134,13 @@ const RoomModeApplyOnJoin: React.FC<RoomModeApplyOnJoinProps> = ({
 
   const { data: currentUser } = useCurrentUser((u) => ({ userId: u.userId }));
   const userId = currentUser?.userId;
-  // Another moderator in the room means it is already running: a mode is never
-  // applied over a running room, since what they changed would be undone.
+  // Another connected moderator means the room is running, and a mode would
+  // undo what they changed. A closed connection (tab, reload, network) is not
+  // counted, though listed until it expires.
   const otherModeratorsWhere = useMemo(() => ({
     isModerator: { _eq: true },
     bot: { _eq: false },
+    disconnected: { _eq: false },
     userId: { _neq: userId },
   }), [userId]);
   const { data: otherModeratorsData } = useDeduplicatedSubscription<UsersCountSubscriptionResponse>(
