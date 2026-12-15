@@ -1,15 +1,24 @@
 import React from 'react';
-import PropTypes from 'prop-types';
+import { PluginIconType } from 'bigbluebutton-html-plugin-sdk';
 import Icon from '/imports/ui/components/common/icon/component';
 import { PluginButtonIcon } from '/imports/ui/components/plugins/plugin-icon/styles';
 import Styled from './styles';
 
-const propTypes = {
-  icon: PropTypes.oneOfType([PropTypes.string, PropTypes.object]),
-  message: PropTypes.node.isRequired,
-};
+export type ToastType = 'default' | 'info' | 'success' | 'warning' | 'error';
 
-const defaultIcons = {
+// An icon name, a plugin icon, or false for no icon. Empty values fall back to the icon of the type.
+export type ToastIcon = PluginIconType | false | null;
+
+interface ToastProps {
+  icon?: ToastIcon;
+  type: ToastType;
+  message: React.ReactNode;
+  content?: React.ReactNode;
+  small?: boolean;
+  showSeparator?: boolean;
+}
+
+const defaultIcons: Record<ToastType, string> = {
   info: 'help',
   success: 'checkmark',
   warning: 'warning',
@@ -17,11 +26,11 @@ const defaultIcons = {
   default: 'about',
 };
 
-const renderIcon = (icon, type) => {
+const renderIcon = (icon: ToastIcon | undefined, type: ToastType) => {
   if (icon && typeof icon === 'object' && 'svgContent' in icon) {
     return (
       <Styled.ToastCustomIcon>
-        <PluginButtonIcon>{icon.svgContent}</PluginButtonIcon>
+        <PluginButtonIcon>{icon.svgContent as React.ReactNode}</PluginButtonIcon>
       </Styled.ToastCustomIcon>
     );
   }
@@ -32,7 +41,7 @@ const renderIcon = (icon, type) => {
   return <Icon iconName={iconName || defaultIcons[type]} />;
 };
 
-const Toast = ({
+const Toast: React.FC<ToastProps> = ({
   icon = null,
   type,
   message,
@@ -67,5 +76,3 @@ const Toast = ({
 );
 
 export default Toast;
-
-Toast.propTypes = propTypes;
