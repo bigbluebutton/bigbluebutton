@@ -105,6 +105,8 @@ const capturePeerConnections = (): boolean => {
       else pending.push({ pc: this, source });
     }
   }
+  // The minifier renames the class; keep the name code may read from the constructor
+  Object.defineProperty(MonitoredRTCPeerConnection, 'name', { value: Native.name });
   window.RTCPeerConnection = MonitoredRTCPeerConnection;
   return true;
 };
