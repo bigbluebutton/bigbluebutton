@@ -99,6 +99,7 @@ export interface User {
   locked: boolean;
   registeredAt: string;
   requestedUnmuteByMod: boolean;
+  unmuteRequestId: string | null;
   whiteboardWriteAccess: boolean;
   lastBreakoutRoom?: LastBreakoutRoom;
   breakoutRoomsSummary?: BreakoutRoomsSummary;

@@ -35,16 +35,16 @@ const RequestUnmuteContainer = ({ intl }) => {
   // eslint-disable-next-line no-underscore-dangle
   const isReconnecting = useReactiveVar(AudioManager._isReconnecting.value);
   const { userLocks } = useLockContext();
-  const acceptedRequest = useRef(false);
+  const acceptedRequest = useRef(null);
   const answerRetry = useRef(null);
   const answerGeneration = useRef(0);
 
   const { data: currentUserData } = useCurrentUser((user) => ({
-    requestedUnmuteByMod: user.requestedUnmuteByMod,
+    unmuteRequestId: user.unmuteRequestId,
     userId: user.userId,
   }));
 
-  const isRequested = !!currentUserData?.requestedUnmuteByMod;
+  const requestId = currentUserData?.unmuteRequestId;
   const userId = currentUserData?.userId;
   // Ask unless the meeting explicitly skips consent: a missing value must not
   // open the user's microphone.
@@ -58,27 +58,21 @@ const RequestUnmuteContainer = ({ intl }) => {
     answerRetry.current = null;
   };
 
-  useEffect(() => clearAnswerRetry, []);
+  // Stop retries for the previous request even if its reset was never delivered.
+  useEffect(() => clearAnswerRetry, [requestId]);
 
   // Under LiveKit the server cannot unmute a client that has no published
   // microphone. So the server sends a request even when the meeting skips
   // consent, and the client unmutes itself. Like the unmute button, this waits
   // while audio reconnects and leaves a locked microphone muted.
   //
-  // A failed answer leaves requestedUnmuteByMod set, and acceptedRequest ignores
-  // new requests until that flag clears. So the answer is retried until it
-  // goes through or the request clears. A retry only answers; it does not
-  // unmute again.
+  // Two requests can arrive without an intervening reset in the subscription.
+  // Unmute once per request, even if the answer needs to be retried.
   useEffect(() => {
-    if (!isRequested) {
-      acceptedRequest.current = false;
-      clearAnswerRetry();
-      return;
-    }
+    if (!requestId || consentRequired || !isAudioConnected || isReconnecting) return;
+    if (acceptedRequest.current === requestId) return;
 
-    if (consentRequired || !isAudioConnected || isReconnecting || acceptedRequest.current) return;
-
-    acceptedRequest.current = true;
+    acceptedRequest.current = requestId;
 
     if (AudioManager.inputDeviceId !== 'listen-only' && !userLocks.userMic) {
       toggleMuteMicrophoneSystem(
@@ -106,9 +100,9 @@ const RequestUnmuteContainer = ({ intl }) => {
     };
 
     answer(1);
-  }, [isRequested, consentRequired, isAudioConnected, isReconnecting, userId]);
+  }, [requestId, consentRequired, isAudioConnected, isReconnecting, userId]);
 
-  if (!isRequested || !consentRequired) {
+  if (!requestId || !consentRequired) {
     return null;
   }
 
