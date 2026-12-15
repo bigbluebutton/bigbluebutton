@@ -15,23 +15,19 @@ export const MAX_GRID_SIZE = Number(process.env.GRID_TILE_COUNT_MAX_GRID_SIZE) |
 
 export const TARGET_GRID_SIZE = 4;
 
-// Pagination config these scenarios encode, provisioned per meeting through the
+// Paging the grid reaches every user, with no overflow tile, so the overflow
+// scenarios turn pagination off (webcam/tilesPerPage.spec.ts covers paging).
+const NO_PAGINATION = { app: { defaultSettings: { application: { paginationEnabled: false } } } };
+
+// Grid config these scenarios encode, provisioned per meeting through the
 // clientSettingsOverride create module (createClientSettingsOverride in Page.init,
 // which fails the test with the remedy when the server ignored it).
-export const PAGINATION_CLIENT_SETTINGS_OVERRIDE: ClientSettingsOverrides = {
+export const NO_PAGINATION_CLIENT_SETTINGS_OVERRIDE: ClientSettingsOverrides = {
   public: {
+    ...NO_PAGINATION,
     kurento: {
       pagination: {
         desktopGridSizes: { moderator: TARGET_GRID_SIZE, viewer: TARGET_GRID_SIZE },
-      },
-      paginationThresholds: {
-        enabled: true,
-        thresholds: [
-          {
-            users: TARGET_GRID_SIZE,
-            desktopPageSizes: { moderator: TARGET_GRID_SIZE, viewer: TARGET_GRID_SIZE },
-          },
-        ],
       },
     },
   },
@@ -43,6 +39,7 @@ export const GEOMETRY_GRID_SIZE = 2;
 
 export const GEOMETRY_CLIENT_SETTINGS_OVERRIDE: ClientSettingsOverrides = {
   public: {
+    ...NO_PAGINATION,
     kurento: {
       pagination: {
         desktopGridSizes: { moderator: GEOMETRY_GRID_SIZE, viewer: GEOMETRY_GRID_SIZE },
@@ -52,13 +49,13 @@ export const GEOMETRY_CLIENT_SETTINGS_OVERRIDE: ClientSettingsOverrides = {
 };
 
 export const BOT_LABEL_SETTINGS: ClientSettingsOverrides = {
-  public: { user: { label: { bot: true } } },
+  public: { ...NO_PAGINATION, user: { label: { bot: true } } },
 };
 
-export const SMALL_GRID_SETTINGS: ClientSettingsOverrides = {
+const smallGridSettings = (paginationEnabled: boolean): ClientSettingsOverrides => ({
   public: {
     user: { label: { bot: true } },
-    app: { defaultSettings: { application: { paginationEnabled: true } } },
+    app: { defaultSettings: { application: { paginationEnabled } } },
     kurento: {
       cameraSortingModes: { partitionPrivilegedStreams: false },
       pagination: {
@@ -68,7 +65,9 @@ export const SMALL_GRID_SETTINGS: ClientSettingsOverrides = {
       paginationThresholds: { enabled: false },
     },
   },
-};
+});
+export const SMALL_GRID_SETTINGS = smallGridSettings(false);
+export const SMALL_GRID_PAGING_SETTINGS = smallGridSettings(true);
 
 async function shareCamera(participant: Page): Promise<void> {
   expect(participant.settings?.webcamSharingEnabled, 'the test requires webcam sharing').toBe(true);
@@ -85,16 +84,15 @@ export class GridTileCount extends MultiUsers {
     });
   }
 
-  // Reproduces issue 25073: in the grid (video focus) layout, when the number of
-  // webcams exceeds the grid size, the sum of the visible tiles and the aggregated
-  // "+N" overflow tile must equal the total number of participants, and the number
-  // of visible tiles must never exceed the configured grid size.
+  // Reproduces issue 25073 on the grid without pagination. When not everyone fits, the
+  // visible tiles plus the "+N" overflow tile must equal the participants. The visible
+  // tiles must never exceed the configured grid size.
   async checkTileCountMatchesParticipants(gridSize: number): Promise<void> {
-    // One webcam more than the grid size guarantees the overflow tile appears.
-    const webcamUsers = gridSize + 1;
-    const totalParticipants = webcamUsers + 1; // + the moderator (observer, no webcam)
+    // One camera fewer than the grid leaves one slot for the two users without a
+    // camera: the overflow tile takes it.
+    const webcamUsers = gridSize - 1;
+    const totalParticipants = webcamUsers + 2;
 
-    const viewers: Page[] = [];
     for (let i = 0; i < webcamUsers; i += 1) {
       // eslint-disable-next-line no-await-in-loop
       const viewerPage = await this.context.newPage();
@@ -106,8 +104,12 @@ export class GridTileCount extends MultiUsers {
       });
       // eslint-disable-next-line no-await-in-loop
       await viewer.shareWebcam({ shouldConfirmSharing: true });
-      viewers.push(viewer);
     }
+    const noCameraPage = await this.context.newPage();
+    await new Page(this.browser, noCameraPage, this.modPage.testInfo).init(false, {
+      fullName: 'NoCamera',
+      meetingId: this.modPage.meetingId,
+    });
 
     // Grid mode in this client (Unified Layout) = minimizing the presentation,
     // which renders every participant as a tile.
@@ -117,7 +119,7 @@ export class GridTileCount extends MultiUsers {
     const overflowTile = videoList.locator(e.overflowTile);
     await expect(
       overflowTile,
-      'the aggregated overflow tile should appear when webcams exceed the grid size',
+      'the aggregated overflow tile should appear when the participants exceed the grid size',
     ).toBeVisible({ timeout: ELEMENT_WAIT_LONGER_TIME });
 
     const visibleTiles = await videoList.locator(e.webcamVideoItem).count();
@@ -159,31 +161,25 @@ export class GridTileCount extends MultiUsers {
     }, userCount);
   }
 
-  // Regression for the grid-mode camera-precedence bug: the "+N" overflow tile
-  // must never consume a camera's slot (a full page of cameras stays fully
-  // visible, ie "grid == page"), the aggregated count must reflect the users
-  // actually hidden, and page navigation must reach every active camera (no
-  // camera may be unreachable on all pages).
-  async checkCameraPrecedenceAcrossPages(gridSize: number): Promise<void> {
-    // One camera more than the page size forces both a full-camera first page
-    // and a second page.
+  // Regression for the grid-mode camera-precedence bug, without pagination. The overflow
+  // tile must never take a camera's slot: the grid grows to hold every camera. Its count
+  // must reflect the users actually hidden.
+  async checkCamerasKeepTheirSlots(gridSize: number): Promise<void> {
+    // One camera more than the grid size; the moderator (observer, no webcam) is hidden.
     const webcamUsers = gridSize + 1;
-    const totalParticipants = webcamUsers + 1; // + the moderator (observer, no webcam)
-    const expectedNames: string[] = [];
+    const totalParticipants = webcamUsers + 1;
 
     for (let i = 0; i < webcamUsers; i += 1) {
-      const name = `Attendee${i + 1}`;
       // eslint-disable-next-line no-await-in-loop
       const viewerPage = await this.context.newPage();
       const viewer = new Page(this.browser, viewerPage, this.modPage.testInfo);
       // eslint-disable-next-line no-await-in-loop
       await viewer.init(false, {
-        fullName: name,
+        fullName: `Attendee${i + 1}`,
         meetingId: this.modPage.meetingId,
       });
       // eslint-disable-next-line no-await-in-loop
       await viewer.shareWebcam({ shouldConfirmSharing: true });
-      expectedNames.push(name);
     }
 
     // Grid mode in this client (Unified Layout) = minimizing the presentation.
@@ -196,21 +192,18 @@ export class GridTileCount extends MultiUsers {
     });
 
     const cameraTiles = videoList.locator(e.webcamStreamItem);
-
-    // Camera precedence: the first page holds pageSize (== grid size here)
-    // cameras, and the overflow tile must not have eaten one of them.
     await expect(
       cameraTiles,
-      `a full page of ${gridSize} cameras must stay visible, ie the overflow tile must not consume a camera slot`,
-    ).toHaveCount(gridSize, { timeout: ELEMENT_WAIT_LONGER_TIME });
+      `all ${webcamUsers} cameras must stay visible, ie the overflow tile must not consume a camera slot`,
+    ).toHaveCount(webcamUsers, { timeout: ELEMENT_WAIT_LONGER_TIME });
 
     // Truthful aggregation: hidden users = participants − visible cameras
     // (no avatar was replaced, so no +1 correction applies).
     const overflowCount = Number(await overflowTile.getAttribute('data-overflow-count'));
     expect(
       overflowCount,
-      `the overflow tile should count exactly the hidden users (${totalParticipants} − ${gridSize} visible cameras)`,
-    ).toBe(totalParticipants - gridSize);
+      `the overflow tile should count exactly the hidden users (${totalParticipants} − ${webcamUsers} visible cameras)`,
+    ).toBe(totalParticipants - webcamUsers);
 
     // Geometry: the tile occupies a regular grid cell. A stale grid template
     // (not recomputed for the extra tile) drops it into an implicit auto-height
@@ -223,27 +216,6 @@ export class GridTileCount extends MultiUsers {
       Math.abs((tileBox?.height ?? 0) - (cameraBox?.height ?? 1)),
       `the overflow tile (${tileBox?.height}px) must be as tall as a camera cell (${cameraBox?.height}px)`,
     ).toBeLessThanOrEqual(2);
-
-    // Reachability: every camera must be visible on some page.
-    const cameraNames = async () =>
-      cameraTiles.evaluateAll((tiles) => tiles.map((tile) => tile.getAttribute('data-user-name') ?? ''));
-    const seenNames = new Set<string>(await cameraNames());
-    const page1Signature = [...seenNames].sort().join('|');
-
-    await this.modPage.waitAndClick(e.nextPageVideoPagination);
-    await expect
-      .poll(async () => (await cameraNames()).sort().join('|'), {
-        message: 'navigating to the next page should change the visible cameras',
-        timeout: ELEMENT_WAIT_LONGER_TIME,
-      })
-      .not.toBe(page1Signature);
-
-    (await cameraNames()).forEach((name) => seenNames.add(name));
-    expectedNames.forEach((name) => {
-      expect(seenNames.has(name), `camera of ${name} must be reachable on some page (no camera may be stranded)`).toBe(
-        true,
-      );
-    });
   }
 
   // Regression for the squashed overflow tile: when the tile mounts on an
@@ -443,6 +415,8 @@ export class GridTileCount extends MultiUsers {
     await expect(overflowTile).toHaveAttribute('data-overflow-count', '1');
   }
 
+  // With pagination on, the bot camera gets a page of its own. A bot without a camera has
+  // no tile, so the second page goes away when its camera stops.
   async checkBotCameraAcrossPages(): Promise<void> {
     expect(await this.getConfiguredGridSize(), 'the test requires two grid cells').toBe(2);
     expect(await this.getEffectiveModeratorPageSize(3), 'the test requires two cameras per page').toBe(2);
@@ -461,7 +435,7 @@ export class GridTileCount extends MultiUsers {
       timeout: ELEMENT_WAIT_LONGER_TIME,
     });
     await expect(cameras).toHaveCount(2);
-    await expect(overflowTile, 'one camera user is on the second page').toHaveAttribute('data-overflow-count', '1');
+    await expect(overflowTile, 'no overflow tile while paging').toHaveCount(0);
 
     const cameraNames = () =>
       cameras.evaluateAll((items) => items.map((item) => item.getAttribute('data-user-name') ?? ''));
@@ -471,7 +445,7 @@ export class GridTileCount extends MultiUsers {
       .poll(cameraNames, { message: 'the next page must show a different set of cameras' })
       .not.toEqual(firstPageNames);
     await expect(cameras).toHaveCount(1);
-    await expect(overflowTile, 'two camera users are on the first page').toHaveAttribute('data-overflow-count', '2');
+    await expect(overflowTile, 'no overflow tile while paging').toHaveCount(0);
     const allNames = new Set([...firstPageNames, ...(await cameraNames())]);
     expect([...allNames].sort(), 'the moderator, human, and bot cameras must all be reachable').toEqual(
       [this.modPage.username, viewer.username, bot.username].sort(),
@@ -484,7 +458,10 @@ export class GridTileCount extends MultiUsers {
     await expect(videoList.locator(`${e.webcamStreamItem}[data-user-name="${bot.username}"]`)).toHaveCount(0);
     await this.waitForParticipantCount(3);
     await this.attachGridState('bot-camera-stopped');
-    await expect.soft(overflowTile, 'the bot must stop counting when its camera stops').toHaveCount(0);
+    await expect
+      .soft(this.modPage.page.locator(e.nextPageVideoPagination), 'a bot without a camera must not need a page')
+      .toHaveCount(0);
+    await expect.soft(videoList.locator(e.webcamGridItem), 'a bot without a camera must have no tile').toHaveCount(0);
 
     await this.leaveBot(bot, 2);
     await expect(cameras).toHaveCount(2);

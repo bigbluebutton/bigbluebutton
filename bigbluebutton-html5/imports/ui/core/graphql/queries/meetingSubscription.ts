@@ -47,6 +47,7 @@ const MEETING_SUBSCRIPTION = gql`
           cameraDockAspectRatio
           cameraDockIsResizing
           cameraDockPlacement
+          tilesPerPage
           cameraWithFocus
           currentLayoutType
           hideUsersWithoutCamera

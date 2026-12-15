@@ -93,6 +93,7 @@ interface LiveKitCameraBridgeProps {
   stopVideo: (cameraId?: string, expected?: boolean) => void;
   overflowCount: number;
   overflowUsers: GridItem[];
+  pendingAvatarCount: number;
 }
 
 interface LiveKitCameraBridgeRefs {
@@ -123,6 +124,7 @@ const LiveKitCameraBridge: React.FC<LiveKitCameraBridgeProps> = ({
   stopVideo,
   overflowCount,
   overflowUsers,
+  pendingAvatarCount,
 }) => {
   const intl = useIntl();
   const room = liveKitRoomRegistry.getPrimary();
@@ -812,6 +814,7 @@ const LiveKitCameraBridge: React.FC<LiveKitCameraBridgeProps> = ({
       onVirtualBgDrop={startVirtualBackgroundByDrop}
       overflowCount={overflowCount}
       overflowUsers={overflowUsers}
+      pendingAvatarCount={pendingAvatarCount}
     />
   );
 };

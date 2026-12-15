@@ -8,6 +8,7 @@ import { UserCameraHelperButton, UserCameraHelperInterface, UserCameraHelperItem
 import VideoList from '/imports/ui/components/video-provider/video-list/component';
 import { layoutSelect, layoutDispatch } from '/imports/ui/components/layout/context';
 import { useNumberOfPages, useGridSize } from '/imports/ui/components/video-provider/hooks';
+import { useVideoState } from '/imports/ui/components/video-provider/state';
 import { GridItem, VideoItem } from '/imports/ui/components/video-provider/types';
 import { Layout, Output } from '/imports/ui/components/layout/layoutTypes';
 import { PluginsContext } from '/imports/ui/components/components-data/plugin-context/context';
@@ -34,6 +35,7 @@ interface VideoListContainerProps {
   isGridEnabled: boolean;
   overflowCount: number;
   overflowUsers: GridItem[];
+  pendingAvatarCount: number;
   onVideoItemMount: (stream: string, video: HTMLVideoElement) => void;
   onVideoItemUnmount: (stream: string) => void;
   onVirtualBgDrop: (stream: string, type: string, name: string, data: string) => Promise<unknown>;
@@ -58,11 +60,13 @@ const VideoListContainer: React.FC<VideoListContainerProps> = (props) => {
     isGridEnabled,
     overflowCount,
     overflowUsers,
+    pendingAvatarCount,
     onVideoItemMount,
     onVideoItemUnmount,
     onVirtualBgDrop,
   } = props;
   const numberOfPages = useNumberOfPages();
+  const { pageTotal, pageTotalKind } = useVideoState();
   const gridSize = useGridSize();
 
   // Read once here rather than per tile: a hand toggle then re-renders only the
@@ -140,7 +144,8 @@ const VideoListContainer: React.FC<VideoListContainerProps> = (props) => {
   }, [userCameraHelperItems]);
 
   return (
-    !streams.length
+    // A grid page keeps its pager while its avatars load.
+    !streams.length && !isGridEnabled
       ? null
       : (
         <VideoList
@@ -150,6 +155,8 @@ const VideoListContainer: React.FC<VideoListContainerProps> = (props) => {
           setUserCamerasRequestedFromPlugin={setUserCamerasRequestedFromPlugin}
           layoutContextDispatch={layoutContextDispatch}
           numberOfPages={numberOfPages}
+          pageTotal={pageTotal}
+          pageTotalKind={pageTotalKind}
           currentVideoPageIndex={currentVideoPageIndex}
           cameraDock={cameraDock}
           focusedId={focusedId}
@@ -157,6 +164,7 @@ const VideoListContainer: React.FC<VideoListContainerProps> = (props) => {
           isGridEnabled={isGridEnabled}
           overflowCount={overflowCount}
           overflowUsers={overflowUsers}
+          pendingAvatarCount={pendingAvatarCount}
           streams={streams}
           onVideoItemMount={onVideoItemMount}
           onVideoItemUnmount={onVideoItemUnmount}

@@ -4,7 +4,8 @@ import {
   GEOMETRY_CLIENT_SETTINGS_OVERRIDE,
   GridTileCount,
   MAX_GRID_SIZE,
-  PAGINATION_CLIENT_SETTINGS_OVERRIDE,
+  NO_PAGINATION_CLIENT_SETTINGS_OVERRIDE,
+  SMALL_GRID_PAGING_SETTINGS,
   SMALL_GRID_SETTINGS,
 } from './gridTileCount';
 
@@ -27,35 +28,30 @@ test.describe('Grid layout participant tile count', { tag: '@ci' }, () => {
     const gridTileCount = new GridTileCount(browser, context);
     await gridTileCount.initModPage(page, {
       testInfo,
-      createClientSettingsOverride: PAGINATION_CLIENT_SETTINGS_OVERRIDE,
+      createClientSettingsOverride: NO_PAGINATION_CLIENT_SETTINGS_OVERRIDE,
     });
 
     const gridSize = await gridTileCount.getConfiguredGridSize();
     test.skip(
-      !Number.isFinite(gridSize) || gridSize < 1 || gridSize > MAX_GRID_SIZE,
-      `requires public.kurento.pagination.desktopGridSizes <= ${MAX_GRID_SIZE} ` +
+      !Number.isFinite(gridSize) || gridSize < 2 || gridSize > MAX_GRID_SIZE,
+      `requires public.kurento.pagination.desktopGridSizes between 2 and ${MAX_GRID_SIZE} ` +
         `to exercise the overflow path with a practical number of webcams (configured: ${gridSize})`,
     );
 
-    // The test joins gridSize + 1 webcam users sequentially, so the timeout has to
+    // The test joins gridSize users sequentially, so the timeout has to
     // scale with the grid size (the default would be too short for large grids).
     test.setTimeout((gridSize + 2) * 25_000 + 60_000);
 
     await gridTileCount.checkTileCountMatchesParticipants(gridSize);
   });
 
-  // Regression: the overflow tile must never consume a camera slot (grid grows
-  // to the page instead), its count must reflect the actually-hidden users, and
-  // pagination must reach every camera, ie no camera stranded across pages.
-  test('overflow tile never hides a camera and pagination reaches every camera', async ({
-    browser,
-    context,
-    page,
-  }, testInfo) => {
+  // Regression: the overflow tile must never consume a camera slot, and its count must
+  // reflect the actually-hidden users.
+  test('overflow tile never hides a camera', async ({ browser, context, page }, testInfo) => {
     const gridTileCount = new GridTileCount(browser, context);
     await gridTileCount.initModPage(page, {
       testInfo,
-      createClientSettingsOverride: PAGINATION_CLIENT_SETTINGS_OVERRIDE,
+      createClientSettingsOverride: NO_PAGINATION_CLIENT_SETTINGS_OVERRIDE,
     });
 
     const gridSize = await gridTileCount.getConfiguredGridSize();
@@ -65,18 +61,9 @@ test.describe('Grid layout participant tile count', { tag: '@ci' }, () => {
         `to exercise the overflow path with a practical number of webcams (configured: ${gridSize})`,
     );
 
-    // Encodes "page size == grid size" (full-camera first page + a second
-    // page), provisioned above; the guard reads the effective settings.
-    const pageSize = await gridTileCount.getEffectiveModeratorPageSize(gridSize + 2);
-    test.skip(
-      pageSize !== gridSize,
-      `effective moderator page size (${pageSize}) must equal the grid size (${gridSize}) - ` +
-        'configure a matching paginationThresholds entry',
-    );
-
     test.setTimeout((gridSize + 2) * 25_000 + 60_000);
 
-    await gridTileCount.checkCameraPrecedenceAcrossPages(gridSize);
+    await gridTileCount.checkCamerasKeepTheirSlots(gridSize);
   });
 
   // Regression: the overflow tile mounting on an otherwise unchanged grid (a
@@ -139,13 +126,13 @@ test.describe('Grid layout with bots', { tag: '@ci' }, () => {
     },
   );
 
-  test('a bot camera is reachable across pages and stops counting when its camera stops', async ({
+  test('a bot camera is reachable across pages and leaves no tile when its camera stops', async ({
     browser,
     context,
     page,
   }, testInfo) => {
     const grid = new GridTileCount(browser, context);
-    await grid.initModPage(page, { testInfo, clientSettingsOverrides: SMALL_GRID_SETTINGS });
+    await grid.initModPage(page, { testInfo, clientSettingsOverrides: SMALL_GRID_PAGING_SETTINGS });
     await grid.checkBotCameraAcrossPages();
   });
 });

@@ -1,9 +1,9 @@
 import styled from 'styled-components';
 import Popover from '@mui/material/Popover';
-import { spacingXLarge } from '@bigbluebutton/bbb-ui-components-react';
+import { colorTextLight, spacingXLarge } from '@bigbluebutton/bbb-ui-components-react';
 import { appsGalleryOutlineColor, colorWhiteSurface } from '/imports/ui/stylesheets/styled-components/palette';
 import { lgBorderRadius } from '/imports/ui/stylesheets/styled-components/general';
-import { fontSizeBase, headingsFontWeight } from '/imports/ui/stylesheets/styled-components/typography';
+import { fontSizeBase, fontSizeSmall, headingsFontWeight } from '/imports/ui/stylesheets/styled-components/typography';
 
 const Anchor = styled.div`
   position: relative;
@@ -38,6 +38,17 @@ const Header = styled.div`
 
 const Content = styled.div`
   padding: 1rem;
+
+  & + & {
+    border-top: 1px solid ${appsGalleryOutlineColor};
+  }
+`;
+
+// Colored like the slider's helper text.
+const Summary = styled.p`
+  margin: 0.5rem 0 0;
+  color: ${colorTextLight};
+  font-size: ${fontSizeSmall};
 `;
 
 export default {
@@ -45,4 +56,5 @@ export default {
   Panel,
   Header,
   Content,
+  Summary,
 };

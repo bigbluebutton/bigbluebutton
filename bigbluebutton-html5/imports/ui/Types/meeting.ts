@@ -111,6 +111,7 @@ export interface Layout {
   cameraWithFocus: string;
   presentationMinimized: boolean;
   hideUsersWithoutCamera: boolean;
+  tilesPerPage: number | null;
   setByUserId: string;
 }
 

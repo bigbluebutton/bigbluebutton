@@ -39,3 +39,11 @@ case class SetHideUsersWithoutCameraReqMsgBody(hideUsersWithoutCamera: Boolean)
 object SetHideUsersWithoutCameraEvtMsg { val NAME = "SetHideUsersWithoutCameraEvtMsg" }
 case class SetHideUsersWithoutCameraEvtMsg(header: BbbClientMsgHeader, body: SetHideUsersWithoutCameraEvtMsgBody) extends BbbCoreMsg
 case class SetHideUsersWithoutCameraEvtMsgBody(hideUsersWithoutCamera: Boolean, setByUserId: String)
+
+object SetTilesPerPageReqMsg { val NAME = "SetTilesPerPageReqMsg" }
+case class SetTilesPerPageReqMsg(header: BbbClientMsgHeader, body: SetTilesPerPageReqMsgBody) extends StandardMsg
+case class SetTilesPerPageReqMsgBody(tilesPerPage: Int)
+
+object SetTilesPerPageEvtMsg { val NAME = "SetTilesPerPageEvtMsg" }
+case class SetTilesPerPageEvtMsg(header: BbbClientMsgHeader, body: SetTilesPerPageEvtMsgBody) extends BbbCoreMsg
+case class SetTilesPerPageEvtMsgBody(tilesPerPage: Int, setByUserId: String)

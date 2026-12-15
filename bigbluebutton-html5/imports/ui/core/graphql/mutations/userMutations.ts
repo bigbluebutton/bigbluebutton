@@ -120,6 +120,12 @@ export const SET_HIDE_USERS_WITHOUT_CAMERA = gql`
   }
 `;
 
+export const SET_TILES_PER_PAGE = gql`
+  mutation($tilesPerPage: Int!) {
+   meetingLayoutSetTilesPerPage(tilesPerPage: $tilesPerPage)
+  }
+`;
+
 export default {
   SET_CAMERA_PINNED,
   SET_RAISE_HAND,

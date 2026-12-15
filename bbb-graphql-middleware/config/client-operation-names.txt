@@ -37,6 +37,7 @@ GetChatData
 GetMentionUsers
 GetNotesLastUpdatedAt
 GetUserNames
+GridAvatarsCount
 GridUsers
 GridUsersCount
 IsTyping
@@ -54,6 +55,7 @@ Patched_FetchPluginDataChannelPublicEntry
 Patched_GetAudioCaptionsCount
 Patched_GetMentionUsers
 Patched_GetNotesLastUpdatedAt
+Patched_GridAvatarsCount
 Patched_GridUsers
 Patched_GridUsersCount
 Patched_IsTyping

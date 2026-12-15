@@ -4,7 +4,7 @@ import { UpdatedDataForUserCameraDomElement } from 'bigbluebutton-html-plugin-sd
 import { throttle } from '/imports/utils/throttle';
 import { range } from '/imports/utils/array-utils';
 import deviceInfo from '/imports/utils/deviceInfo';
-import Styled, { MOBILE_PAGINATION_BAR_HEIGHT } from './styles';
+import Styled, { MOBILE_PAGINATION_BAR_HEIGHT, PAGE_CAPTION_HEIGHT } from './styles';
 import VideoListItemContainer from './video-list-item/container';
 import OverflowTile from './overflow-tile/component';
 import AutoplayOverlay from '/imports/ui/components/media/autoplay-overlay/component';
@@ -36,6 +36,22 @@ const intlMessages = defineMessages({
   },
   pageOfLabel: {
     id: 'app.video.pagination.pageOf',
+  },
+  pageOfCountLabel: {
+    id: 'app.video.pagination.pageOfCount',
+    description: 'Mobile page counter with how many of the users the pages reach this page shows',
+  },
+  countLabel: {
+    id: 'app.video.pagination.count',
+    description: 'Next to the mobile page dots: how many of the users the pages reach this page shows',
+  },
+  captionParticipants: {
+    id: 'app.video.pagination.captionParticipants',
+    description: 'Caption under the camera grid while its pages reach every participant',
+  },
+  captionCameras: {
+    id: 'app.video.pagination.captionCameras',
+    description: 'Caption under the cameras while their pages reach only active cameras',
   },
 });
 
@@ -86,6 +102,8 @@ interface VideoListProps {
   isRTL: boolean;
   layoutContextDispatch: (...args: unknown[]) => void;
   numberOfPages: number;
+  pageTotal: number;
+  pageTotalKind: 'participants' | 'cameras' | null;
   currentVideoPageIndex: number;
   cameraDock: Output['cameraDock'];
   focusedId: string;
@@ -93,6 +111,7 @@ interface VideoListProps {
   isGridEnabled: boolean;
   overflowCount: number;
   overflowUsers: GridItem[];
+  pendingAvatarCount: number;
   streams: VideoItem[];
   intl: IntlShape;
   setUserCamerasRequestedFromPlugin: React.Dispatch<React.SetStateAction<UpdatedDataForUserCameraDomElement[]>>;
@@ -113,6 +132,30 @@ interface VideoListState {
   },
   autoplayBlocked: boolean,
 }
+
+const visibleItems = (streams: VideoItem[]) => streams.filter(
+  (item) => item.type === VIDEO_TYPES.GRID || !('render' in item) || item.render !== false,
+);
+
+// Cells the grid lays out, before the focused tile's extra ones.
+const gridCellCount = ({
+  streams, isGridEnabled, gridSize, overflowCount, pendingAvatarCount,
+}: Pick<VideoListProps, 'streams' | 'isGridEnabled' | 'gridSize' | 'overflowCount' | 'pendingAvatarCount'>) => {
+  const visibleStreams = visibleItems(streams);
+  const videoCount = visibleStreams.filter((item) => item.type !== VIDEO_TYPES.GRID).length;
+  const hasGridItems = visibleStreams.length > videoCount;
+  const overflowTileShown = isGridEnabled && overflowCount > 0;
+  // A page's pending avatars keep their cells, so the grid does not reshape as they arrive.
+  const tileCount = visibleStreams.length + pendingAvatarCount;
+  // "grid == page": cameras always get their slots, so capacity grows to the
+  // page when cameras alone meet/exceed the grid size. The overflow tile
+  // consumes an extra slot only when there is no avatar for it to replace.
+  let numItems = isGridEnabled
+    ? Math.min(Math.max(gridSize, videoCount), tileCount)
+    : tileCount;
+  if (overflowTileShown && !hasGridItems) numItems += 1;
+  return numItems;
+};
 
 class VideoList extends Component<VideoListProps, VideoListState> {
   private ticking: boolean;
@@ -173,6 +216,7 @@ class VideoList extends Component<VideoListProps, VideoListState> {
   componentDidUpdate(prevProps: VideoListProps) {
     const {
       layoutType, cameraDock, streams, focusedId, overflowCount, numberOfPages, currentVideoPageIndex,
+      pageTotalKind, isGridEnabled, gridSize, pendingAvatarCount,
     } = this.props;
     const { width: cameraDockWidth, height: cameraDockHeight } = cameraDock;
     const {
@@ -183,19 +227,35 @@ class VideoList extends Component<VideoListProps, VideoListState> {
       overflowCount: prevOverflowCount,
       numberOfPages: prevNumberOfPages,
       currentVideoPageIndex: prevVideoPageIndex,
+      pageTotalKind: prevPageTotalKind,
+      isGridEnabled: prevIsGridEnabled,
+      gridSize: prevGridSize,
+      pendingAvatarCount: prevPendingAvatarCount,
     } = prevProps;
     const { width: prevCameraDockWidth, height: prevCameraDockHeight } = prevCameraDock;
 
-    // The overflow tile can mount/unmount without a stream-count change (users
-    // joining or leaving with no camera), and a tile the grid template was not
-    // computed for lands in an implicit auto-height row.
-    if (layoutType !== prevLayoutType
+    // A tile the grid template was not computed for lands in an implicit
+    // auto-height row, so a cell-count change recomputes before paint.
+    const cells = gridCellCount({
+      streams, isGridEnabled, gridSize, overflowCount, pendingAvatarCount,
+    });
+    const prevCells = gridCellCount({
+      streams: prevStreams,
+      isGridEnabled: prevIsGridEnabled,
+      gridSize: prevGridSize,
+      overflowCount: prevOverflowCount,
+      pendingAvatarCount: prevPendingAvatarCount,
+    });
+    if (cells !== prevCells) {
+      this.setOptimalGrid();
+    } else if (layoutType !== prevLayoutType
       || focusedId !== prevFocusedId
       || cameraDockWidth !== prevCameraDockWidth
       || cameraDockHeight !== prevCameraDockHeight
       || streams.length !== prevStreams.length
       || overflowCount !== prevOverflowCount
-      || numberOfPages !== prevNumberOfPages) {
+      || numberOfPages !== prevNumberOfPages
+      || pageTotalKind !== prevPageTotalKind) {
       this.handleCanvasResize();
     }
 
@@ -353,23 +413,9 @@ class VideoList extends Component<VideoListProps, VideoListState> {
       streams,
       cameraDock,
       layoutContextDispatch,
-      isGridEnabled,
-      gridSize,
-      overflowCount,
     } = this.props;
-    const visibleStreams = streams.filter(
-      (item) => item.type === VIDEO_TYPES.GRID || !('render' in item) || item.render !== false,
-    );
-    const videoCount = visibleStreams.filter((item) => item.type !== VIDEO_TYPES.GRID).length;
-    const hasGridItems = visibleStreams.length > videoCount;
-    const overflowTileShown = isGridEnabled && overflowCount > 0;
-    // "grid == page": cameras always get their slots, so capacity grows to the
-    // page when cameras alone meet/exceed the grid size. The overflow tile
-    // consumes an extra slot only when there is no avatar for it to replace.
-    let numItems = isGridEnabled
-      ? Math.min(Math.max(gridSize, videoCount), visibleStreams.length)
-      : visibleStreams.length;
-    if (overflowTileShown && !hasGridItems) numItems += 1;
+    const visibleStreams = visibleItems(streams);
+    let numItems = gridCellCount(this.props);
 
     if (numItems < 1 || !this.canvas || !this.grid) {
       return;
@@ -377,7 +423,8 @@ class VideoList extends Component<VideoListProps, VideoListState> {
     const { focusedId } = this.props;
     const canvasWidth = cameraDock?.width;
     const canvasHeight = cameraDock?.height
-      - (this.displayMobilePaginationBar() ? MOBILE_PAGINATION_BAR_HEIGHT : 0);
+      - (this.displayMobilePaginationBar() ? MOBILE_PAGINATION_BAR_HEIGHT : 0)
+      - (this.displayPageCaption() ? PAGE_CAPTION_HEIGHT : 0);
 
     const gridGutter = parseInt(window.getComputedStyle(this.grid)
       .getPropertyValue('grid-row-gap'), 10);
@@ -428,6 +475,51 @@ class VideoList extends Component<VideoListProps, VideoListState> {
     }
 
     return true;
+  }
+
+  displayPageCaption() {
+    const { pageTotal, pageTotalKind } = this.props;
+
+    return !deviceInfo.isMobile && this.displayPageButtons() && !!pageTotalKind && pageTotal > 0;
+  }
+
+  // Users on this page, or camera tiles while the pages reach only cameras.
+  pageShownCount() {
+    const { streams, pageTotalKind, pendingAvatarCount } = this.props;
+    const shown = visibleItems(streams);
+
+    if (pageTotalKind === 'cameras') return shown.filter((s) => s.type === VIDEO_TYPES.STREAM).length;
+    // Each pending avatar is one more user without a camera.
+    return new Set(shown.map((s) => s.userId)).size + pendingAvatarCount;
+  }
+
+  pageCountValues() {
+    const {
+      intl, numberOfPages, currentVideoPageIndex, pageTotal,
+    } = this.props;
+
+    return {
+      page: intl.formatNumber(currentVideoPageIndex + 1),
+      pages: intl.formatNumber(numberOfPages),
+      shown: intl.formatNumber(this.pageShownCount()),
+      total: intl.formatNumber(pageTotal),
+    };
+  }
+
+  renderPageCaption() {
+    const { intl, pageTotalKind } = this.props;
+
+    if (!this.displayPageCaption()) return null;
+
+    const message = pageTotalKind === 'cameras'
+      ? intlMessages.captionCameras
+      : intlMessages.captionParticipants;
+
+    return (
+      <Styled.PageCaption className="bbb-webcam-pagination__caption" data-test="videoPageCaption">
+        {intl.formatMessage(message, this.pageCountValues())}
+      </Styled.PageCaption>
+    );
   }
 
   displayMobilePaginationBar() {
@@ -598,9 +690,13 @@ class VideoList extends Component<VideoListProps, VideoListState> {
       intl,
       numberOfPages,
       currentVideoPageIndex,
+      pageTotal,
+      pageTotalKind,
     } = this.props;
 
     if (!this.displayMobilePaginationBar()) return null;
+
+    const hasCount = !!pageTotalKind && pageTotal > 0;
 
     const currentPage = currentVideoPageIndex + 1;
     const prevPageLabel = intl.formatMessage(intlMessages.prevPageLabel);
@@ -638,10 +734,17 @@ class VideoList extends Component<VideoListProps, VideoListState> {
                 data-test="mobilePageDot"
               />
             ))}
+            {hasCount && (
+              <Styled.PaginationCounter className="bbb-webcam-pagination__count" data-test="mobilePageCount">
+                {intl.formatMessage(intlMessages.countLabel, this.pageCountValues())}
+              </Styled.PaginationCounter>
+            )}
           </Styled.PaginationDots>
         ) : (
           <Styled.PaginationCounter className="bbb-webcam-pagination__counter" data-test="mobilePageCounter">
-            {intl.formatMessage(intlMessages.pageOfLabel, { 0: currentPage, 1: numberOfPages })}
+            {hasCount
+              ? intl.formatMessage(intlMessages.pageOfCountLabel, this.pageCountValues())
+              : intl.formatMessage(intlMessages.pageOfLabel, { 0: currentPage, 1: numberOfPages })}
           </Styled.PaginationCounter>
         )}
         <Styled.PaginationArrow
@@ -675,6 +778,7 @@ class VideoList extends Component<VideoListProps, VideoListState> {
       <Styled.VideoCanvas
         $position={position}
         $stacked={this.displayMobilePaginationBar()}
+        $captioned={this.displayPageCaption()}
         ref={(ref) => {
           this.canvas = ref;
         }}
@@ -712,6 +816,8 @@ class VideoList extends Component<VideoListProps, VideoListState> {
         )}
 
         {isMobile && this.renderPaginationBar()}
+
+        {this.renderPageCaption()}
 
         {
           !isMobile && (position === 'contentRight' || position === 'contentLeft')
