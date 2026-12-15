@@ -1733,7 +1733,7 @@ A param row:
 | `call`, `name` | The docs' table (its file name) and the param's name there. The rows follow the tables, a table at a time, in file name order, and each param in its table's order. |
 | `pattern` | What the cases send for it, when that isn't its name: `meta_*` for `meta`, which stands for the `meta_<name>` params. It can only be the name followed by `_*`. A name with a `*`, such as `userdata-*`, is its own pattern. |
 | `effect` | What it changes that a client can see. |
-| `cases` | Cases that check that, each of which sends the param (its pattern) to the call: in the query, the raw query, a form or multipart body, an inline XML body's `<module name=...>`, or, for `join`, a presence step's join params. A `url:` step to `${baseUrl}/bigbluebutton/api/<call>` sends them too, and those in the URL's own query. |
+| `cases` | Cases that check that, each of which sends the param (its pattern) to the call: in the query, the raw query, a form or multipart body, an inline XML body's `<module name=...>`, or, for `join`, a presence step's join params. A `url:` step to `${baseUrl}/bigbluebutton/api/<call>` sends them too, and those in the URL's own query (a `?` after a `#` starts none: the runner drops the fragment). |
 | `outcome` | Instead of cases: `gap` (an effect no case checks yet: give `effect`, and the issue for its cases as `ref`), `no-effect` (it changes nothing: give `ref`) or `held` (see below). |
 | `ref`, `note` | As above. They fit any row but a held one. |
 
@@ -1749,7 +1749,7 @@ A key row:
 |---|---|
 | `key` | The key, as the code writes it. The rows are in alphabetical order, case ignored. |
 | `about` | What it tells a client: which calls answer with it, and when. |
-| `cases` | Cases that check a response carries it: a step expects it as the `messageKey` (or an `xpath` to `/response/messageKey`, a `jsonpath` to `$.response.messageKey`), as `/response/errors/error/key`, or in a join redirect's `errors` (`"key":"..."`, with `eq` or `contains`), or the compared recording of one of the case's steps holds it there (for a redirect, in its `errors` parameter). A `regex` that accepts it among others doesn't count, nor does a `golden: document` recording or a stale one. |
+| `cases` | Cases that check a response carries it: a step expects it as the `messageKey` (or an `xpath` to `/response/messageKey`, a `jsonpath` to `$.response.messageKey`), as `/response/errors/error/key`, or in a join redirect's `errors` (`"key":"..."`, with `eq` or `contains`), or the compared recording of one of the case's steps holds it there (for a redirect, in its `errors` parameter). A `regex` that accepts it among others doesn't count, nor does a `golden: document` recording or a stale one, nor a step in `teardown` or one with `ignoreResult`, expected or recorded: when such a step doesn't get what it expects, the run only warns. |
 | `outcome` | Instead of cases: `gap` (a key bbb-web answers with that no case checks yet: give `about`, and the issue for its cases as `ref`), `unreachable` (the code writes it, but no response carries it, or only in a race no case can time: give `note`, where the code writes it and why) or `held` (see below). |
 | `ref`, `note` | As above. They fit any row but a held one. |
 
@@ -1811,14 +1811,23 @@ must send the param, or check the key. The check fails on:
 It stops, exiting 2, at what it can't read rather than miss a route, a
 param or a key: in UrlMappings.groovy, a line that holds a quoted string
 starting with `/` but isn't `"path"(controller: "name") {` (such as
-`get "/x"(...)`, `'/x'(...)`, `name x: "/x"(...)` or a `group`), a
-mapping's path that is neither a literal starting with `/` nor a status
-code, or a catch-all other than
-`/bigbluebutton/$controller/$action?/$id?(.${format})?`; in a docs table,
-an entry whose `name` isn't on a line of its own; a directory of code it
-scans for keys that isn't there, or no key in any of them. Comments, `//`
-and `/* */`, are left out of UrlMappings.groovy and the docs' tables: a
-mapping or an entry in one isn't read.
+`get "/x"(...)`, `'/x'(...)`, `name x: "/x"(...)` or a `group`), or a
+quoted string followed by `(` or `{` (such as a whole mapping on one line,
+`"${prefix}/x"(...) { ... }`), a mapping's path that is neither a literal
+starting with `/` nor a status code, or a catch-all other than
+`/bigbluebutton/$controller/$action?/$id?(.${format})?`; another file
+under `grails-app/controllers` whose name ends in `UrlMappings`, whose
+routes Grails maps too (the check reads only `UrlMappings.groovy`); in a
+docs table, an entry whose `name` isn't on a line of its own; a directory
+of code it scans for keys that isn't there, or no key in any of them.
+Comments, `//` and `/* */`, are left out of UrlMappings.groovy and the
+docs' tables: a mapping or an entry in one isn't read.
+
+Comments are found past strings in quotes, but not past a slashy string
+or regex (`~/a\/*b/`), or a quoted string inside a GString's `${}`
+(`"m ${a ? "x/*" : "y"}"`): a `/*` in one is read as a comment's start,
+and the code up to the next `*/` is left out, so a mapping, docs entry or
+key there isn't found. The files the check reads have neither today.
 
 **A new route, documented param or key** gets its row in its source's
 order: say what it does, and name the cases that check it, or give it an
