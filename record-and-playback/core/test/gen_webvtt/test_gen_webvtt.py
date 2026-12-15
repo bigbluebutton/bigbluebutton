@@ -284,12 +284,24 @@ class CaptionUpdatedEvents(unittest.TestCase):
         # Final results that arrive while the recording is paused correct what was heard
         # before the pause and add what was said since. The corrected words stay; the
         # added ones are left out, also when the old text ended in punctuation ('Hello.')
-        # or one of its words turns up again among them ('at' of 'meat', 'that')
+        # or one of its words turns up again among them ('at' of 'meat'). Words heard
+        # before the pause stay even after added ones ('that')
         run = GenWebvttRun('segments-revised-words-during-pause', names={**NAMES, 'w_carol': 'Carol'})
         self.assertEqual(run.returncode, 0, run.failure_details())
         self.assertEqual(
             cue_texts(os.path.join(run.outdir, 'caption_en-US.vtt')),
-            ['Alice: we will meet', 'Bob: Hello', 'Carol: I said', 'Alice: after the pause'],
+            ['Alice: we will meet', 'Bob: Hello', 'Carol: I said that', 'Alice: after the pause'],
+        )
+
+    def test_a_correction_does_not_bring_back_words_that_were_not_recorded(self):
+        # 'gonna' corrected to 'going to': the added 'to' comes in front of words said
+        # before the recording started (Alice) or while it was paused (Bob), and is left
+        # out with them; only what was said while recording is in the track, in time
+        run = GenWebvttRun('segments-correction-of-unrecorded-words', names=NAMES)
+        self.assertEqual(run.returncode, 0, run.failure_details())
+        self.assertEqual(
+            [(start, text) for start, _, text in timed_cues(os.path.join(run.outdir, 'caption_en-US.vtt'))],
+            [(4000, 'Alice: okay welcome everyone'), (18000, 'Bob: see you soon')],
         )
 
     def test_words_of_a_language_written_without_spaces_are_compared_too(self):

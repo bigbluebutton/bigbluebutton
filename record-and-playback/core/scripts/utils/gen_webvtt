@@ -481,11 +481,16 @@ class Segment:
                 timestamps.extend([timestamp] * (j2 - j1 - kept))
         return timestamps
 
-    def to_caption(self, speaker):
+    def to_caption(self, speaker, record_events=()):
         """A Caption whose code units carry the time their word first appeared
         (see align_words). Words are compared case-insensitively, without the
-        spaces and punctuation around them, which take the time of the word
-        before them."""
+        spaces and punctuation around them, which go with the word before them.
+
+        A word inserted in front of older ones is shown at the time of the
+        older word after it, so that times only grow along the text, as
+        Caption.apply_record_events expects. A word said before the recording
+        started or while it was paused is left out, and so is a word shown at
+        the time of such a word."""
         caption = Caption(self.locale, speaker, self.user_id)
         breaks = BreakIterator.createWordInstance(Locale(self.locale))
 
@@ -499,31 +504,73 @@ class Segment:
             word_timestamps = self.align_words(words, word_timestamps, update_words, timestamp)
             words = update_words
 
-        char_timestamps = [None] * len(text)
-        for (start, end), timestamp in zip(spans, word_timestamps):
-            char_timestamps[start:end] = [timestamp] * (end - start)
-        # Before the first word, and in a text without words, the segment's start
-        fill = word_timestamps[0] if word_timestamps else self.updates[0][0]
-        for i, timestamp in enumerate(char_timestamps):
-            if timestamp is None:
-                char_timestamps[i] = fill
+        shown = list(word_timestamps)
+        for i in range(len(shown) - 2, -1, -1):
+            shown[i] = min(shown[i], shown[i + 1])
+        paused = paused_spans(record_events)
+        kept = [
+            not in_paused_span(paused, said) and not in_paused_span(paused, at)
+            for said, at in zip(word_timestamps, shown)
+        ]
+
+        # The word each character goes with: its own, the one before it for
+        # spaces and punctuation, the first one before the first word
+        owners = [None] * len(text)
+        for word, (start, end) in enumerate(spans):
+            owners[start:end] = [word] * (end - start)
+        owner = 0
+        for i, word in enumerate(owners):
+            if word is None:
+                owners[i] = owner
             else:
-                fill = timestamp
+                owner = word
+
+        chars = list()
+        char_timestamps = list()
+        for char, word in zip(text, owners):
+            if not spans:
+                # A text without words: the segment's start
+                chars.append(char)
+                char_timestamps.append(self.updates[0][0])
+            elif kept[word]:
+                chars.append(char)
+                char_timestamps.append(shown[word])
 
         # Surrounding whitespace carries no information (browsers prefix
         # follow-up results with a space)
         start = 0
-        end = len(text)
-        while start < end and text[start].isspace():
+        end = len(chars)
+        while start < end and chars[start].isspace():
             start += 1
-        while end > start and text[end - 1].isspace():
+        while end > start and chars[end - 1].isspace():
             end -= 1
         timestamps = list()
-        for char, timestamp in zip(text[start:end], char_timestamps[start:end]):
+        for char, timestamp in zip(chars[start:end], char_timestamps[start:end]):
             timestamps.extend([timestamp] * self.utf16_length(char))
 
-        caption.set_timed_text(text[start:end], timestamps)
+        caption.set_timed_text("".join(chars[start:end]), timestamps)
         return caption
+
+
+def paused_spans(record_events):
+    """When the recording waited for its start or was paused, as (since, until)
+    pairs: since the start of the meeting (None) or a stop, until the recording
+    started again."""
+    spans = list()
+    record = False
+    since = None
+    for event in record_events:
+        if event["status"] and not record:
+            record = True
+            spans.append((since, event["timestamp"]))
+        elif not event["status"] and record:
+            record = False
+            since = event["timestamp"]
+    return spans
+
+
+def in_paused_span(spans, timestamp):
+    return any((since is None or since <= timestamp) and timestamp < until for since, until in spans)
 
 
 def segments_from_events(events):
@@ -561,7 +608,7 @@ def captions_by_locale(events, speaker_names):
         speaker = speaker_names.get(segment.user_id)
         if speaker is None and speaker_names:
             logger.info("No name for user '%s', its captions carry no speaker label", segment.user_id)
-        caption = segment.to_caption(speaker)
+        caption = segment.to_caption(speaker, record_events)
         logger.debug("Applying recording events to segment '%s'", segment.caption_id)
         caption.apply_record_events(record_events)
         captions.setdefault(segment.locale, []).append(caption)
