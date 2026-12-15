@@ -23,8 +23,13 @@ import {
 import getVirtualBackgroundAvailability from '../../features';
 import { useStorageKey } from '/imports/ui/services/storage/hooks';
 import { getSettingsSingletonInstance } from '/imports/ui/services/settings';
+import deviceInfo from '/imports/utils/deviceInfo';
 
 const intlMessages: { [key: string]: { id: string; description?: string } } = defineMessages({
+  cameraLabel: {
+    id: 'app.videoPreview.cameraLabel',
+    description: 'Camera dropdown label',
+  },
   findingWebcamsLabel: {
     id: 'app.videoPreview.findingWebcamsLabel',
     description: 'Finding webcams label',
@@ -78,6 +83,7 @@ const CameraSetup: React.FC<CameraSetupProps> = ({ micControl, children }) => {
 
   // Enumerating on mount would light up the camera behind a toggle reading "off".
   const camerasInitialized = useRef(shareCamera);
+  const [hasEnumeratedWebcams, setHasEnumeratedWebcams] = useState(shareCamera);
 
   const {
     webcamDeviceId,
@@ -93,6 +99,8 @@ const CameraSetup: React.FC<CameraSetupProps> = ({ micControl, children }) => {
     videoRef,
     currentVideoStream,
     VIEW_STATES,
+    enumerateWebcams,
+    selectWebcamDevice,
     handleSelectWebcam,
     handleSelectProfile,
     handleVirtualBgSelected,
@@ -167,11 +175,17 @@ const CameraSetup: React.FC<CameraSetupProps> = ({ micControl, children }) => {
 
     // A null device means the acquisition was dropped meanwhile.
     getInitialCameraStream(webcamDeviceId).then((deviceId) => {
-      if (deviceId) displayPreview();
+      if (!deviceId) return;
+      displayPreview();
+      if (availableWebcams.length === 0 || availableWebcams.some((d) => !d.deviceId || !d.label)) {
+        enumerateWebcams();
+      }
     });
   }, [
     cameraOn,
     webcamDeviceId,
+    availableWebcams,
+    enumerateWebcams,
     invalidateCameraAcquisition,
     terminateCameraStream,
     cleanupStreamAndVideo,
@@ -194,12 +208,31 @@ const CameraSetup: React.FC<CameraSetupProps> = ({ micControl, children }) => {
     cleanupStreamAndVideo,
   ]);
 
+  const refreshWebcams = useCallback(() => {
+    enumerateWebcams().finally(() => setHasEnumeratedWebcams(true));
+  }, [enumerateWebcams]);
+
+  useEffect(() => {
+    if (!shareCamera) refreshWebcams();
+  }, [shareCamera, permissionChanges, refreshWebcams]);
+
+  useEffect(() => {
+    if (!deviceInfo.hasMediaDevices) return undefined;
+
+    navigator.mediaDevices.addEventListener('devicechange', refreshWebcams);
+
+    return () => {
+      navigator.mediaDevices.removeEventListener('devicechange', refreshWebcams);
+    };
+  }, [refreshWebcams]);
+
   const hasCameraError = shareCamera && (viewState === VIEW_STATES.error || !!previewError);
 
-  // An empty device list only means "no webcam" once the enumeration has run.
+  // An empty device list only means "no webcam" once enumeration has run.
   let emptyDeviceLabel;
-  if (!shareCamera) emptyDeviceLabel = formatMessage(intlMessages.cameraDisabledLabel);
-  else if (viewState === VIEW_STATES.finding) emptyDeviceLabel = formatMessage(intlMessages.findingWebcamsLabel);
+  if ((!shareCamera && !hasEnumeratedWebcams) || (shareCamera && viewState === VIEW_STATES.finding)) {
+    emptyDeviceLabel = formatMessage(intlMessages.findingWebcamsLabel);
+  }
 
   useEffect(() => {
     setCameraFailed(hasCameraError);
@@ -245,6 +278,25 @@ const CameraSetup: React.FC<CameraSetupProps> = ({ micControl, children }) => {
     if ((!permissionRetry && !permissionChanges) || !shareCamera || !permissionDenied) return;
     initializeCameras();
   }, [permissionRetry, permissionChanges]);
+
+  const resolvedWebcamDeviceId = availableWebcams.some((d) => d.deviceId === webcamDeviceId)
+    ? (webcamDeviceId ?? '')
+    : (availableWebcams[0]?.deviceId ?? '');
+  const selectedWebcamDeviceId = (!shareCamera || !previewError) ? resolvedWebcamDeviceId : '';
+
+  const handleSelectCameraDevice = useCallback((deviceId: string) => {
+    if (!deviceId) return;
+
+    if (shareCamera) {
+      handleSelectWebcam({
+        target: { value: deviceId },
+      } as React.ChangeEvent<HTMLSelectElement>);
+      return;
+    }
+
+    selectWebcamDevice(deviceId);
+    PreviewService.changeWebcam(deviceId);
+  }, [shareCamera, handleSelectWebcam, selectWebcamDevice]);
 
   const showPermissionError = shareCamera && permissionDenied;
 
@@ -302,12 +354,10 @@ const CameraSetup: React.FC<CameraSetupProps> = ({ micControl, children }) => {
             <ProfileStyled.IconCamera />
             <CameraDeviceSelector
               devices={availableWebcams}
-              value={!previewError ? webcamDeviceId || '' : ''}
-              onChange={(deviceId) => handleSelectWebcam({
-                target: { value: deviceId },
-              } as React.ChangeEvent<HTMLSelectElement>)}
-              disabled={!shareCamera}
+              value={selectedWebcamDeviceId}
+              onChange={handleSelectCameraDevice}
               emptyLabel={emptyDeviceLabel}
+              placeholder={formatMessage(intlMessages.cameraLabel)}
               error={showPermissionError}
               describedBy={showPermissionError ? cameraErrorId : undefined}
               dataTest="preFlightCameraDevice"

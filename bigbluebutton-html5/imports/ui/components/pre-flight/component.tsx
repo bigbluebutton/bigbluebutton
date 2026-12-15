@@ -23,6 +23,7 @@ import {
 import { getRoomModeOnCreate, setPreFlightCompleted, setPreFlightShareCamera } from './service';
 import { getAudioModeAvailability } from './audio-options';
 import { LoadingContext } from '/imports/ui/components/common/loading-screen/loading-screen-HOC/component';
+import { getStoredAudioInputDeviceId } from '/imports/api/audio/client/bridge/service';
 import AudioService, {
   setUserSelectedListenOnly,
   setUserSelectedMicrophone,
@@ -166,6 +167,10 @@ const PreFlight: React.FC<PreFlightProps> = ({
   ) => {
     setRoomModeEdits((edits) => ({ ...edits, [id]: value }));
   }, []);
+  const [inputDeviceId, setInputDeviceId] = useState<string>(
+    () => (getStoredAudioInputDeviceId() as string) || '',
+  );
+  const [microphoneReady, setMicrophoneReady] = useState(false);
   const commitCameraRef = useRef<(() => void) | null>(null);
   const audioModeTouched = useRef(false);
 
@@ -310,6 +315,10 @@ const PreFlight: React.FC<PreFlightProps> = ({
     phoneLayout,
     roomModeEdits,
     setRoomModeEdit,
+    inputDeviceId,
+    setInputDeviceId,
+    microphoneReady,
+    setMicrophoneReady,
     commitCameraRef,
     commit,
   }), [
@@ -329,6 +338,8 @@ const PreFlight: React.FC<PreFlightProps> = ({
     phoneLayout,
     roomModeEdits,
     setRoomModeEdit,
+    inputDeviceId,
+    microphoneReady,
     commit,
   ]);
 
