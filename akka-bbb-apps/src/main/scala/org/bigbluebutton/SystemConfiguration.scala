@@ -78,6 +78,8 @@ trait SystemConfiguration {
   // Keep these fallbacks non-zero: 0 disables the limit at the use sites.
   lazy val presUploadTokenMaxRequests = Try(config.getInt("apps.presentationUploadTokenMaxRequests")).getOrElse(20)
   lazy val presUploadTokenWindowSec = Try(config.getInt("apps.presentationUploadTokenWindowSec")).getOrElse(60)
+  lazy val fileUploadTokenMaxRequests = Try(config.getInt("apps.fileUploadTokenMaxRequests")).getOrElse(60)
+  lazy val fileUploadTokenWindowSec = Try(config.getInt("apps.fileUploadTokenWindowSec")).getOrElse(60)
   lazy val presMaxPerPod = Try(config.getInt("apps.presentationMaxPerPod")).getOrElse(50)
   // Deadlines of an insert of pages, per stage (see application.conf).
   lazy val presInsertRequestTimeoutSec = Try(config.getInt("apps.presentationInsertRequestTimeoutSec")).getOrElse(30)

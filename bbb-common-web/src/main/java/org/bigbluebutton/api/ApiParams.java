@@ -71,6 +71,8 @@ public class ApiParams {
     public static final String MULTIUSER_WHITEBOARD_ENABLED = "multiUserWhiteboardEnabled";
     public static final String MEETING_CAMERA_CAP = "meetingCameraCap";
     public static final String USER_CAMERA_CAP = "userCameraCap";
+    public static final String FILE_UPLOAD_MEETING_QUOTA_MB = "fileUploadMeetingQuotaMb";
+    public static final String FILE_UPLOAD_USER_QUOTA_MB = "fileUploadUserQuotaMb";
     public static final String MAX_PINNED_CAMERAS = "maxPinnedCameras";
     public static final String MEETING_EXPIRE_IF_NO_USER_JOINED_IN_MINUTES = "meetingExpireIfNoUserJoinedInMinutes";
     public static final String MEETING_EXPIRE_WHEN_LAST_USER_LEFT_IN_MINUTES = "meetingExpireWhenLastUserLeftInMinutes";

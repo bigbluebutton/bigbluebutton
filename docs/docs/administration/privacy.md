@@ -45,6 +45,16 @@ BigBlueButton stores the uploaded presentations and the slides generated from th
 
 Since 4.0.8, in a meeting created with `extractPresentationSpeakerNotes=true` (off by default; see [Enable the extraction of presentation speaker notes](/administration/customize#enable-the-extraction-of-presentation-speaker-notes)), the conversion of a PowerPoint (`.ppt`, `.pptx`) or OpenDocument (`.odp`) presentation also saves the speaker notes of its slides, in the `speakernotes` directory of the presentation. They are kept, deleted and archived with it, and while the meeting runs its moderators and the current presenter can read them through GraphQL (the bundled client does not display them).
 
+#### BigBlueButton stores files uploaded during sessions
+
+The file upload service stores accepted files in `/var/bigbluebutton/<meetingId>/file-uploads/`. Stored names are random and do not contain the participant's original filename. The daily cleanup job removes the meeting directory after the configured `history` period.
+
+Participants in the same meeting read files through a URL signed for that path and participant. The nginx access log contains the participant's internal id, the path-specific signature and, for an upload, its single-use token. It never contains the session token. Browsers may retain a file in their private cache for one day. If `allowRequestsWithoutSession` is enabled, possession of a signed URL is sufficient until the meeting ends.
+
+Read authorization checks the signed address and the session cookie, not current meeting membership. bbb-web keeps that session until the participant signs out or the meeting ends, so a participant who leaves or is removed, or a guest who was not admitted, can still read a file whose signed address they know until the meeting ends, as already happens with presentation slides.
+
+With Docker Compose, the cleanup job runs only with the `recording` profile. Without that profile, neither uploaded files nor presentations in the meeting directory are removed automatically.
+
 ##### Resolution
 
 Lower `history` in `/etc/default/bigbluebutton-cron-config`.

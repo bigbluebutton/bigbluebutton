@@ -83,6 +83,8 @@ The presenter can insert pages into the open presentation: a blank page, or the 
 
 BigBlueButton 4.1 can run on one server with Docker Compose, from container images built in the BigBlueButton repository, as an alternative to the package install. See [Install with Docker Compose](/administration/docker-compose).
 
+The installation now includes the `bbb-file-upload` package and the Docker Compose setup includes the `file-upload` service. It stores meeting-scoped resources in `/var/bigbluebutton` and is reached through nginx rather than a published port.
+
 #### Environment variables
 
 bbb-graphql-middleware, bbb-shared-notes-server, bbb-export-annotations and the recording processing read their addresses, ports and passwords also from environment variables, which win over their configuration files. On a package install they are unset and nothing changes; the variables are listed in [docker/README.md](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/docker/README.md#environment-variables).
@@ -147,6 +149,8 @@ The keys of `presentation_text.json` follow the text file names (`slide-{pageId}
 
 - `allowModsToRequestCameraShare` added (default `false`). When `true`, moderators may ask a participant to share their webcam; the participant accepts or declines.
 - `defaultHideUsersWithoutCamera` added (default `false`). When `true`, meetings start with participants without a camera hidden from the webcam grid; per meeting it is the `hideUsersWithoutCamera` create parameter. See [Hide participants without camera](#hide-participants-without-camera).
+- `fileUploadMeetingQuotaMb` added (default `100`). It sets the meeting file quota in MB and must be a positive integer.
+- `fileUploadUserQuotaMb` added (default `25`). It sets the participant file quota in MB and must be a positive integer.
 
 ### bbb-apps-akka settings changes
 

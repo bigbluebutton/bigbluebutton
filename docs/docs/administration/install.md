@@ -360,6 +360,8 @@ If you see other warning messages check out the [troubleshooting installation](/
 
 ### Post installation steps
 
+The `bbb-file-upload` package is installed with BigBlueButton 4.1. Confirm it is running with `bbb-conf --status` and confirm the package with `dpkg -l bbb-file-upload`. The service listens only through nginx in the standard installation.
+
 If this server is intended for production, you should also
 
 - [Secure your system -- restrict access to specific ports](/administration/customize#setup-a-firewall)

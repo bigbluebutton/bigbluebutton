@@ -529,6 +529,18 @@ settings:
     effect: a user's camera cap when create has no userCameraCap (usersProp.userCameraCap)
     shipped: [create.response.defaults-shipped]
     other: [create.response.defaults-alt-defaults]
+  - key: fileUploadMeetingQuotaMb
+    default: "100"
+    reader: paramsProcessorUtil.defaultFileUploadMeetingQuotaMb
+    effect: upload quota in MB for the meeting when create has no valid fileUploadMeetingQuotaMb
+    outcome: gap
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/25385
+  - key: fileUploadUserQuotaMb
+    default: "25"
+    reader: paramsProcessorUtil.defaultFileUploadUserQuotaMb
+    effect: upload quota in MB for each participant when create has no valid fileUploadUserQuotaMb
+    outcome: gap
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/25385
   - key: maxPinnedCameras
     default: "3"
     reader: paramsProcessorUtil.defaultMaxPinnedCameras
