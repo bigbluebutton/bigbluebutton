@@ -2,11 +2,21 @@ import React, { Component } from 'react';
 
 const injectWbResizeEvent = (WrappedComponent) => class Resize extends Component {
   componentDidMount() {
-    window.dispatchEvent(new Event('resize'));
+    // Defer past commit/paint so mounting panels do not force synchronous style recalc.
+    this.mountTimer = setTimeout(() => {
+      this.mountTimer = null;
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event('resize'));
+    }, 0);
   }
 
   componentWillUnmount() {
-    window.dispatchEvent(new Event('resize'));
+    if (this.mountTimer) {
+      clearTimeout(this.mountTimer);
+      this.mountTimer = null;
+    }
+    setTimeout(() => {
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event('resize'));
+    }, 0);
   }
 
   render() {
