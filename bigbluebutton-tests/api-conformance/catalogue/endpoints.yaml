@@ -391,6 +391,10 @@ params:
     outcome: gap
     ref: "https://github.com/bigbluebutton/bigbluebutton/commit/326a2bcfb4576eb32bbaea002cf6288db3d55ad5"
   - call: create
+    name: "roomMode"
+    effect: "the room mode the room is meant for, in akka-apps' meeting props; lowercase letters, digits and dashes, starting with a letter, up to 32 characters, else validationError"
+    cases: [create.validation.room-mode-upper-case, create.validation.room-mode-leading-digit, create.validation.room-mode-too-long, create.validation.room-mode-empty, create.validation.room-mode-longest, create.validation.room-mode-unknown]
+  - call: create
     name: "learningDashboardCleanupDelayInMinutes"
     effect: "when an ended meeting's learning-dashboard data is removed"
     cases: [create.numeric.learning-dashboard-cleanup-delay, end.dashboard.cleanup, end.dashboard.kept]
