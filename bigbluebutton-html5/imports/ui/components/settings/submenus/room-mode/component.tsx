@@ -15,6 +15,7 @@ import { RoomModeSummaryView } from '/imports/ui/components/pre-flight/room-mode
 import SummaryStyled from '/imports/ui/components/pre-flight/room-mode/summary/styles';
 import { getRoomMode, RoomModeDefinition } from '/imports/ui/components/pre-flight/room-mode/modes';
 import { ROOM_MODE_APPLY_TIMEOUT, useRoomModeApplier } from '/imports/ui/components/pre-flight/room-mode/applier';
+import RoomModeNotShownError from '/imports/ui/components/pre-flight/room-mode/not-shown-error';
 import {
   RoomModeEdits,
   RoomModeRoomValues,
@@ -191,10 +192,14 @@ const RoomModeTab: React.FC<RoomModeTabProps> = ({
       const settings = settingsToApply(mode, change.edits, roomValues);
       // A request that never answers would keep the window locked: give up as the pre-flight does.
       let cancelled = false;
+      let sent = false;
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
         await Promise.race([
-          apply(mode, settings, () => cancelled),
+          apply(mode, settings, {
+            isCancelled: () => cancelled,
+            onSent: () => { sent = true; },
+          }),
           new Promise<never>((_, reject) => {
             timer = setTimeout(() => {
               cancelled = true;
@@ -203,10 +208,18 @@ const RoomModeTab: React.FC<RoomModeTabProps> = ({
           }),
         ]);
       } catch (error) {
-        logger.warn({
-          logCode: 'room_mode_change_failed',
-          extraInfo: { modeId: mode.id, error: (error as Error).message },
-        }, 'Room mode not changed');
+        if ((cancelled && sent) || error instanceof RoomModeNotShownError) {
+          // Sent, but not shown in time: it can still land.
+          logger.warn({
+            logCode: 'room_mode_change_unconfirmed',
+            extraInfo: { modeId: mode.id },
+          }, 'Room mode sent from the settings but not shown in time: it may still land');
+        } else {
+          logger.warn({
+            logCode: 'room_mode_change_failed',
+            extraInfo: { modeId: mode.id, error: (error as Error).message },
+          }, 'Room mode not changed');
+        }
         notify(intl.formatMessage(intlMessages.changeFailed), 'error', 'settings');
         throw error;
       } finally {

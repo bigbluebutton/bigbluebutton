@@ -14,6 +14,7 @@ import {
 import { getRoomMode } from './modes';
 import roomModeHandoffVar, { roomModeHandoffTakerVar } from './handoff';
 import { ROOM_MODE_APPLY_TIMEOUT, RoomModeClaimLostError, useRoomModeApplier } from './applier';
+import RoomModeNotShownError from './not-shown-error';
 import {
   ResolvedRoomModeSettings,
   RoomModeChoice,
@@ -125,6 +126,7 @@ const RoomModeApplyOnJoin: React.FC<RoomModeApplyOnJoinProps> = ({
   const startedRef = useRef(false);
   const doneRef = useRef(false);
   const unmountedRef = useRef(false);
+  const sentRef = useRef(false);
   // The effects below run with partial deps, so they read the latest props here.
   const choiceRef = useRef(choice);
   choiceRef.current = choice;
@@ -191,6 +193,18 @@ const RoomModeApplyOnJoin: React.FC<RoomModeApplyOnJoinProps> = ({
     onDoneRef.current();
   };
 
+  // An apply already sent that did not show in time can still land: logged
+  // apart from one that never left.
+  const unconfirmed = () => {
+    if (!settle()) return;
+
+    logger.warn({
+      logCode: 'pre_flight_room_mode_apply_unconfirmed',
+      extraInfo: { modeId: choiceRef.current.modeId },
+    }, 'Room mode sent after the join but not shown in time: it may still land');
+    onDoneRef.current();
+  };
+
   const lose = (winner: string | undefined) => {
     if (!settle()) return;
 
@@ -207,7 +221,10 @@ const RoomModeApplyOnJoin: React.FC<RoomModeApplyOnJoinProps> = ({
   useEffect(() => {
     // Covers the meeting data that never arrives and a mutation that never answers.
     unmountedRef.current = false;
-    const timer = setTimeout(() => finish('timed out'), ROOM_MODE_APPLY_TIMEOUT);
+    const timer = setTimeout(() => {
+      if (sentRef.current) unconfirmed();
+      else finish('timed out');
+    }, ROOM_MODE_APPLY_TIMEOUT);
 
     return () => {
       clearTimeout(timer);
@@ -236,10 +253,15 @@ const RoomModeApplyOnJoin: React.FC<RoomModeApplyOnJoinProps> = ({
     const settings = settingsToApply(mode, edits, roomValuesRef.current);
     // Claims the room without a mode: one claim lands, and the server leaves
     // the others out.
-    apply(mode, settings, () => doneRef.current || unmountedRef.current, '')
+    apply(mode, settings, {
+      isCancelled: () => doneRef.current || unmountedRef.current,
+      expectedRoomMode: '',
+      onSent: () => { sentRef.current = true; },
+    })
       .then(() => finish(undefined, settings))
       .catch((error) => {
         if (error instanceof RoomModeClaimLostError) lose(error.roomMode);
+        else if (error instanceof RoomModeNotShownError) unconfirmed();
         else finish((error as Error).message || 'unknown error');
       });
   }, [ready, otherModerators]);
