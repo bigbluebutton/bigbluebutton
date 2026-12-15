@@ -17,6 +17,13 @@ The HTML5 client can measure its own performance during a real session and answe
 2. **Which request** is slow, and did it go over HTTP/2 or HTTP/1.1?
 3. **Which GraphQL operation** is slow to answer?
 
+:::note
+Question 1 needs a profiling build of React. Production builds only report render times when
+`react-dom` is replaced by `react-dom/profiling`, and neither the client build nor the packages produce
+such a client. In production, the `render` kind stays empty, and so do **Slowest components** and the
+`render` hints in [Where to look](#where-to-look). The other kinds work in any build.
+:::
+
 It also keeps a short, content-free **repro trail** of the last user actions, so a reported problem
 can be turned into a test.
 
@@ -89,18 +96,12 @@ bbbTelemetry.clear()  // discard the slow entries and the trail (exported totals
 
 | Kind | Source | Attribution |
 |---|---|---|
-| `render` | `React.Profiler` around the main areas: app, nav bar, sidebar navigation, each sidebar panel, webcams, presentation, screenshare, external video, actions bar, plugins, layout engine | subtree id and render phase |
+| `render` | `React.Profiler` around the main areas: app, nav bar, sidebar navigation, each sidebar panel, webcams, presentation, screenshare, external video, actions bar, plugins, layout engine. Profiling builds only, see the note at the top. | subtree id and render phase |
 | `request` | `PerformanceObserver` on resource and navigation timing | path on this server (query string dropped, long ids replaced by `:id`), host only for other servers, initiator, `nextHopProtocol`, TTFB |
 | `graphql` | Apollo link on every operation | `operationName`, query, mutation or subscription. Subscriptions are timed to their first result. Also WebSocket connect and reconnect times. |
 | `longtask` | `PerformanceObserver` on long tasks (Chromium only) | browser attribution (`self`, `same-origin`, …) |
 | `interaction` | Event Timing API, one entry per interaction | `data-test` of the control, event type |
 | `plugin` | The plugins engine, see [Plugins](#plugins) | plugin name and phase |
-
-:::note
-Production builds of React only report render times when `react-dom` is replaced by
-`react-dom/profiling`. Without it, the `render` kind stays empty in production. The other kinds work
-in any build.
-:::
 
 ### Plugins
 
