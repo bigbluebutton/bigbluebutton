@@ -50,6 +50,11 @@ Whiteboard, cursor, chat and other events are stored on Redis. Webcam videos (.f
 
 The Archive phase involves placing the captured media and events into a **raw** directory. That directory contains ALL the necessary media and files to work with.
 
+Meeting uploads are archived selectively. The archive scans the complete `events.xml` and copies into
+`file-uploads/` only files whose canonical upload URL appears there. The directory is part of the raw
+recording format. Presentation processing copies `file-uploads/` into its process directory.
+No recording format includes those uploads in its published output.
+
 ![Record and Playback - Archive](/img/diagrams/record-and-playback-service-diagram-rap-archive.png)
 
 ### Sanity
@@ -113,6 +118,7 @@ Some Record and Playback phases store the media they handle in different directo
 #### Archived files
 
 The archived file are located in `/var/bigbluebutton/recording/raw/<internal-meeting-id>/`.
+Referenced meeting uploads are stored in its `file-uploads/` directory.
 
 #### Sanity checked files
 

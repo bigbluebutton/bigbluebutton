@@ -98,7 +98,16 @@ The installation now includes the `bbb-file-upload` package and the Docker Compo
 
 #### Environment variables
 
-bbb-graphql-middleware, bbb-shared-notes-server, bbb-export-annotations and the recording processing read their addresses, ports and passwords also from environment variables, which win over their configuration files. On a package install they are unset and nothing changes; the variables are listed in [docker/README.md](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/docker/README.md#environment-variables).
+bbb-graphql-middleware, bbb-shared-notes-server, bbb-export-annotations and the recording processing read their addresses, ports and passwords also from environment variables, which win over their configuration files. Recording processing uses `FILE_UPLOAD_ENDPOINT` to retrieve meeting uploads referenced by events. On a package install they are unset and nothing changes; the variables are listed in [docker/README.md](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/docker/README.md#environment-variables).
+
+### Uploaded files in recordings
+
+The archive step copies meeting uploads referenced anywhere in `events.xml` into the raw recording's
+`file-uploads/` directory. Presentation processing copies that directory into its process directory.
+Published recordings do not include the uploads. The shared client settings
+`public.fileUpload.maxFileSizeKb` and `public.fileUpload.maxConcurrentUploads` control the per-file size
+shown by the client and the number of simultaneous browser uploads.
+`public.fileUpload.uploadTimeoutMs` sets the deadline for each active upload POST, including reading its response.
 
 Recent releases:
 
@@ -186,6 +195,9 @@ These changes apply to the client configuration file (`/etc/bigbluebutton/bbb-ht
 - `public.chat.mentions.pickerLimit` (default `5`), `public.chat.mentions.pickerDebounceMs` (default `500`) and `public.chat.mentions.maxWords` (default `3`) - the mention list in the chat: how many participants it shows, the delay before a refined name is looked up, and how many words after the `@` still count as a name. See [Mention participants in the chat](#mention-participants-in-the-chat).
 - `public.layout.layoutViewEnabled` (default `true`) - whether moderators and the presenter get the Layout view button to hide participants without camera. Per meeting: `disabledFeatures=layoutView`. See [Hide participants without camera](#hide-participants-without-camera).
 - `public.presentation.insertPagesEnabled` (default `true`; absent counts as `false`) - allows the presenter to insert pages into the open presentation; bbb-apps-akka checks it on every request. See [Insert pages into a presentation](#insert-pages-into-a-presentation).
+- `public.fileUpload.maxFileSizeKb` (default `5120`) - the maximum file size the client accepts before upload, in kilobytes.
+- `public.fileUpload.maxConcurrentUploads` (default `2`) - the maximum number of uploads the client starts at the same time.
+- `public.fileUpload.uploadTimeoutMs` (default `120000`) - the deadline in milliseconds for an active upload POST and its response body.
 
 ### Override file location changes
 
