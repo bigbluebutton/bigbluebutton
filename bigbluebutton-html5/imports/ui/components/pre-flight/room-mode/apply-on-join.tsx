@@ -124,6 +124,7 @@ const RoomModeApplyOnJoin: React.FC<RoomModeApplyOnJoinProps> = ({
   const { ready, apply } = useRoomModeApplier();
   const startedRef = useRef(false);
   const doneRef = useRef(false);
+  const unmountedRef = useRef(false);
   // The effects below run with partial deps, so they read the latest props here.
   const choiceRef = useRef(choice);
   choiceRef.current = choice;
@@ -150,9 +151,15 @@ const RoomModeApplyOnJoin: React.FC<RoomModeApplyOnJoinProps> = ({
   const otherModerators = otherModeratorsData?.user_aggregate?.aggregate?.count;
 
   // The first outcome counts: past the deadline, the apply sends nothing more.
-  const finish = (error?: string, settings?: ResolvedRoomModeSettings) => {
-    if (doneRef.current) return;
+  // Unmounted, it has no one left to report to.
+  const settle = () => {
+    if (doneRef.current || unmountedRef.current) return false;
     doneRef.current = true;
+    return true;
+  };
+
+  const finish = (error?: string, settings?: ResolvedRoomModeSettings) => {
+    if (!settle()) return;
 
     const { modeId } = choiceRef.current;
     if (error === undefined) {
@@ -171,8 +178,7 @@ const RoomModeApplyOnJoin: React.FC<RoomModeApplyOnJoinProps> = ({
   };
 
   const skip = () => {
-    if (doneRef.current) return;
-    doneRef.current = true;
+    if (!settle()) return;
 
     logger.info({
       logCode: 'pre_flight_room_mode_apply_skipped',
@@ -186,8 +192,7 @@ const RoomModeApplyOnJoin: React.FC<RoomModeApplyOnJoinProps> = ({
   };
 
   const lose = (winner: string | undefined) => {
-    if (doneRef.current) return;
-    doneRef.current = true;
+    if (!settle()) return;
 
     const { modeId, edits } = choiceRef.current;
     const inUse = winner === modeId;
@@ -201,9 +206,15 @@ const RoomModeApplyOnJoin: React.FC<RoomModeApplyOnJoinProps> = ({
 
   useEffect(() => {
     // Covers the meeting data that never arrives and a mutation that never answers.
+    unmountedRef.current = false;
     const timer = setTimeout(() => finish('timed out'), ROOM_MODE_APPLY_TIMEOUT);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      // Unmounted midway, the outcome is neither logged nor reported; a
+      // command already sent still lands whole.
+      unmountedRef.current = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -225,7 +236,7 @@ const RoomModeApplyOnJoin: React.FC<RoomModeApplyOnJoinProps> = ({
     const settings = settingsToApply(mode, edits, roomValuesRef.current);
     // Claims the room without a mode: one claim lands, and the server leaves
     // the others out.
-    apply(mode, settings, () => doneRef.current, '')
+    apply(mode, settings, () => doneRef.current || unmountedRef.current, '')
       .then(() => finish(undefined, settings))
       .catch((error) => {
         if (error instanceof RoomModeClaimLostError) lose(error.roomMode);
