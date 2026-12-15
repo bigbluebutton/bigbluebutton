@@ -86,11 +86,12 @@ export const LOCKED_VIEWER_CLIENT_SETTINGS_OVERRIDE: ClientSettingsOverrides = {
   },
 };
 
-// A grid with room for everyone in the own-avatar scenarios.
+// A grid with room for everyone in the own-avatar scenarios, with audio-only tiles on.
 const ROOMY_GRID_SETTINGS = {
   kurento: {
     pagination: { desktopGridSizes: { moderator: 8, viewer: 8 } },
     paginationThresholds: { enabled: false },
+    cameraSortingModes: { showAudioOnlyOnFirstPage: true },
   },
 };
 
@@ -737,6 +738,28 @@ export class GridTileCount extends MultiUsers {
         streams: [this.userPage.username, this.userPage2.username].sort(),
         avatars: [this.modPage.username],
         overflow: 2,
+      });
+  }
+
+  // A moderator without a webcam who has spoken gets an audio-only tile. A viewer who
+  // can't see other viewers' webcams must still see it, as they see moderators' webcams.
+  async checkModeratorSpeakerUnderWebcamLock(): Promise<void> {
+    await shareCamera(this.modPage);
+    await this.initModPage2(undefined, { fullName: 'Speaker' });
+    await this.modPage2.waitAndClick(e.joinAudio);
+    await this.modPage2.joinMicrophone();
+    await this.initUserPage(undefined, { fullName: 'Alice' });
+
+    await minimizePresentation(this.userPage);
+    await expect
+      .poll(() => gridSummary(this.userPage.page), {
+        message: "the locked viewer must see the moderator's audio-only tile",
+        timeout: ELEMENT_WAIT_LONGER_TIME,
+      })
+      .toEqual({
+        streams: [this.modPage.username, this.modPage2.username].sort(),
+        avatars: [this.userPage.username],
+        overflow: 0,
       });
   }
 }

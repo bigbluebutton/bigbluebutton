@@ -231,6 +231,21 @@ test.describe("Grid layout keeps the viewer's own avatar", { tag: '@ci' }, () =>
     await grid.checkOwnAvatarUnderUserListLock();
   });
 
+  test("a viewer who can't see other viewers' webcams sees a moderator's audio-only tile", async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    test.setTimeout(3 * 60_000);
+    const grid = new GridTileCount(browser, context);
+    await grid.initModPage(page, {
+      testInfo,
+      createParameter: LOCKED_VIEWER_CREATE_PARAMETER,
+      createClientSettingsOverride: ROOMY_GRID_CLIENT_SETTINGS_OVERRIDE,
+    });
+    await grid.checkModeratorSpeakerUnderWebcamLock();
+  });
+
   test("other viewers' webcams count in the overflow tile under the user-list lock", async ({
     browser,
     context,
