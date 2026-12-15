@@ -62,6 +62,11 @@ test.describe.parallel('Room mode applied after the join: faults and races', { t
     });
   });
 
+  test('A moderator who closed the tab does not keep the pick out', async ({ browser, context, page }, testInfo) => {
+    const apply = new RoomModeApply(browser, context);
+    await apply.appliesAfterModeratorClosedTab(page, { testInfo });
+  });
+
   test('A mode set during the join is not overwritten', async ({ browser, context, page }, testInfo) => {
     const apply = new RoomModeApply(browser, context);
     await apply.keepsModeSetDuringJoin(page, { testInfo });

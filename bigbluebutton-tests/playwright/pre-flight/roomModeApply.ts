@@ -67,6 +67,15 @@ export const readWhiteboardWriteAccess = async (page: Page): Promise<boolean> =>
   return rows[0].whiteboardWriteAccess;
 };
 
+const MODERATORS_QUERY = queryDocument([field('user', [field('isModerator'), field('disconnected')])]);
+
+// Whether a moderator who closed the tab is still listed, before they expire.
+const hasDisconnectedModerator = async (page: Page): Promise<boolean> => {
+  const data = await runQuery(page.page, MODERATORS_QUERY);
+  const rows = (data.user ?? []) as { isModerator: boolean; disconnected: boolean }[];
+  return rows.some((row) => row.isModerator && row.disconnected);
+};
+
 const OWN_LOCKED_QUERY = queryDocument([field('user_current', [field('locked')])]);
 
 export const readLocked = async (page: Page): Promise<boolean> => {
@@ -573,6 +582,39 @@ export class RoomModeApply extends RoomModePanel {
       await readRoomSettings(this.modPage),
       'should leave the room as created, with the change made by hand',
     ).toEqual(CLASS_ROOM_AS_CREATED);
+  }
+
+  // A moderator who closed the tab stays listed until they expire, but is no longer in the
+  // room: the pick is applied. A viewer watches for the closed tab, so the start does not
+  // race it.
+  async appliesAfterModeratorClosedTab(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
+    await this.picksMode(page, 'class', CLASS_CREATE_PARAMETER, options);
+    await this.initModPage2(this.context, NO_PRE_FLIGHT_INIT_OPTIONS);
+    await this.modPage2.waitForSelector(e.layoutContainer, ELEMENT_WAIT_EXTRA_LONG_TIME);
+    await this.initJoinedViewer();
+
+    await this.modPage2.page.close();
+    await expect(async () => {
+      expect(
+        await hasDisconnectedModerator(this.userPage),
+        'should list the moderator who closed the tab as disconnected',
+      ).toBe(true);
+    }).toPass({ timeout: ELEMENT_WAIT_LONGER_TIME });
+
+    await startsRoom(this.modPage);
+    // Once expired, the moderator is no longer listed, and the code before the disconnected filter
+    // would apply the pick too.
+    expect(
+      await hasDisconnectedModerator(this.userPage),
+      'should still list the moderator who closed the tab when the room opens',
+    ).toBe(true);
+    await ensureProbe(this.modPage);
+    await expectRoomModeStable(this.modPage, 'class', 'should apply the pick over a moderator who closed the tab');
+    expect(await readRoomSettings(this.modPage), 'should apply the class preset').toEqual(CLASS_APPLIED);
+    await expect(
+      this.modPage.page.locator(e.toastContainer, { hasText: 'Another moderator is already in the room' }),
+      'should not count the moderator who closed the tab as in the room',
+    ).toHaveCount(0);
   }
 
   // The second moderator sets the mode while the first one's join is held, so the join lands on a
