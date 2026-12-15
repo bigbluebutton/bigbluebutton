@@ -181,6 +181,41 @@ test.describe('Chat image attachments @ci', () => {
     await assertSafeImageTraffic(network, page, viewer.page.page);
   });
 
+  test('pastes text without staging an image from the same clipboard item', async ({ browser, page }) => {
+    await join(browser, page);
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    const text = 'Pasted text';
+    const image = png('mixed.png');
+    const chatBox = page.locator(e.chatBox);
+    await chatBox.evaluate(
+      async (target, { text, imageBase64 }) => {
+        const bytes = Uint8Array.from(atob(imageBase64), (byte) => byte.charCodeAt(0));
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            'text/plain': new Blob([text], { type: 'text/plain' }),
+            'image/png': new Blob([bytes], { type: 'image/png' }),
+          }),
+        ]);
+        target.addEventListener(
+          'paste',
+          (event) => {
+            const { clipboardData } = event as ClipboardEvent;
+            target.setAttribute('data-pasted-image-type', clipboardData?.files[0]?.type ?? '');
+            target.setAttribute('data-pasted-text', clipboardData?.getData('text/plain') ?? '');
+          },
+          { once: true },
+        );
+      },
+      { text, imageBase64: image.buffer.toString('base64') },
+    );
+
+    await chatBox.press('ControlOrMeta+V');
+    await expect(chatBox).toHaveAttribute('data-pasted-image-type', 'image/png');
+    await expect(chatBox).toHaveAttribute('data-pasted-text', text);
+    await expect(chatBox).toHaveValue(text);
+    await expect(page.locator(e.chatStagedFile)).toHaveCount(0);
+  });
+
   test('keeps image order, gallery layout, removal and attachment-only messages', async ({ browser, page }) => {
     const network = watchNetwork(page);
     const settings: ClientSettingsOverrides = {

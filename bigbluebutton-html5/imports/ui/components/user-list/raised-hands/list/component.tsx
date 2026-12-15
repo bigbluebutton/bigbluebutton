@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import Styled from '../styles';
 import { User, RaisedHandUser } from '/imports/ui/Types/user';
 import { LockSettings, UsersPolicies } from '/imports/ui/Types/meeting';
 import RaisedHandsListItem from '../list-item/component';
 import deviceInfo from '/imports/utils/deviceInfo';
+import roveBuilder from '/imports/ui/core/utils/keyboardRove';
 
 const { isMobile } = deviceInfo;
 
@@ -25,6 +26,8 @@ const RaisedHandsList: React.FC<RaisedHandsListProps> = ({
   pageId,
 }) => {
   const [openUserAction, setOpenUserAction] = useState<string | null>(null);
+  const selectedUserRef = useRef<HTMLElement | null>(null);
+  const rove = useMemo(() => roveBuilder(selectedUserRef, 'raised-user'), []);
 
   const listContent = raisedHands.map((user, index) => (
     <Styled.RaisedHandsItem key={user.userId}>
@@ -43,7 +46,7 @@ const RaisedHandsList: React.FC<RaisedHandsListProps> = ({
   ));
 
   return !isMobile ? (
-    <Styled.ScrollableList role="tabpanel" tabIndex={0}>
+    <Styled.ScrollableList role="tabpanel" tabIndex={0} onKeyDown={rove}>
       <Styled.List>{listContent}</Styled.List>
     </Styled.ScrollableList>
   ) : (

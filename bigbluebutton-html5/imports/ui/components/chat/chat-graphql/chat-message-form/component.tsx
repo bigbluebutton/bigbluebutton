@@ -1053,6 +1053,7 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
               ref={textAreaRef}
               placeholder={intl.formatMessage(messages.inputPlaceholder, { chatName: title })}
               aria-label={intl.formatMessage(messages.inputLabel, { chatName: title })}
+              aria-describedby={repliedMessageId ? 'chat-reply-intention-desc' : undefined}
               aria-invalid={hasErrors ? 'true' : 'false'}
               role="combobox"
               aria-autocomplete="list"
@@ -1085,10 +1086,9 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
               onKeyDown={handleMessageKeyDown}
               onPaste={(e) => {
                 e.stopPropagation();
-                if (attachmentsEnabled && e.clipboardData.files.length > 0) {
-                  const staged = stageFiles(e.clipboardData.files);
-                  if (staged && !e.clipboardData.getData('text/plain')) e.preventDefault();
-                }
+                const { clipboardData } = e;
+                if (!attachmentsEnabled || !clipboardData.files.length || clipboardData.getData('text/plain')) return;
+                if (stageFiles(clipboardData.files)) e.preventDefault();
               }}
               onCut={(e) => { e.stopPropagation(); }}
               onCopy={(e) => { e.stopPropagation(); }}
@@ -1097,6 +1097,7 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
             {ENABLE_EMOJI_PICKER ? (
               <Tooltip title={<span style={{ fontSize: '0.9rem' }}>{intl.formatMessage(messages.emojiButtonLabel)}</span>} arrow>
                 <Styled.EmojiButton
+                  aria-label={intl.formatMessage(messages.emojiButtonLabel)}
                   sx={{
                     alignSelf: 'center',
                     height: '100%',

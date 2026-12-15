@@ -600,6 +600,10 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
     showHeading: boolean;
     showToolbar: boolean;
   } = useMemo(() => {
+    const textContent = message.messageAsHtml !== null
+      ? <ChatMessageTextContent text={message.messageAsHtml} />
+      : null;
+
     switch (message.messageType) {
       case ChatMessageType.POLL: {
         const pollData = JSON.parse(message.messageMetadata) as { quiz: boolean;};
@@ -657,11 +661,7 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
           color: '#0F70D7',
           isModerator: true,
           isSystemSender: true,
-          component: (
-            <ChatMessageTextContent
-              text={message.messageAsHtml}
-            />
-          ),
+          component: textContent,
           showAvatar: true,
           showHeading: true,
           showToolbar: true,
@@ -672,11 +672,7 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
           color: '#0F70D7',
           isModerator: true,
           isSystemSender: true,
-          component: (
-            <ChatMessageTextContent
-              text={message.messageAsHtml}
-            />
-          ),
+          component: textContent,
           showAvatar: true,
           showHeading: true,
           showToolbar: false,
@@ -762,13 +758,7 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
           showAvatar: true,
           showHeading: true,
           showToolbar: true,
-          component: isCustomPluginMessage
-            ? null
-            : (
-              <ChatMessageTextContent
-                text={message.messageAsHtml}
-              />
-            ),
+          component: isCustomPluginMessage ? null : textContent,
         };
       }
       case ChatMessageType.TEXT:
@@ -791,9 +781,7 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
                   setIsAttachmentViewerOpen(open);
                 }}
               />
-              <ChatMessageTextContent
-                text={message.messageAsHtml}
-              />
+              {textContent}
             </MessageWithAttachments>
           ),
         };
@@ -1047,6 +1035,7 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
           sequence={message.replyToMessage.messageSequence}
           deletedByUser={message.replyToMessage.deletedBy?.name ?? null}
           messageMetadata={message.replyToMessage.messageMetadata}
+          userName={message.replyToMessage.user?.name ?? ''}
         />
       )}
       {!deleteTime && (
