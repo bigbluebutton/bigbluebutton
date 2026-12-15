@@ -11,14 +11,19 @@ import {
   CLASS_CREATE_PARAMETER,
   ensureProbe,
   expectRoomMode,
+  expectRoomModeRefusedWhenDisabled,
   openRoomModeTab,
   readRoomSettings,
   switchToMeeting,
 } from './roomMode';
 import { MEETING_APPLIED } from './roomModeApply';
-import { hasNoPanel, reloadsIntoRoom } from './roomModePanel';
+import { hasNoPanel, reloadsIntoRoom, startsRoom } from './roomModePanel';
 import { expectRoomSettings, readLockSettings, RoomModeSwitch } from './roomModeSwitch';
-import { ROOM_MODE_PANEL_INIT_OPTIONS } from './util';
+import {
+  PRE_FLIGHT_DISABLED_CREATE_PARAMETER,
+  ROOM_MODE_PANEL_INIT_OPTIONS,
+  ROOM_MODES_DISABLED_CREATE_PARAMETER,
+} from './util';
 
 const ROOM_CONFIGURED_EVENT = 'RoomConfiguredEvent';
 
@@ -93,6 +98,58 @@ const expectRecordedAs = (event: RecordedEvent, expected: { roomMode: string; us
 };
 
 export class RoomModeReport extends RoomModeSwitch {
+  // A room created with room modes or the pre-flight disabled refuses a mode set
+  // straight through the API: it keeps no mode and records no apply.
+  async refusesModeWhenCreateDisablesIt(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
+    await test.step('Refused in a room created with room modes disabled', async () => {
+      await this.initModPageWithPanel(page, {
+        createParameter: `${ROOM_MODES_DISABLED_CREATE_PARAMETER}&meetingKeepEvents=true`,
+        ...options,
+      });
+      await ensureProbe(this.modPage);
+      await hasNoPanel(
+        this.modPage,
+        'should not display the room mode panel in a room created with room modes disabled',
+      );
+      await startsRoom(this.modPage);
+      await this.refusesModeAndRecordsNone('room modes');
+    });
+
+    // The room modes need the pre-flight, so turning it off takes them away too.
+    await test.step('Refused in a room created with the pre-flight disabled', async () => {
+      await this.initModPage(await this.newPageForNextRoom(), {
+        ...ROOM_MODE_PANEL_INIT_OPTIONS,
+        createParameter: `${PRE_FLIGHT_DISABLED_CREATE_PARAMETER}&meetingKeepEvents=true`,
+        ...options,
+      });
+      await this.modPage.hasElement(
+        e.layoutContainer,
+        'should join the meeting without the pre-flight',
+        ELEMENT_WAIT_EXTRA_LONG_TIME,
+      );
+      await ensureProbe(this.modPage);
+      await this.refusesModeAndRecordsNone('the pre-flight');
+    });
+  }
+
+  private async refusesModeAndRecordsNone(disabled: string) {
+    const { meetingId } = await readIds(this.modPage);
+    const events = readRecordedEvents(meetingId);
+    test.skip(!events, READ_EVENTS_SKIP_REASON);
+    expect(
+      events?.some(({ eventName }) => eventName === 'ParticipantJoinEvent'),
+      "should record the meeting's events, the moderator's join among them",
+    ).toBe(true);
+
+    await expectRoomModeRefusedWhenDisabled(this.modPage, disabled);
+    await expectRoomConfiguredCountStable(
+      this.modPage,
+      meetingId,
+      0,
+      `should record no room mode apply in a room created with ${disabled} disabled`,
+    );
+  }
+
   // Class started from the pre-flight, on a server whose recorded events the test can read.
   private async startsClassWithRecordedEvents(page: PlaywrightPage, options: InitExtraPageOptionsProps) {
     const startedAt = Date.now();
