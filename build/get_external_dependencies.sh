@@ -34,14 +34,17 @@ for DEPENDENCY in $DEPENDENCIES; do
     pids+=("$!")
 done
 
+set +x
+
 # A failed download can leave a directory behind. Check each process too.
 failed=0
-for pid in "${pids[@]}"; do
-    wait "$pid" || failed=1
+for i in "${!pids[@]}"; do
+    wait "${pids[i]}" || {
+        printf 'Failed to download %s (exit code %d)\n' "${downloads[i]}" "$?" >&2
+        failed=1
+    }
 done
 if (( failed )); then exit 1; fi
-
-set +x
 
 echo "downloaded external dependencies:"
 for DEPENDENCY in "${downloads[@]}"; do
