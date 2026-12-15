@@ -1,17 +1,18 @@
 package org.bigbluebutton.core.models
 
 object AudioCaptions {
-  // Bounds the locales a meeting takes transcripts in: each one is a caption
-  // track of the recording, and the set is never pruned while the meeting
-  // runs. 20 is well above the number of transcription languages a meeting
-  // offers (public.app.audioCaptions.language.available). A transcript in a
-  // new locale beyond this is dropped, and UpdateTranscriptPubMsgHdlr logs a
-  // warning.
+  // Bounds the locales a meeting takes transcripts and typed captions in:
+  // each one is a caption track of the recording, and the set is never pruned
+  // while the meeting runs. 20 is well above the number of transcription
+  // languages a meeting offers (public.app.audioCaptions.language.available).
+  // A transcript or typed caption in a new locale beyond this is dropped, and
+  // UpdateTranscriptPubMsgHdlr or CaptionApp2x logs a warning.
   val MaxLocalesPerMeeting = 20
 }
 
-// The locales a meeting has taken transcripts in. The transcripts are not kept
-// here: each one is stored, broadcast and recorded as it arrives.
+// The locales a meeting has taken transcripts or typed captions in. The
+// captions are not kept here: each one is stored, broadcast and recorded as it
+// arrives.
 class AudioCaptions {
   private var locales = Set.empty[String]
 

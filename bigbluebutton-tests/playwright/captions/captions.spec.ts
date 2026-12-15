@@ -213,6 +213,42 @@ test.describe.parallel('Captions', { tag: '@ci' }, () => {
       .toEqual(['en-US: typed probe ok']);
   });
 
+  test('Typed captions count toward the caption languages of a meeting', async ({ browser, context }, testInfo) => {
+    linkIssue(19700);
+    const captions = new Captions(browser, context);
+    await captions.initCaptionPages(testInfo, { withViewer: false, record: false });
+    await joinWithTranscription(captions.modPage, 'en-US');
+
+    // Each language is a caption track of the recording: a meeting takes captions, typed or
+    // transcribed, in at most 20 languages (AudioCaptions.MaxLocalesPerMeeting)
+    const locales = [
+      ...['en-GB', 'en-AU', 'en-CA', 'en-IE', 'en-IN', 'en-NZ', 'en-ZA', 'fr-FR', 'fr-CA', 'de-DE'],
+      ...['de-AT', 'es-ES', 'es-MX', 'pt-BR', 'pt-PT', 'it-IT', 'nl-NL', 'sv-SE', 'da-DK', 'fi-FI'],
+    ];
+    const id = `typed-limit-${captions.modPage.meetingId}`;
+    for (const [i, locale] of locales.entries()) {
+      expect(await submitTypedCaption(captions.modPage, `${id}-${i}`, `limit probe ${i}`, locale)).toEqual([]);
+    }
+    await expect.poll(async () => (await captionRows(captions.modPage)).length).toBe(locales.length);
+
+    // the action accepts a caption in a 21st language, akka drops it
+    expect(await submitTypedCaption(captions.modPage, `${id}-typed-over`, 'typed over the limit', 'nb-NO')).toEqual([]);
+    expect(
+      await submitTranscript(captions.modPage, {
+        transcriptId: `${id}-spoken-over`,
+        locale: 'ja-JP',
+        transcript: 'spoken over the limit',
+      }),
+    ).toEqual([]);
+    // while the languages already open still take captions
+    expect(await submitTypedCaption(captions.modPage, `${id}-again`, 'limit probe again', locales[0])).toEqual([]);
+    await expect
+      .poll(async () => (await captionRows(captions.modPage)).map((row) => row.captionText))
+      .toContain('limit probe again');
+    const rows = await captionRows(captions.modPage);
+    expect(rows.map((row) => row.locale).sort()).toEqual([...locales, locales[0]].sort());
+  });
+
   test('Transcripts with an invalid locale are rejected', async ({ browser, context }, testInfo) => {
     linkIssue(19178);
     const captions = new Captions(browser, context);

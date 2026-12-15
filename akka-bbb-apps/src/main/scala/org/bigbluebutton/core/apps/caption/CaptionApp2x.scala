@@ -44,6 +44,12 @@ class CaptionApp2x(implicit val context: ActorContext) extends RightsManagementT
         "Ignoring caption transcript from user {} in meeting {}: length {} exceeds {}",
         msg.header.userId, meetingId, msg.body.transcript.length, maxTextLength
       )
+    } else if (!liveMeeting.audioCaptions.openLocale(msg.body.locale)) {
+      // A typed caption makes a caption track of its locale, as a transcript does
+      log.warning(
+        "Ignoring caption transcript from user {} in meeting {}: locale limit reached for locale '{}'",
+        msg.header.userId, meetingId, msg.body.locale
+      )
     } else {
       CaptionDAO.insertOrUpdateCaption(msg.body.transcriptId, meetingId, msg.header.userId,
         msg.body.transcript, msg.body.locale, msg.body.captionType)
