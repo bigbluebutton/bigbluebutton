@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "join, XML",
+  "description": "Every recorded answer of this shape, as the recordings hold it: normalized, so masked values read <time>, <random> and so on. Made by bbb-conform schemas from the recordings: record the cases again and run it, rather than edit this file.",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/success"
+    },
+    {
+      "$ref": "#/$defs/error"
+    }
+  ],
+  "$defs": {
+    "success": {
+      "type": "object",
+      "properties": {
+        "response": {
+          "type": "object",
+          "properties": {
+            "returncode": {
+              "type": "string",
+              "enum": [
+                "SUCCESS"
+              ]
+            },
+            "messageKey": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            },
+            "meeting_id": {
+              "type": "string",
+              "enum": [
+                "<sha1(meetingID)>-<time>"
+              ]
+            },
+            "user_id": {
+              "type": "string"
+            },
+            "auth_token": {
+              "type": "string",
+              "enum": [
+                "<token>"
+              ]
+            },
+            "session_token": {
+              "type": "string",
+              "enum": [
+                "<token>"
+              ]
+            },
+            "guestStatus": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "returncode",
+            "messageKey",
+            "message",
+            "meeting_id",
+            "user_id",
+            "auth_token",
+            "session_token",
+            "guestStatus",
+            "url"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "response"
+      ],
+      "additionalProperties": false
+    },
+    "error": {
+      "type": "object",
+      "properties": {
+        "response": {
+          "type": "object",
+          "properties": {
+            "returncode": {
+              "type": "string",
+              "enum": [
+                "FAILED"
+              ]
+            },
+            "messageKey": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "returncode",
+            "messageKey",
+            "message"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "response"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

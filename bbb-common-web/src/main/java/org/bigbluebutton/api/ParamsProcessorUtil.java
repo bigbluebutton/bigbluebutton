@@ -28,6 +28,7 @@ import java.util.regex.Pattern;
 
 import com.google.gson.*;
 import org.bigbluebutton.api.domain.*;
+import org.bigbluebutton.api.model.request.CreateMeeting;
 import org.bigbluebutton.api.util.PluginUtils;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
@@ -97,6 +98,8 @@ public class ParamsProcessorUtil {
     private int learningDashboardCleanupDelayInMinutes;
     private boolean webcamsOnlyForModerator;
     private Integer defaultMeetingCameraCap = 0;
+    private Integer defaultFileUploadMeetingQuotaMb = 100;
+    private Integer defaultFileUploadUserQuotaMb = 25;
     private Integer defaultUserCameraCap = 0;
     private Integer defaultMaxPinnedCameras = 3;
     private boolean defaultMuteOnStart = false;
@@ -114,6 +117,7 @@ public class ParamsProcessorUtil {
     private Integer maxPluginManifestsFetchUrlPayloadSize;
     private String html5PluginSdkVersion;
     private boolean defaultNotifyRecordingIsOn = false;
+    private boolean defaultExtractPresentationSpeakerNotes = false;
     private boolean defaultKeepEvents = false;
     private Boolean useDefaultLogo;
     private Boolean useDefaultDarkLogo;
@@ -782,6 +786,11 @@ public class ParamsProcessorUtil {
             notifyRecordingIsOn = Boolean.parseBoolean(params.get(ApiParams.NOTIFY_RECORDING_IS_ON));
         }
 
+        Boolean extractPresentationSpeakerNotes = defaultExtractPresentationSpeakerNotes;
+        if (!StringUtils.isEmpty(params.get(ApiParams.EXTRACT_PRESENTATION_SPEAKER_NOTES))) {
+            extractPresentationSpeakerNotes = Boolean.parseBoolean(params.get(ApiParams.EXTRACT_PRESENTATION_SPEAKER_NOTES));
+        }
+
         String notifyRecordingAppend = "";
         if (!StringUtils.isBlank(params.get(ApiParams.NOTIFY_RECORDING_APPEND))) {
             notifyRecordingAppend = ParamsUtil.stripControlChars(params.get(ApiParams.NOTIFY_RECORDING_APPEND));
@@ -830,6 +839,17 @@ public class ParamsProcessorUtil {
                 log.warn("Invalid param [userCameraCap] for meeting=[{}]", internalMeetingId);
             }
         }
+
+        Integer fileUploadMeetingQuotaMb = positiveInteger(
+                params.get(ApiParams.FILE_UPLOAD_MEETING_QUOTA_MB),
+                defaultFileUploadMeetingQuotaMb,
+                ApiParams.FILE_UPLOAD_MEETING_QUOTA_MB,
+                internalMeetingId);
+        Integer fileUploadUserQuotaMb = positiveInteger(
+                params.get(ApiParams.FILE_UPLOAD_USER_QUOTA_MB),
+                defaultFileUploadUserQuotaMb,
+                ApiParams.FILE_UPLOAD_USER_QUOTA_MB,
+                internalMeetingId);
 
         Integer maxPinnedCameras = defaultMaxPinnedCameras;
         if (!StringUtils.isEmpty(params.get(ApiParams.MAX_PINNED_CAMERAS))) {
@@ -912,6 +932,18 @@ public class ParamsProcessorUtil {
             presentationUploadExternalUrl = params.get(ApiParams.PRESENTATION_UPLOAD_EXTERNAL_URL);
         }
 
+        // CreateMeeting validates it sanitized, so it is stored sanitized.
+        String roomMode = "";
+        if (!StringUtils.isEmpty(params.get(ApiParams.ROOM_MODE))) {
+            roomMode = ParamsUtil.sanitizeString(params.get(ApiParams.ROOM_MODE));
+        }
+        // Validation sanitizes the keys too, so the value it checked can come from
+        // another key that sanitizes to roomMode.
+        if (!roomMode.matches(CreateMeeting.ROOM_MODE_PATTERN)) {
+            log.warn("Invalid param [roomMode] for meeting=[{}]", internalMeetingId);
+            roomMode = "";
+        }
+
         String meetingLayout = defaultMeetingLayout;
 
         ArrayList<Group> groups = processGroupsParams(params);
@@ -986,6 +1018,8 @@ public class ParamsProcessorUtil {
                 .withMultiUserWhiteboardEnabled(multiUserWhiteboardEnabled)
                 .withMeetingCameraCap(meetingCameraCap)
                 .withUserCameraCap(userCameraCap)
+                .withFileUploadMeetingQuotaMb(fileUploadMeetingQuotaMb)
+                .withFileUploadUserQuotaMb(fileUploadUserQuotaMb)
                 .withMaxPinnedCameras(maxPinnedCameras)
                 .withCameraBridge(cameraBridge)
                 .withScreenShareBridge(screenShareBridge)
@@ -1011,9 +1045,11 @@ public class ParamsProcessorUtil {
                 .withHtml5PluginSdkVersion(html5PluginSdkVersion)
                 .withDisabledFeatures(listOfDisabledFeatures)
                 .withNotifyRecordingIsOn(notifyRecordingIsOn)
+                .withExtractPresentationSpeakerNotes(extractPresentationSpeakerNotes)
                 .withNotifyRecordingAppend(notifyRecordingAppend)
                 .withPresentationUploadExternalDescription(presentationUploadExternalDescription)
                 .withPresentationUploadExternalUrl(presentationUploadExternalUrl)
+                .withRoomMode(roomMode)
                 .build();
 
         if (!StringUtils.isEmpty(params.get(ApiParams.MODERATOR_ONLY_MESSAGE))) {
@@ -1607,6 +1643,17 @@ public class ParamsProcessorUtil {
         this.defaultMeetingCameraCap = meetingCameraCap;
     }
 
+    public void setDefaultFileUploadMeetingQuotaMb(Integer quota) { this.defaultFileUploadMeetingQuotaMb = quota; }
+    public void setDefaultFileUploadUserQuotaMb(Integer quota) { this.defaultFileUploadUserQuotaMb = quota; }
+
+    private Integer positiveInteger(String value, Integer fallback, String name, String meetingId) {
+        if (StringUtils.isEmpty(value)) return fallback;
+        try { int parsed = Integer.parseInt(value); if (parsed >= 1) return parsed; }
+        catch (NumberFormatException ignored) { }
+        log.warn("Invalid param [{}] for meeting=[{}]", name, meetingId);
+        return fallback;
+    }
+
     public void setDefaultUserCameraCap(Integer userCameraCap) {
         this.defaultUserCameraCap = userCameraCap;
     }
@@ -1920,6 +1967,10 @@ public class ParamsProcessorUtil {
 
 	public void setNotifyRecordingIsOn(Boolean notifyRecordingIsOn) {
 		this.defaultNotifyRecordingIsOn = notifyRecordingIsOn;
+	}
+
+	public void setExtractPresentationSpeakerNotes(Boolean extractPresentationSpeakerNotes) {
+		this.defaultExtractPresentationSpeakerNotes = extractPresentationSpeakerNotes;
 	}
 
 	public void setPresentationUploadExternalDescription(String presentationUploadExternalDescription) {

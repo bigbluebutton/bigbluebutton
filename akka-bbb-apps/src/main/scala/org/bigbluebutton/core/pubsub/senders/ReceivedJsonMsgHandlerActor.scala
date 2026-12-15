@@ -205,6 +205,8 @@ class ReceivedJsonMsgHandlerActor(
         routeVoiceMsg[UserDisconnectedFromGlobalAudioMsg](envelope, jsonNode)
       case MuteMeetingCmdMsg.NAME =>
         routeGenericMsg[MuteMeetingCmdMsg](envelope, jsonNode)
+      case SetRoomModeCmdMsg.NAME =>
+        routeGenericMsg[SetRoomModeCmdMsg](envelope, jsonNode)
       case IsMeetingMutedReqMsg.NAME =>
         routeGenericMsg[IsMeetingMutedReqMsg](envelope, jsonNode)
       case AudioFloorChangedVoiceConfEvtMsg.NAME =>
@@ -318,6 +320,8 @@ class ReceivedJsonMsgHandlerActor(
         routeGenericMsg[SetPresentationDownloadablePubMsg](envelope, jsonNode)
       case PresentationUploadTokenReqMsg.NAME =>
         routeGenericMsg[PresentationUploadTokenReqMsg](envelope, jsonNode)
+      case FileUploadTokenReqMsg.NAME =>
+        routeGenericMsg[FileUploadTokenReqMsg](envelope, jsonNode)
       case InsertBlankPagePubMsg.NAME =>
         routeGenericMsg[InsertBlankPagePubMsg](envelope, jsonNode)
       case PresentationInsertPagesProgressSysMsg.NAME =>

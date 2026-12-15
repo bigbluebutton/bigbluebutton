@@ -21,7 +21,7 @@
     "wawoff2": "^2.0.1"
   },
   "devDependencies": {
-    "eslint": "^8.20.0",
+    "eslint": "^10.16.0",
     "eslint-config-google": "^0.14.0"
   },
   "engines": {

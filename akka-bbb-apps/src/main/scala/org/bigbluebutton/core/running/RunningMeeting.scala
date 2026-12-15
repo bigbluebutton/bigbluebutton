@@ -32,6 +32,7 @@ class RunningMeeting(val props: DefaultProps, outGW: OutMessageGateway,
   private val users2x = new Users2x
   private val polls2x = new Polls
   private val presUploadRateLimiter = new PresentationUploadTokenRateLimiter
+  private val fileUploadRateLimiter = new PresentationUploadTokenRateLimiter
   private val droppedPresentations = new DroppedPresentations
   private val guestsWaiting = new GuestsWaiting
   private val deskshareModel = new ScreenshareModel
@@ -63,7 +64,7 @@ class RunningMeeting(val props: DefaultProps, outGW: OutMessageGateway,
   private val liveMeeting = new LiveMeeting(props, meetingStatux2x, deskshareModel, audioCaptions, timerModel,
     chatModel, externalVideoModel, layouts, pads, registeredUsers, polls2x, wbModel, presModel,
     webcams, voiceUsers, liveKitMemberships, users2x, guestsWaiting, clientSettings, plugins,
-    presUploadRateLimiter, droppedPresentations)
+    presUploadRateLimiter, fileUploadRateLimiter, droppedPresentations)
 
   GuestsWaiting.setGuestPolicy(
     liveMeeting.props.meetingProp.intId,

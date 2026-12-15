@@ -11,11 +11,15 @@ import { defineMessages, FormattedTime, useIntl } from 'react-intl';
 import FocusTrap from 'focus-trap-react';
 import classNames from 'classnames';
 import { useMutation } from '@apollo/client';
+import { isChatUploadInFlight } from '../../../chat-message-form/component';
 import ChatMessageHeader from './message-header/component';
 import { PollHeaderAction } from './message-header/styles';
 import ChatMessageTextContent from './message-content/text-content/component';
 import ChatPollContent, { ChatPollContentHandle } from './message-content/poll-content/component';
 import ChatMessagePresentationContent from './message-content/presentation-content/component';
+import ChatMessageAttachments from './message-content/attachments/component';
+import { MessageWithAttachments } from './message-content/attachments/styles';
+import { parseAttachments } from './message-content/attachments/service';
 import {
   ChatWrapper,
   ChatMessageContentWrapper,
@@ -253,6 +257,9 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
   const intl = useIntl();
   const chatMessageContentWrapperRef = React.useRef<HTMLDivElement>(null);
   const [isToolbarReactionPopoverOpen, setIsToolbarReactionPopoverOpen] = React.useState(false);
+  const [isAttachmentViewerOpen, setIsAttachmentViewerOpen] = React.useState(false);
+  const attachmentViewerOpenRef = React.useRef(false);
+  const afterAttachmentViewerClose = React.useRef<(() => void) | null>(null);
   const [keyboardFocused, setKeyboardFocused] = React.useState(false);
   const [isTryingToDelete, setIsTryingToDelete] = React.useState(false);
   const [isTryingToPin, setIsTryingToPin] = React.useState(false);
@@ -268,6 +275,12 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
   const animationInitialBgColor = React.useRef('');
   const animationScrollDirection = React.useRef<'up' | 'down'>('up');
   const onFocusTrapDeactivation = React.useRef<(() => void) | null>(null);
+
+  React.useLayoutEffect(() => {
+    if (isAttachmentViewerOpen || !afterAttachmentViewerClose.current) return;
+    afterAttachmentViewerClose.current();
+    afterAttachmentViewerClose.current = null;
+  }, [isAttachmentViewerOpen]);
 
   const { data: chatData } = useChat(
     (chat) => ({ chatId: chat.chatId, pinnedMessageId: chat.pinnedMessageId }),
@@ -587,6 +600,10 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
     showHeading: boolean;
     showToolbar: boolean;
   } = useMemo(() => {
+    const textContent = message.messageAsHtml !== null
+      ? <ChatMessageTextContent text={message.messageAsHtml} />
+      : null;
+
     switch (message.messageType) {
       case ChatMessageType.POLL: {
         const pollData = JSON.parse(message.messageMetadata) as { quiz: boolean;};
@@ -644,11 +661,7 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
           color: '#0F70D7',
           isModerator: true,
           isSystemSender: true,
-          component: (
-            <ChatMessageTextContent
-              text={message.messageAsHtml}
-            />
-          ),
+          component: textContent,
           showAvatar: true,
           showHeading: true,
           showToolbar: true,
@@ -659,11 +672,7 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
           color: '#0F70D7',
           isModerator: true,
           isSystemSender: true,
-          component: (
-            <ChatMessageTextContent
-              text={message.messageAsHtml}
-            />
-          ),
+          component: textContent,
           showAvatar: true,
           showHeading: true,
           showToolbar: false,
@@ -749,13 +758,7 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
           showAvatar: true,
           showHeading: true,
           showToolbar: true,
-          component: isCustomPluginMessage
-            ? null
-            : (
-              <ChatMessageTextContent
-                text={message.messageAsHtml}
-              />
-            ),
+          component: isCustomPluginMessage ? null : textContent,
         };
       }
       case ChatMessageType.TEXT:
@@ -769,13 +772,21 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
           showHeading: true,
           showToolbar: true,
           component: (
-            <ChatMessageTextContent
-              text={message.messageAsHtml}
-            />
+            <MessageWithAttachments>
+              <ChatMessageAttachments
+                messageMetadata={message.messageMetadata}
+                onViewerOpenChange={(open, afterResume) => {
+                  afterAttachmentViewerClose.current = afterResume ?? null;
+                  attachmentViewerOpenRef.current = open;
+                  setIsAttachmentViewerOpen(open);
+                }}
+              />
+              {textContent}
+            </MessageWithAttachments>
           ),
         };
     }
-  }, [message.message, intl.locale]);
+  }, [message.message, message.messageMetadata, intl.locale]);
 
   const pollHeaderActions = message.messageType === ChatMessageType.POLL ? (
     <>
@@ -851,6 +862,7 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
             messageId,
             chatId,
             emphasizedMessage: chatEmphasizedText,
+            messageMetadata: message.messageMetadata,
             sequence: messageSequence,
           },
         }),
@@ -872,6 +884,7 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
     messageId,
     chatId,
     chatEmphasizedText,
+    message.messageMetadata,
     messageSequence,
     deactivateFocusTrap,
     keyboardFocused,
@@ -879,6 +892,8 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
 
   const onEdit = useCallback((e: React.MouseEvent<HTMLButtonElement, MouseEvent>) => {
     e.stopPropagation();
+
+    if (isChatUploadInFlight(chatId)) return;
 
     const handler = () => {
       window.dispatchEvent(
@@ -1012,12 +1027,15 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
         onReply={onReply}
         togglePin={togglePin}
         isPublicChat={isPublicChat}
+        attachments={parseAttachments(message.messageMetadata)}
       />
       {message.replyToMessage && !deleteTime && (
         <ChatMessageReplied
           message={message.replyToMessage.messageAsHtml || ''}
           sequence={message.replyToMessage.messageSequence}
           deletedByUser={message.replyToMessage.deletedBy?.name ?? null}
+          messageMetadata={message.replyToMessage.messageMetadata}
+          userName={message.replyToMessage.user?.name ?? ''}
         />
       )}
       {!deleteTime && (
@@ -1174,11 +1192,17 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
         }
         {keyboardFocused ? (
           <FocusTrap
+            active={!isAttachmentViewerOpen}
             paused={isToolbarReactionPopoverOpen}
             focusTrapOptions={{
               returnFocusOnDeactivate: false,
               clickOutsideDeactivates: true,
+              onPostActivate() {
+                afterAttachmentViewerClose.current?.();
+                afterAttachmentViewerClose.current = null;
+              },
               onDeactivate() {
+                if (attachmentViewerOpenRef.current) return;
                 setKeyboardFocused(false);
                 containerRef.current?.focus?.();
                 onFocusTrapDeactivation.current?.();

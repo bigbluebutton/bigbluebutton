@@ -32,6 +32,7 @@ ExternalVideoStop
 ExternalVideoUpdate
 FetchPluginDataChannelEntry
 FetchPluginDataChannelPublicEntry
+FileUploadRequestToken
 GetAudioCaptionsCount
 GetChatData
 GetMentionUsers
@@ -63,6 +64,7 @@ Patched_Patched_getBreakoutData
 Patched_PollResults
 Patched_PresentationsSubscription
 Patched_RaisedHandUsers
+Patched_RoomBaseSettings
 Patched_Screenshare
 Patched_Timer
 Patched_UserListSubscription
@@ -84,6 +86,7 @@ Patched_getGuestWaitingUsers
 Patched_getHasCurrentPresentation
 Patched_getMeetingRecordingData
 Patched_getNotificationStream
+Patched_getRoomModeGuestPolicy
 Patched_getUserSubscription
 Patched_getUserVoiceStateStream
 Patched_hasPendingPoll
@@ -124,6 +127,7 @@ PresentationSetZoom
 PresentationsSubscription
 RaisedHandUsers
 RequestPresentationUploadToken
+RoomBaseSettings
 Screenshare
 SetAway
 SetCameraPinned
@@ -139,6 +143,7 @@ SetRaiseHand
 SetReactionEmoji
 SetRecordingStatus
 SetRole
+SetRoomMode
 SetSpeechLocale
 SetSyncWithPresenterLayout
 SetUserLocked
@@ -179,6 +184,7 @@ getChatMessageStream
 getCurrentPollData
 getCursorCoordinatesStream
 getEmojisToRain
+getFileUploadToken
 getGuestLobbyInfo
 getGuestWaitingUsers
 getHasCurrentPresentation
@@ -189,6 +195,7 @@ getMeetingRecordingData
 getNotificationStream
 getPadId
 getPresentationUploadToken
+getRoomModeGuestPolicy
 getServerTime
 getUser
 getUserSubscription

@@ -1,11 +1,12 @@
 /* eslint-disable no-underscore-dangle */
 import { useReactiveVar } from '@apollo/client';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, {
+  useCallback, useEffect, useRef, useState,
+} from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 import AudioManager from '/imports/ui/services/audio-manager';
 import logger from '/imports/startup/client/logger';
 import {
-  getStoredAudioInputDeviceId,
   storeAudioInputDeviceId,
 } from '/imports/api/audio/client/bridge/service';
 import {
@@ -48,16 +49,22 @@ interface PreFlightAudioSelectorsProps {
 const PreFlightAudioSelectors: React.FC<PreFlightAudioSelectorsProps> = ({ listenOnly }) => {
   const intl = useIntl();
   const {
-    microphoneDenied, setMicrophoneDenied, setMicrophonePending, permissionRetry,
+    microphoneDenied,
+    setMicrophoneDenied,
+    setMicrophonePending,
+    permissionRetry,
+    inputDeviceId,
+    setInputDeviceId,
+    setMicrophoneReady,
   } = usePreFlight();
   // Bumped when the browser's own microphone permission changes, so a grant
   // made in the site settings clears the denial without a retry.
   const [permissionChanges, setPermissionChanges] = useState(0);
   const [inputDevices, setInputDevices] = useState<MediaDeviceInfo[]>([]);
   const [outputDevices, setOutputDevices] = useState<MediaDeviceInfo[]>([]);
-  const [inputDeviceId, setInputDeviceId] = useState<string>(
-    (getStoredAudioInputDeviceId() as string) || '',
-  );
+  const inputDeviceIdRef = useRef(inputDeviceId);
+  inputDeviceIdRef.current = inputDeviceId;
+  const permissionSettledRef = useRef(false);
   const { enableDynamicAudioDeviceSelection } = window.meetingClientSettings.public.app;
   // @ts-ignore - temporary while hybrid (meteor+GraphQl)
   const managerInputDeviceId = useReactiveVar(AudioManager._inputDeviceId.value) as string | null;
@@ -67,7 +74,7 @@ const PreFlightAudioSelectors: React.FC<PreFlightAudioSelectorsProps> = ({ liste
   const permissionStatus = useReactiveVar(AudioManager._permissionStatus.value) as string;
 
   const updateDevices = useCallback(() => {
-    navigator.mediaDevices.enumerateDevices()
+    return navigator.mediaDevices.enumerateDevices()
       .then((devices) => {
         const audioInputDevices = devices.filter((i) => i.kind === AUDIO_INPUT);
         const audioOutputDevices = devices.filter((i) => i.kind === AUDIO_OUTPUT);
@@ -78,19 +85,23 @@ const PreFlightAudioSelectors: React.FC<PreFlightAudioSelectorsProps> = ({ liste
 
         // The id is stored for a later join: an unplugged device would leave a
         // stale one behind for the audio join to fail on.
-        setInputDeviceId((currentDeviceId) => {
-          if (!currentDeviceId) return currentDeviceId;
-          if (audioInputDevices.some((d) => d.deviceId === currentDeviceId)) return currentDeviceId;
-
+        const currentDeviceId = inputDeviceIdRef.current;
+        if (currentDeviceId && !audioInputDevices.some((d) => d.deviceId === currentDeviceId)) {
           const fallbackDeviceId = audioInputDevices[0]?.deviceId ?? '';
           logger.warn({
             logCode: 'preflight_audio_input_device_removed',
             extraInfo: { previousDeviceId: currentDeviceId, fallbackDeviceId },
           }, 'Selected input device is gone. Falling back to the first available one');
           storeAudioInputDeviceId(fallbackDeviceId);
+          AudioManager.changeInputDevice(fallbackDeviceId);
+          setInputDeviceId(fallbackDeviceId);
+        }
 
-          return fallbackDeviceId;
-        });
+        if (audioInputDevices.length === 0) {
+          setMicrophoneReady(false);
+        } else if (permissionSettledRef.current) {
+          setMicrophoneReady(true);
+        }
 
         const currentOutputDeviceId = AudioManager.outputDeviceId;
         const outputDeviceGone = currentOutputDeviceId
@@ -114,6 +125,8 @@ const PreFlightAudioSelectors: React.FC<PreFlightAudioSelectorsProps> = ({ liste
             }, `Failed to fall back to the first available output device: ${error.message}`);
           });
         }
+
+        return audioInputDevices;
       })
       .catch((error) => {
         logger.warn({
@@ -123,6 +136,7 @@ const PreFlightAudioSelectors: React.FC<PreFlightAudioSelectorsProps> = ({ liste
             errorName: error.name,
           },
         }, `Error enumerating audio devices: ${error.message}`);
+        return [] as MediaDeviceInfo[];
       });
   }, []);
 
@@ -163,6 +177,9 @@ const PreFlightAudioSelectors: React.FC<PreFlightAudioSelectorsProps> = ({ liste
   }, []);
 
   useEffect(() => {
+    permissionSettledRef.current = false;
+    setMicrophoneReady(false);
+
     if (listenOnly) {
       updateDevices();
       return undefined;
@@ -175,9 +192,14 @@ const PreFlightAudioSelectors: React.FC<PreFlightAudioSelectorsProps> = ({ liste
     // Only a refusal counts as denied: an unknown answer gets the benefit of
     // the doubt, as in the audio modal.
     AudioService.hasMicrophonePermission({ gumOnPrompt: true, permissionStatus })
-      .then((granted: boolean | null) => {
+      .then(async (granted: boolean | null) => {
+        if (superseded) return;
         setMicrophoneDenied(granted === false);
-        updateDevices();
+        const audioInputDevices = await updateDevices();
+        if (superseded) return;
+        const ready = granted !== false;
+        permissionSettledRef.current = ready;
+        if (ready && audioInputDevices.length > 0) setMicrophoneReady(true);
       })
       .catch(() => null)
       .finally(() => {

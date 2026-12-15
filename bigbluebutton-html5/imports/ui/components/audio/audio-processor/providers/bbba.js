@@ -1,3 +1,10 @@
+/* eslint-disable import/extensions -- Vite ?url imports name the file */
+import bbbaWasm from '/client/wasm/BBBA-mapi.wasm?url';
+import bbbaJs from '/client/wasm/BBBA-mapi.js?url';
+import bbbaNosimdWasm from '/client/wasm/BBBA-nosimd-mapi.wasm?url';
+import bbbaNosimdJs from '/client/wasm/BBBA-nosimd-mapi.js?url';
+import mapiProc from '/client/wasm/mapi-proc.js?url';
+/* eslint-enable import/extensions */
 import { isGenericWasmProcessingSupported } from '../wasmCapability';
 
 // mapi_set_parameter addresses parameters by INDEX, not by name. The order is
@@ -38,19 +45,8 @@ const loadedFiles = {
   worklet: null,
 };
 
-// These are fetched by name, unlike the webpack bundle which carries
-// a content hash and so can never go stale. Nothing sets Cache-Control on
-// /html5client/wasm, so a browser is free to keep serving a cached copy after
-// a redeploy - which pairs a NEW bundle with an OLD worklet. That combination
-// is silently broken rather than merely outdated: the two disagree about the
-// port protocol, and the plugin does not load or keeps its built-in defaults.
-// 'no-cache' forces revalidation (a cheap 304 when unchanged) instead of blind
-// reuse. It stays next to the ?v= added in loadFiles(), for a redeploy that
-// does not change the client build (running from source).
-const fetchOpts = { cache: 'no-cache' };
-
 // fetch that rejects on HTTP errors, instead of handing an error page on
-const fetchOk = (url) => fetch(url, fetchOpts).then((resp) => {
+const fetchOk = (url) => fetch(url).then((resp) => {
   if (!resp.ok) throw new Error(`${url}: HTTP ${resp.status}`);
   return resp;
 });
@@ -250,18 +246,13 @@ const loadFiles = () => {
     new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]),
   );
 
-  // load wasm files and worklet
-  const pathMatch = window.location.pathname.match('^(.*)/html5client/?$');
-  const serverPathPrefix = pathMatch ? pathMatch[1] : '';
-  const basepath = `${serverPathPrefix}/html5client/wasm/`;
-  const suffix = supportsSIMD ? '' : '-nosimd';
-  const version = `?v=${window.meetingClientSettings.public.app.html5ClientBuild}`;
-  const wasmURL = `${basepath}BBBA${suffix}-mapi.wasm${version}`;
+  // load wasm files and worklet; their URLs carry a content hash, so they match this bundle
+  const wasmURL = supportsSIMD ? bbbaWasm : bbbaNosimdWasm;
 
   loadPromise = Promise.all([
     compileWasm(wasmURL),
-    fetchOk(`${basepath}BBBA${suffix}-mapi.js${version}`).then((resp) => resp.text()),
-    fetchOk(`${basepath}mapi-proc.js${version}`).then((resp) => resp.text()),
+    fetchOk(supportsSIMD ? bbbaJs : bbbaNosimdJs).then((resp) => resp.text()),
+    fetchOk(mapiProc).then((resp) => resp.text()),
   ]).then(([wasmModule, wasmJS, worklet]) => {
     loadedFiles.wasmURL = wasmURL;
     loadedFiles.wasmModule = wasmModule;
