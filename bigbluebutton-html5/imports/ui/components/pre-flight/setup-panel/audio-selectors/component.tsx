@@ -59,7 +59,6 @@ const PreFlightAudioSelectors: React.FC<PreFlightAudioSelectorsProps> = ({ liste
     (getStoredAudioInputDeviceId() as string) || '',
   );
   const { enableDynamicAudioDeviceSelection } = window.meetingClientSettings.public.app;
-  // @ts-ignore - temporary while hybrid (meteor+GraphQl)
   const managerInputDeviceId = useReactiveVar(AudioManager._inputDeviceId.value) as string | null;
   // @ts-ignore - temporary while hybrid (meteor+GraphQl)
   const outputDeviceId = useReactiveVar(AudioManager._outputDeviceId.value) as string;

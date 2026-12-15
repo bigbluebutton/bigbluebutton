@@ -64,8 +64,6 @@ const RecordingNotifyModal: React.FC<RecordingNotifyModalProps> = ({
       extraInfo: {},
     }, 'The user is reminded that recording commences. The user pressed Leave.');
     userLeaveMeeting();
-    // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-    // @ts-ignore Session is a global variable in Meteor
     Session.setItem('codeError', LOGOUT_CODE);
     toggleShouldNotify();
   }, []);

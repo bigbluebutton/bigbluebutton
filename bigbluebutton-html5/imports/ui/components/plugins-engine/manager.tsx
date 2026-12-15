@@ -29,9 +29,6 @@ import { PLUGIN_DATA_CHANNEL_PUBLIC_SUBSCRIPTION, PLUGIN_DATA_CHANNEL_PRIVATE_SU
 import { mergeDataChannelEntries } from './data-channel/utils';
 
 const PluginsEngineManager = (props: PluginsEngineManagerProps) => {
-  // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-  // @ts-ignore - temporary, while meteor exists in the project
-
   const { pluginConfig } = props;
   // If there is no plugin to load, the engine simply returns null
 

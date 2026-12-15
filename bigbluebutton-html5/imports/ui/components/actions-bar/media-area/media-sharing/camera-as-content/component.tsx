@@ -55,7 +55,6 @@ const CameraAsContentView: React.FC<CameraAsContentViewProps> = ({
 }) => {
   const { formatMessage } = intl;
   const ejectPresentationAreaContent = useEjectPresentationAreaContent();
-  // @ts-ignore
   const settingsStorage = window.meetingClientSettings.public.app.userSettingsStorage;
   const initialWebcamDeviceId = useStorageKey('WebcamDeviceId', settingsStorage) as string || null;
   const [isTransitioning, setIsTransitioning] = useState(false);

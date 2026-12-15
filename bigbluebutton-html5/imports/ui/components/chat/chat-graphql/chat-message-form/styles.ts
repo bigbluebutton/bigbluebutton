@@ -93,7 +93,6 @@ const Input = styled(TextareaAutosize)`
   }
 `;
 
-// @ts-ignore - as button comes from JS, we can't provide its props
 const SendButton = styled(Button)`
   align-self: center;
   font-size: 0.9rem;
@@ -117,7 +116,6 @@ const SendButton = styled(Button)`
 
 const EmojiButtonWrapper = styled.div``;
 
-// @ts-ignore - as button comes from JS, we can't provide its props
 const EmojiButton = styled(Button)`
   margin:0 0 0 ${smPaddingX};
   background: transparent !important;

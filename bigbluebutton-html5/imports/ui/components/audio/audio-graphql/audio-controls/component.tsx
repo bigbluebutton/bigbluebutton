@@ -208,7 +208,6 @@ export const AudioControlsContainer: React.FC = () => {
   const isHangingUp = useReactiveVar(AudioManager._isHangingUp.value) as boolean;
   // @ts-ignore - temporary while hybrid (meteor+GraphQl)
   const isEchoTest = useReactiveVar(AudioManager._isEchoTest.value) as boolean;
-  // @ts-ignore
   const audioInputDevice = useReactiveVar(AudioManager._inputDeviceId.value);
 
   const isClientConnected = useReactiveVar(connectionStatus.getConnectedStatusVar());

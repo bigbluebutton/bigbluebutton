@@ -117,8 +117,6 @@ const TalkingIndicatorItem: React.FC<TalkingIndicatorItemProps> = ({
         $moderator={isTalkingUserMod}
         key={userId}
         onClick={() => {
-          // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-          // @ts-ignore - call signature is misse due the function being wrapped
           muteUser(userId, muted, isMuteActionAvailable, toggleVoice);
         }}
         label={name}

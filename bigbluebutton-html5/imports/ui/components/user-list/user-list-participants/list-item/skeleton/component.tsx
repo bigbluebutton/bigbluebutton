@@ -17,8 +17,6 @@ const SkeletonUserListItem: React.FC<SkeletonUserListItemProps> = ({
   enableAnimation = true,
 }) => {
   const Settings = getSettingsSingletonInstance();
-  // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-  // @ts-ignore - temporary while settings are still in .js
   const { isRTL } = Settings.application;
 
   return (

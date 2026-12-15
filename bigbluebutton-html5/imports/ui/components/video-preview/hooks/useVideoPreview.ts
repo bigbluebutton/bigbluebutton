@@ -348,7 +348,6 @@ export const useVideoPreview = ({
     deviceId?: string | null,
     stream?: BBBVideoStream | null,
   ): Promise<boolean> => {
-    // @ts-ignore
     const ENABLE_CAMERA_BRIGHTNESS = window.meetingClientSettings.public.app.enableCameraBrightness;
     const CAMERA_BRIGHTNESS_AVAILABLE = ENABLE_CAMERA_BRIGHTNESS && isVirtualBackgroundSupported();
     // Callers that name a stream want the effect on that one: the camera may have been
@@ -475,7 +474,6 @@ export const useVideoPreview = ({
   }, [webcamDeviceId.current]);
 
   const startCameraBrightness = useCallback(async (initialState = DEFAULT_BRIGHTNESS_STATE) => {
-    // @ts-ignore
     const ENABLE_CAMERA_BRIGHTNESS = window.meetingClientSettings.public.app.enableCameraBrightness;
     const CAMERA_BRIGHTNESS_AVAILABLE = ENABLE_CAMERA_BRIGHTNESS && isVirtualBackgroundSupported();
 
@@ -504,7 +502,6 @@ export const useVideoPreview = ({
   }, [startVirtualBackground]);
 
   const setCameraBrightnessCb = useCallback(async (newBrightness: number, deviceId?: string | null) => {
-    // @ts-ignore
     const ENABLE_CAMERA_BRIGHTNESS = window.meetingClientSettings.public.app.enableCameraBrightness;
     const CAMERA_BRIGHTNESS_AVAILABLE = ENABLE_CAMERA_BRIGHTNESS && isVirtualBackgroundSupported();
 
@@ -521,7 +518,6 @@ export const useVideoPreview = ({
   }, [startCameraBrightness, wholeImageBrightness, isCameraShared, webcamDeviceId.current]);
 
   const handleBrightnessAreaChange = useCallback(async () => {
-    // @ts-ignore
     const ENABLE_CAMERA_BRIGHTNESS = window.meetingClientSettings.public.app.enableCameraBrightness;
     const CAMERA_BRIGHTNESS_AVAILABLE = ENABLE_CAMERA_BRIGHTNESS && isVirtualBackgroundSupported();
 
@@ -749,7 +745,6 @@ export const useVideoPreview = ({
 
   const initializeCameras = useCallback(() => {
     if (deviceInfo.hasMediaDevices) {
-      // @ts-ignore
       const SKIP_INITIAL_ENUM = window.meetingClientSettings.public.media.skipInitialCamEnumeration;
       if (SKIP_INITIAL_ENUM) {
         populatePreview({

@@ -74,7 +74,6 @@ const Notifications: React.FC = () => {
         <Styled.ContentMessage>
           <FormattedMessage
             id={notification.messageId}
-            // @ts-ignore - JS code
             values={resolvedValues}
             description={notification.messageDescription}
           />
@@ -86,14 +85,12 @@ const Notifications: React.FC = () => {
         <>
           <FormattedMessage
             id="app.notification.presenterRequestApproved.title"
-            // @ts-ignore - JS code
             values={{ presenterName: <strong>{notification.messageValues.presenterName}</strong> }}
             description="Title for presenter request approved notification"
           />
           <Styled.ContentMessage>
             <FormattedMessage
               id={notification.messageId}
-              // @ts-ignore - JS code
               values={resolvedValues}
               description={notification.messageDescription}
             />
@@ -106,7 +103,6 @@ const Notifications: React.FC = () => {
       notify(
         <FormattedMessage
           id={notification.messageId}
-          // @ts-ignore - JS code
           values={resolvedValues}
           description={notification.messageDescription}
         />,

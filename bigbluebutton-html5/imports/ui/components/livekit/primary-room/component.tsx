@@ -150,7 +150,6 @@ const PrimaryObserver: React.FC<PrimaryObserverProps> = ({ room, url, usingAudio
   useEffect(() => {
     if (!usingAudio) return undefined;
 
-    // @ts-ignore - AudioManager.bridge is any of the audio bridges
     const micRoomKey = AudioManager.bridge?.micRoomKey;
     // AudioManager is only concerned with the primary room's microphone for now.
     const ownsMic = micRoomKey === undefined || micRoomKey === PRIMARY_KEY;

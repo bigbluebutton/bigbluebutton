@@ -246,7 +246,6 @@ const RaisedHandsListItem: React.FC<RaisedHandsListItemProps> = ({
 
         <RaisedHandsStyles.EmojiContainer>
           {isReactionsEnabled ? (
-            // @ts-ignore
             <em-emoji emoji={handEmoji} native={handEmoji.native} size={emojiSize} />
           ) : (
             <Icon iconName="hand" />

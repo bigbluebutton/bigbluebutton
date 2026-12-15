@@ -53,7 +53,6 @@ const getCameraCaptureSettings = (stream: MediaStream): CaptureSettings => {
 };
 
 const getVisibleProfiles = (): CameraProfile[] => {
-  // @ts-ignore
   const profiles = window.meetingClientSettings.public.kurento?.cameraProfiles ?? [];
 
   return profiles.filter((p: CameraProfile) => !p.hidden);
@@ -243,7 +242,6 @@ const resolveExplicitPresets = (
 export const getCameraPublishOptions = (
   stream: MediaStream,
 ): Partial<TrackPublishOptions> => {
-  // @ts-ignore
   const configPresets = window.meetingClientSettings.public.media?.livekit?.camera?.presets;
 
   const presets = configPresets?.length

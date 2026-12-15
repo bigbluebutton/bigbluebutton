@@ -606,7 +606,6 @@ export default class LiveKitAudioBridge extends BaseAudioBridge {
   private handleLocalTrackMuted(publication: TrackPublication): void {
     if (!LiveKitAudioBridge.isMicrophonePublication(publication)) return;
 
-    // @ts-ignore
     const LIVEKIT_SETTINGS = window.meetingClientSettings.public.media?.livekit?.audio;
     const unpublishAfterMuteMs = LIVEKIT_SETTINGS?.unpublishAfterMuteMs ?? DEFAULT_UNPUBLISH_AFTER_MUTE_MS;
     const { trackSid, isMuted, trackName } = publication;
@@ -946,9 +945,6 @@ export default class LiveKitAudioBridge extends BaseAudioBridge {
     return true;
   }
 
-  // Typings for setInputStream are absent in base class and needs to be corrected
-  // there and in audio-manager
-  // @ts-ignore
   setInputStream(stream: MediaStream | null, options: SetInputStreamOptions = {}): Promise<void> {
     const { deviceId = null, force = false } = options;
     const streamDeviceId = MediaStreamUtils.extractDeviceIdFromStream(stream, 'audio');
@@ -1850,7 +1846,6 @@ export default class LiveKitAudioBridge extends BaseAudioBridge {
     let micRoom: Room | undefined;
 
     try {
-      // @ts-ignore
       const LIVEKIT_SETTINGS = window.meetingClientSettings.public.media?.livekit?.audio;
       const basePublishOptions: TrackPublishOptions = LIVEKIT_SETTINGS?.publishOptions
         || LIVEKIT_AUDIO_PUBLISH_OPTIONS;

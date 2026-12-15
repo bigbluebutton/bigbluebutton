@@ -152,7 +152,6 @@ const CrowdActionButtons: React.FC = () => {
           />
         </Styled.ActionButtonWrapper>
         {isReactionsEnabled && (
-          // @ts-ignore - button is js component
           <Styled.ClearReactionsButton
             label={intl.formatMessage(intlMessages.clearAllReactionsLabel)}
             tooltipLabel={intl.formatMessage(intlMessages.clearAllReactionsDescription)}

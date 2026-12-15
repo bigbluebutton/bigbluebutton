@@ -103,7 +103,6 @@ export const useSpeechVoices = (): string[] | null | undefined => {
 
 export const setAudioCaptions = (value: boolean) => {
   setAudioCaptionEnable(value);
-  // @ts-ignore - Exist while we have meteor in the project
   Session.setItem('audioCaptions', value);
 };
 
@@ -139,7 +138,6 @@ export const getLocaleName = (locale: string) => {
 
 export const getCaptionsTermsLink = (locale: string) => {
   const DEFAULT_LOCALE = 'en-US';
-  // @ts-ignore
   const terms = window.meetingClientSettings.public.app.audioCaptions.terms || {};
   if (Object.keys(terms).includes(locale)) return terms[locale];
   return terms[DEFAULT_LOCALE];
