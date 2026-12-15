@@ -1,5 +1,5 @@
 import { test } from '../core/setup/fixtures';
-import { PLUGIN_MANIFEST_URL, pluginCreateParameter, Telemetry, TELEMETRY_OFF, TELEMETRY_ON } from './telemetry';
+import { Telemetry, TELEMETRY_OFF, TELEMETRY_ON } from './telemetry';
 
 // Client performance telemetry (public.app.telemetry), read through the debug window
 test.describe.parallel('Client telemetry', { tag: '@ci' }, () => {
@@ -15,15 +15,16 @@ test.describe.parallel('Client telemetry', { tag: '@ci' }, () => {
     await telemetry.performanceSectionAbsentWhenOff();
   });
 
-  test('Plugin load is measured and attributed to the plugin', async ({ browser, context, page }, testInfo) => {
-    test.skip(!PLUGIN_MANIFEST_URL, 'needs PLUGIN_MANIFEST_URL pointing at a plugin manifest.json');
+  test('Plugin load is measured and attributed to the plugin', async ({
+    browser,
+    context,
+    page,
+    request,
+  }, testInfo) => {
     const telemetry = new Telemetry(browser, context);
-    await telemetry.initModPage(page, {
-      testInfo,
-      clientSettingsOverrides: TELEMETRY_ON,
-      createParameter: pluginCreateParameter(PLUGIN_MANIFEST_URL!),
-    });
-    await telemetry.pluginLoadIsMeasured(PLUGIN_MANIFEST_URL!);
+    const createParameter = await telemetry.stubPlugin(context, request);
+    await telemetry.initModPage(page, { testInfo, clientSettingsOverrides: TELEMETRY_ON, createParameter });
+    await telemetry.pluginLoadIsMeasured();
   });
 
   test('Repro trail records controls and never typed text', async ({ browser, context, page }, testInfo) => {

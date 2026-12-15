@@ -1,8 +1,9 @@
-import { expect } from '@playwright/test';
+import { APIRequestContext, BrowserContext, expect, test } from '@playwright/test';
 
 import { openPublicChat } from '../chat/util';
 import { elements as e } from '../core/elements';
 import { ClientSettingsOverrides } from '../core/page';
+import { parameters } from '../core/parameters';
 import { MultiUsers } from '../user/multiusers';
 
 // Both set telemetry.enabled explicitly, so the result does not depend on the server's settings.
@@ -16,11 +17,6 @@ export const TELEMETRY_OFF: ClientSettingsOverrides = {
 
 const SUMMARY_KINDS = 6;
 const PLUGIN_METRIC = 'bbb.client.plugin.duration';
-
-// The plugin test needs a plugin server; it runs only when this points at a manifest.json
-export const { PLUGIN_MANIFEST_URL } = process.env;
-export const pluginCreateParameter = (manifestUrl: string) =>
-  `pluginManifests=${encodeURIComponent(JSON.stringify([{ url: manifestUrl }]))}`;
 
 interface SeriesItem {
   metric: string;
@@ -47,6 +43,29 @@ declare global {
 }
 
 export class Telemetry extends MultiUsers {
+  pluginName?: string;
+
+  // Loads the manifest at PLUGIN_STUB_MANIFEST_URL (the CI job serves one) with its script replaced
+  // by an empty one: the script load is still timed, and no plugin has to be built. bbb-web rejects
+  // loopback and private manifest URLs, hence a manifest the server can reach instead of one served
+  // by the test. Returns the create parameter that adds it to the meeting.
+  async stubPlugin(context: BrowserContext, request: APIRequestContext): Promise<string> {
+    const manifestUrl = parameters.pluginStubManifestUrl;
+    test.skip(!manifestUrl, 'PLUGIN_STUB_MANIFEST_URL is not set');
+    const response = await request.get(manifestUrl!);
+    expect(response.ok(), `should fetch the plugin manifest at ${manifestUrl}`).toBeTruthy();
+    const manifest = await response.json();
+    expect(manifest.name, 'should find the plugin name in the manifest').toBeTruthy();
+    this.pluginName = manifest.name;
+    // akka appends ?version=<manifest version> to the entrypoint, so match without the query
+    const entrypoint = new URL(manifest.javascriptEntrypointUrl, manifestUrl);
+    await context.route(
+      (url) => url.origin === entrypoint.origin && url.pathname === entrypoint.pathname,
+      (route) => route.fulfill({ contentType: 'text/javascript', body: '' }),
+    );
+    return `pluginManifests=${encodeURIComponent(JSON.stringify([{ url: manifestUrl }]))}`;
+  }
+
   async openDebugWindow() {
     await this.modPage.page.keyboard.press('Alt+KeyK');
     await this.modPage.hasElement(e.debugWindow, 'should open the debug window with its shortcut');
@@ -84,14 +103,12 @@ export class Telemetry extends MultiUsers {
     expect(exposed, 'should not expose the telemetry global with telemetry off').toBe(false);
   }
 
-  // The plugin from PLUGIN_MANIFEST_URL: its script load is timed and attributed to it by name, and it
-  // shows in the Plugins table. Checked by name because the server may load other plugins in every
-  // meeting, and any of them would satisfy a check for "some plugin".
-  async pluginLoadIsMeasured(manifestUrl: string) {
-    const manifest = await this.modPage.page.request.get(manifestUrl);
-    expect(manifest.ok(), `should fetch the plugin manifest at ${manifestUrl}`).toBeTruthy();
-    const { name: pluginName } = await manifest.json();
-    expect(pluginName, 'should find the plugin name in the manifest').toBeTruthy();
+  // The plugin from stubPlugin(): its script load is timed and attributed to it by name, and it shows
+  // in the Plugins table. Checked by name because the server may load other plugins in every meeting,
+  // and any of them would satisfy a check for "some plugin".
+  async pluginLoadIsMeasured() {
+    const { pluginName } = this;
+    expect(pluginName, 'should stub a plugin first').toBeTruthy();
 
     const pluginPhases = () =>
       this.modPage.page.evaluate(
