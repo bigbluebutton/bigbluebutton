@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.Set;
 
 @ContentTypeConstraint
-public class JoinMeeting extends RequestWithChecksum<JoinMeeting.Params> {
+public class JoinMeeting extends RequestWithChecksum {
 
     public enum Params implements RequestParameters {
         MEETING_ID("meetingID"),
@@ -73,32 +73,16 @@ public class JoinMeeting extends RequestWithChecksum<JoinMeeting.Params> {
         return Collections.emptySet();
     }
 
-    public String getMeetingID() {
-        return meetingID;
-    }
-
     public void setMeetingID(String meetingID) {
         this.meetingID = meetingID;
-    }
-
-    public String getUserID() {
-        return userID;
     }
 
     public void setUserID(String userID) {
         this.userID = userID;
     }
 
-    public String getFullName() {
-        return fullName;
-    }
-
     public void setFullName(String fullName) {
         this.fullName = fullName;
-    }
-
-    public String getPassword() {
-        return password;
     }
 
     public void setPassword(String password) {
@@ -107,37 +91,9 @@ public class JoinMeeting extends RequestWithChecksum<JoinMeeting.Params> {
 
     public void setGuestString(String guestString) { this.guestString = guestString; }
 
-    public Boolean getGuest() {
-        return guest;
-    }
-
-    public void setGuest(Boolean guest) {
-        this.guest = guest;
-    }
-
     public void setAuthString(String authString) { this.authString = authString; }
 
-    public Boolean getAuth() {
-        return auth;
-    }
-
-    public void setAuth(Boolean auth) {
-        this.auth = auth;
-    }
-
     public void setCreateTimeString(String createTimeString) { this.createTimeString = createTimeString; }
-
-    public Long getCreateTime() {
-        return createTime;
-    }
-
-    public void setCreateTime(Long createTime) {
-        this.createTime = createTime;
-    }
-
-    public String getRole() {
-        return role;
-    }
 
     public void setRole(String role) {
         this.role = role;

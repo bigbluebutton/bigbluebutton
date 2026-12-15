@@ -9,21 +9,20 @@
   "packages": {
     "org.bigbluebutton.api": {
       "methods": {
-        "covered": 296,
-        "missed": 55
+        "covered": 295,
+        "missed": 42
       },
       "lines": {
-        "covered": 1847,
-        "missed": 354
+        "covered": 1846,
+        "missed": 318
       },
       "branches": {
-        "covered": 603,
-        "missed": 232
+        "covered": 602,
+        "missed": 225
       },
       "reached": [
         "ApiErrors#<init>",
         "ApiErrors#getErrors",
-        "ApiErrors#hasErrors",
         "ApiErrors#nonUniqueVoiceBridgeError",
         "LearningDashboardService#<clinit>",
         "LearningDashboardService#<init>",
@@ -734,32 +733,18 @@
         "UserStatusChanged#<init>"
       ]
     },
-    "org.bigbluebutton.api.model.constraint": {
-      "methods": {
-        "covered": 0,
-        "missed": 3
-      },
-      "lines": {
-        "covered": 0,
-        "missed": 12
-      },
-      "branches": {
-        "covered": 0,
-        "missed": 0
-      }
-    },
     "org.bigbluebutton.api.model.request": {
       "methods": {
         "covered": 101,
-        "missed": 41
+        "missed": 2
       },
       "lines": {
-        "covered": 219,
-        "missed": 49
+        "covered": 218,
+        "missed": 2
       },
       "branches": {
-        "covered": 57,
-        "missed": 3
+        "covered": 56,
+        "missed": 2
       },
       "reached": [
         "CreateMeeting#<init>",
@@ -868,11 +853,11 @@
     "org.bigbluebutton.api.model.shared": {
       "methods": {
         "covered": 13,
-        "missed": 7
+        "missed": 0
       },
       "lines": {
-        "covered": 26,
-        "missed": 12
+        "covered": 25,
+        "missed": 0
       },
       "branches": {
         "covered": 0,
@@ -897,15 +882,15 @@
     "org.bigbluebutton.api.model.validator": {
       "methods": {
         "covered": 48,
-        "missed": 3
+        "missed": 0
       },
       "lines": {
         "covered": 152,
-        "missed": 15
+        "missed": 6
       },
       "branches": {
         "covered": 78,
-        "missed": 17
+        "missed": 11
       },
       "reached": [
         "ContentTypeValidator#<clinit>",
@@ -1128,8 +1113,8 @@
         "missed": 12
       },
       "lines": {
-        "covered": 420,
-        "missed": 123
+        "covered": 422,
+        "missed": 121
       },
       "branches": {
         "covered": 112,
@@ -1924,12 +1909,12 @@
         "missed": 49
       },
       "lines": {
-        "covered": 1270,
-        "missed": 518
+        "covered": 1261,
+        "missed": 527
       },
       "branches": {
-        "covered": 270,
-        "missed": 256
+        "covered": 266,
+        "missed": 260
       },
       "reached": [
         "CountingPageException#<init>",
@@ -2267,15 +2252,15 @@
     "org.bigbluebutton.web.controllers": {
       "methods": {
         "covered": 241,
-        "missed": 39
+        "missed": 28
       },
       "lines": {
-        "covered": 1756,
-        "missed": 433
+        "covered": 1731,
+        "missed": 336
       },
       "branches": {
-        "covered": 1135,
-        "missed": 1203
+        "covered": 1111,
+        "missed": 1147
       },
       "reached": [
         "ApiController#<clinit>",
@@ -2359,13 +2344,13 @@
         "ApiController#isMeetingRunning{}{6}",
         "ApiController#isPresentationUrlSyntaxValid",
         "ApiController#join{}{10}",
-        "ApiController#join{}{11}",
-        "ApiController#join{}{12}",
-        "ApiController#join{}{13}",
         "ApiController#join{}{1}",
         "ApiController#join{}{2}",
         "ApiController#join{}{3}",
         "ApiController#join{}{4}",
+        "ApiController#join{}{5}",
+        "ApiController#join{}{6}",
+        "ApiController#join{}{7}",
         "ApiController#join{}{8}",
         "ApiController#join{}{9}",
         "ApiController#learningDashboard{}{1}",
@@ -2398,11 +2383,11 @@
         "ApiController#respondWithConference{}{2}",
         "ApiController#respondWithConference{}{3}",
         "ApiController#respondWithErrors",
+        "ApiController#respondWithErrors{}{1}",
         "ApiController#respondWithErrors{}{2}",
         "ApiController#respondWithErrors{}{3}",
         "ApiController#respondWithErrors{}{4}",
         "ApiController#respondWithErrors{}{5}",
-        "ApiController#respondWithErrors{}{6}",
         "ApiController#respondWithInsertDocument",
         "ApiController#respondWithInsertDocumentRateLimited",
         "ApiController#respondWithInsertDocument{}{1}",
@@ -2629,8 +2614,8 @@
         "missed": 1
       },
       "lines": {
-        "covered": 132,
-        "missed": 33
+        "covered": 135,
+        "missed": 30
       },
       "branches": {
         "covered": 15,
@@ -2695,16 +2680,16 @@
   },
   "total": {
     "methods": {
-      "covered": 2207,
-      "missed": 425
+      "covered": 2206,
+      "missed": 349
     },
     "lines": {
-      "covered": 9806,
-      "missed": 2357
+      "covered": 9774,
+      "missed": 2148
     },
     "branches": {
-      "covered": 3145,
-      "missed": 2437
+      "covered": 3115,
+      "missed": 2371
     }
   }
 }
