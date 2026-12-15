@@ -14,6 +14,7 @@ import {
   setUserSelectedListenOnly,
 } from '/imports/ui/components/audio/service';
 import meetingStaticData from '/imports/ui/core/singletons/meetingStaticData';
+import KEYS from '/imports/utils/keys';
 
 const MUTED_KEY = 'muted';
 const PREV_SPEAKER_LEVEL_KEY = 'prevSpeakerLevel';
@@ -127,6 +128,36 @@ export const toggleMuteMicrophoneSystem = (
   toggleVoice: (userId: string, muted: boolean) => void,
 ) => {
   return toggleMute(muted, toggleVoice, 'system_action');
+};
+
+const MODIFIER_KEYS = ['Alt', 'AltGraph', 'Control', 'Meta', 'Shift'];
+const PUSH_TO_TALK_KEY_LABELS: Record<string, string> = {
+  ControlLeft: 'Left Ctrl',
+  ControlRight: 'Right Ctrl',
+  AltLeft: 'Left Alt',
+  AltRight: 'Right Alt',
+  ShiftLeft: 'Left Shift',
+  ShiftRight: 'Right Shift',
+  Control: 'Ctrl',
+  ' ': 'Space',
+};
+
+const getPushToTalkKey = (): string => window.meetingClientSettings.public.app.pushToTalkKey || KEYS.m;
+
+export const isPushToTalkKey = (event: KeyboardEvent) => {
+  const key = getPushToTalkKey();
+  return event.key === key || event.code === key;
+};
+
+// A modifier held as the push-to-talk key sets its own flag (event.ctrlKey for ControlRight)
+export const isModifierKey = (event: KeyboardEvent) => MODIFIER_KEYS.includes(event.key);
+
+export const getPushToTalkKeyLabel = (): string => {
+  const key = getPushToTalkKey();
+  if (PUSH_TO_TALK_KEY_LABELS[key]) return PUSH_TO_TALK_KEY_LABELS[key];
+  const physicalKey = /^(?:Key|Digit)(.)$/.exec(key);
+  if (physicalKey) return physicalKey[1];
+  return key.length === 1 ? key.toUpperCase() : key;
 };
 
 export const startPushToTalk = (toggleVoice: (userId: string, muted: boolean) => void) => {

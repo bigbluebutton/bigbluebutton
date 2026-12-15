@@ -8,6 +8,7 @@ import {
 import deviceInfo from '/imports/utils/deviceInfo';
 import withShortcutHelper from '/imports/ui/services/shortcuts/withShortcutHelper';
 import { getAccessKeyModifier } from './service';
+import { getPushToTalkKeyLabel } from '/imports/ui/components/audio/audio-graphql/audio-controls/input-stream-live-selector/service';
 import { useIsChatEnabled } from '/imports/ui/services/features';
 import { uniqueId } from '/imports/utils/string-utils';
 import Styled from './styles';
@@ -319,7 +320,7 @@ const ShortcutHelpComponent: React.FC<ShortcutHelpComponentProps> = ({
 
   const ptt = renderItem(
     `${intl.formatMessage(intlMessages.pushToTalkDesc)}`,
-    'M',
+    getPushToTalkKeyLabel(),
   );
 
   generalShortcutItems.splice(3, 0, ptt);

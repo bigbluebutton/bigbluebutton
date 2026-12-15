@@ -94,6 +94,7 @@ export interface App {
   userSettingsStorage: 'local' | 'session'
   defaultSettings: DefaultSettings
   showShortcutsInTooltips: boolean
+  pushToTalkKey: string
   shortcuts: Shortcuts
   branding: Branding
   connectionTimeout: number

@@ -317,6 +317,10 @@ public:
     # The modifier shown follows the user's browser/OS (Alt, Alt + Shift, Control + Option).
     # Not shown on mobile devices. Can be overridden per user with userdata-bbb_show_shortcuts_in_tooltips
     showShortcutsInTooltips: true
+    # Key held for push-to-talk. Matched against KeyboardEvent.key and KeyboardEvent.code: a character (m)
+    # follows the keyboard layout, a key name (KeyM, F9, ControlRight) is the physical key. A modifier key
+    # such as ControlRight works on its own.
+    pushToTalkKey: m
     # Access key of each client shortcut (Alt + key; Shift + Alt + key on Firefox).
     # The entry names are fixed: they are what userdata-bbb_shortcuts lists.
     shortcuts:

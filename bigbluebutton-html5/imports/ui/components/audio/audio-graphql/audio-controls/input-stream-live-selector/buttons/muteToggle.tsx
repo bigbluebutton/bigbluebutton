@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useCallback } from 'react';
 import cx from 'classnames';
 import { defineMessages, useIntl } from 'react-intl';
-import KEYS from '/imports/utils/keys';
 import deviceInfo from '/imports/utils/deviceInfo';
 import Styled from '../styles';
 import { useShortcut } from '/imports/ui/core/hooks/useShortcut';
@@ -15,6 +14,9 @@ import {
   startPushToTalk,
   stopPushToTalk,
   isMutedAlertEnabled,
+  isPushToTalkKey,
+  isModifierKey,
+  getPushToTalkKeyLabel,
 } from '../service';
 import {
   muteLoadingState,
@@ -86,7 +88,7 @@ export const MuteToggle: React.FC<MuteToggleProps> = ({
   const label = muted ? intl.formatMessage(unmuteAudioLabel)
     : intl.formatMessage(intlMessages.muteAudio);
   const pushToTalkHint = pushToTalkEnabled
-    ? `${intl.formatMessage(intlMessages.pushToTalk)}: M`
+    ? `${intl.formatMessage(intlMessages.pushToTalk)}: ${getPushToTalkKeyLabel()}`
     : undefined;
   const tooltipLabel = withShortcut(label, toggleMuteShourtcut, pushToTalkHint);
   const Settings = getSettingsSingletonInstance();
@@ -108,9 +110,8 @@ export const MuteToggle: React.FC<MuteToggleProps> = ({
     if (
       !pushToTalkEnabled
         || cooldownActive.current
-        || event.key !== KEYS.m
-        || event.altKey
-        || event.ctrlKey
+        || !isPushToTalkKey(event)
+        || ((event.altKey || event.ctrlKey) && !isModifierKey(event))
         || isInputField
     ) return;
 

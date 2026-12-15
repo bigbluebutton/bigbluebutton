@@ -173,6 +173,7 @@ export const meetingClientSettingsInitialValues: MeetingClientSettings = {
         },
       },
       showShortcutsInTooltips: true,
+      pushToTalkKey: 'm',
       shortcuts: {
         openOptions: {
           accesskey: 'O',
