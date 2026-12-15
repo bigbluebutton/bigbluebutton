@@ -145,9 +145,11 @@ const BackButtonIcon = styled(ExpandCircleDownIcon)`
   color: ${colorPrimary};
 `;
 
-const SubHeaderTitle = styled.span`
+const SubHeaderTitle = styled.h3`
   font-size: 1.1rem;
+  font-weight: inherit;
   color: ${appsPanelTextColor};
+  margin: 0;
   margin-left: 0.5rem;
   flex-grow: 1;
   text-align: left;

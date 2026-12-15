@@ -70,6 +70,7 @@ target "web" {
   contexts = {
     java-base          = "target:_java-base"
     bbb-common-web     = "target:_bbb-common-web"
+    bbb-config         = "./bigbluebutton-config"
     slides             = "./bigbluebutton-config/slides"
     html5-config       = "./bigbluebutton-html5/private/config"
     libreoffice-assets = "./bbb-libreoffice/assets"

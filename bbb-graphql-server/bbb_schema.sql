@@ -48,7 +48,9 @@ create unlogged table "meeting" (
 	"endedAt" timestamp with time zone,
 	"endedReasonCode" varchar(200),
 	"endedBy" varchar(50),
-	"roomMode" varchar(32) default ''
+	"roomMode" varchar(32) default '',
+	-- The room as created, kept so a room mode switch can bring back what the previous mode set.
+	"roomBaseSettings" jsonb
 );
 ALTER TABLE "meeting" ADD COLUMN "createdAt" timestamp with time zone GENERATED ALWAYS AS (to_timestamp("createdTime"::double precision / 1000)) STORED;
 ALTER TABLE "meeting" ADD COLUMN "ended" boolean GENERATED ALWAYS AS ("endedAt" is not null) STORED;
@@ -788,6 +790,14 @@ SELECT "user_voice".*
 FROM "user_voice"
 WHERE "user_voice"."joined" is true;
 
+-- This view is used ONLY for the `voice` relationship of v_user (user list, raised hands,
+-- audio-only users, grid...). Its permission must never reference a per-user session variable
+-- (X-Hasura-UserId, X-Hasura-LockedUserId...): that would make Hasura run the user list once per
+-- connected user instead of once per meeting. The current user's own voice is served by
+-- user_current.voice (v_user_voice). See bbb-graphql-server/scripts/check-userlist-cohort-safety.py
+CREATE OR REPLACE VIEW "v_user_list_voice" AS
+SELECT * FROM "v_user_voice";
+
 --Populate voiceActivityAt to provide users that are active in audio via stream subscription using the view v_user_voice_activity
 CREATE OR REPLACE FUNCTION "update_user_voice_voiceActivityAt_trigger_func"() RETURNS TRIGGER AS $$
 BEGIN
@@ -863,6 +873,13 @@ SELECT * FROM "user_camera";
 
 -- this view will be used specifically for the join with user_current
 CREATE OR REPLACE VIEW "v_user_current_camera" AS
+SELECT * FROM "user_camera";
+
+-- This view is used ONLY for the `cameras` relationship of v_user (user list, grid...).
+-- Its permission must never reference a per-user session variable (see v_user_list_voice).
+-- The current user's own cameras are served by user_current.cameras (v_user_current_camera)
+-- and by the user_camera root field (v_user_camera).
+CREATE OR REPLACE VIEW "v_user_list_camera" AS
 SELECT * FROM "user_camera";
 
 --Maintain user.camerasCount with the count of rows in user_camera for the same (meetingId, userId)
@@ -1624,6 +1641,9 @@ CREATE UNLOGGED TABLE "pres_page" (
 	"num" integer,
 	"urlsJson" jsonb,
 	"content" TEXT,
+	"speakerNotes" TEXT,
+	"speakerNotesJson" jsonb,
+	"slideTitle" TEXT,
 	"slideRevealed" boolean default false,
 	"current" boolean,
 	"xOffset" NUMERIC,
@@ -1710,6 +1730,18 @@ SELECT pres_presentation."meetingId",
     pres_page."uploadCompleted",
     pres_page."infiniteWhiteboard",
     pres_page."fitToWidth"
+FROM pres_page
+JOIN pres_presentation ON pres_presentation."presentationId" = pres_page."presentationId";
+
+CREATE OR REPLACE VIEW public."v_pres_page_speakerNotes" AS
+SELECT pres_presentation."meetingId",
+    pres_page."presentationId",
+    pres_page."pageId",
+    pres_page.num,
+    CASE WHEN pres_presentation."current" IS TRUE AND pres_page."current" IS TRUE THEN true ELSE false END AS "isCurrentPage",
+    pres_page."speakerNotes",
+    pres_page."speakerNotesJson",
+    pres_page."slideTitle"
 FROM pres_page
 JOIN pres_presentation ON pres_presentation."presentationId" = pres_page."presentationId";
 

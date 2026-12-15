@@ -63,6 +63,7 @@ Patched_Patched_getBreakoutData
 Patched_PollResults
 Patched_PresentationsSubscription
 Patched_RaisedHandUsers
+Patched_RoomBaseSettings
 Patched_Screenshare
 Patched_Timer
 Patched_UserListSubscription
@@ -124,6 +125,7 @@ PresentationSetZoom
 PresentationsSubscription
 RaisedHandUsers
 RequestPresentationUploadToken
+RoomBaseSettings
 Screenshare
 SetAway
 SetCameraPinned
@@ -139,6 +141,7 @@ SetRaiseHand
 SetReactionEmoji
 SetRecordingStatus
 SetRole
+SetRoomMode
 SetSpeechLocale
 SetSyncWithPresenterLayout
 SetUserLocked

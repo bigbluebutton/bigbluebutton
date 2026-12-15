@@ -2,6 +2,7 @@ import React from 'react';
 import { defineMessages, MessageDescriptor } from 'react-intl';
 import SchoolIcon from '@mui/icons-material/School';
 import GroupsIcon from '@mui/icons-material/Groups';
+import { RoomModePreset } from './settings';
 
 export interface RoomModeDefinition {
   // Stored as meeting.roomMode: the server accepts ^[a-z][a-z0-9-]{0,31}$.
@@ -9,8 +10,18 @@ export interface RoomModeDefinition {
   icon: React.ElementType;
   name: MessageDescriptor;
   hint: MessageDescriptor;
-  dataTest: string;
+  // Appended to the data-test prefix of the place that lists the mode.
+  testId: string;
+  // What picking the mode applies.
+  preset: RoomModePreset;
 }
+
+// Both modes leave the cameras visible to everyone and keep the locks on join,
+// or the other locks would miss whoever arrives later.
+const AUTOMATIC = {
+  webcamsOnlyForModerator: false,
+  lockOnJoin: true,
+};
 
 const intlMessages = defineMessages({
   className: {
@@ -43,14 +54,36 @@ const ROOM_MODES: RoomModeDefinition[] = [
     icon: SchoolIcon,
     name: intlMessages.className,
     hint: intlMessages.classHint,
-    dataTest: 'preFlightRoomModeClass',
+    testId: 'Class',
+    // A presenter leads, so presenting goes through a moderator and everyone
+    // can draw. The waiting room is left as it is.
+    preset: {
+      editable: {
+        joinMuted: true,
+        publicChat: true,
+        presenterPolicy: 'requireApproval',
+        whiteboard: true,
+      },
+      automatic: AUTOMATIC,
+    },
   },
   {
     id: 'meeting',
     icon: GroupsIcon,
     name: intlMessages.meetingName,
     hint: intlMessages.meetingHint,
-    dataTest: 'preFlightRoomModeMeeting',
+    testId: 'Meeting',
+    // Everyone takes part: anyone can present, the whiteboard stays the
+    // presenter's. The waiting room is left as it is.
+    preset: {
+      editable: {
+        joinMuted: true,
+        publicChat: true,
+        presenterPolicy: 'freeForAll',
+        whiteboard: false,
+      },
+      automatic: AUTOMATIC,
+    },
   },
 ];
 

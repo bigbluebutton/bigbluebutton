@@ -63,7 +63,8 @@ const Body = styled.div`
   /* A tablet in the phone layout fits two columns, but the summary goes under
      the cards there too. */
   ${PreFlightStyled.PHONE_LAYOUT} & {
-    grid-template-columns: 1fr;
+    /* minmax(0, …): the summary's controls must not widen the column past the screen. */
+    grid-template-columns: minmax(0, 1fr);
     padding: ${mdPaddingX};
     overflow: visible;
 
@@ -126,6 +127,23 @@ const Card = styled.button.attrs({ type: 'button' })<{ $selected: boolean }>`
   }
 `;
 
+// A card with an action beside it: the action sits over the card's top end
+// corner, but outside the card, which is a button. The card keeps that corner
+// clear, so a long name never runs under the action.
+const CardRow = styled.div`
+  position: relative;
+
+  & > :first-child:not(:last-child) {
+    padding-inline-end: calc(3rem + ${smPadding});
+  }
+
+  & > :last-child:not(:first-child) {
+    position: absolute;
+    top: ${smPadding};
+    inset-inline-end: ${smPadding};
+  }
+`;
+
 // The design's 48px tile: grey and neutral until picked, tinted once it is.
 const CardIcon = styled.span<{ $selected: boolean }>`
   display: flex;
@@ -164,13 +182,15 @@ const CardHint = styled.span`
   font-size: ${fontSizeSmall};
 `;
 
-const Summary = styled.div`
+const Summary = styled.div<{ $empty: boolean }>`
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: ${mdPaddingX};
   padding: ${lgPaddingX};
-  justify-content: center;
+  /* The empty state sits in the middle of the box; a picked mode's summary
+     reads from the top. */
+  justify-content: ${({ $empty }) => ($empty ? 'center' : 'flex-start')};
   border: 1px solid ${colorBorder};
   border-radius: ${borderRadiusRounded};
   text-align: center;
@@ -188,6 +208,15 @@ const EmptyState = styled.p`
   margin: 0;
   color: ${colorText};
   font-size: ${fontSizeBase};
+`;
+
+const SummaryTitle = styled.h3`
+  align-self: stretch;
+  margin: 0;
+  color: ${colorTextDefault};
+  font-size: ${fontSizeLarge};
+  font-weight: ${textFontWeight};
+  text-align: start;
 `;
 
 const Selected = styled.div`
@@ -226,11 +255,13 @@ export default {
   Description,
   Cards,
   Card,
+  CardRow,
   CardIcon,
   CardText,
   CardName,
   CardHint,
   Summary,
+  SummaryTitle,
   Illustration,
   EmptyState,
   Selected,

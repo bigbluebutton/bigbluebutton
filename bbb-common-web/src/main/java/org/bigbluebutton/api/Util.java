@@ -135,7 +135,8 @@ public final class Util {
 
 	public static void deleteAllDownloadableMarksInPresentations(File presFileDir) {
 		// Delete files with .downloadable at the end of its filename
-		File[] presFiles = presFileDir.listFiles();
+		File[] presFiles = presFileDir == null ? null : presFileDir.listFiles();
+		if (presFiles == null) return;
 		for (File presFile : presFiles) {
 			if (presFile.isFile() && presFile.getName().endsWith(".downloadable")) {
 				presFile.delete();
@@ -153,8 +154,9 @@ public final class Util {
 		if (downloadable && downloadMarker != null && ! downloadMarker.exists()) {
 			Util.deleteAllDownloadableMarksInPresentations(presFileDir);
 			downloadMarker.createNewFile();
-		} else if (!downloadable && downloadMarker != null && downloadMarker.exists()) {
-			downloadMarker.delete();
+		} else if (!downloadable) {
+			// A presentation has at most one downloadable file; disabling clears whichever one it is.
+			Util.deleteAllDownloadableMarksInPresentations(presFileDir);
 		}
 	}
 

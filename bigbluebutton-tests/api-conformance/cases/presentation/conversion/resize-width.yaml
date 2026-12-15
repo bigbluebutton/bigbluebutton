@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# An image wider than maxImageWidth (shipped 2048; 640 under the
+# tight-limits profile) is shrunk to that width, keeping its aspect, before
+# it is converted. A 2400 x 1000 image is too wide for either, and not too
+# tall as shipped; under tight-limits (maxImageHeight 480) it is too tall
+# as well, but its width is what limits it. It becomes 2048 x 853 as
+# shipped, and 640 x 267 under the profile, and its slide has that size.
+# presentation.conversion.resize shows the height limit.
+id: presentation.conversion.resize-width
+title: An image wider than maxImageWidth is shrunk to ${size}
+endpoint: presentation
+class: contract
+tags: [ci, conversion]
+requires: [akka, bus, fs, callbacks, presentation-conversion]
+variants:
+  - {id: shipped, vars: {size: 2048 x 853, width: "2048", height: "853"}}
+  - {id: tight, vars: {size: 640 x 267, width: "640", height: "267"}, profile: tight-limits, tags: [disruptive]}
+steps:
+  - call: create
+    method: POST
+    params: {meetingID: "${uid}", name: Conversion}
+    body: {xml: '<modules><module name="presentation"><document url="${sinkUrl}/${uid}/fixtures/presentations/wide-image.png" filename="wide.png"/></module></modules>'}
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  - bus: {name: PresentationConversionCompletedEvtMsg, meetingId: "${intId}", within: 180s}
+    select: [$.core.body.presentation.name]
+    expect:
+      jsonpath:
+        $.core.body.presentation.name: wide.png
+        "$.core.body.presentation.pages[*]": {count: 1}
+    capture:
+      presId: $.core.body.presentation.id
+      page1Id: "$.core.body.presentation.pages[?@.num==1].id"
+  - fs: {path: "${intId}/${intId}/${presId}/svgs/slide${page1Id}.svg"}
+    golden: off
+    expect:
+      contents: {regex: '<svg [^>]*width="${width}(px|pt)?" height="${height}(px|pt)?"'}
+teardown:
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true

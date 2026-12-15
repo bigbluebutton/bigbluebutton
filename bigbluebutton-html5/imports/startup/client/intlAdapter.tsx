@@ -12,6 +12,7 @@ import useUserChangedLocalSettings from '/imports/ui/services/settings/hooks/use
 import { localUserSettings } from '/imports/ui/core/local-states/useUserSettings';
 import { layoutDispatch } from '/imports/ui/components/layout/context';
 import { ACTIONS } from '/imports/ui/components/layout/enums';
+import { warnIgnored } from '/imports/ui/services/users-settings';
 
 const RTL_LANGUAGES = ['ar', 'dv', 'fa', 'he'];
 const LARGE_FONT_LANGUAGES = ['te', 'km'];
@@ -92,6 +93,10 @@ const IntlAdapter: React.FC<IntlAdapterProps> = ({
       `${UI_DATA_LISTENER_SUBSCRIBED}-${PluginSdk.IntlLocaleUiDataNames.CURRENT_LOCALE}`,
       sendUiDataToPlugins,
     );
+    const { bbb_override_default_locale } = localUserSettings();
+    if (bbb_override_default_locale !== undefined && typeof bbb_override_default_locale !== 'string') {
+      warnIgnored('bbb_override_default_locale', bbb_override_default_locale, 'text');
+    }
     const restoredLocale = getRestoredLocale(currentLocale);
     if (restoredLocale) {
       setCurrentLocale(restoredLocale);

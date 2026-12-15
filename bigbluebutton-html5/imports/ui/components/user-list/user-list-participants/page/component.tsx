@@ -209,7 +209,11 @@ const UserListParticipantsPageContainer: React.FC<UserListParticipantsContainerP
   const displayUsers = useMemo(() => {
     const hasSearch = Boolean(searchQuery?.trim());
     if (hasSearch) {
-      return users;
+      // keep the search order, but render the own row from user_current: the user list
+      // permissions have no own-row clause (it would split the Hasura cohorts per user)
+      return currentUser
+        ? users.map((u: User) => (u.userId === currentUser.userId ? currentUser as User : u))
+        : users;
     }
 
     const usersWithoutCurrent = users.filter((u: User) => u.userId !== currentUser?.userId);
