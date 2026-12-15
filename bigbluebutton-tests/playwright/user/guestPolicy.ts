@@ -380,6 +380,31 @@ export class GuestPolicy extends MultiUsers {
     ).toHaveText(arrivalOrder, { timeout: ELEMENT_WAIT_LONGER_TIME });
   }
 
+  async hidesQueuePositionWhenDisabled() {
+    await setGuestPolicyOption(this.modPage, e.askModerator);
+    await this.modPage.page.waitForTimeout(500);
+
+    await this.initUserPage(this.context, { shouldCloseAudioModal: false, shouldCheckAllInitialSteps: false });
+    await this.userPage.hasText(
+      e.positionInWaitingQueue,
+      /first/,
+      'should show the first waiting user its position in the waiting queue',
+    );
+
+    await this.initUserPage2(this.context, {
+      shouldCloseAudioModal: false,
+      shouldCheckAllInitialSteps: false,
+      clientSettingsOverrides: { public: { app: { showGuestLobbyWaitingQueuePosition: false } } },
+    });
+    await this.userPage2.hasText(e.guestMessage, /wait/, 'should display the waiting message for the second user');
+    // the position renders together with the waiting message, so it would already be there
+    await this.userPage2.hasHiddenElementCount(
+      e.positionInWaitingQueue,
+      0,
+      'should not show the queue position when showGuestLobbyWaitingQueuePosition is false',
+    );
+  }
+
   async alwaysAccept() {
     await setGuestPolicyOption(this.modPage, e.askModerator);
     await setGuestPolicyOption(this.modPage, e.alwaysAccept);
