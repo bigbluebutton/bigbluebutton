@@ -24,9 +24,10 @@ import scala.util.Try
 object RecMetaXmlHelper {
   // The name of the file in a recording's captions directory that holds a
   // track of its captions.json: <kind>_<lang>.vtt, the name an uploaded
-  // track is stored under. The captions step (gen_webvtt) writes a live
-  // track as caption_<lang>.vtt, so a live track without a
-  // <kind>_<lang>.vtt file is in caption_<lang>.vtt when that file exists.
+  // track is stored under. The captions step stores a live track under that
+  // name too, but recordings processed before 4.1 have it as
+  // caption_<lang>.vtt (the name gen_webvtt writes), so a live track without
+  // a <kind>_<lang>.vtt file is in caption_<lang>.vtt when that file exists.
   def textTrackFile(recordingDir: File, kind: String, lang: String, source: String): String = {
     val name = kind + "_" + lang + ".vtt"
     val live = "caption_" + lang + ".vtt"
