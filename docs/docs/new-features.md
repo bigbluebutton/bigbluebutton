@@ -86,17 +86,6 @@ Live captions (automatic transcription and typed captions) are recorded per utte
 
 Speaker names follow the chat anonymization settings of the recording (`anonymize_chat` and `anonymize_chat_moderators` in `bigbluebutton.yml`, or the `meta_bbb-anonymize-chat` and `meta_bbb-anonymize-chat-moderators` create parameters).
 
-#### Live caption tracks in the caption track API
-
-The live caption tracks returned by `getRecordingTextTracks` can now be downloaded: the recording stores them as `captions_<lang>.vtt`, the name the API links to.
-
-For recordings processed before the upgrade, rename the live tracks once to make their API links work:
-
-```bash
-cd /var/bigbluebutton/captions
-for f in */caption_*.vtt; do mv -n "$f" "${f%/*}/captions_${f#*/caption_}"; done
-```
-
 ### Installation
 
 #### Docker Compose
