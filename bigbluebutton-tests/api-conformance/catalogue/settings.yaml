@@ -532,15 +532,15 @@ settings:
   - key: fileUploadMeetingQuotaMb
     default: "100"
     reader: paramsProcessorUtil.defaultFileUploadMeetingQuotaMb
-    effect: the meeting's total upload quota in MB when create has no valid fileUploadMeetingQuotaMb
+    effect: upload quota in MB for the meeting when create has no valid fileUploadMeetingQuotaMb
     outcome: gap
-    ref: https://github.com/bigbluebutton/bigbluebutton/issues/25434
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/25385
   - key: fileUploadUserQuotaMb
     default: "25"
     reader: paramsProcessorUtil.defaultFileUploadUserQuotaMb
-    effect: each participant's total upload quota in MB when create has no valid fileUploadUserQuotaMb
+    effect: upload quota in MB for each participant when create has no valid fileUploadUserQuotaMb
     outcome: gap
-    ref: https://github.com/bigbluebutton/bigbluebutton/issues/25434
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/25385
   - key: maxPinnedCameras
     default: "3"
     reader: paramsProcessorUtil.defaultMaxPinnedCameras
