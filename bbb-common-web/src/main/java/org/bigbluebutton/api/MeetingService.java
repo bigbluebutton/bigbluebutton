@@ -878,11 +878,11 @@ public class MeetingService implements MessageListener {
   public void setPublishRecording(List<String> idList, boolean publish) {
     for (String id : idList) {
       if (publish) {
-        if (recordingService.changeState(id, Recording.STATE_PUBLISHED)) {
+        if (recordingService.changeState(id, RecordingMetadata.STATE_PUBLISHED)) {
           gw.publishedRecording(new PublishedRecordingMessage(id));
         }
       } else {
-        if (recordingService.changeState(id, Recording.STATE_UNPUBLISHED)) {
+        if (recordingService.changeState(id, RecordingMetadata.STATE_UNPUBLISHED)) {
           gw.unpublishedRecording(new UnpublishedRecordingMessage(id));
         }
       }
@@ -891,7 +891,7 @@ public class MeetingService implements MessageListener {
 
   public void deleteRecordings(List<String> idList) {
     for (String id : idList) {
-      if (recordingService.changeState(id, Recording.STATE_DELETED)) {
+      if (recordingService.changeState(id, RecordingMetadata.STATE_DELETED)) {
         gw.deletedRecording(new DeletedRecordingMessage(id));
       }
     }

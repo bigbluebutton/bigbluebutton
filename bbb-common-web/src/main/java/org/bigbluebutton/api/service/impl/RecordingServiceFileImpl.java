@@ -48,7 +48,6 @@ import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
 import org.bigbluebutton.api.Util;
 import org.bigbluebutton.api.RecordingService;
-import org.bigbluebutton.api.domain.Recording;
 import org.bigbluebutton.api.domain.RecordingMetadata;
 import org.bigbluebutton.api.domain.RecordingProcessingInfo;
 import org.bigbluebutton.api.messaging.messages.MakePresentationDownloadableMsg;
@@ -562,21 +561,21 @@ public class RecordingServiceFileImpl implements RecordingService {
             if (states.contains("any")) {
                 r = true;
             } else {
-                if (type.equals(Recording.STATE_PUBLISHED) && states.contains(Recording.STATE_PUBLISHED)) {
+                if (type.equals(RecordingMetadata.STATE_PUBLISHED) && states.contains(RecordingMetadata.STATE_PUBLISHED)) {
                     r = true;
-                } else if (type.equals(Recording.STATE_UNPUBLISHED) && states.contains(Recording.STATE_UNPUBLISHED)) {
+                } else if (type.equals(RecordingMetadata.STATE_UNPUBLISHED) && states.contains(RecordingMetadata.STATE_UNPUBLISHED)) {
                     r = true;
-                } else if (type.equals(Recording.STATE_DELETED) && states.contains(Recording.STATE_DELETED)) {
+                } else if (type.equals(RecordingMetadata.STATE_DELETED) && states.contains(RecordingMetadata.STATE_DELETED)) {
                     r = true;
-                } else if (type.equals(Recording.STATE_PROCESSING) && states.contains(Recording.STATE_PROCESSING)) {
+                } else if (type.equals(RecordingMetadata.STATE_PROCESSING) && states.contains(RecordingMetadata.STATE_PROCESSING)) {
                     r = true;
-                } else if (type.equals(Recording.STATE_PROCESSED) && states.contains(Recording.STATE_PROCESSED)) {
+                } else if (type.equals(RecordingMetadata.STATE_PROCESSED) && states.contains(RecordingMetadata.STATE_PROCESSED)) {
                     r = true;
                 }
             }
 
         } else {
-            if (type.equals(Recording.STATE_PUBLISHED) || type.equals(Recording.STATE_UNPUBLISHED)) {
+            if (type.equals(RecordingMetadata.STATE_PUBLISHED) || type.equals(RecordingMetadata.STATE_UNPUBLISHED)) {
                 r = true;
             }
         }
@@ -586,13 +585,13 @@ public class RecordingServiceFileImpl implements RecordingService {
 
     public boolean changeState(String recordingId, String state) {
         boolean succeeded = false;
-        if (state.equals(Recording.STATE_PUBLISHED)) {
+        if (state.equals(RecordingMetadata.STATE_PUBLISHED)) {
             // It can only be published if it is unpublished
             succeeded |= changeState(unpublishedDir, recordingId, state);
-        } else if (state.equals(Recording.STATE_UNPUBLISHED)) {
+        } else if (state.equals(RecordingMetadata.STATE_UNPUBLISHED)) {
             // It can only be unpublished if it is published
             succeeded |= changeState(publishedDir, recordingId, state);
-        } else if (state.equals(Recording.STATE_DELETED)) {
+        } else if (state.equals(RecordingMetadata.STATE_DELETED)) {
             // It can be deleted from any state
             succeeded |= changeState(publishedDir, recordingId, state);
             succeeded |= changeState(unpublishedDir, recordingId, state);
@@ -610,13 +609,13 @@ public class RecordingServiceFileImpl implements RecordingService {
                 if (recording.getName().equals(recordingId)) {
                     exists = true;
                     File dest;
-                    if (state.equals(Recording.STATE_PUBLISHED)) {
+                    if (state.equals(RecordingMetadata.STATE_PUBLISHED)) {
                         dest = new File(publishedDir + File.separatorChar + aFormat);
                         succeeded &= publishRecording(dest, recordingId, recording, aFormat);
-                    } else if (state.equals(Recording.STATE_UNPUBLISHED)) {
+                    } else if (state.equals(RecordingMetadata.STATE_UNPUBLISHED)) {
                         dest = new File(unpublishedDir + File.separatorChar + aFormat);
                         succeeded &= unpublishRecording(dest, recordingId, recording, aFormat);
-                    } else if (state.equals(Recording.STATE_DELETED)) {
+                    } else if (state.equals(RecordingMetadata.STATE_DELETED)) {
                         dest = new File(deletedDir + File.separatorChar + aFormat);
                         succeeded &= deleteRecording(dest, recordingId, recording, aFormat);
                     } else {
@@ -638,7 +637,7 @@ public class RecordingServiceFileImpl implements RecordingService {
             try {
                 FileUtils.moveDirectory(recordingDir, new File(destDir.getPath() + File.separatorChar + recordingId));
 
-                r.setState(Recording.STATE_PUBLISHED);
+                r.setState(RecordingMetadata.STATE_PUBLISHED);
                 r.setPublished(true);
 
                 File medataXmlFile = recordingServiceHelper.getMetadataXmlLocation(
@@ -662,7 +661,7 @@ public class RecordingServiceFileImpl implements RecordingService {
 
             try {
                 FileUtils.moveDirectory(recordingDir, new File(destDir.getPath() + File.separatorChar + recordingId));
-                r.setState(Recording.STATE_UNPUBLISHED);
+                r.setState(RecordingMetadata.STATE_UNPUBLISHED);
                 r.setPublished(false);
 
                 File medataXmlFile = recordingServiceHelper.getMetadataXmlLocation(
@@ -686,7 +685,7 @@ public class RecordingServiceFileImpl implements RecordingService {
 
             try {
                 FileUtils.moveDirectory(recordingDir, new File(destDir.getPath() + File.separatorChar + recordingId));
-                r.setState(Recording.STATE_DELETED);
+                r.setState(RecordingMetadata.STATE_DELETED);
                 r.setPublished(false);
 
                 File medataXmlFile = recordingServiceHelper.getMetadataXmlLocation(
@@ -720,29 +719,29 @@ public class RecordingServiceFileImpl implements RecordingService {
     private Map<String, List<File>> getAllDirectories(List<String> states) {
         Map<String, List<File>> allDirectories = new HashMap<>();
 
-        if ( shouldIncludeState(states, Recording.STATE_PUBLISHED) ) {
-            List<File> listedDirectories = getAllDirectories(Recording.STATE_PUBLISHED);
-            allDirectories.put(Recording.STATE_PUBLISHED, listedDirectories);
+        if ( shouldIncludeState(states, RecordingMetadata.STATE_PUBLISHED) ) {
+            List<File> listedDirectories = getAllDirectories(RecordingMetadata.STATE_PUBLISHED);
+            allDirectories.put(RecordingMetadata.STATE_PUBLISHED, listedDirectories);
         }
 
-        if ( shouldIncludeState(states, Recording.STATE_UNPUBLISHED) ) {
-            List<File> listedDirectories = getAllDirectories(Recording.STATE_UNPUBLISHED);
-            allDirectories.put(Recording.STATE_UNPUBLISHED, listedDirectories);
+        if ( shouldIncludeState(states, RecordingMetadata.STATE_UNPUBLISHED) ) {
+            List<File> listedDirectories = getAllDirectories(RecordingMetadata.STATE_UNPUBLISHED);
+            allDirectories.put(RecordingMetadata.STATE_UNPUBLISHED, listedDirectories);
         }
 
-        if ( shouldIncludeState(states, Recording.STATE_DELETED) ) {
-            List<File> listedDirectories = getAllDirectories(Recording.STATE_DELETED);
-            allDirectories.put(Recording.STATE_DELETED, listedDirectories);
+        if ( shouldIncludeState(states, RecordingMetadata.STATE_DELETED) ) {
+            List<File> listedDirectories = getAllDirectories(RecordingMetadata.STATE_DELETED);
+            allDirectories.put(RecordingMetadata.STATE_DELETED, listedDirectories);
         }
 
-        if ( shouldIncludeState(states, Recording.STATE_PROCESSING) ) {
-            List<File> listedDirectories = getAllDirectories(Recording.STATE_PROCESSING);
-            allDirectories.put(Recording.STATE_PROCESSING, listedDirectories);
+        if ( shouldIncludeState(states, RecordingMetadata.STATE_PROCESSING) ) {
+            List<File> listedDirectories = getAllDirectories(RecordingMetadata.STATE_PROCESSING);
+            allDirectories.put(RecordingMetadata.STATE_PROCESSING, listedDirectories);
         }
 
-        if ( shouldIncludeState(states, Recording.STATE_PROCESSED) ) {
-            List<File> listedDirectories = getAllDirectories(Recording.STATE_PROCESSED);
-            allDirectories.put(Recording.STATE_PROCESSED, listedDirectories);
+        if ( shouldIncludeState(states, RecordingMetadata.STATE_PROCESSED) ) {
+            List<File> listedDirectories = getAllDirectories(RecordingMetadata.STATE_PROCESSED);
+            allDirectories.put(RecordingMetadata.STATE_PROCESSED, listedDirectories);
         }
 
         return allDirectories;
@@ -751,9 +750,9 @@ public class RecordingServiceFileImpl implements RecordingService {
     public void updateMetaParams(List<String> recordIDs, Map<String,String> metaParams) {
         // Define the directories used to lookup the recording
         List<String> states = new ArrayList<>();
-        states.add(Recording.STATE_PUBLISHED);
-        states.add(Recording.STATE_UNPUBLISHED);
-        states.add(Recording.STATE_DELETED);
+        states.add(RecordingMetadata.STATE_PUBLISHED);
+        states.add(RecordingMetadata.STATE_UNPUBLISHED);
+        states.add(RecordingMetadata.STATE_DELETED);
 
         // Gather all the existent directories based on the states defined for the lookup
         Map<String, List<File>> allDirectories = getAllDirectories(states);
@@ -817,13 +816,13 @@ public class RecordingServiceFileImpl implements RecordingService {
     private String getDestinationBaseDirectoryName(String state, boolean forceDefault) {
         String baseDir = null;
 
-        if ( state.equals(Recording.STATE_PROCESSING) || state.equals(Recording.STATE_PROCESSED) )
+        if ( state.equals(RecordingMetadata.STATE_PROCESSING) || state.equals(RecordingMetadata.STATE_PROCESSED) )
             baseDir = processDir;
-        else if ( state.equals(Recording.STATE_PUBLISHED) )
+        else if ( state.equals(RecordingMetadata.STATE_PUBLISHED) )
             baseDir = publishedDir;
-        else if ( state.equals(Recording.STATE_UNPUBLISHED) )
+        else if ( state.equals(RecordingMetadata.STATE_UNPUBLISHED) )
             baseDir = unpublishedDir;
-        else if ( state.equals(Recording.STATE_DELETED) )
+        else if ( state.equals(RecordingMetadata.STATE_DELETED) )
             baseDir = deletedDir;
         else if ( forceDefault )
             baseDir = publishedDir;
