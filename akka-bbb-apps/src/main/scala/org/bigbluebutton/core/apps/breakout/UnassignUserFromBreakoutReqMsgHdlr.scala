@@ -26,8 +26,8 @@ trait UnassignUserFromBreakoutReqMsgHdlr extends RightsManagementTrait {
 
       roomOpt match {
         case Some((breakoutModel, room)) =>
-          BreakoutHdlrHelpers.ejectUserFromBreakoutRoom(liveMeeting, eventBus, room, msg.body.userId, msg.header.userId, "User unassigned from breakout room", EjectReasonCode.BREAKOUT_USER_UNASSIGNED)
-          BreakoutHdlrHelpers.revokeUserAccessToBreakoutRooms(liveMeeting, eventBus, breakoutModel.rooms.values, msg.body.userId)
+          BreakoutHdlrHelpers.ejectUserFromBreakoutRoom(eventBus, meetingId, room, msg.body.userId, msg.header.userId, "User unassigned from breakout room", EjectReasonCode.BREAKOUT_USER_UNASSIGNED)
+          BreakoutHdlrHelpers.revokeUserAccessToBreakoutRooms(liveMeeting, eventBus, breakoutModel.rooms.values, msg.body.userId, EjectReasonCode.BREAKOUT_USER_UNASSIGNED)
           BreakoutRoomUserDAO.unassignUser(meetingId, msg.body.userId)
         case None =>
           log.warning("Ignoring UnassignUserFromBreakoutReqMsg. Room {} not found in meeting {}", msg.body.breakoutId, meetingId)

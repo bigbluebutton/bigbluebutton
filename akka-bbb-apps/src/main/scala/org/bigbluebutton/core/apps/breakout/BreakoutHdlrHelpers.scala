@@ -133,23 +133,15 @@ object BreakoutHdlrHelpers extends SystemConfiguration {
   }
 
   def ejectUserFromBreakoutRoom(
-      liveMeeting: LiveMeeting,
-      eventBus:    InternalEventBus,
-      room:        BreakoutRoom2x,
-      userId:      String,
-      ejectedBy:   String,
-      reason:      String,
-      reasonCode:  String
+      eventBus:   InternalEventBus,
+      parentId:   String,
+      room:       BreakoutRoom2x,
+      userId:     String,
+      ejectedBy:  String,
+      reason:     String,
+      reasonCode: String
   ): Unit = {
-    val parentId = liveMeeting.props.meetingProp.intId
-    // The access revocation that follows ejects the user's other sessions from this room
-    // with a generic reason, so eject them here first with the caller's reason.
-    val ejectUserIds =
-      if (room.freeJoin) Vector(userId)
-      else (userId +: userSessionIdsToRevoke(liveMeeting, userId)).distinct
-    val ejectExtIds = ejectUserIds.map(_ + "-" + room.sequence)
-
-    room.users.filter(u => ejectExtIds.contains(u.extId)).foreach(user => {
+    room.users.filter(u => u.extId == userId + "-" + room.sequence).foreach(user => {
       eventBus.publish(BigBlueButtonEvent(room.id, EjectUserFromBreakoutInternalMsg(parentId, room.id, user.extId, ejectedBy, reason, reasonCode, false)))
     })
   }
@@ -158,24 +150,21 @@ object BreakoutHdlrHelpers extends SystemConfiguration {
       liveMeeting: LiveMeeting,
       eventBus:    InternalEventBus,
       rooms:       Iterable[BreakoutRoom2x],
-      userId:      String
+      userId:      String,
+      reasonCode:  String
   ): Unit = {
     val parentId = liveMeeting.props.meetingProp.intId
-    val revokeUserIds = userSessionIdsToRevoke(liveMeeting, userId)
+    val revokeUserIds = RegisteredUsers.findAllSessionsWithUserId(userId, liveMeeting.registeredUsers) match {
+      case Vector() => Vector(userId)
+      case sessions => sessions.filter(_.role != Roles.MODERATOR_ROLE).map(_.id)
+    }
 
     rooms
       .filter(room => !room.freeJoin)
       .foreach(room => {
         revokeUserIds.foreach(revokeUserId => {
-          eventBus.publish(BigBlueButtonEvent(room.id, UpdateBreakoutUserAccessInternalMsg(parentId, room.id, revokeUserId + "-" + room.sequence, revoked = true)))
+          eventBus.publish(BigBlueButtonEvent(room.id, UpdateBreakoutUserAccessInternalMsg(parentId, room.id, revokeUserId + "-" + room.sequence, revoked = true, reasonCode)))
         })
       })
-  }
-
-  private def userSessionIdsToRevoke(liveMeeting: LiveMeeting, userId: String): Vector[String] = {
-    RegisteredUsers.findAllSessionsWithUserId(userId, liveMeeting.registeredUsers) match {
-      case Vector() => Vector(userId)
-      case sessions => sessions.filter(_.role != Roles.MODERATOR_ROLE).map(_.id)
-    }
   }
 }

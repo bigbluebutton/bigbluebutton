@@ -53,7 +53,8 @@ trait ChangeUserBreakoutReqMsgHdlr extends RightsManagementTrait {
           liveMeeting,
           eventBus,
           breakoutModel.rooms.values.filter(room => room.id != roomTo.id),
-          msg.body.userId
+          msg.body.userId,
+          EjectReasonCode.PERMISSION_FAILED
         )
 
         restoreUserIds.foreach(userId => {
