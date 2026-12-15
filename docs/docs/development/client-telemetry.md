@@ -221,18 +221,19 @@ receivers:
       http:
         endpoint: 127.0.0.1:4318
 processors:
-  batch: {}
   resource:
     attributes:
       - { key: service.namespace, value: bigbluebutton, action: upsert }
 exporters:
   otlphttp:
     endpoint: https://otlp.example.com
+    sending_queue:
+      batch: {} # exporter batching; the batch processor is deprecated
 service:
   pipelines:
     metrics:
       receivers: [prometheus, otlp]
-      processors: [resource, batch]
+      processors: [resource]
       exporters: [otlphttp]
 ```
 
