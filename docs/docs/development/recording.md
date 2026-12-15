@@ -97,8 +97,6 @@ However, the **video** workflow can be used to generate that unique video file.
 This workflow is not enabled by default. [See section below](#deploying-other-formats) to
 learn how to enable it.
 
-![Record and Playback - Optional formats](/img/diagrams/record-and-playback-service-diagram-rap-optional-formats.png)
-
 ## Media storage
 
 Some Record and Playback phases store the media they handle in different directories:
