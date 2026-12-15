@@ -246,14 +246,16 @@ The request carries the user's session token in the `x-session-token` header, so
 it with the same check as `/graphql` and pass it to the local collector. The token is only sent to this
 page's origin and to the GraphQL host; for any other `otlpUrl` the client posts without it (and without
 cookies) and logs `telemetry_untrusted_otlp_url` once. Add rate-limit zones in the `http` context and a
-location such as:
+location such as the one below. Keep the `^~` prefix: without it, any regex location that matches the
+URL wins (on the docker-dev image, the Hasura console's `location ~ /(v1alpha1|v1|...)` takes
+`/api/telemetry/v1/metrics` and every POST gets a 404).
 
 ```nginx
 # http context, e.g. a file in /etc/nginx/conf.d/
 limit_req_zone $http_x_session_token zone=bbb_telemetry_session:10m rate=10r/m;
 limit_req_zone $binary_remote_addr zone=bbb_telemetry_ip:10m rate=300r/m;
 
-location /api/telemetry/ {
+location ^~ /api/telemetry/ {
     limit_req zone=bbb_telemetry_session burst=10 nodelay;
     limit_req zone=bbb_telemetry_ip burst=100 nodelay;
     limit_req_status 429;
@@ -278,7 +280,20 @@ collector should also drop any metric not named `bbb.client.*` and any log not f
 `transform` processors).
 
 In a cluster proxy setup, the client is served by the proxy. Set `otlpUrl` to an absolute URL on a
-host that can authorize the session.
+host that can authorize the session. The POST is then cross-origin and carries `x-session-token` with
+credentials, so the browser sends a preflight `OPTIONS` first, which the collector refuses (405) unless
+its OTLP receiver allows the page's origin:
+
+```yaml
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:4318
+        cors:
+          allowed_origins: ['https://proxy.example.com'] # the origin that serves the client, never '*'
+          allowed_headers: [x-session-token]
+```
 
 Client metric names:
 
