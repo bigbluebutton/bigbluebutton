@@ -133,10 +133,6 @@ methods:
     methods: "setVoiceJoined|setListeningOnly"
     outcome: excluded
     reason: needs a voice conference (FreeSWITCH), which Tier 1 doesn't run
-  - class: org.bigbluebutton.api.ParamsProcessorUtil
-    method: getIntMeetingIdForTestMeeting
-    outcome: leftover
-    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26748
   - classes: "org.bigbluebutton.api.service.RedirectValidator"
     methods: "validateUrl"
     outcome: excluded

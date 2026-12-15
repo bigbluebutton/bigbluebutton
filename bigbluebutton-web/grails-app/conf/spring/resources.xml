@@ -211,8 +211,6 @@ with BigBlueButton; if not, see <http://www.gnu.org/licenses/>.
         <property name="defaultWelcomeMessage" value="${defaultWelcomeMessage}"/>
         <property name="defaultWelcomeMessageFooter" value="${defaultWelcomeMessageFooter}"/>
         <property name="defaultDialAccessNumber" value="${defaultDialAccessNumber}"/>
-        <property name="testVoiceBridge" value="${testVoiceBridge}"/>
-        <property name="testConferenceMock" value="${testConferenceMock}"/>
         <property name="defaultLogoutUrl" value="${bigbluebutton.web.logoutURL}"/>
         <property name="defaultServerUrl" value="${bigbluebutton.web.serverURL}"/>
         <property name="defaultNumDigitsForTelVoice" value="${defaultNumDigitsForTelVoice}"/>

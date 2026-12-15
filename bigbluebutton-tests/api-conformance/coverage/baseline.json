@@ -9,16 +9,16 @@
   "packages": {
     "org.bigbluebutton.api": {
       "methods": {
-        "covered": 295,
-        "missed": 17
+        "covered": 292,
+        "missed": 16
       },
       "lines": {
-        "covered": 1843,
-        "missed": 228
+        "covered": 1836,
+        "missed": 223
       },
       "branches": {
-        "covered": 602,
-        "missed": 183
+        "covered": 598,
+        "missed": 173
       },
       "reached": [
         "ApiErrors#<init>",
@@ -183,7 +183,6 @@
         "ParamsProcessorUtil#isChecksumSame",
         "ParamsProcessorUtil#isMetaValid",
         "ParamsProcessorUtil#isPluginParameterValid",
-        "ParamsProcessorUtil#isTestMeeting",
         "ParamsProcessorUtil#parentMeetingExists",
         "ParamsProcessorUtil#processBreakoutRoomsParams",
         "ParamsProcessorUtil#processCreateParams",
@@ -289,8 +288,6 @@
         "ParamsProcessorUtil#setSecureUrlDownloader",
         "ParamsProcessorUtil#setSecuritySalt",
         "ParamsProcessorUtil#setSupportedChecksumAlgorithms",
-        "ParamsProcessorUtil#setTestConferenceMock",
-        "ParamsProcessorUtil#setTestVoiceBridge",
         "ParamsProcessorUtil#setUseDefaultAvatar",
         "ParamsProcessorUtil#setUseDefaultDarkLogo",
         "ParamsProcessorUtil#setUseDefaultLogo",
@@ -1112,8 +1109,8 @@
         "missed": 9
       },
       "lines": {
-        "covered": 422,
-        "missed": 117
+        "covered": 420,
+        "missed": 119
       },
       "branches": {
         "covered": 112,
@@ -1839,12 +1836,12 @@
         "missed": 4
       },
       "lines": {
-        "covered": 141,
-        "missed": 57
+        "covered": 140,
+        "missed": 58
       },
       "branches": {
-        "covered": 26,
-        "missed": 24
+        "covered": 25,
+        "missed": 25
       },
       "reached": [
         "AbstractCommandHandler#<clinit>",
@@ -1903,12 +1900,12 @@
         "missed": 30
       },
       "lines": {
-        "covered": 1256,
-        "missed": 471
+        "covered": 1258,
+        "missed": 469
       },
       "branches": {
-        "covered": 270,
-        "missed": 246
+        "covered": 265,
+        "missed": 251
       },
       "reached": [
         "CountingPageException#<init>",
@@ -2246,12 +2243,12 @@
         "missed": 20
       },
       "lines": {
-        "covered": 1726,
-        "missed": 298
+        "covered": 1724,
+        "missed": 300
       },
       "branches": {
-        "covered": 1108,
-        "missed": 1126
+        "covered": 1107,
+        "missed": 1127
       },
       "reached": [
         "ApiController#<clinit>",
@@ -2544,8 +2541,8 @@
         "missed": 5
       },
       "lines": {
-        "covered": 138,
-        "missed": 41
+        "covered": 136,
+        "missed": 43
       },
       "branches": {
         "covered": 47,
@@ -2605,8 +2602,8 @@
         "missed": 1
       },
       "lines": {
-        "covered": 135,
-        "missed": 30
+        "covered": 132,
+        "missed": 33
       },
       "branches": {
         "covered": 15,
@@ -2671,16 +2668,16 @@
   },
   "total": {
     "methods": {
-      "covered": 2197,
-      "missed": 190
+      "covered": 2194,
+      "missed": 189
     },
     "lines": {
-      "covered": 9735,
-      "missed": 1703
+      "covered": 9720,
+      "missed": 1706
     },
     "branches": {
-      "covered": 3116,
-      "missed": 2208
+      "covered": 3105,
+      "missed": 2205
     }
   }
 }
