@@ -30,11 +30,13 @@ const Position = styled.div`
   margin-bottom: 24px;
 `;
 
-const MessageContainer = styled.div`
-  background-color: rgba(0, 0, 0, 0.35);
-  padding: 20px 28px;
-  border-radius: 12px;
-  margin: 8px 0 24px 0;
+const MessageContainer = styled.div<{ $hasCustomMessage: boolean }>`
+  ${({ $hasCustomMessage }) => $hasCustomMessage && `
+    background-color: rgba(0, 0, 0, 0.35);
+    padding: 20px 28px;
+    border-radius: 12px;
+    margin: 8px 0 24px 0;
+  `}
 `;
 
 const MessageLabel = styled.div`
@@ -46,10 +48,26 @@ const MessageLabel = styled.div`
   letter-spacing: 0.5px;
 `;
 
-const MessageText = styled.p`
-  font-size: 1em;
-  font-weight: 500;
-  line-height: 1.4;
+const MessageText = styled.p<{ $hasCustomMessage: boolean }>`
+  ${({ $hasCustomMessage }) => $hasCustomMessage && `
+    font-size: 1em;
+    font-weight: 500;
+    line-height: 1.4;
+    margin: 0;
+  `}
+`;
+
+const DeniedActions = styled.div`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  margin-top: 8px;
+`;
+
+const Countdown = styled.p`
+  font-size: 0.8em;
+  font-weight: normal;
   margin: 0;
 `;
 
@@ -128,6 +146,8 @@ export default {
   MessageText,
   WaitingIndicator,
   WaitingDot,
+  DeniedActions,
+  Countdown,
   Bounce,
   Bounce1,
   Bounce2,

@@ -15,11 +15,11 @@ object Dependencies {
     // Libraries
     val pekkoVersion = "1.0.1"
     val gson = "2.8.9"
-    val jackson = "2.22.3"
+    val jackson = "2.22.4"
     val sl4j = "1.7.32"
     val pool = "2.11.1"
     val codec = "1.15"
-    val jacksonDataFormat = "2.22.3"
+    val jacksonDataFormat = "2.22.4"
 
     // Redis
     val lettuce = "7.7.0.RELEASE"
@@ -28,7 +28,7 @@ object Dependencies {
     // pulls in to the current patched release. Lettuce's bundled netty lags
     // the security tip, so retarget this pin on future lettuce upgrades
     // rather than dropping it.
-    val netty = "4.2.17.Final"
+    val netty = "4.2.19.Final"
 
     // reactor-core: lettuce transitive; only the 3.8 line receives fixes.
     val reactor = "3.8.7"

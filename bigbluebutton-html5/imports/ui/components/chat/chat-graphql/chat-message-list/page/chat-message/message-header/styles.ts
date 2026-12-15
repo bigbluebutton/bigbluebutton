@@ -5,6 +5,7 @@ import {
   colorGrayLight,
   colorGrayDark,
 } from '/imports/ui/stylesheets/styled-components/palette';
+import { minTargetSize } from '/imports/ui/stylesheets/styled-components/general';
 import { fontSizeSmaller, lineHeightComputed } from '/imports/ui/stylesheets/styled-components/typography';
 
 interface ChatUserNameProps {
@@ -16,6 +17,7 @@ export const HeaderContent = styled.div`
   flex-flow: row;
   align-items: center;
   width: 100%;
+  min-width: 0;
 `;
 
 export const ChatUserName = styled.div<ChatUserNameProps>`
@@ -121,6 +123,9 @@ export const PollHeaderAction = styled.button`
   padding: 0.1rem 0.2rem;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: ${minTargetSize};
+  min-height: ${minTargetSize};
   color: ${colorGrayLight};
   font-size: 0.9rem;
   border-radius: 0.2rem;

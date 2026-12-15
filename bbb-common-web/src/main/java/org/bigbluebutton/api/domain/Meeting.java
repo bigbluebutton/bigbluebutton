@@ -56,6 +56,7 @@ public class Meeting {
 	private String learningDashboardAccessToken;
 	private ArrayList<String> disabledFeatures;
 	private Boolean notifyRecordingIsOn;
+	private boolean extractPresentationSpeakerNotes = false;
 	private String notifyRecordingAppend = "";
 	private String welcomeMsgTemplate;
 	private String welcomeMsg;
@@ -88,14 +89,11 @@ public class Meeting {
 	private  ArrayList<PluginManifest> pluginManifests;
 	private String html5PluginSdkVersion;
 	private String guestPolicy = GuestPolicy.ASK_MODERATOR;
-	private String guestLobbyMessage = "";
-	private Map<String,String> usersWithGuestLobbyMessages;
 	private Boolean authenticatedGuest = false;
 	private Boolean allowPromoteGuestToModerator = false;
 	private long waitingGuestUsersTimeout = 30000;
 	private String meetingLayout = MeetingLayout.SMART_LAYOUT;
 	private boolean userHasJoined = false;
-	private Map<String, String> guestUsersWithPositionInWaitingLine;
 	private Map<String, String> metadata;
 	private final Map<String, String> pluginMetadataParametersMap;
 	private Map<String, Object> userCustomData;
@@ -148,6 +146,7 @@ public class Meeting {
 		pluginManifests = builder.pluginManifests;
 		html5PluginSdkVersion = builder.html5PluginSdkVersion;
 		notifyRecordingIsOn = builder.notifyRecordingIsOn;
+		extractPresentationSpeakerNotes = builder.extractPresentationSpeakerNotes;
 		notifyRecordingAppend = builder.notifyRecordingAppend;
 		presentationUploadExternalDescription = builder.presentationUploadExternalDescription;
 		presentationUploadExternalUrl = builder.presentationUploadExternalUrl;
@@ -210,9 +209,7 @@ public class Meeting {
 				cameraBridge = builder.cameraBridge;
 				screenShareBridge = builder.screenShareBridge;
 				audioBridge = builder.audioBridge;
-		guestUsersWithPositionInWaitingLine = new HashMap<>();
-        userCustomData = new HashMap<>();
-		usersWithGuestLobbyMessages = new HashMap<>();
+        userCustomData = new ConcurrentHashMap<>();
 
         users = new ConcurrentHashMap<>();
         registeredUsers = new ConcurrentHashMap<>();
@@ -268,29 +265,6 @@ public class Meeting {
 		return usersWithExtId;
 	}
 
-	public void guestIsWaiting(String userId) {
-		RegisteredUser ruser = registeredUsers.get(userId);
-		if (ruser != null) {
-			ruser.updateGuestWaitedOn();
-		}
-	}
-
-	public void setLeftGuestLobby(String userId, Boolean bool) {
-		RegisteredUser ruser = registeredUsers.get(userId);
-		if (ruser != null) {
-			ruser.setLeftGuestLobby(bool);
-		}
-	}
-
-	public Boolean didGuestUserLeaveGuestLobby(String userId) {
-		RegisteredUser ruser = registeredUsers.get(userId);
-
-		if (ruser != null) {
-			return ruser.getLeftGuestLobby();
-		}
-		return true;
-	}
-
 	public void setGuestStatusWithId(String userId, String guestStatus) {
     	User user = getUserById(userId);
     	if (user != null) {
@@ -304,32 +278,7 @@ public class Meeting {
 
 	}
 
-	public RegisteredUser getRegisteredUserWithUserId(String userId) {
-		return registeredUsers.get(userId);
-	}
-
-	public RegisteredUser getRegisteredUserWithAuthToken(String authToken) {
-		for (RegisteredUser ruser : registeredUsers.values()) {
-			if (ruser.authToken.equals(authToken)) {
-				return ruser;
-			}
-		}
-
-		return null;
-	}
-
-	public String getGuestStatusWithAuthToken(String authToken) {
-		RegisteredUser rUser = getRegisteredUserWithAuthToken(authToken);
-		if (rUser != null) {
-			return rUser.getGuestStatus();
-		}
-
-		return GuestPolicy.DENY;
-	}
-
 	public ArrayList<Group> getGroups() { return groups; }
-
-	public void setGroups(ArrayList<Group> groups) { this.groups = groups; }
 
     public long getStartTime() {
 		return startTime;
@@ -491,6 +440,10 @@ public class Meeting {
 		return notifyRecordingIsOn;
 	}
 
+	public boolean getExtractPresentationSpeakerNotes() {
+		return extractPresentationSpeakerNotes;
+	}
+
 	public String getNotifyRecordingAppend() {
 		return notifyRecordingAppend;
 	}
@@ -522,14 +475,6 @@ public class Meeting {
 		return defaultWebcamBackgroundURL;
 	}
 
-	public void setWaitingPositionsInWaitingQueue(HashMap<String, String> guestUsersWithPositionInWaitingLine) {
-		this.guestUsersWithPositionInWaitingLine = guestUsersWithPositionInWaitingLine;
-	}
-
-	public String getWaitingPositionsInWaitingQueue(String userId) {
-		return guestUsersWithPositionInWaitingLine.get(userId);
-	}
-
 	public void setGuestPolicy(String policy) {
 		guestPolicy = policy;
 	}
@@ -542,56 +487,17 @@ public class Meeting {
 		this.lockSettingsParams = lockSettingsParams;
 	}
 
-	public void setWebcamsOnlyForModerator(Boolean webcamsOnlyForModerator) {
-		this.webcamsOnlyForModerator = webcamsOnlyForModerator;
-	}
-
-    public void setMultiUserWhiteboardEnabled(Boolean multiUserWhiteboardEnabled) {
-        this.multiUserWhiteboardEnabled = multiUserWhiteboardEnabled;
-    }
-
-	public void setGuestLobbyMessage(String message) {
-		guestLobbyMessage = message;
-	}
-
-	public String getGuestLobbyMessage(String guestId) {
-		if (usersWithGuestLobbyMessages.containsKey(guestId) && usersWithGuestLobbyMessages.get(guestId) != "") {
-			return usersWithGuestLobbyMessages.get(guestId);
-		}
-		return guestLobbyMessage;
-	}
-
-	public void setPrivateGuestLobbyMessage(String guestId, String message) {
-		usersWithGuestLobbyMessages.put(guestId, message);
-	}
-
-	public void setAuthenticatedGuest(Boolean authGuest) {
-		authenticatedGuest = authGuest;
-	}
-
 	public Boolean getAuthenticatedGuest() {
 		return authenticatedGuest;
-	}
-
-	public void setAllowPromoteGuestToModerator(Boolean value) {
-		allowPromoteGuestToModerator = value;
 	}
 
 	public Boolean getAllowPromoteGuestToModerator() {
 		return allowPromoteGuestToModerator;
 	}
 
-    public void setWaitingGuestUsersTimeout(long waitingGuestUsersTimeout) {
-        waitingGuestUsersTimeout = waitingGuestUsersTimeout;
-    }
-
     public long getWaitingGuestUsersTimeout() {
         return waitingGuestUsersTimeout;
     }
-
-	public void setMeetingLayout(String layout) {
-		meetingLayout = layout;
-	}
 
 	public String getMeetingLayout() {
 		return meetingLayout;
@@ -971,14 +877,6 @@ public class Meeting {
         this.registeredUsers.put(user.userId, user);
     }
 
-    public RegisteredUser userUnregistered(String userid) {
-		return this.registeredUsers.remove(userid);
-    }
-
-    public ConcurrentMap<String, RegisteredUser> getRegisteredUsers() {
-        return registeredUsers;
-    }
-
 	public void setMaxNumPages(int maxNumPages) { this.maxNumPages = maxNumPages; }
 	public int getMaxNumPages() { return maxNumPages; }
 
@@ -1038,6 +936,7 @@ public class Meeting {
 		private ArrayList<PluginManifest> pluginManifests;
 		private String html5PluginSdkVersion;
 		private Boolean notifyRecordingIsOn;
+		private boolean extractPresentationSpeakerNotes = false;
 		private String notifyRecordingAppend = "";
 		private String presentationUploadExternalDescription;
 		private String presentationUploadExternalUrl;
@@ -1225,6 +1124,11 @@ public class Meeting {
 	    	return this;
 	    }
 
+		public Builder withExtractPresentationSpeakerNotes(boolean b) {
+			this.extractPresentationSpeakerNotes = b;
+			return this;
+		}
+
 		public Builder withNotifyRecordingAppend(String message) {
 			this.notifyRecordingAppend = message;
 			return this;
@@ -1342,16 +1246,6 @@ public class Meeting {
 
 		public Builder withMaxUserConcurrentAccesses(Integer maxUserConcurrentAccesses) {
     		this.maxUserConcurrentAccesses = maxUserConcurrentAccesses;
-    		return this;
-		}
-
-		public Builder withEndWhenNoModerator(Boolean endWhenNoModerator) {
-    		this.endWhenNoModerator = endWhenNoModerator;
-    		return this;
-		}
-
-		public Builder withEndWhenNoModeratorDelayInMinutes(Integer endWhenNoModeratorDelayInMinutes) {
-    		this.endWhenNoModeratorDelayInMinutes = endWhenNoModeratorDelayInMinutes;
     		return this;
 		}
 

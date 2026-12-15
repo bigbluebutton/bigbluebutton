@@ -11,7 +11,6 @@ import java.util.regex.Pattern;
 
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.io.FilenameUtils;
-import org.apache.commons.lang3.StringUtils;
 
 public final class Util {
 
@@ -22,6 +21,7 @@ public final class Util {
 
 	private static final SecureRandom RANDOM = new SecureRandom();
 	private static final String CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+	private static final String DIGITS = "0123456789";
 
 	private Util() {
 		throw new IllegalStateException("Utility class");
@@ -66,7 +66,7 @@ public final class Util {
 	}
 
 	public static String createNewFilename(String presId, String fileExt) {
-		if (!fileExt.isEmpty()) {
+		if (fileExt != null && !fileExt.isEmpty()) {
 			return presId + "." + fileExt;
 		} else {
 			return presId;
@@ -79,18 +79,6 @@ public final class Util {
 			String presPath = meetingPath + File.separatorChar + presentationId;
 			File dir = new File(presPath);
 			if (dir.mkdirs()) {
-				return dir;
-			}
-		}
-
-		return null;
-	}
-
-	public static File getMeetingDirPath(String presentationBaseDir, String meetingId) {
-		if (Util.isMeetingIdValidFormat(meetingId)) {
-			String meetingPath = presentationBaseDir + File.separatorChar + meetingId + File.separatorChar + meetingId;
-			File dir = new File(meetingPath);
-			if (dir.isDirectory() && dir.exists()) {
 				return dir;
 			}
 		}
@@ -111,19 +99,6 @@ public final class Util {
 		return null;
 	}
 
-	public String stripPresBaseDirFromPath(String presentationBaseDir, String path) {
-		if (path.startsWith(presentationBaseDir)) {
-			String presBaseDir = presentationBaseDir;
-			if (! presBaseDir.endsWith("/")) {
-				presBaseDir = presBaseDir.concat("/");
-				return StringUtils.removeStart(path, presBaseDir);
-			} else {
-				return StringUtils.removeStart(path, presBaseDir);
-			}
-		}
-		return path;
-	}
-
 	public static File getPresFileDownloadMarker(File presBaseDir, String presId, String downloadableExtension) {
 		if (presBaseDir != null) {
 			String downloadMarker = presId.concat(".").concat(downloadableExtension).concat(".downloadable");
@@ -134,7 +109,8 @@ public final class Util {
 
 	public static void deleteAllDownloadableMarksInPresentations(File presFileDir) {
 		// Delete files with .downloadable at the end of its filename
-		File[] presFiles = presFileDir.listFiles();
+		File[] presFiles = presFileDir == null ? null : presFileDir.listFiles();
+		if (presFiles == null) return;
 		for (File presFile : presFiles) {
 			if (presFile.isFile() && presFile.getName().endsWith(".downloadable")) {
 				presFile.delete();
@@ -152,15 +128,24 @@ public final class Util {
 		if (downloadable && downloadMarker != null && ! downloadMarker.exists()) {
 			Util.deleteAllDownloadableMarksInPresentations(presFileDir);
 			downloadMarker.createNewFile();
-		} else if (!downloadable && downloadMarker != null && downloadMarker.exists()) {
-			downloadMarker.delete();
+		} else if (!downloadable) {
+			// A presentation has at most one downloadable file; disabling clears whichever one it is.
+			Util.deleteAllDownloadableMarksInPresentations(presFileDir);
 		}
 	}
 
 	public static String randomAlphanumeric(int count) {
+		return randomString(CHARS, count);
+	}
+
+	public static String randomNumeric(int count) {
+		return randomString(DIGITS, count);
+	}
+
+	private static String randomString(String alphabet, int count) {
 		StringBuilder sb = new StringBuilder();
 		for (int i = 0; i < count; i++) {
-			sb.append(CHARS.charAt(RANDOM.nextInt(CHARS.length())));
+			sb.append(alphabet.charAt(RANDOM.nextInt(alphabet.length())));
 		}
 		return sb.toString();
 	}

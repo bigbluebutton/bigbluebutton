@@ -3,29 +3,39 @@ import { defineMessages, useIntl } from 'react-intl';
 import Styled, { DeleteMessage } from './styles';
 import { ChatEvents } from '/imports/ui/core/enums/chat';
 import { getFirstVisibleLineHtml } from '/imports/ui/components/chat/chat-graphql/service';
+import VisuallyHiddenStyles from '/imports/ui/components/common/visually-hidden/styles';
+
+const { VisuallyHidden } = VisuallyHiddenStyles;
 
 const intlMessages = defineMessages({
   deleteMessage: {
     id: 'app.chat.deleteMessage',
     description: '',
   },
+  inReplyTo: {
+    id: 'app.chat.reply.inReplyTo',
+    description: '',
+  },
 });
 
 interface MessageRepliedProps {
+  id: string;
   message: string;
   sequence: number;
   deletedByUser: string | null;
+  userName: string;
 }
 
 const ChatMessageReplied: React.FC<MessageRepliedProps> = (props) => {
   const {
-    message, sequence, deletedByUser,
+    id, message, sequence, deletedByUser, userName,
   } = props;
 
   const intl = useIntl();
 
   return (
     <Styled.Container
+      id={id}
       data-test="chatMessageReplied"
       onClick={(e) => {
         e.stopPropagation();
@@ -41,6 +51,9 @@ const ChatMessageReplied: React.FC<MessageRepliedProps> = (props) => {
         );
       }}
     >
+      <VisuallyHidden>
+        {intl.formatMessage(intlMessages.inReplyTo, { userName })}
+      </VisuallyHidden>
       {!deletedByUser && (
         <Styled.Message>
           <Styled.HtmlContent

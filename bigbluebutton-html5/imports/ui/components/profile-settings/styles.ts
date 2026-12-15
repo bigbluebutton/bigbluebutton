@@ -1,7 +1,7 @@
 import styled, { css, keyframes } from 'styled-components';
 import {
-  colorWhite, colorText, colorPrimary, colorDanger,
-  colorGrayDark, colorLink, colorBorder, colorSuccess, colorGrayLight,
+  colorWhite, colorText, colorPrimary,
+  colorGrayDark, colorLink, colorBorder, colorSuccess, colorGrayLight, colorOffWhite,
 } from '/imports/ui/stylesheets/styled-components/palette';
 import {
   smPadding,
@@ -22,10 +22,7 @@ import ArrowCircleLeft from '@mui/icons-material/ArrowCircleLeftTwoTone';
 import ArrowCircleRight from '@mui/icons-material/ArrowCircleRightTwoTone';
 import Mic from '@mui/icons-material/Mic';
 import Select from '@mui/material/Select';
-import Switch from '@mui/material/Switch';
 import Slider from '@mui/material/Slider';
-import { styled as materialStyled } from '@mui/material/styles';
-import FormControlLabel from '@mui/material/FormControlLabel';
 import Button from '/imports/ui/components/common/button/component';
 
 const RootContainer = styled.div`
@@ -51,19 +48,59 @@ interface VideoPreviewProps {
   mirroredVideo: boolean;
 }
 
+// Sized by the video's own aspect ratio (see VideoPreview in video-preview/styles.ts):
+// iOS WebKit stops painting a pillarboxed camera preview once the capture rotates.
 const VideoPreview = styled.video<VideoPreviewProps>`
+  width: auto;
+  height: auto;
+  max-width: 100%;
   max-height: 14rem;
-  width: 100%;
   border-radius: 0.5rem;
   box-shadow: 8px 8px 24px 0px rgba(0, 0, 0, 0.10);
 
   @media ${smallOnly} {
-    height: 10rem;
+    max-height: 10rem;
   }
 
   ${({ mirroredVideo }) => mirroredVideo && `
     transform: scale(-1, 1);
   `}
+`;
+
+const CameraPreviewPlaceholder = styled.div`
+  width: 100%;
+  height: 14rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  box-sizing: border-box;
+  border-radius: 0.5rem;
+  border: 1px dashed ${colorBorder};
+  background: ${colorOffWhite};
+  color: ${colorText};
+  text-align: center;
+
+  @media ${smallOnly} {
+    height: 10rem;
+  }
+`;
+
+const CameraPreviewPlaceholderIcon = styled(CameraIcon)`
+  font-size: 2.5rem !important;
+  color: ${colorGrayDark};
+`;
+
+// @ts-ignore - JS code
+const EnableWebcamButton = styled(Button)`
+  border-radius: ${lgBorderRadius};
+`;
+
+const CameraPreviewHint = styled.span`
+  font-size: ${fontSizeSmall};
+  color: ${colorGrayDark};
 `;
 
 const VideoPreviewContainer = styled.div`
@@ -377,63 +414,6 @@ const VirtualBackgroundContainer = styled.div<{ extraPadding?: boolean }>`
   `}
 `;
 
-const SwitchTitle = styled(FormControlLabel)`
-  flex-shrink: 0;
-  .MuiFormControlLabel-label {
-    color: ${colorGrayDark};
-    font-size: ${fontSizeBase}
-    font-weight: ${textFontWeight};
-  }
-`;
-
-const MaterialSwitch = materialStyled(Switch)(({ theme }) => ({
-  width: 24,
-  height: 14,
-  padding: 0,
-  display: 'flex',
-  '&:active': {
-    '& .MuiSwitch-thumb': {
-      // width: 10,
-    },
-    '& .MuiSwitch-switchBase.Mui-checked': {
-      transform: 'translateX(9px)',
-    },
-  },
-  '& .MuiSwitch-switchBase': {
-    padding: 2,
-    '&.Mui-checked': {
-      transform: 'translateX(12px)',
-      color: '#fff',
-      '& + .MuiSwitch-track': {
-        opacity: 1,
-        backgroundColor: colorPrimary,
-        ...theme.applyStyles('dark', {
-          backgroundColor: colorPrimary,
-        }),
-      },
-    },
-  },
-  '& .MuiSwitch-thumb': {
-    boxShadow: '0 2px 4px 0 rgb(0 35 11 / 20%)',
-    width: 7,
-    height: 7,
-    borderRadius: 6,
-    transition: theme.transitions.create(['width'], {
-      duration: 200,
-    }),
-    transform: 'translateY(1px)',
-  },
-  '& .MuiSwitch-track': {
-    borderRadius: 16 / 2,
-    opacity: 1,
-    backgroundColor: 'rgba(0,0,0,.25)',
-    boxSizing: 'border-box',
-    ...theme.applyStyles('dark', {
-      backgroundColor: 'rgba(255,255,255,.35)',
-    }),
-  },
-}));
-
 const BrightnessSlider = styled(Slider)`
   & .MuiSlider-thumb {
     height: 1rem;
@@ -524,25 +504,23 @@ const SaveButton = styled(Button)`
   width: 100%;
 `;
 
-const StopSharingButtonText = styled.div<{ extraPadding?: boolean }>`
-  padding: 0 1rem;
-  ${({ extraPadding }) => extraPadding && `
-    padding-left: 3.5rem;
-  `}
-  cursor: pointer;
-  color: ${colorDanger};
-  text-decoration-line: underline;
-  text-decoration-style: solid;
-  text-decoration-skip-ink: auto;
-  text-decoration-thickness: auto;
-  text-underline-offset: auto;
-  text-underline-position: from-font;
+const StopSharingButtonContainer = styled.div`
+  padding: 0.5rem 1rem 0 3.5rem;
+`;
+
+// @ts-ignore - JS code
+const StopSharingButton = styled(Button)`
+  border-radius: ${lgBorderRadius};
 `;
 
 export default {
   RootContainer,
   ProfileSettings,
   VideoPreview,
+  CameraPreviewPlaceholder,
+  CameraPreviewPlaceholderIcon,
+  EnableWebcamButton,
+  CameraPreviewHint,
   VideoPreviewContainer,
   VideoPreviewWrapper,
   PreviewArrowButton,
@@ -575,8 +553,6 @@ export default {
   CameraQualitySelector,
   CameraNameLabel,
   VirtualBackgroundContainer,
-  SwitchTitle,
-  MaterialSwitch,
   BrightnessSlider,
   VirtualBgSelectorBorder,
   CaptionsContainer,
@@ -589,5 +565,6 @@ export default {
   SaveButtonContainer,
   AddCameraContainer,
   AddCameraButtonAndText,
-  StopSharingButtonText,
+  StopSharingButtonContainer,
+  StopSharingButton,
 };

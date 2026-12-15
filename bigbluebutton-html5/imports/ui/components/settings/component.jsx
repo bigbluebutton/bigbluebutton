@@ -9,7 +9,10 @@ import Notification from '/imports/ui/components/settings/submenus/notification/
 import Shortcuts from '/imports/ui/components/settings/submenus/shortcuts/component';
 import { clone } from 'radash';
 import PropTypes from 'prop-types';
+import { BBButton, BBBScrollArea } from '@bigbluebutton/bbb-ui-components-react';
+import ModalSimple from '/imports/ui/components/common/modal/simple/component';
 import Styled from './styles';
+import { colorWhite } from '/imports/ui/stylesheets/styled-components/palette';
 import { formatLocaleCode } from '/imports/utils/string-utils';
 import { setUseCurrentLocale } from '../../core/local-states/useCurrentLocale';
 import Transcription from '/imports/ui/components/settings/submenus/transcription/component';
@@ -52,10 +55,6 @@ const intlMessages = defineMessages({
   SaveLabel: {
     id: 'app.settings.main.save.label',
     description: 'Save the changes and close the settings menu',
-  },
-  SaveLabelDesc: {
-    id: 'app.settings.main.save.label.description',
-    description: 'Settings modal save button label',
   },
   notificationLabel: {
     id: 'app.submenu.notification.SectionTitle', // set menu label identical to section title
@@ -112,10 +111,10 @@ const propTypes = {
     microphoneConstraints: PropTypes.objectOf(Object),
   }).isRequired,
   audio: PropTypes.shape({
-    processingMode: PropTypes.oneOf(['advanced', 'standard', 'original']),
+    processingMode: PropTypes.oneOf(['voiceIsolation', 'advanced', 'standard', 'original']),
   }).isRequired,
   updateSettings: PropTypes.func.isRequired,
-  availableLocales: PropTypes.objectOf(PropTypes.array).isRequired,
+  availableLocales: PropTypes.objectOf(PropTypes.arrayOf(PropTypes.shape({}))).isRequired,
   isReactionsEnabled: PropTypes.bool.isRequired,
   transcription: PropTypes.shape({
     partialUtterances: PropTypes.bool,
@@ -257,18 +256,10 @@ class Settings extends Component {
     setIsOpen(false);
   }
 
-  displaySettingsStatus(status, textOnly = false) {
+  displaySettingsStatus(status) {
     const { intl } = this.props;
-    if (textOnly) {
-      return status ? intl.formatMessage(intlMessages.on)
-        : intl.formatMessage(intlMessages.off);
-    }
-    return (
-      <Styled.ToggleLabel aria-hidden>
-        {status ? intl.formatMessage(intlMessages.on)
-          : intl.formatMessage(intlMessages.off)}
-      </Styled.ToggleLabel>
-    );
+    return status ? intl.formatMessage(intlMessages.on)
+      : intl.formatMessage(intlMessages.off);
   }
 
   renderModalContent() {
@@ -278,11 +269,11 @@ class Settings extends Component {
       isPresenter,
       showGuestNotification,
       layoutContextDispatch,
-      selectedLayout,
       isScreenSharingEnabled,
       isVideoEnabled,
       isReactionsEnabled,
       paginationToggleEnabled,
+      paginationToggleLocked,
       isChatEnabled,
     } = this.props;
 
@@ -303,12 +294,11 @@ class Settings extends Component {
             allLocales={allLocales}
             handleUpdateSettings={this.handleUpdateSettings}
             settings={current.application}
-            displaySettingsStatus={this.displaySettingsStatus}
             layoutContextDispatch={layoutContextDispatch}
-            selectedLayout={selectedLayout}
             isPresenter={isPresenter}
             isReactionsEnabled={isReactionsEnabled}
             paginationToggleEnabled={paginationToggleEnabled}
+            paginationToggleLocked={paginationToggleLocked}
           />
         ),
       },
@@ -345,7 +335,6 @@ class Settings extends Component {
           <DataSaving
             settings={current.dataSaving}
             handleUpdateSettings={this.handleUpdateSettings}
-            displaySettingsStatus={this.displaySettingsStatus}
             isScreenSharingEnabled={isScreenSharingEnabled}
             isVideoEnabled={isVideoEnabled}
           />
@@ -358,7 +347,6 @@ class Settings extends Component {
           <Transcription
             handleUpdateSettings={this.handleUpdateSettings}
             settings={current.transcription}
-            displaySettingsStatus={this.displaySettingsStatus}
           />
         ),
       },
@@ -366,7 +354,7 @@ class Settings extends Component {
         ariaId: 'shortcutsTab',
         labelMsg: intlMessages.shortcutsLabel,
         dataTest: 'shortcutsTabButton',
-        noPadding: true,
+        hasOwnScroll: true,
         panel: <Shortcuts />,
       },
       [SETTINGS_TABS.ABOUT]: {
@@ -382,28 +370,36 @@ class Settings extends Component {
         onSelect={this.handleSelectTab}
         selectedIndex={selectedTab}
       >
-        <Styled.SettingsTabList>
-          {tabs.map((tabId) => {
-            const {
-              ariaId, spanId, labelMsg, dataTest,
-            } = tabConfig[tabId];
-            return (
-              <Styled.SettingsTabSelector
-                key={tabId}
-                aria-labelledby={ariaId}
-                selectedClassName="is-selected"
-                data-test={dataTest}
-              >
-                <span id={spanId || ariaId}>{intl.formatMessage(labelMsg)}</span>
-              </Styled.SettingsTabSelector>
-            );
-          })}
-        </Styled.SettingsTabList>
+        <Styled.SettingsTabListArea>
+          <BBBScrollArea fadeColor={colorWhite}>
+            <Styled.SettingsTabList>
+              {tabs.map((tabId) => {
+                const {
+                  ariaId, spanId, labelMsg, dataTest,
+                } = tabConfig[tabId];
+                return (
+                  <Styled.SettingsTabSelector
+                    key={tabId}
+                    aria-labelledby={ariaId}
+                    selectedClassName="is-selected"
+                    data-test={dataTest}
+                  >
+                    <span id={spanId || ariaId}>{intl.formatMessage(labelMsg)}</span>
+                  </Styled.SettingsTabSelector>
+                );
+              })}
+            </Styled.SettingsTabList>
+          </BBBScrollArea>
+        </Styled.SettingsTabListArea>
         {tabs.map((tabId) => {
-          const { panel, noPadding } = tabConfig[tabId];
+          const { panel, hasOwnScroll } = tabConfig[tabId];
           return (
-            <Styled.SettingsTabPanel key={tabId} selectedClassName="is-selected" $noPadding={noPadding}>
-              {panel}
+            <Styled.SettingsTabPanel key={tabId} selectedClassName="is-selected">
+              {hasOwnScroll ? panel : (
+                <BBBScrollArea fadeColor={colorWhite}>
+                  <Styled.SettingsTabContent>{panel}</Styled.SettingsTabContent>
+                </BBBScrollArea>
+              )}
             </Styled.SettingsTabPanel>
           );
         })}
@@ -433,58 +429,43 @@ class Settings extends Component {
     }
 
     return (
-      <Styled.Modal
+      <ModalSimple
         title={intl.formatMessage(intlMessages.SettingsLabel)}
-        width={modalWidth}
-        height={modalHeight}
         modalIsOpen={isOpen}
         documentTitle={intl.formatMessage(intlMessages.SettingsLabel)}
-        confirm={{
-          callback: () => {
-            this.updateSettings(current, intlMessages.savedAlertLabel, setLocalSettings);
-
-            if (saved.application.locale !== current.application.locale) {
-              const { language } = formatLocaleCode(saved.application.locale);
-              const newLanguage = current.application.locale;
-              setUseCurrentLocale(newLanguage);
-              document.body.classList.remove(`lang-${language}`);
-            }
-
-            /* We need to use setIsOpen(false) here to prevent submenu state updates,
-            *  from re-opening the modal.
-            */
-            setIsOpen(false);
-          },
-          label: intl.formatMessage(intlMessages.SaveLabel),
-          description: intl.formatMessage(intlMessages.SaveLabelDesc),
-        }}
-        dismiss={{
-          callback: this.handleClose,
-        }}
         onRequestClose={this.handleClose}
+        contentStyle={{ width: `min(${modalWidth}, 90vw)`, height: modalHeight }}
+        showDividers
+        footerContent={(
+          <>
+            <BBButton
+              variant="secondary"
+              className="bbb-action-button bbb-action-button--secondary"
+              label={intl.formatMessage(intlMessages.CancelLabel)}
+              onClick={this.performClose}
+            />
+            <BBButton
+              variant="primary"
+              className="bbb-action-button bbb-action-button--primary"
+              dataTest="saveSettingsButton"
+              label={intl.formatMessage(intlMessages.SaveLabel)}
+              onClick={() => {
+                this.updateSettings(current, intlMessages.savedAlertLabel, setLocalSettings);
+                if (saved.application.locale !== current.application.locale) {
+                  const { language } = formatLocaleCode(saved.application.locale);
+                  const newLanguage = current.application.locale;
+                  setUseCurrentLocale(newLanguage);
+                  document.body.classList.remove(`lang-${language}`);
+                }
+                // setIsOpen(false) keeps submenu state updates from re-opening the modal.
+                setIsOpen(false);
+              }}
+            />
+          </>
+        )}
       >
         {this.renderModalContent()}
-        <Styled.ActionsContainer>
-          <Styled.ActionButton onClick={this.performClose}>
-            {intl.formatMessage(intlMessages.CancelLabel)}
-          </Styled.ActionButton>
-          <Styled.ActionButton
-            data-test="saveSettingsButton"
-            onClick={() => {
-              this.updateSettings(current, intlMessages.savedAlertLabel, setLocalSettings);
-              if (saved.application.locale !== current.application.locale) {
-                const { language } = formatLocaleCode(saved.application.locale);
-                const newLanguage = current.application.locale;
-                setUseCurrentLocale(newLanguage);
-                document.body.classList.remove(`lang-${language}`);
-              }
-              setIsOpen(false);
-            }}
-          >
-            {intl.formatMessage(intlMessages.SaveLabel)}
-          </Styled.ActionButton>
-        </Styled.ActionsContainer>
-      </Styled.Modal>
+      </ModalSimple>
     );
   }
 }

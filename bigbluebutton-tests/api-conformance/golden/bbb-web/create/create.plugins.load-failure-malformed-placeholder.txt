@@ -1,0 +1,9 @@
+# Recorded by bbb-conform record. Review it with bbb-conform review before committing.
+case create.plugins.load-failure-malformed-placeholder
+target bbb-web
+
+== step 2: bus MeetingCreatedEvtMsg select $.core.body.props.pluginProp
+$.core.body.props.pluginProp.ConformMalformed.loadFailureReason "Malformed metadata parameter for plugin [ConformMalformed]. Plugin not loaded. For more information, see bbb-web"
+$.core.body.props.pluginProp.ConformMalformed.loadFailureSource "bbb-web"
+$.core.body.props.pluginProp.ConformMalformed.manifest.content {}
+$.core.body.props.pluginProp.ConformMalformed.manifest.url "${sinkUrl}/${uid}/fixtures/plugins/malformed.json"

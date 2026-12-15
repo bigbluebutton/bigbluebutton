@@ -1,0 +1,49 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Greenlight v3 sets a recording's visibility with publishRecordings, then
+# updateRecordings (bigbluebutton/greenlight@8650a22aee,
+# app/services/big_blue_button_api.rb:89-100, 123-133), through
+# bigbluebutton-api-ruby 2.0.0: SHA-1, params sorted. The update carries
+# meta_gl-listed, which Greenlight reads back to list a recording publicly,
+# and protect, which bbb-web doesn't know: it is ignored, so no protected
+# element appears. The recording is conform-rec-mut-pub, published; serial,
+# with it put back before and after.
+id: publishRecordings.greenlight.visibility
+title: Greenlight sets a recording ${visibility}
+endpoint: publishRecordings
+class: contract
+tags: [ci, serial]
+requires: [recordings-fs]
+defs:
+  rec: &rec 4d64ff980226cdc0de5d24362bf27a829e1a8ab2-1700025200000
+variants:
+  - {id: unpublished, vars: {visibility: Unpublished, publish: "false", protect: "false", listed: "false", state: unpublished}}
+  - {id: published, vars: {visibility: Published, publish: "true", protect: "false", listed: "false", state: published}}
+  - {id: public, vars: {visibility: Public, publish: "true", protect: "false", listed: "true", state: published}}
+  - {id: protected, vars: {visibility: Protected, publish: "true", protect: "true", listed: "false", state: published}}
+  - {id: public-protected, vars: {visibility: Public/Protected, publish: "true", protect: "true", listed: "true", state: published}}
+steps:
+  - restore: {recordings: [*rec]}
+  - call: publishRecordings
+    sign: sha1
+    params: {publish: "${publish}", recordID: *rec}
+    expect:
+      returncode: SUCCESS
+      xpath: {/response/published: "${publish}"}
+  - call: updateRecordings
+    sign: sha1
+    params: {meta_gl-listed: "${listed}", protect: "${protect}", recordID: *rec}
+    expect:
+      returncode: SUCCESS
+      xpath: {/response/updated: "true"}
+  - call: getRecordings
+    sign: sha1
+    params: {recordID: *rec}
+    expect:
+      returncode: SUCCESS
+      xpath:
+        /response/recordings/recording/published: "${publish}"
+        /response/recordings/recording/state: "${state}"
+        /response/recordings/recording/metadata/gl-listed: "${listed}"
+        /response/recordings/recording/protected: {absent: true}
+teardown:
+  - restore: {recordings: [*rec]}

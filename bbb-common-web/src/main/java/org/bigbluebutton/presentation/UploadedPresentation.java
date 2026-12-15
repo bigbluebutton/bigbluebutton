@@ -35,6 +35,7 @@ public final class UploadedPresentation {
   private String uploadedFileHash;
   private String fileType = "unknown";
   private int numberOfPages = 0;
+  private boolean extractSpeakerNotes = false;
   private String conversionStatus;
   private String filenameConverted;
   private final String baseUrl;
@@ -46,6 +47,7 @@ public final class UploadedPresentation {
   private long maxPageConversionTime;
 
   private boolean defaultPresentation;
+  private boolean systemUpload = false;
 
   public UploadedPresentation(String podId,
                               String meetingId,
@@ -169,6 +171,14 @@ public final class UploadedPresentation {
     this.numberOfPages = numberOfPages;
   }
 
+  public boolean isExtractSpeakerNotes() {
+    return extractSpeakerNotes;
+  }
+
+  public void setExtractSpeakerNotes(boolean extractSpeakerNotes) {
+    this.extractSpeakerNotes = extractSpeakerNotes;
+  }
+
   public String getConversionStatus() {
     return conversionStatus;
   }
@@ -197,10 +207,6 @@ public final class UploadedPresentation {
     return current;
   }
 
-  public void setCurrent(Boolean value) {
-    this.current = value;
-  }
-
   public String getAuthzToken() {
     return authzToken;
   }
@@ -223,6 +229,14 @@ public final class UploadedPresentation {
 
   public boolean isDefaultPresentation() {
     return defaultPresentation;
+  }
+
+  public boolean isSystemUpload() {
+    return systemUpload;
+  }
+
+  public void setSystemUpload(boolean systemUpload) {
+    this.systemUpload = systemUpload;
   }
 
   public String getFilenameConverted() {

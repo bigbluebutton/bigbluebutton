@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Moodle's BigBlueButton activity shows or hides a recording with
+# publishRecordings, recordID then publish (moodle/moodle@7e0fe78324,
+# public/mod/bigbluebuttonbn/classes/local/proxy/recording_proxy.php:67-80,
+# classes/recording.php:519-524). It reads only returncode. The recording
+# is conform-rec-mut-${from}; serial, with it put back before and after.
+id: publishRecordings.moodle.publish
+title: Moodle's publishRecordings with publish=${publish} makes the recording ${state}
+endpoint: publishRecordings
+class: contract
+tags: [ci, serial]
+requires: [recordings-fs]
+variants:
+  - {id: publish, vars: {from: unpub, rec: db0c52cbb08b78549a52cb6f29e4d8dc236977bd-1700021600000, publish: "true", state: published}}
+  - {id: unpublish, vars: {from: pub, rec: 4d64ff980226cdc0de5d24362bf27a829e1a8ab2-1700025200000, publish: "false", state: unpublished}}
+steps:
+  - restore: {recordings: ["${rec}"]}
+  - call: publishRecordings
+    sign: sha256
+    params: {recordID: "${rec}", publish: "${publish}"}
+    expect: {returncode: SUCCESS}
+  - call: getRecordings
+    sign: sha256
+    params: {recordID: "${rec}", state: any}
+    expect:
+      returncode: SUCCESS
+      xpath:
+        /response/recordings/recording/published: "${publish}"
+        /response/recordings/recording/state: "${state}"
+teardown:
+  - restore: {recordings: ["${rec}"]}

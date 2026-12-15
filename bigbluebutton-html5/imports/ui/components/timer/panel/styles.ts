@@ -1,10 +1,8 @@
 import styled, { css } from 'styled-components';
-import ButtonWrappers from '/imports/ui/components/common/button-wrapper/styles';
-import FormControlLabel from '@mui/material/FormControlLabel';
-import Switch from '@mui/material/Switch';
-import { styled as materialStyled } from '@mui/material/styles';
+import { BBButton } from '@bigbluebutton/bbb-ui-components-react';
 import {
   borderSize,
+  borderSizeSmall,
   borderSizeLarge,
   toastContentWidth,
   lgBorderRadius,
@@ -20,6 +18,7 @@ import {
   colorBlueLighter,
   colorText,
   colorGray,
+  focusRingColor,
 } from '../../../stylesheets/styled-components/palette';
 import { TextElipsis } from '../../../stylesheets/styled-components/placeholders';
 import Button from '/imports/ui/components/common/button/component';
@@ -28,7 +27,7 @@ import {
   Separator as BaseSeparator,
   PanelContent as BasePanelContent,
 } from '/imports/ui/components/sidebar-content/styles';
-import { fontSizeBase, textFontWeight } from '../../../stylesheets/styled-components/typography';
+import { fontSizeBase } from '../../../stylesheets/styled-components/typography';
 
 const Separator = styled(BaseSeparator)``;
 
@@ -236,6 +235,11 @@ const TimerInput = styled.input<{isSelected: boolean}>`
     box-shadow: 0 0 0 0.125rem ${colorPrimary};
   `}
 
+  &:read-only {
+    opacity: .75;
+    background-color: transparent;
+  }
+
   &:disabled,
   &[disabled] {
     cursor: not-allowed;
@@ -359,58 +363,6 @@ const TimerScrollableContent = styled(ScrollboxVertical)`
   height: 100%;
 `;
 
-const MusicSwitchLabel = styled(FormControlLabel)`
-  margin-left: 0 !important;
-
-  .MuiFormControlLabel-label {
-    color: ${colorGrayDark};
-    font-size: ${fontSizeBase};
-    font-weight: ${textFontWeight};
-  }
-`;
-
-const MaterialSwitch = materialStyled(Switch)(({ theme }) => ({
-  width: 24,
-  height: 14,
-  padding: 0,
-  display: 'flex',
-  marginRight: '0.5rem',
-  '&:active': {
-    '& .MuiSwitch-thumb': {
-    },
-    '& .MuiSwitch-switchBase.Mui-checked': {
-      transform: 'translateX(9px)',
-    },
-  },
-  '& .MuiSwitch-switchBase': {
-    padding: 2,
-    '&.Mui-checked': {
-      transform: 'translateX(12px)',
-      color: '#fff',
-      '& + .MuiSwitch-track': {
-        opacity: 1,
-        backgroundColor: colorPrimary,
-      },
-    },
-  },
-  '& .MuiSwitch-thumb': {
-    boxShadow: '0 2px 4px 0 rgb(0 35 11 / 20%)',
-    width: 7,
-    height: 7,
-    borderRadius: 6,
-    transition: theme.transitions.create(['width'], {
-      duration: 200,
-    }),
-    transform: 'translateY(1px)',
-  },
-  '& .MuiSwitch-track': {
-    borderRadius: 16 / 2,
-    opacity: 1,
-    backgroundColor: 'rgba(0,0,0,.25)',
-    boxSizing: 'border-box',
-  },
-}));
-
 const TimerPresetsRow = styled.div`
   display: flex;
   justify-content: center;
@@ -444,6 +396,11 @@ const TimerPresetButton = styled.button<{disabled?: boolean; isActive?: boolean}
   &:hover, &:focus {
     opacity: 1;
     color: ${colorGrayDark};
+  }
+
+  &:focus-visible {
+    outline: ${borderSize} solid ${focusRingColor};
+    outline-offset: ${borderSizeSmall};
   }
 
   &:active:not(:disabled) {
@@ -506,6 +463,10 @@ const TimerAddButton = styled.button<{disabled?: boolean}>`
   transition: filter 120ms ease, transform 60ms ease;
 
   &:hover, &:focus { filter: brightness(0.98); }
+  &:focus-visible {
+    outline: ${borderSize} solid ${focusRingColor};
+    outline-offset: ${borderSize};
+  }
   &:active { transform: translateY(1px); }
 `;
 
@@ -524,7 +485,10 @@ const ButtonRow = styled.div`
   gap: 1rem;
 `;
 
-const ButtonWrapper = ButtonWrappers.FullWidthFlexItem;
+// The row's buttons share its width equally.
+const ActionButton = styled(BBButton)`
+  flex: 1;
+`;
 
 const FooterSeparator = styled(BaseSeparator)`
   margin-top: auto;
@@ -552,11 +516,9 @@ export default {
   InputArrowButton,
   InputArrowButtonDown,
   TimerScrollableContent,
-  MusicSwitchLabel,
-  MaterialSwitch,
   ControlsContainer,
   ButtonRow,
-  ButtonWrapper,
+  ActionButton,
   FooterSeparator,
   TimerPresetsRow,
   TimerPresetButton,

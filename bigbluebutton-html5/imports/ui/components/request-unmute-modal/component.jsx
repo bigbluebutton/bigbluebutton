@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
 import { defineMessages, FormattedMessage } from 'react-intl';
-import { BBButton } from '@bigbluebutton/bbb-ui-components-react';
 import Icon from '/imports/ui/components/common/icon/component';
+import ModalSimple from '/imports/ui/components/common/modal/simple/component';
 import Styled from './styles';
 import { smallOnly } from '/imports/ui/stylesheets/styled-components/breakpoints';
 
@@ -65,35 +65,36 @@ const RequestUnmuteComponent = ({
     : intl.formatMessage(intlMessages.denyButtonLabel);
 
   return (
-    <Styled.RequestModal
+    <ModalSimple
       isOpen
       priority="high"
       title={intl.formatMessage(intlMessages.modalTitle)}
       onRequestClose={handleDeny}
-      shouldShowCloseButton
     >
       <Styled.Subtitle>
         <FormattedMessage {...intlMessages.modalSubtitle} />
       </Styled.Subtitle>
       <Styled.RequestModalContent>
-        <BBButton
+        <Styled.RequestButton
           label={intl.formatMessage(intlMessages.confirmButtonLabel)}
           dataTest="confirmUnmute"
-          iconStart={<Icon iconName="unmute" />}
+          iconStart={isSmallViewport ? undefined : <Icon iconName="unmute" />}
+          labelOverflow={isSmallViewport ? 'wrap' : undefined}
           onClick={handleConfirm}
           variant="primary"
           color="default"
         />
-        <BBButton
+        <Styled.RequestButton
           label={denyLabel}
           dataTest="denyUnmute"
-          iconStart={<Icon iconName="mute" />}
+          iconStart={isSmallViewport ? undefined : <Icon iconName="mute" />}
+          labelOverflow={isSmallViewport ? 'wrap' : undefined}
           onClick={handleDeny}
           variant="secondary"
           color="danger"
         />
       </Styled.RequestModalContent>
-    </Styled.RequestModal>
+    </ModalSimple>
   );
 };
 

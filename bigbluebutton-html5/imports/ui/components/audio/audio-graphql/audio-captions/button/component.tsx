@@ -110,6 +110,26 @@ const AudioCaptionsButton: React.FC<AudioCaptionsButtonProps> = ({
     if (!isCaptionLocaleSet()) selectedLocale.current = getSelectedLocaleValue;
   }, [currentCaptionLocale]);
 
+  // '' is listed for users who turned transcription off: no caption is ever in it
+  const firstCaptionLocale = availableVoices.find((locale) => locale !== '');
+  const captionLocaleToPick = availableVoices.includes(navigator.language)
+    ? navigator.language
+    : firstCaptionLocale;
+  // Only after this button turned the captions on: a plugin's setDisplayAudioCaptions turns them on
+  // with a language of its own, which the user has only once the server stored it
+  const shouldPickCaptionLocale = useRef(false);
+
+  useEffect(() => {
+    if (!active || currentCaptionLocale) {
+      shouldPickCaptionLocale.current = false;
+      return;
+    }
+    if (shouldPickCaptionLocale.current && captionLocaleToPick) {
+      shouldPickCaptionLocale.current = false;
+      setUserCaptionLocale(captionLocaleToPick, PROVIDER);
+    }
+  }, [active, currentCaptionLocale, captionLocaleToPick]);
+
   const shouldRenderChevron = isSupported;
   const shouldRenderSelector = isSupported && availableVoices.length > 0;
 
@@ -133,7 +153,7 @@ const AudioCaptionsButton: React.FC<AudioCaptionsButtonProps> = ({
     const availableVoicesObjectToMenu: (MenuOptionItemType | MenuSeparatorItemType)[] = availableVoices
       .filter((availableVoice) => availableVoice !== 'auto' && availableVoice !== '')
       .map((availableVoice: string, index: number) => {
-        if (availableVoice === availableVoices[0]) {
+        if (availableVoice === firstCaptionLocale) {
           indexToInsertSeparator = index;
         }
 
@@ -149,7 +169,7 @@ const AudioCaptionsButton: React.FC<AudioCaptionsButtonProps> = ({
             iconRight: selectedLocale.current === availableVoice ? 'check' : null,
             customStyles: (selectedLocale.current === availableVoice) && Styled.SelectedLabel,
             disabled: !isAudioTranscriptionEnabled,
-            dividerTop: !AudioCaptionsService.isGladia() && availableVoice === availableVoices[0],
+            dividerTop: !AudioCaptionsService.isGladia() && availableVoice === firstCaptionLocale,
             onClick: () => {
               selectedLocale.current = availableVoice;
               setUserLocaleProperty(selectedLocale.current, setUserCaptionLocale);
@@ -220,9 +240,7 @@ const AudioCaptionsButton: React.FC<AudioCaptionsButtonProps> = ({
   };
   const onToggleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!currentCaptionLocale && !active) {
-      setUserCaptionLocale(availableVoices[0], PROVIDER);
-    }
+    shouldPickCaptionLocale.current = !active && !currentCaptionLocale;
     setAudioCaptions(!active);
   };
 
@@ -232,6 +250,7 @@ const AudioCaptionsButton: React.FC<AudioCaptionsButtonProps> = ({
       icon={active ? 'closed_caption' : 'closed_caption_stop'}
       label={intl.formatMessage(active ? intlMessages.stop : intlMessages.start)}
       color={active ? 'primary' : 'default'}
+      data-test={active ? 'stopClosedCaptions' : 'startClosedCaptions'}
       hideLabel
       circle
       size={getStartStopButtonSize()}
@@ -248,6 +267,7 @@ const AudioCaptionsButton: React.FC<AudioCaptionsButtonProps> = ({
               <>
                 { startStopCaptionsButton }
                 <ButtonEmoji
+                  aria-haspopup="menu"
                   emoji="device_list_selector"
                   hideLabel
                   label={intl.formatMessage(intlMessages.transcriptionSettings)}

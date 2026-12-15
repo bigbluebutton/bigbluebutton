@@ -2,11 +2,29 @@
 import * as React from 'react';
 import { BlockNoteView } from '@blocknote/mantine';
 import * as BlockNoteLocales from '@blocknote/core/locales';
-import { BlockNoteSchema, defaultBlockSpecs } from '@blocknote/core';
+import {
+  BlockNoteSchema,
+  combineByGroup,
+  defaultBlockSpecs,
+  defaultInlineContentSpecs,
+} from '@blocknote/core';
+import { filterSuggestionItems } from '@blocknote/core/extensions';
+import {
+  createReactInlineMathSpec,
+  createReactMathBlockSpec,
+  getMathBlockTypeSelectItems,
+  getMathSlashMenuItems,
+  locales as mathLocales,
+} from '@blocknote/math-block';
+import {
+  createReactDiagramBlockSpec,
+  getDiagramBlockTypeSelectItems,
+  getDiagramSlashMenuItems,
+  locales as diagramLocales,
+} from '@blocknote/diagram-block';
 // As of BlockNote 0.53, `collaboration` is no longer a `BlockNoteEditorOptions` field:
 // it ships as an extension behind the `@blocknote/core/yjs` subpath
 import { withCollaboration } from '@blocknote/core/yjs';
-import { SideMenuExtension } from '@blocknote/core/extensions';
 import '@blocknote/mantine/style.css';
 import { HocuspocusProvider } from '@hocuspocus/provider';
 import { Awareness } from 'y-protocols/awareness';
@@ -14,17 +32,27 @@ import {
   BasicTextStyleButton,
   BlockNoteViewEditor,
   BlockTypeSelect,
+  blockTypeSelectItems,
   ColorStyleButton,
+  ComponentProps,
   ComponentsContext,
   FormattingToolbar,
+  FormattingToolbarController,
+  getDefaultReactSlashMenuItems,
   NestBlockButton,
+  preventFocusOnTap,
   SuggestionMenuController,
   UnnestBlockButton,
   useComponentsContext,
   useCreateBlockNote,
 } from '@blocknote/react';
 // eslint-disable-next-line import/no-extraneous-dependencies
-import { Menu as MantineMenu } from '@mantine/core';
+import {
+  Button as MantineButton,
+  CheckIcon as MantineCheckIcon,
+  Menu as MantineMenu,
+} from '@mantine/core';
+import { HiChevronDown } from 'react-icons/hi';
 
 import { Plugin, PluginKey, Transaction } from '@tiptap/pm/state';
 import { Extension } from '@tiptap/core';
@@ -141,7 +169,109 @@ const intlMessages = defineMessages({
     id: 'app.notes.blocknote.maxCharCountError',
     description: 'Error message for when number of typed characters exceeds the maximum',
   },
+  title: {
+    id: 'app.notes.title',
+    description: 'Accessible name for the shared notes editor',
+  },
+  blockTypeSelectLabel: {
+    id: 'app.notes.blocknote.blockTypeSelectLabel',
+    description: 'Accessible name for the text type select, including the current type',
+  },
 });
+
+const AccessibleToolbarSelect = React.forwardRef<
+  HTMLDivElement,
+  ComponentProps['FormattingToolbar']['Select'] & {
+    ariaLabel: string;
+  }
+>(({
+  ariaLabel,
+  className,
+  items,
+  isDisabled,
+  portalElement,
+  preventFocusOnOpen,
+}, ref) => {
+  const [opened, setOpened] = React.useState(false);
+  const dropdownRef = React.useRef<HTMLDivElement>(null);
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
+  React.useImperativeHandle(ref, () => dropdownRef.current as HTMLDivElement);
+  const selectedItem = items.find((item) => item.isSelected);
+  if (!selectedItem) return null;
+
+  const moveFocusOutsideMenu = (backward: boolean) => {
+    const trigger = triggerRef.current;
+    const controls = Array.from(document.querySelectorAll<HTMLElement>(
+      'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+    )).filter((element) => element.offsetParent !== null && element.tabIndex >= 0);
+    const triggerIndex = trigger ? controls.indexOf(trigger) : -1;
+    controls[triggerIndex + (backward ? -1 : 1)]?.focus();
+  };
+
+  const focusFirstItem = () => {
+    if (preventFocusOnOpen) return;
+    dropdownRef.current?.querySelector<HTMLElement>('[data-menu-item]')?.focus();
+  };
+
+  const handleMenuKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      setOpened(false);
+      window.setTimeout(() => moveFocusOutsideMenu(event.shiftKey));
+    }
+  };
+
+  return (
+    <MantineMenu
+      opened={opened}
+      onChange={setOpened}
+      withinPortal={!!portalElement}
+      portalProps={portalElement ? { target: portalElement } : undefined}
+      transitionProps={{ exitDuration: 0, onEnter: focusFirstItem }}
+      disabled={isDisabled}
+      trapFocus={false}
+      middlewares={{
+        flip: true, shift: true, inline: false, size: true,
+      }}
+    >
+      <MantineMenu.Target>
+        <MantineButton
+          ref={triggerRef}
+          aria-label={ariaLabel}
+          data-test="blockTypeSelect"
+          onMouseDown={preventFocusOnTap}
+          leftSection={selectedItem.icon}
+          rightSection={<HiChevronDown />}
+          size="xs"
+          variant="subtle"
+          disabled={isDisabled}
+        >
+          {selectedItem.text}
+        </MantineButton>
+      </MantineMenu.Target>
+      <MantineMenu.Dropdown
+        className={className}
+        ref={dropdownRef}
+      >
+        {items.map((item) => (
+          <MantineMenu.Item
+            key={item.text}
+            onClick={item.onClick}
+            onKeyDownCapture={handleMenuKeyDown}
+            leftSection={item.icon}
+            rightSection={item.isSelected
+              ? <MantineCheckIcon size={10} className="bn-tick-icon" />
+              : <div className="bn-tick-space" />}
+            disabled={item.isDisabled}
+          >
+            {item.text}
+          </MantineMenu.Item>
+        ))}
+      </MantineMenu.Dropdown>
+    </MantineMenu>
+  );
+});
+AccessibleToolbarSelect.displayName = 'AccessibleToolbarSelect';
 
 // Mantine's Menu defaults to trapFocus:true, trapping Tab inside open dropdowns.
 // Replace Generic.Menu.Root with this to let Tab exit the menu (WAI-ARIA pattern).
@@ -165,7 +295,39 @@ const AccessibleMenuRoot: React.FC<{
   </MantineMenu>
 );
 
-// Patches ComponentsContext so every Generic.Menu.Root in the toolbar uses
+// Patches ComponentsContext so BlockTypeSelect renders AccessibleToolbarSelect,
+// which names the select "Text type: <current type>". Used by both the static
+// and the floating formatting toolbar.
+function AccessibleBlockTypeSelectProvider({ children }: { children: React.ReactNode }) {
+  const components = useComponentsContext()!;
+  const intl = useIntl();
+  const AccessibleBlockTypeSelect = React.useCallback((
+    props: ComponentProps['FormattingToolbar']['Select'],
+  ) => {
+    const blockType = props.items.find((item) => item.isSelected)?.text ?? '';
+    return (
+      <AccessibleToolbarSelect
+        ariaLabel={intl.formatMessage(intlMessages.blockTypeSelectLabel, { blockType })}
+        className={props.className}
+        items={props.items}
+        isDisabled={props.isDisabled}
+        portalElement={props.portalElement}
+        preventFocusOnOpen={props.preventFocusOnOpen}
+      />
+    );
+  }, [intl]);
+  const patchedComponents = React.useMemo(() => ({
+    ...components,
+    FormattingToolbar: {
+      ...components.FormattingToolbar,
+      Select: AccessibleBlockTypeSelect,
+    },
+  }), [AccessibleBlockTypeSelect, components]);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return <ComponentsContext.Provider value={patchedComponents as any}>{children}</ComponentsContext.Provider>;
+}
+
+// Patches ComponentsContext so every Generic.Menu.Root in the static toolbar uses
 // AccessibleMenuRoot — fixes both ColorStyleButton and TextAlignSelect.
 function ToolbarWithAccessibleMenus({ children }: { children: React.ReactNode }) {
   const components = useComponentsContext()!;
@@ -176,8 +338,12 @@ function ToolbarWithAccessibleMenus({ children }: { children: React.ReactNode })
       Menu: { ...components.Generic.Menu, Root: AccessibleMenuRoot },
     },
   }), [components]);
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return <ComponentsContext.Provider value={patchedComponents as any}>{children}</ComponentsContext.Provider>;
+  return (
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    <ComponentsContext.Provider value={patchedComponents as any}>
+      <AccessibleBlockTypeSelectProvider>{children}</AccessibleBlockTypeSelectProvider>
+    </ComponentsContext.Provider>
+  );
 }
 
 interface BlockNoteAppProps {
@@ -206,9 +372,17 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
     audio, image, file, video, ...remainingBlockSpecs
   } = defaultBlockSpecs;
 
+  // Keep in sync with bbb-shared-notes-server/src/blocknote/editor.ts: a block
+  // type missing there is dropped from every export and recording.
   const schema = BlockNoteSchema.create({
     blockSpecs: {
       ...remainingBlockSpecs,
+      mathBlock: createReactMathBlockSpec(),
+      diagram: createReactDiagramBlockSpec(),
+    },
+    inlineContentSpecs: {
+      ...defaultInlineContentSpecs,
+      math: createReactInlineMathSpec(),
     },
   });
 
@@ -255,7 +429,14 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
     [MAX_DOCUMENT_CHARS],
   );
 
+  const editorLabel = intl.formatMessage(intlMessages.title);
   const editor = useCreateBlockNote(withCollaboration({
+    domAttributes: {
+      editor: {
+        'aria-label': editorLabel,
+        'data-test': 'blockNoteEditor',
+      },
+    },
     tabBehavior: 'prefer-indent',
     collaboration: {
       provider: { awareness: hocuspocusProvider.awareness || undefined },
@@ -287,6 +468,8 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
         default: '',
         heading: '',
       },
+      math: mathLocales[blockNoteLocale as keyof typeof mathLocales] ?? mathLocales.en,
+      diagram: diagramLocales[blockNoteLocale as keyof typeof diagramLocales] ?? diagramLocales.en,
     },
     _tiptapOptions: {
       extensions: [maxDocumentCharsExtension, escapeBlurExtension],
@@ -369,24 +552,40 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
     }
   }, [editable, hocuspocusProvider.awareness, userName, userColor]);
 
+  // BlockNote's floating UI is portalled here. BlockNoteView renders only once
+  // this element exists: changing its portal target after mount remounts the
+  // editor view, which destroys the y-undo manager (undo dead for the session).
+  const [floatingUiElement, setFloatingUiElement] = React.useState<HTMLDivElement | null>(null);
+  const portalElements = React.useMemo(
+    () => (floatingUiElement ? { default: floatingUiElement } : undefined),
+    [floatingUiElement],
+  );
+
+  // domAttributes only apply when the editor view is created, and the editor is
+  // not recreated when the new locale keeps the same BlockNote dictionary. Set the
+  // label directly; re-run after BlockNoteView (re)mounts the view (first render
+  // with floatingUiElement, editable flips), which restores the creation-time label.
+  React.useEffect(() => {
+    editor.domElement?.setAttribute('aria-label', editorLabel);
+  }, [editor, editorLabel, editable, floatingUiElement]);
+
   // Keep the editor's focus/selection when tapping a toolbar button by
-  // cancelling the default focus move on mousedown.
+  // cancelling the default focus move on mousedown. The toolbar mounts with
+  // BlockNoteView, so the effect re-runs once floatingUiElement exists.
   const toolbarRef = React.useRef<HTMLDivElement>(null);
-  const wrapperRef = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
     const el = toolbarRef.current;
     if (!el) return undefined;
     const handler = (e: MouseEvent) => e.preventDefault();
     el.addEventListener('mousedown', handler);
     return () => el.removeEventListener('mousedown', handler);
-  }, [editable]);
+  }, [editable, floatingUiElement]);
 
   // Keep editor focus when clicking SideMenu/DragHandleMenu items.
   // Skip native editable controls and BlockNote form popovers so their focus is preserved.
   // Also skip draggable="true" elements — preventDefault on mousedown prevents drag.
   React.useEffect(() => {
-    const { portalElement } = editor;
-    if (!portalElement) return undefined;
+    if (!floatingUiElement) return undefined;
     const mousedownHandler = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
       const nativeEditableSelector = '[draggable="true"], input, textarea, select, [contenteditable="true"], .bn-form-popover';
@@ -396,29 +595,16 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
     };
     // dragend bubbles from the drag handle after the drop — restore focus.
     const dragendHandler = () => editor.focus();
-    portalElement.addEventListener('mousedown', mousedownHandler);
-    portalElement.addEventListener('dragend', dragendHandler);
+    floatingUiElement.addEventListener('mousedown', mousedownHandler);
+    floatingUiElement.addEventListener('dragend', dragendHandler);
     return () => {
-      portalElement.removeEventListener('mousedown', mousedownHandler);
-      portalElement.removeEventListener('dragend', dragendHandler);
+      floatingUiElement.removeEventListener('mousedown', mousedownHandler);
+      floatingUiElement.removeEventListener('dragend', dragendHandler);
     };
-  }, [editor]);
-
-  // TODO: Remove this workaround when BlockNote limits side-menu detection to the editor.
-  // Related upstream issues: https://github.com/TypeCellOS/BlockNote/issues/1016 and
-  // https://github.com/TypeCellOS/BlockNote/issues/351.
-  React.useEffect(() => {
-    const mousemoveHandler = (e: MouseEvent) => {
-      if (!wrapperRef.current?.contains(e.target as Node)) {
-        editor.getExtension(SideMenuExtension)?.hideMenuIfNotFrozen();
-      }
-    };
-    document.addEventListener('mousemove', mousemoveHandler);
-    return () => document.removeEventListener('mousemove', mousemoveHandler);
-  }, [editor]);
+  }, [editor, floatingUiElement]);
 
   return (
-    <div ref={wrapperRef} style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+    <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       <style>
         {`
           /* BlockNote ships Inter and hardcodes it; inherit the client font
@@ -499,6 +685,12 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
             min-height: 0;
             overflow-y: auto;
           }
+          /* Center equations and diagrams in the notes: match the editor's
+             25px right padding (the left one holds the side menu). */
+          .bn-editor .bn-block-content[data-content-type="mathBlock"],
+          .bn-editor .bn-block-content[data-content-type="diagram"] {
+            width: calc(100% - 25px);
+          }
           /* Flip labels to below when near top of scroll container */
           .bn-block-group > .bn-block-outer:first-child
             .bn-collaboration-cursor__label {
@@ -521,46 +713,71 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
           />
         </Styled.WarningNotificationContainer>
       )}
-      <BlockNoteView
-        editable={editable}
-        editor={editor}
-        theme="light"
-        formattingToolbar={!STATIC_FORMATTING_TOOLBAR_ENABLED}
-        slashMenu={false}
-        renderEditor={false}
-      >
-        {STATIC_FORMATTING_TOOLBAR_ENABLED && editable && (
-          <ToolbarWithAccessibleMenus>
-            <div
-              ref={toolbarRef}
-              role="toolbar"
-              className="bn-toolbar-row"
-              data-test="blockNoteToolbar"
-              onKeyDown={(e) => { if (e.key === 'Escape') editor.focus(); }}
-            >
-              <FormattingToolbar>
-                <BlockTypeSelect key="blockTypeSelect" />
-                <BasicTextStyleButton basicTextStyle="bold" key="boldStyleButton" />
-                <BasicTextStyleButton basicTextStyle="italic" key="italicStyleButton" />
-                <BasicTextStyleButton basicTextStyle="underline" key="underlineStyleButton" />
-                <BasicTextStyleButton basicTextStyle="strike" key="strikeStyleButton" />
-              </FormattingToolbar>
-              <FormattingToolbar>
-                <ColorStyleButton key="colorStyleButton" />
-                <TextAlignSelect key="textAlignSelect" />
-                <NestBlockButton key="nestBlockButton" />
-                <UnnestBlockButton key="unnestBlockButton" />
-              </FormattingToolbar>
-            </div>
-          </ToolbarWithAccessibleMenus>
-        )}
-        <BlockNoteViewEditor>
-          <SuggestionMenuController
-            triggerCharacter="/"
-            shouldOpen={shouldOpenSlashMenu}
-          />
-        </BlockNoteViewEditor>
-      </BlockNoteView>
+      {portalElements && (
+        <BlockNoteView
+          editable={editable}
+          editor={editor}
+          theme="light"
+          // The floating toolbar is rendered below so it gets the accessible select
+          formattingToolbar={false}
+          slashMenu={false}
+          renderEditor={false}
+          portalElements={portalElements}
+        >
+          {STATIC_FORMATTING_TOOLBAR_ENABLED && editable && (
+            <ToolbarWithAccessibleMenus>
+              <div
+                ref={toolbarRef}
+                role="toolbar"
+                className="bn-toolbar-row"
+                data-test="blockNoteToolbar"
+                onKeyDown={(e) => { if (e.key === 'Escape') editor.focus(); }}
+              >
+                <FormattingToolbar>
+                  <BlockTypeSelect
+                    key="blockTypeSelect"
+                    items={[
+                      ...blockTypeSelectItems(editor),
+                      ...getMathBlockTypeSelectItems(editor),
+                      ...getDiagramBlockTypeSelectItems(editor),
+                    ]}
+                  />
+                  <BasicTextStyleButton basicTextStyle="bold" key="boldStyleButton" />
+                  <BasicTextStyleButton basicTextStyle="italic" key="italicStyleButton" />
+                  <BasicTextStyleButton basicTextStyle="underline" key="underlineStyleButton" />
+                  <BasicTextStyleButton basicTextStyle="strike" key="strikeStyleButton" />
+                </FormattingToolbar>
+                <FormattingToolbar>
+                  <ColorStyleButton key="colorStyleButton" />
+                  <TextAlignSelect key="textAlignSelect" />
+                  <NestBlockButton key="nestBlockButton" />
+                  <UnnestBlockButton key="unnestBlockButton" />
+                </FormattingToolbar>
+              </div>
+            </ToolbarWithAccessibleMenus>
+          )}
+          <BlockNoteViewEditor>
+            {!STATIC_FORMATTING_TOOLBAR_ENABLED && (
+              <AccessibleBlockTypeSelectProvider>
+                <FormattingToolbarController />
+              </AccessibleBlockTypeSelectProvider>
+            )}
+            <SuggestionMenuController
+              triggerCharacter="/"
+              shouldOpen={shouldOpenSlashMenu}
+              getItems={async (query) => filterSuggestionItems(
+                combineByGroup(
+                  getDefaultReactSlashMenuItems(editor),
+                  getMathSlashMenuItems(editor),
+                  getDiagramSlashMenuItems(editor),
+                ),
+                query,
+              )}
+            />
+          </BlockNoteViewEditor>
+        </BlockNoteView>
+      )}
+      <div ref={setFloatingUiElement} />
       {isImportModalOpen && editable && (
         <MarkdownImportModal
           editor={editor}

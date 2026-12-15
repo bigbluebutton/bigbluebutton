@@ -1,4 +1,5 @@
 import React from 'react';
+import { Constraints2 } from '/imports/ui/Types/meetingClientSettings';
 
 export interface WebcamDevice {
   deviceId: string;
@@ -48,6 +49,9 @@ export interface UseVideoPreviewProps {
   isCameraAsContent?: boolean;
   isCameraShared?: boolean;
   forceOpen?: boolean;
+  // Only open the camera on mount if the browser already granted access to it
+  waitForCameraPermission?: boolean;
+  cameraDisabled?: boolean;
   startSharing?: (deviceId: string) => void;
   startSharingCameraAsContent?: (deviceId: string) => void;
   onStreamChange?: (stream: BBBVideoStream | null) => void;
@@ -62,12 +66,14 @@ export interface UseVideoPreviewReturn {
   deviceError: string | null;
   previewError: string | null;
   isCameraLoading: boolean;
+  isAwaitingCameraPermission: boolean;
   brightness: number;
   wholeImageBrightness: boolean;
   videoRef: React.RefObject<HTMLVideoElement>;
   currentVideoStream: React.MutableRefObject<BBBVideoStream | null>;
   getInitialCameraStream: (deviceId: string | null) => Promise<string | null>;
   initializeCameras: () => void;
+  startPreview: () => void;
   displayPreview: () => void;
   handleSelectWebcam: (event: React.ChangeEvent<HTMLSelectElement>) => Promise<string | null>;
   handleSelectProfile: (event: React.ChangeEvent<HTMLSelectElement>) => Promise<void>;
@@ -98,11 +104,7 @@ export interface CameraProfileProps {
   default?: boolean;
   bitrate: number;
   hidden?: boolean;
-  constraints?: {
-    width: number;
-    height: number;
-    frameRate?: number;
-  };
+  constraints?: Constraints2;
 }
 export interface CustomBackground {
   uniqueId: string;

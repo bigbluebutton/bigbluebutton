@@ -7,10 +7,10 @@ const colorBlack = 'var(--color-black, #000000)';
 
 const colorGray = 'var(--color-gray, #4E5A66)';
 const colorGrayDark = 'var(--color-gray-dark, #06172A)';
-const colorGrayLight = 'var(--color-gray-light, #8B9AA8)';
+const colorGrayLight = 'var(--color-gray-light, #5B6A78)';
 const colorGrayLighter = 'var(--color-gray-lighter, #A7B3BD)';
 const colorGrayLightest = 'var(--color-gray-lightest, #D4D9DF)';
-const colorGrayIcons = 'var(--color-gray-icons, #909CAF)';
+const colorGrayIcons = 'var(--color-gray-icons, #717C91)';
 const colorGrayUserListToolbar = 'var(--color-gray-user-list-toolbar, #F4F6FA)';
 
 const colorBorder = 'var(--color-border, #B8C9D8)';
@@ -27,13 +27,15 @@ const colorTransparent = 'var(--color-transparent, #ff000000)';
 
 const colorUserModerator = 'var(--color-user-moderator, #7B209F)';
 const colorUserYou = 'var(--color-user-you, #19237C)';
-const colorUserViewer = 'var(--color-user-viewer, #2296C9)';
+const colorUserViewer = 'var(--color-user-viewer, #1A7AA6)';
 
 const colorPrimary = 'var(--color-primary, #0F70D7)';
+const colorStandout = 'var(--color-standout, #A16207)';
 const colorDanger = 'var(--color-danger, #DF2721)';
 const colorDangerDark = 'var(--color-danger-dark, #AE1010)';
 const colorSuccess = 'var(--color-success, #008081)';
-const colorWarning = 'var(--color-warning, purple)';
+const colorWarning = 'var(--color-warning, #FFC845)';
+const noticeWarningText = 'var(--notice-warning-text, #936800)';
 const colorOffline = `var(--color-offline, ${colorGrayLight})`;
 const colorMuted = 'var(--color-muted, #586571)';
 const colorMutedBackground = 'var(--color-muted-background, #F3F6F9)';
@@ -52,6 +54,8 @@ const colorLink = `var(--color-link, ${colorPrimary})`;
 const listItemBgHover = `var(--list-item-bg-hover, ${colorBlueAux})`;
 const colorTipBg = 'var(--color-tip-bg, #333333)';
 const itemFocusBorder = `var(--item-focus-border, ${colorPrimary})`;
+const focusRingColor = `var(--focus-ring-color, ${colorPrimary})`;
+const activeFocusRingColor = `var(--active-focus-ring-color, ${colorWhite})`;
 
 const btnDefaultColor = `var(--btn-default-color, ${colorGray})`;
 const btnDefaultBg = `var(--btn-default-bg, ${colorWhite})`;
@@ -79,8 +83,13 @@ const btnSuccessColor = `var(--btn-success-color, ${colorWhite})`;
 const btnSuccessBg = `var(--btn-success-bg, ${colorSuccess})`;
 
 const btnWarningBorder = `var(--btn-warning-border, ${colorWarning})`;
-const btnWarningColor = `var(--btn-warning-color, ${colorWhite})`;
+const btnWarningColor = 'var(--btn-warning-color, #393C48)';
 const btnWarningBg = `var(--btn-warning-bg, ${colorWarning})`;
+
+const connectionStatusGoodBg = 'var(--connection-status-good-bg, #0F9821)';
+
+const timerRunningBg = 'var(--timer-running-bg, #1D65D4)';
+const timerStoppedBg = 'var(--timer-stopped-bg, #393C48)';
 
 const btnDangerBorder = `var(--btn-danger-border, ${colorDanger})`;
 const btnDangerColor = `var(--btn-danger-color, ${colorWhite})`;
@@ -151,7 +160,7 @@ const webcamPlaceholderBorder = 'var(--webcam-placeholder-border, rgba(255, 255,
 // rgba version of colorPrimary (0F70D7) with 15% opacity for talking indicator background
 const webcamTalkingBackgroundColor = 'var(--webcam-talking-background-color, rgba(13, 109, 252, 0.15))';
 
-const toastWarningColor = `var(--toast-warning-color, ${colorWhite})`;
+const toastWarningColor = 'var(--toast-warning-color, #393C48)';
 const toastWarningBg = `var(--toast-warning-bg, ${colorWarning})`;
 const defaultBorder = 'var(--default-border, #B0BDC9)';
 
@@ -160,6 +169,7 @@ const colorBackgroundDarkTheme = 'var(--color-background-dark-theme, #181A23)';
 const colorOverlaysDarkTheme = 'var(--color-overlays-dark-theme, #2D2F38)';
 const colorTextDarkTheme = `var(--color-text-dark-theme, ${colorWhite})`;
 const colorPrimaryDarkTheme = `var(--color-primary-dark-theme, ${colorPrimary})`;
+const colorPrimaryTextDarkTheme = 'var(--color-primary-text-dark-theme, #6FA8EB)';
 
 const SegmentedButtonRingOffsetShadow = 'var(--ring-offset-shadow, 0 0 #0000)';
 const SegmentedButtonRingShadow = 'var(--ring-shadow, 0 0 #0000)';
@@ -208,10 +218,12 @@ export {
   colorBlueAux,
   colorBlueDark,
   colorPrimary,
+  colorStandout,
   colorDanger,
   colorDangerDark,
   colorSuccess,
   colorWarning,
+  noticeWarningText,
   colorBackground,
   colorOverlay,
   userListBg,
@@ -224,6 +236,8 @@ export {
   listItemBgHover,
   colorTipBg,
   itemFocusBorder,
+  focusRingColor,
+  activeFocusRingColor,
   btnDefaultColor,
   btnDefaultBg,
   btnDefaultBorder,
@@ -244,6 +258,9 @@ export {
   btnWarningBorder,
   btnWarningColor,
   btnWarningBg,
+  connectionStatusGoodBg,
+  timerRunningBg,
+  timerStoppedBg,
   btnDangerBorder,
   btnDangerColor,
   btnDangerBg,
@@ -302,6 +319,7 @@ export {
   colorToggleBgDisabledDarkTheme,
   colorTextDarkTheme,
   colorPrimaryDarkTheme,
+  colorPrimaryTextDarkTheme,
   colorHoverBgDark,
   webcamTalkingBackgroundColor,
   SegmentedButtonRingOffsetShadow,

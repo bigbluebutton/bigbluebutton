@@ -9,12 +9,14 @@ import {
   colorBorder,
   colorWhite,
   colorPrimary,
+  focusRingColor,
 } from '/imports/ui/stylesheets/styled-components/palette';
 import {
   smPaddingX,
   xsPadding,
   borderRadius,
   borderSize,
+  borderSizeSmall,
 } from '/imports/ui/stylesheets/styled-components/general';
 import { fontSizeBase } from '/imports/ui/stylesheets/styled-components/typography';
 import TextareaAutosize from 'react-autosize-textarea';
@@ -88,8 +90,6 @@ const Input = styled(TextareaAutosize)`
   &:disabled,
   &[disabled] {
     cursor: not-allowed;
-    opacity: .75;
-    background-color: rgba(167,179,189,0.25);
   }
 `;
 
@@ -98,6 +98,11 @@ const SendButton = styled(Button)`
   align-self: center;
   font-size: 0.9rem;
   height: 100%;
+
+  &.Mui-focusVisible {
+    outline: ${borderSize} solid ${focusRingColor};
+    outline-offset: ${borderSizeSmall};
+  }
 
   & > span {
     height: 100%;
@@ -201,6 +206,12 @@ const InputWrapper = styled.div`
   align-items: center;
   margin: auto;
   padding: 0.75rem !important;
+
+  &:has(> ${Input}:disabled) {
+    cursor: not-allowed;
+    opacity: .75;
+    background-color: rgba(167,179,189,0.25);
+  }
 `;
 
 export default {

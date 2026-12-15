@@ -1,4 +1,6 @@
-import React, { memo, ReactNode, useCallback } from 'react';
+import React, {
+  memo, ReactNode, useCallback, useId,
+} from 'react';
 import Icon from '/imports/ui/components/common/icon/component';
 import { layoutDispatch } from '/imports/ui/components/layout/context';
 import { defineMessages, useIntl } from 'react-intl';
@@ -22,12 +24,17 @@ interface AppItemProps {
   unpinTooltip: string;
   children?: ReactNode;
   viewMode?: AppsGalleryViewModeType;
+  badgeId?: string;
 }
 
 const intlMessages = defineMessages({
   newAppLabel: {
     id: 'app.appsGallery.newAppLabel',
     description: 'Label for inidicate new apps in gallery panel title',
+  },
+  pinAppLabel: {
+    id: 'app.appsGallery.pinAppLabel',
+    description: 'Accessible label for the app pin toggle',
   },
 });
 
@@ -43,9 +50,14 @@ const AppItem: React.FC<AppItemProps> = ({
   unpinTooltip,
   children = null,
   viewMode = APPS_GALLERY_VIEW_MODE.LIST,
+  badgeId,
 }) => {
   const layoutContextDispatch = layoutDispatch();
   const intl = useIntl();
+  const pinAppLabel = intl.formatMessage(intlMessages.pinAppLabel, { appName: name });
+  const titleId = useId();
+  const newLabelId = useId();
+  const labelledBy = [titleId, isNew && newLabelId, badgeId].filter(Boolean).join(' ');
 
   const togglePinApp = (event: React.MouseEvent<HTMLDivElement> | React.KeyboardEvent<HTMLDivElement>) => {
     event.stopPropagation();
@@ -87,12 +99,29 @@ const AppItem: React.FC<AppItemProps> = ({
 
   if (viewMode === APPS_GALLERY_VIEW_MODE.GRID) {
     return (
-      <Styled.TileItem key={`${appKey}${isPinned}`} data-test={dataTest}>
-        {isNew && <Styled.TileNewLabel>{intl.formatMessage(intlMessages.newAppLabel)}</Styled.TileNewLabel>}
+      <Styled.TileItem key={`${appKey}${isPinned}`} data-test={dataTest} role="listitem">
+        {isNew && (
+          <Styled.TileNewLabel id={newLabelId}>
+            {intl.formatMessage(intlMessages.newAppLabel)}
+          </Styled.TileNewLabel>
+        )}
+        <Styled.TileClickableArea
+          role="button"
+          tabIndex={0}
+          aria-labelledby={labelledBy}
+          onClick={functionToBeCalled}
+          onKeyDown={handleClickableAreaKeyDown}
+        >
+          <Styled.TileOpenButton $pinned={isPinned} aria-hidden="true">
+            {resolveIcon(icon)}
+          </Styled.TileOpenButton>
+          <Styled.TileTitle id={titleId}>{name}</Styled.TileTitle>
+          {children}
+        </Styled.TileClickableArea>
         <TooltipContainer title={isPinned ? unpinTooltip : pinTooltip}>
           <Styled.TilePinApp
             role="button"
-            aria-label={isPinned ? unpinTooltip : pinTooltip}
+            aria-label={pinAppLabel}
             aria-pressed={isPinned}
             onClick={togglePinApp}
             onKeyDown={handlePinKeyDown}
@@ -102,43 +131,36 @@ const AppItem: React.FC<AppItemProps> = ({
             <Icon iconName={isPinned ? 'pin-video_on' : 'pin-video_off'} />
           </Styled.TilePinApp>
         </TooltipContainer>
-        <Styled.TileClickableArea
-          role="button"
-          tabIndex={0}
-          aria-label={name}
-          onClick={functionToBeCalled}
-          onKeyDown={handleClickableAreaKeyDown}
-        >
-          <Styled.TileOpenButton $pinned={isPinned} aria-hidden="true">
-            {resolveIcon(icon)}
-          </Styled.TileOpenButton>
-          <Styled.TileTitle>{name}</Styled.TileTitle>
-          {children}
-        </Styled.TileClickableArea>
       </Styled.TileItem>
     );
   }
 
   return (
-    <Styled.RegisteredAppContent key={`${appKey}${isPinned}`} data-test={dataTest}>
+    <Styled.RegisteredAppContent key={`${appKey}${isPinned}`} data-test={dataTest} role="listitem">
       <Styled.ClickableArea
         role="button"
         tabIndex={0}
-        aria-label={name}
+        aria-labelledby={labelledBy}
         onClick={functionToBeCalled}
         onKeyDown={handleClickableAreaKeyDown}
       >
         <Styled.OpenButton $pinned={isPinned} aria-hidden="true">
           {resolveIcon(icon)}
         </Styled.OpenButton>
-        <Styled.AppTitle>{name}</Styled.AppTitle>
-        {isNew && <Styled.NewLabel>{intl.formatMessage(intlMessages.newAppLabel)}</Styled.NewLabel>}
-        {children}
+        <Styled.AppTitleWrapper>
+          <Styled.AppTitle id={titleId}>{name}</Styled.AppTitle>
+          {children}
+        </Styled.AppTitleWrapper>
+        {isNew && (
+          <Styled.NewLabel id={newLabelId}>
+            {intl.formatMessage(intlMessages.newAppLabel)}
+          </Styled.NewLabel>
+        )}
       </Styled.ClickableArea>
       <TooltipContainer title={isPinned ? unpinTooltip : pinTooltip}>
         <Styled.PinApp
           role="button"
-          aria-label={isPinned ? unpinTooltip : pinTooltip}
+          aria-label={pinAppLabel}
           aria-pressed={isPinned}
           onClick={togglePinApp}
           onKeyDown={handlePinKeyDown}

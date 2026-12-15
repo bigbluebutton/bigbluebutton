@@ -1,5 +1,5 @@
 import styled, { css, keyframes } from 'styled-components';
-import ButtonWrappers from '/imports/ui/components/common/button-wrapper/styles';
+import { BBButton } from '@bigbluebutton/bbb-ui-components-react/Button';
 import { BBBHint } from '@bigbluebutton/bbb-ui-components-react/Hint';
 import { BBBTextInput } from '@bigbluebutton/bbb-ui-components-react/TextInput';
 import PollTextArea from './components/PollTextArea';
@@ -31,14 +31,13 @@ import {
 } from '/imports/ui/stylesheets/styled-components/general';
 import {
   colorText,
-  colorBlueLight,
   colorBorder,
   colorGrayIcons,
   colorGrayUserListToolbar,
   colorGrayLighter,
   colorGrayLight,
   colorDanger,
-  colorWarning,
+  noticeWarningText,
   colorHeading,
   colorPrimary,
   colorGrayDark,
@@ -80,9 +79,8 @@ const pollButtonText = css`
   letter-spacing: 0;
 `;
 
-// The metrics every full-width poll button shares. BBButton drops `className`, so each
-// call site wraps it in a styled element and reaches the button through `& > button`;
-// this keeps the box itself defined once.
+// The metrics every full-width poll button shares, defined once for the live-result
+// actions and the response-type picker.
 const pollButtonBox = css`
   justify-content: center;
   min-height: ${pollInputHeight};
@@ -131,21 +129,18 @@ const PollOptionInput = styled(BBBTextInput)<PollOptionInputProps>`
     `}
   }
 `;
-const DeletePollOptionButton = styled.div`
-  display: flex;
+// Square, and as tall as the option input next to it.
+const DeletePollOptionButton = styled(BBButton)`
   flex: none;
+  width: ${pollInputHeight};
+  height: ${pollInputHeight};
   margin-left: ${lgPadding};
+  border-radius: ${lgBorderRadius};
+  font-size: ${fontSizeBase};
 
   [dir="rtl"] & {
     margin-right: ${lgPadding};
     margin-left: 0;
-  }
-
-  & > button {
-    width: ${pollInputHeight};
-    min-height: ${pollInputHeight};
-    border-radius: ${lgBorderRadius};
-    font-size: ${fontSizeBase};
   }
 `;
 
@@ -261,7 +256,7 @@ const ResponseTypeButton = styled.div<{ $selected: boolean }>`
 
     & > button,
     & > button span {
-      color: ${colorGrayIcons} !important;
+      color: ${colorGray} !important;
     }
   `)}
 `;
@@ -276,17 +271,9 @@ const PollCheckbox = styled.div`
   margin-bottom: ${$2xlPadding};
 `;
 
-const AddItemButton = styled.div`
-  display: flex;
-  justify-content: center;
-  width: 100%;
-
-  & > button {
-    gap: ${lgPadding};
-    white-space: pre-wrap;
-    text-decoration: underline;
-    ${pollButtonText}
-  }
+const AddItemButton = styled(BBButton)`
+  align-self: center;
+  ${pollButtonText}
 `;
 
 const Row = styled.div`
@@ -299,7 +286,7 @@ const Row = styled.div`
 `;
 
 const Warning = styled.div`
-  color: ${colorWarning};
+  color: ${noticeWarningText};
   font-size: ${fontSizeSmall};
 `;
 
@@ -330,22 +317,13 @@ const PollFooter = styled.div`
 // Start and Cancel share one row and one width, the way the timer panel pairs its own two
 // actions. Both keep the library's own sizing so they stay identical; the white fill and
 // the plain (not underlined) label come from the `secondary` variant at the call site.
+// Two equal columns rather than flex: 1, because Cancel is a padded button and Start a
+// bare wrapper, and a flex basis of 0 would still count Cancel's padding.
 const PollActionsRow = styled.div`
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   width: 100%;
   gap: ${$2xlPadding};
-
-  & > * {
-    flex: 1;
-  }
-`;
-
-const CancelPollBtn = styled.div`
-  display: flex;
-
-  & > button {
-    width: 100%;
-  }
 `;
 
 const NoSlidePanelContainer = styled.div`
@@ -535,16 +513,19 @@ const LiveResultActionsRow = styled.div`
   display: flex;
   gap: ${lgPadding};
   width: 100%;
-
-  & > button {
-    flex: 1 1 0;
-    overflow-wrap: break-word;
-    ${pollButtonBox}
-  }
 `;
 
-const StartPollButtonWrapper = styled(ButtonWrappers.FullWidthButtonWrapper)`
-  width: 100%;
+const LiveResultActionButton = styled(BBButton)`
+  flex: 1 1 0;
+  overflow-wrap: break-word;
+  ${pollButtonBox}
+`;
+
+// Start sits in its own element because that element carries the tooltip that
+// explains a disabled Start: a disabled BBButton ignores pointer events
+// (bigbluebutton/bbb-ui-components-react#125).
+const StartPollButtonWrapper = styled.div`
+  display: flex;
 `;
 
 const THeading = styled.th`
@@ -701,7 +682,7 @@ const InfoBoxContainer = styled.div<InfoBoxContainerProps>`
   border-radius: .5rem;
   margin-bottom: 1rem;
 
-  color: ${colorBlueLight};
+  color: ${colorBlueDark};
   background-color: ${colorBlueLightest};
   border: 1px solid ${colorPrimary};
 
@@ -790,8 +771,8 @@ export default {
   StartPollButtonWrapper,
   PollFooter,
   PollActionsRow,
-  CancelPollBtn,
   LiveResultActionsRow,
+  LiveResultActionButton,
   NoSlidePanelContainer,
   DragAndDropPollContainer,
   Warning,

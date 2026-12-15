@@ -1,44 +1,13 @@
 import styled from 'styled-components';
-import ModalSimple from '/imports/ui/components/common/modal/simple/component';
+import { BBButton } from '@bigbluebutton/bbb-ui-components-react';
 import {
-  colorWhite,
   colorText,
 } from '/imports/ui/stylesheets/styled-components/palette';
 import {
   $2xlPadding,
-  appsButtonsBorderRadius,
+  confirmationButtonMinWidth,
 } from '/imports/ui/stylesheets/styled-components/general';
 import { smallOnly } from '/imports/ui/stylesheets/styled-components/breakpoints';
-
-const RequestModal = styled(ModalSimple)`
-  padding: ${$2xlPadding};
-
-  border-radius: ${appsButtonsBorderRadius};
-  background-color: ${colorWhite};
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-
-  button[class*="close"] {
-    top: ${$2xlPadding};
-    right: ${$2xlPadding};
-
-    i {
-      font-size: 1.5rem !important;
-    }
-  }
-
-  @media ${smallOnly} {
-    header {
-      padding: 0;
-      align-items: flex-start;
-    }
-
-    h2 {
-      text-transform: none;
-      text-align: left;
-      line-height: 1.3;
-    }
-  }
-`;
 
 const Subtitle = styled.p`
   display: block;
@@ -64,23 +33,22 @@ const RequestModalContent = styled.div`
   padding: 1rem;
 
   @media ${smallOnly} {
-    flex-direction: row-reverse;
+    flex-direction: column-reverse;
+    align-items: stretch;
     gap: 1rem;
     margin-top: 0;
     padding: 0;
-
-    button {
-      flex: 1;
-
-      i {
-        display: none;
-      }
-    }
   }
 `;
 
+// On a phone the pair stacks at full width, and the component drops the icons and
+// lets the labels wrap there.
+const RequestButton = styled(BBButton)`
+  min-width: ${confirmationButtonMinWidth};
+`;
+
 export default {
-  RequestModal,
   Subtitle,
   RequestModalContent,
+  RequestButton,
 };

@@ -1,0 +1,59 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Once the meeting runs, Moodle's BigBlueButton activity sends a course
+# member to a join URL with the createTime its getMeetingInfo gave
+# (moodle/moodle@7e0fe78324, public/mod/bigbluebuttonbn/classes/meeting.php:
+# 205-207, 254-258, classes/local/proxy/bigbluebutton_proxy.php:94-129,
+# classes/instance.php:817-836). The URL has the password and the role
+# together, MODERATOR with the moderator password or VIEWER with the
+# viewer's, the activity's logout URL, the Moodle user ID, guest=false and
+# the user's language. The browser is sent on to the client, and the user
+# enters the meeting with that role, name and external ID.
+id: join.moodle.as
+title: Moodle's join URL lets a course ${who} in as a ${role}
+endpoint: join
+class: contract
+tags: [ci, presence]
+requires: [akka, presence]
+variants:
+  - {id: moderator, vars: {who: teacher, name: Tia Example, password: Mx7nB4cZ9hLd, role: MODERATOR, ext: "7"}}
+  - {id: viewer, vars: {who: student, name: Vic Example, password: Vp3kQ8sW2mRt, role: VIEWER, ext: "4"}}
+steps:
+  - call: create
+    sign: sha256
+    params: {meetingID: "${uid}-2-5[0]", name: Weekly seminar, attendeePW: Vp3kQ8sW2mRt, moderatorPW: Mx7nB4cZ9hLd, record: "true"}
+    golden: off
+    expect: {returncode: SUCCESS}
+  - call: getMeetingInfo
+    sign: sha256
+    params: {meetingID: "${uid}-2-5[0]"}
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {createTime: /response/createTime}
+  - call: join
+    sign: sha256
+    client: user
+    params:
+      meetingID: "${uid}-2-5[0]"
+      fullName: "${name}"
+      password: "${password}"
+      logoutURL: https://moodle.test/mod/bigbluebuttonbn/bbb_view.php?action=logout&id=12&courseid=2
+      role: "${role}"
+      userID: "${ext}"
+      guest: "false"
+      createTime: "${createTime}"
+      userdata-bbb_override_default_locale: en
+    expect:
+      status: 302
+      redirect: {path: /html5client/, query: {sessionToken: {exists: true}}}
+    capture: {token: location:query.sessionToken}
+  - presence: {action: join, as: user, sessionToken: "${token}"}
+    expect:
+      jsonpath: {$.role: "${role}", $.extId: "${ext}", $.name: "${name}", $.guest: "false", $.joined: "true"}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    sign: sha256
+    params: {meetingID: "${uid}-2-5[0]"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

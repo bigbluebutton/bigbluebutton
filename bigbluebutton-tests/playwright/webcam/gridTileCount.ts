@@ -15,11 +15,10 @@ export const MAX_GRID_SIZE = Number(process.env.GRID_TILE_COUNT_MAX_GRID_SIZE) |
 
 export const TARGET_GRID_SIZE = 4;
 
-// Pagination config these scenarios encode, provisioned per-meeting as a
-// clientSettingsOverride create module (bbb-web only reads the inline
-// override from the POST body); the spec guards skip (naming the remedies)
-// when it doesn't take effect.
-const PAGINATION_SETTINGS_JSON = JSON.stringify({
+// Pagination config these scenarios encode, provisioned per meeting through the
+// clientSettingsOverride create module (createClientSettingsOverride in Page.init,
+// which fails the test with the remedy when the server ignored it).
+export const PAGINATION_CLIENT_SETTINGS_OVERRIDE: ClientSettingsOverrides = {
   public: {
     kurento: {
       pagination: {
@@ -36,31 +35,21 @@ const PAGINATION_SETTINGS_JSON = JSON.stringify({
       },
     },
   },
-});
-
-export const PAGINATION_CLIENT_SETTINGS_MODULE = [
-  '<modules><module name="clientSettingsOverride"><![CDATA[',
-  PAGINATION_SETTINGS_JSON,
-  ']]></module></modules>',
-].join('');
+};
 
 // The geometry scenario is grid-size-agnostic, so it provisions the smallest
 // grid that exercises the mechanism: 3 participants instead of 5.
 export const GEOMETRY_GRID_SIZE = 2;
 
-export const GEOMETRY_CLIENT_SETTINGS_MODULE = [
-  '<modules><module name="clientSettingsOverride"><![CDATA[',
-  JSON.stringify({
-    public: {
-      kurento: {
-        pagination: {
-          desktopGridSizes: { moderator: GEOMETRY_GRID_SIZE, viewer: GEOMETRY_GRID_SIZE },
-        },
+export const GEOMETRY_CLIENT_SETTINGS_OVERRIDE: ClientSettingsOverrides = {
+  public: {
+    kurento: {
+      pagination: {
+        desktopGridSizes: { moderator: GEOMETRY_GRID_SIZE, viewer: GEOMETRY_GRID_SIZE },
       },
     },
-  }),
-  ']]></module></modules>',
-].join('');
+  },
+};
 
 export const BOT_LABEL_SETTINGS: ClientSettingsOverrides = {
   public: { user: { label: { bot: true } } },
@@ -75,6 +64,21 @@ export const SMALL_GRID_SETTINGS: ClientSettingsOverrides = {
       pagination: {
         desktopGridSizes: { moderator: 2, viewer: 2 },
         desktopPageSizes: { moderator: 2, viewer: 2 },
+      },
+      paginationThresholds: { enabled: false },
+    },
+  },
+};
+
+// "See other viewers' webcams" off for viewers locked on join. A grid larger than the
+// meeting keeps every participant on a moderator's first page.
+export const LOCKED_VIEWER_CREATE_PARAMETER = 'webcamsOnlyForModerator=true&lockSettingsLockOnJoin=true';
+
+export const LOCKED_VIEWER_CLIENT_SETTINGS_OVERRIDE: ClientSettingsOverrides = {
+  public: {
+    kurento: {
+      pagination: {
+        desktopGridSizes: { moderator: 8, viewer: 8 },
       },
       paginationThresholds: { enabled: false },
     },
@@ -500,5 +504,75 @@ export class GridTileCount extends MultiUsers {
     await this.leaveBot(bot, 2);
     await expect(cameras).toHaveCount(2);
     await expect(overflowTile).toHaveCount(0);
+  }
+
+  // With "See other viewers' webcams" off, a locked viewer sees moderators only, and
+  // themselves. Other viewers stay out of the grid, whether they share a camera or not.
+  // Moderators see everyone.
+  async checkLockedViewerGrid(): Promise<void> {
+    await shareCamera(this.modPage);
+    await this.initModPage2(undefined, { fullName: 'ModeratorWithoutCamera' });
+    await this.initUserPage(undefined, { fullName: 'ViewerWithCamera' });
+    await shareCamera(this.userPage);
+    await this.initUserPage2(undefined, { fullName: 'LockedViewer' });
+    await this.openGrid();
+    // Named to sort first: the overflow tile takes the last avatar's slot.
+    await this.joinViewer('AnotherViewer', 5);
+
+    const tilesOf = async (participant: Page) => {
+      // Give the grid the whole area, when a presentation is open.
+      await expect(participant.page.locator(`${e.whiteboard}, ${e.webcamVideoList}`).first()).toBeVisible({
+        timeout: ELEMENT_WAIT_LONGER_TIME,
+      });
+      const minimize = participant.page.locator(e.minimizePresentation);
+      if (await minimize.isVisible()) await minimize.click();
+      const items = participant.page.locator(e.webcamVideoList).locator(e.webcamVideoItem);
+      return async () => {
+        const tiles = await items.evaluateAll((nodes) =>
+          nodes.map((node) => ({
+            name: node.getAttribute('data-user-name') ?? '',
+            type: node.getAttribute('data-video-type'),
+          })),
+        );
+        const names = (type: string) =>
+          tiles
+            .filter((tile) => tile.type === type)
+            .map((tile) => tile.name)
+            .sort();
+        return { cameras: names('stream'), avatars: names('grid') };
+      };
+    };
+
+    const moderatorTiles = await tilesOf(this.modPage2);
+    await expect
+      .poll(moderatorTiles, {
+        message: 'a moderator must see every camera and everyone else as an avatar',
+        timeout: ELEMENT_WAIT_LONGER_TIME,
+      })
+      .toEqual({
+        cameras: [this.modPage.username, this.userPage.username].sort(),
+        avatars: [this.modPage2.username, this.userPage2.username, 'AnotherViewer'].sort(),
+      });
+
+    // The overflow tile may take an avatar's slot, so check who is left out rather than
+    // the full set: no viewer but themselves, as a camera or as an avatar.
+    const lockedViewerTiles = await tilesOf(this.userPage2);
+    const allowedAvatars = [this.modPage2.username, this.userPage2.username];
+    await expect
+      .poll(
+        async () => {
+          const { cameras, avatars } = await lockedViewerTiles();
+          return {
+            cameras,
+            hasAvatars: avatars.length > 0,
+            otherAvatars: avatars.filter((name) => !allowedAvatars.includes(name)),
+          };
+        },
+        {
+          message: 'a locked viewer must see only the moderators and themselves, as cameras or avatars',
+          timeout: ELEMENT_WAIT_LONGER_TIME,
+        },
+      )
+      .toEqual({ cameras: [this.modPage.username], hasAvatars: true, otherAvatars: [] });
   }
 }

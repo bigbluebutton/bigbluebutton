@@ -4,13 +4,14 @@ import { defineMessages, useIntl } from 'react-intl';
 import { SET_SPEECH_LOCALE } from '/imports/ui/core/graphql/mutations/userMutations';
 import {
   getCaptionsTermsLink,
-  getSpeechVoices,
+  useSpeechVoices,
   isGladia,
   setUserLocaleProperty,
   useIsAudioTranscriptionEnabled,
   showInSidebarNavigation,
 } from '/imports/ui/components/audio/audio-graphql/audio-captions/service';
 import { hasSpeechRecognitionSupport } from '/imports/ui/components/audio/audio-graphql/audio-captions/speech/service';
+import { BBBToggle } from '@bigbluebutton/bbb-ui-components-react/Toggle';
 import AudioCaptionsSpeechSelectorContainer from './selector/component';
 import useCurrentUser from '/imports/ui/core/hooks/useCurrentUser';
 import { DEVICE_TYPE } from '/imports/ui/components/layout/enums';
@@ -48,7 +49,7 @@ const AudioCaptionsSpeechControls = ({ showTerms, audioModal = false }: AudioCap
   const captionsTermsLink = showTerms && getCaptionsTermsLink(intl.locale);
   const [speechChecked, setSpeechChecked] = useState<boolean>(false);
   const [voicesList, setVoicesList] = useState<string[]>([]);
-  const voices = getSpeechVoices();
+  const voices = useSpeechVoices();
   const isEnabled = useIsAudioTranscriptionEnabled();
   const shouldShowInSidebarNavigation = showInSidebarNavigation();
   const isMobile = layoutSelect((i: Layout) => i.deviceType) === DEVICE_TYPE.MOBILE;
@@ -127,23 +128,19 @@ const AudioCaptionsSpeechControls = ({ showTerms, audioModal = false }: AudioCap
   const speechRecognitionSupport = useMemo(() => hasSpeechRecognitionSupport(), []);
   const noSupport = (!speechRecognitionSupport || speechVoices.length === 0) && !isGladia();
   const hasSupport = !noSupport;
-  if (!isEnabled) return null;
+  // Still checking which languages the browser transcribes on the device
+  if (!isEnabled || voices === undefined) return null;
   if (shouldShowInSidebarNavigation && audioModal) return null;
 
   return (
     <Styled.TranscriptionToggleContainer addPadding={audioModal && !isMobile}>
-      <Styled.SwitchTitle
-        sx={{ margin: 0 }}
-        control={(
-          <Styled.MaterialSwitch
-            sx={{ marginRight: '1rem' }}
-            checked={hasSupport && speechChecked}
-            disabled={noSupport}
-            onChange={(_: unknown, checked: boolean) => {
-              setSpeechChecked(checked);
-            }}
-          />
-        )}
+      <BBBToggle
+        checked={hasSupport && speechChecked}
+        disabled={noSupport}
+        slotProps={{ input: { 'data-test': 'transcriptionToggle' } as React.InputHTMLAttributes<HTMLInputElement> }}
+        onChange={(_: unknown, checked: boolean) => {
+          setSpeechChecked(checked);
+        }}
         label={intl.formatMessage(intlMessages.transcription)}
       />
       {renderSubToggleInfo()}
@@ -151,6 +148,7 @@ const AudioCaptionsSpeechControls = ({ showTerms, audioModal = false }: AudioCap
         <AudioCaptionsSpeechSelectorContainer
           speechChecked={speechChecked}
           speechVoices={speechVoices}
+          inAudioModal={audioModal}
         />
       )}
     </Styled.TranscriptionToggleContainer>

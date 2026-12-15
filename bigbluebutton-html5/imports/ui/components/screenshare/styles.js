@@ -32,12 +32,17 @@ const ScreenshareContainer = styled.div`
   width: 100%;
   height: 100%;
   border-radius: ${lgBorderRadius};
+  overflow: hidden;
 
   ${({ switched }) => !switched && `
     display: flex;
     align-items: center;
     justify-content: center;
     flex-direction: column;
+  `}
+
+  ${({ fullscreen }) => fullscreen && `
+    border-radius: 0;
   `}
 `;
 
@@ -76,10 +81,18 @@ const MobileControlsOverlay = styled.span`
 const HoverToolbar = styled.div`
   ${({ toolbarStyle }) => toolbarStyle === 'hoverToolbar' && `
     display: none;
+    #screenshareContainer:focus-within & {
+      display: flex;
+      z-index: 2;
+    }
   `}
 
   ${({ toolbarStyle }) => toolbarStyle === 'dontShowMobileHoverToolbar' && `
     display: none;
+    #screenshareContainer:focus-within & {
+      display: flex;
+      z-index: 2;
+    }
   `}
 
   ${({ toolbarStyle }) => toolbarStyle === 'showMobileHoverToolbar' && `

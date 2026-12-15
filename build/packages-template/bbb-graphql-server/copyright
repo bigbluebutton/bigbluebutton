@@ -1,0 +1,33 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Hasura GraphQL Engine (community edition)
+Upstream-Contact: Hasura, Inc. <https://github.com/hasura/graphql-engine>
+Source: https://github.com/bigbluebutton/hasura-graphql-engine
+Comment:
+ /usr/bin/hasura-graphql-engine and /usr/bin/hasura are the Hasura GraphQL
+ Engine and CLI, built from source by the BigBlueButton project in the fork at
+ https://github.com/bigbluebutton/hasura-graphql-engine. The release they come
+ from publishes hasura-licenses.txt, which this package installs unedited as
+ /usr/share/bbb-graphql-server/hasura-licenses.txt: it names that release,
+ carries the notice of the fork's modifications, and lists every third-party
+ component built into the two executables with its license and full license
+ text.
+
+Files: usr/share/bbb-graphql-server/* etc/default/bbb-graphql-server lib/systemd/system/*
+Copyright: BigBlueButton Inc.
+License: LGPL-3.0+
+Comment: BigBlueButton packaging and configuration.
+
+Files: usr/bin/hasura-graphql-engine usr/bin/hasura
+ usr/share/bbb-graphql-server/hasura-licenses.txt
+Copyright: Hasura, Inc.
+License: Apache-2.0
+Comment: The third-party components built into the two executables, and their
+ licenses, are listed in /usr/share/bbb-graphql-server/hasura-licenses.txt.
+
+License: Apache-2.0
+ On Debian systems, the complete text of the Apache License version 2.0 can
+ be found in "/usr/share/common-licenses/Apache-2.0".
+
+License: LGPL-3.0+
+ On Debian systems, the complete text of the GNU Lesser General Public
+ License version 3 can be found in "/usr/share/common-licenses/LGPL-3".

@@ -2,7 +2,12 @@ import React, { useContext } from 'react';
 import PropTypes from 'prop-types';
 import { useMutation, useReactiveVar } from '@apollo/client';
 import FullscreenService from '/imports/ui/components/common/fullscreen-button/service';
-import { useIsInfiniteWhiteboardEnabled, useIsPollingEnabled, useIsQuizEnabled } from '/imports/ui/services/features';
+import {
+  useIsInfiniteWhiteboardEnabled,
+  useIsInfiniteWhiteboardInBreakoutsEnabled,
+  useIsPollingEnabled,
+  useIsQuizEnabled,
+} from '/imports/ui/services/features';
 import { PluginsContext } from '/imports/ui/components/components-data/plugin-context/context';
 import { POLL_CREATE } from '/imports/ui/components/poll/mutations';
 import { PRESENTATION_SET_ZOOM, PRESENTATION_SET_PAGE, PRESENTATION_SET_PAGE_INFINITE_WHITEBOARD } from '../mutations';
@@ -11,8 +16,6 @@ import Session from '/imports/ui/services/storage/in-memory';
 import { useMeetingIsBreakout } from '/imports/ui/components/app/service';
 import useDeduplicatedSubscription from '/imports/ui/core/hooks/useDeduplicatedSubscription';
 import { USER_AGGREGATE_COUNT_SUBSCRIPTION } from '/imports/ui/core/graphql/queries/users';
-import { layoutSelect } from '/imports/ui/components/layout/context';
-import { DEVICE_TYPE } from '/imports/ui/components/layout/enums';
 import connectionStatus from '/imports/ui/core/graphql/singletons/connectionStatus';
 
 const infiniteWhiteboardIcon = (isinfiniteWhiteboard) => {
@@ -208,9 +211,9 @@ const PresentationToolbarContainer = (props) => {
   const isPollingEnabled = useIsPollingEnabled();
   const meetingIsBreakout = useMeetingIsBreakout();
   const allowInfiniteWhiteboard = useIsInfiniteWhiteboardEnabled();
+  const allowInfiniteWhiteboardInBreakouts = useIsInfiniteWhiteboardInBreakoutsEnabled();
   const { data: countData } = useDeduplicatedSubscription(USER_AGGREGATE_COUNT_SUBSCRIPTION);
   const numberOfJoinedUsers = countData?.user_aggregate?.aggregate?.count || 0;
-  const isMobile = layoutSelect((i) => i.deviceType) === DEVICE_TYPE.MOBILE;
   const connected = useReactiveVar(connectionStatus.getConnectedStatusVar());
 
   if (userIsPresenter && !layoutSwapped) {
@@ -224,7 +227,7 @@ const PresentationToolbarContainer = (props) => {
         {...props}
         amIPresenter={userIsPresenter}
         isPollingEnabled={isPollingEnabled}
-        allowInfiniteWhiteboardInBreakouts={WHITEBOARD_CONFIG?.allowInfiniteWhiteboardInBreakouts}
+        allowInfiniteWhiteboardInBreakouts={allowInfiniteWhiteboardInBreakouts}
         allowInfiniteWhiteboard={allowInfiniteWhiteboard}
         // TODO: Remove this
         isConnected={connected}
@@ -243,7 +246,6 @@ const PresentationToolbarContainer = (props) => {
           infiniteWhiteboardIcon,
           resetSlide,
           meetingIsBreakout,
-          isMobile,
         }}
       />
     );

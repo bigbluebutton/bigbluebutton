@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Greenlight v3 never calls join itself: it hands the browser this URL
+# (bigbluebutton/greenlight@8650a22aee, app/services/big_blue_button_api.rb:47-59
+# and app/controllers/api/v1/meetings_controller.rb:37-43, 82-88, 143-164),
+# built by bigbluebutton-api-ruby 2.0.0: SHA-1, params sorted, and an empty
+# password=, which Greenlight passes so that the role decides. The role is
+# Moderator or Viewer, capitalised; userID is gl-<user ID>, or
+# gl-guest-<24 hex digits> for a visitor who isn't signed in; createTime is
+# the one create answered. The browser is sent on to the client, and the
+# user enters the meeting with that role, name and external ID.
+id: join.greenlight.as
+title: Greenlight's join URL lets ${who} in as a ${role}
+endpoint: join
+class: contract
+tags: [ci, presence]
+requires: [akka, presence]
+variants:
+  - {id: moderator, vars: {who: the room owner, name: Ann Example, glRole: Moderator, role: MODERATOR, ext: gl-6f1c2a8e-4b7d-4e3a-9c5f-1d2e3f4a5b6c}}
+  - {id: viewer, vars: {who: a signed-in user, name: Vic Example, glRole: Viewer, role: VIEWER, ext: gl-0b9a8c7d-6e5f-4a3b-8c2d-1e0f9a8b7c6d}}
+  - {id: guest, vars: {who: a visitor, name: Gus Guest, glRole: Viewer, role: VIEWER, ext: gl-guest-0123456789abcdef01234567}}
+steps:
+  - call: create
+    sign: sha1
+    params: {guestPolicy: ALWAYS_ACCEPT, meetingID: "${uid}", muteOnStart: "true", name: Ann's Room, record: "true"}
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {createTime: /response/createTime}
+  - call: join
+    client: user
+    sign: sha1
+    params: {createTime: "${createTime}", fullName: "${name}", meetingID: "${uid}", password: "", role: "${glRole}", userID: "${ext}"}
+    expect:
+      status: 302
+      redirect: {path: /html5client/, query: {sessionToken: {exists: true}}}
+    capture: {token: location:query.sessionToken}
+  - presence: {action: join, as: user, sessionToken: "${token}"}
+    expect:
+      jsonpath: {$.role: "${role}", $.extId: "${ext}", $.name: "${name}", $.joined: "true"}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

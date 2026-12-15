@@ -23,6 +23,10 @@ import java.io.File;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
+import org.bigbluebutton.api.MeetingService;
+import org.bigbluebutton.api.domain.Meeting;
+import org.bigbluebutton.api.util.ParamsUtil;
+import org.bigbluebutton.api.util.RequestRateLimiter;
 import org.bigbluebutton.api2.IBbbWebApiGWApp;
 import org.bigbluebutton.presentation.imp.*;
 import org.bigbluebutton.presentation.messages.DocConversionRequestReceived;
@@ -45,8 +49,11 @@ public class DocumentConversionServiceImp implements DocumentConversionService {
   private OfficeToPdfConversionService officeToPdfConversionService;
   private SlidesGenerationProgressNotifier notifier;
   private long maxPageConversionTime = 60L;
+  private MeetingService meetingService;
 
   private PresentationFileProcessor presentationFileProcessor;
+
+  private RequestRateLimiter conversionRateLimiter;
 
   public void processDocument(UploadedPresentation pres, boolean scanUploadedPresentationFiles) {
     if (pres.isUploadFailed()) {
@@ -54,6 +61,20 @@ public class DocumentConversionServiceImp implements DocumentConversionService {
       // ralam may 1, 2020
       log.error("Presentation upload failed for meetingId={} presId={}", pres.getMeetingId(), pres.getId());
       log.error("Presentation upload fail reasons {}", pres.getUploadFailReason());
+      return;
+    }
+
+    // Per-meeting cap on how many presentations may enter the conversion pipeline within a
+    // rolling window. Rejecting here happens before any conversion work is scheduled. Placed
+    // after the isUploadFailed check above so that uploads which are already failing do not
+    // consume the budget. Content the server imports on its own initiative is exempt: it has no
+    // retry path if discarded.
+    if (isRateLimited(pres, System.currentTimeMillis())) {
+      log.warn("Rejecting presentation conversion: per-meeting rate limit exceeded. " +
+                      "meetingId={} podId={} presId={} filename={}",
+              pres.getMeetingId(), pres.getPodId(), pres.getId(), ParamsUtil.stripControlChars(pres.getName()));
+      notifier.sendConversionRateLimited(pres);
+      Util.deleteDirectoryFromFileHandlingErrors(pres.getUploadedFile());
       return;
     }
 
@@ -82,6 +103,12 @@ public class DocumentConversionServiceImp implements DocumentConversionService {
     processDocumentStart(pres);
   }
 
+  boolean isRateLimited(UploadedPresentation pres, long nowMs) {
+    if (pres.isSystemUpload()) return false;
+    if (conversionRateLimiter == null) return false;
+    return !conversionRateLimiter.allow(pres.getMeetingId(), nowMs);
+  }
+
   public void processDocumentStart(UploadedPresentation pres) {
     pres.setMaxPageConversionTime(maxPageConversionTime);
     SupportedDocumentFilter sdf = new SupportedDocumentFilter(gw);
@@ -89,6 +116,7 @@ public class DocumentConversionServiceImp implements DocumentConversionService {
       String fileType = pres.getFileType();
 
       if (SupportedFileTypes.isOfficeFile(fileType)) {
+        pres.setExtractSpeakerNotes(isSpeakerNotesExtractionEnabled(pres) && SupportedFileTypes.isPresentationFile(fileType));
         pres = officeToPdfConversionService.convertOfficeToPdf(pres);
         OfficeToPdfConversionSuccessFilter ocsf = new OfficeToPdfConversionSuccessFilter(gw);
         if (ocsf.didConversionSucceed(pres)) {
@@ -215,11 +243,23 @@ public class DocumentConversionServiceImp implements DocumentConversionService {
       this.presentationFileProcessor = presentationFileProcessor;
   }
 
-  public long getMaxPageConversionTime() {
-    return maxPageConversionTime;
+  public void setConversionRateLimiter(RequestRateLimiter conversionRateLimiter) {
+      this.conversionRateLimiter = conversionRateLimiter;
   }
 
   public void setMaxPageConversionTime(long maxPageConversionTime) {
     this.maxPageConversionTime = maxPageConversionTime;
+  }
+
+  // The meeting's extractPresentationSpeakerNotes, set on create (bbb-web's property by default).
+  // Notes are not extracted for a presentation whose meeting is gone.
+  private boolean isSpeakerNotesExtractionEnabled(UploadedPresentation pres) {
+    if (meetingService == null) return false;
+    Meeting meeting = meetingService.getMeeting(pres.getMeetingId());
+    return meeting != null && meeting.getExtractPresentationSpeakerNotes();
+  }
+
+  public void setMeetingService(MeetingService meetingService) {
+    this.meetingService = meetingService;
   }
 }

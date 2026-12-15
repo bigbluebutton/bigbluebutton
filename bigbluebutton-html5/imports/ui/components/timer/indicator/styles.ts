@@ -2,19 +2,19 @@ import styled from 'styled-components';
 import { phoneLandscape, smallOnly } from '/imports/ui/stylesheets/styled-components/breakpoints';
 import { borderRadius } from '/imports/ui/stylesheets/styled-components/general';
 import {
-  colorSuccess,
-  colorDanger,
+  timerRunningBg,
+  timerStoppedBg,
 } from '/imports/ui/stylesheets/styled-components/palette';
 import { fontSizeBase, fontSizeXS } from '/imports/ui/stylesheets/styled-components/typography';
 
 interface TimerButtonProps {
   running: boolean;
-  disabled: boolean;
+  $disabled: boolean;
   hide: boolean;
 }
 
-const colorTimerRunning = `${colorSuccess}`;
-const colorTimerStopped = `${colorDanger}`;
+const colorTimerRunning = timerRunningBg;
+const colorTimerStopped = timerStoppedBg;
 const timerMarginSM = '.5rem';
 const timerPaddingSM = '.25rem';
 const timerPaddingXL = '1.62rem';
@@ -92,7 +92,7 @@ const TimerButton = styled.div<TimerButtonProps>`
   }
 
   ${({ running }) => (running ? timerRunning : timerStopped)};
-  ${({ disabled }) => disabled && disabledStyle};
+  ${({ $disabled }) => $disabled && disabledStyle};
   ${({ hide }) => hide && hiddenStyle};
 `;
 
@@ -128,6 +128,33 @@ const TimerTime = styled.span`
   ${time}
 `;
 
+const MusicMuteButton = styled.button`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: ${timerPaddingXL};
+  margin-right: ${borderRadius};
+  padding: 0;
+  cursor: pointer;
+  color: white;
+  font-size: ${fontSizeBase};
+  border-radius: 50%;
+  ${timerRunning}
+
+  &:focus-visible {
+    outline: 2px solid white;
+    outline-offset: -4px;
+  }
+
+  @media ${phoneLandscape} {
+    width: 1rem;
+    height: 1rem;
+    margin-inline-start: 0.25rem;
+    font-size: ${fontSizeXS};
+  }
+`;
+
 export default {
   TimerWrapper,
   Timer,
@@ -135,4 +162,5 @@ export default {
   TimerContent,
   TimerIcon,
   TimerTime,
+  MusicMuteButton,
 };

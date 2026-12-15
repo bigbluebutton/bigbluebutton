@@ -21,11 +21,7 @@ import useCurrentUser from '/imports/ui/core/hooks/useCurrentUser';
 import useMeeting from '/imports/ui/core/hooks/useMeeting';
 import Styled from './styles';
 import { PIN_NOTES } from './mutations';
-import { EXTERNAL_VIDEO_STOP } from '/imports/ui/components/external-video-player/mutations';
-import {
-  screenshareHasEnded,
-  useIsScreenBroadcasting,
-} from '/imports/ui/components/screenshare/service';
+import useEjectPresentationAreaContent from '/imports/ui/core/hooks/useEjectPresentationAreaContent';
 import { useStorageKey } from '/imports/ui/services/storage/hooks';
 import {
   SharedNotes,
@@ -38,6 +34,8 @@ import { NOTES_UNMOUNT_DELAY } from './service';
 import { GET_PAD_ID, GetPadIdQueryResponse } from './queries';
 import BlockNoteContainer from '../bn-shared-notes/component';
 import { SharedNotesImportContext } from '../bn-shared-notes/import-context';
+import ErrorBoundary from '/imports/ui/components/common/error-boundary/component';
+import FallbackView from '/imports/ui/components/common/fallback-errors/fallback-view/component';
 
 const intlMessages = defineMessages({
   title: {
@@ -49,6 +47,11 @@ const intlMessages = defineMessages({
     description: 'Label for unpin shared notes button',
   },
 });
+
+const NOTES_CRASH_METADATA = {
+  logCode: 'shared_notes_crash',
+  logMessage: 'Shared notes editor crashed',
+};
 
 interface NotesContainerGraphqlProps {
   renderMode: NotesRenderModeType;
@@ -79,6 +82,7 @@ const NotesGraphql: React.FC<NotesGraphqlProps> = (props) => {
   } = props;
   const [shouldRenderNotes, setShouldRenderNotes] = useState(isVisible);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [hasEditorCrashed, setHasEditorCrashed] = useState(false);
   const intl = useIntl();
 
   const isHidden = (isOnMediaArea && (sharedNotesOutput.width === 0 || sharedNotesOutput.height === 0))
@@ -107,6 +111,11 @@ const NotesGraphql: React.FC<NotesGraphqlProps> = (props) => {
     return () => clearTimeout(timeoutRef.current);
   }, [isVisible]);
 
+  const isEditorMounted = shouldRenderNotes || shouldShowSharedNotesOnPresentationArea;
+  useEffect(() => {
+    if (!isEditorMounted) setHasEditorCrashed(false);
+  }, [isEditorMounted]);
+
   const renderHeaderOnMedia = () => (
     <Styled.Header
       data-test="pinnedNotesHeader"
@@ -116,6 +125,7 @@ const NotesGraphql: React.FC<NotesGraphqlProps> = (props) => {
           handlePinSharedNotes={handlePinSharedNotes}
           padId={padId}
           isPinned
+          hasEditorCrashed={hasEditorCrashed}
         />
       )}
       rightButtonProps={amIPresenter ? {
@@ -148,7 +158,7 @@ const NotesGraphql: React.FC<NotesGraphqlProps> = (props) => {
     zIndex,
   };
 
-  return (shouldRenderNotes || shouldShowSharedNotesOnPresentationArea) && (
+  return isEditorMounted && (
     <SharedNotesImportContext.Provider value={importContextValue}>
       <Styled.PanelContent
         data-test="notes"
@@ -168,13 +178,23 @@ const NotesGraphql: React.FC<NotesGraphqlProps> = (props) => {
                   handlePinSharedNotes={handlePinSharedNotes}
                   padId={padId}
                   isPinned={false}
+                  hasEditorCrashed={hasEditorCrashed}
                 />
               )}
             />
             <Styled.Separator />
           </>
         ) : renderHeaderOnMedia()}
-        <BlockNoteContainer isVisible={isVisible} isOnMediaArea={isOnMediaArea} />
+        <ErrorBoundary
+          Fallback={FallbackView}
+          logMetadata={NOTES_CRASH_METADATA}
+          onError={() => {
+            setHasEditorCrashed(true);
+            setIsImportModalOpen(false);
+          }}
+        >
+          <BlockNoteContainer isVisible={isVisible} isOnMediaArea={isOnMediaArea} />
+        </ErrorBoundary>
       </Styled.PanelContent>
     </SharedNotesImportContext.Provider>
   );
@@ -211,23 +231,17 @@ const NotesContainerGraphql: React.FC<NotesContainerGraphqlProps> = (props) => {
     && isSidebarContentOpen : !!currentMeeting?.componentsFlags?.isSharedNotesPinned;
 
   const [pinSharedNotes] = useMutation(PIN_NOTES);
-  const [stopExternalVideoShare] = useMutation(EXTERNAL_VIDEO_STOP);
-  const isScreenBroadcasting = useIsScreenBroadcasting();
+  const ejectPresentationAreaContent = useEjectPresentationAreaContent();
 
   const handlePinSharedNotes = useCallback((pinned: boolean) => {
-    if (pinned) {
-      stopExternalVideoShare();
-      if (isScreenBroadcasting) screenshareHasEnded();
-    }
+    if (pinned) ejectPresentationAreaContent('pinnedNotes');
     pinSharedNotes({ variables: { pinned } });
     layoutContextDispatch({
       type: ACTIONS.SET_NOTES_IS_PINNED,
       value: pinned,
     });
   }, [
-    stopExternalVideoShare,
-    isScreenBroadcasting,
-    screenshareHasEnded,
+    ejectPresentationAreaContent,
     pinSharedNotes,
     layoutContextDispatch,
   ]);

@@ -16,14 +16,29 @@ on:
       - "docs/**"
       - "**/*.md"
       - "bigbluebutton-html5/public/locales/*.json"
+  workflow_dispatch:
+    inputs:
+      jobs:
+        description: "all = the full pipeline; presentation-conversion = build, install and the presentation conversion suite only"
+        type: choice
+        options: [presentation-conversion, all]
+        default: presentation-conversion
+      bless:
+        description: "Presentation conversion: write goldens from this run and upload them as an artifact"
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}${{ github.event_name == 'workflow_dispatch' && format('-dispatch-{0}', inputs.jobs) || '' }}
   cancel-in-progress: true
+# Forks can pick their own runners with repository variables, each set
+# to one runner label. CI_HEAVY_RUNNER is for jobs that build packages,
+# pull the LibreOffice image or install BBB. CI_LIGHT_RUNNER is for the
+# rest.
 jobs:
   build-package:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_HEAVY_RUNNER || 'ubuntu-24.04' }}
     strategy:
       fail-fast: false
       matrix:
@@ -58,7 +73,7 @@ jobs:
           - package: bbb-graphql-server
             build-name: bbb-graphql-server
             build-list: bbb-graphql-server bbb-graphql-middleware bbb-graphql-actions
-            cache-files-list: bbb-graphql-server bbb-graphql-middleware bbb-graphql-actions
+            cache-files-list: bbb-graphql-server bbb-graphql-middleware bbb-graphql-actions hasura-graphql-engine.placeholder.sh
           - package: bbb-shared-notes-server
             cache-files-list: bbb-shared-notes-server
           - package: bbb-web
@@ -93,7 +108,7 @@ jobs:
         run: |
           BUILD_DIRS="$(echo '${{ matrix.build-list || matrix.package }}' | sed 's/[^ ]\+/build\/packages-template\/&/g')"
           echo "Including build dirs: $BUILD_DIRS"
-          LIST="${{ matrix.cache-files-list }} $BUILD_DIRS .gitlab-ci.yml build/deb-helper.sh build/setup.sh build/setup-inside-docker.sh build/package-names.inc.sh build/opts-global.sh build/get_external_dependencies.sh"
+          LIST="${{ matrix.cache-files-list }} $BUILD_DIRS .gitlab-ci.yml build/deb-helper.sh build/setup.sh build/setup-inside-docker.sh build/package-names.inc.sh build/opts-global.sh build/get_external_dependencies.sh build/sbt-repositories"
           TREE_HASHES=$(echo $LIST | tr ' ' '\n' | xargs -I {} git rev-parse HEAD:{} 2>/dev/null)
           CACHE_DIGEST=$(printf "%s" "$TREE_HASHES" | (sha256sum 2>/dev/null || shasum -a 256) | awk '{print $1}')
           echo "CACHE_KEY_FILES=$CACHE_DIGEST" >> $GITHUB_ENV
@@ -105,7 +120,7 @@ jobs:
       - name: Handle cache
         if: matrix.cache-files-list != ''
         id: cache-action
-        uses: actions/cache@v5
+        uses: actions/cache/restore@v5
         with:
           path: artifacts/
           key: ${{ runner.os }}-${{ matrix.package }}-${{ env.BIGBLUEBUTTON_RELEASE }}-commits-${{ env.CACHE_KEY_FILES }}-urls-${{ env.CACHE_KEY_URLS }}
@@ -116,19 +131,25 @@ jobs:
           ./build/get_external_dependencies.sh
           echo "${{ matrix.build-list || matrix.package }}" | xargs -n 1 ./build/setup.sh
       - name: Include external dependency .debs in artifacts
+        if: matrix.package == 'bbb-playback-record'
         shell: bash
         run: |
           mkdir -p artifacts
-          # Download external deps if not already present (e.g. from cache hit)
+          if compgen -G "artifacts/bbb-presentation-video_*.deb" > /dev/null \
+             && compgen -G "artifacts/python3-perfect-freehand_*.deb" > /dev/null; then
+            echo "External dependency .debs already present in artifacts/ (from cache)"
+            exit 0
+          fi
+          # Download external deps if not already present
           if [ ! -d "bbb-presentation-video" ]; then
-            bash -xe bbb-presentation-video.placeholder.sh || true
+            bash -xe bbb-presentation-video.placeholder.sh
           fi
           # Copy any external dep .debs into artifacts
           for dir in bbb-presentation-video; do
             if [ -d "$dir" ]; then
               echo "Including external deps from $dir/"
               ls "$dir"/*.deb 2>/dev/null
-              cp "$dir"/*.deb artifacts/ 2>/dev/null || true
+              cp "$dir"/*.deb artifacts/
             fi
           done
       - name: Sanitize artifact filenames
@@ -150,8 +171,16 @@ jobs:
         with:
           name: artifacts_${{ matrix.package }}
           path: artifacts/
+      # Pull requests only read the cache: entries written under refs/pull/N/merge
+      # can only be reused by that same PR and push the branch entries out of the quota.
+      - name: Save cache (not on pull requests)
+        if: success() && github.event_name != 'pull_request' && matrix.cache-files-list != '' && steps.cache-action.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: artifacts/
+          key: ${{ steps.cache-action.outputs.cache-primary-key }}
   bbb-libreoffice-image:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_HEAVY_RUNNER || 'ubuntu-24.04' }}
     steps:
       - name: Checkout PR's source merged into its target branch
         if: github.event_name == 'pull_request'
@@ -168,7 +197,7 @@ jobs:
           echo "BBB_LIBREOFFICE_IMAGE_NAME=$(head -n 1 bbb-libreoffice/docker/Dockerfile | cut -d ' ' -f 2)" >> $GITHUB_ENV
       - name: LIBREOFFICE CACHE - Restore docker image from cache
         id: libreoffice-cache
-        uses: actions/cache@v5
+        uses: actions/cache/restore@v5
         with:
           path: bbb-libreoffice.tar
           key: ${{ env.BBB_LIBREOFFICE_IMAGE_NAME }}
@@ -177,85 +206,220 @@ jobs:
         run: |
           docker pull docker.io/${{ env.BBB_LIBREOFFICE_IMAGE_NAME }}
           docker save docker.io/${{ env.BBB_LIBREOFFICE_IMAGE_NAME }} -o bbb-libreoffice.tar
+      - name: LIBREOFFICE CACHE - Save docker image (not on pull requests)
+        if: success() && github.event_name != 'pull_request' && steps.libreoffice-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: bbb-libreoffice.tar
+          key: ${{ steps.libreoffice-cache.outputs.cache-primary-key }}
+  # Whether the change touches what the API conformance suite tests: a PR's
+  # merge commit against its target branch, a push against the commit
+  # before it. That is anything that goes into the five debs Tier 1 runs,
+  # the package files it mirrors (env/tier1/copies.sha256), its
+  # configuration, and the suite itself.
+  api-conformance-changes:
+    if: github.event_name != 'workflow_dispatch' || inputs.jobs == 'all'
+    runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
+    outputs:
+      run: ${{ steps.changes.outputs.run }}
+    steps:
+      - name: Checkout PR's source merged into its target branch
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v5
+        with:
+          ref: refs/pull/${{ github.event.number }}/merge
+          fetch-depth: 2
+      - name: Checkout commit/branch
+        if: github.event_name != 'pull_request'
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 2
+      - name: Check what the change touches
+        id: changes
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=HEAD^1
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            base=$BEFORE
+            git fetch --quiet --depth=1 origin "$base" 2>/dev/null || base=
+          fi
+          if [ -z "$base" ] || ! files=$(git diff --name-only "$base" HEAD); then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if printf '%s\n' "$files" | grep -qE '^(bigbluebutton-tests/api-conformance/|bigbluebutton-tests/presentation-conversion/(fixtures|profiles)/|bigbluebutton-tests/playwright/core/media/|bigbluebutton-web/|bbb-common-web/|bbb-common-message/|akka-bbb-apps/|bbb-graphql-server/|bbb-graphql-middleware/|bbb-graphql-actions/|bigbluebutton-config/|bigbluebutton-html5/private/config/settings\.yml$|bbb-libreoffice/(docker|assets)/|build/(setup|setup-inside-docker|package-names\.inc|opts-global|deb-helper|get_external_dependencies)\.sh$|build/sbt-repositories$|build/packages-template/(bbb-web|bbb-apps-akka|bbb-graphql-server|bbb-graphql-middleware|bbb-graphql-actions|bbb-config)/|hasura-graphql-engine\.placeholder\.sh$|\.gitlab-ci\.yml$|\.github/workflows/automated-tests\.yml$)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+  # The API conformance suite (bigbluebutton-tests/api-conformance) against
+  # bbb-web on the suite's Tier 1 stack, which runs the debs build-package
+  # made: every answer is compared with the committed recordings, and a
+  # change to bbb-web's answers fails the job until its PR re-records the
+  # cases it changes (see the suite's README). The slow cases (callback
+  # retries, expiry timing) run in nightly-tests.yml.
+  api-conformance:
+    needs: [unify-artifacts, api-conformance-changes]
+    if: needs.api-conformance-changes.outputs.run == 'true'
+    runs-on: ${{ vars.CI_HEAVY_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: bigbluebutton-tests/api-conformance
+    steps:
+      - name: Checkout PR's source merged into its target branch
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v5
+        with:
+          ref: refs/pull/${{ github.event.number }}/merge
+      - name: Checkout commit/branch
+        if: github.event_name != 'pull_request'
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref }}
+      # The stack's images and the build caches need more room than a
+      # GitHub-hosted runner leaves free. On a fork's own runner these
+      # directories may be in use, so they are left alone there.
+      - name: Free disk space
+        if: runner.environment == 'github-hosted'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: bigbluebutton-tests/api-conformance/runner/go.mod
+          cache-dependency-path: bigbluebutton-tests/api-conformance/runner/go.sum
+      # The five debs Tier 1 runs, from the packages unify-artifacts
+      # gathered (it deletes the per-package artifacts once it has).
+      - name: Download all-bbb-artifacts
+        uses: actions/download-artifact@v7
+        with:
+          name: all-bbb-artifacts
+          path: ${{ runner.temp }}/bbb-artifacts
+      - name: Pick Tier 1's debs
+        env:
+          ARTIFACTS: ${{ runner.temp }}/bbb-artifacts
+        run: |
+          mkdir -p env/.state/debs
+          for p in bbb-web bbb-apps-akka bbb-graphql-server bbb-graphql-middleware bbb-graphql-actions; do
+            cp "$ARTIFACTS/${p}"_*.deb env/.state/debs/
+          done
+          ls -l env/.state/debs
+      - name: Check the package files Tier 1 mirrors
+        run: env/tier1/check-copies.sh
+      # bbb-web with JaCoCo's agent, to measure what of it the suite reaches.
+      - name: Bring up Tier 1
+        run: make -C env up COVERAGE=1
+      # Every case Tier 1 can run but the slow ones: all but full-stack and
+      # slow. A skipped case fails the run.
+      - name: Run the suite
+        id: suite
+        run: |
+          vars=$(make -s -C env env)
+          eval "$vars"
+          mkdir -p out
+          cd runner
+          go run ./cmd/bbb-conform run --target ../targets/bbb-web.yaml --cases ../cases \
+            --golden ../golden/bbb-web --expect ../expectations/bbb-web.yaml \
+            --exclude-tags full-stack,slow --fail-on-skip --junit ../out/junit.xml --json ../out/results.json
+      - name: Write the gap matrix and the summary
+        if: always()
+        run: |
+          [ -f out/results.json ] || exit 0
+          # The counts, as an annotation on the run.
+          jq -r '"::notice title=API conformance::" + ([.counts | to_entries[] | "\(.value) \(.key)"] | join(", "))' out/results.json
+          cd runner
+          go run ./cmd/bbb-conform gap --results ../out/results.json --md ../out/gap.md --html ../out/gap.html
+          cat ../out/gap.md >> "$GITHUB_STEP_SUMMARY"
+      # What of bbb-web the suite reached: JaCoCo's reports go in out/coverage
+      # with the other results, and the per-package table in the summary.
+      # Only after a passing suite, since a failed case reaches less. The
+      # step fails when the run leaves unreached more of the methods the
+      # baseline reached than the allowance lets go (runs differ by a few,
+      # which wait on timing). Any such loss, even within the allowance, is
+      # an annotation on the run, so it shows on the PR's checks. A
+      # triage file that doesn't fit the report (an entry for a method a
+      # change removed, say) is a warning, listed in the summary, and so is
+      # a report that can't be made: the suite's result stands apart. The
+      # run's own baseline goes in out/coverage, for a change that leaves
+      # methods unreached on purpose (README, "When CI fails on a drop").
+      - name: Measure bbb-web's coverage
+        if: ${{ !cancelled() && steps.suite.outcome == 'success' }}
+        run: |
+          if ! make -C env coverage; then
+            echo "::warning title=bbb-web coverage::JaCoCo's report couldn't be made; nothing was compared"
+            exit 0
+          fi
+          cd runner
+          set -- --report ../out/coverage/jacoco.xml --triage ../coverage/triage.yaml \
+            --md ../out/coverage/summary.md --untriaged ../out/coverage/untriaged.txt --warn-on-problems
+          # Where bbb-web's Groovy sources are, to name its closures.
+          for d in grails-app/controllers grails-app/services grails-app/init src/main/groovy; do
+            set -- "$@" --sources "../../../bigbluebutton-web/$d"
+          done
+          allowance=2
+          if [ -f ../coverage/baseline.json ]; then
+            set -- "$@" --baseline ../coverage/baseline.json --fail-on-drop --drop-allowance "$allowance"
+          fi
+          # Written only when the triage file fits the report, and before the
+          # tool exits on a drop, so a run that fails on one has a baseline too.
+          set -- "$@" --write-baseline ../out/coverage/baseline.json
+          # The table goes in the summary whatever the comparison says.
+          rc=0
+          go run ./cmd/bbb-conform coverage "$@" > ../out/coverage/coverage.txt || rc=$?
+          cat ../out/coverage/coverage.txt
+          n=$(sed -n "s/^warning: \([0-9]*\) method(s) the baseline reached aren't reached now.*/\1/p" ../out/coverage/coverage.txt)
+          if [ -n "$n" ]; then
+            level=warning
+            if [ "$n" -gt "$allowance" ]; then
+              level=error
+            fi
+            echo "::$level title=bbb-web coverage::$n method(s) the baseline reached aren't reached now (the allowance is $allowance); the job summary names them"
+          fi
+          if [ -f ../out/coverage/summary.md ]; then
+            cat ../out/coverage/summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit $rc
+      - name: Collect the services' logs
+        if: failure()
+        run: |
+          mkdir -p out
+          make -s -C env logs TAIL=all > out/services.log 2>&1 || true
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: api-conformance-bbb-web
+          path: bigbluebutton-tests/api-conformance/out/
+          if-no-files-found: ignore
+      - name: Take Tier 1 down
+        if: always()
+        run: make -C env down
   unify-artifacts:
     needs: build-package
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_HEAVY_RUNNER || 'ubuntu-24.04' }}
     steps:
       - name: Create all-artifacts directory
         run: mkdir -p all-artifacts
-      - name: Download artifacts_bbb-apps-akka
+      - name: Download package artifacts
         uses: actions/download-artifact@v7
         with:
-          name: artifacts_bbb-apps-akka
+          pattern: artifacts_*
           path: all-artifacts
-      - name: Download artifacts_bbb-config
-        uses: actions/download-artifact@v7
-        with:
-          name: artifacts_bbb-config
-          path: all-artifacts
-      - name: Download artifacts_bbb-export-annotations
-        uses: actions/download-artifact@v7
-        with:
-          name: artifacts_bbb-export-annotations
-          path: all-artifacts
-      - name: Download artifacts_bbb-learning-dashboard
-        uses: actions/download-artifact@v7
-        with:
-          name: artifacts_bbb-learning-dashboard
-          path: all-artifacts
-      - name: Download artifacts_bbb-playback-record
-        uses: actions/download-artifact@v7
-        with:
-          name: artifacts_bbb-playback-record
-          path: all-artifacts
-      - name: Download artifacts_bbb-graphql-server
-        uses: actions/download-artifact@v7
-        with:
-          name: artifacts_bbb-graphql-server
-          path: all-artifacts
-      - name: Download artifacts_bbb-shared-notes-server
-        uses: actions/download-artifact@v7
-        with:
-          name: artifacts_bbb-shared-notes-server
-          path: all-artifacts
-      - name: Download artifacts_bbb-freeswitch
-        uses: actions/download-artifact@v7
-        with:
-          name: artifacts_bbb-freeswitch
-          path: all-artifacts
-      - name: Download artifacts_bbb-webrtc
-        uses: actions/download-artifact@v7
-        with:
-          name: artifacts_bbb-webrtc
-          path: all-artifacts
-      - name: Download artifacts_bbb-web
-        uses: actions/download-artifact@v7
-        with:
-          name: artifacts_bbb-web
-          path: all-artifacts
-      - name: Download artifacts_bbb-fsesl-akka
-        uses: actions/download-artifact@v7
-        with:
-          name: artifacts_bbb-fsesl-akka
-          path: all-artifacts
-      - name: Download artifacts_bbb-html5
-        uses: actions/download-artifact@v7
-        with:
-          name: artifacts_bbb-html5
-          path: all-artifacts
-      - name: Download artifacts_others
-        uses: actions/download-artifact@v7
-        with:
-          name: artifacts_others
-          path: all-artifacts
+          merge-multiple: true
       - name: List final artifacts
         run: |
           echo "Final contents of all-artifacts:"
           ls -la all-artifacts/
+      - name: Check out package license
+        uses: actions/checkout@v5
+        with:
+          sparse-checkout: build/packages-template/bigbluebutton/license.txt
+          sparse-checkout-cone-mode: false
+          path: package-source
       - name: Build bigbluebutton meta-package
         run: |
-          sudo apt-get install -y -qq equivs
-
           DEBS_DIR="all-artifacts"
           PKGS="bbb-apps-akka bbb-config bbb-export-annotations
                 bbb-freeswitch-core bbb-freeswitch-sounds bbb-fsesl-akka bbb-html5
@@ -287,12 +451,17 @@ jobs:
             DEPENDENCIES="${DEPENDENCIES} ${PKG} (= ${PKG_VERSION})"
           done
 
-          cat > /tmp/control <<EOF
+          META_DIR=$(mktemp -d)
+          trap 'rm -rf "$META_DIR"' EXIT
+          mkdir -p "$META_DIR/DEBIAN"
+          chmod 0755 "$META_DIR" "$META_DIR/DEBIAN"
+          install -Dm644 package-source/build/packages-template/bigbluebutton/license.txt \
+            "$META_DIR/usr/share/doc/bigbluebutton/copyright"
+
+          cat > "$META_DIR/DEBIAN/control" <<EOF
           Section: web
           Priority: optional
           Homepage: https://bigbluebutton.org/
-          Standards-Version: 3.9.2
-
           Package: bigbluebutton
           Version: $META_VERSION
           Maintainer: Fred Dixon <ffdixon@bigbluebutton.org>
@@ -304,8 +473,7 @@ jobs:
            BigBlueButton is a virtual classroom for online teaching and learning.
           EOF
 
-          cd /tmp && equivs-build control
-          cp /tmp/bigbluebutton_*.deb "$GITHUB_WORKSPACE/all-artifacts/"
+          dpkg-deb --root-owner-group --build "$META_DIR" "$GITHUB_WORKSPACE/all-artifacts/bigbluebutton_${META_VERSION#*:}_amd64.deb"
           echo "Built bigbluebutton meta-package:"
           dpkg-deb --info "$GITHUB_WORKSPACE"/all-artifacts/bigbluebutton_*.deb | head -20
       - name: Upload unified all-artifacts directory
@@ -331,11 +499,54 @@ jobs:
             artifacts_bbb-html5
             artifacts_others
           failOnError: false
+  # Computes the 8-shard Playwright plan once per run so concurrent timing-cache
+  # updates cannot split shards across two plans. Best-effort: on any failure,
+  # `install-and-run-bbb-tests` still runs using native `--shard=i/8`.
+  plan-playwright-shards:
+    if: github.event_name != 'workflow_dispatch' || inputs.jobs == 'all'
+    runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
+    continue-on-error: true
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
+    steps:
+      - name: Checkout Playwright tests and release metadata
+        timeout-minutes: 5
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.number) || github.ref }}
+          sparse-checkout: |
+            bigbluebutton-tests/playwright
+            bigbluebutton-config
+      - name: Resolve BigBlueButton release series
+        run: |
+          series=$(sed -nE 's/^BIGBLUEBUTTON_RELEASE=([0-9]+\.[0-9]+).*/\1/p' bigbluebutton-config/bigbluebutton-release)
+          test -n "$series"
+          echo "BBB_RELEASE_SERIES=$series" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v5
+        timeout-minutes: 5
+        with:
+          node-version: 24
+      - name: Restore shard timings from cache
+        timeout-minutes: 5
+        uses: actions/cache/restore@v5
+        with:
+          path: bigbluebutton-tests/playwright/.shard-timings.json
+          key: ${{ runner.os }}-playwright-shard-timings-v1-${{ env.BBB_RELEASE_SERIES }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-shard-timings-v1-${{ env.BBB_RELEASE_SERIES }}-
+      - name: Compute Playwright shard plan
+        id: plan
+        timeout-minutes: 5
+        run: |
+          plan=$(node bigbluebutton-tests/playwright/core/scripts/balancePlaywrightShards.js plan 8 bigbluebutton-tests/playwright/.shard-timings.json)
+          printf 'plan=%s\n' "$plan" >> "$GITHUB_OUTPUT"
   install-and-run-bbb-tests:
     needs:
       - unify-artifacts
       - bbb-libreoffice-image
-    runs-on: ubuntu-24.04
+      - plan-playwright-shards
+    if: github.event_name != 'workflow_dispatch' || inputs.jobs == 'all'
+    runs-on: ${{ vars.CI_HEAVY_RUNNER || 'ubuntu-24.04' }}
     strategy:
       fail-fast: false
       matrix:
@@ -343,6 +554,9 @@ jobs:
     env:
       shard: ${{ matrix.shard }}/8
       MATRIX_SHARD_UNDERSCORED: ${{ matrix.shard }}_8
+      # Without Playwright's built-in --shard flag, the blob reporter defaults to report.zip on every
+      # shard, which would collide when publish-report merges all blob-report-* artifacts.
+      PLAYWRIGHT_BLOB_OUTPUT_NAME: report-${{ matrix.shard }}.zip
     steps:
       - name: Checkout PR's source merged into its target branch
         if: github.event_name == 'pull_request'
@@ -365,26 +579,44 @@ jobs:
           cache-dependency-path: bigbluebutton-tests/playwright/package-lock.json
       - name: PLAYWRIGHT CACHE - Restore Playwright binaries from cache
         id: cache
-        uses: actions/cache@v5
+        uses: actions/cache/restore@v5
         with:
-          path: /home/runner/.cache/ms-playwright/
-          key: ${{ runner.os }}-playwright-bins-${{ hashFiles('bigbluebutton-tests/playwright/package-lock.json') }}
+          path: ~/.cache/ms-playwright/
+          key: ${{ runner.os }}-playwright-chromium-bins-${{ hashFiles('bigbluebutton-tests/playwright/package-lock.json') }}
       - name: Install test dependencies
         working-directory: ./bigbluebutton-tests/playwright
         timeout-minutes: 25
         run: |
           npm ci
-          npx playwright install-deps
-          npx playwright install
+          npx playwright install-deps chromium
+          npx playwright install chromium
+      - name: Serve a stub plugin manifest for the plugin content tests
+        run: |
+          SDK_VERSION=$(grep -oP '^html5PluginSdkVersion=\K.*' bigbluebutton-web/grails-app/conf/bigbluebutton.properties)
+          sudo mkdir -p /var/www/bigbluebutton-default/assets/plugins
+          echo "{\"name\":\"E2eStubPlugin\",\"javascriptEntrypointUrl\":\"E2eStubPlugin.js\",\"requiredSdkVersion\":\"$SDK_VERSION\"}" \
+            | sudo tee /var/www/bigbluebutton-default/assets/plugins/E2eStubPlugin.json > /dev/null
       - name: Run tests
         working-directory: ./bigbluebutton-tests/playwright
-        timeout-minutes: 25
+        timeout-minutes: 40
         env:
           NODE_EXTRA_CA_CERTS: /usr/local/share/ca-certificates/bbb-dev/bbb-dev-ca.crt
           ACTIONS_RUNNER_DEBUG: true
           BBB_URL: https://bbb-ci.test/bigbluebutton/
           BBB_SECRET: bbbci
-        run: npm run test-chromium-ci -- --shard=${{ env.shard }}
+          PLUGIN_STUB_MANIFEST_URL: https://bbb-ci.test/plugins/E2eStubPlugin.json
+          PLAYWRIGHT_SHARD_PLAN: ${{ needs.plan-playwright-shards.outputs.plan }}
+          PLAYWRIGHT_SHARD_TIMINGS_FILE: logs/shard-timings.json
+        run: |
+          shard_args_output=$(node core/scripts/balancePlaywrightShards.js select "${{ env.shard }}") || {
+            # A balanced shard with no specs must fail, even if native sharding would find tests.
+            if [ "$?" -eq 2 ]; then exit 1; fi
+            echo "::warning title=Playwright shard plan::Falling back to native --shard=${{ env.shard }}."
+            shard_args_output="--shard=${{ env.shard }}"
+          }
+          if [ -z "$shard_args_output" ]; then exit 1; fi
+          mapfile -t shard_args <<< "$shard_args_output"
+          npm run test-chromium-ci -- "${shard_args[@]}"
       - name: Run Firefox tests
         working-directory: ./bigbluebutton-tests/playwright
         if: |
@@ -395,10 +627,21 @@ jobs:
           ACTIONS_RUNNER_DEBUG: true
           BBB_URL: https://bbb-ci.test/bigbluebutton/
           BBB_SECRET: bbbci
+          PLAYWRIGHT_SHARD_PLAN: ${{ needs.plan-playwright-shards.outputs.plan }}
         # patch playwright's firefox so that it uses the system's root certificate authority
         run: |
+          shard_args_output=$(node core/scripts/balancePlaywrightShards.js select "${{ env.shard }}") || {
+            # A balanced shard with no specs must fail, even if native sharding would find tests.
+            if [ "$?" -eq 2 ]; then exit 1; fi
+            echo "::warning title=Playwright shard plan::Falling back to native --shard=${{ env.shard }}."
+            shard_args_output="--shard=${{ env.shard }}"
+          }
+          if [ -z "$shard_args_output" ]; then exit 1; fi
+          npx playwright install-deps firefox
+          npx playwright install firefox
           find $HOME/.cache/ms-playwright -name libnssckbi.so -exec rm {} \; -exec ln -s /usr/lib/x86_64-linux-gnu/pkcs11/p11-kit-trust.so {} \;
-          npm run test-firefox-ci -- --shard=${{ env.shard }}
+          mapfile -t shard_args <<< "$shard_args_output"
+          npm run test-firefox-ci -- "${shard_args[@]}"
       - if: failure()
         name: Upload blob report to GitHub Actions Artifacts
         uses: actions/upload-artifact@v6
@@ -461,14 +704,62 @@ jobs:
         with:
           path: /var/cache/apt/archives
           key: ${{ runner.os }}-apt-${{ hashFiles('bigbluebutton-config/bigbluebutton-release') }}-${{ steps.apt-manifest.outputs.hash }}
+      - name: PLAYWRIGHT CACHE - Save Playwright binaries (not on pull requests)
+        if: success() && github.event_name != 'pull_request' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ~/.cache/ms-playwright/
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+  # Merges per-spec passing runtimes from all 8 shards into the rolling cache for future runs.
+  # Skipped on pull requests (repo cache policy) and best-effort so failures never break pushes.
+  update-playwright-shard-timings:
+    needs: install-and-run-bbb-tests
+    if: needs.install-and-run-bbb-tests.result == 'success' && github.event_name != 'pull_request'
+    runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
+    continue-on-error: true
+    steps:
+      - name: Checkout shard balancer script
+        timeout-minutes: 5
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref }}
+          sparse-checkout: |
+            bigbluebutton-tests/playwright/core/scripts/balancePlaywrightShards.js
+            bigbluebutton-config/bigbluebutton-release
+          sparse-checkout-cone-mode: false
+      - name: Resolve BigBlueButton release series
+        run: |
+          series=$(sed -nE 's/^BIGBLUEBUTTON_RELEASE=([0-9]+\.[0-9]+).*/\1/p' bigbluebutton-config/bigbluebutton-release)
+          test -n "$series"
+          echo "BBB_RELEASE_SERIES=$series" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v5
+        timeout-minutes: 5
+        with:
+          node-version: 24
+      - name: Download shard log artifacts
+        timeout-minutes: 5
+        uses: actions/download-artifact@v7
+        with:
+          pattern: browser-logs-[0-9]*
+          path: downloaded-shard-logs
+      - name: Restore and save rolling shard timings
+        timeout-minutes: 5
+        uses: actions/cache@v5
+        with:
+          path: bigbluebutton-tests/playwright/.shard-timings.json
+          key: ${{ runner.os }}-playwright-shard-timings-v1-${{ env.BBB_RELEASE_SERIES }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-shard-timings-v1-${{ env.BBB_RELEASE_SERIES }}-
+      - name: Merge shard timings into rolling average
+        run: node bigbluebutton-tests/playwright/core/scripts/balancePlaywrightShards.js merge bigbluebutton-tests/playwright/.shard-timings.json downloaded-shard-logs
   push-debs-to-package-repo:
     needs: unify-artifacts
     if: github.event_name == 'push'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
     environment: apt-repo
     steps:
       - name: Download unified artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: all-bbb-artifacts
           path: all-artifacts
@@ -484,15 +775,20 @@ jobs:
           REPO_HOST: ${{ secrets.PKG_REPO_HOST }}
           REPO_USER: ${{ secrets.PKG_REPO_USER }}
         run: |
-          eval $(ssh-agent -s)
-          trap 'ssh-agent -k' EXIT
-          echo "$SSH_KEY" | tr -d '\r' | ssh-add -
           # Pick the target codename based on the branch being built
           case "${{ github.ref_name }}" in
             v4.0.x-release) CODENAME="noble-40-prerelease" ;;
             v4.0.x-develop) CODENAME="noble-40-dev" ;;
             *) echo "Branch ${{ github.ref_name }} is not mapped to a package repo codename — skipping push."; exit 0 ;;
           esac
+          # Skip the push in a repository without the package repo secrets, such as a fork
+          if [ -z "$SSH_KEY" ]; then
+            echo "::warning::PKG_REPO_SSH_KEY is not set, so the packages were not pushed to the package repo."
+            exit 0
+          fi
+          eval $(ssh-agent -s)
+          trap 'ssh-agent -k' EXIT
+          echo "$SSH_KEY" | tr -d '\r' | ssh-add -
           rsync -avz -e "ssh -o ServerAliveInterval=60 -o ServerAliveCountMax=10" \
             all-artifacts/*.deb ${REPO_USER}@${REPO_HOST}:/srv/apt-incoming/
           # Trigger processing for the target codename (e.g. noble-40-dev or noble-40-prerelease or noble-41-dev)
@@ -503,11 +799,24 @@ jobs:
     needs:
       - unify-artifacts
       - bbb-libreoffice-image
-    runs-on: ubuntu-24.04
+    if: github.event_name != 'workflow_dispatch' || inputs.jobs == 'all'
+    runs-on: ${{ vars.CI_HEAVY_RUNNER || 'ubuntu-24.04' }}
     strategy:
       fail-fast: false
     env:
-      SAMPLES_WITH_TESTS: "sample-actions-bar-plugin sample-audio-settings-dropdown-plugin sample-camera-settings-dropdown-plugin sample-custom-subscription-hook sample-data-channel-plugin sample-media-area-plugin"
+      # --- Official plugin testing knobs (see .github/ci-tested-plugins.md) ---
+      # How many official plugins are downloaded, built and tested at once. They are
+      # independent of each other (each suite injects only its own manifest URL and
+      # creates meetings with random IDs), but they share a single BBB instance and a
+      # single runner, and each plugin's Playwright config runs one worker under CI -
+      # so keep this low. Set it to 1 to test one plugin at a time.
+      PLUGIN_PARALLELISM: 2
+      # Wall-clock cap for a single plugin's whole pipeline: download, npm ci, build,
+      # deploy and its Playwright run. Stops one hanging suite from eating the step.
+      PLUGIN_TIMEOUT_MINUTES: 15
+      # Fixed slack added on top of the computed per-wave budget, covering the step's
+      # own setup and the report handling around it.
+      PLUGIN_BUDGET_BASE_MINUTES: 10
     steps:
       - name: Checkout PR's source merged into its target branch
         if: github.event_name == 'pull_request'
@@ -522,6 +831,7 @@ jobs:
       - name: Install BBB
         timeout-minutes: 60
         uses: ./.github/actions/install-bbb
+      # PLUGIN_SDK_REPOSITORY, as owner/name, lets a fork use its own SDK copy.
       - name: Extract download URL of the SDK version information from bigbluebutton-html5/package.json
         working-directory: ./bigbluebutton-html5
         run: |
@@ -530,7 +840,7 @@ jobs:
             echo "SDK_URL=$SDK_DEP" >> $GITHUB_ENV
           else
             SDK_VERSION=$(jq -r '.packages["node_modules/bigbluebutton-html-plugin-sdk"]["version"]' package-lock.json)
-            echo "SDK_URL=https://github.com/${{ github.repository_owner }}/bigbluebutton-html-plugin-sdk/archive/refs/tags/v${SDK_VERSION}.tar.gz" >> $GITHUB_ENV
+            echo "SDK_URL=https://github.com/${{ vars.PLUGIN_SDK_REPOSITORY || 'bigbluebutton/bigbluebutton-html-plugin-sdk' }}/archive/refs/tags/v${SDK_VERSION}.tar.gz" >> $GITHUB_ENV
           fi
       - name: Plugins SDK - Download bigbluebutton-html-plugin-sdk.tar.gz
         working-directory: bigbluebutton-tests
@@ -538,6 +848,15 @@ jobs:
           wget -O bigbluebutton-html-plugin-sdk.tar.gz $SDK_URL
           mkdir -p bigbluebutton-html-plugin-sdk
           tar -xzf bigbluebutton-html-plugin-sdk.tar.gz -C bigbluebutton-html-plugin-sdk --strip-components=1
+          # the later steps build and serve every sample of this SDK version that has tests
+          samples=""
+          for dir in bigbluebutton-html-plugin-sdk/samples/*/tests; do
+            [ -d "$dir" ] || continue
+            sample=${dir%/tests}
+            samples="$samples ${sample##*/}"
+          done
+          echo "Samples with tests:$samples"
+          echo "SAMPLES_WITH_TESTS=${samples# }" >> "$GITHUB_ENV"
       - name: PLAYWRIGHT CACHE (Plugins SDK) - Restore Playwright node modules from cache
         uses: actions/setup-node@v5
         with:
@@ -548,10 +867,10 @@ jobs:
             bigbluebutton-tests/bigbluebutton-html-plugin-sdk/samples/**/package-lock.json
       - name: PLAYWRIGHT CACHE - Restore Playwright binaries from cache
         id: cache
-        uses: actions/cache@v5
+        uses: actions/cache/restore@v5
         with:
-          path: /home/runner/.cache/ms-playwright/
-          key: ${{ runner.os }}-playwright-bins-${{ hashFiles('bigbluebutton-tests/bigbluebutton-html-plugin-sdk/package-lock.json') }}
+          path: ~/.cache/ms-playwright/
+          key: ${{ runner.os }}-playwright-chromium-bins-${{ hashFiles('bigbluebutton-tests/bigbluebutton-html-plugin-sdk/package-lock.json') }}
       - name: Plugins SDK - Install node dependencies
         working-directory: ./bigbluebutton-tests/bigbluebutton-html-plugin-sdk
         run: |
@@ -598,8 +917,8 @@ jobs:
         timeout-minutes: 25
         run: |
           npm ci
-          npx playwright install-deps
-          npx playwright install
+          npx playwright install-deps chromium
+          npx playwright install chromium
       - name: Prepare flaky test exclusions
         working-directory: ./bigbluebutton-tests/bigbluebutton-html-plugin-sdk
         run: |
@@ -652,6 +971,210 @@ jobs:
           else
             npm run test-chromium-ci
           fi
+      - name: Compute official plugin test budget
+        id: plugin-budget
+        run: |
+          # The step timeout has to grow with the plugin list, otherwise adding
+          # plugins silently walks CI into a timeout. Plugins run PLUGIN_PARALLELISM
+          # at a time, so the cost scales with the number of *waves*, not with the
+          # raw plugin count. Budgeting a full PLUGIN_TIMEOUT_MINUTES per wave means
+          # the step can never be killed before every plugin has had its own cap.
+          COUNT="$(jq 'length' .github/ci-tested-plugins.json)"
+          WAVES=$(( (COUNT + PLUGIN_PARALLELISM - 1) / PLUGIN_PARALLELISM ))
+          TIMEOUT=$(( PLUGIN_BUDGET_BASE_MINUTES + WAVES * PLUGIN_TIMEOUT_MINUTES ))
+          echo "$COUNT plugin(s), $PLUGIN_PARALLELISM at a time -> $WAVES wave(s) -> ${TIMEOUT}min step timeout"
+          echo "count=$COUNT" >> "$GITHUB_OUTPUT"
+          echo "timeout=$TIMEOUT" >> "$GITHUB_OUTPUT"
+      - name: Test official plugins
+        # fromJSON turns the output string into the number timeout-minutes expects.
+        timeout-minutes: ${{ fromJSON(steps.plugin-budget.outputs.timeout) }}
+        env:
+          NODE_EXTRA_CA_CERTS: /usr/local/share/ca-certificates/bbb-dev/bbb-dev-ca.crt
+          ACTIONS_RUNNER_DEBUG: true
+          BBB_URL: https://bbb-ci.test/bigbluebutton/
+          BBB_SECRET: bbbci
+        run: |
+          PLUGINS_JSON="$GITHUB_WORKSPACE/.github/ci-tested-plugins.json"
+          LOG_DIR="$(mktemp -d)"
+          mkdir -p bigbluebutton-tests/official-plugins
+
+          plugin_field() {
+            jq -r --arg name "$1" --arg field "$2" \
+              '.[] | select(.name == $name) | .[$field] // ""' "$PLUGINS_JSON"
+          }
+
+          normalize_flaky() {
+            grep -Ev '^[[:space:]]*(#|$)' \
+              | sed 's/\r$//' \
+              | sed -E 's/[][(){}.^$*+?|\]/\\&/g' \
+              | sed 's/ › /.*/g'
+          }
+
+          # Download, build, deploy and test one plugin. Inherits `set -e`, so it
+          # stops at the first failing command and the caller records the status.
+          test_plugin() {
+            local NAME="$1"
+            local REPO REF SERVE_PATH MANIFEST_URL FLAKY_PATTERN
+            REPO="$(plugin_field "$NAME" repo)"
+            REF="$(plugin_field "$NAME" ref)"
+            SERVE_PATH="$(plugin_field "$NAME" servePath)"
+
+            # servePath comes straight from ci-tested-plugins.json and is
+            # interpolated into `sudo mkdir -p` and `sudo cp` below, so a leading
+            # slash or a `..` would write outside the web root. Reject it before
+            # anything touches the filesystem.
+            case "$SERVE_PATH" in
+              "" | /* | *..*)
+                echo "Invalid servePath for $NAME: '$SERVE_PATH'" \
+                  "(must be relative to /var/www/bigbluebutton-default/ and contain no '..')"
+                exit 1
+                ;;
+            esac
+
+            echo "Downloading $NAME from $REPO at ref $REF"
+            mkdir -p "bigbluebutton-tests/official-plugins/$NAME"
+            wget --no-verbose -O "/tmp/${NAME}.tar.gz" "https://github.com/${REPO}/archive/${REF}.tar.gz"
+            tar -xzf "/tmp/${NAME}.tar.gz" -C "bigbluebutton-tests/official-plugins/$NAME" --strip-components=1
+
+            cd "bigbluebutton-tests/official-plugins/$NAME"
+
+            echo "Building $NAME"
+            npm ci
+            npm run build-bundle
+            sudo mkdir -p "/var/www/bigbluebutton-default/${SERVE_PATH}"
+            sudo cp -r dist "/var/www/bigbluebutton-default/${SERVE_PATH}/"
+
+            # A plugin suite that cannot fetch its manifest *skips* instead of
+            # failing, so a wrong servePath would produce a green run that tested
+            # nothing. Fetch the manifest exactly where the suites look for it
+            # (origin + /plugins/<name>/dist/manifest.json, nginx serves /plugins/
+            # from /var/www/bigbluebutton-default/assets/) and fail loudly here.
+            MANIFEST_URL="${BBB_URL%/bigbluebutton/}/${SERVE_PATH#assets/}/dist/manifest.json"
+            echo "Checking deployed manifest for $NAME at $MANIFEST_URL"
+            curl --cacert "$NODE_EXTRA_CA_CERTS" -fsS -o /dev/null "$MANIFEST_URL" || {
+              echo "Deployed manifest not reachable at $MANIFEST_URL" \
+                "- check servePath for $NAME in .github/ci-tested-plugins.json"
+              exit 1
+            }
+
+            # Every plugin writes to the same ~/.cache/ms-playwright, so the browser
+            # installs are serialised to avoid concurrent writes to one cache entry.
+            echo "Installing Playwright browsers for $NAME"
+            flock /tmp/playwright-install.lock npx playwright install chromium
+
+            FLAKY_PATTERN="$({
+              if [ -f "flaky-tests.txt" ]; then
+                normalize_flaky < flaky-tests.txt || true
+              fi
+              jq -r --arg name "$NAME" '.[] | select(.name == $name) | .flakyTests // [] | .[]' \
+                "$PLUGINS_JSON" \
+                | normalize_flaky
+            } | sort -u | paste -sd'|' -)"
+
+            echo "Running tests for $NAME"
+            if [ -n "$FLAKY_PATTERN" ]; then
+              npm run test-chromium-ci -- --grep-invert "$FLAKY_PATTERN"
+            else
+              npm run test-chromium-ci
+            fi
+          }
+
+          # `timeout` needs a command, so the helpers are exported and re-entered
+          # through a child bash below.
+          export -f test_plugin plugin_field normalize_flaky
+          export PLUGINS_JSON
+
+          # Fan out over the plugin list, at most $PLUGIN_PARALLELISM at a time. Each
+          # plugin's output is buffered to its own file and replayed as a collapsible
+          # group once everything finished, so concurrent runs don't interleave in the
+          # CI log.
+          while IFS= read -r NAME; do
+            while [ "$(jobs -rp | wc -l)" -ge "$PLUGIN_PARALLELISM" ]; do
+              # Frees up a slot. The reaped job's exit status is read back from its
+              # status file below, so discarding it here loses nothing.
+              wait -n || true
+            done
+            echo "Starting $NAME"
+            {
+              status=0
+              timeout -k 30s "${PLUGIN_TIMEOUT_MINUTES}m" \
+                bash -ec 'test_plugin "$1"' _ "$NAME" > "$LOG_DIR/$NAME.log" 2>&1 || status=$?
+              if [ "$status" -eq 124 ]; then
+                echo "Timed out after ${PLUGIN_TIMEOUT_MINUTES}m" >> "$LOG_DIR/$NAME.log"
+              fi
+              echo "$status" > "$LOG_DIR/$NAME.status"
+            } &
+          done < <(jq -r '.[].name' "$PLUGINS_JSON")
+          wait || true
+
+          overall_exit=0
+          while IFS= read -r NAME; do
+            status="$(cat "$LOG_DIR/$NAME.status" 2>/dev/null || echo 1)"
+            echo "::group::$NAME (exit $status)"
+            cat "$LOG_DIR/$NAME.log" 2>/dev/null || true
+            echo "::endgroup::"
+            if [ "$status" -ne 0 ]; then
+              echo "::error::Official plugin failed: $NAME (exit $status)"
+              overall_exit=1
+            fi
+          done < <(jq -r '.[].name' "$PLUGINS_JSON")
+          exit $overall_exit
+      - if: failure()
+        name: Collect official plugin blob reports
+        shell: bash
+        run: |
+          # publish-report merges every `blob-report-*` artifact with `playwright
+          # merge-reports`, which only reads report files at the top level of the
+          # folder it is given. Uploading a `**/blob-report` glob would produce a
+          # nested layout that gets silently dropped from the combined report, so the
+          # per-plugin blobs are flattened into a single directory here. Blob files
+          # are named `report-<n>.zip` in every plugin, hence the name prefix.
+          mkdir -p bigbluebutton-tests/official-plugins-blob-report
+          jq -r '.[].name' .github/ci-tested-plugins.json \
+          | while IFS= read -r NAME; do
+            BLOB_DIR="bigbluebutton-tests/official-plugins/$NAME/blob-report"
+            [ -d "$BLOB_DIR" ] || continue
+            for BLOB in "$BLOB_DIR"/*; do
+              [ -e "$BLOB" ] || continue
+              cp "$BLOB" "bigbluebutton-tests/official-plugins-blob-report/${NAME}-$(basename "$BLOB")"
+            done
+          done
+      - if: failure()
+        name: Upload official plugin blob reports
+        uses: actions/upload-artifact@v6
+        with:
+          name: blob-report-official-plugins
+          path: bigbluebutton-tests/official-plugins-blob-report
+          if-no-files-found: ignore
+      - if: failure()
+        name: Generate official plugin HTML reports from blob reports
+        shell: bash
+        run: |
+          jq -r '.[].name' .github/ci-tested-plugins.json \
+          | while IFS= read -r NAME; do
+            BLOB_DIR="bigbluebutton-tests/official-plugins/$NAME/blob-report"
+            if [ -d "$BLOB_DIR" ]; then
+              echo "Generating HTML report for $NAME"
+              (
+                cd "bigbluebutton-tests/official-plugins/$NAME"
+                npx playwright merge-reports --reporter html ./blob-report
+              )
+            fi
+          done
+      - if: failure()
+        name: Upload official plugin HTML reports
+        uses: actions/upload-artifact@v6
+        with:
+          name: test-report_official-plugins
+          path: bigbluebutton-tests/official-plugins/**/playwright-report
+          if-no-files-found: ignore
+      - if: always()
+        name: Upload official plugin logs
+        uses: actions/upload-artifact@v6
+        with:
+          name: browser-logs-official-plugins
+          path: bigbluebutton-tests/official-plugins/**/logs
+          if-no-files-found: ignore
       - if: failure()
         name: Upload blob report to GitHub Actions Artifacts
         uses: actions/upload-artifact@v6
@@ -697,13 +1220,54 @@ jobs:
         with:
           name: bbb-logs-plugins
           path: ./bbb-logs.tar.gz
-  install-and-run-legacy-media-tests:
+      - name: PLAYWRIGHT CACHE - Save Playwright binaries (not on pull requests)
+        if: success() && github.event_name != 'pull_request' && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ~/.cache/ms-playwright/
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+  detect-presentation-conversion-changes:
+    runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
+    outputs:
+      run: ${{ steps.gate.outputs.presentation_conversion }}
+      reason: ${{ steps.gate.outputs.reason }}
+    steps:
+      - name: Checkout PR's source merged into its target branch
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v5
+        with:
+          ref: refs/pull/${{ github.event.number }}/merge
+          fetch-depth: 2
+      - name: Checkout commit/branch
+        if: github.event_name != 'pull_request'
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref }}
+      - name: Decide whether the presentation conversion suite runs
+        id: gate
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HAS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'trigger for presentation conversion test') }}
+          DISPATCH_JOBS: ${{ inputs.jobs }}
+          REF_NAME: ${{ github.ref_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: .github/scripts/presentation-conversion-gate.sh
+  install-and-run-presentation-conversion-tests:
     needs:
+      - detect-presentation-conversion-changes
       - unify-artifacts
       - bbb-libreoffice-image
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
+    if: needs.detect-presentation-conversion-changes.outputs.run == 'true'
+    runs-on: ${{ vars.CI_HEAVY_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 180
+    defaults:
+      run:
+        working-directory: ./bigbluebutton-tests/presentation-conversion
+    env:
+      NODE_EXTRA_CA_CERTS: /usr/local/share/ca-certificates/bbb-dev/bbb-dev-ca.crt
+      BBB_URL: https://bbb-ci.test/bigbluebutton/
+      BBB_SECRET: bbbci
+      CI: "true"
     steps:
       - name: Checkout PR's source merged into its target branch
         if: github.event_name == 'pull_request'
@@ -718,66 +1282,71 @@ jobs:
       - name: Install BBB
         timeout-minutes: 60
         uses: ./.github/actions/install-bbb
+      - name: Let bbb-web download URL documents from this host
+        run: |
+          echo "fetchUrlAllowedLocalHosts=bbb-ci.test" | sudo tee -a /etc/bigbluebutton/bbb-web.properties
+          sudo systemctl restart bbb-web
+          for _ in $(seq 1 120); do
+            curl -sk --max-time 5 "${BBB_URL}api" | grep -q '<returncode>SUCCESS</returncode>' && exit 0
+            sleep 2
+          done
+          echo "bbb-web did not come back after the restart" >&2
+          exit 1
       - uses: actions/setup-node@v5
-        name: PLAYWRIGHT CACHE - Restore Playwright node modules from cache
         with:
           node-version: 24
-          cache: "npm"
-          cache-dependency-path: bigbluebutton-tests/playwright/package-lock.json
-      - name: PLAYWRIGHT CACHE - Restore Playwright binaries from cache
-        id: cache
-        uses: actions/cache@v5
-        with:
-          path: /home/runner/.cache/ms-playwright/
-          key: ${{ runner.os }}-playwright-bins-${{ hashFiles('bigbluebutton-tests/playwright/package-lock.json') }}
-      - name: Install test dependencies
-        working-directory: ./bigbluebutton-tests/playwright
-        timeout-minutes: 25
-        run: |
-          npm ci
-          npx playwright install-deps
-          npx playwright install
-      # This job re-runs the @media-tagged tests against the legacy
-      # bbb-webrtc-sfu bridge, selected per-meeting via MEDIA_BRIDGE create params.
-      - name: Run legacy (bbb-webrtc-sfu) media tests
-        working-directory: ./bigbluebutton-tests/playwright
-        timeout-minutes: 25
+          cache: npm
+          cache-dependency-path: bigbluebutton-tests/presentation-conversion/package-lock.json
+      - name: Install suite dependencies
+        timeout-minutes: 10
+        run: npm ci --no-audit --no-fund
+      - name: Run the suite (defaults and every profile)
+        timeout-minutes: 120
         env:
-          NODE_EXTRA_CA_CERTS: /usr/local/share/ca-certificates/bbb-dev/bbb-dev-ca.crt
-          ACTIONS_RUNNER_DEBUG: true
-          BBB_URL: https://bbb-ci.test/bigbluebutton/
-          BBB_SECRET: bbbci
-          MEDIA_BRIDGE: bbb-webrtc-sfu
-        run: npx playwright test --project=chromium --grep '(?=.*@ci)(?=.*@media)' --grep-invert '@flaky|@need-update|@only-headed|@setting-required'
-      - if: failure()
-        name: Upload blob report to GitHub Actions Artifacts
-        uses: actions/upload-artifact@v6
-        with:
-          name: blob-report-legacy
-          path: bigbluebutton-tests/playwright/blob-report
-          if-no-files-found: ignore
-      - if: failure()
-        name: Generate legacy media HTML report from blob report
-        shell: bash
-        working-directory: ./bigbluebutton-tests/playwright
+          PC_RUN_ID: ci-${{ github.run_id }}
+          PC_BLESS_ALL: ${{ inputs.bless && '1' || '0' }}
         run: |
-          if [ -d "./blob-report" ]; then
-            npx playwright merge-reports --reporter html ./blob-report
+          set +e
+          if [ "$PC_BLESS_ALL" = 1 ]; then
+            for p in defaults rasterize-all low-thresholds tight-limits office-precheck; do bin/bless.sh "$p"; done
+            bin/restore-profile.sh
+            npx tsx src/cli/summarize.ts > /dev/null
+            rc=0
           else
-            echo "blob-report directory not found, skipping HTML report generation"
+            bin/run-all.sh
+            rc=$?
           fi
-      - if: failure()
-        name: Upload legacy media HTML report to GitHub Actions Artifacts
+          cat results/summary.md >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
+      - name: Restore bbb-web.properties
+        if: always()
+        run: bin/restore-profile.sh || true
+      - name: Upload the report
+        if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: test-report_legacy
-          path: bigbluebutton-tests/playwright/playwright-report
-      - if: always()
-        name: Upload logs folder
+          name: presentation-conversion-report
+          path: |
+            bigbluebutton-tests/presentation-conversion/results/
+            bigbluebutton-tests/presentation-conversion/playwright-report/
+          retention-days: ${{ github.event_name == 'pull_request' && 14 || 60 }}
+      - name: Collect conversion evidence of failing fixtures
+        if: failure()
+        run: bin/collect-evidence.sh
+      - name: Upload conversion evidence
+        if: failure()
         uses: actions/upload-artifact@v6
         with:
-          name: browser-logs-legacy
-          path: bigbluebutton-tests/playwright/logs
+          name: presentation-conversion-evidence
+          path: bigbluebutton-tests/presentation-conversion/evidence/
+          if-no-files-found: ignore
+          retention-days: ${{ github.event_name == 'pull_request' && 14 || 60 }}
+      - name: Upload proposed goldens
+        if: always() && inputs.bless
+        uses: actions/upload-artifact@v6
+        with:
+          name: presentation-conversion-proposed-goldens
+          path: bigbluebutton-tests/presentation-conversion/goldens/
       - if: failure()
         name: Prepare artifacts
         uses: ./.github/actions/prepare-artifacts
@@ -785,23 +1354,22 @@ jobs:
         name: Upload bbb-configs artifact
         uses: actions/upload-artifact@v6
         with:
-          name: bbb-configs-legacy
+          name: bbb-configs-presentation-conversion
           path: configs
       - if: failure()
         name: Upload bbb-logs artifact
         uses: actions/upload-artifact@v6
         with:
-          name: bbb-logs-legacy
+          name: bbb-logs-presentation-conversion
           path: ./bbb-logs.tar.gz
   publish-report:
     if: always() && !contains(github.event.head_commit.message, 'Merge pull request')
     needs:
       - install-and-run-bbb-tests
       - install-and-run-plugin-tests
-      - install-and-run-legacy-media-tests
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
     env:
-      hasFailure: ${{ needs.install-and-run-bbb-tests.result == 'failure' || needs.install-and-run-plugin-tests.result == 'failure' || needs.install-and-run-legacy-media-tests.result == 'failure' }}
+      hasFailure: ${{ needs.install-and-run-bbb-tests.result == 'failure' || needs.install-and-run-plugin-tests.result == 'failure' }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

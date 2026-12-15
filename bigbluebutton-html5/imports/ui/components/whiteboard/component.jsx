@@ -42,6 +42,7 @@ import {
 } from './service';
 import NoopTool from './custom-tools/noop-tool/component';
 import DeleteSelectedItemsTool from './custom-tools/delete-selected-items/component';
+import selectInitialTool from './initial-tool';
 import SessionStorage from '/imports/ui/services/storage/session';
 
 setupColorThemePaletteOverrides();
@@ -134,6 +135,46 @@ const intlMessages = defineMessages({
 // any individual component instance without serialization overhead.
 const _pageZoomRatioCache = {};
 
+// tldraw portals its menus and pickers inside #whiteboard-element, so the capture-phase
+// key handlers of the whiteboard also receive the keys typed while one of them has focus.
+const TLDRAW_UI_SELECTOR = [
+  '[role="menu"]',
+  '[role="listbox"]',
+  '[role="dialog"]',
+  '[data-radix-popper-content-wrapper]',
+  '.tlui-menu',
+  '.tlui-popover__content',
+].join(', ');
+
+const isEventInsideTldrawUi = (event) => event.target instanceof Element
+  && !!event.target.closest(TLDRAW_UI_SELECTOR);
+
+const STYLE_GRID_ARROW_STEP = {
+  ArrowRight: 1,
+  ArrowDown: 1,
+  ArrowLeft: -1,
+  ArrowUp: -1,
+};
+
+// The style picker grids (color, fill, dash, size) are plain buttons with no key handling in
+// tldraw. Grids inside a Radix menu ("More" shapes) already move the focus with the arrows.
+// The focus stops at the first and last button, like in the tldraw menus.
+const focusStyleGridButton = (event) => {
+  const step = STYLE_GRID_ARROW_STEP[event.key];
+  if (!step || !(event.target instanceof Element)) return false;
+
+  const button = event.target.closest('.tlui-button-grid__button');
+  const grid = button?.closest('.tlui-buttons__grid');
+  if (!grid || grid.closest('[role="menu"]')) return false;
+
+  const buttons = Array.from(grid.querySelectorAll('.tlui-button-grid__button'));
+  const nextIndex = Math.min(Math.max(buttons.indexOf(button) + step, 0), buttons.length - 1);
+  event.preventDefault();
+  event.stopPropagation();
+  buttons[nextIndex].focus();
+  return true;
+};
+
 const Whiteboard = React.memo((props) => {
   const {
     isPresenter = false,
@@ -224,6 +265,7 @@ const Whiteboard = React.memo((props) => {
   const shapeBatchRef = useRef({});
   const isMountedRef = useRef(false);
   const isWheelZoomRef = useRef(false);
+  const isTouchZoomRef = useRef(false);
   const pageJustChangedRef = useRef(false);
   const incomingPageZoomRef = useRef(null);
   const suppressNextZoomSyncRef = useRef(false);
@@ -451,34 +493,50 @@ const Whiteboard = React.memo((props) => {
     presentationIdRef.current = presentationId;
   }, [presentationId]);
 
-  React.useEffect(() => {
-    hasWBAccessRef.current = hasWBAccess;
+  const setInitialWhiteboardTool = (editor, toolbarSavedState) => {
+    if (!editor) return;
+    if (!isPresenterRef.current && !hasWBAccessRef.current) {
+      editor.setCurrentTool('noop');
+      return;
+    }
+    if (!isPresenterRef.current
+      && allowInfiniteWhiteboardPanForViewers
+      && currentPresentationPageRef.current?.infiniteWhiteboard
+      && !isModeratorRef.current) {
+      editor.setCurrentTool('hand');
+      return;
+    }
 
-    const toolbarSavedState = SessionStorage.getItem('whiteboardToolbarSavedState');
-
-    if (!hasWBAccess && !isPresenter) {
-      tlEditorRef?.current?.setCurrentTool('noop');
-    } else if (hasWBAccess && !isPresenter) {
-      const {
-        initialSelectedTool: initialSelectedToolFromConfig,
-        multiUserTools,
-      } = window.meetingClientSettings.public.whiteboard.toolbar;
-      let initialSelectedTool = getFromUserSettings(
-        'bbb_initial_selected_tool',
-        initialSelectedToolFromConfig,
-      );
-
-      if (toolbarSavedState) {
-        const {
-          selectedTool: savedSelectedTool,
-        } = toolbarSavedState;
-
-        if (savedSelectedTool && multiUserTools.includes(savedSelectedTool)) {
-          initialSelectedTool = savedSelectedTool;
+    const { toolbar } = window.meetingClientSettings.public.whiteboard;
+    let allowedTools = [];
+    if (isPresenterRef.current) {
+      allowedTools = getFromUserSettings('bbb_presenter_tools', toolbar.presenterTools);
+    } else if (!isModeratorRef.current) {
+      if (getFromUserSettings('bbb_multi_user_pen_only', toolbar.multiUserPenOnly)) {
+        allowedTools = viewerCanPanRef.current ? ['draw', 'hand'] : ['draw'];
+      } else {
+        allowedTools = getFromUserSettings('bbb_multi_user_tools', toolbar.multiUserTools);
+        if (viewerCanPanRef.current && Array.isArray(allowedTools) && allowedTools.length > 0) {
+          allowedTools = [...allowedTools, 'hand'];
         }
       }
+    }
 
-      tlEditorRef?.current?.setCurrentTool(initialSelectedTool);
+    selectInitialTool(editor, {
+      savedTool: toolbarSavedState?.selectedTool,
+      initialTool: getFromUserSettings('bbb_initial_selected_tool', toolbar.initialSelectedTool),
+      defaultTool: toolbar.initialSelectedTool,
+      allowedTools,
+    });
+  };
+
+  React.useEffect(() => {
+    hasWBAccessRef.current = hasWBAccess;
+    if (!isPresenter) {
+      setInitialWhiteboardTool(
+        tlEditorRef.current,
+        SessionStorage.getItem('whiteboardToolbarSavedState'),
+      );
     }
   }, [hasWBAccess]);
 
@@ -522,6 +580,14 @@ const Whiteboard = React.memo((props) => {
       tlEditorRef.current?.store.mergeRemoteChanges(() => {
         tlEditorRef.current?.store.remove([...removedShapes]);
       });
+      // Removing the shape being edited leaves tldraw in select.editing_shape with no
+      // editing shape, and its next pointer-down throws "Expected an editing shape!".
+      if (
+        tlEditorRef.current?.getPath() === 'select.editing_shape'
+        && !tlEditorRef.current.getEditingShape()
+      ) {
+        tlEditorRef.current.cancel();
+      }
     }
   }, [removedShapes]);
 
@@ -655,6 +721,11 @@ const Whiteboard = React.memo((props) => {
   }, [tlEditorRef]);
 
   const handleKeyDown = useCallback((event) => {
+    if (focusStyleGridButton(event)) return;
+    // keys typed in an open tldraw menu or picker belong to it, not to the canvas.
+    // Escape still clears the selection below; it does not stop the menu from closing.
+    if (event.key !== KEYS.ESCAPE && isEventInsideTldrawUi(event)) return;
+
     if (event.repeat) {
       event.preventDefault();
       event.stopPropagation();
@@ -1141,6 +1212,8 @@ const Whiteboard = React.memo((props) => {
         && scaledHeight > 0
         && tlEditorRef.current
       ) {
+        // A wheel pan still animating would overwrite the camera written below.
+        tlEditorRef.current.stopCameraAnimation();
         let baseZoom = calculateZoomValueRef.current(scaledWidth, scaledHeight);
         throwIfInvalid(baseZoom, 'baseZoom');
 
@@ -1323,7 +1396,6 @@ const Whiteboard = React.memo((props) => {
         fillStyle: savedFillStyle,
         fontStyle: savedFontStyle,
         sizeStyle: savedSizeStyle,
-        selectedTool: savedSelectedTool,
       } = toolbarSavedState;
 
       if (savedColorStyle) {
@@ -1351,12 +1423,6 @@ const Whiteboard = React.memo((props) => {
           initialSizeStyle = savedSizeStyle;
         }
       }
-      if (savedSelectedTool) {
-        const { multiUserTools } = window.meetingClientSettings.public.whiteboard.toolbar;
-        if (multiUserTools.includes(savedSelectedTool)) {
-          editor.setCurrentTool(savedSelectedTool);
-        }
-      }
     }
 
     DefaultHorizontalAlignStyle.defaultValue = isRTL ? 'end' : 'start';
@@ -1382,6 +1448,12 @@ const Whiteboard = React.memo((props) => {
     if (sizeStyles.includes(initialSizeStyle)) {
       editor.setStyleForNextShapes(DefaultSizeStyle, initialSizeStyle);
     }
+
+    editor.sideEffects.registerBeforeCreateHandler('shape', (shape, source) => {
+      const userId = currentUserRef.current?.userId;
+      if (source !== 'user' || !userId || shape.meta?.createdBy) return shape;
+      return { ...shape, meta: { ...shape.meta, createdBy: userId } };
+    });
 
     editor.sideEffects.registerBeforeDeleteHandler('shape', (shape, source) => {
       const { presenter, isModerator, userId } = currentUserRef.current;
@@ -1458,6 +1530,11 @@ const Whiteboard = React.memo((props) => {
         // Handle removed shapes immediately (not batched)
         const idsToRemove = Object.keys(removed);
         if (idsToRemove.length > 0) {
+          // A shape removed before it was persisted (e.g. a dot bailed by a second finger)
+          // must not be sent afterwards.
+          idsToRemove.forEach((id) => {
+            delete shapeBatchRef.current[id];
+          });
           removeShapes(idsToRemove);
         }
       },
@@ -1472,7 +1549,12 @@ const Whiteboard = React.memo((props) => {
 
         const path = editor.getPath();
 
-        if ((isPresenterRef.current || hasWBAccessRef.current) && pointers) {
+        // During a two-finger touch the handler publishes the point between the fingers.
+        if (
+          (isPresenterRef.current || hasWBAccessRef.current)
+          && pointers
+          && !isTouchZoomRef.current
+        ) {
           const [, nextPointer] = pointers;
           updateCursorPosition(nextPointer?.x, nextPointer?.y);
         }
@@ -1486,10 +1568,17 @@ const Whiteboard = React.memo((props) => {
 
           const zoomed = prevCam.z !== nextCam.z;
           if (isPresenterRef.current && (panned || zoomed) && isMountedRef.current) {
-            const baseZ = calculateZoomValueRef.current?.(
+            let baseZ = calculateZoomValueRef.current?.(
               currentPresentationPageRef.current?.scaledWidth,
               currentPresentationPageRef.current?.scaledHeight,
             );
+            // nextCam belongs to tldraw's canvas, which follows a layout change later than these
+            // props: while the two are more than a pixel apart, use that canvas's fit zoom.
+            const slideWidth = currentPresentationPageRef.current?.scaledWidth;
+            const canvasWidth = editor.getViewportScreenBounds().width;
+            if (slideWidth > 0 && Math.abs(canvasWidth - baseZ * slideWidth) > 1) {
+              baseZ = canvasWidth / slideWidth;
+            }
             if (baseZ > 0) {
               const pageKey = `${presentationIdRef.current}_${curPageIdRef.current}`;
               pageActualZoomRatioRef.current[pageKey] = nextCam.z / baseZ;
@@ -1513,7 +1602,8 @@ const Whiteboard = React.memo((props) => {
               hasZoomSyncedRef.current = false;
             }
 
-            if (isWheelZoomRef.current) {
+            // Wheel and touch gestures move the camera directly; zoomChanger follows it.
+            if (isWheelZoomRef.current || isTouchZoomRef.current) {
               zoomSlide(
                 viewedRegionW, viewedRegionH, nextCam.x, nextCam.y,
                 currentPresentationPageRef.current,
@@ -1628,7 +1718,7 @@ const Whiteboard = React.memo((props) => {
       });
 
       // eslint-disable-next-line no-param-reassign
-      editor.store.onBeforeChange = (prev, next) => {
+      editor.store.onBeforeChange = (prev, next, source) => {
         if (isPhone) {
           const path = editor.getPath();
           const activePaths = [
@@ -1719,12 +1809,64 @@ const Whiteboard = React.memo((props) => {
         let viewportHeight;
 
         if (isPresenterRef.current) {
-          const viewportPageBounds = editor?.getViewportPageBounds();
-          viewportWidth = viewportPageBounds?.w;
-          viewportHeight = viewportPageBounds?.h;
+          // The viewport of the camera being written, not of the current one: with the
+          // current zoom, a zoom step that starts at 100% would be pushed back to (0, 0).
+          const { w, h } = editor.getViewportScreenBounds();
+          const zoom = next?.typeName === CAMERA_TYPE && next.z > 0 ? next.z : editor.getCamera().z;
+          viewportWidth = w / zoom;
+          viewportHeight = h / zoom;
         } else {
           viewportWidth = currentPresentationPageRef.current?.scaledViewBoxWidth;
           viewportHeight = currentPresentationPageRef.current?.scaledViewBoxHeight;
+        }
+
+        const zoomed = next?.id?.includes('camera') && prev.z !== next.z;
+        const currentPage = currentPresentationPageRef.current;
+
+        // Prevent pinch zoom outside allowed range
+        if (
+          zoomed
+          && source === 'user'
+          && isPresenterRef.current
+          && isTouchZoomRef.current
+          && currentPage
+          && Number.isFinite(currentPage.scaledWidth)
+          && currentPage.scaledWidth > 0
+          && Number.isFinite(currentPage.scaledHeight)
+          && currentPage.scaledHeight > 0
+        ) {
+          // The same 100 % as the touch handler and the wheel, or the gate would reject
+          // their writes at the bounds.
+          let baseZoom = initialZoomRef.current;
+
+          if (!(baseZoom > 0)) {
+            const { widthGap } = getContainerDimensions();
+
+            baseZoom = calculateZoomValueRef.current(
+              currentPage.scaledWidth,
+              currentPage.scaledHeight,
+            );
+
+            if (widthGap > 0) {
+              baseZoom = calculateZoomWithGapValueRef.current(
+                currentPage.scaledWidth,
+                currentPage.scaledHeight,
+                widthGap,
+              );
+            }
+          }
+
+          if (Number.isFinite(baseZoom) && baseZoom > 0) {
+            const minimumZoom = currentPage.infiniteWhiteboard
+              ? baseZoom * 0.25
+              : baseZoom;
+
+            const maximumZoom = baseZoom * 4;
+
+            if (next.z < minimumZoom || next.z > maximumZoom) {
+              return prev;
+            }
+          }
         }
 
         const presentationWidthLocal = currentPresentationPageRef.current?.scaledWidth || 0;
@@ -1760,43 +1902,7 @@ const Whiteboard = React.memo((props) => {
         }
       };
 
-      if (!isPresenterRef.current && !hasWBAccessRef.current) {
-        editor?.setCurrentTool('noop');
-      } else {
-        const {
-          initialSelectedTool: initialSelectedToolFromConfig,
-          presenterTools,
-          multiUserTools,
-        } = window.meetingClientSettings.public.whiteboard.toolbar;
-        let initialSelectedTool = getFromUserSettings(
-          'bbb_initial_selected_tool',
-          initialSelectedToolFromConfig,
-        );
-
-        if (toolbarSavedState) {
-          const {
-            selectedTool: savedSelectedTool,
-          } = toolbarSavedState;
-
-          if (savedSelectedTool && multiUserTools.includes(savedSelectedTool)) {
-            initialSelectedTool = savedSelectedTool;
-          }
-        }
-
-        if (isPresenterRef.current) {
-          const initialPresenterTool = presenterTools.includes(initialSelectedTool) ? initialSelectedTool : 'noop';
-          editor?.setCurrentTool(initialPresenterTool);
-        } else if (
-          allowInfiniteWhiteboardPanForViewers
-          && currentPresentationPageRef.current?.infiniteWhiteboard
-          && !isModeratorRef.current
-        ) {
-          editor?.setCurrentTool('hand');
-        } else {
-          const initialTool = multiUserTools.includes(initialSelectedTool) ? initialSelectedTool : 'noop';
-          editor?.setCurrentTool(initialTool);
-        }
-      }
+      setInitialWhiteboardTool(editor, toolbarSavedState);
     }
 
     pollInnerWrapperDimensionsUntilStable(() => {
@@ -2027,7 +2133,7 @@ const Whiteboard = React.memo((props) => {
 
   useMouseEvents(
     {
-      whiteboardRef, tlEditorRef, isWheelZoomRef, initialZoomRef, isPresenterRef,
+      whiteboardRef, tlEditorRef, isWheelZoomRef, isTouchZoomRef, initialZoomRef, isPresenterRef,
     },
     {
       hasWBAccess: hasWBAccessRef.current,
@@ -2072,6 +2178,8 @@ const Whiteboard = React.memo((props) => {
     };
 
     const handleKeyDown2 = (event) => {
+      if (isEventInsideTldrawUi(event)) return;
+
       if (
         (event.key === KEYS.ARROW_RIGHT
           || event.key === KEYS.ARROW_LEFT)
@@ -2090,6 +2198,8 @@ const Whiteboard = React.memo((props) => {
     };
 
     const handleKeyUp = (event) => {
+      if (isEventInsideTldrawUi(event)) return;
+
       if (event.key === KEYS.SPACE) {
         event.preventDefault();
         event.stopPropagation();
@@ -2107,8 +2217,12 @@ const Whiteboard = React.memo((props) => {
       capture: true,
     });
     return () => {
-      whiteboardRef.current?.removeEventListener('keydown', handleKeyDown2);
-      whiteboardRef.current?.removeEventListener('keyup', handleKeyUp);
+      whiteboardRef.current?.removeEventListener('keydown', handleKeyDown2, {
+        capture: true,
+      });
+      whiteboardRef.current?.removeEventListener('keyup', handleKeyUp, {
+        capture: true,
+      });
     };
   }, [whiteboardRef.current]);
 
@@ -2165,6 +2279,7 @@ const Whiteboard = React.memo((props) => {
       && currentPresentationPage
       && isPresenter
       && !isWheelZoomRef.current
+      && !isTouchZoomRef.current
     ) {
       if (!isMounting && prevZoomValueRef.current !== zoomValue) {
         // The presenter zoomed before the remounted editor restored the page: that zoom
@@ -2547,7 +2662,9 @@ const Whiteboard = React.memo((props) => {
     fillStyle: tlEditorRef.current?.getInstanceState().stylesForNextShape[DefaultFillStyle.id],
     fontStyle: tlEditorRef.current?.getInstanceState().stylesForNextShape[DefaultFontStyle.id],
     sizeStyle: tlEditorRef.current?.getInstanceState().stylesForNextShape[DefaultSizeStyle.id],
-    selectedTool: tlEditorRef.current?.getCurrentToolId(),
+    selectedTool: tlEditorRef.current?.getCurrentToolId() === 'geo'
+      ? tlEditorRef.current.getStyleForNextShape(GeoShapeGeoStyle)
+      : tlEditorRef.current?.getCurrentToolId(),
   }), [
     tlEditorRef.current?.getInstanceState().stylesForNextShape,
     tlEditorRef.current?.getCurrentToolId(),

@@ -17,6 +17,7 @@ const COLORS = [
 
 const propTypes = {
   ...BaseButton.propTypes,
+  avoidAdjacentControls: PropTypes.bool,
   /**
    * Defines the button size style
    * @type {("lg"|"md"|"sm")}
@@ -129,6 +130,7 @@ export default class Button extends BaseButton {
     delete remainingProps.block;
     delete remainingProps.hideLabel;
     delete remainingProps.tooltipLabel;
+    delete remainingProps.avoidAdjacentControls;
     delete remainingProps.hoverColor;
 
     return remainingProps;
@@ -156,6 +158,7 @@ export default class Button extends BaseButton {
       tooltipLabel,
       tooltipdelay,
       tooltipplacement,
+      avoidAdjacentControls,
     } = this.props;
 
     const renderFuncName = circle ? 'renderCircle' : 'renderDefault';
@@ -167,6 +170,7 @@ export default class Button extends BaseButton {
           title={tooltipLabel || buttonLabel}
           delay={tooltipdelay}
           placement={tooltipplacement}
+          avoidAdjacentControls={avoidAdjacentControls}
         >
           {this[renderFuncName]()}
         </TooltipContainer>
@@ -200,7 +204,7 @@ export default class Button extends BaseButton {
         ghost={ghost}
         circle={circle}
         block={block}
-        className={className}
+        className={cx('bbb-button', `bbb-button--${color}`, className)}
         iconRight={iconRight}
         loading={loading}
         hoverColor={hoverColor}
@@ -236,7 +240,14 @@ export default class Button extends BaseButton {
     return (
       <Styled.ButtonWrapper
         size={size}
-        className={cx(size, 'buttonWrapper', className)}
+        className={cx(
+          size,
+          'buttonWrapper',
+          'bbb-button',
+          'bbb-button--circle',
+          `bbb-button--${color}`,
+          className,
+        )}
         color={color}
         ghost={ghost}
         circle={circle}
@@ -249,6 +260,7 @@ export default class Button extends BaseButton {
         {this.renderButtonEmojiSibling()}
         {!iconRight ? null : this.renderLabel()}
         <Styled.ButtonSpan
+          className="bbb-button__icon"
           size={size}
           color={color}
           ghost={ghost}

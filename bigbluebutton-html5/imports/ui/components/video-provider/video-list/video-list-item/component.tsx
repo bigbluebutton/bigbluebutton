@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import cx from 'classnames';
 import { defineMessages, useIntl } from 'react-intl';
 import { UserCameraHelperButton } from 'bigbluebutton-html-plugin-sdk';
 import { UpdatedDataForUserCameraDomElement } from 'bigbluebutton-html-plugin-sdk/dist/cjs/dom-element-manipulation/user-camera/types';
@@ -46,7 +47,7 @@ interface VideoListItemProps {
   focused: boolean;
   isStream: boolean;
   name: string;
-  numOfStreams: number;
+  canFocus: boolean;
   onHandleVideoFocus: ((id: string) => void) | null;
   onVideoItemMount: (ref: HTMLVideoElement) => void;
   onVideoItemUnmount: (stream: string) => void;
@@ -150,6 +151,7 @@ const TalkingContent: React.FC<TalkingContentProps> = ({
     <Styled.Content
       // eslint-disable-next-line react/jsx-props-no-spreading
       {...props}
+      className={cx('bbb-webcam', { 'bbb-webcam--talking': talking })}
       ref={containerRef}
       talking={talking}
       customHighlight={customHighlight}
@@ -193,7 +195,7 @@ const WebcamConnecting: React.FC<WebcamConnectingProps> = ({
 const VideoListItem: React.FC<VideoListItemProps> = (props) => {
   const {
     name, isFullscreenContext, layoutContextDispatch, onHandleVideoFocus,
-    cameraId, numOfStreams, focused, onVideoItemMount, onVideoItemUnmount,
+    cameraId, canFocus, focused, onVideoItemMount, onVideoItemUnmount,
     makeDragOperations, dragging, draggingOver, isRTL, isStream, settingsSelfViewDisable,
     disabledCams, amIModerator, stream, setUserCamerasRequestedFromPlugin,
     pluginUserCameraHelperPerPosition, raisedHandPosition,
@@ -372,25 +374,34 @@ const VideoListItem: React.FC<VideoListItemProps> = (props) => {
   }, [settingsSelfViewDisable]);
 
   const renderSqueezedButton = () => (
-    <UserActions
-      name={name}
-      stream={stream}
-      videoContainer={videoContainer}
-      isVideoSqueezed={isVideoSqueezed}
-      cameraId={cameraId}
-      numOfStreams={numOfStreams}
-      onHandleVideoFocus={onHandleVideoFocus}
-      focused={focused}
-      onHandleMirror={() => setIsMirrored((value) => !value)}
-      isMirrored={isMirrored}
-      isRTL={isRTL}
-      isStream={isStream}
-      onHandleDisableCam={() => setIsSelfViewDisabled((value) => !value)}
-      isSelfViewDisabled={isSelfViewDisabled}
-      amIModerator={amIModerator}
-      isFullscreenContext={isFullscreenContext}
-      layoutContextDispatch={layoutContextDispatch}
-    />
+    <>
+      <UserActions
+        name={name}
+        stream={stream}
+        videoContainer={videoContainer}
+        isVideoSqueezed={isVideoSqueezed}
+        cameraId={cameraId}
+        canFocus={canFocus}
+        onHandleVideoFocus={onHandleVideoFocus}
+        focused={focused}
+        onHandleMirror={() => setIsMirrored((value) => !value)}
+        isMirrored={isMirrored}
+        isRTL={isRTL}
+        isStream={isStream}
+        onHandleDisableCam={() => setIsSelfViewDisabled((value) => !value)}
+        isSelfViewDisabled={isSelfViewDisabled}
+        amIModerator={amIModerator}
+        isFullscreenContext={isFullscreenContext}
+        layoutContextDispatch={layoutContextDispatch}
+      />
+      <Styled.SqueezedStatus>
+        <UserStatus
+          voiceUser={voiceUser}
+          user={user}
+          stream={stream}
+        />
+      </Styled.SqueezedStatus>
+    </>
   );
 
   const renderSqueezedName = () => (
@@ -444,7 +455,7 @@ const VideoListItem: React.FC<VideoListItemProps> = (props) => {
           name={name}
           stream={stream}
           cameraId={cameraId}
-          numOfStreams={numOfStreams}
+          canFocus={canFocus}
           onHandleVideoFocus={onHandleVideoFocus}
           focused={focused}
           onHandleMirror={() => setIsMirrored((value) => !value)}
@@ -535,7 +546,7 @@ const VideoListItem: React.FC<VideoListItemProps> = (props) => {
       userId={stream.userId}
       hasVoice={!!voiceUser}
       fullscreen={isFullscreenContext}
-      isStream={isStream}
+      isStream={isStream && stream.type !== VIDEO_TYPES.AUDIO_ONLY}
       onMouseEnter={() => {
         if (!isVideoSqueezed) return;
         if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);

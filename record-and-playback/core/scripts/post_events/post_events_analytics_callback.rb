@@ -56,9 +56,7 @@ raise 'Missing required -m option.' if options[:meeting_id].nil?
 
 meeting_id = options[:meeting_id]
 
-# This script lives in scripts/post_events
-# while properties.yaml lives in scripts/
-props = BigBlueButton.load_yaml('../../core/scripts/bigbluebutton.yml')
+props = BigBlueButton.read_props
 
 recording_dir = props['recording_dir']
 events_dir = props['events_dir']
@@ -66,14 +64,20 @@ meeting_events_dir = "#{events_dir}/#{meeting_id}"
 process_dir = "#{recording_dir}/process/events/#{meeting_id}"
 
 def send_data(analytics_url, secret, payload)
+  destination = BigBlueButton::CallbackDestination.check(
+    analytics_url, policy: BigBlueButton::CallbackDestination.policy_from_bbb_web
+  )
+  unless destination.admitted?
+    BigBlueButton::CallbackDestination.log_refusal(destination)
+    return
+  end
+
   # Setup a token that expires in 24hrs
   exp = Time.now.to_i + 24 * 3600
   exp_payload = { :exp => exp }
   token = JWT.encode exp_payload, secret, 'HS512', { typ: 'JWT' }
 
-  uri = URI.parse(analytics_url)
-  http = Net::HTTP.new(uri.host, uri.port)
-  http.use_ssl = (uri.scheme == 'https')
+  uri = destination.uri
 
   # Setup a request and attach our JWT token
   request = Net::HTTP::Post.new(uri.request_uri, {
@@ -88,12 +92,12 @@ def send_data(analytics_url, secret, payload)
   # Display debug results
   #http.set_debug_output($stdout)
 
-  response = http.request(request)
+  response = BigBlueButton::CallbackDestination.post(destination, request)
   code = response.code.to_i
   BigBlueButton.logger.info(response.body)
 
   if code < 200 || code >= 300
-    BigBlueButton.logger.info("Failed when calling #{uri.request_uri}")
+    BigBlueButton.logger.info("Failed when calling #{uri.path}")
   else
     BigBlueButton.logger.info("Success")
   end
@@ -177,7 +181,7 @@ begin
       data: data
     }
 
-    BigBlueButton.logger.info(payload.to_json)
+    BigBlueButton.logger.info("Analytics payload ready (#{payload.to_json.bytesize} bytes)")
 
     send_data(analytics_callback_url, secret, payload)
   end

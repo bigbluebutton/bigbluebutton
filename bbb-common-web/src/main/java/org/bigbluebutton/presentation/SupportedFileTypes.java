@@ -50,10 +50,19 @@ public final class SupportedFileTypes {
 	private static final List<String> IMAGE_FILE_LIST = Collections.unmodifiableList(new ArrayList<String>(3) {		
 		{	
 			// Add all image file types
-			add(JPEG); add(JPG); add(PNG); add(WEBP); add(SVG);
+			add(JPEG); add(JPG); add(PNG); add(WEBP);
 		}
 	});
 	
+	private static final List<String> PRESENTATION_FILE_LIST = List.of(PPT, PPTX, ODP);
+
+	/*
+	 * Returns if the Office file is a slide presentation, the only type with speaker notes.
+	 */
+	public static boolean isPresentationFile(String fileExtension) {
+		return PRESENTATION_FILE_LIST.contains(fileExtension.toLowerCase());
+	}
+
 	/*
 	 * Returns if the Office file is supported.
 	 */

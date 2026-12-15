@@ -12,7 +12,7 @@ import {
   colorGrayLabel,
   colorWhite,
   colorBlack,
-  colorGrayLighter,
+  colorGrayLight,
   colorGrayLightest,
   colorPrimary,
   colorText,
@@ -24,11 +24,9 @@ import {
   fontSizeLarger,
 } from '/imports/ui/stylesheets/styled-components/typography';
 import { smallOnly, mediumOnly, landscape } from '/imports/ui/stylesheets/styled-components/breakpoints';
-import ModalSimple from '/imports/ui/components/common/modal/simple/component';
-import ModalStyles from '/imports/ui/components/common/modal/simple/styles';
 import { ScrollboxVertical } from '/imports/ui/stylesheets/styled-components/scrollable';
 import {
-  Tab, Tabs, TabList,
+  Tab, Tabs, TabList, TabPanel,
 } from 'react-tabs';
 
 const Warning = styled.div`
@@ -226,44 +224,6 @@ const ExtraActions = styled.div`
   }
 `;
 
-const VideoPreviewModal = styled(ModalSimple)<{
-  isPhone: boolean,
-  isBlurred: boolean
-}>`
-  padding: 1rem;
-  min-height: 25rem;
-  max-height: 100vh;
-
-  @media ${smallOnly} {
-    height: unset;
-    min-height: 22.5rem;
-  }
-
-  ${({ isPhone }) => isPhone && `
-    min-height: 100%;
-    min-width: 100%;
-    border-radius: 0;
-  `}
-
-  ${ModalStyles.Content} {
-    flex-grow: 1;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-  }
-  ${({ isBlurred }) => isBlurred && `
-    overlay: {
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      width: '100%',
-      height: '100%',
-      backdropFilter: 'blur(10px)',
-      zIndex: 998,
-    }
-  `}
-`;
-
 const ellipsis = keyframes`
   to {
     width: 1.5em;
@@ -289,12 +249,17 @@ const FetchingAnimation = styled.span<{ animations: boolean }>`
   }
 `;
 
+// Sized by the video's own aspect ratio, so the box never ends up wider than
+// the image: iOS WebKit stops painting a camera preview whose first frames are
+// pillarboxed (object-fit: contain) once the capture rotates to portrait.
 const VideoPreview = styled.video<{mirroredVideo: boolean}>`
-  height: 100%;
-  width: 100%;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
 
   @media ${smallOnly} {
-    height: 10rem;
+    max-height: 10rem;
   }
 
   ${({ mirroredVideo }) => mirroredVideo && `
@@ -339,11 +304,6 @@ const Header = styled.div`
 const WebcamTabs = styled(Tabs)`
   display: flex;
   flex-flow: column;
-
-  &:hover {
-    cursor: pointer;
-  }
-
 `;
 
 const WebcamTabList = styled(TabList)`
@@ -355,15 +315,25 @@ const WebcamTabList = styled(TabList)`
 
 const WebcamTabSelector = styled(Tab)`
   display: flex;
+  cursor: pointer;
   justify-content: center;
   flex-grow: 1;
   text-align: center;
   font-weight: bold;
-  color: ${colorGrayLighter};
+  color: ${colorGrayLight};
 
   &.is-selected {
     border: none;
     color: ${colorBlack};
+  }
+`;
+
+const WebcamTabPanel = styled(TabPanel)`
+  display: none;
+  height: 100%;
+
+  &.is-selected {
+    display: block;
   }
 `;
 
@@ -416,6 +386,7 @@ export default {
   WebcamTabs,
   WebcamTabList,
   WebcamTabSelector,
+  WebcamTabPanel,
   HeaderSeparator,
   BottomSeparator,
   VideoCol,
@@ -430,7 +401,6 @@ export default {
   FooterContainer,
   Actions,
   ExtraActions,
-  VideoPreviewModal,
   FetchingAnimation,
   VideoPreview,
   Marker,

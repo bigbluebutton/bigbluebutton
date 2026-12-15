@@ -21,7 +21,6 @@ package org.bigbluebutton.presentation.imp;
 import org.bigbluebutton.api.messaging.messages.PresentationUploadToken;
 import org.bigbluebutton.api2.IBbbWebApiGWApp;
 import org.bigbluebutton.presentation.ConversionMessageConstants;
-import org.bigbluebutton.presentation.GeneratedSlidesInfoHelper;
 import org.bigbluebutton.presentation.UploadedPresentation;
 import org.bigbluebutton.presentation.messages.*;
 import org.slf4j.Logger;
@@ -32,7 +31,6 @@ public class SlidesGenerationProgressNotifier {
 
   private IBbbWebApiGWApp messagingService;
   private int maxNumberOfAttempts = 3;
-  private GeneratedSlidesInfoHelper generatedSlidesInfoHelper;
 
 
   public void sendDocConversionProgress(IDocConversionMsg msg) {
@@ -64,6 +62,18 @@ public class SlidesGenerationProgressNotifier {
             maxUploadFileSize);
     messagingService.sendDocConversionMsg(progress);
   }
+
+  public void sendUploadFailedMessage(PresentationUploadToken pres, String errorDetail) {
+    PresentationUploadFailed message = new PresentationUploadFailed(
+            pres.podId,
+            pres.meetingId,
+            pres.presentationId,
+            pres.filename,
+            ConversionMessageConstants.PRESENTATION_UPLOAD_FAILED_KEY,
+            errorDetail);
+    messagingService.sendDocConversionMsg(message);
+  }
+
   public void sendInvalidMimeTypeMessage(UploadedPresentation pres, String fileMime, String fileExtension) {
     DocInvalidMimeType invalidMimeType = new DocInvalidMimeType(
             pres.getPodId(),
@@ -113,6 +123,18 @@ public class SlidesGenerationProgressNotifier {
     messagingService.sendDocConversionMsg(message);
   }
 
+  public void sendConversionRateLimited(UploadedPresentation pres) {
+    ConversionRateLimitExceeded message = new ConversionRateLimitExceeded(
+            pres.getPodId(),
+            pres.getMeetingId(),
+            pres.getId(),
+            pres.getName(),
+            ConversionMessageConstants.CONVERSION_RATE_LIMIT_EXCEEDED_KEY,
+            "Per-meeting presentation conversion rate limit exceeded"
+    );
+    messagingService.sendDocConversionMsg(message);
+  }
+
   public void sendConversionUpdateMessage(int slidesCompleted, UploadedPresentation pres, int pageGenerated) {
     log.info("Sending conversion update message for page {} of presentation [{}] in meeting [{}]", pageGenerated, pres.getId(), pres.getMeetingId());
     DocPageGeneratedProgress progress = new DocPageGeneratedProgress(pres.getPodId(),
@@ -145,10 +167,6 @@ public class SlidesGenerationProgressNotifier {
 
   public void sendConversionCompletedMessage(UploadedPresentation pres) {
     log.info("Sending conversion completed message for presentation [{}] in meeting [{}]", pres.getId(), pres.getMeetingId());
-    if (generatedSlidesInfoHelper == null) {
-      log.error("GeneratedSlidesInfoHelper was not set. Could not notify interested listeners.");
-      return;
-    }
     DocPageCompletedProgress progress = new DocPageCompletedProgress(pres.getPodId(), pres.getMeetingId(),
       pres.getId(), pres.getTemporaryPresentationId(), pres.getId(),
       pres.getName(), "notUsedYet", "notUsedYet",
@@ -167,10 +185,6 @@ public class SlidesGenerationProgressNotifier {
 
   public void setMaxNumberOfAttempts(int maxNumberOfAttempts) {
     this.maxNumberOfAttempts = maxNumberOfAttempts;
-  }
-
-  public void setGeneratedSlidesInfoHelper(GeneratedSlidesInfoHelper helper) {
-    generatedSlidesInfoHelper = helper;
   }
 
   public void sendCreatingTextFilesUpdateMessage(UploadedPresentation pres) {

@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Greenlight v3's configuration check (rake configuration:check,
+# bigbluebutton/greenlight@8650a22aee, lib/tasks/configuration.rake:49-52, 69-77)
+# asks for the API's root with no checksum, at the endpoint Greenlight
+# always ends with api/ (config/application.rb:81-83), then for getMeetings
+# signed with SHA-1 over the call name alone, and needs SUCCESS from both.
+# The meetings listed depend on what else runs on the server, so
+# getMeetings' answer isn't recorded.
+id: getMeetings.greenlight.configuration-check
+title: Greenlight's configuration check gets SUCCESS from the API root and getMeetings
+endpoint: getMeetings
+class: contract
+tags: [ci]
+steps:
+  - route: api-root
+    expect: {returncode: SUCCESS}
+  - call: getMeetings
+    sign: sha1
+    golden: off
+    expect: {returncode: SUCCESS}

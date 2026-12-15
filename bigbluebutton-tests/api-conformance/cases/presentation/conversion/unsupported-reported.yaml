@@ -1,0 +1,59 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# bbb-web doesn't take a GIF or a TIFF. Given to create or insertDocument,
+# such a document isn't converted (dropped), and bbb-web reports it as it
+# reports an upload of it (upload/invalid-mime): INVALID_MIME_TYPE, with
+# the type it found in the file and the extension. akka-apps stores that
+# on the presenter's row, which it makes for the document, since nothing
+# else has: insertDocument answered before it fetched the document. The
+# same for a document given inline: unsupported-inline.
+id: presentation.conversion.unsupported-reported
+title: A ${kind} given to insertDocument is refused with INVALID_MIME_TYPE, on the presenter's row
+endpoint: presentation
+class: contract
+tags: [ci, conversion, presence]
+requires: [akka, bus, presence, callbacks, presentation-conversion]
+variants:
+  - {id: gif, vars: {kind: GIF, fixture: img-gif-2frame, name: animation.gif}}
+  - {id: tiff, vars: {kind: TIFF, fixture: img-tiff-2page, name: scan.tiff}}
+steps:
+  # A one-page image instead of the 15-page default presentation, so that
+  # the suite's conversions stay short.
+  - call: create
+    method: POST
+    params: {meetingID: "${uid}", name: Conversion}
+    body: {xml: '<modules><module name="presentation"><document url="${sinkUrl}/${uid}-start/fixtures/presentations/image.png" filename="start.png"/></module></modules>'}
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  - bus: {name: MeetingCreatedEvtMsg, meetingId: "${intId}", within: 5s}
+    golden: off
+  # Only the presenter sees the presentation's rows.
+  - presence: {action: join, as: ann, args: {meetingID: "${uid}", fullName: Ann, role: MODERATOR}}
+    golden: off
+  - call: insertDocument
+    method: POST
+    params: {meetingID: "${uid}"}
+    body: {xml: '<modules><module name="presentation"><document url="${sinkUrl}/${uid}/conversion/${fixture}" filename="${name}"/></module></modules>'}
+    golden: off
+    expect: {returncode: SUCCESS}
+  - bus: {name: PresentationHasInvalidMimeTypeErrorSysPubMsg, meetingId: "${intId}", within: 60s}
+    select: [$.core.body.messageKey, $.core.body.presentationName, $.core.body.temporaryPresentationId, $.core.body.fileMime, $.core.body.fileExtension]
+    expect:
+      jsonpath:
+        $.core.body.presentationName: "${name}"
+        $.core.body.messageKey: INVALID_MIME_TYPE
+  - graphql:
+      as: ann
+      query: 'query Row($name: String!) { pres_presentation(where: {name: {_eq: $name}}) { name uploadInProgress uploadCompleted uploadErrorMsgKey uploadErrorDetailsJson totalPages } }'
+      variables: {name: "${name}"}
+    eventually:
+      within: 5s
+      every: 300ms
+      until:
+        jsonpath: {"$.data.pres_presentation[0].uploadErrorMsgKey": INVALID_MIME_TYPE}
+    expect:
+      jsonpath: {"$.data.pres_presentation[0].uploadErrorMsgKey": INVALID_MIME_TYPE}
+teardown:
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true

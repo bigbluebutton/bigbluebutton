@@ -1,4 +1,6 @@
-import React, { useMemo, memo } from 'react';
+import React, {
+  useEffect, useMemo, useRef, memo,
+} from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 import Icon from '/imports/ui/components/common/icon/icon-ts/component';
 import { useMutation } from '@apollo/client';
@@ -28,6 +30,7 @@ const intlMessages = defineMessages({
 
 const RaisedHandsContainer: React.FC<{ searchQuery?: string }> = ({ searchQuery }) => {
   const intl = useIntl();
+  const titleId = React.useId();
   const [setRaiseHand] = useMutation(SET_RAISE_HAND);
 
   const { data: usersData, error: usersError } = useDeduplicatedSubscription<{
@@ -82,6 +85,90 @@ const RaisedHandsContainer: React.FC<{ searchQuery?: string }> = ({ searchQuery 
     [raisedHands, searchTerms],
   );
 
+  // When the focused raised hand row goes away (for example the hand was lowered with the keyboard),
+  // the focus would fall to the body: keep it in the user list instead.
+  const focusedRowRef = useRef<{ index: number; userId: string } | null>(null);
+  const participantRowObserver = useRef<{ row: HTMLElement; observer: MutationObserver } | null>(null);
+  const listRef = useRef(filteredRaisedHands);
+  listRef.current = filteredRaisedHands;
+
+  useEffect(() => {
+    const onFocusIn = (event: FocusEvent) => {
+      const watched = participantRowObserver.current;
+      if (watched && !watched.row.contains(event.target as Node)) {
+        watched.observer.disconnect();
+        participantRowObserver.current = null;
+      }
+      const row = (event.target as HTMLElement | null)?.closest?.<HTMLElement>('[id^="raised-user-"]');
+      const index = row ? Number.parseInt(row.id.split('-')[2], 10) : Number.NaN;
+      const user = listRef.current[index];
+      focusedRowRef.current = user ? { index, userId: user.userId } : null;
+    };
+    // Focus that goes to the page (click on empty space) fires no focusin. Removing the focused row fires
+    // a focusout too, but its target is gone by the next microtask, and the row must stay saved then.
+    const onFocusOut = (event: FocusEvent) => {
+      if (event.relatedTarget) return;
+      const target = event.target as HTMLElement;
+      queueMicrotask(() => {
+        if (target.isConnected && !document.activeElement?.closest('[id^="raised-user-"]')) {
+          focusedRowRef.current = null;
+          const watched = participantRowObserver.current;
+          if (watched && !watched.row.contains(document.activeElement)) {
+            watched.observer.disconnect();
+            participantRowObserver.current = null;
+          }
+        }
+      });
+    };
+    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('focusout', onFocusOut);
+    return () => {
+      participantRowObserver.current?.observer.disconnect();
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('focusout', onFocusOut);
+    };
+  }, []);
+
+  useEffect(() => {
+    const focused = focusedRowRef.current;
+    if (!focused) return;
+    const currentIndex = filteredRaisedHands.findIndex((u) => u.userId === focused.userId);
+    if (currentIndex >= 0) {
+      // Still listed: rows before it may have gone away, so keep the saved position current
+      focused.index = currentIndex;
+      return;
+    }
+    focusedRowRef.current = null;
+    const { activeElement } = document;
+    if (activeElement && activeElement !== document.body) return;
+
+    const nextIndex = Math.min(focused.index, filteredRaisedHands.length - 1);
+    if (nextIndex >= 0) {
+      document.getElementById(`raised-user-${nextIndex}`)?.focus();
+      return;
+    }
+
+    const participantList = document.querySelector<HTMLElement>('.bbb-participant-list');
+    const participantRow = !raisedHands.some((u) => u.userId === focused.userId)
+      && Array.from(participantList?.querySelectorAll<HTMLElement>('[id^="user-index-"]') ?? [])
+        .find((el) => el.dataset.userId === focused.userId);
+    if (!participantRow || !participantList) {
+      participantList?.focus();
+      return;
+    }
+
+    participantRow.focus();
+    // On leave, the raised-hand subscription can update before the participant list removes the row.
+    const observer = new MutationObserver(() => {
+      if (participantRow.isConnected) return;
+      observer.disconnect();
+      participantRowObserver.current = null;
+      if (document.activeElement === document.body) participantList.focus();
+    });
+    observer.observe(participantList, { childList: true, subtree: true });
+    participantRowObserver.current = { row: participantRow, observer };
+  }, [filteredRaisedHands]);
+
   if (!meeting || !currentUser || meetingLoading || filteredRaisedHands.length === 0) {
     return null;
   }
@@ -95,13 +182,14 @@ const RaisedHandsContainer: React.FC<{ searchQuery?: string }> = ({ searchQuery 
 
   return (
     <>
-      <Styled.RaisedHandsContainer>
+      <Styled.RaisedHandsContainer className="bbb-raised-hands">
         <Styled.TitleContainer>
-          <Styled.RaisedHandsTitle>
+          <Styled.RaisedHandsTitle id={titleId} className="bbb-raised-hands__title">
             {intl.formatMessage(intlMessages.raisedHandsTitle, { count: filteredRaisedHands.length })}
           </Styled.RaisedHandsTitle>
           {canLowerAll && filteredRaisedHands.length > 1 && (
             <Styled.LowerAllHandsButton
+              className="bbb-raised-hands__lower-all"
               onClick={() => raisedHands.forEach((u) => lowerUserHands(u.userId))}
               data-test="raiseHandRejection"
             >
@@ -112,6 +200,7 @@ const RaisedHandsContainer: React.FC<{ searchQuery?: string }> = ({ searchQuery 
         </Styled.TitleContainer>
 
         <RaisedHandsList
+          titleId={titleId}
           raisedHands={filteredRaisedHands}
           currentUser={currentUser as User}
           meeting={{

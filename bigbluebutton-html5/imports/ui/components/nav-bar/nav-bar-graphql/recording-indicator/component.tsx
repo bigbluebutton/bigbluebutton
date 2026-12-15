@@ -5,6 +5,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import cx from 'classnames';
 import useMeeting from '/imports/ui/core/hooks/useMeeting';
 import KEYS from '/imports/utils/keys';
 import deviceInfo, { isMobile } from '/imports/utils/deviceInfo';
@@ -186,8 +187,6 @@ const RecordingIndicator: React.FC<RecordingIndicatorProps> = ({
       notify(intl.formatMessage(intlMessages.emptyAudioBrdige), 'error', 'warning');
     }
     setIsRecordingModalOpen(true);
-    const focusedElement = document.activeElement as HTMLElement;
-    focusedElement.blur();
   }, []);
 
   useEffect(() => {
@@ -386,6 +385,9 @@ const RecordingIndicator: React.FC<RecordingIndicatorProps> = ({
   return (
     <>
       <Styled.RecordingIndicator
+        className={cx('bbb-recording-indicator', {
+          'bbb-recording-indicator--recording': recording,
+        })}
         data-test="recordingIndicator"
         isPhone={isMobile}
         recording={recording}

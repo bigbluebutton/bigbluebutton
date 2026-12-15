@@ -1,4 +1,5 @@
 import React, { PureComponent } from 'react';
+import cx from 'classnames';
 import { defineMessages, injectIntl } from 'react-intl';
 import Button from '/imports/ui/components/common/button/component';
 import ConnectionStatusModalComponent from '/imports/ui/components/connection-status/modal/container';
@@ -19,7 +20,34 @@ const intlMessages = defineMessages({
     id: 'app.connection-status.description',
     description: 'Connection status button description',
   },
+  descriptionWithLevel: {
+    id: 'app.connection-status.descriptionWithLevel',
+    description: 'Connection status button description with current level',
+  },
+  levelNormal: {
+    id: 'app.connection-status.level.normal',
+    description: 'Normal connection level',
+  },
+  levelWarning: {
+    id: 'app.connection-status.level.warning',
+    description: 'Warning connection level',
+  },
+  levelDanger: {
+    id: 'app.connection-status.level.danger',
+    description: 'Danger connection level',
+  },
+  levelCritical: {
+    id: 'app.connection-status.level.critical',
+    description: 'Critical connection level',
+  },
 });
+
+const levelMessages = {
+  normal: intlMessages.levelNormal,
+  warning: intlMessages.levelWarning,
+  danger: intlMessages.levelDanger,
+  critical: intlMessages.levelCritical,
+};
 
 class ConnectionStatusButton extends PureComponent {
   static renderIcon(level = 'normal') {
@@ -99,6 +127,7 @@ class ConnectionStatusButton extends PureComponent {
       return (
         <Styled.ButtonWrapper>
           <Button
+            className="bbb-connection-status-button bbb-connection-status-button--offline"
             customIcon={ConnectionStatusButton.renderIcon()}
             label={intl.formatMessage(intlMessages.label)}
             hideLabel
@@ -120,6 +149,8 @@ class ConnectionStatusButton extends PureComponent {
     const {
       myCurrentStatus,
     } = this.props;
+    const level = myCurrentStatus || 'normal';
+    const levelLabel = intl.formatMessage(levelMessages[level]);
 
     let color;
     switch (myCurrentStatus) {
@@ -141,10 +172,14 @@ class ConnectionStatusButton extends PureComponent {
     return (
       <Styled.ButtonWrapper>
         <Button
+          className={cx(
+            'bbb-connection-status-button',
+            `bbb-connection-status-button--${myCurrentStatus || 'normal'}`,
+          )}
           customIcon={ConnectionStatusButton.renderIcon(myCurrentStatus)}
           label={intl.formatMessage(intlMessages.label)}
           hideLabel
-          aria-label={intl.formatMessage(intlMessages.description)}
+          aria-label={intl.formatMessage(intlMessages.descriptionWithLevel, { level: levelLabel })}
           size="sm"
           color={color}
           circle

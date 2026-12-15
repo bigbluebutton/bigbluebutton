@@ -3,9 +3,15 @@ import { test } from '../core/setup/fixtures';
 import { Chat } from './chat';
 import { Jumbomoji } from './jumbomoji';
 import { MessageActions } from './messageActions';
+import { MessageRendering } from './messageRendering';
 import { ChatPluginDomElements } from './pluginDomElements';
 import { PrivateChatListPreview } from './privateChatListPreview';
 import { ReadConfirmation } from './readConfirmation';
+import {
+  CLEAR_CONFIRMATION_DISABLED_SETTINGS_OVERRIDE,
+  EMOJI_PICKER_SETTINGS_OVERRIDE,
+  holdChatHistoryExport,
+} from './util';
 
 test.describe.parallel('Chat', { tag: '@ci' }, () => {
   // https://docs.bigbluebutton.org/3.0/testing/release-testing/#public-message-automated
@@ -28,6 +34,41 @@ test.describe.parallel('Chat', { tag: '@ci' }, () => {
     await chat.clearChat();
   });
 
+  test('Cancel clearing the public chat keeps the messages', async ({ browser, context, page }, testInfo) => {
+    linkIssue(26949);
+    const chat = new Chat(browser, context);
+    await chat.initPages(page, testInfo);
+    await chat.clearChatCancel();
+  });
+
+  test('Failed chat export releases the clear confirmation', async ({ browser, context, page }, testInfo) => {
+    linkIssue(26949);
+    const chat = new Chat(browser, context);
+    const exportRequest = await holdChatHistoryExport(page);
+    await chat.initModPage(page, { testInfo });
+    await chat.clearConfirmationReleasedOnExportError(exportRequest);
+  });
+
+  test('Clear chat confirmation returns focus to chat options', async ({ browser, context, page }, testInfo) => {
+    linkIssue(26949);
+    const chat = new Chat(browser, context);
+    await chat.initModPage(page, { testInfo });
+    await chat.clearChatKeyboardFocus();
+  });
+
+  test('Clear chat without confirmation when the step is disabled', async ({ browser, context, page }, testInfo) => {
+    linkIssue(26949);
+    const chat = new Chat(browser, context);
+    await chat.initModPage(page, {
+      testInfo,
+      createClientSettingsOverride: CLEAR_CONFIRMATION_DISABLED_SETTINGS_OVERRIDE,
+    });
+    // joins the same meeting, so it gets the same settings
+    await chat.initUserPage(context, { testInfo });
+    // the step is off, so this takes its no-confirmation branch
+    await chat.clearChatCancel();
+  });
+
   test('Copy chat', async ({ browser, context, page, browserName }, testInfo) => {
     test.skip(browserName === 'firefox', 'Firefox does not support clipboard-write and clipboard-read');
     const chat = new Chat(browser, context);
@@ -41,10 +82,23 @@ test.describe.parallel('Chat', { tag: '@ci' }, () => {
     await chat.saveChat();
   });
 
-  test.fixme('Verify character limit', async ({ browser, context, page }, testInfo) => {
+  test('Verify character limit', async ({ browser, context, page }, testInfo) => {
     const chat = new Chat(browser, context);
     await chat.initPages(page, testInfo);
     await chat.characterLimit();
+  });
+
+  test('Late joiner loads older messages by scrolling up', async ({ browser, context, page }, testInfo) => {
+    const chat = new Chat(browser, context);
+    await chat.initModPage(page, { testInfo });
+    await chat.lateJoinerLoadsOlderMessages();
+  });
+
+  test('Late joiner loads messages in server sequence', async ({ browser, context, page }, testInfo) => {
+    linkIssue(26134);
+    const chat = new Chat(browser, context);
+    await chat.initModPage(page, { testInfo });
+    await chat.lateJoinerLoadsMessagesInSequence();
   });
 
   // https://docs.bigbluebutton.org/3.0/testing/release-testing/#sending-empty-chat-message-automated
@@ -60,20 +114,18 @@ test.describe.parallel('Chat', { tag: '@ci' }, () => {
     await chat.copyPastePublicMessage();
   });
 
-  test(
-    'Send emoji on public chat using emoji picker',
-    { tag: '@setting-required:chat.emojiPicker' },
-    async ({ browser, context, page }, testInfo) => {
-      const chat = new Chat(browser, context);
-      await chat.initPages(page, testInfo);
-      await chat.sendEmoji();
-    },
-  );
+  test('Send emoji on public chat using emoji picker', async ({ browser, context, page }, testInfo) => {
+    const chat = new Chat(browser, context);
+    await chat.initModPage(page, { testInfo, clientSettingsOverrides: EMOJI_PICKER_SETTINGS_OVERRIDE });
+    await chat.initUserPage(context, { testInfo, clientSettingsOverrides: EMOJI_PICKER_SETTINGS_OVERRIDE });
+    await chat.sendEmoji();
+  });
 
-  test('Copy chat with emoji', async ({ browser, context, page, browserName }, testInfo) => {
+  test('Copy chat with emoji', { tag: '@nightly' }, async ({ browser, context, page, browserName }, testInfo) => {
     test.skip(browserName === 'firefox', 'Firefox does not support clipboard-write and clipboard-read');
     const chat = new Chat(browser, context);
-    await chat.initPages(page, testInfo);
+    await chat.initModPage(page, { testInfo, clientSettingsOverrides: EMOJI_PICKER_SETTINGS_OVERRIDE });
+    await chat.initUserPage(context, { testInfo, clientSettingsOverrides: EMOJI_PICKER_SETTINGS_OVERRIDE });
     await chat.emojiCopyChat();
   });
 
@@ -89,49 +141,35 @@ test.describe.parallel('Chat', { tag: '@ci' }, () => {
     await chat.closePrivateChat();
   });
 
-  test(
-    'Save chat with emoji',
-    { tag: '@setting-required:chat.emojiPicker' },
-    async ({ browser, context, page }, testInfo) => {
-      const chat = new Chat(browser, context);
-      await chat.initPages(page, testInfo);
-      await chat.emojiSaveChat();
-    },
-  );
+  test('Save chat with emoji', { tag: '@nightly' }, async ({ browser, context, page }, testInfo) => {
+    const chat = new Chat(browser, context);
+    await chat.initModPage(page, { testInfo, clientSettingsOverrides: EMOJI_PICKER_SETTINGS_OVERRIDE });
+    await chat.initUserPage(context, { testInfo, clientSettingsOverrides: EMOJI_PICKER_SETTINGS_OVERRIDE });
+    await chat.emojiSaveChat();
+  });
 
-  test(
-    'Send emoji on private chat',
-    { tag: '@setting-required:chat.emojiPicker' },
-    async ({ browser, context, page }, testInfo) => {
-      const chat = new Chat(browser, context);
-      await chat.initPages(page, testInfo);
-      await chat.emojiSendPrivateChat();
-    },
-  );
+  test('Send emoji on private chat', { tag: '@nightly' }, async ({ browser, context, page }, testInfo) => {
+    const chat = new Chat(browser, context);
+    await chat.initModPage(page, { testInfo, clientSettingsOverrides: EMOJI_PICKER_SETTINGS_OVERRIDE });
+    await chat.initUserPage(context, { testInfo, clientSettingsOverrides: EMOJI_PICKER_SETTINGS_OVERRIDE });
+    await chat.emojiSendPrivateChat();
+  });
 
-  test(
-    'Send auto converted emoji on public chat',
-    { tag: '@setting-required:chat.autoConvertEmoji' },
-    async ({ browser, context, page }, testInfo) => {
-      const chat = new Chat(browser, context);
-      await chat.initPages(page, testInfo);
-      await chat.autoConvertEmojiPublicChat();
-    },
-  );
+  test('Send auto converted emoji on public chat', async ({ browser, context, page }, testInfo) => {
+    const chat = new Chat(browser, context);
+    await chat.initPages(page, testInfo);
+    await chat.autoConvertEmojiPublicChat();
+  });
 
-  test(
-    'Escape auto converted emoji with a backslash on public chat',
-    { tag: '@setting-required:chat.autoConvertEmoji' },
-    async ({ browser, context, page }, testInfo) => {
-      const chat = new Chat(browser, context);
-      await chat.initPages(page, testInfo);
-      await chat.autoConvertEmojiEscapePublicChat();
-    },
-  );
+  test('Escape auto converted emoji with a backslash on public chat', async ({ browser, context, page }, testInfo) => {
+    const chat = new Chat(browser, context);
+    await chat.initPages(page, testInfo);
+    await chat.autoConvertEmojiEscapePublicChat();
+  });
 
   test(
     'Copy chat with auto converted emoji',
-    { tag: '@setting-required:chat.autoConvertEmoji' },
+    { tag: '@nightly' },
     async ({ browser, context, page, browserName }, testInfo) => {
       test.skip(browserName === 'firefox', 'Firefox does not support clipboard-write and clipboard-read');
       const chat = new Chat(browser, context);
@@ -140,19 +178,15 @@ test.describe.parallel('Chat', { tag: '@ci' }, () => {
     },
   );
 
-  test(
-    'Auto convert emoji save chat',
-    { tag: '@setting-required:chat.autoConvertEmoji' },
-    async ({ browser, context, page }, testInfo) => {
-      const chat = new Chat(browser, context);
-      await chat.initPages(page, testInfo);
-      await chat.autoConvertEmojiSaveChat();
-    },
-  );
+  test('Auto convert emoji save chat', { tag: '@nightly' }, async ({ browser, context, page }, testInfo) => {
+    const chat = new Chat(browser, context);
+    await chat.initPages(page, testInfo);
+    await chat.autoConvertEmojiSaveChat();
+  });
 
   test(
     'Send auto converted emoji on private chat',
-    { tag: '@setting-required:chat.autoConvertEmoji' },
+    { tag: '@nightly' },
     async ({ browser, context, page }, testInfo) => {
       const chat = new Chat(browser, context);
       await chat.initPages(page, testInfo);
@@ -164,6 +198,12 @@ test.describe.parallel('Chat', { tag: '@ci' }, () => {
     const chat = new Chat(browser, context);
     await chat.initPages(page, testInfo);
     await chat.chatDisabledUserLeaves();
+  });
+
+  test('Presenter change is announced in public chat', async ({ browser, context, page }, testInfo) => {
+    const chat = new Chat(browser, context);
+    await chat.initPages(page, testInfo);
+    await chat.presenterChangeAnnouncement();
   });
 
   test('Jumbomoji renders emoji-only messages with larger font', async ({ browser, context, page }, testInfo) => {
@@ -204,6 +244,30 @@ test.describe.parallel('Chat', { tag: '@ci' }, () => {
     await preview.deletedLastMessageRendersDeletedLabel();
   });
 
+  test.describe('Message rendering', () => {
+    test('Markdown formatting is rendered for the receiver', async ({ browser, context, page }, testInfo) => {
+      const rendering = new MessageRendering(browser, context);
+      await rendering.initPages(page, testInfo);
+      await rendering.markdownFormatting();
+    });
+
+    test('HTML and script payloads are displayed as text for the receiver', async ({
+      browser,
+      context,
+      page,
+    }, testInfo) => {
+      const rendering = new MessageRendering(browser, context);
+      await rendering.initPages(page, testInfo);
+      await rendering.htmlPayloadsRenderAsText();
+    });
+
+    test('Image markdown is not rendered as an image', async ({ browser, context, page }, testInfo) => {
+      const rendering = new MessageRendering(browser, context);
+      await rendering.initPages(page, testInfo);
+      await rendering.imageMarkdownNotRendered();
+    });
+  });
+
   test.describe('Message actions', () => {
     test.describe('Edit', () => {
       test('Edit a message using the toolbar button', async ({ browser, context, page }, testInfo) => {
@@ -232,24 +296,32 @@ test.describe.parallel('Chat', { tag: '@ci' }, () => {
         await message.deleteOwnMessage();
       });
 
+      test('Deleted message is reachable by arrow keys', async ({ browser, context, page }, testInfo) => {
+        const message = new MessageActions(browser, context);
+        await message.initPages(page, testInfo);
+        await message.deletedMessageIsReachableByArrowKeys();
+      });
+
       test('Moderator can delete a message from another user', async ({ browser, context, page }, testInfo) => {
         const message = new MessageActions(browser, context);
         await message.initPages(page, testInfo);
         await message.deleteAnotherUserMessage();
       });
 
-      test(
-        'User can delete only his own messages in breakout rooms',
-        { tag: '@flaky' },
-        async ({ browser, context, page }, testInfo) => {
-          const message = new MessageActions(browser, context);
-          await message.initPages(page, testInfo);
-          await message.breakoutsModDelete();
-        },
-      );
+      test('User can delete only his own messages in breakout rooms', async ({ browser, context, page }, testInfo) => {
+        const message = new MessageActions(browser, context);
+        await message.initPages(page, testInfo);
+        await message.breakoutsModDelete();
+      });
     });
 
     test.describe('Reply', () => {
+      test('Message content precedes its action toolbar', async ({ browser, context, page }, testInfo) => {
+        const message = new MessageActions(browser, context);
+        await message.initModPage(page, { testInfo });
+        await message.messageContentPrecedesToolbar();
+      });
+
       test('Reply to a message', async ({ browser, context, page }, testInfo) => {
         const message = new MessageActions(browser, context);
         await message.initModPage(page, { testInfo });
@@ -272,6 +344,59 @@ test.describe.parallel('Chat', { tag: '@ci' }, () => {
         const message = new MessageActions(browser, context);
         await message.initPages(page, testInfo);
         await message.scrollToRepliedMessage();
+      });
+    });
+
+    test.describe('Pin', () => {
+      test('Moderator pins and unpins a message for everyone', async ({ browser, context, page }, testInfo) => {
+        const message = new MessageActions(browser, context);
+        await message.initPages(page, testInfo);
+        await message.pinAndUnpinMessage();
+      });
+
+      test('Moderator can pin when the other message actions are disabled', async ({
+        browser,
+        context,
+        page,
+      }, testInfo) => {
+        linkIssue(26230);
+        const message = new MessageActions(browser, context);
+        await message.initModPage(page, {
+          createParameter: 'disabledFeatures=replyChatMessage,chatMessageReactions,editChatMessage,deleteChatMessage',
+          testInfo,
+        });
+        await message.initUserPage(context, { testInfo });
+        await message.pinAndUnpinMessage(true);
+      });
+
+      test('Moderator can pin when the toolbar contains only pin', async ({ browser, context, page }, testInfo) => {
+        linkIssue(26230);
+        const message = new MessageActions(browser, context);
+        const options = { clientSettingsOverrides: { public: { chat: { toolbar: ['pin'] } } }, testInfo };
+        await message.initModPage(page, options);
+        await message.initUserPage(context, options);
+        await message.pinAndUnpinMessage(true);
+      });
+
+      test('Viewer cannot pin a message', async ({ browser, context, page }, testInfo) => {
+        const message = new MessageActions(browser, context);
+        await message.initPages(page, testInfo);
+        await message.viewerCannotPinMessage();
+      });
+
+      test('Pin message button is removed by disabledFeatures', async ({ browser, context, page }, testInfo) => {
+        const message = new MessageActions(browser, context);
+        await message.initModPage(page, { createParameter: 'disabledFeatures=pinChatMessage', testInfo });
+        await message.pinMessageDisabled();
+      });
+
+      test('Pin message button is removed by toolbar settings', async ({ browser, context, page }, testInfo) => {
+        const message = new MessageActions(browser, context);
+        await message.initModPage(page, {
+          clientSettingsOverrides: { public: { chat: { toolbar: ['reply', 'reactions', 'edit', 'delete'] } } },
+          testInfo,
+        });
+        await message.pinMessageDisabled();
       });
     });
 

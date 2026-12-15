@@ -1,0 +1,44 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# bigbluebutton-api-php's getSessions has no params, so its URL is
+# getSessions?&checksum=, with the checksum over the call name and the
+# secret (bigbluebutton/bigbluebutton-api-php@7152515e23,
+# src/BigBlueButton.php:433-438, src/Util/UrlBuilder.php:166-179, 232-235).
+# For each session it reads meetingID, meetingName and userName
+# (src/Core/Session.php).
+id: getSessions.api-php.list
+title: bigbluebutton-api-php's getSessions lists the user's session with the fields it reads
+endpoint: getSessions
+class: contract
+tags: [ci]
+requires: [akka]
+steps:
+  - call: create
+    sign: sha256
+    params: {meetingID: "${uid}", name: Molecular Chemistry}
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  - call: join
+    sign: sha256
+    params: {meetingID: "${uid}", fullName: Ann Example, redirect: "false", role: MODERATOR}
+    golden: off
+    expect: {returncode: SUCCESS}
+  # Other cases' sessions may be listed too, so this step isn't recorded.
+  - call: getSessions
+    sign: none
+    raw_query: '&checksum=${checksum("sha256","getSessions","")}'
+    golden: off
+    expect:
+      returncode: SUCCESS
+      xpath:
+        "/response/sessions/meeting[meetingID='${intId}']": {count: 1}
+        "/response/sessions/meeting[meetingID='${intId}']/meetingName": Molecular Chemistry
+        "/response/sessions/meeting[meetingID='${intId}']/userName": Ann Example
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    sign: sha256
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

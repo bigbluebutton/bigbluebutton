@@ -1,0 +1,25 @@
+# Recorded by bbb-conform record. Review it with bbb-conform review before committing.
+case join.greenlight.as-guest
+target bbb-web
+
+== step 2: call join
+status 302
+header Set-Cookie JSESSIONID=<token>; HttpOnly; Path=/; Secure
+location ${baseUrl}/html5client/?sessionToken=<token>
+body (redirect)
+
+== step 3: presence join as user
+$.ejectReasonCode null
+$.ejected null
+$.extId "gl-guest-0123456789abcdef01234567"
+$.guest false
+$.guestStatus "ALLOW"
+$.isModerator false
+$.joinErrorCode null
+$.joinErrorMessage null
+$.joined true
+$.loggedOut false
+$.name "Gus Guest"
+$.role "VIEWER"
+$.sessionToken "<token>"
+$.userId "w_<id>"

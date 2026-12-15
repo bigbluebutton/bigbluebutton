@@ -67,8 +67,10 @@ const QuickPollDropdown = (props) => {
   // Utility function to escape special characters for regex
   const escapeRegExp = (string) => string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-  // Function to create a regex pattern
-  const createPattern = (values) => new RegExp(`.*(${escapeRegExp(values[0])}\\/${escapeRegExp(values[1])}|${escapeRegExp(values[1])}\\/${escapeRegExp(values[0])}).*`, 'gmi');
+  // Function to create a regex pattern. Callers only check whether it matches,
+  // so it has no leading/trailing ".*" (those make a failed search on a long
+  // line take quadratic time).
+  const createPattern = (values) => new RegExp(`(${escapeRegExp(values[0])}\\/${escapeRegExp(values[1])}|${escapeRegExp(values[1])}\\/${escapeRegExp(values[0])})`, 'gmi');
 
   const yesValue = intl.formatMessage(intlMessages.yesOptionLabel);
   const noValue = intl.formatMessage(intlMessages.noOptionLabel);
@@ -187,7 +189,16 @@ const QuickPollDropdown = (props) => {
 
   const hasTF = safeMatch(trueFalsePatt, content, false);
 
-  const pollRegex = /(?:^|\s{2,})(?:[1-9]|1[0-9]|[A-Sa-s])[.)]\s*.*/gm;
+  // (?!\d) only after a numeric label's ".": dates like "13.11.25" in a
+  // slide footer are not taken as an option labelled 13, while "1)2" and
+  // letter labels such as "A)2" still start an option.
+  const pollLabel = /(?:(?:[1-9]|1[0-9])(?:\.(?!\d)|\))|[A-Sa-s][.)])/.source;
+  // An option ends on a non-space right before the next label's whitespace
+  // run, or at the end of the line. Both the "\s\s" prefix and the "\S"
+  // before the lookahead keep whitespace runs from being rescanned at every
+  // position, so matching stays linear on long lines (no lookbehind, which
+  // Safari before 16.4 cannot parse).
+  const pollRegex = new RegExp(`(?:^|\\s\\s)${pollLabel}\\s*(?:.*?\\S(?=\\s{2,}${pollLabel})|.*$)`, 'gm');
   let optionsPoll = safeMatch(pollRegex, content, []);
 
   const optionsWithLabels = [];
@@ -255,7 +266,7 @@ const QuickPollDropdown = (props) => {
     if (isLastInteger === isCurrentInteger) {
       if (isLastInteger) {
         // Number
-        if (parseInt(currentToken, 10) > parseInt(lastToken, 10)) {
+        if (parseInt(currentToken, 10) === parseInt(lastToken, 10) + 1) {
           options.push(currentValue);
           lastElementWithLabels.push(optionsWithLabels.shift());
         } else {
@@ -266,7 +277,8 @@ const QuickPollDropdown = (props) => {
         }
       } else {
         // Alphabet
-        if (currentToken.toLowerCase().charCodeAt(0) > lastToken.toLowerCase().charCodeAt(0)) {
+        if (currentToken.toLowerCase().charCodeAt(0)
+          === lastToken.toLowerCase().charCodeAt(0) + 1) {
           options.push(currentValue);
           lastElementWithLabels.push(optionsWithLabels.shift());
         } else {
@@ -481,9 +493,11 @@ const QuickPollDropdown = (props) => {
     singlePollType = type;
   }
 
+  const quickPollAriaLabel = `${quickPollLabel} – ${intl.formatMessage(intlMessages.quickPollLabel)}`;
+
   let btn = (
     <Styled.QuickPollButton
-      aria-label={intl.formatMessage(intlMessages.quickPollLabel)}
+      aria-label={quickPollAriaLabel}
       label={quickPollLabel}
       tooltipLabel={intl.formatMessage(intlMessages.quickPollLabel)}
       onClick={() => {
@@ -528,7 +542,7 @@ const QuickPollDropdown = (props) => {
   if (usePollDropdown) {
     btn = (
       <Styled.QuickPollButton
-        aria-label={intl.formatMessage(intlMessages.quickPollLabel)}
+        aria-label={quickPollAriaLabel}
         label={quickPollLabel}
         tooltipLabel={intl.formatMessage(intlMessages.quickPollLabel)}
         onClick={() => null}

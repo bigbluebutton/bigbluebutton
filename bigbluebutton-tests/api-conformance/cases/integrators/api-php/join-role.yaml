@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# bigbluebutton-api-php's documented join gives the role, with redirect on
+# so that the user is sent straight to the meeting: meetingID, fullName,
+# redirect=true and role=MODERATOR, in the order of its getters
+# (bigbluebutton/bigbluebutton-api-php@7152515e23,
+# docs/src/api_calls/meetings.md:326-350,
+# src/Parameters/JoinMeetingParameters.php:82-92, 436-447). The browser is
+# sent on to the client, and the user enters the meeting as a moderator.
+id: join.api-php.role
+title: bigbluebutton-api-php's join URL with a role lets the user in with it
+endpoint: join
+class: contract
+tags: [ci, presence]
+requires: [akka, presence]
+steps:
+  - call: create
+    sign: sha256
+    params: {meetingID: "${uid}", name: Molecular Chemistry}
+    golden: off
+    expect: {returncode: SUCCESS}
+  - call: join
+    sign: sha256
+    client: ann
+    params: {meetingID: "${uid}", fullName: Ann Example, redirect: "true", role: MODERATOR}
+    expect:
+      status: 302
+      redirect: {path: /html5client/, query: {sessionToken: {exists: true}}}
+    capture: {token: location:query.sessionToken}
+  - presence: {action: join, as: ann, sessionToken: "${token}"}
+    expect:
+      jsonpath: {$.role: MODERATOR, $.name: Ann Example, $.joined: "true"}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    sign: sha256
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

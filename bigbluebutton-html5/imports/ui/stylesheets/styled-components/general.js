@@ -13,6 +13,7 @@ const borderRadiusRounded = '.5rem';
 const avatarBorderRadius = '50%';
 const moderatorAvatarBorderRadius = '5px';
 const smPaddingX = '.75rem';
+const minTargetSize = '24px';
 const smPaddingY = '.3rem';
 const mdPaddingY = '.45rem';
 const mdPaddingX = '1rem';
@@ -57,6 +58,7 @@ const navigationSidebarIconSize = 'calc(18rem / 14)';
 const navigationSidebarIconSizeSmallHeight = '1rem';
 const navigationSidebarNotificationBadgeSize = '14px';
 const navigationSidebarNotificationBadgeFontSize = '9px';
+const navigationSidebarNotificationBadgePaddingX = '3px';
 const navigationSidebarNotificationBadgeBottom = '-2px';
 const navigationSidebarNotificationBadgeRight = '-2px';
 const navigationSidebarBorderRadius = '48px';
@@ -67,6 +69,12 @@ const toastContentWidth = '98%';
 const modalMargin = '3rem';
 const settingsModalHeight = '50rem';
 const settingsModalWidth = '70rem';
+// Design System floor for the buttons of confirmation dialogs: 119px at the
+// 14px desktop root, 136px at the 16px mobile root.
+const confirmationButtonMinWidth = '8.5rem';
+const settingsItemGap = '0.7rem';
+const settingsSectionGap = '1.5rem';
+const settingsTitleGap = '1rem';
 const titlePositionLeft = '2.2rem';
 const userIndicatorsOffset = '-5px';
 const indicatorPadding = '.45rem'; // used to center presenter indicator icon in Chrome / Firefox / Edge
@@ -150,6 +158,7 @@ export {
   lgBorderRadius,
   borderRadius,
   smPaddingX,
+  minTargetSize,
   smPaddingY,
   mdPaddingX,
   mdPaddingY,
@@ -176,6 +185,7 @@ export {
   navigationSidebarIconSizeSmallHeight,
   navigationSidebarNotificationBadgeSize,
   navigationSidebarNotificationBadgeFontSize,
+  navigationSidebarNotificationBadgePaddingX,
   navigationSidebarNotificationBadgeBottom,
   navigationSidebarNotificationBadgeRight,
   navigationSidebarBorderRadius,
@@ -267,6 +277,10 @@ export {
   appsModalPaddingBottom,
   settingsModalHeight,
   settingsModalWidth,
+  confirmationButtonMinWidth,
+  settingsItemGap,
+  settingsSectionGap,
+  settingsTitleGap,
   borderRadiusRounded,
   avatarBorderRadius,
   moderatorAvatarBorderRadius,
