@@ -86,6 +86,8 @@ Live captions (automatic transcription and typed captions) are recorded per utte
 
 Speaker names follow the chat anonymization settings of the recording (`anonymize_chat` and `anonymize_chat_moderators` in `bigbluebutton.yml`, or the `meta_bbb-anonymize-chat` and `meta_bbb-anonymize-chat-moderators` create parameters).
 
+In `events.xml`, the captions are recorded with a new event; recordings made before this change are still processed as before. See [Changes to events.xml](#live-captions).
+
 ### Installation
 
 #### Docker Compose
@@ -146,7 +148,13 @@ The presentation files of a recording are named by the page id instead of the 1-
 
 The keys of `presentation_text.json` follow the text file names (`slide-{pageId}`). See [Page ids in recordings](/development/recording#page-ids-in-recordings) for the details of each event.
 
-Recordings made with BigBlueButton 4.1 record live captions as `CaptionUpdatedEvent` (module `CAPTION`; one event per update of a caption segment, with `captionId`, `userId`, `locale`, `captionType`, `text` and `isFinal`) instead of `EditCaptionHistoryEvent`. Each event carries the whole text of the segment at that update; see [Captions in the events outline](/development/recording#captions). Recordings from earlier versions are processed as before.
+#### Live captions
+
+Recordings made with BigBlueButton 4.1 record live captions per caption segment, as the live captions store them. A segment is one utterance of a speaker, or one typed caption. [Captions in the events outline](/development/recording#captions) describes each attribute and how to rebuild the captions of a recording from the events.
+
+- `CaptionUpdatedEvent` (new, module `CAPTION`): recorded for every update of a caption segment, with `captionId`, `userId`, `locale`, `captionType`, `text` and `isFinal`. `captionId` and `userId` together identify the segment. `text` holds the whole text of the segment at that update and replaces the text of the segment's previous update.
+- Typed captions (`captionType` `TYPED`, for example from a caption plugin) are recorded too, as one `CaptionUpdatedEvent` per caption with `isFinal` `true`. They were not recorded before.
+- `EditCaptionHistoryEvent` (module `CAPTION`) is no longer recorded. It held one shared text per language, edited by character position, without the speaker. Recordings made with earlier versions contain it and are processed as before.
 
 ### bbb-web properties changes
 
