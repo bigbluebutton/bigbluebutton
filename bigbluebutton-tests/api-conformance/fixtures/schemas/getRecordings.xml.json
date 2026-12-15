@@ -1,0 +1,358 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "getRecordings, XML",
+  "description": "Every recorded answer of this shape, as the recordings hold it: normalized, so masked values read <time>, <random> and so on. Made by bbb-conform schemas from the recordings: record the cases again and run it, rather than edit this file.",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/success"
+    },
+    {
+      "$ref": "#/$defs/error"
+    }
+  ],
+  "$defs": {
+    "success": {
+      "type": "object",
+      "properties": {
+        "response": {
+          "type": "object",
+          "properties": {
+            "returncode": {
+              "type": "string",
+              "enum": [
+                "SUCCESS"
+              ]
+            },
+            "recordings": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "recording": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "recordID": {
+                            "type": "string",
+                            "enum": [
+                              "<sha1(?)>-<time>",
+                              "<sha1(meetingID)>-<time>"
+                            ]
+                          },
+                          "meetingID": {
+                            "type": "string"
+                          },
+                          "internalMeetingID": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "isBreakout": {
+                            "type": "string",
+                            "enum": [
+                              "true",
+                              "false"
+                            ]
+                          },
+                          "published": {
+                            "type": "string",
+                            "enum": [
+                              "true",
+                              "false"
+                            ]
+                          },
+                          "state": {
+                            "type": "string"
+                          },
+                          "startTime": {
+                            "type": "string",
+                            "enum": [
+                              "<time>"
+                            ]
+                          },
+                          "endTime": {
+                            "type": "string",
+                            "enum": [
+                              "<time>"
+                            ]
+                          },
+                          "participants": {
+                            "type": "string",
+                            "pattern": "^-?[0-9]+$"
+                          },
+                          "rawSize": {
+                            "type": "string",
+                            "pattern": "^-?[0-9]+$"
+                          },
+                          "metadata": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "string"
+                            }
+                          },
+                          "breakout": {
+                            "type": "object",
+                            "properties": {
+                              "parentId": {
+                                "type": "string"
+                              },
+                              "sequence": {
+                                "type": "string",
+                                "pattern": "^-?[0-9]+$"
+                              },
+                              "freeJoin": {
+                                "type": "string",
+                                "enum": [
+                                  "true",
+                                  "false"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "parentId",
+                              "sequence",
+                              "freeJoin"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "size": {
+                            "type": "string",
+                            "pattern": "^-?[0-9]+$"
+                          },
+                          "playback": {
+                            "type": "object",
+                            "properties": {
+                              "format": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string"
+                                    },
+                                    "url": {
+                                      "type": "string"
+                                    },
+                                    "processingTime": {
+                                      "type": "string",
+                                      "pattern": "^-?[0-9]+$"
+                                    },
+                                    "length": {
+                                      "type": "string",
+                                      "pattern": "^-?[0-9]+$"
+                                    },
+                                    "size": {
+                                      "type": "string",
+                                      "pattern": "^-?[0-9]+$"
+                                    },
+                                    "preview": {
+                                      "type": "object",
+                                      "properties": {
+                                        "images": {
+                                          "type": "object",
+                                          "properties": {
+                                            "image": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "@alt": {
+                                                    "type": "string"
+                                                  },
+                                                  "@height": {
+                                                    "type": "string",
+                                                    "pattern": "^-?[0-9]+$"
+                                                  },
+                                                  "@width": {
+                                                    "type": "string",
+                                                    "pattern": "^-?[0-9]+$"
+                                                  },
+                                                  "#text": {
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "@alt",
+                                                  "@height",
+                                                  "@width",
+                                                  "#text"
+                                                ],
+                                                "additionalProperties": false
+                                              }
+                                            }
+                                          },
+                                          "required": [
+                                            "image"
+                                          ],
+                                          "additionalProperties": false
+                                        }
+                                      },
+                                      "required": [
+                                        "images"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "url",
+                                    "processingTime",
+                                    "length",
+                                    "size"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "format"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "data": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "format": {
+                                    "type": "object",
+                                    "properties": {
+                                      "type": {
+                                        "type": "string"
+                                      },
+                                      "url": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "type",
+                                      "url"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "required": [
+                                  "format"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "string",
+                                "enum": [
+                                  ""
+                                ]
+                              }
+                            ]
+                          },
+                          "breakoutRooms": {
+                            "type": "object",
+                            "properties": {
+                              "breakoutRoom": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": [
+                                    "<sha1(?)>-<time>"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "breakoutRoom"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "recordID",
+                          "meetingID",
+                          "internalMeetingID",
+                          "name",
+                          "isBreakout",
+                          "published",
+                          "state",
+                          "startTime",
+                          "endTime",
+                          "participants",
+                          "rawSize",
+                          "metadata",
+                          "breakout",
+                          "size",
+                          "playback",
+                          "data"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "recording"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    ""
+                  ]
+                }
+              ]
+            },
+            "messageKey": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            },
+            "totalElements": {
+              "type": "string",
+              "pattern": "^-?[0-9]+$"
+            }
+          },
+          "required": [
+            "returncode"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "response"
+      ],
+      "additionalProperties": false
+    },
+    "error": {
+      "type": "object",
+      "properties": {
+        "response": {
+          "type": "object",
+          "properties": {
+            "returncode": {
+              "type": "string",
+              "enum": [
+                "FAILED"
+              ]
+            },
+            "messageKey": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "returncode",
+            "messageKey",
+            "message"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "response"
+      ],
+      "additionalProperties": false
+    }
+  }
+}
