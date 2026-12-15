@@ -317,16 +317,16 @@
     },
     "org.bigbluebutton.api.domain": {
       "methods": {
-        "covered": 280,
-        "missed": 7
+        "covered": 281,
+        "missed": 6
       },
       "lines": {
-        "covered": 678,
-        "missed": 18
+        "covered": 681,
+        "missed": 15
       },
       "branches": {
-        "covered": 76,
-        "missed": 14
+        "covered": 77,
+        "missed": 13
       },
       "reached": [
         "BreakoutRoomsParams#<init>",
@@ -581,6 +581,7 @@
         "User#isModerator",
         "User#isPresenter",
         "User#isVoiceJoined",
+        "User#joined",
         "User#left",
         "User#setGuestStatus",
         "User#setLocked",
@@ -732,12 +733,12 @@
     },
     "org.bigbluebutton.api.model.request": {
       "methods": {
-        "covered": 101,
-        "missed": 2
+        "covered": 103,
+        "missed": 0
       },
       "lines": {
-        "covered": 218,
-        "missed": 2
+        "covered": 220,
+        "missed": 0
       },
       "branches": {
         "covered": 56,
@@ -782,6 +783,7 @@
         "InsertDocument$Params#getValue",
         "JoinMeeting#<init>",
         "JoinMeeting#convertParamsFromString",
+        "JoinMeeting#getSupportedContentTypes",
         "JoinMeeting#populateFromParamsMap",
         "JoinMeeting#setAuthString",
         "JoinMeeting#setCreateTimeString",
@@ -816,6 +818,7 @@
         "RequestWithChecksum#<init>",
         "RequestWithChecksum#convertParamsFromString",
         "RequestWithChecksum#getServletRequest",
+        "RequestWithChecksum#getSupportedContentTypes",
         "RequestWithSession#<init>",
         "RequestWithSession#getServletRequest",
         "RequestWithSession#getSupportedContentTypes",
@@ -886,8 +889,8 @@
         "missed": 6
       },
       "branches": {
-        "covered": 78,
-        "missed": 11
+        "covered": 79,
+        "missed": 10
       },
       "reached": [
         "ContentTypeValidator#<clinit>",
@@ -1001,16 +1004,16 @@
     },
     "org.bigbluebutton.api.service.impl": {
       "methods": {
-        "covered": 88,
-        "missed": 10
+        "covered": 89,
+        "missed": 9
       },
       "lines": {
-        "covered": 446,
-        "missed": 119
+        "covered": 450,
+        "missed": 115
       },
       "branches": {
-        "covered": 221,
-        "missed": 97
+        "covered": 225,
+        "missed": 93
       },
       "reached": [
         "BaseUrlRedirectValidator#<clinit>",
@@ -1029,6 +1032,7 @@
         "CallbackRedirectValidatorService#<init>",
         "ClientSettingsOverrideUrlValidator#<init>",
         "PluginRedirectValidatorService#<init>",
+        "PluginRedirectValidatorService#effectivePort",
         "PluginRedirectValidatorService#isUrlBypassed",
         "PluginRedirectValidatorService#setLocalPluginUrlPrefix",
         "PresRedirectValidator#<init>",
@@ -1900,12 +1904,12 @@
         "missed": 30
       },
       "lines": {
-        "covered": 1258,
-        "missed": 469
+        "covered": 1245,
+        "missed": 482
       },
       "branches": {
-        "covered": 265,
-        "missed": 251
+        "covered": 262,
+        "missed": 254
       },
       "reached": [
         "CountingPageException#<init>",
@@ -2243,12 +2247,12 @@
         "missed": 20
       },
       "lines": {
-        "covered": 1724,
-        "missed": 300
+        "covered": 1726,
+        "missed": 298
       },
       "branches": {
-        "covered": 1107,
-        "missed": 1127
+        "covered": 1108,
+        "missed": 1126
       },
       "reached": [
         "ApiController#<clinit>",
@@ -2668,16 +2672,16 @@
   },
   "total": {
     "methods": {
-      "covered": 2194,
-      "missed": 189
+      "covered": 2198,
+      "missed": 185
     },
     "lines": {
-      "covered": 9720,
-      "missed": 1706
+      "covered": 9718,
+      "missed": 1708
     },
     "branches": {
-      "covered": 3105,
-      "missed": 2205
+      "covered": 3109,
+      "missed": 2201
     }
   }
 }
