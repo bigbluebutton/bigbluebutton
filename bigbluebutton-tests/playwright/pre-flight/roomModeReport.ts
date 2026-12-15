@@ -9,16 +9,23 @@ import { readArchivedEvents, readRecordedEvents, type RecordedEvent } from '../c
 import { InitExtraPageOptionsProps } from '../user/multiusers';
 import {
   CLASS_CREATE_PARAMETER,
+  CLASS_ROOM_AS_CREATED,
   ensureProbe,
   expectRoomMode,
+  expectRoomModeRefusedWhenDisabled,
   openRoomModeTab,
   readRoomSettings,
   switchToMeeting,
 } from './roomMode';
-import { MEETING_APPLIED } from './roomModeApply';
-import { hasNoPanel, reloadsIntoRoom } from './roomModePanel';
+import { applyRoomMode, MEETING_APPLIED, MODE_IN_USE_NOTICE, MODE_SET_NOTICE } from './roomModeApply';
+import { hasNoPanel, reloadsIntoRoom, startsRoom } from './roomModePanel';
 import { expectRoomSettings, readLockSettings, RoomModeSwitch } from './roomModeSwitch';
-import { ROOM_MODE_PANEL_INIT_OPTIONS } from './util';
+import {
+  NO_PRE_FLIGHT_INIT_OPTIONS,
+  PRE_FLIGHT_DISABLED_CREATE_PARAMETER,
+  ROOM_MODE_PANEL_INIT_OPTIONS,
+  ROOM_MODES_DISABLED_CREATE_PARAMETER,
+} from './util';
 
 const ROOM_CONFIGURED_EVENT = 'RoomConfiguredEvent';
 
@@ -37,6 +44,16 @@ const readIds = async (page: Page): Promise<Ids> => {
   return { userId: rows[0].userId, meetingId: rows[0].meeting.meetingId };
 };
 
+// The runtime switch the record carries, read the way the client reads it.
+const ROOM_CONFIG_QUERY = queryDocument([field('meeting', [field('roomConfig')])]);
+
+const readRoomConfig = async (page: Page) => {
+  const data = await runQuery(page.page, ROOM_CONFIG_QUERY);
+  const rows = data.meeting as { roomConfig: Record<string, boolean> }[];
+  if (!rows?.length) throw new Error('meeting returned no rows');
+  return rows[0].roomConfig;
+};
+
 // The settings a room mode controls, read the way the client reads them, in the shape
 // the room keeps its creation values in (meeting.roomBaseSettings).
 const readModeSettings = async (page: Page) => {
@@ -53,6 +70,7 @@ const readModeSettings = async (page: Page) => {
       multiUserWhiteboardEnabled: room.multiUserWhiteboardEnabled,
     },
     voiceSettings: { muteOnStart: room.muteOnStart },
+    roomConfig: await readRoomConfig(page),
   };
 };
 
@@ -93,6 +111,58 @@ const expectRecordedAs = (event: RecordedEvent, expected: { roomMode: string; us
 };
 
 export class RoomModeReport extends RoomModeSwitch {
+  // A room created with room modes or the pre-flight disabled refuses a mode set
+  // straight through the API: it keeps no mode and records no apply.
+  async refusesModeWhenCreateDisablesIt(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
+    await test.step('Refused in a room created with room modes disabled', async () => {
+      await this.initModPageWithPanel(page, {
+        createParameter: `${ROOM_MODES_DISABLED_CREATE_PARAMETER}&meetingKeepEvents=true`,
+        ...options,
+      });
+      await ensureProbe(this.modPage);
+      await hasNoPanel(
+        this.modPage,
+        'should not display the room mode panel in a room created with room modes disabled',
+      );
+      await startsRoom(this.modPage);
+      await this.refusesModeAndRecordsNone('room modes');
+    });
+
+    // The room modes need the pre-flight, so turning it off takes them away too.
+    await test.step('Refused in a room created with the pre-flight disabled', async () => {
+      await this.initModPage(await this.newPageForNextRoom(), {
+        ...ROOM_MODE_PANEL_INIT_OPTIONS,
+        createParameter: `${PRE_FLIGHT_DISABLED_CREATE_PARAMETER}&meetingKeepEvents=true`,
+        ...options,
+      });
+      await this.modPage.hasElement(
+        e.layoutContainer,
+        'should join the meeting without the pre-flight',
+        ELEMENT_WAIT_EXTRA_LONG_TIME,
+      );
+      await ensureProbe(this.modPage);
+      await this.refusesModeAndRecordsNone('the pre-flight');
+    });
+  }
+
+  private async refusesModeAndRecordsNone(disabled: string) {
+    const { meetingId } = await readIds(this.modPage);
+    const events = readRecordedEvents(meetingId);
+    test.skip(!events, READ_EVENTS_SKIP_REASON);
+    expect(
+      events?.some(({ eventName }) => eventName === 'ParticipantJoinEvent'),
+      "should record the meeting's events, the moderator's join among them",
+    ).toBe(true);
+
+    await expectRoomModeRefusedWhenDisabled(this.modPage, disabled);
+    await expectRoomConfiguredCountStable(
+      this.modPage,
+      meetingId,
+      0,
+      `should record no room mode apply in a room created with ${disabled} disabled`,
+    );
+  }
+
   // Class started from the pre-flight, on a server whose recorded events the test can read.
   private async startsClassWithRecordedEvents(page: PlaywrightPage, options: InitExtraPageOptionsProps) {
     const startedAt = Date.now();
@@ -202,5 +272,52 @@ export class RoomModeReport extends RoomModeSwitch {
         ).toEqual(['class']);
       }).toPass({ timeout: ELEMENT_WAIT_TIME });
     });
+  }
+
+  // Two moderators claim a room that has no mode. The first claim is applied and recorded; the
+  // second changes nothing, records nothing, and its moderator is told. Sent one after the
+  // other, the claims reach akka in that order.
+  //
+  // The second claim asks for another mode, or for the one the first claim set. For the
+  // same one, the moderator is told the mode is in use.
+  async recordsOnlyTheWinningClaim(
+    page: PlaywrightPage,
+    options: InitExtraPageOptionsProps = {},
+    secondMode: 'meeting' | 'class' = 'meeting',
+  ) {
+    await this.initModPageWithPanel(page, { createParameter: KEEP_EVENTS_CREATE_PARAMETER, ...options });
+    await startsRoom(this.modPage);
+    await ensureProbe(this.modPage);
+    await expectRoomMode(this.modPage, '', 'should start the room with no mode');
+    const { userId, meetingId } = await readIds(this.modPage);
+    test.skip(!readRecordedEvents(meetingId), READ_EVENTS_SKIP_REASON);
+    await this.initModPage2(this.context, NO_PRE_FLIGHT_INIT_OPTIONS);
+    await this.modPage2.waitForSelector(e.layoutContainer, ELEMENT_WAIT_EXTRA_LONG_TIME);
+    await ensureProbe(this.modPage2);
+
+    const first = await applyRoomMode(this.modPage, 'class', { muteOnStart: true }, '');
+    expect(first.errors, 'should take the first claim').toEqual([]);
+    const second = await applyRoomMode(this.modPage2, secondMode, { multiUserWhiteboard: true }, '');
+    expect(second.errors, 'should take the second claim, which only the server can refuse').toEqual([]);
+
+    await expectRoomMode(this.modPage, 'class', 'should apply the first claim');
+    const [notice, otherNotice] =
+      secondMode === 'class' ? [MODE_IN_USE_NOTICE, MODE_SET_NOTICE] : [MODE_SET_NOTICE, MODE_IN_USE_NOTICE];
+    await this.modPage2.hasText(
+      e.toastContainer,
+      notice,
+      'should tell the moderator whose claim lost why',
+      ELEMENT_WAIT_LONGER_TIME,
+    );
+    await expect(
+      this.modPage2.page.locator(e.toastContainer, { hasText: otherNotice }),
+      'should give only the notice for the mode that won',
+    ).toHaveCount(0);
+    await expectRoomConfiguredCountStable(this.modPage, meetingId, 1, 'should record only the claim that won');
+    expectRecordedAs(readRoomConfigured(meetingId)[0], { roomMode: 'class', userId, meetingId });
+    expect(
+      await readRoomSettings(this.modPage),
+      'should keep the settings of the first claim, none of the second',
+    ).toEqual({ ...CLASS_ROOM_AS_CREATED, roomMode: 'class', muteOnStart: true });
   }
 }
