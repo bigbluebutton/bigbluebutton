@@ -5,6 +5,7 @@ on:
     paths:
       - "bbb-graphql-middleware/**"
       - "record-and-playback/core/**"
+      - "record-and-playback/presentation/scripts/caption/**"
       - "bigbluebutton-config/cron.daily/**"
       - "bbb-shared-notes-server/**"
       - "bbb-export-annotations/**"
@@ -39,8 +40,8 @@ jobs:
       LANG: C.UTF-8
     steps:
       - uses: actions/checkout@v5
-      - name: Ruby and the gems' build dependencies, as the package uses them
-        run: sudo apt-get update && sudo apt-get install -y ruby ruby-dev ruby-bundler libsystemd-dev zlib1g-dev
+      - name: Ruby, the gems' build dependencies and gen_webvtt's Python modules, as the package uses them
+        run: sudo apt-get update && sudo apt-get install -y ruby ruby-dev ruby-bundler libsystemd-dev zlib1g-dev python3-lxml python3-icu
       - name: Gems
         working-directory: record-and-playback/core
         run: bundle config set --local path vendor/bundle && bundle install
@@ -48,6 +49,13 @@ jobs:
       - name: Configuration tests
         working-directory: record-and-playback/core
         run: bundle exec ruby -Itest -Ilib -e 'ARGV.each { |f| require File.expand_path(f) }' test/recordandplayback/test_env_props.rb test/recordandplayback/test_config_yaml.rb test/recordandplayback/test_cron_formats.rb
+      - name: gen_webvtt tests
+        working-directory: record-and-playback/core
+        run: python3 -m unittest discover -s test/gen_webvtt -v
+      # The captions step, caption uploads and the presentation playback's caption tracks
+      - name: Caption tests
+        working-directory: record-and-playback/core
+        run: bundle exec ruby -Itest -Ilib test/recordandplayback/generators/test_captions.rb
 
   shared-notes-server:
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}

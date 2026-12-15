@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Regression tests for record-and-playback/core/scripts/utils/gen_webvtt.
 
-Run where the script's dependencies are installed (python3-lxml, python3-pyicu), e.g.
-on a BigBlueButton server:
+Run where the script's dependencies are installed (python3-lxml, python3-icu), e.g.
+on a BigBlueButton server or in the record-and-playback job of component-unit-tests.yml:
 
     python3 -m unittest discover -s record-and-playback/core/test/gen_webvtt -v
 
