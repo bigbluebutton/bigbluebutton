@@ -141,9 +141,14 @@ export class Timer extends MultiUsers {
     );
     expect(digits, 'should display the running stopwatch time in the mm:ss format').toMatch(/^00:\d{2}$/);
     const elapsedSeconds = Number(digits.split(':')[1]);
-    expect(readable, 'should expose the stopwatch time in a readable form to assistive technologies').toBe(
-      elapsedSeconds === 1 ? '1 second' : `${elapsedSeconds} seconds`,
+    expect(readable, 'should expose the elapsed stopwatch time in a readable form to assistive technologies').toBe(
+      `Time elapsed: ${elapsedSeconds === 1 ? '1 second' : `${elapsedSeconds} seconds`}`,
     );
+    await expect(
+      this.modPage.page.locator(e.stopwatchAccessibleTime),
+      'should expose the stopwatch time as a timer that is not announced on its own',
+    ).toHaveAttribute('role', 'timer');
+    await expect(this.modPage.page.locator(e.stopwatchAccessibleTime)).toHaveAttribute('aria-live', 'off');
     await this.modPage.waitAndClick(e.resetTimerStopwatch);
     await expect(async () => {
       const { r, b } = await this.getStartStopButtonColor();
@@ -243,27 +248,21 @@ export class Timer extends MultiUsers {
       'should restore the timer indicator after the regression check',
     );
 
-    // Blurring before start must clear the focus freeze, while a late focus capture
-    // must survive the arrow-button timeout and freeze when the countdown begins.
-    await this.modPage.page.getByRole('button', { name: 'Decrease seconds by 1' }).click();
+    // Starting while a field has the focus must not lose it: it moves to the Stop button
     await secondsInput.focus();
-    await this.modPage.page.waitForTimeout(1100);
-    const valueBeforeBlur = await secondsInput.inputValue();
-    await secondsInput.blur();
     await this.modPage.page.locator(e.startStopTimer).evaluate((button: HTMLButtonElement) => button.click());
     await expect(this.modPage.page.locator(e.startStopTimer)).toHaveText('Stop');
-    await this.modPage.page.waitForTimeout(1500);
-    await expect(secondsInput).not.toHaveValue(valueBeforeBlur);
-    await this.modPage.page.locator(e.startStopTimer).evaluate((button: HTMLButtonElement) => button.click());
-    await expect(this.modPage.page.locator(e.startStopTimer)).toHaveText('Start');
-
-    await secondsInput.focus();
-    const focusedBeforeStart = await secondsInput.inputValue();
-    await this.modPage.page.locator(e.startStopTimer).evaluate((button: HTMLButtonElement) => button.click());
-    await expect(this.modPage.page.locator(e.startStopTimer)).toHaveText('Stop');
-    await this.modPage.page.waitForTimeout(1500);
-    await expect(secondsInput).toHaveValue(focusedBeforeStart);
-    await secondsInput.blur();
+    await expect(
+      this.modPage.page.locator(e.startStopTimer),
+      'should move the focus to the stop button when it was on a field that gets disabled',
+    ).toBeFocused();
+    const timerAccessibleTime = this.modPage.page.locator(e.timerAccessibleTime);
+    await expect(
+      timerAccessibleTime,
+      'should expose the remaining time as a timer that is not announced on its own',
+    ).toHaveText(/^Time remaining: 10 minutes(?:, \d+ seconds?)?$/);
+    await expect(timerAccessibleTime).toHaveAttribute('role', 'timer');
+    await expect(timerAccessibleTime).toHaveAttribute('aria-live', 'off');
 
     // a running timer locks the inputs, which show the countdown
     await expect(timerIndicatorLocator).toHaveAccessibleName('Pause timer');
@@ -271,10 +270,12 @@ export class Timer extends MultiUsers {
       /^10 minutes(?:, \d+ seconds?)?$/,
     );
     await expect(timerIndicatorLocator).toHaveAccessibleDescription(/^10 minutes(?:, \d+ seconds?)?$/);
-    await expect(this.modPage.page.locator(e.timerHoursInput)).toHaveAttribute('aria-disabled', 'true');
-    await expect(this.modPage.page.locator(e.timerMinutesInput)).toHaveAttribute('aria-disabled', 'true');
-    await expect(this.modPage.page.locator(e.timerSecondsInput)).toHaveAttribute('aria-disabled', 'true');
-    await Timer.checkFocusedInputValueIsStable(this.modPage.page.locator(e.timerSecondsInput));
+    await expect(this.modPage.page.locator(e.timerHoursInput)).toBeDisabled();
+    await expect(this.modPage.page.locator(e.timerMinutesInput)).toBeDisabled();
+    await expect(this.modPage.page.locator(e.timerSecondsInput)).toBeDisabled();
+    await expect(this.modPage.page.locator(e.timerHoursInput)).toHaveAccessibleName('Hours');
+    await expect(this.modPage.page.locator(e.timerMinutesInput)).toHaveAccessibleName('Minutes');
+    await expect(this.modPage.page.locator(e.timerSecondsInput)).toHaveAccessibleName('Seconds');
     await expect
       .poll(() => this.timerInputsInSeconds(), { message: 'should count down on the timer inputs' })
       .toBeLessThan(630);
@@ -304,10 +305,10 @@ export class Timer extends MultiUsers {
 
     // resetting goes back to the duration that was set before starting
     await this.modPage.waitAndClick(e.resetTimerStopwatch);
-    await this.checkTimerInputs('00', '10', '29', 'should reset the timer inputs to the duration set before starting');
+    await this.checkTimerInputs('00', '10', '30', 'should reset the timer inputs to the duration set before starting');
     await this.modPage.hasText(
       e.timerIndicator,
-      /10:29/,
+      /10:30/,
       'should reset the timer indicator to the duration set before starting',
     );
 
@@ -583,20 +584,6 @@ export class Timer extends MultiUsers {
       ),
     );
     return Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds);
-  }
-
-  static async checkFocusedInputValueIsStable(locator: Locator) {
-    await locator.focus();
-    const focusedValue = await locator.inputValue();
-    const focusedValueText = await locator.getAttribute('aria-valuetext');
-    await locator.page().waitForTimeout(1500);
-    await expect(locator).toHaveValue(focusedValue);
-    await expect(locator).toHaveAttribute('aria-valuetext', focusedValueText ?? '');
-
-    await locator.blur();
-    await locator.page().waitForTimeout(1100);
-    await locator.focus();
-    await expect(locator).not.toHaveValue(focusedValue);
   }
 
   // A stopped counter must not move. Reading it once right after the stop can

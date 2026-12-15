@@ -2,6 +2,7 @@ import React, {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
@@ -123,6 +124,8 @@ const TimerPanelComponent: React.FC<TimerPanelProps> = ({
   const intl = useIntl();
   const layoutContextDispatch = layoutDispatch();
 
+  const controlsRef = useRef<HTMLDivElement>(null);
+
   const [lastSelectedTrack, setLastSelectedTrack] = useState<string | null>(null);
 
   useEffect(() => {
@@ -130,6 +133,10 @@ const TimerPanelComponent: React.FC<TimerPanelProps> = ({
       setLastSelectedTrack(songTrack);
     }
   }, [songTrack]);
+
+  const focusStartStopButton = useCallback(() => {
+    controlsRef.current?.querySelector<HTMLButtonElement>('button[data-test="startStopTimer"]')?.focus();
+  }, []);
 
   const switchTimer = (isStopwatch: boolean) => {
     timerSwitchMode({ variables: { stopwatch: isStopwatch } });
@@ -313,12 +320,13 @@ const TimerPanelComponent: React.FC<TimerPanelProps> = ({
             running={running}
             time={time}
             isPaused={isPaused}
+            onFieldsDisabled={focusStartStopButton}
           />
 
           {!stopwatch && timerMusicOptions}
 
           <Styled.FooterSeparator />
-          <Styled.ControlsContainer>
+          <Styled.ControlsContainer ref={controlsRef}>
             {controlButtons}
             {(running || isPaused) && (
               <Styled.ButtonRow>
