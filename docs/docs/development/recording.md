@@ -44,7 +44,7 @@ BigBlueButton processes the recordings in the following order:
 
 The Capture phase involves enabling the BigBlueButton modules (chat, presentation, video, voice, etc.) to emit events over an event bus for capture on the BigBlueButton server. Components that generate media (webcam, voice, deskshare) must also store their data streams on the server.
 
-Whiteboard, cursor, chat and other events are stored on Redis. Webcam videos (.flv) and deskshare videos (.flv) are recorded by Red5. The audio conference file (.wav) is recorded by FreeSWITCH. Shared notes are exported from bbb-shared-notes-server (BlockNote).
+Whiteboard, cursor, chat and other events are stored on Redis. Webcam and screen sharing streams are recorded by bbb-webrtc-recorder (from mediasoup). The audio conference file (.wav) is recorded by FreeSWITCH. Shared notes are exported from bbb-shared-notes-server (BlockNote).
 
 ### Archive
 
@@ -55,9 +55,9 @@ The Archive phase involves placing the captured media and events into a **raw** 
 ### Sanity
 
 The Sanity phase involves checking that all the archived files are _valid_ for processing. For example
-that media files have not zero length and events were archived.
+that media files have not zero length and events were archived. After Sanity, the captions step generates WebVTT caption files once for every format.
 
-![Record and Playback - Sanity](/img/diagrams/record-and-playback-service-diagram-rap-sanity.png)
+![Record and Playback - Sanity and Captions](/img/diagrams/record-and-playback-service-diagram-rap-sanity.png)
 
 ### Process
 
@@ -96,6 +96,8 @@ There is not a unique video file for playback in the **presentation** workflow.
 However, the **video** workflow can be used to generate that unique video file.
 This workflow is not enabled by default. [See section below](#deploying-other-formats) to
 learn how to enable it.
+
+![Record and Playback - Optional formats](/img/diagrams/record-and-playback-service-diagram-rap-optional-formats.png)
 
 ## Media storage
 
