@@ -1,7 +1,7 @@
 package org.bigbluebutton.core.models
 
 /**
- * Per-user sliding-window rate limiter for presentation upload-token requests.
+ * Per-user sliding-window rate limiter for upload-token requests (presentations and files).
  *
  * Each meeting owns one instance (held by LiveMeeting) and it is only ever
  * touched from that meeting's single MeetingActor thread, so no locking is
@@ -76,9 +76,6 @@ class UploadTokenRateLimiter {
 
 object UploadTokenRateLimiter {
 
-  // Matches the default of apps.presentationUploadTokenMaxRequests.
-  private val DefaultMaxRequests = 20
-
   // Rate-limit rejection rows written per user per window: enough for every refused file of a
   // large selection. Further refused files in the window get no row.
   val MaxRateLimitRowsPerWindow = 100
@@ -87,8 +84,9 @@ object UploadTokenRateLimiter {
    * How many rejection rows to keep per user: every row one window can produce, which is one
    * per admitted request (pod-full refusals) plus MaxRateLimitRowsPerWindow. Rows are deleted
    * oldest first, so none written within the current window is deleted. With the limit
-   * disabled nothing bounds pod-full refusals, so keep the default limit's worth.
+   * disabled nothing bounds pod-full refusals, so keep the default limit's worth, which each
+   * caller passes as defaultMaxRequests (the default of its own apps.*TokenMaxRequests key).
    */
-  def maxRejectionRows(maxRequests: Int): Int =
-    (if (maxRequests > 0) maxRequests else DefaultMaxRequests) + MaxRateLimitRowsPerWindow
+  def maxRejectionRows(maxRequests: Int, defaultMaxRequests: Int): Int =
+    (if (maxRequests > 0) maxRequests else defaultMaxRequests) + MaxRateLimitRowsPerWindow
 }

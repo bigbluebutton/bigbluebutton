@@ -71,12 +71,13 @@ class UploadTokenRateLimiterSpec extends AnyFlatSpec {
 
   it should "keep every row one window can produce" in {
     val rateLimitRows = UploadTokenRateLimiter.MaxRateLimitRowsPerWindow
-    assert(UploadTokenRateLimiter.maxRejectionRows(5) == 5 + rateLimitRows)
-    assert(UploadTokenRateLimiter.maxRejectionRows(200) == 200 + rateLimitRows)
+    assert(UploadTokenRateLimiter.maxRejectionRows(5, 20) == 5 + rateLimitRows)
+    assert(UploadTokenRateLimiter.maxRejectionRows(200, 20) == 200 + rateLimitRows)
   }
 
-  it should "fall back to the default limit when the limit is disabled" in {
+  it should "fall back to the default of the caller when the limit is disabled" in {
     val rateLimitRows = UploadTokenRateLimiter.MaxRateLimitRowsPerWindow
-    assert(UploadTokenRateLimiter.maxRejectionRows(0) == 20 + rateLimitRows)
+    assert(UploadTokenRateLimiter.maxRejectionRows(0, 20) == 20 + rateLimitRows)
+    assert(UploadTokenRateLimiter.maxRejectionRows(0, 60) == 60 + rateLimitRows)
   }
 }

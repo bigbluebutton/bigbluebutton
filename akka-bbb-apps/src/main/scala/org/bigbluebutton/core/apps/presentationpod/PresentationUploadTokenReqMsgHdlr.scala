@@ -72,7 +72,7 @@ trait PresentationUploadTokenReqMsgHdlr extends RightsManagementTrait {
         errorDetails
       )
 
-      val maxRows = UploadTokenRateLimiter.maxRejectionRows(presUploadTokenMaxRequests)
+      val maxRows = UploadTokenRateLimiter.maxRejectionRows(presUploadTokenMaxRequests, presUploadTokenDefaultMaxRequests)
       liveMeeting.presUploadRateLimiter.recordRejectionRow(userId, presentationId, maxRows)
         .foreach(expiredId => PresPresentationDAO.delete(meetingId, expiredId))
     }
@@ -108,7 +108,7 @@ trait PresentationUploadTokenReqMsgHdlr extends RightsManagementTrait {
           broadcastPresentationUploadTokenFailResp(msg)
           PresPresentationDAO.insertRefusedInsertRequest(meetingId, userId, msg.body.uploadTemporaryId, presentationId,
             msg.body.filename, key)
-          val maxRows = UploadTokenRateLimiter.maxRejectionRows(presUploadTokenMaxRequests)
+          val maxRows = UploadTokenRateLimiter.maxRejectionRows(presUploadTokenMaxRequests, presUploadTokenDefaultMaxRequests)
           liveMeeting.presUploadRateLimiter.recordRejectionRow(userId, presentationId, maxRows)
             .foreach(expiredId => PresPresentationDAO.delete(meetingId, expiredId))
           notifyInsertPages(meetingId, userId, "error", s"app.presentation.insertPages.error.$key",

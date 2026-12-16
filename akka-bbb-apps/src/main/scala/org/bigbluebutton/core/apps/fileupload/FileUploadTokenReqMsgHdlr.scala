@@ -28,7 +28,7 @@ trait FileUploadTokenReqMsgHdlr {
     )
     if (writeRow) {
       UserFileUploadTokenDAO.insert(meetingId, userId, msg.body.requestId, token, decision.errorCode)
-      val maxRows = UploadTokenRateLimiter.maxRejectionRows(fileUploadTokenMaxRequests)
+      val maxRows = UploadTokenRateLimiter.maxRejectionRows(fileUploadTokenMaxRequests, fileUploadTokenDefaultMaxRequests)
       liveMeeting.fileUploadRateLimiter.recordRejectionRow(userId, msg.body.requestId, maxRows)
         .foreach(requestId => UserFileUploadTokenDAO.delete(meetingId, userId, requestId))
     }

@@ -56,7 +56,7 @@ class ConnectionController {
     if (!verified) { finishFileUploadAuthorization(401); return }
     Meeting meeting = meetingService.getMeeting(token.meetingId)
     User user = meeting?.getUserById(verified.internalUserId)
-    if (!meeting || meeting.isForciblyEnded() || !user || user.hasLeft() || token.userId != verified.internalUserId || System.currentTimeMillis() - token.createdAt > 60000 || !meetingService.consumeFileUploadToken(uploadToken, token)) { finishFileUploadAuthorization(403); return }
+    if (!meeting || meeting.isForciblyEnded() || !user || user.hasLeft() || token.userId != verified.internalUserId || System.currentTimeMillis() - token.createdAt > MeetingService.FILE_UPLOAD_TOKEN_TTL_MS || !meetingService.consumeFileUploadToken(uploadToken, token)) { finishFileUploadAuthorization(403); return }
     response.addHeader('Meeting-Id', token.meetingId)
     response.addHeader('User-Id', token.userId)
     response.addHeader('Upload-Groups', token.groups.join(','))

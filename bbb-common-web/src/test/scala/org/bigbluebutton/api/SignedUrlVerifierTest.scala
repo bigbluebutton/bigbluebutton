@@ -41,16 +41,16 @@ class SignedUrlVerifierTest extends AnyFlatSpec with Matchers {
       "first-token",
       "second-token"
     )
-    verifier.verify(meetingId, "w_user", sign("first-token", message), message) should not be null
-    verifier.verify(meetingId, "w_user", sign("second-token", message), message) should not be null
-    verifier.verify(meetingId, "w_user", sign("other-token", message), message) shouldBe null
+    verifier.verifyWithToken(meetingId, "w_user", sign("first-token", message), message) should not be null
+    verifier.verifyWithToken(meetingId, "w_user", sign("second-token", message), message) should not be null
+    verifier.verifyWithToken(meetingId, "w_user", sign("other-token", message), message) shouldBe null
   }
 
   it should "reject malformed signatures and a changed upload message" in {
     val verifier = new SignedUrlVerifier(serviceWithSessions())
     val message = "/upload\ntoken"
-    verifier.verify(meetingId, "w_user", sign("first-token", message).toUpperCase, message) shouldBe null
-    verifier.verify(meetingId, "w_user", "a" * 63, message) shouldBe null
-    verifier.verify(meetingId, "w_user", sign("first-token", message), "/uploadtoken") shouldBe null
+    verifier.verifyWithToken(meetingId, "w_user", sign("first-token", message).toUpperCase, message) shouldBe null
+    verifier.verifyWithToken(meetingId, "w_user", "a" * 63, message) shouldBe null
+    verifier.verifyWithToken(meetingId, "w_user", sign("first-token", message), "/uploadtoken") shouldBe null
   }
 }

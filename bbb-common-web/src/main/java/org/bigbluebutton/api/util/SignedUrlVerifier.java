@@ -36,11 +36,6 @@ public class SignedUrlVerifier {
   }
 
   /** Verifies an HMAC-SHA256 message against every session key for the user in the meeting. */
-  public UserSession verify(String meetingId, String userId, String signature, String message) {
-    Verification verified = verifyWithToken(meetingId, userId, signature, message);
-    return verified == null ? null : verified.getSession();
-  }
-
   public Verification verifyWithToken(String meetingId, String userId, String signature, String message) {
     if (meetingId == null || userId == null || message == null || signature == null
         || !SIGNATURE.matcher(signature).matches()) {

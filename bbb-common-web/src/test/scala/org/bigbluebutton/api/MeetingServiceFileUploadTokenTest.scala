@@ -1,6 +1,7 @@
 package org.bigbluebutton.api
 
 import java.util.List
+import org.bigbluebutton.api.domain.UserSession
 import org.bigbluebutton.api.messaging.messages.FileUploadToken
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -26,5 +27,26 @@ class MeetingServiceFileUploadTokenTest extends AnyFlatSpec with Matchers {
     service.removeFileUploadTokensForMeeting("meeting-1")
     service.getFileUploadToken("first") shouldBe null
     service.getFileUploadToken("second") should not be null
+  }
+  "the session index" should "list the sessions of one user in one meeting" in {
+    val service = new MeetingService()
+    def session(meeting: String, user: String) = { val s = new UserSession(); s.meetingID = meeting; s.internalUserId = user; s }
+    service.addUserSession("tab-1", session("meeting-1", "user"))
+    service.addUserSession("tab-2", session("meeting-1", "user"))
+    service.addUserSession("other-user", session("meeting-1", "someone"))
+    service.addUserSession("other-meeting", session("meeting-2", "user"))
+    service.getUserSessionsWithUserId("meeting-1", "user").keySet should contain only ("tab-1", "tab-2")
+    service.getUserSessionsWithUserId("meeting-2", "user").keySet should contain only "other-meeting"
+    service.getUserSessionsWithUserId("meeting-1", "nobody") shouldBe empty
+  }
+  it should "forget a session that is replaced under another user or removed" in {
+    val service = new MeetingService()
+    def session(meeting: String, user: String) = { val s = new UserSession(); s.meetingID = meeting; s.internalUserId = user; s }
+    service.addUserSession("token", session("meeting-1", "first"))
+    service.addUserSession("token", session("meeting-1", "second"))
+    service.getUserSessionsWithUserId("meeting-1", "first") shouldBe empty
+    service.getUserSessionsWithUserId("meeting-1", "second").keySet should contain only "token"
+    service.removeUserSessionWithSessionToken("token")
+    service.getUserSessionsWithUserId("meeting-1", "second") shouldBe empty
   }
 }

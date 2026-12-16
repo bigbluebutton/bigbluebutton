@@ -117,6 +117,11 @@ public class MeetingService implements MessageListener {
 
   private final ConcurrentMap<String, PresentationUploadToken> uploadAuthzTokens;
   private final ConcurrentMap<String, FileUploadToken> fileUploadTokens;
+  // Session tokens by meeting and user, kept in step with `sessions` so that a signed file URL
+  // is checked against the sessions of one user instead of every session on the server.
+  private final ConcurrentMap<String, Set<String>> sessionTokensByUser;
+  /** How long an issued file upload token stays valid, shared with ConnectionController. */
+  public static final long FILE_UPLOAD_TOKEN_TTL_MS = 60_000;
   private long presentationUploadStartTimeout = 300000;
   private RejectedPresentationRegistry rejectedPresentations;
   private InsertPagesDeliveryService insertPagesDeliveryService;
@@ -130,10 +135,30 @@ public class MeetingService implements MessageListener {
     removedSessions = new ConcurrentHashMap<String, UserSessionBasicData>(8, 0.9f, 1);
     uploadAuthzTokens = new ConcurrentHashMap<String, PresentationUploadToken>(8, 0.9f, 1);
     fileUploadTokens = new ConcurrentHashMap<String, FileUploadToken>(8, 0.9f, 1);
+    sessionTokensByUser = new ConcurrentHashMap<String, Set<String>>(8, 0.9f, 1);
+  }
+
+  private static String userKey(String meetingId, String userId) {
+    return meetingId + '\u0000' + userId;
+  }
+
+  private void indexSession(String token, UserSession user) {
+    sessionTokensByUser
+        .computeIfAbsent(userKey(user.meetingID, user.internalUserId), key -> ConcurrentHashMap.newKeySet())
+        .add(token);
+  }
+
+  private void unindexSession(String token, UserSession user) {
+    if (user == null) return;
+    sessionTokensByUser.computeIfPresent(userKey(user.meetingID, user.internalUserId), (key, tokens) -> {
+      tokens.remove(token);
+      return tokens.isEmpty() ? null : tokens;
+    });
   }
 
   public void addUserSession(String token, UserSession user) {
-    sessions.put(token, user);
+    unindexSession(token, sessions.put(token, user));
+    indexSession(token, user);
   }
 
   public String getTokenByUserId(String internalUserId) {
@@ -195,20 +220,15 @@ public class MeetingService implements MessageListener {
 
   public Map<String, UserSession> getUserSessionsWithUserId(String meetingId, String userId) {
     Map<String, UserSession> matching = new HashMap<>();
-    sessions.forEach((sessionToken, userSession) -> {
-      if (meetingId.equals(userSession.meetingID) && userId.equals(userSession.internalUserId)) {
+    Set<String> tokens = sessionTokensByUser.get(userKey(meetingId, userId));
+    if (tokens == null) return matching;
+    for (String sessionToken : tokens) {
+      UserSession userSession = sessions.get(sessionToken);
+      if (userSession != null && meetingId.equals(userSession.meetingID) && userId.equals(userSession.internalUserId)) {
         matching.put(sessionToken, userSession);
       }
-    });
+    }
     return matching;
-  }
-
-  public String getSessionToken(UserSession session) {
-    return sessions.entrySet().stream()
-        .filter(entry -> entry.getValue() == session)
-        .map(Map.Entry::getKey)
-        .findFirst()
-        .orElse(null);
   }
 
   public Map<String, String> fileUploadQuotaHeaders(Meeting meeting, UserSession session) {
@@ -246,7 +266,7 @@ public class MeetingService implements MessageListener {
   }
 
   void processFileUploadToken(FileUploadToken token) {
-    long cutoff = System.currentTimeMillis() - 60_000;
+    long cutoff = System.currentTimeMillis() - FILE_UPLOAD_TOKEN_TTL_MS;
     fileUploadTokens.values().removeIf(existing -> existing.createdAt < cutoff);
     fileUploadTokens.put(token.token, token);
   }
@@ -289,7 +309,7 @@ public class MeetingService implements MessageListener {
       removedUser.sessionToken = us.authToken;
       removedUser.role = us.role;
       removedSessions.put(token, removedUser);
-      sessions.remove(token);
+      unindexSession(token, sessions.remove(token));
     } else {
       log.debug("Not found token={}", token);
     }
