@@ -55,56 +55,54 @@ export const hasAudioTracks = (stream: MediaStream | null): stream is MediaStrea
   !!stream && typeof stream.getAudioTracks === 'function' && stream.getAudioTracks().length > 0
 );
 
+interface MicSampler {
+  listeners: Set<MicVolumeListener>;
+  stop: () => void;
+}
+
+// Samples a clone with its tracks enabled, so the user is heard while muted
+// too (muting disables the tracks of the stream being sent).
+const startSampler = (sourceStream: MediaStream): MicSampler => {
+  const interval = window.meetingClientSettings?.public?.media?.audio?.micActivitySampleInterval
+    ?? DEFAULT_SAMPLE_INTERVAL;
+  const listeners = new Set<MicVolumeListener>();
+  const sampledStream = sourceStream.clone();
+  sampledStream.getAudioTracks().forEach((track) => {
+    // eslint-disable-next-line no-param-reassign
+    track.enabled = true;
+  });
+  const harker: Harker | null = hark(sampledStream, { interval });
+  harker?.on('volume_change', (volume: number) => {
+    listeners.forEach((listener) => listener(volume));
+  });
+
+  return {
+    listeners,
+    stop: () => {
+      harker?.stop();
+      sampledStream.getTracks().forEach((track) => track.stop());
+    },
+  };
+};
+
+// Listeners of the same stream share one sampler.
 class MicActivityMonitor {
-  private readonly listeners = new Set<MicVolumeListener>();
-
-  private sourceStream: MediaStream | null = null;
-
-  private sampledStream: MediaStream | null = null;
-
-  private harker: Harker | null = null;
+  private readonly samplers = new Map<MediaStream, MicSampler>();
 
   subscribe(stream: MediaStream, listener: MicVolumeListener): Unsubscribe {
-    this.listeners.add(listener);
-    if (stream !== this.sourceStream) {
-      this.sourceStream = stream;
-      this.stopSampling();
-    }
-    if (!this.harker) this.startSampling();
+    if (!hasAudioTracks(stream)) return () => {};
+
+    const sampler = this.samplers.get(stream) ?? startSampler(stream);
+    this.samplers.set(stream, sampler);
+    sampler.listeners.add(listener);
 
     return () => {
-      this.listeners.delete(listener);
-      if (this.listeners.size === 0) {
-        this.stopSampling();
-        this.sourceStream = null;
+      const wasSubscribed = sampler.listeners.delete(listener);
+      if (wasSubscribed && sampler.listeners.size === 0) {
+        sampler.stop();
+        this.samplers.delete(stream);
       }
     };
-  }
-
-  // Samples a clone with its tracks enabled, so the user is heard while muted
-  // too (muting disables the tracks of the stream being sent).
-  private startSampling() {
-    if (!hasAudioTracks(this.sourceStream) || this.listeners.size === 0) return;
-
-    const interval = window.meetingClientSettings?.public?.media?.audio?.micActivitySampleInterval
-      ?? DEFAULT_SAMPLE_INTERVAL;
-
-    this.sampledStream = this.sourceStream.clone();
-    this.sampledStream.getAudioTracks().forEach((track) => {
-      // eslint-disable-next-line no-param-reassign
-      track.enabled = true;
-    });
-    this.harker = hark(this.sampledStream, { interval });
-    this.harker?.on('volume_change', (volume: number) => {
-      this.listeners.forEach((listener) => listener(volume));
-    });
-  }
-
-  private stopSampling() {
-    this.harker?.stop();
-    this.sampledStream?.getTracks().forEach((track) => track.stop());
-    this.harker = null;
-    this.sampledStream = null;
   }
 }
 
