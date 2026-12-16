@@ -542,7 +542,7 @@ export const elements = {
   toastContainer: 'div[data-test="toastContainer"]',
 
   // Smart triggers
-  mutedAlert: 'div[data-test="mutedAlert"]',
+  mutedAlert: 'button[data-test="mutedAlert"]',
   presentationStatusInfo: 'span[data-test="presentationStatusInfo"]',
   processingPresentationItem: 'span[data-test="processingPresentationItem"]',
   uploadDoneIcon: 'i[data-test="uploadDoneIcon"]',
