@@ -13,7 +13,6 @@ import {
 import { throttle } from 'radash';
 import {
   CURRENT_PRESENTATION_PAGE_SUBSCRIPTION,
-  CURRENT_PAGE_WRITERS_SUBSCRIPTION,
 } from './queries';
 import {
   initDefaultPages,
@@ -44,7 +43,7 @@ import {
   PRESENTATION_SET_PAGE,
   PRESENTATION_PUBLISH_CURSOR,
 } from '../presentation/mutations';
-import { useMergedCursorData } from './hooks.ts';
+import { useMergedCursorData, useWhiteboardWriters } from './hooks.ts';
 import useDeduplicatedSubscription from '../../core/hooks/useDeduplicatedSubscription';
 import MediaService from '/imports/ui/components/media/service';
 import { debounce } from '/imports/utils/debounce';
@@ -216,14 +215,7 @@ const WhiteboardContainer = (props) => {
 
   const presentationId = currentPresentationPage?.presentationId;
 
-  const { data: whiteboardWritersData } = useDeduplicatedSubscription(
-    CURRENT_PAGE_WRITERS_SUBSCRIPTION,
-    {
-      skip: !curPageId,
-    },
-  );
-
-  const whiteboardWriters = whiteboardWritersData?.user_whiteboardWriteAccess || [];
+  const whiteboardWriters = useWhiteboardWriters(!curPageId);
   const wBAccessChanged = usePrevious(hasWBAccess) !== hasWBAccess;
 
   const [presentationSetZoom] = useMutation(PRESENTATION_SET_ZOOM);

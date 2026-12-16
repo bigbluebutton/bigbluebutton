@@ -1,13 +1,16 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
   CursorCoordinates,
   CursorCoordinatesResponse,
   CURRENT_CURSORS_SUBSCRIPTION,
   CURRENT_PAGE_CURSORS_COORDINATES_STREAM,
+  CURRENT_PAGE_WRITERS_SUBSCRIPTION,
+  CurrentPageWritersResponse,
   UserWhiteboardCursor,
   UserWhiteboardCursorResponse,
 } from './queries';
 import useDeduplicatedSubscription from '../../core/hooks/useDeduplicatedSubscription';
+import useCurrentUser from '/imports/ui/core/hooks/useCurrentUser';
 import useMeeting from '/imports/ui/core/hooks/useMeeting';
 import { filterByMeetingId } from '/imports/ui/core/utils/subscriptionFilters';
 
@@ -103,6 +106,41 @@ export const useMergedCursorData = () => {
   return userCursorMerged;
 };
 
+// CURRENT_PAGE_WRITERS_SUBSCRIPTION is answered once for the whole meeting, so while
+// hideViewersAnnotation is on it does not list the current user to themself when they are a locked
+// viewer. Their own access is taken from user_current.
+export const useWhiteboardWriters = (skip: boolean) => {
+  const { data } = useDeduplicatedSubscription<CurrentPageWritersResponse>(
+    CURRENT_PAGE_WRITERS_SUBSCRIPTION,
+    { skip },
+  );
+  const { data: currentUser } = useCurrentUser((u) => ({
+    userId: u.userId,
+    name: u.name,
+    presenter: u.presenter,
+    isModerator: u.isModerator,
+    whiteboardWriteAccess: u.whiteboardWriteAccess,
+  }));
+
+  return useMemo(() => {
+    const writers = data?.user_whiteboardWriteAccess ?? [];
+    if (
+      !data
+      || !currentUser?.userId
+      || !(currentUser.whiteboardWriteAccess || currentUser.presenter)
+      || writers.some((writer) => writer.userId === currentUser.userId)
+    ) return writers;
+
+    return [...writers, {
+      userId: currentUser.userId,
+      name: currentUser.name ?? '',
+      presenter: currentUser.presenter ?? false,
+      isModerator: currentUser.isModerator ?? false,
+    }];
+  }, [data, currentUser]);
+};
+
 export default {
+  useWhiteboardWriters,
   useMergedCursorData,
 };

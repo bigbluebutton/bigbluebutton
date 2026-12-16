@@ -259,6 +259,7 @@ Permission: Restricted by Lock Settings
 - `user: Object` [Type User](#type-user)
 
 ## Type: pres_annotation_history_curr
+Permission: Restricted by Lock Settings. A locked viewer does not get their own annotations here: use `pres_annotation_curr`
 ### Fields:
 - `annotationId`
 - `annotationInfo`
@@ -270,7 +271,7 @@ Permission: Restricted by Lock Settings
 - `user: Object` [Type User](#type-user)
 
 ## Type: user_camera
-Permission: Restricted by Lock Settings
+Permission: Restricted by Lock Settings. A locked viewer does not get their own cameras here: use `user_current.cameras`
 ### Fields:
 - `contentType`
 - `hasAudio`
@@ -279,7 +280,7 @@ Permission: Restricted by Lock Settings
 - `userId`
 ### Relationships:
 - `user: Object` [Type User](#type-user)
-- `voice: Object` [Type user_voice](#type-user_voice)
+- `voice: Object` **Type user_list_voice** (same fields as [user_voice](#type-user_voice), never filtered by the current user)
 
 ## Type: breakoutRoom_user
 Permission: Restricted to User Viewing Self-Related Data
@@ -784,7 +785,7 @@ Permission: Restricted to Moderators or the User Viewing Self-Related Data
 - `user: Object` [Type User](#type-user)
 
 ## Type: user_reaction
-Permission: Restricted by Lock Settings
+Permission: Restricted by Lock Settings. A locked viewer does not get their own reactions here: use `user_current.reactionEmoji`
 ### Fields:
 - `createdAt`
 - `expiresAt`

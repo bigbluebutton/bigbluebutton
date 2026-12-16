@@ -67,6 +67,8 @@ subscription userCurrentSubscription {
       spoke
       listenOnly
       deafened
+      floor
+      lastFloorTime
       listenOnlyInputDevice
     }
     userLockSettings {

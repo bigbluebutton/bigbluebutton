@@ -46,5 +46,3 @@ select_permissions:
                           _eq: X-Hasura-MeetingId
                       - hideViewersAnnotation:
                           _eq: false
-              - userId:
-                  _eq: X-Hasura-LockedUserId

@@ -23,10 +23,12 @@ import { DEVICE_TYPE } from '/imports/ui/components/layout/enums';
 import MediaService from '../media/service';
 import {
   CURRENT_PRESENTATION_PAGE_SUBSCRIPTION,
-  CURRENT_PAGE_WRITERS_SUBSCRIPTION,
   ANNOTATION_HISTORY_STREAM,
+  OWN_AND_VISIBLE_ANNOTATIONS_STREAM,
   CURRENT_PAGE_ANNOTATIONS_QUERY,
 } from '/imports/ui/components/whiteboard/queries';
+import { useWhiteboardWriters } from '../whiteboard/hooks.ts';
+import useLockContext from '/imports/ui/components/lock-viewers/hooks/useLockContext';
 import useMeeting from '/imports/ui/core/hooks/useMeeting';
 import useCurrentUser from '/imports/ui/core/hooks/useCurrentUser';
 import { USER_SET_WHITEBOARD_WRITE_ACCESS } from './mutations';
@@ -68,12 +70,7 @@ const PresentationContainer = ({
     usersPolicies: m.usersPolicies,
   }));
 
-  const { data: whiteboardWritersData } = useDeduplicatedSubscription(
-    CURRENT_PAGE_WRITERS_SUBSCRIPTION,
-    {
-      skip: !currentPresentationPage?.pageId,
-    },
-  );
+  const whiteboardWriters = useWhiteboardWriters(!currentPresentationPage?.pageId);
 
   const restoreOnUpdate = getFromUserSettings(
     FORCE_RESTORE_PRESENTATION_ON_NEW_EVENTS,
@@ -108,14 +105,50 @@ const PresentationContainer = ({
     }, new Date(0)).toISOString();
   }, [initialPageAnnotations, currentMeeting?.createdTime]);
 
+  const { data: currentUser } = useCurrentUser((user) => ({
+    presenter: user.presenter,
+    userId: user.userId,
+    isModerator: user.isModerator,
+    whiteboardWriteAccess: user.whiteboardWriteAccess,
+  }));
+
+  const { userLocks } = useLockContext();
+  // The shared stream would not echo the shapes of a locked viewer back to them while the viewers'
+  // annotations are hidden, so the ones who can draw use a per-user stream.
+  const needsOwnAnnotationsStream = userLocks.hideViewersAnnotation
+    && !!(currentUser?.whiteboardWriteAccess || currentUser?.presenter);
+
   const canStream = !!lastUpdatedAt;
   const lastSeenEventAt = useRef(0);
+  // Where the stream got to since the annotations were last fetched
+  const streamPosition = useRef({ annotations: null, updatedAt: null });
+  // Changing streams continues from the last event received, not from the fetched annotations
+  const streamStartAt = useMemo(() => (
+    streamPosition.current.annotations === initialPageAnnotations
+      ? streamPosition.current.updatedAt ?? lastUpdatedAt
+      : lastUpdatedAt
+  ), [initialPageAnnotations, lastUpdatedAt, needsOwnAnnotationsStream]);
 
-  useSubscription(ANNOTATION_HISTORY_STREAM, {
-    variables: { pageId: currentPageId, updatedAt: lastUpdatedAt },
+  useSubscription(needsOwnAnnotationsStream
+    ? OWN_AND_VISIBLE_ANNOTATIONS_STREAM
+    : ANNOTATION_HISTORY_STREAM, {
+    variables: { pageId: currentPageId, updatedAt: streamStartAt },
     skip: !currentPageId || !canStream,
     onData: ({ data: subscriptionData }) => {
-      const annotationStream = subscriptionData.data?.pres_annotation_history_curr_stream || [];
+      const annotationStream = subscriptionData.data?.pres_annotation_history_curr_stream
+        ?? subscriptionData.data?.pres_annotation_curr_stream?.map((row) => ({
+          ...row,
+          updatedAt: row.lastUpdatedAt,
+          annotationInfo: row.annotationInfo ? JSON.parse(row.annotationInfo) : null,
+        }))
+        ?? [];
+      if (annotationStream.length > 0) {
+        streamPosition.current = {
+          annotations: initialPageAnnotations,
+          // ordered by the server: the last row is the newest one
+          updatedAt: annotationStream[annotationStream.length - 1].updatedAt,
+        };
+      }
       // A batch with nothing newer than where the stream started, or than what
       // it already delivered, is a replay and must not restore the presentation.
       const newestInBatch = annotationStream.reduce(
@@ -173,10 +206,8 @@ const PresentationContainer = ({
   const isViewersAnnotationsLocked = meeting ? meeting.lockSettings?.hideViewersAnnotation : true;
 
   const multiUserData = {
-    active: whiteboardWritersData?.user_whiteboardWriteAccess?.filter(
-      (u) => !u.presenter,
-    ).length > 0,
-    size: whiteboardWritersData?.user_whiteboardWriteAccess?.length || 0,
+    active: whiteboardWriters.some((u) => !u.presenter),
+    size: whiteboardWriters.length,
   };
 
   const currentSlide = currentPresentationPage ? {
@@ -251,12 +282,6 @@ const PresentationContainer = ({
 
   const isIphone = !!(navigator.userAgent.match(/iPhone/i));
 
-  const { data: currentUser } = useCurrentUser((user) => ({
-    presenter: user.presenter,
-    userId: user.userId,
-    isModerator: user.isModerator,
-    whiteboardWriteAccess: user.whiteboardWriteAccess,
-  }));
   const userIsPresenter = currentUser?.presenter;
 
   const presentationAreaSize = {

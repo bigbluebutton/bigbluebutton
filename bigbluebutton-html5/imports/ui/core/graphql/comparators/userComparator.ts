@@ -81,8 +81,10 @@ export const userComparator = (a?: Partial<User>, b?: Partial<User>): boolean =>
   if ((abr?.totalOfShowInvitation ?? 0) !== (bbr?.totalOfShowInvitation ?? 0)) return false;
   if ((abr?.totalOfJoinURL ?? 0) !== (bbr?.totalOfJoinURL ?? 0)) return false;
 
-  // cameras length should be a good proxy for camera state changes
-  if (((a.cameras ?? []).length) !== ((b.cameras ?? []).length)) return false;
+  const aCameras = a.cameras ?? [];
+  const bCameras = b.cameras ?? [];
+  if (aCameras.length !== bCameras.length) return false;
+  if (aCameras.some((camera, i) => camera.streamId !== bCameras[i].streamId)) return false;
 
   const av = a.voice;
   const bv = b.voice;
@@ -90,6 +92,8 @@ export const userComparator = (a?: Partial<User>, b?: Partial<User>): boolean =>
   if ((av?.spoke ?? false) !== (bv?.spoke ?? false)) return false;
   if ((av?.listenOnly ?? false) !== (bv?.listenOnly ?? false)) return false;
   if ((av?.deafened ?? false) !== (bv?.deafened ?? false)) return false;
+  if ((av?.floor ?? false) !== (bv?.floor ?? false)) return false;
+  if ((av?.lastFloorTime ?? '') !== (bv?.lastFloorTime ?? '')) return false;
   if ((av?.listenOnlyInputDevice ?? '') !== (bv?.listenOnlyInputDevice ?? '')) return false;
 
   const auls = a.userLockSettings;
