@@ -343,6 +343,44 @@ export class RoomModeSwitch extends RoomModePanel {
     );
   }
 
+  // Demoted with the settings open on a tab after the room modes tab: the
+  // window keeps that tab, and the pick left in the room modes tab goes with it.
+  async demotedKeepsTheSelectedTab(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
+    await this.startsClass(page, options);
+    await this.initModPage2(this.context, NO_PRE_FLIGHT_INIT_OPTIONS);
+    await this.modPage2.waitForSelector(e.layoutContainer, ELEMENT_WAIT_EXTRA_LONG_TIME);
+
+    await openRoomModeTab(this.modPage);
+    await this.modPage.waitAndClick(e.settingsRoomModeMeeting);
+    await this.modPage.waitAndClick(e.aboutTabButton);
+    await expect(this.modPage.page.locator(e.aboutTabButton), 'should select the about tab').toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+
+    await this.modPage2.waitAndClick(e.usersListSidebarButton);
+    await this.modPage2.waitAndClick(e.otherUserMoreOptionsButton);
+    await this.modPage2.waitAndClick(e.demoteToViewer);
+
+    await expect(
+      this.modPage.page.locator(e.settingsRoomModeTab),
+      'should drop the room modes tab once demoted',
+    ).toHaveCount(0, { timeout: ELEMENT_WAIT_LONGER_TIME });
+    await expect(this.modPage.page.locator(e.aboutTabButton), 'should keep the about tab selected').toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(
+      this.modPage.page.locator('[role="tabpanel"].is-selected'),
+      'should keep a tab panel on display',
+    ).toHaveCount(1);
+
+    await this.modPage.page.keyboard.press('Escape');
+    await this.modPage.wasRemoved(e.saveSettingsButton, 'should close without asking about the dropped pick');
+    await expect(this.modPage.page.locator(e.unsavedChangesIgnore), 'should not ask about the pick').toHaveCount(0);
+    await expectRoomMode(this.modPage, 'class', 'should keep the class mode');
+  }
+
   // A second moderator arriving after the switch applies nothing.
   async secondModeratorDoesNotReapply(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
     await this.startsClass(page, options);

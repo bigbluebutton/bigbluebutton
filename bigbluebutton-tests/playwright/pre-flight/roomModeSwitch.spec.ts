@@ -40,4 +40,9 @@ test.describe.parallel('Room mode change during the session: nothing applied aga
     const roomMode = new RoomModeSwitch(browser, context);
     await roomMode.secondModeratorDoesNotReapply(page, { testInfo });
   });
+
+  test('A demoted moderator keeps the selected settings tab', async ({ browser, context, page }, testInfo) => {
+    const roomMode = new RoomModeSwitch(browser, context);
+    await roomMode.demotedKeepsTheSelectedTab(page, { testInfo });
+  });
 });

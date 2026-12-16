@@ -183,7 +183,7 @@ class Settings extends Component {
     } = props;
 
     const tabs = this.getVisibleTabs();
-    const resolvedTabIndex = tabs.indexOf(selectedTab);
+    const isTabVisible = tabs.includes(selectedTab);
     // Not part of the settings: the devices live in the audio manager.
     const audioDeviceSelection = getAudioDeviceSelection();
     // Restored on close. Kept out of the saved settings: the application tab only
@@ -204,7 +204,9 @@ class Settings extends Component {
       },
       audioDeviceSelection,
       savedAudioDeviceSelection: audioDeviceSelection,
-      selectedTab: resolvedTabIndex >= 0 ? resolvedTabIndex : 0,
+      // Kept by id, not by index: the room modes tab comes and goes with the
+      // user's role, and the tabs after it would shift by one.
+      selectedTab: isTabVisible ? selectedTab : tabs[0],
       unsavedModalOpen: false,
       // Keys edited away from their saved value: one edit must not clear another's.
       unsavedKeys: initialRoomModeChange && isRoomModeChangePending(initialRoomModeChange, roomMode)
@@ -222,7 +224,7 @@ class Settings extends Component {
     this.roomModeApply = null;
     // A tab asked for on open may be gated on data still loading (the room
     // modes tab waits for the current user): selected once it shows up.
-    this.pendingTab = resolvedTabIndex >= 0 ? null : selectedTab;
+    this.pendingTab = isTabVisible ? null : selectedTab;
 
     this.updateSettings = props.updateSettings;
     this.handleUpdateSettings = this.handleUpdateSettings.bind(this);
@@ -267,12 +269,30 @@ class Settings extends Component {
     });
   }
 
-  componentDidUpdate() {
-    if (this.pendingTab == null) return;
-    const index = this.getVisibleTabs().indexOf(this.pendingTab);
-    if (index < 0) return;
-    this.pendingTab = null;
-    this.setState({ selectedTab: index });
+  componentDidUpdate(prevProps) {
+    const { isRoomModeTabEnabled } = this.props;
+    const { selectedTab } = this.state;
+    const tabs = this.getVisibleTabs();
+
+    // The room modes tab went away (the moderator was demoted): a pick left in
+    // it can no longer be seen, so it is dropped with the tab.
+    if (prevProps.isRoomModeTabEnabled && !isRoomModeTabEnabled) {
+      this.setState((prevState) => ({
+        roomModeChange: { pick: null, edits: {} },
+        roomModeEditing: false,
+        unsavedKeys: Settings.markUnsaved(prevState.unsavedKeys, 'roomMode', false),
+      }));
+    }
+
+    if (this.pendingTab != null && tabs.includes(this.pendingTab)) {
+      const tab = this.pendingTab;
+      this.pendingTab = null;
+      this.setState({ selectedTab: tab });
+      return;
+    }
+
+    // The selected tab is gone: fall back to the first one.
+    if (!tabs.includes(selectedTab)) this.setState({ selectedTab: tabs[0] });
   }
 
   handleUpdateSettings(key, newSettings) {
@@ -356,14 +376,14 @@ class Settings extends Component {
     this.performClose();
   }
 
-  handleSelectTab(tab) {
+  handleSelectTab(index) {
     const { roomModeApplying } = this.state;
 
     // The window stays on the room modes tab until its change lands or fails.
     if (roomModeApplying) return;
     this.pendingTab = null;
     this.setState({
-      selectedTab: tab,
+      selectedTab: this.getVisibleTabs()[index],
     });
   }
 
@@ -598,7 +618,7 @@ class Settings extends Component {
     return (
       <Styled.SettingsTabs
         onSelect={this.handleSelectTab}
-        selectedIndex={selectedTab}
+        selectedIndex={Math.max(tabs.indexOf(selectedTab), 0)}
       >
         <Styled.SettingsTabList>
           {tabs.map((tabId) => {
@@ -642,7 +662,8 @@ class Settings extends Component {
     } = this.state;
     const { roomMode } = this.props;
     // The room modes tab applies its pick to the room instead of saving settings.
-    const onRoomModeTab = this.getVisibleTabs()[selectedTab] === SETTINGS_TABS.ROOM_MODE;
+    const onRoomModeTab = selectedTab === SETTINGS_TABS.ROOM_MODE
+      && this.getVisibleTabs().includes(SETTINGS_TABS.ROOM_MODE);
 
     if (unsavedModalOpen) {
       return (
