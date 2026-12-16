@@ -322,7 +322,12 @@ class App extends React.Component {
           if (!response.ok) throw new Error('not found');
           return response.json();
         })
-        .then(handleSuccess)
+        .then((json) => {
+          // dataFetchUrl can point to any JSON file
+          const isReport = json?.users && Object.values(json.users).every((user) => user?.intIds);
+          if (!isReport) throw new Error('not a report');
+          handleSuccess(json);
+        })
         .catch(handleFailure);
     } else if (learningDashboardAccessToken !== '') {
       fetch(`${meetingId}/${learningDashboardAccessToken}/learning_dashboard_data.json`)
