@@ -344,6 +344,7 @@ class PresentationController {
       log.warn "Ignoring is_downloadable=true: downloadPresentationOriginalFile is disabled for meeting ${meetingId}"
       isDownloadable = false
     }
+    def expandAnimations = params.boolean('expand_animations')
     def podId = presUploadToken.podId
     if (params.pod_id != null && params.pod_id != podId) {
       log.warn("Ignoring pod_id parameter that does not match the upload token." +
@@ -416,6 +417,23 @@ class PresentationController {
     )
     uploadedPres.setSystemUpload(presUploadToken.isSystemUpload())
     if (isPresentationMimeTypeValid) {
+      if (expandAnimations && filenameExt.equalsIgnoreCase("pptx")) {
+        File marker = new File(pres.absolutePath + ".expand-animations")
+        try {
+          if (!marker.createNewFile() && !marker.isFile()) {
+            throw new IOException("Unable to create PowerPoint animation expansion marker")
+          }
+          log.info("PowerPoint animation expansion requested for " + presFilename + " (presId: " + presId + ")")
+        } catch (IOException e) {
+          log.error("Unable to create PowerPoint animation expansion marker for " + presFilename, e)
+          org.bigbluebutton.presentation.Util.deleteDirectoryFromFileHandlingErrors(pres)
+          response.status = 500
+          response.addHeader("Cache-Control", "no-cache")
+          response.contentType = 'text/plain'
+          response.outputStream << 'upload-failed'
+          return
+        }
+      }
       if (isDownloadable) {
         log.debug "@Setting file to be downloadable..."
         uploadedPres.setDownloadable();
