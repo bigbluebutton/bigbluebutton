@@ -288,7 +288,7 @@ public class InsertPagesDeliveryService {
     private static boolean isFailure(IDocConversionMsg msg) {
         return msg instanceof DocInvalidMimeType || msg instanceof UploadFileVirusMessage
                 || msg instanceof UploadFileScanFailedMessage || msg instanceof OfficeToPdfConversionFailed
-                || msg instanceof PdfConversionInvalid || msg instanceof DocPageCountFailed
+                || msg instanceof DocPageCountFailed
                 || msg instanceof DocPageCountExceeded || msg instanceof UploadFileTimedoutMessage
                 || msg instanceof UploadFileTooLargeMessage || msg instanceof ConversionRateLimitExceeded;
     }
@@ -304,7 +304,6 @@ public class InsertPagesDeliveryService {
         if (msg instanceof DocInvalidMimeType m) return m.presId;
         if (msg instanceof DocPageCountFailed m) return m.presId;
         if (msg instanceof DocPageCountExceeded m) return m.presId;
-        if (msg instanceof PdfConversionInvalid m) return m.presId;
         if (msg instanceof UploadFileTooLargeMessage m) return m.presentationId;
         if (msg instanceof UploadFileTimedoutMessage m) return m.presentationId;
         if (msg instanceof OfficeToPdfConversionFailed m) return m.presentationId;
