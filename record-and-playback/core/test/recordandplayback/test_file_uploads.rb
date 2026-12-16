@@ -136,6 +136,34 @@ class TestFileUploads < Minitest::Test
     end
   end
 
+  def test_download_cited_keeps_a_file_that_is_already_present
+    with_http_server({}) do |endpoint|
+      Dir.mktmpdir do |dir|
+        File.binwrite(File.join(dir, NAME), 'archived earlier')
+
+        assert_equal [NAME], BigBlueButton::FileUploads.download_cited(endpoint, MEETING_ID, [NAME], dir)
+        assert_equal 'archived earlier', File.binread(File.join(dir, NAME))
+        assert_empty @log.string.scan('Downloaded cited file upload')
+      end
+    end
+  end
+
+  def test_download_cited_gives_up_on_a_service_that_does_not_answer
+    server = TCPServer.new('127.0.0.1', 0)
+    Dir.mktmpdir do |dir|
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      result = BigBlueButton::FileUploads.download_cited(
+        "http://127.0.0.1:#{server.addr[1]}", MEETING_ID, [NAME], dir, open_timeout: 0.2, read_timeout: 0.2
+      )
+
+      assert_empty result
+      assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 5
+      assert_match(/Failed to download/, @log.string)
+    end
+  ensure
+    server&.close
+  end
+
   def test_copy_referenced_copies_only_valid_existing_names
     Dir.mktmpdir do |dir|
       source = File.join(dir, 'source')
