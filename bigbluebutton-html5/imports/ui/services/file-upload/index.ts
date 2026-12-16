@@ -63,6 +63,8 @@ export const fileTypeLabel = (name: string, mime: string): string => {
   return type.labelFromName ? extension.toUpperCase() : type.label || '';
 };
 
+// Same shape as FileUploadUrl.scala (akka-bbb-apps) and URL_REGEX in record-and-playback file_uploads.rb;
+// change them together. The nginx route is deliberately looser: it only routes.
 // eslint-disable-next-line max-len
 const FILE_UPLOAD_URL_PATTERN = /^\/bigbluebutton\/fileUpload\/([A-Za-z0-9-]+)\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.([a-z0-9]{2,5})$/;
 

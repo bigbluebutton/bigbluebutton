@@ -10,6 +10,8 @@ module BigBlueButton
   module FileUploads
     UUID_PATTERN = '[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}'
     FILE_NAME_REGEX = /\A#{UUID_PATTERN}\.[a-z0-9]{2,5}\z/.freeze
+    # Same shape as FileUploadUrl.scala (akka-bbb-apps) and FILE_UPLOAD_URL_PATTERN in bigbluebutton-html5;
+    # change them together. The nginx route is deliberately looser: it only routes.
     URL_REGEX = %r{/bigbluebutton/fileUpload/(?<meeting_id>[A-Za-z0-9-]+)/(?<name>#{UUID_PATTERN}\.[a-z0-9]{2,5})}.freeze
     IMAGE_EXTENSIONS = %w[png jpg jpeg gif webp].freeze
     # Seconds; bigbluebutton.yml overrides them with file_upload_open_timeout and file_upload_read_timeout.
