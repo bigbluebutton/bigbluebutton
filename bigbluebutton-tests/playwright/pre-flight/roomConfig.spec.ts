@@ -77,7 +77,7 @@ test.describe.parallel('Runtime feature switch: side effects and inheritance', {
     await roomConfig.refusedWhenRoomModesDisabled(page, { testInfo });
   });
 
-  test('Recorded with the next room mode applied', async ({ browser, context, page }, testInfo) => {
+  test('Recorded as it happens, with the room mode re-applied', async ({ browser, context, page }, testInfo) => {
     const roomConfig = new RoomConfigSwitch(browser, context);
     await roomConfig.recordedWithRoomMode(page, { testInfo });
   });

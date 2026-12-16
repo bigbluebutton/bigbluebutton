@@ -207,8 +207,6 @@ class ReceivedJsonMsgHandlerActor(
         routeGenericMsg[MuteMeetingCmdMsg](envelope, jsonNode)
       case ApplyRoomModeCmdMsg.NAME =>
         routeGenericMsg[ApplyRoomModeCmdMsg](envelope, jsonNode)
-      case UpdateRoomConfigCmdMsg.NAME =>
-        routeGenericMsg[UpdateRoomConfigCmdMsg](envelope, jsonNode)
       case IsMeetingMutedReqMsg.NAME =>
         routeGenericMsg[IsMeetingMutedReqMsg](envelope, jsonNode)
       case AudioFloorChangedVoiceConfEvtMsg.NAME =>
