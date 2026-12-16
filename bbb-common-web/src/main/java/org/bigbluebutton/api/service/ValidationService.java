@@ -20,6 +20,7 @@ import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.regex.Pattern;
 import jakarta.servlet.http.HttpServletRequest;
 
 public class ValidationService {
@@ -67,6 +68,10 @@ public class ValidationService {
     private static final Map<ApiCall, Set<String>> REPEATABLE_PARAMS = Map.of(ApiCall.CREATE,
             Set.of("preUploadedPresentation", "preUploadedPresentationName", "preUploadedPresentationOverrideDefault"));
 
+    // The refusal names the repeated param only when its name is plain, since the message can be
+    // carried in a redirect URL's query.
+    private static final Pattern PLAIN_PARAM_NAME = Pattern.compile("[A-Za-z0-9_.-]{1,128}");
+
     private String securitySalt;
     private String supportedChecksumAlgorithms;
 
@@ -104,7 +109,9 @@ public class ValidationService {
             String repeatedParam = findRepeatedParam(apiCall, servletRequest.getParameterMap());
             if (repeatedParam != null) {
                 violations = new HashMap<>();
-                violations.put("validationError", "Param " + ParamsUtil.sanitizeString(repeatedParam) + " must not be repeated");
+                violations.put("validationError", PLAIN_PARAM_NAME.matcher(repeatedParam).matches()
+                        ? "Param " + repeatedParam + " must not be repeated"
+                        : "A parameter must not be repeated");
             }
         }
 

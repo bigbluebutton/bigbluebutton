@@ -19,7 +19,8 @@ import static org.bigbluebutton.api.service.ValidationService.ApiCall.*
  * first value. The calls that take a repeated param are left out:
  * getMeetingInfo (the first meetingID), getMeetings and getSessions (no
  * param), and getJoinUrl, signed by the session token, which keeps a repeated
- * userdata- param's last value.
+ * userdata- param's last value. The refusal names the param only when its
+ * name is plain.
  *
  * Like ValidationServiceChecksumSpec, this runs against the bbb-common-web jar
  * published to mavenLocal, not the working-tree source.
@@ -28,6 +29,7 @@ class ValidationServiceRepeatedParameterSpec extends Specification implements Co
 
   static final String SALT = "b4578c133b8a49acaecacbb3abec91a1"
   static final String ALGORITHMS = "sha1,sha256,sha384,sha512"
+  static final Map<String, String> UNNAMED_REFUSAL = [validationError: "A parameter must not be repeated"]
 
   ValidationService validationService
 
@@ -44,9 +46,10 @@ class ValidationServiceRepeatedParameterSpec extends Specification implements Co
   }
 
   // Adds the params to the request in order, with a checksum over the query
-  // as sent, or the given one.
+  // as sent, or the given one. A param's optional third entry is its name as
+  // written in the query.
   private void send(String apiCall, List<List<String>> params, String checksum = null) {
-    String query = params.collect { "${it[0]}=${it[1]}" }.join("&")
+    String query = params.collect { "${it.size() > 2 ? it[2] : it[0]}=${it[1]}" }.join("&")
     params.each { request.addParameter(it[0], it[1]) }
     String sum = checksum ?: DigestUtils.sha1Hex(apiCall + query + SALT)
     request.addParameter("checksum", sum)
@@ -77,6 +80,24 @@ class ValidationServiceRepeatedParameterSpec extends Specification implements Co
     END               | "meetingID"       | "twice"                | [["meetingID", "a1"], ["meetingID", "b1"]]
     INSERT_DOCUMENT   | "meetingID"       | "twice"                | [["meetingID", "a1"], ["meetingID", "b1"]]
     SEND_CHAT_MESSAGE | "message"         | "twice"                | [["meetingID", "a1"], ["message", "Hi"], ["message", "Ho"]]
+  }
+
+  @Unroll
+  def "the refusal names a repeated param only when its name is plain: #query"() {
+    given:
+    send("create", [["name", "Repeated"], ["meetingID", "repeated"], [param, "1", query], [param, "2", query]])
+
+    expect:
+    validationService.validate(CREATE, request) == expected
+
+    where:
+    param        | query          || expected
+    "a&b"        | "a%26b"        || UNNAMED_REFUSAL
+    "a=b"        | "a%3Db"        || UNNAMED_REFUSAL
+    "meta_a b"   | "meta_a%20b"   || UNNAMED_REFUSAL
+    "m" * 129    | "m" * 129      || UNNAMED_REFUSAL
+    "m" * 128    | "m" * 128      || refusal("m" * 128)
+    "meta_x-y_z" | "meta_x-y_z"   || refusal("meta_x-y_z")
   }
 
   def "join refuses a repeated createTime whose first value doesn't convert"() {
