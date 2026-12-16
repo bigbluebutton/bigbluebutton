@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import GenericModal from '/imports/ui/components/common/modal/generic/component';
 import type { UploadedFile } from '/imports/ui/services/file-upload';
 import { IMAGE_EXTENSIONS, useSignedFileUrl } from '/imports/ui/services/file-upload';
@@ -17,14 +17,6 @@ const ImageViewer: React.FC<ImageViewerProps> = ({ attachment, onClose }) => {
   useLayoutEffect(() => {
     viewerRef.current?.focus();
   }, []);
-
-  useEffect(() => {
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', closeOnEscape);
-    return () => document.removeEventListener('keydown', closeOnEscape);
-  }, [onClose]);
 
   return (
     <GenericModal

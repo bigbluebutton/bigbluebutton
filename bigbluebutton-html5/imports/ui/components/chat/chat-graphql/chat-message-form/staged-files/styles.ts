@@ -58,6 +58,12 @@ const Remove = styled(Button)`
   color: ${colorGrayDark} !important;
 `;
 
+const Cancel = styled(Button)`
+  margin-inline-start: .5rem !important;
+  min-width: auto !important;
+  text-transform: none !important;
+`;
+
 const Summary = styled.div`
   margin-top: .375rem;
   color: ${colorGrayLight};
@@ -65,11 +71,13 @@ const Summary = styled.div`
 `;
 
 const Progress = styled.div`
+  display: flex;
+  align-items: center;
   margin-top: .375rem;
   color: ${colorGrayLight};
   font-size: .75rem;
 `;
 
 export default {
-  Container, List, File, Thumbnail, Details, Name, Metadata, Remove, Summary, Progress,
+  Container, List, File, Thumbnail, Details, Name, Metadata, Remove, Cancel, Summary, Progress,
 };

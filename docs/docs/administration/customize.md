@@ -56,10 +56,10 @@ The client reads the shared upload limits from `public.fileUpload` in
 `/etc/bigbluebutton/bbb-html5.yml`. Its `maxFileSizeKb` and `maxConcurrentUploads` values are client-side
 copies of `limits.maxFileSizeKb` and `limits.maxConcurrentUploadsPerUser` in
 `/etc/bigbluebutton/bbb-file-upload.yml`. Change each pair together so the client and service enforce
-the same limits. Raising the file-size limit also requires raising `client_max_body_size` in both
+the same limits. The client applies `maxConcurrentUploads` to each browser tab, while the service applies its limit to the participant, so a participant with two tabs open can ask for twice as many uploads at once. Raising the file-size limit also requires raising `client_max_body_size` in both
 file-upload nginx locations. See [Configure the file upload service](#configure-the-file-upload-service).
 
-`public.fileUpload.uploadTimeoutMs` sets the browser deadline for an active upload POST and its response body. The default is `120000` (120 seconds). The value must be a positive integer of at most `2147483647` milliseconds. Invalid values, including `0`, use the default of `120000`. The deadline is always enabled. Time spent waiting in the queue or requesting an upload token does not count toward this deadline.
+`public.fileUpload.uploadTimeoutMs` sets the browser deadline for an active upload POST and its response body. The default is `120000` (120 seconds). The value must be a positive integer of at most `2147483647` milliseconds. Invalid values, including `0`, use the default of `120000`. The deadline is always enabled. Time spent waiting in the queue or requesting an upload token does not count toward this deadline. `public.fileUpload.tokenTimeoutMs` (default `10000`) is the browser deadline for getting the upload token; when it passes, the upload fails and the next one can start. If the server refuses an upload with 403 right after it issued the token, the browser sends it once more after `public.fileUpload.tokenRetryDelayMs` (default `500`). Both follow the same rules as `uploadTimeoutMs`: positive integers of at most `2147483647`, with other values using the default.
 
 #### Chat image attachments
 
