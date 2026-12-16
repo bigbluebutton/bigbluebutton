@@ -5,7 +5,12 @@ import { ELEMENT_WAIT_EXTRA_LONG_TIME, ELEMENT_WAIT_LONGER_TIME, ELEMENT_WAIT_TI
 import { elements as e } from '../core/elements';
 import { getApiCallUrl } from '../core/helpers';
 import { Page } from '../core/page';
-import { readArchivedEvents, readRecordedEvents, type RecordedEvent } from '../core/recordedEvents';
+import {
+  canReadRecordedEvents,
+  readArchivedEvents,
+  readRecordedEvents,
+  type RecordedEvent,
+} from '../core/recordedEvents';
 import { InitExtraPageOptionsProps } from '../user/multiusers';
 import {
   CLASS_CREATE_PARAMETER,
@@ -98,8 +103,11 @@ export class RoomModeReport extends RoomModeSwitch {
     const startedAt = Date.now();
     await this.startsClass(page, { createParameter: KEEP_EVENTS_CREATE_PARAMETER, ...options });
     const ids = await readIds(this.modPage);
+    // Skipped only without the server's Redis: a meeting missing from it is the
+    // regression this spec is here to catch.
+    test.skip(!canReadRecordedEvents(), READ_EVENTS_SKIP_REASON);
     const events = readRecordedEvents(ids.meetingId);
-    test.skip(!events, READ_EVENTS_SKIP_REASON);
+    expect(events, "should keep the meeting's events in the server's Redis").toBeDefined();
     expect(
       events?.some(({ eventName }) => eventName === 'ParticipantJoinEvent'),
       "should record the meeting's events, the moderator's join among them",

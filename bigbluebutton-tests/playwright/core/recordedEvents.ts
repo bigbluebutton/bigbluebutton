@@ -22,11 +22,29 @@ return cjson.encode(events)
 `;
 
 /**
+ * Whether the server's Redis answers through redis-cli: the tests run on the BBB host
+ * itself, as in CI. Without it, readRecordedEvents cannot tell a meeting apart from one
+ * whose events were never kept.
+ */
+export const canReadRecordedEvents = (): boolean => {
+  try {
+    const output = execFileSync('redis-cli', ['PING'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    return output.trim() === 'PONG';
+  } catch {
+    return false;
+  }
+};
+
+/**
  * The meeting's recorded events, read from the server's Redis with redis-cli, by the
- * internal meeting id. Only works where the tests run on the BBB host itself, as in CI.
- * Undefined when this Redis holds nothing of the meeting: no redis-cli, another server's
- * Redis, a meeting created without `record` or `meetingKeepEvents`, or events already
- * archived to events.xml (readArchivedEvents), which removes them from Redis.
+ * internal meeting id. Only works where the tests run on the BBB host itself, as in CI
+ * (canReadRecordedEvents). Undefined when this Redis holds nothing of the meeting: no
+ * redis-cli, another server's Redis, a meeting created without `record` or
+ * `meetingKeepEvents`, or events already archived to events.xml (readArchivedEvents),
+ * which removes them from Redis.
  */
 export const readRecordedEvents = (meetingId: string): RecordedEvent[] | undefined => {
   try {
