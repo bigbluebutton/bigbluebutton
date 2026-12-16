@@ -5,7 +5,7 @@ import { elements as e } from '../core/elements';
 import { getOwnUserId, readRows, sendMutation } from '../core/graphql';
 import { Page } from '../core/page';
 import { LockViewers } from './lockViewers';
-import { drawArrow } from './util';
+import { drawArrow, openUserListIfClosed, userListRowOf } from './util';
 
 const CAMERA_START = `mutation ($stream: String!, $contentType: String!) {
   cameraBroadcastStart(stream: $stream, contentType: $contentType)
@@ -54,8 +54,7 @@ const drawRectangle = async (testPage: Page) => {
 // or reaction
 export class LockedViewerOwnData extends LockViewers {
   private async toggleLockOf(testPage: Page) {
-    const row = this.modPage.page.locator(`${e.userListItem}[aria-label="${testPage.username}"]`);
-    await row.locator(e.moreOptionsUserItemButton).click();
+    await this.modPage.waitAndClick(`${userListRowOf(testPage.username)} ${e.moreOptionsUserItemButton}`);
     await this.modPage.page.locator(`${e.unlockUserButton}:visible`).first().click();
   }
 
@@ -268,6 +267,14 @@ export class LockedViewerOwnData extends LockViewers {
       await testPage.waitAndClick(`${e.singleReactionButton}:nth-child(1)`);
     };
     await this.setParticipantLocks([e.lockUserList], true);
+    // a reaction sent before the lock reaches the client is not taken as a hidden one
+    for (const testPage of [this.userPage, this.userPage2]) {
+      await openUserListIfClosed(testPage);
+      await expect(
+        testPage.page.locator(e.userListPanel).getByText(/^Moderators \(\d+\)$/),
+        'should list only the moderators to the locked viewer',
+      ).toBeVisible({ timeout: ELEMENT_WAIT_LONGER_TIME });
+    }
     // the rain is short: watched from before the reaction
     const otherViewerRain = rainOf(this.userPage2)
       .first()
