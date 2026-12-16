@@ -1160,6 +1160,22 @@ done
 
     - The events should be in its raw `events.xml`
 
+### Room mode read by plugins [(Automated)](https://github.com/bigbluebutton/bigbluebutton-html-plugin-sdk/blob/v1.x/samples/sample-use-meeting/tests/test.spec.ts)
+
+Load the plugin SDK's `sample-use-meeting` plugin in a session with the room mode panel on, as in "Room mode panel for moderators". The plugin shows what `useMeeting` gives it.
+
+1. Join as a moderator, pick "Class" and click "Start room"
+
+    - The plugin should show `class`, with every feature of the room allowed
+
+2. In "Room modes", pick "Meeting" and click "Change room mode"
+
+    - The plugin should show `meeting` without reloading the page
+
+3. Open the gear of "Meeting", turn "Polls" off, click "Apply changes", then click "Change room mode"
+
+    - The plugin should show `polls` as `false`
+
 ## Audio
 
 ### Join audio [(Partially automated)](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/bigbluebutton-tests/playwright/audio/audio.spec.ts)
