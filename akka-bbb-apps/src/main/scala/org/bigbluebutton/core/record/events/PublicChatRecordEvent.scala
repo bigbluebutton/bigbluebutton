@@ -44,6 +44,10 @@ class PublicChatRecordEvent extends AbstractChatRecordEvent {
     eventMap.put(MESSAGE, message)
   }
 
+  def setAttachments(attachments: String) {
+    eventMap.put(ATTACHMENTS, attachments)
+  }
+
   def setReplyToMessageId(replyToMessageId: String) {
     eventMap.put(REPLY_TO_MESSAGEID, replyToMessageId)
   }
@@ -52,6 +56,7 @@ class PublicChatRecordEvent extends AbstractChatRecordEvent {
 object PublicChatRecordEvent {
   private final val SENDERID = "senderId"
   private final val MESSAGE = "message"
+  private final val ATTACHMENTS = "attachments"
   private final val SENDER_ROLE = "senderRole"
   private final val MESSAGE_ID = "messageId"
   private final val CHAT_EMPHASIZED_TEXT = "chatEmphasizedText"

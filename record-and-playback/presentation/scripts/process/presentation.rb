@@ -196,7 +196,7 @@ unless FileTest.directory?(target_dir)
     end
 
     BigBlueButton.logger.info('Generating closed captions')
-    ret = BigBlueButton.exec_ret('utils/gen_webvtt', '-i', raw_archive_dir, '-o', target_dir)
+    ret = BigBlueButton.generate_webvtt(raw_archive_dir, target_dir, @doc, props)
     raise 'Generating closed caption files failed' if ret != 0
     BigBlueButton.add_uploaded_captions(File.join(props['captions_dir'], meeting_id), target_dir)
     captions = JSON.parse(File.read("#{target_dir}/captions.json"))
@@ -241,6 +241,13 @@ unless FileTest.directory?(target_dir)
 
     # Copy shared notes from raw files
     FileUtils.cp_r("#{raw_archive_dir}/notes", target_dir) unless Dir["#{raw_archive_dir}/notes/*"].empty?
+
+    file_uploads_dir = BigBlueButton::FILE_UPLOADS_DIR_NAME
+    unless Dir["#{raw_archive_dir}/#{file_uploads_dir}/*"].empty?
+      FileUtils.cp_r("#{raw_archive_dir}/#{file_uploads_dir}", target_dir)
+      count = Dir.children("#{target_dir}/#{file_uploads_dir}").length
+      BigBlueButton.logger.info("Copied #{count} file uploads into the presentation recording")
+    end
 
     File.write("#{recording_dir}/status/processed/#{meeting_id}-presentation.done", "Processed #{meeting_id}")
 

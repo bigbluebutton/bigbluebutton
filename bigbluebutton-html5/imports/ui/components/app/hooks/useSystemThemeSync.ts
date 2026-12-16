@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { getSettingsSingletonInstance, hasPersistedChange } from '/imports/ui/services/settings';
 import { SETTINGS } from '/imports/ui/services/settings/enums';
-import getFromUserSettings from '/imports/ui/services/users-settings';
+import { getBooleanFromUserSettings } from '/imports/ui/services/users-settings';
 import {
   isSystemThemeAutoDetectEnabled,
   getSystemDarkThemeMediaQuery,
@@ -12,7 +12,7 @@ import {
 //  - the bbb_prefer_dark_theme join parameter, or
 //  - a manually saved "Dark mode" toggle (persisted as a changed setting).
 const hasUserThemePreference = () => {
-  if (getFromUserSettings('bbb_prefer_dark_theme', undefined) !== undefined) {
+  if (getBooleanFromUserSettings('bbb_prefer_dark_theme') !== undefined) {
     return true;
   }
   return hasPersistedChange(SETTINGS.APPLICATION, 'darkTheme');

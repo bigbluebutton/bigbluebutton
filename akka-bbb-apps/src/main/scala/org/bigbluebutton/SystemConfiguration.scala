@@ -71,13 +71,12 @@ trait SystemConfiguration {
   lazy val endMeetingWhenNoMoreAuthedUsers = Try(config.getBoolean("apps.endMeetingWhenNoMoreAuthedUsers")).getOrElse(false)
   lazy val endMeetingWhenNoMoreAuthedUsersAfterMinutes = Try(config.getInt("apps.endMeetingWhenNoMoreAuthedUsersAfterMinutes")).getOrElse(2)
 
-  lazy val transcriptWords = Try(config.getInt("transcript.words")).getOrElse(8)
-  lazy val transcriptLines = Try(config.getInt("transcript.lines")).getOrElse(2)
-
   lazy val reduceDuplicatedPick = Try(config.getBoolean("apps.reduceDuplicatedPick")).getOrElse(false)
   // Keep these fallbacks non-zero: 0 disables the limit at the use sites.
   lazy val presUploadTokenMaxRequests = Try(config.getInt("apps.presentationUploadTokenMaxRequests")).getOrElse(20)
   lazy val presUploadTokenWindowSec = Try(config.getInt("apps.presentationUploadTokenWindowSec")).getOrElse(60)
+  lazy val fileUploadTokenMaxRequests = Try(config.getInt("apps.fileUploadTokenMaxRequests")).getOrElse(60)
+  lazy val fileUploadTokenWindowSec = Try(config.getInt("apps.fileUploadTokenWindowSec")).getOrElse(60)
   lazy val presMaxPerPod = Try(config.getInt("apps.presentationMaxPerPod")).getOrElse(50)
   // Deadlines of an insert of pages, per stage (see application.conf).
   lazy val presInsertRequestTimeoutSec = Try(config.getInt("apps.presentationInsertRequestTimeoutSec")).getOrElse(30)

@@ -1,4 +1,4 @@
-import React, { memo } from 'react';
+import React, { memo, useId } from 'react';
 import AppItem from '/imports/ui/components/apps-gallery/app-item/component';
 import { PANELS } from '/imports/ui/components/layout/enums';
 import { PluginIconType } from 'bigbluebutton-html-plugin-sdk';
@@ -35,6 +35,7 @@ const ExternalAppItem: React.FC<ExternalAppItemProps> = ({
   const extractedId = appKey.replace(PANELS.GENERIC_CONTENT_SIDEKICK, '');
   const badgeContent = useGenericContentBadge(extractedId);
   const nameReplacement = useGenericContentMenuName(extractedId) ?? name;
+  const badgeId = useId();
 
   return (
     <AppItem
@@ -48,9 +49,10 @@ const ExternalAppItem: React.FC<ExternalAppItemProps> = ({
       unpinTooltip={unpinTooltip}
       isNew={isNew}
       viewMode={viewMode}
+      badgeId={badgeContent ? badgeId : undefined}
     >
       {badgeContent && (
-        <NotificationBadgeStyled.NotificationBadge data-test={`${appKey}GalleryBadge`}>
+        <NotificationBadgeStyled.NotificationBadge id={badgeId} data-test={`${appKey}GalleryBadge`}>
           <NotificationBadgeStyled.NotificationBadgeLabel>
             {badgeContent}
           </NotificationBadgeStyled.NotificationBadgeLabel>

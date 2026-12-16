@@ -5,8 +5,10 @@ on:
     paths:
       - "bbb-graphql-middleware/**"
       - "record-and-playback/core/**"
+      - "record-and-playback/presentation/scripts/caption/**"
       - "bigbluebutton-config/cron.daily/**"
       - "bbb-shared-notes-server/**"
+      - "bbb-file-upload/**"
       - "bbb-export-annotations/**"
       - "docker-compose.yml"
       - ".env.sample"
@@ -39,15 +41,28 @@ jobs:
       LANG: C.UTF-8
     steps:
       - uses: actions/checkout@v5
-      - name: Ruby and the gems' build dependencies, as the package uses them
-        run: sudo apt-get update && sudo apt-get install -y ruby ruby-dev ruby-bundler libsystemd-dev zlib1g-dev
+      - name: Ruby, the gems' build dependencies and gen_webvtt's Python modules, as the package uses them
+        run: sudo apt-get update && sudo apt-get install -y ruby ruby-dev ruby-bundler libsystemd-dev zlib1g-dev python3-lxml python3-icu
       - name: Gems
         working-directory: record-and-playback/core
         run: bundle config set --local path vendor/bundle && bundle install
       # Only the tests of the configuration: edl/test_video.rb has a known failure
       - name: Configuration tests
         working-directory: record-and-playback/core
-        run: bundle exec ruby -Itest -Ilib -e 'ARGV.each { |f| require File.expand_path(f) }' test/recordandplayback/test_env_props.rb test/recordandplayback/test_config_yaml.rb test/recordandplayback/test_cron_formats.rb
+        run: bundle exec ruby -Itest -Ilib -e 'ARGV.each { |f| require File.expand_path(f) }' test/recordandplayback/test_env_props.rb test/recordandplayback/test_file_uploads.rb test/recordandplayback/test_config_yaml.rb test/recordandplayback/test_cron_formats.rb
+      - name: Chat attachment recording tests
+        working-directory: record-and-playback/core
+        run: |
+          bundle exec ruby -Itest -Ilib -e 'ARGV.each { |f| require File.expand_path(f) }' \
+            test/recordandplayback/test_file_uploads_chat.rb \
+            test/recordandplayback/generators/test_events.rb
+      - name: gen_webvtt tests
+        working-directory: record-and-playback/core
+        run: python3 -m unittest discover -s test/gen_webvtt -v
+      # The captions step, caption uploads and the presentation playback's caption tracks
+      - name: Caption tests
+        working-directory: record-and-playback/core
+        run: bundle exec ruby -Itest -Ilib test/recordandplayback/generators/test_captions.rb
 
   shared-notes-server:
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
@@ -62,6 +77,20 @@ jobs:
       - name: npm test
         working-directory: bbb-shared-notes-server
         run: npm ci && npm test
+
+  bbb-file-upload:
+    runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: bbb-file-upload/package-lock.json
+      - name: Validate service
+        working-directory: bbb-file-upload
+        run: npm ci && npm run lint && npm run typecheck && npm test
 
   export-annotations:
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}

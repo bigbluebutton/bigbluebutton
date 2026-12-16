@@ -174,6 +174,8 @@ export const useVideoPreview = ({
   // Bumped whenever the caller gives up on the camera, so a stream still being
   // acquired at that point is stopped instead of installed and displayed.
   const acquisitionId = useRef(0);
+  // Bumped per enumerateWebcams call, so only the latest listing lands.
+  const enumerationId = useRef(0);
 
   const invalidateCameraAcquisition = useCallback(() => {
     acquisitionId.current += 1;
@@ -587,6 +589,8 @@ export const useVideoPreview = ({
         return null;
       }
       setCurrentVideoStream(bbbVideoStream);
+      setDeviceError(null);
+      setViewState(VIEW_STATES.found);
       setPermissionDenied(false);
       const updatedDevice = updateDeviceId(deviceId);
 
@@ -675,12 +679,15 @@ export const useVideoPreview = ({
     devices,
     areLabelled,
     areIdentified,
+    acquisition,
   }: {
     digestedWebcams?: WebcamDevice[];
     devices?: MediaDeviceInfo[];
     areLabelled?: boolean;
     areIdentified?: boolean;
+    acquisition?: number;
   } = {}) => {
+    const isAcquisitionStale = () => acquisition !== undefined && acquisition !== acquisitionId.current;
     if (devices) VideoService.updateNumberOfDevices(devices);
     // Video preview skip is activated, short circuit via a simpler procedure
     if ((skipPreview || PreviewService.getSkipVideoPreview()) && !forceOpen) {
@@ -692,15 +699,15 @@ export const useVideoPreview = ({
         // through the regular initialization so the UI is usable again.
       }
     }
-    // Late enumerateDevices resolution, stop.
-    if (!isMounted.current) return;
+    // Late enumerateDevices resolution or acquisition cancelled, stop.
+    if (!isMounted.current || isAcquisitionStale()) return;
 
     let processedCamerasList = digestedWebcams;
     const initialDeviceId = processedCamerasList[0]?.deviceId || webcamDeviceId.current;
 
     await getInitialCameraStream(initialDeviceId);
-    // Late gUM resolve, stop.
-    if (!isMounted.current) return;
+    // Late gUM resolve or acquisition cancelled, stop.
+    if (!isMounted.current || isAcquisitionStale()) return;
 
     if (!areLabelled || !areIdentified) {
       // If they aren't labelled or have nullish deviceIds, run
@@ -747,8 +754,62 @@ export const useVideoPreview = ({
     displayPreview,
   ]);
 
+  const selectWebcamDevice = useCallback((deviceId: string | null) => {
+    webcamDeviceId.current = deviceId;
+    setPreviewDeviceId(deviceId);
+  }, []);
+
+  const enumerateWebcams = useCallback(async () => {
+    if (!deviceInfo.hasMediaDevices) return;
+
+    // A camera acquisition (or a newer listing) started meanwhile owns the list.
+    enumerationId.current += 1;
+    const enumeration = enumerationId.current;
+    const acquisition = acquisitionId.current;
+
+    try {
+      const {
+        devices,
+        digestedWebcams,
+        areIdentified,
+      } = await PreviewService.doEnumerateDevices({ priorityDeviceId: webcamDeviceId.current });
+
+      if (!isMounted.current
+        || enumeration !== enumerationId.current
+        || acquisition !== acquisitionId.current) return;
+
+      VideoService.updateNumberOfDevices(devices);
+      // Some browsers hide ids and labels again once every track stops: keep
+      // the identified list rather than fall back to an anonymous entry.
+      setAvailableWebcams((current: WebcamDevice[]) => {
+        const currentIdentified = current.length > 0 && current.every((d) => !!d.deviceId);
+        if (!areIdentified && currentIdentified) return current;
+        return digestedWebcams;
+      });
+
+      if (!currentVideoStream.current && areIdentified) {
+        const hasCurrent = !!webcamDeviceId.current
+          && digestedWebcams.some((d: WebcamDevice) => d.deviceId === webcamDeviceId.current);
+        if (!hasCurrent) {
+          const fallbackId = digestedWebcams[0]?.deviceId ?? null;
+          webcamDeviceId.current = fallbackId;
+          setPreviewDeviceId(fallbackId);
+        }
+      }
+    } catch (error) {
+      logger.warn({
+        logCode: 'video_preview_enumerate_devices_error',
+        extraInfo: {
+          errorName: (error as Error & { name: string }).name,
+          errorMessage: (error as Error).message,
+        },
+      }, `Error enumerating video devices: ${(error as Error).message}`);
+    }
+  }, []);
+
   const initializeCameras = useCallback(() => {
     if (deviceInfo.hasMediaDevices) {
+      const acquisition = acquisitionId.current;
       // @ts-ignore
       const SKIP_INITIAL_ENUM = window.meetingClientSettings.public.media.skipInitialCamEnumeration;
       if (SKIP_INITIAL_ENUM) {
@@ -757,10 +818,11 @@ export const useVideoPreview = ({
           devices: [],
           areLabelled: false,
           areIdentified: false,
+          acquisition,
         });
       } else {
         PreviewService.doEnumerateDevices({ priorityDeviceId: webcamDeviceId.current })
-          .then(populatePreview)
+          .then((result) => populatePreview({ ...result, acquisition }))
           .catch((error) => {
             // Late enumerateDevices rejection, stop.
             logger.error({
@@ -772,7 +834,7 @@ export const useVideoPreview = ({
               },
             }, 'video-preview: enumerateDevices failed');
             // Try populating the preview anyways after an initial gUM is run.
-            populatePreview();
+            populatePreview({ acquisition });
           });
       }
     } else {
@@ -971,6 +1033,8 @@ export const useVideoPreview = ({
     videoRef,
     currentVideoStream,
     // functions
+    enumerateWebcams,
+    selectWebcamDevice,
     initializeCameras,
     startPreview,
     displayPreview,
