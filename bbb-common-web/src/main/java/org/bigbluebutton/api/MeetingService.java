@@ -143,9 +143,11 @@ public class MeetingService implements MessageListener {
   }
 
   private void indexSession(String token, UserSession user) {
-    sessionTokensByUser
-        .computeIfAbsent(userKey(user.meetingID, user.internalUserId), key -> ConcurrentHashMap.newKeySet())
-        .add(token);
+    sessionTokensByUser.compute(userKey(user.meetingID, user.internalUserId), (key, tokens) -> {
+      Set<String> set = tokens == null ? ConcurrentHashMap.newKeySet() : tokens;
+      set.add(token);
+      return set;
+    });
   }
 
   private void unindexSession(String token, UserSession user) {
