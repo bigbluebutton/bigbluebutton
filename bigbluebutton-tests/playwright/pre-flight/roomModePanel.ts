@@ -28,6 +28,8 @@ import {
   refuseDevices,
   ROOM_MODE_PANEL_INIT_OPTIONS,
   ROOM_MODE_PANEL_SETTINGS_OVERRIDE,
+  ROOM_MODES_DISABLED_CREATE_PARAMETER,
+  ROOM_MODES_ON_JOIN_PARAMETER,
 } from './util';
 
 type RoomModeCard = typeof e.preFlightRoomModeClass | typeof e.preFlightRoomModeMeeting;
@@ -563,6 +565,40 @@ export class RoomModePanel extends RoomMode {
         'should carry the room mode panel setting off from the create',
       ).toBe(false);
       await hasNoPanel(this.modPage, 'should not display the room mode panel in a room created with it off');
+    });
+  }
+
+  // disabledFeatures=roomModes on the create keeps the panel and the room modes tab
+  // away from every moderator, even one whose join turns both switches on.
+  async noPanelNorTabWhenCreateDisablesIt(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
+    await test.step('A room created without it shows the panel and the tab (positive control)', async () => {
+      await this.initModPageWithPanel(page, { joinParameter: ROOM_MODES_ON_JOIN_PARAMETER, ...options });
+      await hasPanel(this.modPage);
+      await startsRoom(this.modPage);
+      await this.modPage.waitAndClick(e.settingsSidebarButton);
+      await this.modPage.hasElement(
+        e.settingsRoomModeTab,
+        'should offer the room modes tab in a room created without it disabled',
+      );
+    });
+
+    await test.step('A room created with it disabled shows neither the panel nor the tab', async () => {
+      await this.initModPageWithPanel(await this.newPageForNextRoom(), {
+        createParameter: ROOM_MODES_DISABLED_CREATE_PARAMETER,
+        joinParameter: ROOM_MODES_ON_JOIN_PARAMETER,
+        ...options,
+      });
+      await hasNoPanel(
+        this.modPage,
+        'should not display the room mode panel in a room created with room modes disabled',
+      );
+      await startsRoom(this.modPage);
+      await this.modPage.waitAndClick(e.settingsSidebarButton);
+      await this.modPage.hasElement(e.notificationsTab, 'should open the settings');
+      expect(
+        await this.modPage.checkElement(e.settingsRoomModeTab),
+        'should not offer the room modes tab in a room created with room modes disabled',
+      ).toBeFalsy();
     });
   }
 

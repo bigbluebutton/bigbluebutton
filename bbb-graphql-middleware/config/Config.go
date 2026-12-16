@@ -149,6 +149,7 @@ var AllowedSubscriptionsForNotInMeetingUsers = []string{
 	"PluginConfigurationQuery",
 	"getGuestLobbyInfo",
 	"getRoomModeGuestPolicy",
+	"getPreFlightRoomConfig",
 	"userCurrentSubscription",
 	"Patched_userCurrentSubscription",
 }
