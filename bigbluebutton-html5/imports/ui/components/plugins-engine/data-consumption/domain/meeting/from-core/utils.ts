@@ -9,6 +9,8 @@ const formatMeetingResponseFromGraphql = (
     name: graphqlDataResult?.data?.name,
     meetingId: graphqlDataResult?.data?.meetingId,
     loginUrl: graphqlDataResult?.data?.loginUrl,
+    roomMode: graphqlDataResult?.data?.roomMode,
+    roomConfig: graphqlDataResult?.data?.roomConfig,
   } : undefined,
   loading: graphqlDataResult.loading,
   error: graphqlDataResult?.errors?.[0],
