@@ -27,6 +27,8 @@ const MEETING_LOCK_SETTINGS = `subscription { meeting { lockSettings {
   hideViewersAnnotation lockOnJoin lockOnJoinConfigurable webcamsOnlyForModerator
 } } }`;
 const CAMERAS = 'subscription { user_camera { streamId userId } }';
+// user_camera leaves the own camera out too while a lock hides the viewers' cameras
+const OWN_CAMERAS = 'subscription { user_current { cameras { streamId } } }';
 
 // The Lock viewers switches no other breakout test denies, with the lock setting each one sets
 const OTHER_LOCK_SWITCHES: { selector: string; setting: LockSetting; label: string }[] = [
@@ -56,6 +58,11 @@ async function waitForLockSettings(testPage: Page, expected: Partial<LockSetting
 async function camerasOf(testPage: Page, userId: string) {
   const cameras = await readRows<{ streamId: string; userId: string }>(testPage, CAMERAS, 'user_camera');
   return cameras.filter((camera) => camera.userId === userId);
+}
+
+async function ownCameras(testPage: Page) {
+  const [user] = await readRows<{ cameras: { streamId: string }[] }>(testPage, OWN_CAMERAS, 'user_current');
+  return user?.cameras ?? [];
 }
 
 // Lock settings in breakout rooms: what a room takes from its parent when the moderator ticks
@@ -230,7 +237,7 @@ export class BreakoutLocks extends Join {
     await sharingPage.shareWebcam({ videoPreviewTimeout });
     const sharerId = await getOwnUserId(sharingPage);
     await expect
-      .poll(async () => (await camerasOf(sharingPage, sharerId)).length, {
+      .poll(async () => (await ownCameras(sharingPage)).length, {
         message: 'the room should register the webcam of the attendee who shares it',
         timeout: ELEMENT_WAIT_LONGER_TIME,
       })
