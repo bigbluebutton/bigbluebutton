@@ -20,23 +20,11 @@ public class Group {
         return groupId;
     }
 
-    public void setGroupId(String groupId) {
-        this.groupId = groupId;
-    }
-
     public String getName() {
         return name;
     }
 
-    public void setName(String name) {
-        this.name = name;
-    }
-
     public Vector<String> getUsersExtId() {
         return usersExtId;
-    }
-
-    public void setUsersExtId(Vector<String> usersExtId) {
-        this.usersExtId = usersExtId;
     }
 }

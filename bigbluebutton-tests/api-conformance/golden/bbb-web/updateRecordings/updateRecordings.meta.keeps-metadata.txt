@@ -1,0 +1,46 @@
+# Recorded by bbb-conform record. Review it with bbb-conform review before committing.
+case updateRecordings.meta.keeps-metadata
+target bbb-web
+
+== step 3: call getRecordings
+status 200
+header Content-Type text/xml;charset=utf-8
+body xml
+/response/returncode "SUCCESS"
+/response/recordings/recording/recordID "<sha1(?)>-<time>"
+/response/recordings/recording/meetingID "conform-rec-mut-full"
+/response/recordings/recording/internalMeetingID "<sha1(?)>-<time>"
+/response/recordings/recording/name "Conform Recordings Full"
+/response/recordings/recording/isBreakout "false"
+/response/recordings/recording/published "true"
+/response/recordings/recording/state "published"
+/response/recordings/recording/startTime "<time>"
+/response/recordings/recording/endTime "<time>"
+/response/recordings/recording/participants "2"
+/response/recordings/recording/rawSize "102400"
+/response/recordings/recording/metadata/conform-color "red"
+/response/recordings/recording/metadata/conform-shape "round"
+/response/recordings/recording/metadata/isBreakout "false"
+/response/recordings/recording/metadata/meetingId "conform-rec-mut-full"
+/response/recordings/recording/metadata/meetingName "Conform Recordings Full"
+/response/recordings/recording/breakout/parentId "unknown"
+/response/recordings/recording/breakout/sequence "0"
+/response/recordings/recording/breakout/freeJoin "false"
+/response/recordings/recording/breakoutRooms/breakoutRoom "<sha1(?)>-<time>"
+/response/recordings/recording/breakoutRooms/breakoutRoom "<sha1(?)>-<time>"
+/response/recordings/recording/size "204800"
+/response/recordings/recording/playback/format/type "presentation"
+/response/recordings/recording/playback/format/url "https://recordings.test/playback/presentation/2.3/<sha1(?)>-<time>"
+/response/recordings/recording/playback/format/processingTime "6980"
+/response/recordings/recording/playback/format/length "1"
+/response/recordings/recording/playback/format/size "204800"
+/response/recordings/recording/playback/format/preview/images/image/@alt "Welcome To BigBlueButton"
+/response/recordings/recording/playback/format/preview/images/image/@height "136"
+/response/recordings/recording/playback/format/preview/images/image/@width "176"
+/response/recordings/recording/playback/format/preview/images/image "https://recordings.test/presentation/<sha1(?)>-<time>/presentation/<sha1(?)>-<time>/thumbnails/thumb-1.png"
+/response/recordings/recording/playback/format/preview/images/image/@alt "Second slide"
+/response/recordings/recording/playback/format/preview/images/image/@height "136"
+/response/recordings/recording/playback/format/preview/images/image/@width "176"
+/response/recordings/recording/playback/format/preview/images/image "https://recordings.test/presentation/<sha1(?)>-<time>/presentation/<sha1(?)>-<time>/thumbnails/thumb-2.png"
+/response/recordings/recording/data/format/type "conform-data"
+/response/recordings/recording/data/format/url "https://recordings.test/conform-data/<sha1(?)>-<time>"

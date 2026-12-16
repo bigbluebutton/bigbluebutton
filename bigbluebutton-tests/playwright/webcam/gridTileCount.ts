@@ -70,6 +70,21 @@ export const SMALL_GRID_SETTINGS: ClientSettingsOverrides = {
   },
 };
 
+// "See other viewers' webcams" off for viewers locked on join. A grid larger than the
+// meeting keeps every participant on a moderator's first page.
+export const LOCKED_VIEWER_CREATE_PARAMETER = 'webcamsOnlyForModerator=true&lockSettingsLockOnJoin=true';
+
+export const LOCKED_VIEWER_CLIENT_SETTINGS_OVERRIDE: ClientSettingsOverrides = {
+  public: {
+    kurento: {
+      pagination: {
+        desktopGridSizes: { moderator: 8, viewer: 8 },
+      },
+      paginationThresholds: { enabled: false },
+    },
+  },
+};
+
 async function shareCamera(participant: Page): Promise<void> {
   expect(participant.settings?.webcamSharingEnabled, 'the test requires webcam sharing').toBe(true);
   await participant.shareWebcam();
@@ -489,5 +504,75 @@ export class GridTileCount extends MultiUsers {
     await this.leaveBot(bot, 2);
     await expect(cameras).toHaveCount(2);
     await expect(overflowTile).toHaveCount(0);
+  }
+
+  // With "See other viewers' webcams" off, a locked viewer sees moderators only, and
+  // themselves. Other viewers stay out of the grid, whether they share a camera or not.
+  // Moderators see everyone.
+  async checkLockedViewerGrid(): Promise<void> {
+    await shareCamera(this.modPage);
+    await this.initModPage2(undefined, { fullName: 'ModeratorWithoutCamera' });
+    await this.initUserPage(undefined, { fullName: 'ViewerWithCamera' });
+    await shareCamera(this.userPage);
+    await this.initUserPage2(undefined, { fullName: 'LockedViewer' });
+    await this.openGrid();
+    // Named to sort first: the overflow tile takes the last avatar's slot.
+    await this.joinViewer('AnotherViewer', 5);
+
+    const tilesOf = async (participant: Page) => {
+      // Give the grid the whole area, when a presentation is open.
+      await expect(participant.page.locator(`${e.whiteboard}, ${e.webcamVideoList}`).first()).toBeVisible({
+        timeout: ELEMENT_WAIT_LONGER_TIME,
+      });
+      const minimize = participant.page.locator(e.minimizePresentation);
+      if (await minimize.isVisible()) await minimize.click();
+      const items = participant.page.locator(e.webcamVideoList).locator(e.webcamVideoItem);
+      return async () => {
+        const tiles = await items.evaluateAll((nodes) =>
+          nodes.map((node) => ({
+            name: node.getAttribute('data-user-name') ?? '',
+            type: node.getAttribute('data-video-type'),
+          })),
+        );
+        const names = (type: string) =>
+          tiles
+            .filter((tile) => tile.type === type)
+            .map((tile) => tile.name)
+            .sort();
+        return { cameras: names('stream'), avatars: names('grid') };
+      };
+    };
+
+    const moderatorTiles = await tilesOf(this.modPage2);
+    await expect
+      .poll(moderatorTiles, {
+        message: 'a moderator must see every camera and everyone else as an avatar',
+        timeout: ELEMENT_WAIT_LONGER_TIME,
+      })
+      .toEqual({
+        cameras: [this.modPage.username, this.userPage.username].sort(),
+        avatars: [this.modPage2.username, this.userPage2.username, 'AnotherViewer'].sort(),
+      });
+
+    // The overflow tile may take an avatar's slot, so check who is left out rather than
+    // the full set: no viewer but themselves, as a camera or as an avatar.
+    const lockedViewerTiles = await tilesOf(this.userPage2);
+    const allowedAvatars = [this.modPage2.username, this.userPage2.username];
+    await expect
+      .poll(
+        async () => {
+          const { cameras, avatars } = await lockedViewerTiles();
+          return {
+            cameras,
+            hasAvatars: avatars.length > 0,
+            otherAvatars: avatars.filter((name) => !allowedAvatars.includes(name)),
+          };
+        },
+        {
+          message: 'a locked viewer must see only the moderators and themselves, as cameras or avatars',
+          timeout: ELEMENT_WAIT_LONGER_TIME,
+        },
+      )
+      .toEqual({ cameras: [this.modPage.username], hasAvatars: true, otherAvatars: [] });
   }
 }

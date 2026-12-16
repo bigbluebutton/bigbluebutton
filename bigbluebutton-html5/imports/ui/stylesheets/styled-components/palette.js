@@ -7,10 +7,10 @@ const colorBlack = 'var(--color-black, #000000)';
 
 const colorGray = 'var(--color-gray, #4E5A66)';
 const colorGrayDark = 'var(--color-gray-dark, #06172A)';
-const colorGrayLight = 'var(--color-gray-light, #8B9AA8)';
+const colorGrayLight = 'var(--color-gray-light, #5B6A78)';
 const colorGrayLighter = 'var(--color-gray-lighter, #A7B3BD)';
 const colorGrayLightest = 'var(--color-gray-lightest, #D4D9DF)';
-const colorGrayIcons = 'var(--color-gray-icons, #909CAF)';
+const colorGrayIcons = 'var(--color-gray-icons, #717C91)';
 const colorGrayUserListToolbar = 'var(--color-gray-user-list-toolbar, #F4F6FA)';
 
 const colorBorder = 'var(--color-border, #B8C9D8)';
@@ -27,7 +27,7 @@ const colorTransparent = 'var(--color-transparent, #ff000000)';
 
 const colorUserModerator = 'var(--color-user-moderator, #7B209F)';
 const colorUserYou = 'var(--color-user-you, #19237C)';
-const colorUserViewer = 'var(--color-user-viewer, #2296C9)';
+const colorUserViewer = 'var(--color-user-viewer, #1A7AA6)';
 
 const colorPrimary = 'var(--color-primary, #0F70D7)';
 const colorStandout = 'var(--color-standout, #A16207)';
@@ -54,6 +54,8 @@ const colorLink = `var(--color-link, ${colorPrimary})`;
 const listItemBgHover = `var(--list-item-bg-hover, ${colorBlueAux})`;
 const colorTipBg = 'var(--color-tip-bg, #333333)';
 const itemFocusBorder = `var(--item-focus-border, ${colorPrimary})`;
+const focusRingColor = `var(--focus-ring-color, ${colorPrimary})`;
+const activeFocusRingColor = `var(--active-focus-ring-color, ${colorWhite})`;
 
 const btnDefaultColor = `var(--btn-default-color, ${colorGray})`;
 const btnDefaultBg = `var(--btn-default-bg, ${colorWhite})`;
@@ -167,6 +169,7 @@ const colorBackgroundDarkTheme = 'var(--color-background-dark-theme, #181A23)';
 const colorOverlaysDarkTheme = 'var(--color-overlays-dark-theme, #2D2F38)';
 const colorTextDarkTheme = `var(--color-text-dark-theme, ${colorWhite})`;
 const colorPrimaryDarkTheme = `var(--color-primary-dark-theme, ${colorPrimary})`;
+const colorPrimaryTextDarkTheme = 'var(--color-primary-text-dark-theme, #6FA8EB)';
 
 const SegmentedButtonRingOffsetShadow = 'var(--ring-offset-shadow, 0 0 #0000)';
 const SegmentedButtonRingShadow = 'var(--ring-shadow, 0 0 #0000)';
@@ -233,6 +236,8 @@ export {
   listItemBgHover,
   colorTipBg,
   itemFocusBorder,
+  focusRingColor,
+  activeFocusRingColor,
   btnDefaultColor,
   btnDefaultBg,
   btnDefaultBorder,
@@ -314,6 +319,7 @@ export {
   colorToggleBgDisabledDarkTheme,
   colorTextDarkTheme,
   colorPrimaryDarkTheme,
+  colorPrimaryTextDarkTheme,
   colorHoverBgDark,
   webcamTalkingBackgroundColor,
   SegmentedButtonRingOffsetShadow,

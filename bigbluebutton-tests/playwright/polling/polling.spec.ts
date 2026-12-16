@@ -43,6 +43,10 @@ test.describe.parallel('Polling', { tag: '@ci' }, () => {
       await polling.customInput();
     });
 
+    test('Custom answer named like the vote count label keeps its text', async () => {
+      await polling.customAnswerNamedLikeVoteCount();
+    });
+
     test('Allow multiple choices', async () => {
       await polling.allowMultipleChoices();
     });
@@ -67,6 +71,10 @@ test.describe.parallel('Polling', { tag: '@ci' }, () => {
   });
 
   test.describe('Quiz', () => {
+    test('Quiz answer can be changed before submitting', async () => {
+      await polling.quizAnswerCanBeChangedBeforeSubmitting();
+    });
+
     test('Quiz live results mark correct and incorrect answers', async () => {
       await polling.quizLiveResults();
     });

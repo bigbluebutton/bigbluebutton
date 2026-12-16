@@ -1,10 +1,11 @@
 import { RECORDING_PROCESSING_WAIT_TIME } from '../core/constants';
 import { linkIssue } from '../core/helpers';
+import { applyClientSettingsOverridesToContext } from '../core/page';
 import { test } from '../core/setup/fixtures';
 import { REACH_BBB_WEB_SIZE_CHECK_OVERRIDE } from '../presentation/util';
 import { ClientSettingsOverride } from './clientSettingsOverride';
 import { Create } from './create';
-import { Join } from './join';
+import { ENDED_ROOM_WITHOUT_LOGOUT_URL_OVERRIDE, Join } from './join';
 
 test.describe.parallel('Breakout', { tag: '@ci' }, () => {
   test.describe.parallel('Creating', () => {
@@ -107,6 +108,13 @@ test.describe.parallel('Breakout', { tag: '@ci' }, () => {
         },
       });
       await create.inheritLockSettingsCheckboxIsNotOffered();
+    });
+
+    test('Collapsed more options are hidden from the keyboard', async ({ browser, context, page }, testInfo) => {
+      linkIssue(26817);
+      const create = new Create(browser, context);
+      await create.initModPage(page, { testInfo });
+      await create.collapsedMoreOptionsAreHiddenFromKeyboard();
     });
 
     test('Locked recording setting forces the record option on', async ({ browser, context, page }, testInfo) => {
@@ -322,6 +330,14 @@ test.describe.parallel('Breakout', { tag: '@ci' }, () => {
       await join.initPages(page, testInfo);
       await join.create();
       await join.endAllBreakoutRooms();
+    });
+
+    test('Ended room tab stays open on Stay and closes on OK', async ({ browser, context, page }, testInfo) => {
+      await applyClientSettingsOverridesToContext(context, ENDED_ROOM_WITHOUT_LOGOUT_URL_OVERRIDE);
+      const join = new Join(browser, context);
+      await join.initPages(page, testInfo);
+      await join.create();
+      await join.stayInEndedRoom();
     });
 
     test(

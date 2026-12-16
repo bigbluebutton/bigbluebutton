@@ -19,12 +19,11 @@ class VolumeSlider extends Component {
     const { volume, muted } = this.props;
     const { volume: prevVolume, muted: prevMuted } = prevProp;
 
-    if (prevVolume !== volume) {
-      this.handleOnChange(volume);
-    }
-
-    if (prevMuted !== muted) {
-      this.setMuted(muted);
+    // A new volume or muted value from the parent is only shown here. Passing
+    // it back through onVolumeChanged/onMuted would make the parent take a
+    // level it set itself (0 while muted or hidden) as the user's choice.
+    if (prevVolume !== volume || prevMuted !== muted) {
+      this.setState({ volume, muted });
     }
   }
 
@@ -61,7 +60,14 @@ class VolumeSlider extends Component {
 
   render() {
     const { muted, volume } = this.state;
-    const { hideVolume } = this.props;
+    const {
+      hideVolume,
+      muteLabel,
+      unmuteLabel,
+      volumeLabel,
+      muteButtonDataTest,
+      volumeSliderDataTest,
+    } = this.props;
 
     if (hideVolume) {
       return null;
@@ -69,13 +75,20 @@ class VolumeSlider extends Component {
 
     return (
       <Styled.Slider>
-        <Styled.Volume onClick={() => this.setMuted(!muted)}>
+        <Styled.Volume
+          type="button"
+          aria-label={muted ? unmuteLabel : muteLabel}
+          data-test={muteButtonDataTest}
+          onClick={() => this.setMuted(!muted)}
+        >
           <i
-            tabIndex="-1"
+            aria-hidden="true"
             className={`icon-bbb-${this.getVolumeIcon()}`}
           />
         </Styled.Volume>
         <Styled.VolumeSlider
+          aria-label={volumeLabel}
+          data-test={volumeSliderDataTest}
           type="range"
           min={0}
           max={1}

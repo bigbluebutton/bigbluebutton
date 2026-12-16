@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.Set;
 
 @ContentTypeConstraint
-public class SendChatMessage extends RequestWithChecksum<SendChatMessage.Params> {
+public class SendChatMessage extends RequestWithChecksum {
 
     public enum Params implements RequestParameters {
         MEETING_ID("meetingID"),
@@ -44,10 +44,6 @@ public class SendChatMessage extends RequestWithChecksum<SendChatMessage.Params>
         return Collections.emptySet();
     }
 
-    public String getMeetingID() {
-        return meetingID;
-    }
-
     public void setMeetingID(String meetingID) {
         this.meetingID = meetingID;
     }
@@ -59,10 +55,6 @@ public class SendChatMessage extends RequestWithChecksum<SendChatMessage.Params>
 
     public void setUserName(String userName) {
         this.userName = userName;
-    }
-
-    public String getMessage() {
-        return message;
     }
 
     public void setMessage(String message) {

@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Moodle's BigBlueButton activity with a presentation POSTs its create,
+# with the document's URL in a body it writes with single quotes
+# (moodle/moodle@7e0fe78324, public/mod/bigbluebuttonbn/classes/local/proxy/
+# bigbluebutton_proxy.php:479-485, classes/local/proxy/curl.php: the POST
+# says Content-Type application/xml and Content-Language en-US). The
+# document goes on to conversion under the name its URL ends with.
+id: create.moodle.presentation
+title: Moodle's create with an activity presentation uploads it
+endpoint: create
+class: contract
+tags: [ci, conversion]
+requires: [akka, bus, presentation-conversion]
+steps:
+  - call: create
+    sign: sha256
+    method: POST
+    params:
+      meetingID: "${uid}-2-7[0]"
+      name: Slides seminar
+      attendeePW: Vp3kQ8sW2mRt
+      moderatorPW: Mx7nB4cZ9hLd
+      logoutURL: https://moodle.test/mod/bigbluebuttonbn/bbb_view.php?action=logout&id=14&courseid=2
+      record: "false"
+      welcome: Welcome to %%CONFNAME%%.
+      meta_bbb-origin: Moodle
+      meta_bbb-recording-name: Slides seminar
+    headers: {Content-Language: en-US}
+    body: {xml: "<?xml version='1.0' encoding='UTF-8'?><modules><module name='presentation'><document url='${fixtureUrl}/presentations/two-pages.pdf' /></module></modules>"}
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  - bus: {name: PresentationConversionStartedSysPubMsg, meetingId: "${intId}", within: 180s}
+    select: [$.core.body.common.presentationName]
+    expect:
+      jsonpath: {$.core.body.common.presentationName: two-pages.pdf}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    sign: sha256
+    params: {meetingID: "${uid}-2-7[0]"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

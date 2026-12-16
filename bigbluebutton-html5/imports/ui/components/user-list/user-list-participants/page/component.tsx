@@ -17,8 +17,6 @@ import { getUsersPerUserListPage } from '/imports/ui/components/user-list/servic
 import Styled from '../styles';
 import LocalStyled from './styles';
 import ListItem from '../list-item/component';
-import { layoutSelect } from '/imports/ui/components/layout/context';
-import { Layout } from '/imports/ui/components/layout/layoutTypes';
 import SkeletonUserListItem from '../list-item/skeleton/component';
 import { PluginsContext } from '/imports/ui/components/components-data/plugin-context/context';
 import useMeeting from '/imports/ui/core/hooks/useMeeting';
@@ -64,7 +62,6 @@ const UsersListParticipantsPage: React.FC<UsersListParticipantsPage> = ({
   isBreakout,
 }) => {
   const [openUserAction, setOpenUserAction] = React.useState<string | null>(null);
-  const isRTL = layoutSelect((i: Layout) => i.isRTL);
   const { pluginsExtensibleAreasAggregatedState } = useContext(PluginsContext);
   const userListDropdownItems = useMemo<PluginSdk.UserListDropdownInterface[]>(() => (
     pluginsExtensibleAreasAggregatedState.userListDropdownItems
@@ -79,23 +76,22 @@ const UsersListParticipantsPage: React.FC<UsersListParticipantsPage> = ({
       {
         users.map((user, idx) => {
           return (
-            <Styled.UserListItem key={user.userId} style={{ direction: isRTL }}>
-              <ListItem
-                index={offset + idx}
-                currentUserIsPresenter={currentUser?.presenter ?? false}
-                currentUserIsModerator={currentUser?.isModerator ?? false}
-                currentUserLocked={currentUser?.locked ?? false}
-                user={user}
-                lockSettings={meeting.lockSettings}
-                usersPolicies={meeting.usersPolicies}
-                pageId={pageId}
-                userListDropdownItems={userListDropdownItems}
-                open={user.userId === openUserAction}
-                setOpenUserAction={setOpenUserAction}
-                isBreakout={isBreakout}
-                type="participant"
-              />
-            </Styled.UserListItem>
+            <ListItem
+              key={user.userId}
+              index={offset + idx}
+              currentUserIsPresenter={currentUser?.presenter ?? false}
+              currentUserIsModerator={currentUser?.isModerator ?? false}
+              currentUserLocked={currentUser?.locked ?? false}
+              user={user}
+              lockSettings={meeting.lockSettings}
+              usersPolicies={meeting.usersPolicies}
+              pageId={pageId}
+              userListDropdownItems={userListDropdownItems}
+              open={user.userId === openUserAction}
+              setOpenUserAction={setOpenUserAction}
+              isBreakout={isBreakout}
+              type="participant"
+            />
           );
         })
       }
@@ -209,7 +205,11 @@ const UserListParticipantsPageContainer: React.FC<UserListParticipantsContainerP
   const displayUsers = useMemo(() => {
     const hasSearch = Boolean(searchQuery?.trim());
     if (hasSearch) {
-      return users;
+      // keep the search order, but render the own row from user_current: the user list
+      // permissions have no own-row clause (it would split the Hasura cohorts per user)
+      return currentUser
+        ? users.map((u: User) => (u.userId === currentUser.userId ? currentUser as User : u))
+        : users;
     }
 
     const usersWithoutCurrent = users.filter((u: User) => u.userId !== currentUser?.userId);

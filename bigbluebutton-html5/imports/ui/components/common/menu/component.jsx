@@ -1,10 +1,12 @@
 import React from 'react';
+import { flushSync } from 'react-dom';
 import PropTypes from 'prop-types';
 import { defineMessages, injectIntl } from 'react-intl';
 import { Divider } from '@mui/material';
 import Icon from '/imports/ui/components/common/icon/component';
 import { SMALL_VIEWPORT_BREAKPOINT } from '/imports/ui/components/layout/enums';
 import KEYS from '/imports/utils/keys';
+import { getAriaKeyShortcuts } from '/imports/ui/core/hooks/useShortcutTooltip';
 import MenuSkeleton from './skeleton';
 import GenericContentItem from '/imports/ui/components/generic-content/generic-content-item/component';
 import Styled from './styles';
@@ -173,9 +175,12 @@ class BBBMenu extends React.Component {
     if (triggerElements.length === 0) return;
 
     const { anchorEl } = this.state;
-    const { opts } = this.props;
+    const { opts, accessKey } = this.props;
+    // The access key sits on the wrapper, so the trigger announces it
+    const keyShortcuts = getAriaKeyShortcuts(accessKey);
     triggerElements.forEach((triggerElement) => {
       triggerElement.setAttribute('aria-haspopup', 'menu');
+      if (keyShortcuts) triggerElement.setAttribute('aria-keyshortcuts', keyShortcuts);
       triggerElement.setAttribute('aria-expanded', String(Boolean(anchorEl)));
       if (anchorEl && opts.id) {
         triggerElement.setAttribute('aria-controls', opts.id);
@@ -193,7 +198,7 @@ class BBBMenu extends React.Component {
     return actions?.map((a) => {
       const {
         dataTest, label, onClick, key, disabled,
-        description, selected, textColor, isToggle, loading,
+        description, selected, textColor, isToggle, loading, checked,
         isTitle, titleActions, contentFunction, ariaLabel, className,
       } = a;
       const itemClassName = className ? `bbb-menu__item ${className}` : 'bbb-menu__item';
@@ -227,6 +232,9 @@ class BBBMenu extends React.Component {
       return [
         (!a.isSeparator && onClick && !isToggle) && (
           <Styled.BBBMenuItem
+            aria-label={ariaLabel}
+            role={typeof checked === 'boolean' ? 'menuitemradio' : undefined}
+            aria-checked={typeof checked === 'boolean' ? checked : undefined}
             emoji={emojiSelected ? 'yes' : 'no'}
             key={label}
             id={dataTest}
@@ -240,10 +248,24 @@ class BBBMenu extends React.Component {
             $roundButtons={roundButtons}
             $isToggle={isToggle}
             onClick={(event) => {
-              onClick(event);
               const close = !keepOpen && !key?.includes('setstatus') && !key?.includes('back');
               // prevent menu close for sub menu actions
-              if (close) this.handleClose(event);
+              if (close) {
+                const { onCloseCallback } = this.props;
+                flushSync(() => {
+                  this.setState({ anchorEl: null });
+                  if (onCloseCallback) onCloseCallback();
+                });
+                this.restoreTriggerFocus();
+              }
+              onClick(event);
+              if (close) {
+                if (!document.activeElement || document.activeElement === document.body) {
+                  this.restoreTriggerFocus();
+                }
+                this.previousFocus = null;
+                this.activatingTrigger = null;
+              }
               event.stopPropagation();
             }}
           >
@@ -432,7 +454,9 @@ BBBMenu.propTypes = {
 
   trigger: PropTypes.element.isRequired,
 
-  actions: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
+  actions: PropTypes.arrayOf(PropTypes.shape({
+    checked: PropTypes.bool,
+  })).isRequired,
 
   onCloseCallback: PropTypes.func,
   dataTest: PropTypes.string,

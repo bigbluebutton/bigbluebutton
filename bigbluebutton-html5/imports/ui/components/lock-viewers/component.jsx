@@ -6,6 +6,7 @@ import { MenuItem } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import { BBButton } from '@bigbluebutton/bbb-ui-components-react';
+import { BBBToggle } from '@bigbluebutton/bbb-ui-components-react/Toggle';
 import TooltipContainer from '/imports/ui/components/common/tooltip/container';
 import UnsavedChangesModal from '/imports/ui/components/common/modal/unsaved-changes/component';
 import deviceInfo from '/imports/utils/deviceInfo';
@@ -340,14 +341,16 @@ class LockViewersComponent extends Component {
 
     return (
       <Styled.TabContent>
-        <Styled.SectionTitle>
+        <Styled.SectionTitle id="lock-viewers-guest-policy-title">
           {intl.formatMessage(intlMessages.guestPolicyTitle)}
         </Styled.SectionTitle>
-        <Styled.SectionDescription>
+        <Styled.SectionDescription id="lock-viewers-guest-policy-description">
           {intl.formatMessage(intlMessages.guestPolicyDescription)}
         </Styled.SectionDescription>
         <Styled.GuestPolicySelector
           value={guestPolicy}
+          labelId="lock-viewers-guest-policy-title"
+          aria-describedby="lock-viewers-guest-policy-description"
           IconComponent={ExpandMoreIcon}
           onChange={(e) => this.setState({ guestPolicy: e.target.value })}
           data-test="guestPolicySelector"
@@ -363,30 +366,17 @@ class LockViewersComponent extends Component {
           </MenuItem>
         </Styled.GuestPolicySelector>
         <Styled.LobbyMessageSection>
-          <Styled.SwitchRow>
-            <Styled.MaterialSwitch
-              checked={lobbyMessageEnabled}
-              onChange={(_, checked) => {
-                this.setState({ lobbyMessageEnabled: checked });
-                if (!checked) {
-                  this.lobbyMessageDraft = '';
-                  this.lobbyMessageInitial = '';
-                }
-              }}
-            />
-            <Styled.SwitchLabel
-              onClick={() => {
-                const next = !lobbyMessageEnabled;
-                this.setState({ lobbyMessageEnabled: next });
-                if (!next) {
-                  this.lobbyMessageDraft = '';
-                  this.lobbyMessageInitial = '';
-                }
-              }}
-            >
-              {intl.formatMessage(intlMessages.lobbyMessageLabel)}
-            </Styled.SwitchLabel>
-          </Styled.SwitchRow>
+          <BBBToggle
+            checked={lobbyMessageEnabled}
+            onChange={(_, checked) => {
+              this.setState({ lobbyMessageEnabled: checked });
+              if (!checked) {
+                this.lobbyMessageDraft = '';
+                this.lobbyMessageInitial = '';
+              }
+            }}
+            label={intl.formatMessage(intlMessages.lobbyMessageLabel)}
+          />
           {lobbyMessageEnabled && (
             <LobbyMessageInput
               initialMessage={this.lobbyMessageInitial}
@@ -541,14 +531,16 @@ class LockViewersComponent extends Component {
 
     return (
       <Styled.TabContent>
-        <Styled.SectionTitle>
+        <Styled.SectionTitle id="lock-viewers-presentation-policy-title">
           {intl.formatMessage(intlMessages.presentationPermissionsTitle)}
         </Styled.SectionTitle>
-        <Styled.SectionDescription>
+        <Styled.SectionDescription id="lock-viewers-presentation-policy-description">
           {intl.formatMessage(intlMessages.presentationPermissionsDescription)}
         </Styled.SectionDescription>
         <Styled.PresentationPolicySelector
           value={presentationPolicy}
+          labelId="lock-viewers-presentation-policy-title"
+          aria-describedby="lock-viewers-presentation-policy-description"
           IconComponent={ExpandMoreIcon}
           onChange={(e) => this.setState({ presentationPolicy: e.target.value })}
           data-test="presentationPolicySelector"

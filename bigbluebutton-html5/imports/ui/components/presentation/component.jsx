@@ -1,7 +1,11 @@
 import React, { PureComponent } from 'react';
 import PropTypes from 'prop-types';
 import WhiteboardContainer from '/imports/ui/components/whiteboard/container';
-import { HUNDRED_PERCENT, MAX_PERCENT, MIN_PERCENT } from '/imports/utils/slideCalcUtils';
+import {
+  HUNDRED_PERCENT,
+  MAX_PERCENT,
+  MIN_PERCENT,
+} from '/imports/utils/slideCalcUtils';
 import { SPACE } from '/imports/utils/keys';
 import { defineMessages, injectIntl } from 'react-intl';
 import Session from '/imports/ui/services/storage/in-memory';
@@ -80,6 +84,7 @@ class Presentation extends PureComponent {
       isPanning: false,
       tldrawIsMounting: true,
       isToolbarVisible: true,
+      isToolbarCompact: false,
       hadPresentation: false,
       ignorePresentationRestoring: true,
     };
@@ -94,6 +99,7 @@ class Presentation extends PureComponent {
     this.setTldrawAPI = this.setTldrawAPI.bind(this);
     this.setIsPanning = this.setIsPanning.bind(this);
     this.setIsToolbarVisible = this.setIsToolbarVisible.bind(this);
+    this.setIsToolbarCompact = this.setIsToolbarCompact.bind(this);
     this.handlePanShortcut = this.handlePanShortcut.bind(this);
     this.renderPresentationMenu = this.renderPresentationMenu.bind(this);
 
@@ -199,7 +205,7 @@ class Presentation extends PureComponent {
       slidePosition,
       presentationIsOpen,
       currentSlide,
-      setPresentationIsOpen,
+      reopenPresentation,
       restoreOnUpdate,
       layoutContextDispatch,
       userIsPresenter,
@@ -284,7 +290,7 @@ class Presentation extends PureComponent {
           || positionChanged
           || (presentationChanged && (hadPresentation || !isDefaultPresentation))
         ) {
-          setPresentationIsOpen(layoutContextDispatch, !presentationIsOpen);
+          reopenPresentation(layoutContextDispatch);
         }
       }
 
@@ -411,6 +417,13 @@ class Presentation extends PureComponent {
     this.setState({
       isToolbarVisible: isVisible,
     });
+  }
+
+  setIsToolbarCompact(isCompact) {
+    const { isToolbarCompact } = this.state;
+    if (isToolbarCompact !== isCompact) {
+      this.setState({ isToolbarCompact: isCompact });
+    }
   }
 
   setPresentationRef(ref) {
@@ -589,6 +602,7 @@ class Presentation extends PureComponent {
         currentSlideNum={currentSlide.num}
         presentationId={currentSlide.presentationId}
         zoomChanger={this.zoomChanger}
+        onCompactChange={this.setIsToolbarCompact}
         fitToWidthHandler={this.fitToWidthHandler}
         isFullscreen={fullscreenContext}
         fullscreenAction={ACTIONS.SET_FULLSCREEN_ELEMENT}
@@ -631,7 +645,12 @@ class Presentation extends PureComponent {
       currentSlide,
       currentUser,
     } = this.props;
-    const { tldrawAPI, isToolbarVisible } = this.state;
+    const {
+      tldrawAPI,
+      isToolbarVisible,
+      isToolbarCompact,
+      zoom,
+    } = this.state;
 
     return (
       <PresentationMenu
@@ -642,6 +661,10 @@ class Presentation extends PureComponent {
         layoutContextDispatch={layoutContextDispatch}
         setIsToolbarVisible={this.setIsToolbarVisible}
         isToolbarVisible={isToolbarVisible}
+        isToolbarCompact={isToolbarCompact}
+        isInfiniteWhiteboard={currentSlide?.infiniteWhiteboard}
+        zoom={zoom}
+        zoomChanger={this.zoomChanger}
         amIPresenter={userIsPresenter}
         slideNum={currentSlide?.num}
         currentUser={currentUser}
@@ -777,27 +800,28 @@ class Presentation extends PureComponent {
                 <Styled.VisuallyHidden id="currentSlideText">
                   {slideContent}
                 </Styled.VisuallyHidden>
-                {((userIsPresenter || hasWBAccess) && (!tldrawIsMounting && presentationWidth > 0 && currentSlide)) && (
-                <Styled.ExtraTools {...{ isToolbarVisible }}>
-                  <TooltipContainer title={intl?.messages['app.shortcut-help.undo']}>
-                    <Styled.Button
-                      aria-label={intl?.messages['app.shortcut-help.undo']}
-                      onClick={() => tldrawAPI?.undo()}
-                      className="tlui-undo"
-                    >
-                      <Styled.IconWithMask mask={`${window.meetingClientSettings.public.app.basename}/svgs/tldraw/undo.svg`} />
-                    </Styled.Button>
-                  </TooltipContainer>
-                  <TooltipContainer title={intl?.messages['app.shortcut-help.redo']}>
-                    <Styled.Button
-                      aria-label={intl?.messages['app.shortcut-help.redo']}
-                      onClick={() => tldrawAPI?.redo()}
-                      className="tlui-redo"
-                    >
-                      <Styled.IconWithMask mask={`${window.meetingClientSettings.public.app.basename}/svgs/tldraw/redo.svg`} />
-                    </Styled.Button>
-                  </TooltipContainer>
-                </Styled.ExtraTools>
+                {((userIsPresenter || hasWBAccess)
+                  && (!tldrawIsMounting && presentationWidth > 0 && currentSlide)) && (
+                  <Styled.ExtraTools {...{ isToolbarVisible }}>
+                    <TooltipContainer title={intl?.messages['app.shortcut-help.undo']}>
+                      <Styled.Button
+                        aria-label={intl?.messages['app.shortcut-help.undo']}
+                        onClick={() => tldrawAPI?.undo()}
+                        className="tlui-undo"
+                      >
+                        <Styled.IconWithMask mask={`${window.meetingClientSettings.public.app.basename}/svgs/tldraw/undo.svg`} />
+                      </Styled.Button>
+                    </TooltipContainer>
+                    <TooltipContainer title={intl?.messages['app.shortcut-help.redo']}>
+                      <Styled.Button
+                        aria-label={intl?.messages['app.shortcut-help.redo']}
+                        onClick={() => tldrawAPI?.redo()}
+                        className="tlui-redo"
+                      >
+                        <Styled.IconWithMask mask={`${window.meetingClientSettings.public.app.basename}/svgs/tldraw/redo.svg`} />
+                      </Styled.Button>
+                    </TooltipContainer>
+                  </Styled.ExtraTools>
                 )}
                 {!tldrawIsMounting
                   && presentationWidth > 0
@@ -882,7 +906,7 @@ Presentation.propTypes = {
   }),
   // current multi-user status
   multiUser: PropTypes.bool.isRequired,
-  setPresentationIsOpen: PropTypes.func.isRequired,
+  reopenPresentation: PropTypes.func.isRequired,
   layoutContextDispatch: PropTypes.func.isRequired,
   presentationIsDownloadable: PropTypes.bool,
   currentPresentationId: PropTypes.string,

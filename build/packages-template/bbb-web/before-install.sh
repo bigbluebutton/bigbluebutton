@@ -13,20 +13,18 @@ property_value() {
     | tail -n 1 | sed -e 's/[[:space:]]*$//'
 }
 
-# A value bbb-web can use as a secret: not empty, not the placeholder $2 and not the
-# ${securitySalt} reference (pageTokenSecret=${securitySalt} shipped up to 4.0.2).
-# Other ${...} references, e.g. ${BBB_API_SECRET} resolved from bbb-web.env, are kept.
+# A value bbb-web can use as a secret: not empty and not the placeholder $2.
+# ${...} references, e.g. ${BBB_API_SECRET} resolved from bbb-web.env, are kept.
 is_usable_secret() {
-  [ -n "$1" ] && [ "$1" != "$2" ] && [ "$1" != '${securitySalt}' ]
+  [ -n "$1" ] && [ "$1" != "$2" ]
 }
 
 #
-# Older postinsts wrote generated secrets into the packaged
-# bigbluebutton.properties, which this upgrade replaces. Copy each one that
-# /etc/bigbluebutton/bbb-web.properties has no usable value for (no key, an
-# empty value, the placeholder or the ${securitySalt} reference), so the secrets
-# in use survive the upgrade. The pageTokenSecret=${securitySalt} shipped up to
-# 4.0.2 is not copied: the postinst then generates an independent value.
+# Older postinsts wrote the generated API secret into the packaged
+# bigbluebutton.properties, which this upgrade replaces. Copy it when
+# /etc/bigbluebutton/bbb-web.properties has no usable value (no key, an empty
+# value or the placeholder), so the secret in use survives the upgrade.
+# (pageTokenSecret is no longer used: bbb-web makes its own key at each start.)
 # Only essential packages are guaranteed in a preinst: use grep, sed and
 # coreutils only.
 #
@@ -85,7 +83,6 @@ keep_packaged_secret() {
 case "$1" in
     upgrade|2)
         keep_packaged_secret securitySalt CHANGE_ME_API_SECRET
-        keep_packaged_secret pageTokenSecret CHANGE_ME_PAGE_TOKEN_SECRET
     ;;
 
     install|1)

@@ -48,6 +48,9 @@ class PresentationService {
 	def presentationBaseUrl
 	def preUploadedPresentationOverrideDefault
 	def scanUploadedPresentationFiles
+	// Not read: PresentationController checks page tokens with the pageTokenKey bean. It stays
+	// as the target of a leftover beans.presentationService.pageTokenSecret line, which Grails
+	// applies to this bean.
 	def pageTokenSecret
 	def numDownloadThreads
 
@@ -110,49 +113,17 @@ class PresentationService {
 		}
 	}
 
-	def deletePresentation = {conf, room, filename ->
-		def directory = presentationDirectory(conf, room, filename)
-		deleteDirectory(directory)
-	}
-
-	def deleteDirectory = {directory ->
-		log.debug "delete {}" directory
-		/**
-		 * Go through each directory and check if it's not empty.
-		 * We need to delete files inside a directory before a
-		 * directory can be deleted.
-		 **/
-		File[] files = directory.listFiles();
-		for (int i = 0; i < files.length; i++) {
-			if (files[i].isDirectory()) {
-				deleteDirectory(files[i])
-			} else {
-				files[i].delete()
-			}
-		}
-		// Now that the directory is empty. Delete it.
-		directory.delete()
-	}
-
-	def listPresentations = {conf, room ->
-		def presentationsList = []
-		def directory = roomDirectory(conf, room)
-		log.debug "directory ${directory.absolutePath}"
-		if( directory.exists() ){
-			directory.eachFile(){ file->
-				if( file.isDirectory() )
-					presentationsList.add( file.name )
-			}
-		}
-		return presentationsList
-	}
-
-	def getPresentationDir = {
-		return presentationDir
-	}
-
 	def processUploadedPresentation = { uploadedPres ->
 		// Run conversion on another thread to allow multiple conversions to run simultaneously
+		whenMeetingStarted(uploadedPres.getMeetingId()) {
+			documentConversionService.processDocument(uploadedPres, Boolean.parseBoolean(scanUploadedPresentationFiles))
+		}
+	}
+
+	// Runs work on its own thread once the meeting has started (checked every second, for up to 10 s).
+	// akka-apps drops a message for a meeting it hasn't made yet, and create's documents are handled
+	// while the meeting's own create message is still on its way there.
+	void whenMeetingStarted(String meetingId, Closure work) {
 		def scheduler = Executors.newSingleThreadScheduledExecutor()
 		def startTime = System.currentTimeMillis()
 		def timeout = 10000 // 10 secs
@@ -160,19 +131,19 @@ class PresentationService {
 		scheduler.scheduleWithFixedDelay({
 			long elapsedTime = System.currentTimeMillis() - startTime
 			if (elapsedTime >= timeout) {
-				log.error "It was not able to find the meeting within 10 seconds. [meetingId: ${uploadedPres.getMeetingId()}]"
+				log.error "It was not able to find the meeting within 10 seconds. [meetingId: ${meetingId}]"
 				scheduler.shutdown()
 				return
 			}
 
 			// Check if meeting is already started
-			Meeting meeting = ServiceUtils.findMeetingFromMeetingID(uploadedPres.getMeetingId())
+			Meeting meeting = ServiceUtils.findMeetingFromMeetingID(meetingId)
 			boolean isStarted = meeting != null && meeting.getStartTime() != 0
 
 			if (isStarted) {
 				log.debug "Meeting is already started, it will proceed with presentation upload"
 				try {
-					documentConversionService.processDocument(uploadedPres, Boolean.parseBoolean(scanUploadedPresentationFiles))
+					work()
 				} catch (Throwable e) {
 					log.error "Error in Presentation service:", e
 				} finally {
@@ -282,11 +253,4 @@ class PresentationService {
 
 	}
 
-}
-
-/*** Helper classes **/
-class SvgFilter implements FilenameFilter {
-	public boolean accept(File dir, String name) {
-		return (name.endsWith(".svg"));
-	}
 }

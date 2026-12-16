@@ -60,8 +60,8 @@
   "dependencies": {
     "@apollo/client": "^3.10.4",
     "@babel/runtime": "^7.26.10",
-    "@bigbluebutton/bbb-ui-components-react": "^0.11.0",
-    "@bigbluebutton/tldraw": "^2.0.0-alpha.36",
+    "@bigbluebutton/bbb-ui-components-react": "0.12.0",
+    "@bigbluebutton/tldraw": "^2.0.0-alpha.37",
     "@blocknote/core": "^0.56.0",
     "@blocknote/diagram-block": "^0.56.0",
     "@blocknote/mantine": "^0.56.0",
@@ -89,7 +89,7 @@
     "@workadventure/noise-suppression": "0.1.1",
     "autoprefixer": "^10.4.4",
     "babel-runtime": "~6.26.0",
-    "bigbluebutton-html-plugin-sdk": "v1.0.0-beta.3",
+    "bigbluebutton-html-plugin-sdk": "v1.0.0-beta.4",
     "bowser": "^2.12.0",
     "browser-bunyan": "^1.8.0",
     "classnames": "^2.2.6",
@@ -192,7 +192,7 @@
     "typescript": "5.5.3",
     "webpack": "5.105.2",
     "webpack-cli": "^5.1.4",
-    "webpack-dev-server": "^5.2.4"
+    "webpack-dev-server": "^6.1.0"
   },
   "resolutions": {
     "trim-newlines": "^4.0.1"

@@ -23,6 +23,11 @@ expected:
   - {id: insertDocument.errors.invalid-filename-refuses-all, reason: "the case starts with create, which can't succeed yet"}
   - {id: insertDocument.success.documents-dropped, reason: "the case starts with create, which can't succeed yet"}
   - {id: insertDocument.compat.json-errors, reason: "the case starts with create, which can't succeed yet"}
+  - {id: isMeetingRunning.greenlight.room, reason: "the case starts with create, which can't succeed yet"}
+  - {id: isMeetingRunning.scalelite.cordon, reason: "the case starts with create, which can't succeed yet"}
+  - {id: isMeetingRunning.api-php.default, reason: "the case starts with create, which can't succeed yet"}
+  - {id: insertDocument.scalelite.proxy, reason: "the case starts with create, which can't succeed yet"}
+  - {id: insertDocument.api-php.url, reason: "the case starts with create, which can't succeed yet"}
   - {id: presentation.upload-token.issued, reason: "the case starts with create, which can't succeed yet"}
   - {id: presentation.upload-token.not-presenter, reason: "the case starts with create, which can't succeed yet"}
   - {id: presentation.upload-token.unknown-pod, reason: "the case starts with create, which can't succeed yet"}

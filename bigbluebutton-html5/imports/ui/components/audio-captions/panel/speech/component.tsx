@@ -11,6 +11,7 @@ import {
   showInSidebarNavigation,
 } from '/imports/ui/components/audio/audio-graphql/audio-captions/service';
 import { hasSpeechRecognitionSupport } from '/imports/ui/components/audio/audio-graphql/audio-captions/speech/service';
+import { BBBToggle } from '@bigbluebutton/bbb-ui-components-react/Toggle';
 import AudioCaptionsSpeechSelectorContainer from './selector/component';
 import useCurrentUser from '/imports/ui/core/hooks/useCurrentUser';
 import { DEVICE_TYPE } from '/imports/ui/components/layout/enums';
@@ -133,19 +134,13 @@ const AudioCaptionsSpeechControls = ({ showTerms, audioModal = false }: AudioCap
 
   return (
     <Styled.TranscriptionToggleContainer addPadding={audioModal && !isMobile}>
-      <Styled.SwitchTitle
-        sx={{ margin: 0 }}
-        control={(
-          <Styled.MaterialSwitch
-            sx={{ marginRight: '1rem' }}
-            checked={hasSupport && speechChecked}
-            disabled={noSupport}
-            inputProps={{ 'data-test': 'transcriptionToggle' } as React.InputHTMLAttributes<HTMLInputElement>}
-            onChange={(_: unknown, checked: boolean) => {
-              setSpeechChecked(checked);
-            }}
-          />
-        )}
+      <BBBToggle
+        checked={hasSupport && speechChecked}
+        disabled={noSupport}
+        slotProps={{ input: { 'data-test': 'transcriptionToggle' } as React.InputHTMLAttributes<HTMLInputElement> }}
+        onChange={(_: unknown, checked: boolean) => {
+          setSpeechChecked(checked);
+        }}
         label={intl.formatMessage(intlMessages.transcription)}
       />
       {renderSubToggleInfo()}
