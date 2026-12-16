@@ -425,6 +425,10 @@ Webcams will be moved when mouse is released. (Note: When only one webcam is sha
 
     - The presentation should stay minimized.
 
+6. Create a meeting with `hideUsersWithoutCamera=true` and `disabledFeatures=webcamGrid`. Presenter: share a webcam, minimize the presentation, then stop the webcam.
+
+    - The presentation should still be minimized 5 seconds after the webcam stops, leaving the stage empty.
+
 ### Hide participants without camera: late join, presenter and audio-only tiles
 
 1. Join a meeting with a moderator and 2 viewers, nobody sharing a webcam. Minimize the presentation.

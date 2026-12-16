@@ -1,9 +1,10 @@
-import { ELEMENT_WAIT_LONGER_TIME } from '../core/constants';
+import { ELEMENT_WAIT_LONGER_TIME, ELEMENT_WAIT_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
 import { checkNotificationText } from '../notifications/util';
 import { MultiUsers } from '../user/multiusers';
 
 export const HIDE_USERS_WITHOUT_CAMERA_PARAMETER = 'hideUsersWithoutCamera=true';
+export const HIDE_USERS_WITH_GRID_DISABLED_PARAMETER = `${HIDE_USERS_WITHOUT_CAMERA_PARAMETER}&disabledFeatures=webcamGrid`;
 export const LAYOUT_VIEW_DISABLED_PARAMETER = 'disabledFeatures=layoutView';
 
 export class HideUsersWithoutCamera extends MultiUsers {
@@ -122,6 +123,23 @@ export class HideUsersWithoutCamera extends MultiUsers {
       'should restore the presentation for the moderator once the last camera stops',
       ELEMENT_WAIT_LONGER_TIME,
     );
+  }
+
+  // With the grid disabled, the stage is empty whenever nobody shares a camera, so the last
+  // camera stopping must not bring the presentation back.
+  async keepPresentationMinimizedWithGridDisabled(): Promise<void> {
+    await this.modPage.shareWebcam();
+    await this.modPage.waitAndClick(e.minimizePresentation);
+    await this.userPage.hasElementEnabled(e.restorePresentation, 'should minimize the presentation for the attendee');
+    await this.userPage.hasElementCount(e.webcamStreamItem, 1, 'should show the moderator camera tile');
+
+    await this.modPage.waitAndClick(e.leaveVideo);
+    await this.userPage.hasElementCount(e.webcamStreamItem, 0, 'should remove the camera tile for the attendee');
+    await this.modPage.hasElementCount(e.webcamStreamItem, 0, 'should remove the camera tile for the moderator');
+    // The restore would come 3 s after the last camera stops.
+    await this.userPage.page.waitForTimeout(ELEMENT_WAIT_TIME);
+    await this.userPage.hasElement(e.restorePresentation, 'should keep the presentation minimized for the attendee');
+    await this.modPage.hasElement(e.restorePresentation, 'should keep the presentation minimized for the moderator');
   }
 
   // With disabledFeatures=layoutView the button is gone for moderators, while

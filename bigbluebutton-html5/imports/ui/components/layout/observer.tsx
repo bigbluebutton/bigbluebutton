@@ -17,7 +17,12 @@ import getFromUserSettings from '/imports/ui/services/users-settings';
 import useMeeting from '/imports/ui/core/hooks/useMeeting';
 import MediaService from '/imports/ui/components/media/service';
 import { useLoadedVideoStreamsCount } from '/imports/ui/components/video-provider/hooks';
-import { useIsChatEnabled, useIsPresentationEnabled, useIsScreenSharingEnabled } from '/imports/ui/services/features';
+import {
+  useIsChatEnabled,
+  useIsPresentationEnabled,
+  useIsScreenSharingEnabled,
+  useIsWebcamGridEnabled,
+} from '/imports/ui/services/features';
 import useUserChangedLocalSettings from '/imports/ui/services/settings/hooks/useUserChangedLocalSettings';
 import Session from '/imports/ui/services/storage/in-memory';
 import deviceInfo from '/imports/utils/deviceInfo';
@@ -141,6 +146,7 @@ const LayoutObserver: React.FC = () => {
     || !!genericMainContent?.genericContentId;
   const isVideoStreamsLoaded = videoStreamsCount !== undefined;
   const isNoCameraShared = videoStreamsCount === 0;
+  const isWebcamGridEnabled = useIsWebcamGridEnabled();
   // Unset until the first loaded sample, which only sets the baseline: a joining user
   // keeps the presentation state the layout settings give them.
   const lastGridSample = useRef<{ hideUsersWithoutCamera: boolean; isNoCameraShared: boolean }>();
@@ -161,6 +167,9 @@ const LayoutObserver: React.FC = () => {
     lastGridSample.current = { hideUsersWithoutCamera, isNoCameraShared };
     const wasGridEmptied = before?.hideUsersWithoutCamera && before.isNoCameraShared;
     if (!before || wasGridEmptied || !hideUsersWithoutCamera || !isNoCameraShared) return undefined;
+    // With the grid disabled there are no avatar tiles to hide, so the option isn't what
+    // empties the stage.
+    if (!isWebcamGridEnabled) return undefined;
 
     const wasPresentationOpen = presentationIsOpen;
     const restorePresentation = () => {
