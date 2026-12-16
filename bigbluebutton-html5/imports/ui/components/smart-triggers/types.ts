@@ -54,6 +54,14 @@ export interface LocalAudioState {
   isConnected: boolean;
 }
 
+export interface TalkingWhileMutedConditions {
+  isConnected: boolean;
+  isListenOnly: boolean;
+  isMuted: boolean;
+  isMicLocked: boolean;
+  hasInputStream: boolean;
+}
+
 export interface RuleDefinition {
   id: RuleId;
   presentation: HintPresentation;

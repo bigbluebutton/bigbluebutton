@@ -25,6 +25,7 @@ import useWhoIsUnmuted from '/imports/ui/core/hooks/useWhoIsUnmuted';
 import Auth from '/imports/ui/services/auth';
 import useToggleVoice from '/imports/ui/components/audio/audio-graphql/hooks/useToggleVoice';
 import useIsAudioConnected from '/imports/ui/components/audio/audio-graphql/hooks/useIsAudioConnected';
+import { talkingWhileMutedApplies } from '/imports/ui/components/smart-triggers/service';
 
 const AUDIO_INPUT = 'audioinput';
 const AUDIO_OUTPUT = 'audiooutput';
@@ -68,7 +69,7 @@ interface InputStreamLiveSelectorProps extends InputStreamLiveSelectorContainerP
   muted: boolean;
   talking: boolean;
   inAudio: boolean;
-  showMute: boolean;
+  isMicLocked: boolean;
   disabled: boolean;
   mediaInterrupted: boolean;
   inputDeviceId: string;
@@ -89,7 +90,7 @@ const InputStreamLiveSelector: React.FC<InputStreamLiveSelectorProps> = ({
   muted,
   talking,
   inAudio,
-  showMute,
+  isMicLocked,
   disabled,
   mediaInterrupted,
   inputDeviceId,
@@ -182,7 +183,13 @@ const InputStreamLiveSelector: React.FC<InputStreamLiveSelectorProps> = ({
       toggleMuteMicrophoneSystem(muted, toggleVoice);
     }
   }, [inputDeviceId, isConnected, muted]);
-  const showMutedAlert = Boolean(inAudio && inputStream && !listenOnly && muted && showMute);
+  const showMutedAlert = talkingWhileMutedApplies({
+    isConnected: inAudio,
+    isListenOnly: listenOnly,
+    isMuted: muted,
+    isMicLocked,
+    hasInputStream: !!inputStream,
+  });
 
   return (
     <>
@@ -305,7 +312,7 @@ const InputStreamLiveSelectorContainer: React.FC<InputStreamLiveSelectorContaine
       muted={muted}
       talking={talking}
       inAudio={inAudio}
-      showMute={(inAudio && !currentMeeting?.lockSettings?.disableMic) ?? false}
+      isMicLocked={currentMeeting?.lockSettings?.disableMic ?? false}
       isConnected={isConnected}
       disabled={isConnecting || isHangingUp}
       mediaInterrupted={mediaInterrupted}

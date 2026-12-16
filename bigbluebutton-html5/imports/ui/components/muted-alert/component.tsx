@@ -39,6 +39,7 @@ const MutedAlert: React.FC = () => {
   return (
     <TooltipContainer title={hint.message} position="top">
       <Styled.MuteWarning
+        type="button"
         data-test="mutedAlert"
         onClick={(e: React.MouseEvent) => {
           // Keep the click from reaching the audio options menu trigger

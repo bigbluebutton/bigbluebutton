@@ -1,21 +1,28 @@
 import styled from 'styled-components';
-import { mdPaddingX, borderRadius } from '/imports/ui/stylesheets/styled-components/general';
+import {
+  mdPaddingX,
+  borderRadius,
+  borderSize,
+  borderSizeSmall,
+} from '/imports/ui/stylesheets/styled-components/general';
 import {
   fontSizeXL,
   fontSizeMD,
   fontSizeSmall,
 } from '/imports/ui/stylesheets/styled-components/typography';
-import { colorWhite, colorTipBg } from '/imports/ui/stylesheets/styled-components/palette';
+import { colorPrimary, colorWhite, colorTipBg } from '/imports/ui/stylesheets/styled-components/palette';
 import { smallOnly, mediumOnly } from '/imports/ui/stylesheets/styled-components/breakpoints';
 
 interface MuteWarningProps {
   $mobile: boolean;
 }
 
-const MuteWarning = styled.div<MuteWarningProps>`
+const MuteWarning = styled.button<MuteWarningProps>`
   position: absolute !important;
   color: ${colorWhite};
   background-color: ${colorTipBg};
+  border: none;
+  font-family: inherit;
   text-align: center;
   line-height: 1;
   font-size: ${fontSizeXL};
@@ -27,6 +34,11 @@ const MuteWarning = styled.div<MuteWarningProps>`
 
   > span {
     white-space: nowrap;
+  }
+
+  &:focus-visible {
+    outline: ${borderSize} solid ${colorPrimary};
+    outline-offset: ${borderSizeSmall};
   }
 
   @media ${smallOnly} {

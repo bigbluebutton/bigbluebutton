@@ -4,7 +4,8 @@ import useSmartTrigger from '../hooks/useSmartTrigger';
 import useLocalAudioState from '../hooks/useLocalAudioState';
 import useIsRuleBlocked from '../hooks/useIsRuleBlocked';
 import useMicActivity from '/imports/ui/hooks/useMicActivity';
-import { getSmartTriggersSettings } from '../service';
+import useMeeting from '/imports/ui/core/hooks/useMeeting';
+import { getSmartTriggersSettings, talkingWhileMutedApplies } from '../service';
 import { CooldownPolicy } from '../types';
 
 const intlMessages = defineMessages({
@@ -24,8 +25,15 @@ const useTalkingWhileMutedRule = () => {
   } = useLocalAudioState();
   const { fire, clear, reset } = useSmartTrigger('talkingWhileMuted', COOLDOWN);
   const blocked = useIsRuleBlocked('talkingWhileMuted');
+  const { data: currentMeeting } = useMeeting((m) => ({ lockSettings: m?.lockSettings }));
 
-  const watching = isConnected && !isListenOnly && isMuted && !!inputStream;
+  const watching = talkingWhileMutedApplies({
+    isConnected,
+    isListenOnly,
+    isMuted,
+    isMicLocked: !!currentMeeting?.lockSettings?.disableMic,
+    hasInputStream: !!inputStream,
+  });
   const { isSpeaking } = useMicActivity(inputStream, {
     threshold: speechThresholdDb,
     enabled: watching && !blocked,
@@ -46,7 +54,7 @@ const useTalkingWhileMutedRule = () => {
     }
     const hideTimer = setTimeout(clear, hideAfterMs);
     return () => clearTimeout(hideTimer);
-  }, [watching, isSpeaking, hideAfterMs, fire, clear]);
+  }, [watching, isSpeaking, hideAfterMs, intl, fire, clear]);
 };
 
 export default useTalkingWhileMutedRule;

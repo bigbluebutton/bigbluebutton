@@ -5,6 +5,7 @@ import {
   RuleId,
   RuleState,
   SmartTriggersState,
+  TalkingWhileMutedConditions,
 } from './types';
 
 const EMPTY_RULE_STATE: RuleState = {
@@ -17,6 +18,18 @@ export const isRuleEnabled = (ruleId: RuleId): boolean => {
   const settings = getSmartTriggersSettings();
   return !!settings?.enabled && !!settings[ruleId]?.enabled;
 };
+
+// Shared by the rule and the mute button the alert is anchored to, so the
+// microphone is only sampled while the alert has somewhere to show.
+export const talkingWhileMutedApplies = ({
+  isConnected,
+  isListenOnly,
+  isMuted,
+  isMicLocked,
+  hasInputStream,
+}: TalkingWhileMutedConditions): boolean => (
+  isConnected && !isListenOnly && isMuted && !isMicLocked && hasInputStream
+);
 
 export const getRuleState = (
   state: SmartTriggersState,
