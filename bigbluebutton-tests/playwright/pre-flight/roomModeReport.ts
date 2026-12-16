@@ -61,8 +61,12 @@ const readModeSettings = async (page: Page) => {
   };
 };
 
-// The room keeps its events whether or not it is recorded, so akka records them.
-const KEEP_EVENTS_CREATE_PARAMETER = `${CLASS_CREATE_PARAMETER}&meetingKeepEvents=true`;
+// The room keeps its events without being recorded: the path that api.md promises the
+// event for besides record=true, which the class room is created with otherwise.
+const KEEP_EVENTS_CREATE_PARAMETER = [
+  ...CLASS_CREATE_PARAMETER.split('&').filter((parameter) => parameter !== 'record=true'),
+  'meetingKeepEvents=true',
+].join('&');
 
 const READ_EVENTS_SKIP_REASON =
   "requires the server's Redis on the test host (redis-cli), as in CI: the meeting's recorded events are read from it";
