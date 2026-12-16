@@ -91,6 +91,28 @@ declare global {
 // Init script: the browser refuses the given devices. Only the microphone and
 // camera permission queries and the getUserMedia calls asking for a refused
 // device are touched; everything else, the grant included, runs for real.
+export const SECOND_CAMERA_LABEL = 'Second camera';
+export const SECOND_CAMERA_ID = 'pre-flight-second-camera';
+
+// Lists a second camera beside the fake one, which is the only camera the fake capture
+// has: picking the camera already picked changes nothing. Never opened, so only for a
+// pick made while the camera is off.
+export const offerSecondCamera = ({ deviceId, label }: { deviceId: string; label: string }) => {
+  const enumerate = navigator.mediaDevices.enumerateDevices.bind(navigator.mediaDevices);
+  navigator.mediaDevices.enumerateDevices = async () => {
+    const devices = await enumerate();
+    const camera = devices.find(({ kind }) => kind === 'videoinput');
+    if (!camera) return devices;
+    const second = {
+      deviceId,
+      groupId: camera.groupId,
+      kind: 'videoinput' as MediaDeviceKind,
+      label,
+    };
+    return [...devices, { ...second, toJSON: () => second } as MediaDeviceInfo];
+  };
+};
+
 export const refuseDevices = (refused: Record<DeviceKind, boolean>) => {
   const state = { ...refused };
   const refusals: Record<DeviceKind, number> = { audio: 0, video: 0 };

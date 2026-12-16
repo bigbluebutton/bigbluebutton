@@ -135,9 +135,10 @@ const CameraSetup: React.FC<CameraSetupProps> = ({ micControl, children }) => {
   }, [virtualBackgroundActive]);
 
   useEffect(() => {
-    commitCameraRef.current = () => {
+    commitCameraRef.current = (sharing) => {
       if (!webcamDeviceId) return;
       PreviewService.changeWebcam(webcamDeviceId);
+      if (!sharing) return;
       if (selectedProfile) PreviewService.changeProfile(selectedProfile);
       updateVirtualBackgroundInfo();
       updateCameraBrightnessInfo();
@@ -294,8 +295,8 @@ const CameraSetup: React.FC<CameraSetupProps> = ({ micControl, children }) => {
       return;
     }
 
+    // Saved on join through commitCameraRef, like the rest of the setup.
     selectWebcamDevice(deviceId);
-    PreviewService.changeWebcam(deviceId);
   }, [shareCamera, handleSelectWebcam, selectWebcamDevice]);
 
   const showPermissionError = shareCamera && permissionDenied;

@@ -39,6 +39,12 @@ test.describe.parallel('Pre-flight', { tag: '@ci' }, () => {
     await preFlight.picksDevicesInTheSetupPanel();
   });
 
+  test('Saves a camera picked while off only on the join', async ({ browser, context }, testInfo) => {
+    const preFlight = new PreFlight(browser, context);
+    await preFlight.createMeetingWithoutModerator({ testInfo });
+    await preFlight.savesCameraPickedWhileOffOnJoin();
+  });
+
   test('Changes settings before joining', async ({ browser, context }, testInfo) => {
     const preFlight = new PreFlight(browser, context);
     await preFlight.createMeetingWithoutModerator({ testInfo });
