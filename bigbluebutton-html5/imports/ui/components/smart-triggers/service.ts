@@ -1,3 +1,5 @@
+import logger from '/imports/startup/client/logger';
+import { App, SmartTriggers } from '/imports/ui/Types/meetingClientSettings';
 import smartTriggersState from './store';
 import {
   CooldownPolicy,
@@ -12,7 +14,63 @@ const EMPTY_RULE_STATE: RuleState = {
   active: null, cooldown: null, suppressedUntil: 0, blocked: null,
 };
 
-export const getSmartTriggersSettings = () => window.meetingClientSettings.public.app.smartTriggers;
+// settings.yml no longer has mutedAlert and audioCaptions.microphoneAlert: when
+// present, they are overrides written before smart triggers, so they win.
+const getTalkingWhileMutedSettings = (
+  { smartTriggers: { talkingWhileMuted }, mutedAlert }: App,
+): SmartTriggers['talkingWhileMuted'] => {
+  if (!mutedAlert) return talkingWhileMuted;
+
+  return {
+    enabled: mutedAlert.enabled ?? talkingWhileMuted.enabled,
+    speechThresholdDb: mutedAlert.threshold ?? talkingWhileMuted.speechThresholdDb,
+    hideAfterMs: mutedAlert.duration ?? talkingWhileMuted.hideAfterMs,
+  };
+};
+
+const getSpeechNotTranscribedSettings = (
+  { smartTriggers: { speechNotTranscribed }, audioCaptions }: App,
+): SmartTriggers['speechNotTranscribed'] => {
+  const microphoneAlert = audioCaptions?.microphoneAlert;
+  if (!microphoneAlert) return speechNotTranscribed;
+
+  const { speakingThreshold } = microphoneAlert;
+  return {
+    enabled: microphoneAlert.enabled ?? speechNotTranscribed.enabled,
+    speechThresholdDb: microphoneAlert.threshold ?? speechNotTranscribed.speechThresholdDb,
+    afterSpeakingSeconds: speakingThreshold != null
+      ? speakingThreshold / 1000
+      : speechNotTranscribed.afterSpeakingSeconds,
+    hideAfterMs: microphoneAlert.duration ?? speechNotTranscribed.hideAfterMs,
+    helpLink: microphoneAlert.helpLink ?? speechNotTranscribed.helpLink,
+  };
+};
+
+export const getSmartTriggersSettings = (): SmartTriggers => {
+  const { app } = window.meetingClientSettings.public;
+  if (!app.smartTriggers) return app.smartTriggers;
+
+  return {
+    ...app.smartTriggers,
+    talkingWhileMuted: getTalkingWhileMutedSettings(app),
+    speechNotTranscribed: getSpeechNotTranscribedSettings(app),
+  };
+};
+
+export const warnAboutDeprecatedSettings = () => {
+  const { mutedAlert, audioCaptions } = window.meetingClientSettings.public.app;
+  const warn = (deprecated: string, replacement: string) => logger.warn({
+    logCode: 'smart_triggers_deprecated_setting',
+    extraInfo: { deprecated, replacement },
+  }, `Client setting ${deprecated} is deprecated, use ${replacement} instead`);
+
+  if (mutedAlert) {
+    warn('public.app.mutedAlert', 'public.app.smartTriggers.talkingWhileMuted');
+  }
+  if (audioCaptions?.microphoneAlert) {
+    warn('public.app.audioCaptions.microphoneAlert', 'public.app.smartTriggers.speechNotTranscribed');
+  }
+};
 
 export const isRuleEnabled = (ruleId: RuleId): boolean => {
   const settings = getSmartTriggersSettings();

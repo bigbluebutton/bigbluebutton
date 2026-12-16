@@ -182,7 +182,8 @@ public:
         hideAfterMs: 4000
       # Shows a hint when browser transcription is on and the user keeps talking
       # but nothing gets transcribed: the browser may be using another microphone,
-      # or the background is too noisy. It shows again only after a transcription.
+      # or the background is too noisy. It shows again after a transcription, an
+      # unmute, or a microphone or transcription language change.
       speechNotTranscribed:
         enabled: true
         # Audio energy threshold (dB) to detect speech. More negative values are

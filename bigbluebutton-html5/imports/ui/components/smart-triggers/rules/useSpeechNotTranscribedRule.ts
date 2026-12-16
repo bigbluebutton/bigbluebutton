@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useReactiveVar } from '@apollo/client';
 import { defineMessages, useIntl } from 'react-intl';
 import useMicActivity from '/imports/ui/hooks/useMicActivity';
+import useCurrentUser from '/imports/ui/core/hooks/useCurrentUser';
 import useSmartTrigger from '../hooks/useSmartTrigger';
 import useLocalAudioState from '../hooks/useLocalAudioState';
 import { getSmartTriggersSettings } from '../service';
@@ -19,8 +20,8 @@ const intlMessages = defineMessages({
   },
 });
 
-// Shown once until something gets transcribed (shownAt), so the hint itself
-// needs no cooldown.
+// Shown once until something gets transcribed or the audio setup changes
+// (shownAt), so the hint itself needs no cooldown.
 const COOLDOWN: CooldownPolicy = { kind: 'time', ms: 0 };
 
 const useSpeechNotTranscribedRule = () => {
@@ -33,6 +34,8 @@ const useSpeechNotTranscribedRule = () => {
     inputStream, isMuted, isListenOnly, isEchoTest, isConnected,
   } = useLocalAudioState();
   const transcribing = useReactiveVar(speechRecognitionActive);
+  const { data: currentUser } = useCurrentUser((user) => ({ speechLocale: user.speechLocale }));
+  const speechLocale = currentUser?.speechLocale;
   const shownAt = useRef(0);
   const hideTimeout = useRef<ReturnType<typeof setTimeout>>();
 
@@ -43,6 +46,10 @@ const useSpeechNotTranscribedRule = () => {
   });
 
   useEffect(() => () => clearTimeout(hideTimeout.current), []);
+
+  useEffect(() => {
+    shownAt.current = 0;
+  }, [watching, inputStream, speechLocale]);
 
   useEffect(() => {
     if (!watching || !isSpeaking) return undefined;
@@ -74,7 +81,17 @@ const useSpeechNotTranscribedRule = () => {
     }, afterSpeakingSeconds * 1000);
 
     return () => clearTimeout(speakingCheck);
-  }, [watching, isSpeaking, afterSpeakingSeconds]);
+  }, [
+    watching,
+    isSpeaking,
+    speechLocale,
+    afterSpeakingSeconds,
+    hideAfterMs,
+    helpLink,
+    intl,
+    fire,
+    clear,
+  ]);
 };
 
 export default useSpeechNotTranscribedRule;

@@ -94,6 +94,8 @@ export interface App {
   warnAboutUnsavedContentOnMeetingEnd: boolean
   audioCaptions: AudioCaptions
   smartTriggers: SmartTriggers
+  /** @deprecated superseded by smartTriggers.talkingWhileMuted */
+  mutedAlert?: Partial<MutedAlert>
   appsGallery: AppsGallery
   remainingTimeThresholdInMinutes: number
   remainingTimeAlertThresholdArray: number[]
@@ -147,6 +149,16 @@ export interface AudioCaptions {
   // settings.yml ships `terms:` with no value, which reaches the client as an
   // explicit null — the defaults merge leaves it as-is, so read sites guard.
   terms: Record<string, string> | null
+  /** @deprecated superseded by smartTriggers.speechNotTranscribed */
+  microphoneAlert?: Partial<MicrophoneAlert>
+}
+
+export interface MicrophoneAlert {
+  enabled: boolean
+  helpLink: string
+  threshold: number
+  speakingThreshold: number
+  duration: number
 }
 
 export interface Language {
@@ -154,6 +166,12 @@ export interface Language {
   forceLocale: boolean
   defaultSelectLocale: boolean
   locale: string
+}
+
+export interface MutedAlert {
+  enabled: boolean
+  threshold: number
+  duration: number
 }
 
 export interface SmartTrigger {
