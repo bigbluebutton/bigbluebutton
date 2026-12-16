@@ -18,6 +18,7 @@ export const elements = {
   mediaAreaMenu: 'div#mediaAreaDropUp',
   mediaAreaCloseButton: 'div#mediaAreaDropUp .bbb-media-sharing__header button',
   optionsButton: 'button[data-test="optionsButton"]',
+  optionsFullscreen: 'button[data-test="optionsFullscreen"]',
   settings: 'li[data-test="settings"]',
   presenceToggle: 'div[data-test="presenceToggle"]',
   modalConfirmButton: 'button[data-test="modalConfirmButton"]',
@@ -1073,6 +1074,7 @@ export const elements = {
   // Dark mode
   darkModeToggleBtn: 'input[data-test="darkModeToggleBtn"]',
   actionsBarBackground: 'section[id="ActionsBar"]',
+  appSettingsDropdownMenuItem: '#app-settings-dropdown-menu [role="menuitem"]',
   navbarBackground: 'header[id="Navbar"]',
   fullscreenModal: 'div[id="fsmodal"]',
   sharedNotesBackground: 'div[data-test="notes"]',

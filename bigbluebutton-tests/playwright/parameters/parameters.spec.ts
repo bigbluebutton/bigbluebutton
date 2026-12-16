@@ -13,6 +13,7 @@ import {
   INFINITE_WHITEBOARD_SETTINGS,
   VIEWERS_IN_WEBCAM_LIMIT_SETTINGS,
 } from './disabledFeatures';
+import { JOIN_PARAMETERS } from './userdataParameters';
 import { encodeCustomParams, getAllShortcutParams, hexToRgb, preUploadedPresentationModule } from './util';
 
 const iPhone11 = devices['iPhone 11'];
@@ -736,7 +737,10 @@ test.describe.parallel('Custom Parameters', { tag: '@ci' }, () => {
   test('Shortcuts', { tag: '@media' }, async ({ browser, context, page }, testInfo) => {
     const customParam = new CustomParameters(browser, context);
     const shortcutParam = getAllShortcutParams();
-    await customParam.initModPage(page, { joinParameter: encodeCustomParams(shortcutParam) });
+    // A single-entry Options menu turns into a direct button without the openOptions shortcut.
+    await customParam.initModPage(page, {
+      joinParameter: `${encodeCustomParams(shortcutParam)}&${JOIN_PARAMETERS.directLeaveButtonOff}`,
+    });
     await customParam.initUserPage(context, { useModMeetingId: true, testInfo });
     await customParam.shortcuts();
   });
