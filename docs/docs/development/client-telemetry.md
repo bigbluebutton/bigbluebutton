@@ -282,9 +282,9 @@ collector should also drop any metric not named `bbb.client.*` and any log not f
 `transform` processors).
 
 In a cluster proxy setup, the client is served by the proxy. Set `otlpUrl` to an absolute URL on a
-host that can authorize the session. The POST is then cross-origin and carries `x-session-token` with
-credentials, so the browser sends a preflight `OPTIONS` first, which the collector refuses (405) unless
-its OTLP receiver allows the page's origin:
+host that can authorize the session. The POST is then cross-origin and carries `x-session-token` and
+`Content-Type: application/json` with credentials, so the browser sends a preflight `OPTIONS` first,
+which the collector refuses (405) unless its OTLP receiver allows the page's origin and both headers:
 
 ```yaml
 receivers:
@@ -294,7 +294,7 @@ receivers:
         endpoint: 127.0.0.1:4318
         cors:
           allowed_origins: ['https://proxy.example.com'] # the origin that serves the client, never '*'
-          allowed_headers: [x-session-token]
+          allowed_headers: [content-type, x-session-token]
 ```
 
 Client metric names:
