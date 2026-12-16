@@ -759,6 +759,7 @@ export const meetingClientSettingsInitialValues: MeetingClientSettings = {
       uploadEndpoint: '/bigbluebutton/presentation/upload',
       fileUploadConstraintsHint: false,
       mirroredFromBBBCore: {
+        allowPptxAnimationExpansion: false,
         uploadSizeMax: 30000000,
         uploadPagesMax: 200,
       },

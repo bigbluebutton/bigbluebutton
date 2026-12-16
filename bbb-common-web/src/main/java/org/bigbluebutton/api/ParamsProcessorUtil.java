@@ -112,6 +112,7 @@ public class ParamsProcessorUtil {
     private Integer maxPluginManifestsFetchUrlPayloadSize;
     private String html5PluginSdkVersion;
     private boolean defaultNotifyRecordingIsOn = false;
+    private boolean allowPptxAnimationExpansion = false;
     private boolean defaultExtractPresentationSpeakerNotes = false;
     private boolean defaultKeepEvents = false;
     private Boolean useDefaultLogo;
@@ -1898,6 +1899,14 @@ public class ParamsProcessorUtil {
 	public void setNotifyRecordingIsOn(Boolean notifyRecordingIsOn) {
 		this.defaultNotifyRecordingIsOn = notifyRecordingIsOn;
 	}
+
+    public boolean isAllowPptxAnimationExpansion() {
+        return allowPptxAnimationExpansion;
+    }
+
+    public void setAllowPptxAnimationExpansion(boolean allowed) {
+        this.allowPptxAnimationExpansion = allowed;
+    }
 
 	public void setExtractPresentationSpeakerNotes(Boolean extractPresentationSpeakerNotes) {
 		this.defaultExtractPresentationSpeakerNotes = extractPresentationSpeakerNotes;

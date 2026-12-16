@@ -344,7 +344,7 @@ class PresentationController {
       log.warn "Ignoring is_downloadable=true: downloadPresentationOriginalFile is disabled for meeting ${meetingId}"
       isDownloadable = false
     }
-    def expandAnimations = params.boolean('expand_animations')
+    def expandAnimations = paramsProcessorUtil.isAllowPptxAnimationExpansion() && params.boolean('expand_animations')
     def podId = presUploadToken.podId
     if (params.pod_id != null && params.pod_id != podId) {
       log.warn("Ignoring pod_id parameter that does not match the upload token." +

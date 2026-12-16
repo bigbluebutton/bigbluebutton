@@ -1217,6 +1217,8 @@ public:
     # The client refuses a file over uploadSizeMax before sending it, so raise it together with maxFileSizeUpload
     # uploadPagesMax is only displayed, by fileUploadConstraintsHint: the page count is known after the upload
     mirroredFromBBBCore:
+      # Set by bbb-web.properties, after client overrides.
+      allowPptxAnimationExpansion: false
       uploadSizeMax: 30000000
       uploadPagesMax: 200
     # If the following mime-types list is changed, please, make sure to also change:

@@ -499,6 +499,12 @@ class PresentationUploader extends Component {
 
   handleSelectedFiles(files, rejectedFiles) {
     const { handleFiledrop, intl } = this.props;
+    const { mirroredFromBBBCore } = window.meetingClientSettings.public.presentation;
+    if (mirroredFromBBBCore?.allowPptxAnimationExpansion !== true) {
+      handleFiledrop(files, rejectedFiles, this, intl, intlMessages);
+      return;
+    }
+
     const pptxFiles = files.filter((file) => /\.pptx$/i.test(file.name));
     const otherFiles = files.filter((file) => !/\.pptx$/i.test(file.name));
 
