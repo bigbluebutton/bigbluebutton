@@ -822,7 +822,7 @@ keys:
     about: "join's createTime isn't the meeting's"
     cases: [join.create-time.mismatch]
   - key: "missingParamFullName"
-    about: "join's fullName is missing or empty"
+    about: "join's fullName is empty"
     cases: [join.validation.full-name-empty]
   - key: "missingParamMeetingID"
     about: "meetingID is missing"
