@@ -12,7 +12,7 @@ package org.bigbluebutton.core.models
  * A user's entries are kept after they leave: they are small, and forgetting them
  * would also forget the rejection rows still to be deleted.
  */
-class PresentationUploadTokenRateLimiter {
+class UploadTokenRateLimiter {
 
   // userId -> ascending timestamps (ms) of recent allowed token requests
   private var requestTimestamps: Map[String, Vector[Long]] = Map.empty
@@ -74,7 +74,7 @@ class PresentationUploadTokenRateLimiter {
   }
 }
 
-object PresentationUploadTokenRateLimiter {
+object UploadTokenRateLimiter {
 
   // Matches the default of apps.presentationUploadTokenMaxRequests.
   private val DefaultMaxRequests = 20

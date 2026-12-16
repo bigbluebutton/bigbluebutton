@@ -4,7 +4,7 @@ import org.apache.commons.codec.digest.DigestUtils
 import org.bigbluebutton.common2.msgs._
 import org.bigbluebutton.core.bus.MessageBus
 import org.bigbluebutton.core.domain.MeetingState2x
-import org.bigbluebutton.core.models.{ InsertIntent, InsertStage, PresentationInPod, PresentationPod, PresentationUploadTokenRateLimiter, Users2x }
+import org.bigbluebutton.core.models.{ InsertIntent, InsertStage, PresentationInPod, PresentationPod, UploadTokenRateLimiter, Users2x }
 import org.bigbluebutton.core.running.LiveMeeting
 import org.bigbluebutton.core.apps.{ PermissionCheck, RightsManagementTrait }
 import org.bigbluebutton.core.db.PresPresentationDAO
@@ -72,7 +72,7 @@ trait PresentationUploadTokenReqMsgHdlr extends RightsManagementTrait {
         errorDetails
       )
 
-      val maxRows = PresentationUploadTokenRateLimiter.maxRejectionRows(presUploadTokenMaxRequests)
+      val maxRows = UploadTokenRateLimiter.maxRejectionRows(presUploadTokenMaxRequests)
       liveMeeting.presUploadRateLimiter.recordRejectionRow(userId, presentationId, maxRows)
         .foreach(expiredId => PresPresentationDAO.delete(meetingId, expiredId))
     }
@@ -108,7 +108,7 @@ trait PresentationUploadTokenReqMsgHdlr extends RightsManagementTrait {
           broadcastPresentationUploadTokenFailResp(msg)
           PresPresentationDAO.insertRefusedInsertRequest(meetingId, userId, msg.body.uploadTemporaryId, presentationId,
             msg.body.filename, key)
-          val maxRows = PresentationUploadTokenRateLimiter.maxRejectionRows(presUploadTokenMaxRequests)
+          val maxRows = UploadTokenRateLimiter.maxRejectionRows(presUploadTokenMaxRequests)
           liveMeeting.presUploadRateLimiter.recordRejectionRow(userId, presentationId, maxRows)
             .foreach(expiredId => PresPresentationDAO.delete(meetingId, expiredId))
           notifyInsertPages(meetingId, userId, "error", s"app.presentation.insertPages.error.$key",
@@ -162,7 +162,7 @@ trait PresentationUploadTokenReqMsgHdlr extends RightsManagementTrait {
           broadcastPresentationUploadTokenFailResp(msg)
           if (liveMeeting.presUploadRateLimiter.allowRateLimitRow(
             msg.header.userId, System.currentTimeMillis(),
-            PresentationUploadTokenRateLimiter.MaxRateLimitRowsPerWindow, presUploadTokenWindowSec * 1000L
+            UploadTokenRateLimiter.MaxRateLimitRowsPerWindow, presUploadTokenWindowSec * 1000L
           )) {
             reportRejection(msg, presentationId, "PRESENTATION_UPLOAD_RATE_LIMIT_EXCEEDED", Map.empty)
           }

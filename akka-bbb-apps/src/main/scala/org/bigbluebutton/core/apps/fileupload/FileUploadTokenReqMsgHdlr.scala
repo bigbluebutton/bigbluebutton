@@ -5,7 +5,7 @@ import org.bigbluebutton.common2.msgs._
 import org.bigbluebutton.core.bus.MessageBus
 import org.bigbluebutton.core.db.UserFileUploadTokenDAO
 import org.bigbluebutton.core.domain.MeetingState2x
-import org.bigbluebutton.core.models.PresentationUploadTokenRateLimiter
+import org.bigbluebutton.core.models.UploadTokenRateLimiter
 import org.bigbluebutton.core.running.LiveMeeting
 import org.bigbluebutton.core.util.RandomStringGenerator
 
@@ -23,12 +23,12 @@ trait FileUploadTokenReqMsgHdlr {
     val writeRow = rateAllowed || liveMeeting.fileUploadRateLimiter.allowRateLimitRow(
       userId,
       now,
-      PresentationUploadTokenRateLimiter.MaxRateLimitRowsPerWindow,
+      UploadTokenRateLimiter.MaxRateLimitRowsPerWindow,
       window
     )
     if (writeRow) {
       UserFileUploadTokenDAO.insert(meetingId, userId, msg.body.requestId, token, decision.errorCode)
-      val maxRows = PresentationUploadTokenRateLimiter.maxRejectionRows(fileUploadTokenMaxRequests)
+      val maxRows = UploadTokenRateLimiter.maxRejectionRows(fileUploadTokenMaxRequests)
       liveMeeting.fileUploadRateLimiter.recordRejectionRow(userId, msg.body.requestId, maxRows)
         .foreach(requestId => UserFileUploadTokenDAO.delete(meetingId, userId, requestId))
     }

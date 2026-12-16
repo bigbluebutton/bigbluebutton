@@ -32,11 +32,11 @@ trait InsertBlankPagePubMsgHdlr extends RightsManagementTrait {
     def reportRateLimited(uploadPresentationId: String): Unit = {
       if (liveMeeting.presUploadRateLimiter.allowRateLimitRow(
         userId, System.currentTimeMillis(),
-        PresentationUploadTokenRateLimiter.MaxRateLimitRowsPerWindow, presUploadTokenWindowSec * 1000L
+        UploadTokenRateLimiter.MaxRateLimitRowsPerWindow, presUploadTokenWindowSec * 1000L
       )) {
         PresPresentationDAO.insertRejectedUpload(meetingId, userId, "", uploadPresentationId, BlankPageFilename,
           "PRESENTATION_UPLOAD_RATE_LIMIT_EXCEEDED", Map.empty)
-        val maxRows = PresentationUploadTokenRateLimiter.maxRejectionRows(presUploadTokenMaxRequests)
+        val maxRows = UploadTokenRateLimiter.maxRejectionRows(presUploadTokenMaxRequests)
         liveMeeting.presUploadRateLimiter.recordRejectionRow(userId, uploadPresentationId, maxRows)
           .foreach(expiredId => PresPresentationDAO.delete(meetingId, expiredId))
       }

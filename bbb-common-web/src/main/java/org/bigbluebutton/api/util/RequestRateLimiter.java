@@ -16,7 +16,7 @@ import org.slf4j.LoggerFactory;
  * Thread-safe sliding-window rate limiter keyed by an arbitrary string.
  *
  * <p>bbb-web serves API requests from many threads, so unlike the akka-bbb-apps
- * {@code PresentationUploadTokenRateLimiter} (which is confined to a single
+ * {@code UploadTokenRateLimiter} (which is confined to a single
  * MeetingActor thread and needs no locking) this limiter must be safe for concurrent
  * access. All per-key mutation happens inside {@link ConcurrentHashMap#compute}, which
  * holds the bin lock for that key, so each key's timestamp deque is only ever touched
