@@ -4,8 +4,10 @@ PACKAGE=$(echo "$TARGET" | cut -d_ -f1)
 VERSION=$(echo "$TARGET" | cut -d_ -f2)
 DISTRO=$(echo "$TARGET" | cut -d_ -f3)
 rm -rf staging
-mkdir -p staging/usr/share/bbb-file-upload/config staging/usr/share/bigbluebutton/nginx staging/usr/lib/systemd/system
+mkdir -p staging/usr/share/bbb-file-upload/config staging/usr/share/bigbluebutton/nginx staging/usr/lib/systemd/system staging/etc/nginx/conf.d
 cp bbb-file-upload.nginx staging/usr/share/bigbluebutton/nginx
+# The upstream is http-level, so it cannot live in the location file. Not a conffile (--deb-no-default-config-files).
+cp bbb-file-upload-upstream.conf staging/etc/nginx/conf.d
 npm ci --no-progress
 npm run build
 npm prune --omit=dev

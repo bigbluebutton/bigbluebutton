@@ -1,6 +1,6 @@
 # BigBlueButton file upload service
 
-`bbb-file-upload` stores meeting-scoped files without converting them. Nginx authenticates browser requests through bbb-web and forwards only the meeting identity, participant identity, allowed file groups and quotas. The service itself listens on port 8094 and must not be exposed to untrusted networks.
+`bbb-file-upload` stores meeting-scoped files without converting them. Nginx authenticates browser requests through bbb-web and forwards only the meeting identity, participant identity, allowed file groups and quotas. The service itself listens on port 8095 and must not be exposed to untrusted networks.
 
 ## Storage layout
 
