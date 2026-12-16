@@ -7,6 +7,11 @@ import org.bigbluebutton.core.db.MeetingDAO
 import org.bigbluebutton.core.running.{ MeetingActor, OutMsgRouter }
 import org.bigbluebutton.core2.MeetingStatus2x
 
+/**
+ * Changes the room config. Reached only from ApplyRoomModeCmdMsgHdlr, so every change
+ * comes with the RoomConfiguredEvtMsg that webhooks and the recording read; no command
+ * of its own comes from Redis.
+ */
 trait UpdateRoomConfigCmdMsgHdlr extends RightsManagementTrait {
   this: MeetingActor =>
 
@@ -25,7 +30,7 @@ trait UpdateRoomConfigCmdMsgHdlr extends RightsManagementTrait {
       val reason = "No permission to change the room config."
       PermissionCheck.ejectUserForFailedPermission(meetingId, msg.header.userId, reason, outGW, liveMeeting)
     } else if (msg.body.changes.isEmpty || !msg.body.changes.keys.forall(RoomConfig.Keys.contains)) {
-      // bbb-graphql-actions refuses these before they reach Redis.
+      // bbb-graphql-actions refuses these before the apply reaches Redis.
       log.warning("Ignoring invalid room config. meetingId={} userId={} changes={}", meetingId, msg.header.userId, msg.body.changes)
     } else {
       val previous = MeetingStatus2x.roomConfig(liveMeeting.status)

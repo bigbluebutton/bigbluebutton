@@ -637,9 +637,6 @@ class MeetingActor(
       case m: ApplyRoomModeCmdMsg =>
         handleApplyRoomModeCmdMsg(m)
         updateUserLastActivity(m.body.setBy)
-      case m: UpdateRoomConfigCmdMsg =>
-        handleUpdateRoomConfigCmdMsg(m)
-        updateUserLastActivity(m.body.setBy)
       case m: UserConnectedToGlobalAudioMsg      => handleUserConnectedToGlobalAudioMsg(m)
       case m: UserDisconnectedFromGlobalAudioMsg => handleUserDisconnectedFromGlobalAudioMsg(m)
       case m: VoiceConfRunningEvtMsg             => handleVoiceConfRunningEvtMsg(m)

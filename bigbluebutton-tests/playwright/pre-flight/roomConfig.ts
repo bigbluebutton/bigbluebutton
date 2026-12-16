@@ -42,9 +42,12 @@ export const ALL_ALLOWED = roomConfigOf(true);
 const ALL_OFF = roomConfigOf(false);
 
 // Values travel as variables, as in the client.
-const UPDATE_ROOM_CONFIG =
-  'mutation UpdateRoomConfig($roomConfig: json!) { meetingUpdateRoomConfig(roomConfig: $roomConfig) }';
-const ROOM_CONFIG = 'subscription { meeting { meetingId roomConfig disabledFeatures } }';
+// The switch is a room mode apply that re-applies the room's mode with the features.
+const APPLY_ROOM_MODE =
+  'mutation ApplyRoomMode($roomMode: String!, $settings: json!) { meetingApplyRoomMode(roomMode: $roomMode, settings: $settings) }';
+const ROOM_CONFIG = 'subscription { meeting { meetingId roomMode roomConfig disabledFeatures } }';
+// The mode every switch here re-applies.
+const TEST_ROOM_MODE = 'class';
 const OWN_USER = 'subscription { user_current { userId raiseHand reactionEmoji } }';
 const RAISE_HAND =
   'mutation RaiseHand($userId: String!, $raiseHand: Boolean!) { userSetRaiseHand(userId: $userId, raiseHand: $raiseHand) }';
@@ -55,10 +58,10 @@ const CREATE_POLL =
 const POLLS = 'subscription { poll { questionText } }';
 const CANCEL_POLL = 'mutation CancelPoll { pollCancel }';
 const BREAKOUT_ROOMS = 'subscription { breakoutRoom { breakoutRoomMeetingId } }';
-const SET_ROOM_MODE = 'mutation SetRoomMode($roomMode: String!) { meetingSetRoomMode(roomMode: $roomMode) }';
 
 interface MeetingRow {
   meetingId: string;
+  roomMode: string | null;
   roomConfig: RoomConfig | null;
   disabledFeatures: string[];
 }
@@ -73,11 +76,25 @@ const readOwnUser = async (page: Page) =>
     await readRows<{ userId: string; raiseHand: boolean; reactionEmoji: string | null }>(page, OWN_USER, 'user_current')
   )[0];
 
-export const updateRoomConfig = (page: Page, roomConfig: Partial<RoomConfig> | Record<string, unknown>) =>
-  graphql(page, UPDATE_ROOM_CONFIG, { roomConfig });
+export const updateRoomConfig = (page: Page, roomConfig: unknown) =>
+  graphql(page, APPLY_ROOM_MODE, { roomMode: TEST_ROOM_MODE, settings: { roomConfig } });
 
 export const setRoomConfig = (page: Page, roomConfig: Partial<RoomConfig>) =>
-  sendMutation(page, UPDATE_ROOM_CONFIG, 'meetingUpdateRoomConfig', { roomConfig });
+  sendMutation(page, APPLY_ROOM_MODE, 'meetingApplyRoomMode', { roomMode: TEST_ROOM_MODE, settings: { roomConfig } });
+
+// Gives the room the mode its switches re-apply, so the notice of a new mode comes now and
+// not with the first switch. A room created without room modes refuses it.
+export const applyTestRoomMode = async (page: Page) => {
+  const { disabledFeatures } = await readMeeting(page);
+  if (disabledFeatures.includes('roomModes') || disabledFeatures.includes('preFlight')) return;
+  await sendMutation(page, APPLY_ROOM_MODE, 'meetingApplyRoomMode', { roomMode: TEST_ROOM_MODE, settings: {} });
+  await expect
+    .poll(async () => (await readMeeting(page)).roomMode, {
+      timeout: ELEMENT_WAIT_LONGER_TIME,
+      message: 'should apply the room mode the switches re-apply',
+    })
+    .toBe(TEST_ROOM_MODE);
+};
 
 // The server writes every key, on create and on every switch.
 export const expectRoomConfig = async (page: Page, expected: RoomConfig, message: string) => {
@@ -136,6 +153,12 @@ const raiseOwnHand = async (page: Page, raiseHand = true) => {
 };
 
 export class RoomConfigSwitch extends PreFlight {
+  // Every switch re-applies the room's mode, so the room gets one as the moderator joins.
+  async initModPage(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
+    await super.initModPage(page, options);
+    await applyTestRoomMode(this.modPage);
+  }
+
   // Both pages land in the room; the switch is changed from the moderator's.
   private async initRoom(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
     await this.initModPage(page, options);
@@ -244,17 +267,15 @@ export class RoomConfigSwitch extends PreFlight {
   async refusesViewerAndInvalidInput(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
     await this.initRoom(page, options);
 
-    const expectRefused = async (from: Page, roomConfig: Record<string, unknown>, pattern: RegExp, why: string) => {
+    const expectRefused = async (from: Page, roomConfig: unknown, pattern: RegExp, why: string) => {
       const { data, errors } = await updateRoomConfig(from, roomConfig);
-      expect(data?.meetingUpdateRoomConfig, `should not accept ${why}`).not.toBe(true);
+      expect(data?.meetingApplyRoomMode, `should not accept ${why}`).not.toBe(true);
       expect(JSON.stringify(errors), `should refuse ${why}`).toMatch(pattern);
     };
     await expectRefused(this.userPage, { polls: false }, /not moderator/i, 'a change from a viewer');
-    await expectRefused(this.modPage, {}, /roomConfig/i, 'an empty change');
-    await expectRefused(this.modPage, { chat: false }, /roomConfig/i, 'a key outside the allowlist');
-    await expectRefused(this.modPage, { polls: 'no' }, /roomConfig/i, 'a value that is not a boolean');
-    const list = ['polls'] as unknown as Record<string, unknown>;
-    await expectRefused(this.modPage, list, /roomConfig/i, 'a list instead of an object');
+    await expectRefused(this.modPage, { chat: false }, /unknown feature/i, 'a key outside the allowlist');
+    await expectRefused(this.modPage, { polls: 'no' }, /must be true or false/i, 'a value that is not a boolean');
+    await expectRefused(this.modPage, ['polls'], /roomConfig must be an object/i, 'a list instead of an object');
     expect((await readMeeting(this.modPage)).roomConfig, 'should keep every feature allowed').toEqual(ALL_ALLOWED);
   }
 
@@ -342,7 +363,7 @@ export class RoomConfigSwitch extends PreFlight {
     await breakoutPage.wasRemoved(e.pollSidebarButton, 'should not offer polls in the breakout room');
 
     const { data, errors } = await updateRoomConfig(breakoutPage, { polls: true });
-    expect(data?.meetingUpdateRoomConfig, 'should not accept a change in a breakout room').not.toBe(true);
+    expect(data?.meetingApplyRoomMode, 'should not accept a change in a breakout room').not.toBe(true);
     expect(JSON.stringify(errors), 'should refuse a change in a breakout room').toMatch(/breakout room/i);
   }
 
@@ -433,7 +454,7 @@ export class RoomConfigSwitch extends PreFlight {
     await this.modPage.hasElement(e.pollSidebarButton, 'should keep offering polls');
   }
 
-  // @nightly: the next apply of a mode records the switch with the room's settings.
+  // @nightly: a switch is recorded as it happens, with the room's settings, as any apply.
   async recordedWithRoomMode(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
     await this.initModPage(page, {
       createParameter: `${PRE_FLIGHT_CREATE_PARAMETER}&meetingKeepEvents=true`,
@@ -447,16 +468,16 @@ export class RoomConfigSwitch extends PreFlight {
 
     await setRoomConfig(this.modPage, { breakoutRooms: false });
     await expectRoomConfig(this.modPage, { ...ALL_ALLOWED, breakoutRooms: false }, 'should turn breakout rooms off');
-    await sendMutation(this.modPage, SET_ROOM_MODE, 'meetingSetRoomMode', { roomMode: 'class' });
 
+    // The first is the mode the room got as the moderator joined.
     await expect
       .poll(
         () =>
           (readRecordedEvents(meetingId) ?? [])
             .filter(({ eventName }) => eventName === 'RoomConfiguredEvent')
             .map(({ settings }) => JSON.parse(settings).roomConfig),
-        { timeout: ELEMENT_WAIT_LONGER_TIME, message: 'should record the switch with the room mode' },
+        { timeout: ELEMENT_WAIT_LONGER_TIME, message: 'should record the switch as it happens' },
       )
-      .toEqual([{ ...ALL_ALLOWED, breakoutRooms: false }]);
+      .toEqual([ALL_ALLOWED, { ...ALL_ALLOWED, breakoutRooms: false }]);
   }
 }

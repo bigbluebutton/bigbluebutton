@@ -10,7 +10,7 @@ import { getDefaultLocaleValue } from '../core/util';
 import { hasHiddenRecordingControl, RECORDING_CONTROL } from '../parameters/recordingParameters';
 import { InitExtraPageOptionsProps } from '../user/multiusers';
 import { PreFlight } from './preFlight';
-import { ALL_ALLOWED, expectRoomConfig, setRoomConfig } from './roomConfig';
+import { ALL_ALLOWED, applyTestRoomMode, expectRoomConfig, setRoomConfig } from './roomConfig';
 import { NO_PRE_FLIGHT_INIT_OPTIONS, PRE_FLIGHT_CREATE_PARAMETER } from './util';
 
 type PlaywrightPage = Parameters<PreFlight['initModPage']>[0];
@@ -64,6 +64,12 @@ const expectStartControl = async (page: Page, message: string) => {
 };
 
 export class RoomConfigRecording extends PreFlight {
+  // Every switch re-applies the room's mode, so the room gets one as the moderator joins.
+  async initModPage(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
+    await super.initModPage(page, options);
+    await applyTestRoomMode(this.modPage);
+  }
+
   // @ci: turned off, moderators lose the control and the server refuses to record. A
   // moderator arriving later reads the live value, not the snapshot taken at load.
   // Turned back on, recording works again.
