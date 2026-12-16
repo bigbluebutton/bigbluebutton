@@ -1215,7 +1215,11 @@ Contextual hints driven by in-meeting activity, configured under `public.app.sma
 
 2. User: talk for a few seconds while the browser transcribes nothing (for example, with another microphone selected as the browser default).
 
-    - A hint says audio is detected but nothing is being transcribed. It shows again only after something gets transcribed.
+    - A hint says audio is detected but nothing is being transcribed.
+
+3. User: mute, unmute and talk for a few seconds again (or switch to another microphone and talk).
+
+    - The hint shows again.
 
 ## Closed Captions / Transcription
 

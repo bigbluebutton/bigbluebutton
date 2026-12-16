@@ -216,6 +216,14 @@ These changes apply to the client configuration file (`/etc/bigbluebutton/bbb-ht
 - `public.fileUpload.maxFileSizeKb` (default `5120`) - the maximum file size the client accepts before upload, in kilobytes.
 - `public.fileUpload.maxConcurrentUploads` (default `2`) - the maximum number of uploads the client starts at the same time.
 - `public.fileUpload.uploadTimeoutMs` (default `120000`) - the deadline in milliseconds for an active upload POST and its response body.
+- `public.app.smartTriggers` (default `enabled: true`) - contextual hints driven by in-meeting activity; a hint only suggests an action. `enabled: false` turns all of them off, and each one has its own block:
+  - `talkingWhileMuted` (default `enabled: true`) - tells users that they are talking while muted. Configurable via `speechThresholdDb` (dB) and `hideAfterMs` (ms the alert stays after the user stops speaking). Replaces `public.app.mutedAlert` (see [Deprecated](#deprecated)).
+  - `speechNotTranscribed` (default `enabled: true`) - shows a warning when WebSpeech live captions are on and the user holds the floor but nothing is being transcribed (a likely wrong-microphone / noisy-environment signal). Configurable via `speechThresholdDb` (dB), `afterSpeakingSeconds` (s), `hideAfterMs` (ms; `0` = manual dismiss) and `helpLink` (empty hides the link). Replaces `public.app.audioCaptions.microphoneAlert` (see [Deprecated](#deprecated)).
+- `public.media.audio.micActivitySampleInterval` (default `200`) - how often (ms) the microphone level is sampled for the features that listen to it, such as the smart triggers.
+
+#### Deprecated
+
+- `public.app.mutedAlert` and `public.app.audioCaptions.microphoneAlert`, replaced by `public.app.smartTriggers.talkingWhileMuted` and `public.app.smartTriggers.speechNotTranscribed`. The client still honors an override of the old keys, with a deprecation warning in its log, and it wins over the new keys while it is there: `enabled` keeps its name, `threshold` becomes `speechThresholdDb`, `duration` becomes `hideAfterMs`, `speakingThreshold` (ms) becomes `afterSpeakingSeconds` (s) and `helpLink` keeps its name. `interval` is not carried over: use `public.media.audio.micActivitySampleInterval`. Until moved, the old keys are reported as unknown keys: a warning by default, and a refused `bbb-apps-akka` start with `clientSettingsOverrideStrictValidation=true`. See [Validating client settings overrides](/administration/customize#validating-client-settings-overrides).
 
 ### Override file location changes
 
