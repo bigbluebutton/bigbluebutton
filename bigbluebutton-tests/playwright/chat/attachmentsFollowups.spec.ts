@@ -49,12 +49,15 @@ test.describe('Chat attachments follow-ups @ci', () => {
     const held = await holdGraphql(page, 'FileUploadRequestToken');
     await join(browser, page);
     await choose(page, [png('stalled.png')]);
+    await expect(page.locator(e.chatStagedSummary)).toContainText('1 of 10 files');
     await page.locator(e.chatBox).fill('typed while waiting');
     await page.locator(e.sendButton).click();
     await expect.poll(() => held.held()).toBeGreaterThan(0);
     await expect(page.locator(e.sendButton)).toBeDisabled();
     await expect(page.locator(e.chatBox)).toBeEditable();
     await page.locator(e.chatBox).fill('typed while waiting, edited');
+    await drop(page, [png('refused-before-cancel.png')]);
+    await expect(page.locator(e.errorTypingIndicator)).toContainText('Wait for the current upload');
     await page.locator(e.chatAttachmentsCancel).click();
     await expect(page.locator(e.chatAttachmentsCancel)).toHaveCount(0);
     await expect(page.locator(e.errorTypingIndicator)).toHaveCount(0);
@@ -95,6 +98,7 @@ test.describe('Chat attachments follow-ups @ci', () => {
     await expect(page.locator(e.chatStagedFile)).toHaveCount(1);
     release?.();
     await expect(page.locator(e.chatStagedFile)).toHaveCount(0, { timeout: 30000 });
+    await expect(page.locator(e.errorTypingIndicator)).toHaveCount(0);
     await expect(page.locator(e.chatBox)).toBeFocused();
   });
 
@@ -139,6 +143,22 @@ test.describe('Chat attachments follow-ups @ci', () => {
     expect(await page.evaluate(() => (window as typeof window & { seenPlaceholder?: string }).seenPlaceholder)).toBe(
       'slow.png',
     );
+  });
+
+  test('tells the person when a download fails', async ({ browser, page }) => {
+    await join(browser, page);
+    await choose(page, [png('download-fails.png')]);
+    await send(page, 'download fails');
+    const message = (await page.locator(e.chatMessageItem).last()).filter({ has: page.locator(e.chatAttachments) });
+    await expect(message.locator(e.chatAttachmentImage)).toHaveCount(1);
+    await page.route('**/bigbluebutton/fileUpload/*/*.png?*', (route) =>
+      route.fulfill({ status: 500, body: 'failed' }),
+    );
+    await message.hover();
+    await message.locator(e.chatMessageDownload).click();
+    await expect(page.locator(e.toastContainer).filter({ hasText: '1 file could not be downloaded.' })).toBeVisible({
+      timeout: 10000,
+    });
   });
 
   test('closes the image viewer with one Escape', async ({ browser, page }) => {

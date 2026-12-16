@@ -227,6 +227,7 @@ export const elements = {
   chatAttachButton: 'button[data-test="chatAttachButton"]',
   chatStagedFile: 'div[data-test="chatStagedFile"]',
   chatStagedFileRemove: 'button[data-test="chatStagedFileRemove"]',
+  chatStagedSummary: '.bbb-chat-form__staged-summary',
   chatAttachmentsCancel: 'button[data-test="chatAttachmentsCancel"]',
   chatAttachmentPlaceholder: '[data-test="chatAttachmentPlaceholder"]',
   chatFileDrop: 'div[data-test="chatFileDrop"]',

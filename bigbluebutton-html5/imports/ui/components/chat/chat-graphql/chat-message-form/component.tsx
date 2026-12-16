@@ -210,10 +210,14 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
   const { isMobile } = deviceInfo;
   const prevChatId = usePreviousValue(chatId);
   const messageRef = useRef<string>('');
+  const errorRef = useRef<string | null>(null);
+  const uploadingRefusalRef = useRef<string>('');
   const messageBeforeEditingRef = useRef<string | null>(null);
   const currentChatIdRef = useRef(chatId);
   currentChatIdRef.current = chatId;
   messageRef.current = message;
+  errorRef.current = error;
+  uploadingRefusalRef.current = intl.formatMessage(messages.filesRefused_uploading);
   const updateUnsentMessages = (chatId: string, message: string) => {
     const unsentMessages = Storage.getItem('unsentMessages') as Record<string, string> || {};
     unsentMessages[chatId] = message;
@@ -240,6 +244,15 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
       if (!uploadInFlight && uploadError && currentChatIdRef.current === chatId) {
         setError(uploadError);
         setHasErrors(true);
+      } else if (
+        !uploadInFlight
+        && !uploadError
+        && currentChatIdRef.current === chatId
+        && errorRef.current === uploadingRefusalRef.current
+      ) {
+        // The upload the refusal talks about is over, so the refusal is stale.
+        setError(null);
+        setHasErrors(false);
       }
     };
     const listeners = uploadStateListenersByChat.get(chatId) ?? new Set();
