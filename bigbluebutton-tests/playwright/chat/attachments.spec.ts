@@ -81,24 +81,6 @@ async function holdGraphqlMutation(page: PlaywrightPage, marker: string) {
   };
 }
 
-async function runStateTableCell(
-  browser: Browser,
-  name: string,
-  cell: (browser: Browser, page: PlaywrightPage) => Promise<void>,
-) {
-  await test.step(name, async () => {
-    const context = await browser.newContext();
-    const page = await context.newPage();
-    try {
-      await cell(browser, page);
-    } finally {
-      await context.close();
-    }
-  });
-}
-
-test.describe.configure({ mode: 'serial' });
-
 test.describe('Chat image attachments @ci', () => {
   async function fieldTextStateTable(browser: Browser, page: PlaywrightPage) {
     const moderator = await join(browser, page, {
@@ -334,14 +316,10 @@ test.describe('Chat image attachments @ci', () => {
     await assertSafeImageTraffic(network, page);
   });
 
-  test('retains staged files after upload and mutation failures and isolates drafts per chat', async ({
-    browser,
-    page,
-  }) => {
-    test.setTimeout(900000);
+  test('retains staged files after upload and mutation failures', async ({ browser, page }) => {
     const network = watchNetwork(page);
     const moderator = await join(browser, page);
-    const partner = await joinViewer(browser, moderator.meetingId, 'Draft partner');
+    await joinViewer(browser, moderator.meetingId, 'Draft partner');
     let failed = false;
     await page.route('**/bigbluebutton/fileUpload/upload?**', async (route) => {
       if (!failed) {
@@ -381,6 +359,13 @@ test.describe('Chat image attachments @ci', () => {
     await page.unroute('**/bigbluebutton/fileUpload/upload?**');
     await send(page);
     expect(network.uploads).toHaveLength(uploadsBeforeMutationRetry);
+    await assertSafeImageTraffic(network, page);
+  });
+
+  test('keeps a send in flight and the private draft while the chat is switched', async ({ browser, page }) => {
+    const network = watchNetwork(page);
+    const moderator = await join(browser, page);
+    const partner = await joinViewer(browser, moderator.meetingId, 'Draft partner');
     let releaseUploads: (() => void) | undefined;
     const uploadsReleased = new Promise<void>((resolve) => {
       releaseUploads = resolve;
@@ -405,7 +390,13 @@ test.describe('Chat image attachments @ci', () => {
     ).toBeVisible();
     await expect(page.locator(e.chatBox)).toHaveValue('private draft stays');
     await page.unroute('**/bigbluebutton/fileUpload/upload?**');
-    await page.locator(e.publicChatButton).click();
+    await assertSafeImageTraffic(network, page, partner.page.page);
+  });
+
+  test('refuses files while editing and keeps the draft per chat', async ({ browser, page }) => {
+    const network = watchNetwork(page);
+    const moderator = await join(browser, page);
+    const partner = await joinViewer(browser, moderator.meetingId, 'Draft partner');
     await send(page, 'message to edit');
     await page.locator(e.chatBox).fill('draft survives edit');
     await choose(page, [png('waiting-during-edit.png')]);
@@ -447,21 +438,23 @@ test.describe('Chat image attachments @ci', () => {
     await expect(page.locator(e.chatBox)).toHaveValue('draft text');
     await expect(page.locator(e.chatStagedFile)).toHaveCount(0);
     await assertSafeImageTraffic(network, page, partner.page.page);
-
-    for (const [name, cell] of [
-      ['state table: field text remains authoritative during attachment sends', fieldTextStateTable],
-      ['attachment-only popup alerts outside the active chat', attachmentPopupAlerts],
-      ['keyboard/edit-pending/send', delayedEditCell],
-      ['keyboard/text-only/send-in-flight', pendingTextOnlyCell],
-      ['keyboard/upload-in-flight/remount', remountCell],
-      ['keyboard/upload-in-flight/switch-chat', switchChatCell],
-      ['mention/failed-upload/retry', mentionRetryCell],
-      ['keyboard/send-in-flight/edit', editRefusalCell],
-      ['keyboard/failed-upload/switch-chat', inactiveChatFailureCell],
-    ] as const) {
-      await runStateTableCell(browser, name, cell);
-    }
   });
+
+  for (const [name, cell] of [
+    ['state table: field text remains authoritative during attachment sends', fieldTextStateTable],
+    ['attachment-only popup alerts outside the active chat', attachmentPopupAlerts],
+    ['keyboard/edit-pending/send', delayedEditCell],
+    ['keyboard/text-only/send-in-flight', pendingTextOnlyCell],
+    ['keyboard/upload-in-flight/remount', remountCell],
+    ['keyboard/upload-in-flight/switch-chat', switchChatCell],
+    ['mention/failed-upload/retry', mentionRetryCell],
+    ['keyboard/send-in-flight/edit', editRefusalCell],
+    ['keyboard/failed-upload/switch-chat', inactiveChatFailureCell],
+  ] as const) {
+    test(name, async ({ browser, page }) => {
+      await cell(browser, page);
+    });
+  }
 
   async function delayedEditCell(browser: Browser, page: PlaywrightPage) {
     const held = await holdGraphqlMutation(page, 'chatEditMessage');
@@ -1082,6 +1075,14 @@ test.describe('Chat image attachments @ci', () => {
     await moderator.page.locator(e.lockPublicChat).click();
     await moderator.page.locator(e.applyLockSettings).click();
     await expect(viewer.page.page.locator(e.chatAttachButton)).toHaveCount(0);
+    const lockedMessage = viewer.page.page
+      .locator(e.chatMessageItem)
+      .filter({ has: viewer.page.page.locator(e.chatAttachments) })
+      .last();
+    await lockedMessage.hover();
+    await expect(lockedMessage.locator(e.chatMessageDownload)).toBeVisible();
+    await expect(lockedMessage.locator(e.replyMessageButton)).toHaveCount(0);
+    await expect(lockedMessage.locator(e.reactMessageButton)).toHaveCount(0);
     const before = viewerNetwork.uploads.length;
     await paste(viewer.page.page, [png('locked.png')]);
     expect(viewerNetwork.uploads).toHaveLength(before);
