@@ -26,6 +26,7 @@ import {
   Modal, ModalBody, ModalContent, ModalDismissButton, ModalTitle,
 } from './components/Modal';
 import Help from './components/Help';
+import { DATA_URL_PROTOCOLS, LINK_PROTOCOLS, toSafeUrl } from './safeUrl';
 
 const TABS = {
   OVERVIEW: 0,
@@ -36,20 +37,6 @@ const TABS = {
 };
 const LEARNING_DASHBOARD_LEARN_MORE_LINK = 'learning-dashboard-learn-more-link';
 const LEARNING_DASHBOARD_FEEDBACK_LINK = 'learning-dashboard-feedback-link';
-
-// The data URL comes from the page address and the links from the loaded data, so only
-// web URLs (and mailto for links) are used.
-const DATA_URL_PROTOCOLS = ['http:', 'https:'];
-const LINK_PROTOCOLS = ['http:', 'https:', 'mailto:'];
-const toSafeUrl = (value, protocols) => {
-  if (typeof value !== 'string' || value === '') return '';
-  try {
-    const url = new URL(value, window.location.href);
-    return protocols.includes(url.protocol) ? url.href : '';
-  } catch {
-    return '';
-  }
-};
 
 class App extends React.Component {
   constructor(props) {
