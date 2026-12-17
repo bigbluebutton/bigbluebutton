@@ -11,6 +11,30 @@ async function box(locator: Locator) {
   return rect;
 }
 
+// The webcams are resized up to 66 ms after the layout changes (VideoList throttles it), so a box
+// that is the same in two frames in a row may still be about to move.
+const STABLE_FRAMES = 15;
+
+async function waitForStableBox(locator: Locator) {
+  await locator.evaluate(
+    (element, stableFrames) =>
+      new Promise<void>((resolve) => {
+        let previous = '';
+        let frames = 0;
+        const check = () => {
+          const { x, y, width, height } = element.getBoundingClientRect();
+          const current = [x, y, width, height].join();
+          frames = current === previous ? frames + 1 : 0;
+          previous = current;
+          if (frames >= stableFrames) resolve();
+          else requestAnimationFrame(check);
+        };
+        check();
+      }),
+    STABLE_FRAMES,
+  );
+}
+
 async function moveMouseAway(page: PlaywrightPage) {
   await page.mouse.move(0, 0);
 }
@@ -204,6 +228,8 @@ for (const [width, height] of [
           await session.initModPage(page, {
             testInfo,
             joinParameter: direction === 'rtl' ? 'userdata-bbb_override_default_locale=ar' : undefined,
+            // The fake microphone is heard while muted: at any moment the alert may cover the tools
+            clientSettingsOverrides: { public: { app: { mutedAlert: { enabled: false } } } },
           });
           await page.evaluate((size) => {
             document.documentElement.style.fontSize = `${size}px`;
@@ -358,9 +384,10 @@ for (const [width, height] of [
           if (width === 800) {
             await clickControlPoint(page, page.locator(e.minimizePresentation), 0.5);
             await expect(slideSelector).toBeHidden();
+            const cameraMenu = page.locator(e.dropdownWebcamButton);
+            await waitForStableBox(cameraMenu);
             await videoArrow.focus();
             await expect(tooltip).toBeVisible();
-            const cameraMenu = page.locator(e.dropdownWebcamButton);
             await clickControlPoint(page, cameraMenu, 0.5);
             await expect(cameraMenu).toHaveAttribute('aria-expanded', 'true');
             const menuId = await cameraMenu.getAttribute('aria-controls');
