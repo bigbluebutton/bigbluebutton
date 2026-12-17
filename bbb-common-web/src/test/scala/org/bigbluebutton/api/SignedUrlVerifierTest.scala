@@ -10,6 +10,8 @@ import org.scalatest.matchers.should.Matchers
 class SignedUrlVerifierTest extends AnyFlatSpec with Matchers {
   private val meetingId = "183f0bf3a0982a127bdb8161e0c44eb696b3e75c-1700000000000"
 
+  private val candidates = java.util.List.of("first-token", "second-token")
+
   private def hex(bytes: Array[Byte]) = bytes.map("%02x".format(_)).mkString
 
   private def sign(key: String, message: String) = {
@@ -41,16 +43,16 @@ class SignedUrlVerifierTest extends AnyFlatSpec with Matchers {
       "first-token",
       "second-token"
     )
-    verifier.verifyWithToken(meetingId, "w_user", sign("first-token", message), message) should not be null
-    verifier.verifyWithToken(meetingId, "w_user", sign("second-token", message), message) should not be null
-    verifier.verifyWithToken(meetingId, "w_user", sign("other-token", message), message) shouldBe null
+    verifier.verifyWithToken(meetingId, "w_user", sign("first-token", message), message, candidates) should not be null
+    verifier.verifyWithToken(meetingId, "w_user", sign("second-token", message), message, candidates) should not be null
+    verifier.verifyWithToken(meetingId, "w_user", sign("other-token", message), message, candidates) shouldBe null
   }
 
   it should "reject malformed signatures and a changed upload message" in {
     val verifier = new SignedUrlVerifier(serviceWithSessions())
     val message = "/upload\ntoken"
-    verifier.verifyWithToken(meetingId, "w_user", sign("first-token", message).toUpperCase, message) shouldBe null
-    verifier.verifyWithToken(meetingId, "w_user", "a" * 63, message) shouldBe null
-    verifier.verifyWithToken(meetingId, "w_user", sign("first-token", message), "/uploadtoken") shouldBe null
+    verifier.verifyWithToken(meetingId, "w_user", sign("first-token", message).toUpperCase, message, candidates) shouldBe null
+    verifier.verifyWithToken(meetingId, "w_user", "a" * 63, message, candidates) shouldBe null
+    verifier.verifyWithToken(meetingId, "w_user", sign("first-token", message), "/uploadtoken", candidates) shouldBe null
   }
 }
