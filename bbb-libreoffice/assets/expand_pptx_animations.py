@@ -447,23 +447,7 @@ def extract_click_groups(
         groups.append(current_group)
         current_group.append(action)
 
-    deduplicated: list[list[Action]] = []
-
-    for group in groups:
-        seen: set[Action] = set()
-        cleaned: list[Action] = []
-
-        for action in group:
-            if action in seen:
-                continue
-
-            seen.add(action)
-            cleaned.append(action)
-
-        if cleaned:
-            deduplicated.append(cleaned)
-
-    return deduplicated, warnings
+    return groups, warnings
 
 
 def remove_fill(properties: etree._Element) -> None:
