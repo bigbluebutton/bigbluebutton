@@ -4,6 +4,7 @@ import { EMOJI_PICKER_SETTINGS_OVERRIDE } from '../chat/util';
 import { elements as e } from '../core/elements';
 import { endMeetings, linkIssue } from '../core/helpers';
 import { test } from '../core/setup/fixtures';
+import { getDefaultLocaleValue } from '../core/util';
 import { LOGOUT_URL_CREATE_PARAMETER } from '../meetingEnded/meetingEnded';
 import { selectLocale } from '../options/util';
 import { MultiUsers } from '../user/multiusers';
@@ -138,7 +139,7 @@ test.describe.parallel('Accessible control names', { tag: '@ci' }, () => {
     await expect(
       modPage.page.locator(e.learningDashboardButton),
       'learning dashboard button should expose its translated name',
-    ).toHaveAccessibleName('Open Learning Analytics Dashboard');
+    ).toHaveAccessibleName(getDefaultLocaleValue('app.learning-dashboard.clickHereToOpen'));
     await expect(
       modPage.page.locator(e.redirectButton),
       'meeting-ended confirmation should expose its translated description',
