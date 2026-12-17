@@ -58,6 +58,7 @@ import {
   colorGreen100,
   colorBlueLightest,
   colorBlueDark,
+  colorBlueDarkText,
 } from '/imports/ui/stylesheets/styled-components/palette';
 import {
   fontSizeBase,
@@ -686,7 +687,7 @@ const InfoBoxContainer = styled.div<InfoBoxContainerProps>`
   border-radius: .5rem;
   margin-bottom: 1rem;
 
-  color: ${colorBlueDark};
+  color: ${colorBlueDarkText};
   background-color: ${colorBlueLightest};
   border: 1px solid ${colorPrimary};
 

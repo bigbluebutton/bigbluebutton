@@ -41,6 +41,9 @@ const colorBlueLightestBorder = `var(--color-blue-lightest-border, ${colorBlueLi
 const colorBlueAux = 'var(--color-blue-aux, #E5EFFB)';
 const colorInfoBannerBg = 'var(--color-info-banner-bg, #e8f0fe)';
 const colorBlueDark = 'var(--color-blue-dark, #0F4D9D)';
+// Text drawn in the dark blue. --color-blue-dark itself is also a button background
+// under white text, so the dark theme re-values only this text role.
+const colorBlueDarkText = `var(--color-blue-dark-text, ${colorBlueDark})`;
 const colorBlueLightestChannel = '228 236 242';
 const colorBlueLighterChannel = '146 188 234';
 
@@ -327,6 +330,7 @@ export {
   colorBlueAux,
   colorInfoBannerBg,
   colorBlueDark,
+  colorBlueDarkText,
   colorPrimary,
   colorStandout,
   colorDanger,

@@ -4,7 +4,7 @@ import {
   btnPrimaryBg,
   colorBlueLighter,
   colorDanger,
-  colorBlueDark,
+  colorBlueDarkText,
   colorGray,
   colorGrayLight,
   colorGrayLighter,
@@ -393,7 +393,7 @@ export const InfoGotItBtn = styled.button`
   background: none;
   border: none;
   cursor: pointer;
-  color: ${colorBlueDark};
+  color: ${colorBlueDarkText};
   font-size: ${fontSizeBase};
   font-weight: 600;
   padding: 0;

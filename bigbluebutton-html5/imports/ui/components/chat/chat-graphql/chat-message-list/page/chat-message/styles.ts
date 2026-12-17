@@ -14,7 +14,7 @@ import {
 } from '/imports/ui/stylesheets/styled-components/typography';
 
 import {
-  colorBlueDark,
+  colorBlueDarkText,
   colorBlueLightest,
   colorBorder,
   colorGrayDark,
@@ -97,7 +97,7 @@ export const ChatMessageContentWrapper = styled.div<ChatMessageContentWrapperPro
   ${({ isCustomPluginMessage }) => !isCustomPluginMessage && `
     && a,
     && a:focus {
-      color: ${colorBlueDark};
+      color: ${colorBlueDarkText};
     }
   `}
 
