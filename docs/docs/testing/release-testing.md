@@ -894,6 +894,21 @@ With the room mode panel on, as in "Room mode panel for moderators":
 
     - The create should fail with `validationError`
 
+### Pre-flight and room modes turned off at create [(Automated)](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/bigbluebutton-tests/playwright/pre-flight/roomModePanel.spec.ts)
+
+1. Create a new session with `disabledFeatures=roomModes` and join it as a moderator with `userdata-bbb_pre_flight=true&userdata-bbb_pre_flight_room_modes=true`
+
+    - The pre-flight screen should come up with no room mode panel
+    - Click "Join session" and open the settings: there should be no "Room modes" tab
+
+2. Create a new session with `disabledFeatures=preFlight` and join it with `userdata-bbb_pre_flight=true` [(Automated)](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/bigbluebutton-tests/playwright/pre-flight/preFlight.spec.ts)
+
+    - You should join straight into the meeting, with the audio modal, as when the pre-flight is off
+
+The server refusing a room mode in a room created with `disabledFeatures=roomModes` or `disabledFeatures=preFlight` has no step here, since no screen asks for one: `roomModeReport.spec.ts` checks it.
+
+Two claims on a room with no mode, sent through the API, have no step either: `roomModeReport.spec.ts` checks that the second one changes nothing and records no event. Its moderator is told "Another moderator set the room mode first", or "This room mode is already in use" for the same mode.
+
 ### Room mode settings summary [(Automated)](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/bigbluebutton-tests/playwright/pre-flight/roomModeSummary.spec.ts)
 
 Same settings as the room mode panel. Nothing here reaches the room before "Start room" is clicked: what is applied after the join is in "Room mode applied after the join" below.
@@ -901,6 +916,7 @@ Same settings as the room mode panel. Nothing here reaches the room before "Star
 1. Create a new session with `record=true` and join it as a moderator, then pick "Class"
 
     - Under "Settings summary", "You can change" should list: "Guest policy" on the session's own policy ("Always accept" with the server defaults), "Join muted" on, "Send public messages" on, "Presentation Policy" on "Allow participants to present with moderator approval" and "Whiteboard for everyone" on
+    - The room's features should follow, as in "Room features in the room modes" below
     - "Applied automatically" should list "See other participants' webcam", "Locks also apply to people who join later" and "Recording never starts on its own"
 
 2. Pick "Meeting"
@@ -931,7 +947,9 @@ Same settings as the room mode panel. Nothing here reaches the room before "Star
 
 ### Room mode applied after the join [(Automated)](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/bigbluebutton-tests/playwright/pre-flight/roomModeApply.spec.ts)
 
-"Start room" joins the moderator first, then applies the picked mode with the moderator's own actions, and only then opens the room. The room mode is recorded last, so a room that shows a mode already has its settings.
+"Start room" joins the moderator first, then applies the picked mode and its settings in one request, and only then opens the room. The server applies them all at once and records the room mode last, so a room that shows a mode already has its settings.
+
+Everyone already in the room gets one notice for the mode, none for each setting. The request only lands while the room still has no mode: when another moderator set one first, nothing of the pick is applied.
 
 1. Create a session with `lockSettingsDisablePublicChat=true&lockSettingsLockOnJoin=false&lockSettingsPresenterPolicy=freeForAll&webcamsOnlyForModerator=true&muteOnStart=false&record=true` and join it as a moderator, then pick "Class" and click "Start room"
 
@@ -958,7 +976,7 @@ Same settings as the room mode panel. Nothing here reaches the room before "Star
 
     - The pre-flight should stay on screen while the room mode is not recorded, and the room should open only after it is recorded
 
-7. Repeat step 1 with the applying request refused by the server (automated only: the mute request is answered with an error)
+7. Repeat step 1 with the applying request refused by the server (automated only: the room mode request is answered with an error)
 
     - The room should still open, and the room should show no room mode
 
@@ -966,10 +984,10 @@ Same settings as the room mode panel. Nothing here reaches the room before "Star
 
     - The room should open within about 15 seconds with no room mode, and the pre-flight should be gone
 
-9. Repeat step 1 with the lock settings request held until the room has opened, then released (automated only)
+9. Repeat step 1 with the room mode request held until the room has opened, then released (automated only)
 
-    - The room should keep no room mode, and users should not join muted: nothing after the held request is sent once the 15 seconds pass
-    - Once released, the held lock settings should still land: public messages allowed, "Presentation Policy" on "Allow participants to present with moderator approval" and the locks applying to people who join later, while the webcams stay "only for moderators" as the session was created
+    - The room should open with no room mode and the settings the session was created with once the 15 seconds pass
+    - Once released, the held request should land whole: the room should show "Class" with all the settings of step 1
 
 10. Create a session with `lockSettingsDisablePublicChat=true&lockSettingsLockOnJoin=false&lockSettingsPresenterPolicy=freeForAll&webcamsOnlyForModerator=true&muteOnStart=false&record=true`, join it as a moderator and pick "Class" without clicking "Start room". Then join the same session as a second moderator and set the mode to "Meeting" from the "Room modes" tab of the settings window while the first moderator's panel is still open. Back on the first moderator, click the join button
 
@@ -993,13 +1011,28 @@ Same settings as the room mode panel. Nothing here reaches the room before "Star
 14. Create a session with `lockSettingsDisablePublicChat=true&lockSettingsLockOnJoin=false&lockSettingsPresenterPolicy=freeForAll&webcamsOnlyForModerator=true&muteOnStart=false&record=true`, join it as a moderator, pick "Class" and click "Start room" while the join is held back (automated only: the join request is held until a second moderator has set the mode). Meanwhile, join the same session as a second moderator and set the mode to "Meeting"; then let the held join through
 
     - Once the join lands, the room should keep "Meeting" and the settings the session was created with, not the "Class" settings
-    - A notice should say "Another moderator set the room mode first, so yours was not applied"
+    - A notice should say "Another moderator set the room mode first, so yours was not applied", with an "Open room modes" action
 
 15. Create a session with `lockSettingsDisablePublicChat=true&lockSettingsLockOnJoin=false&lockSettingsPresenterPolicy=freeForAll&webcamsOnlyForModerator=true&muteOnStart=false&record=true&disabledFeatures=lockSettings`, join it as a moderator and pick "Class"
 
     - The summary should not list "Send public messages", "Presentation Policy" or "Locks also apply to people who join later": the session ignores lock settings
     - Click "Start room": the room should open with users joining muted and "Whiteboard for everyone" on. The lock settings should stay as the session started them: public messages allowed, no locks for people who join later and webcams visible to everyone. "Presentation Policy" should stay on "Allow participants to present with moderator approval"
     - Set the mode to "Meeting" from the "Room modes" tab of the settings window: "Whiteboard for everyone" should turn off and the lock settings should stay as they were. The "Meeting" summary in the tab should not list those three settings either
+
+16. In a session created as in step 1, pick "Class" as a moderator without clicking "Start room". Join it as a viewer, then click "Start room" on the moderator
+
+    - The viewer should get one notice, "Room mode changed to Class", and none for the lock settings, the webcams, the whiteboard or users joining muted
+    - The moderator who clicked "Start room" gets no notice for the mode: the room opens once it is applied
+
+17. Repeat step 14, with the second moderator setting the mode to "Class", the mode the first moderator picked (automated only: the join is held back as in step 14)
+
+    - The room should keep "Class" as the second moderator set it
+    - A notice should say "This room mode is already in use", with no "Open room modes" action, since the pick had no edits. When the pick had edits, such as a changed guest policy, the notice should offer "Open room modes" to apply them
+
+18. Repeat step 1 with the room mode request held while a second moderator joins and sets the mode to "Meeting" through the API, then released (automated only)
+
+    - The server should apply nothing of the first moderator's pick: the room keeps "Meeting" with only what the second moderator set
+    - A notice should say "Another moderator set the room mode first, so yours was not applied", with an "Open room modes" action
 
 ### Room mode change during the session [(Automated)](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/bigbluebutton-tests/playwright/pre-flight/roomModeSwitch.spec.ts)
 
@@ -1016,12 +1049,13 @@ Moderators change the room mode from the settings window, in a "Room modes" tab.
 
 3. Click the gear of "Class"
 
-    - The mode's settings should open, with the same settings as the room mode panel, and a "Fixed for this session" group: recording, breakout rooms, polls, reactions and virtual backgrounds shown disabled, as the session was created
+    - The mode's settings should open, with the same settings as the room mode panel
+    - A "Fixed for this session" group should show "Recording starts on its own" disabled, as the session was created
     - "Back" should return to the modes without keeping any edit
 
 4. Close the settings, set the guest policy to "Ask moderator" and lock private chat in "Lock viewers", then open the tab, pick "Meeting" and click "Change room mode"
 
-    - The settings window should close and a notice say the room mode changed
+    - The settings window should close, and everyone in the room, the moderator included, should get one notice that the room mode changed
     - The room should have the "Meeting" settings, and keep the guest policy on "Ask moderator" and private chat locked, as they were changed
 
 5. Repeat step 4 opening the gear of "Meeting", switching "Whiteboard for everyone" on and clicking "Apply changes" before "Change room mode"
@@ -1046,6 +1080,65 @@ Moderators change the room mode from the settings window, in a "Room modes" tab.
 
     - A notice should say the room mode was not applied, with an "Open room modes" action
     - The action should open the "Room modes" tab with "Class" picked; "Change room mode" should apply it
+
+10. With a viewer in the room under "Meeting", open the gear of "Meeting" in the tab, switch "Whiteboard for everyone" on, click "Apply changes" and then "Change room mode"
+
+    - The settings window should close and the whiteboard should be shared with everyone
+    - No one should get a notice, the moderator who applied included: the room mode did not change
+
+### Room features in the room modes [(Automated)](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/bigbluebutton-tests/playwright/pre-flight/roomModeRoomConfig.spec.ts)
+
+The room mode settings, in the panel and in the "Room modes" tab, list the room's features as switches. These are virtual backgrounds, reactions, raise hand, polls (quizzes included), breakout rooms, and starting and stopping the recording. They start as the room has them; neither mode changes them. A feature the session was created without is not listed.
+
+1. In a session created with `record=true`, open the room mode panel as a moderator and pick "Class"
+
+    - The six features should be listed on
+    - Turn "Reactions" and "Raise hand" off and click "Start room": a viewer who joins should get neither the reactions button nor the raise hand button
+
+2. Create a session with `disabledFeatures=polls,virtualBackgrounds` (no `record`), join it as a moderator and pick "Class"
+
+    - "Polls", "Virtual backgrounds" and the recording switch should not be listed; the other three should
+    - After "Start room", the gear of "Class" in the "Room modes" tab should list the same, with only "Recording starts on its own" under "Fixed for this session"
+
+3. In a session started with "Class", open the gear of "Class" in the "Room modes" tab, turn "Breakout rooms" off, click "Apply changes" and then "Change room mode"
+
+    - The breakout rooms button should leave the sidebar
+    - Doing the same with the switch back on should bring it back
+
+### Room modes declared in the settings [(Automated)](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/bigbluebutton-tests/playwright/pre-flight/roomModeConfig.spec.ts)
+
+The modes come from `public.app.preFlight.roomModes.modes`, a map keyed by mode id. A deployment changes them in `/etc/bigbluebutton/bbb-html5.yml`, or a meeting in the create's `clientSettingsOverride`.
+
+1. Create a session whose `clientSettingsOverride` sets `public.app.preFlight.roomModes.modes` to `meeting: { enabled: false }` and a mode `defense`. Give `defense` `icon: gavel`, `name: Thesis defense`, a `hint`, and a `preset` with `editable` and `automatic`. Join it as a moderator with the room mode panel on
+
+    - The panel should show "Class" and then "Thesis defense", with its icon and hint, and no "Meeting"
+    - Pick "Thesis defense" and click "Start room": the room should get the values of its preset
+
+2. Add three broken modes to the same override: `bad_id` (ids take lowercase letters, digits and hyphens only), one with `icon: rocket`, and one whose preset has an unknown setting
+
+    - None of them should be listed; the client log should have one `room_mode_invalid` warning for each, and "Class" and "Thesis defense" should still be there
+
+3. Add a second mode, `live-webinar`, with `icon: cast-for-education`, `name: Live webinar`, a `hint` and a `preset`, and start the room with "Thesis defense"
+
+    - The "Room modes" tab should list "Class", "Thesis defense" and "Live webinar", in that order: the shipped modes first, then the others by id
+    - Change to "Live webinar": a viewer should get one notice, "Room mode changed to Live webinar"
+
+4. With `clientSettingsOverrideStrictValidation=true` in `/etc/bigbluebutton/bbb-web.properties`, repeat step 1
+
+    - The create should succeed: the keys under `public.app.preFlight.roomModes.modes` are not checked against `settings.yml`
+
+5. Create a session whose `clientSettingsOverride` declares a mode `lecture` with `shareMicrophone: false` and `shareWebcam: false` in its preset's `editable`, and a mode `debate` without them, and leave `lockSettingsLockOnJoin` on, its default: the locks reach only viewers locked on join. Start the room with "Debate", then join as a viewer with the microphone and the webcam on
+
+    - In the pre-flight, "Lecture" should list "Share microphone" and "Share webcam", off; "Debate" and "Class" should not list them
+    - In "Room modes", change to "Lecture": the viewer should be muted, unable to unmute, and the viewer's webcam should stop
+    - Change back to "Debate": the viewer should be able to unmute and share the webcam again
+    - A viewer who joins while "Lecture" is applied joins muted, even with the microphone on in the pre-flight, and the webcam picked there is not shared
+
+6. On a phone, create a session whose `clientSettingsOverride` declares two more modes, `webinar` and `thesis-defense`, each with an `icon`, a `name`, a `hint` and a `preset`. Join it as a moderator with the room mode panel on, open "Set up room" and tap "Thesis defense"
+
+    - The screen should scroll until "Selected mode" shows above the "Start room" bar
+    - Moving the pick with the arrow keys should keep the focused card on screen instead
+    - On a tablet, where the summary already shows under the cards, the tap should not scroll the screen
 
 ### Room mode reported in the meeting's events [(Automated)](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/bigbluebutton-tests/playwright/pre-flight/roomModeReport.spec.ts)
 
@@ -1079,6 +1172,22 @@ done
 5. End the meeting and archive it
 
     - The events should be in its raw `events.xml`
+
+### Room mode read by plugins [(Automated)](https://github.com/bigbluebutton/bigbluebutton-html-plugin-sdk/blob/v1.x/samples/sample-use-meeting/tests/test.spec.ts)
+
+Load the plugin SDK's `sample-use-meeting` plugin in a session with the room mode panel on, as in "Room mode panel for moderators". The plugin shows what `useMeeting` gives it.
+
+1. Join as a moderator, pick "Class" and click "Start room"
+
+    - The plugin should show `class`, with every feature of the room allowed
+
+2. In "Room modes", pick "Meeting" and click "Change room mode"
+
+    - The plugin should show `meeting` without reloading the page
+
+3. Open the gear of "Meeting", turn "Polls" off, click "Apply changes", then click "Change room mode"
+
+    - The plugin should show `polls` as `false`
 
 ## Audio
 
