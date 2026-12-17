@@ -753,6 +753,9 @@ test.describe('Chat image attachments @ci', () => {
       await expect(page.locator(':focus')).toHaveAttribute('data-test', dataTest);
       await page.keyboard.press('Tab');
     }
+    // The reactions container is a tab stop of its own between the toolbar and the content
+    await expect(page.locator(':focus')).toHaveClass(/bbb-chat-message__reactions/);
+    await page.keyboard.press('Tab');
     await expect(page.locator(':focus')).toHaveAttribute('data-test', 'chatAttachmentImage');
     await page.keyboard.press('Escape');
     await expect(galleryMessage).not.toHaveClass(/chat-message-container-keyboard-focused/);
@@ -763,6 +766,9 @@ test.describe('Chat image attachments @ci', () => {
       await expect(page.locator(':focus')).toHaveAttribute('data-test', dataTest);
       await page.keyboard.press('Tab');
     }
+    // The reactions container is a tab stop of its own between the toolbar and the content
+    await expect(page.locator(':focus')).toHaveClass(/bbb-chat-message__reactions/);
+    await page.keyboard.press('Tab');
     await expect(page.locator(':focus')).toHaveAttribute('data-test', 'chatAttachmentImage');
     const keyboardThumbnailAlt = await page.locator(':focus img').getAttribute('alt');
     expect(keyboardThumbnailAlt).toBeTruthy();
