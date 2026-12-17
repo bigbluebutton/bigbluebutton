@@ -6,6 +6,7 @@ import {
   colorBlueAux,
   colorBorder,
   colorPrimary,
+  focusRingColor,
   defaultBorder,
   colorStandout,
 } from '/imports/ui/stylesheets/styled-components/palette';
@@ -122,7 +123,7 @@ const SectionTab = styled.button<{ $selected: boolean }>`
   cursor: pointer;
 
   &:focus-visible {
-    outline: 2px solid ${colorPrimary};
+    outline: 2px solid ${focusRingColor};
     outline-offset: 2px;
   }
 `;
