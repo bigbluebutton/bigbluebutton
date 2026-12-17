@@ -18,4 +18,23 @@ test.describe.parallel('Room modes declared in the settings: edge cases', { tag:
     const config = new RoomModeConfig(browser, context);
     await config.hidesPanelWithoutModes(page, { testInfo });
   });
+
+  test('Media locks reach the viewers in the room and come back on a switch', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    const config = new RoomModeConfig(browser, context);
+    await config.locksViewersInTheRoom(page, { testInfo });
+  });
+
+  test('Media locks apply as edited in the pre-flight', async ({ browser, context, page }, testInfo) => {
+    const config = new RoomModeConfig(browser, context);
+    await config.appliesMediaLocksAsEdited(page, { testInfo });
+  });
+
+  test('No media locks in a room with lock settings disabled', async ({ browser, context, page }, testInfo) => {
+    const config = new RoomModeConfig(browser, context);
+    await config.leavesMediaLocksOutWhenDisabled(page, { testInfo });
+  });
 });
