@@ -127,12 +127,36 @@ jobs:
         with:
           path: artifacts/
           key: ${{ runner.os }}-${{ matrix.package }}-${{ env.BIGBLUEBUTTON_RELEASE }}-commits-${{ env.CACHE_KEY_FILES }}-urls-${{ env.CACHE_KEY_URLS }}
+      # Only the sbt/Gradle packages have third-party dependencies to cache.
+      # .m2 and .ivy2 are left out: they only hold org.bigbluebutton artifacts
+      # published under a fresh 0.0.<epoch>-SNAPSHOT version on every build.
+      - if: ${{ steps.cache-action.outputs.cache-hit != 'true' && contains(fromJSON('["bbb-apps-akka", "bbb-fsesl-akka", "bbb-web"]'), matrix.package) }}
+        name: Restore build-tool dependency cache
+        id: deps-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            cache/.gradle
+            cache/.sbt
+            cache/.cache/coursier
+          key: ${{ runner.os }}-deps-${{ env.BIGBLUEBUTTON_RELEASE }}-${{ matrix.package }}-${{ hashFiles('**/build.sbt', '**/project/build.properties', '**/project/Dependencies.scala', '**/project/plugins.sbt', '**/build.gradle', '**/gradle.properties', '**/gradle-wrapper.properties', 'build/sbt-repositories') }}
+          restore-keys: |
+            ${{ runner.os }}-deps-${{ env.BIGBLUEBUTTON_RELEASE }}-${{ matrix.package }}-
       - if: ${{ steps.cache-action.outputs.cache-hit != 'true' }}
         name: Generate artifacts
         shell: bash
         run: |
           ./build/get_external_dependencies.sh
           echo "${{ matrix.build-list || matrix.package }}" | xargs -n 1 ./build/setup.sh
+      - if: ${{ steps.cache-action.outputs.cache-hit != 'true' && contains(fromJSON('["bbb-apps-akka", "bbb-fsesl-akka", "bbb-web"]'), matrix.package) }}
+        name: Make build-tool dependency cache readable for the cache action
+        shell: bash
+        run: |
+          # The build containers run as root; without this the cache save
+          # step cannot read what they wrote.
+          if [ -d cache ]; then
+            sudo chown -R "$(id -u):$(id -g)" cache
+          fi
       - name: Include external dependency .debs in artifacts
         if: matrix.package == 'bbb-playback-record'
         shell: bash
@@ -182,6 +206,17 @@ jobs:
         with:
           path: artifacts/
           key: ${{ steps.cache-action.outputs.cache-primary-key }}
+      # deps-cache is skipped outside the sbt/Gradle packages and on an artifacts
+      # cache hit; its cache-primary-key is then empty, hence the outcome check.
+      - name: Save build-tool dependency cache (not on pull requests)
+        if: success() && github.event_name != 'pull_request' && steps.deps-cache.outcome == 'success' && steps.deps-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            cache/.gradle
+            cache/.sbt
+            cache/.cache/coursier
+          key: ${{ steps.deps-cache.outputs.cache-primary-key }}
   bbb-libreoffice-image:
     runs-on: ${{ vars.CI_HEAVY_RUNNER || 'ubuntu-24.04' }}
     steps:
