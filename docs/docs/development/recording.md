@@ -50,6 +50,19 @@ Whiteboard, cursor, chat and other events are stored on Redis. Webcam videos (.f
 
 The Archive phase involves placing the captured media and events into a **raw** directory. That directory contains ALL the necessary media and files to work with.
 
+Meeting uploads are archived selectively. The archive scans the complete `events.xml` and copies into
+`file-uploads/` only files whose canonical upload URL appears there. The directory is part of the raw
+recording format. Presentation processing copies `file-uploads/` into its process directory.
+The presentation and video formats publish the files referenced by retained public chat messages
+under `file-uploads/` in their playback packages.
+
+Public chat messages record their attachment list with each attachment's meeting-scoped URL and display
+name. The presentation and video workflows render image attachments before the message text. Attachments
+from private chat are not recorded. An attachment from a deleted public message can remain in the raw
+archive because the archive scans the complete event stream. Each presentation and video package copies
+only the archived files referenced by the public chat messages that remain in its playback, so the deleted
+message's attachment is not published.
+
 ![Record and Playback - Archive](/img/diagrams/record-and-playback-service-diagram-rap-archive.png)
 
 ### Sanity
@@ -113,6 +126,7 @@ Some Record and Playback phases store the media they handle in different directo
 #### Archived files
 
 The archived file are located in `/var/bigbluebutton/recording/raw/<internal-meeting-id>/`.
+Referenced meeting uploads are stored in its `file-uploads/` directory.
 
 #### Sanity checked files
 
@@ -256,7 +270,14 @@ Internal MeetingID                   Time   APVD APVDE RAS Slides Processed Publ
    CGroup: /system.slice/bbb-rap-resque-worker.service
            ├─ /usr/bin/rake -f ../Rakefile resque:workers >> /var/log/bigbluebutton/bbb-rap-worker.log
            ├─ /usr/bin/ruby /usr/bin/rake -f ../Rakefile resque:workers
-           └─ Waiting for rap:archive,rap:publish,rap:process,rap:sanity,rap:captions,rap:events
+           └─ Waiting for rap:publish,rap:process,rap:sanity,rap:captions,rap:events
+
+● bbb-rap-archive-worker.service - BigBlueButton resque worker for recording archives
+   Loaded: loaded (/usr/lib/systemd/system/bbb-rap-archive-worker.service; enabled)
+   Active: active (running) since Tue 2022-03-01 18:27:19 CET; 2 weeks 0 days ago
+   CGroup: /system.slice/bbb-rap-archive-worker.service
+           ├─ /usr/bin/ruby /usr/bin/rake -f ../Rakefile resque:workers
+           └─ Waiting for rap:archive
 --
 ```
 
@@ -557,7 +578,7 @@ First, stop the recording service and create the required temporary directories:
 
 ```bash
 systemctl stop bbb-rap-starter
-systemctl stop bbb-rap-resque-worker
+systemctl stop bbb-rap-resque-worker bbb-rap-archive-worker
 ```
 
 ```bash
@@ -638,14 +659,19 @@ that a `.done` entry in `~/temp/recording/status/sanity` exists.
 
 Assuming the recording passed the sanity check, it's time to process the recording.
 
-Set the path of the captions generation script:
+Set the path of the captions generation script. The recording scripts run it through
+`BigBlueButton.generate_webvtt` in `core/lib/recordandplayback/generators/captions.rb`, which
+also passes the speaker names (anonymized as configured), so change the path there:
 
 ```ruby
-## ret = BigBlueButton.exec_ret('utils/gen_webvtt', '-i', raw_archive_dir, '-o', target_dir)
-ret = BigBlueButton.exec_ret(
+## exec_ret('utils/gen_webvtt', '-i', raw_archive_dir, '-o', out_dir, '--speaker-names', speaker_names.path)
+exec_ret(
    '/home/ubuntu/dev/bigbluebutton/record-and-playback/core/scripts/utils/gen_webvtt',
    ...)
 ```
+
+A custom recording format should call `BigBlueButton.generate_webvtt` too. Run directly,
+`utils/gen_webvtt` writes captions without speaker names.
 
 Now, the presentation processing script can run without throwing an error.
 
@@ -688,7 +714,7 @@ Notice we appended "presentation" to the meetingId, this will tell the script to
 You can deploy your changes by running `deploy.sh` and restarting the recording-related services:
 ```
 systemctl restart bbb-rap-starter
-systemctl restart bbb-rap-resque-worker
+systemctl restart bbb-rap-resque-worker bbb-rap-archive-worker
 ```
 
 `deploy.sh` does not install the players for recordings made with BigBlueButton 0.81 and 0.9. If you need them on a development server, build and install the `bbb-playback-presentation-legacy` package (`build/setup.sh bbb-playback-presentation-legacy`), as described in [play recordings made with BigBlueButton 0.81 or 0.9](/administration/customize#play-recordings-made-with-bigbluebutton-081-or-09).
@@ -718,7 +744,7 @@ At last, if it is the first time you set one other recording format, you may hav
 
 ```
 systemctl restart bbb-rap-starter
-systemctl restart bbb-rap-resque-worker
+systemctl restart bbb-rap-resque-worker bbb-rap-archive-worker
 systemctl reload nginx
 ```
 
@@ -768,7 +794,7 @@ Restarting the recording-related services may also help:
 
 ```bash
 systemctl restart bbb-rap-starter
-systemctl restart bbb-rap-resque-worker
+systemctl restart bbb-rap-resque-worker bbb-rap-archive-worker
 ```
 
 #### Understanding output from bbb-record --watch
@@ -928,6 +954,38 @@ The sections that follow cover the types of events you will encounter in `events
 | :-------------- | :----------------------------------------------------- |
 | PublicChatEvent | - timestampUTC<br/>- senderId<br/>- date<br/>- message |
 
+### Captions
+
+| Event               | Attributes                                                                                                                       |
+| :------------------ | :------------------------------------------------------------------------------------------------------------------------------- |
+| CaptionUpdatedEvent | - timestampUTC<br/>- date<br/>- captionId<br/>- userId<br/>- locale<br/>- captionType<br/>- text<br/>- isFinal                   |
+
+**CaptionUpdatedEvent** — Emitted for every update of a caption segment. A segment is one utterance of a speaker as the live transcription produces it, or one typed caption.
+
+| Attribute    | Type    | Description                                                                                                                                  |
+| ------------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| timestampUTC | String  | UTC timestamp of the update                                                                                                                  |
+| date         | String  | Date of the update                                                                                                                           |
+| captionId    | String  | The segment this update belongs to, with `userId`. A speaker's next utterance starts a new segment after the final result of the previous one; every typed caption is a segment of its own |
+| userId       | String  | Internal user ID of the speaker, or of the user who typed the caption, as in `ParticipantJoinEvent`                                          |
+| locale       | String  | Language of the segment, a BCP 47 tag such as `en-US`. Each language becomes its own caption track                                           |
+| captionType  | String  | `AUDIO_TRANSCRIPTION` for live transcription, `TYPED` for typed captions (for example from a caption plugin)                                  |
+| text         | String  | The whole text of the segment at this update, not a difference to the previous update. It can start with a space                              |
+| isFinal      | Boolean | `true` for the final result of an utterance and for typed captions, `false` for interim results                                               |
+
+Each update carries the whole text of the segment, in the recording as in the live meeting: speech recognizers revise words they already reported in later interim results, so every update a client sends holds the full current text of the utterance, and the live captions show that text. The recording keeps each update as it was sent. The text of an event therefore replaces the text of the previous event with the same `userId` and `captionId`; it is never appended to it. With the browser's own transcription, a speaking user's client sends an interim update at most every 200 ms; the timestamps of the updates let the recording processing time each word of the caption cues.
+
+Typed captions are recorded the same way, as segments with a single event. Each caption a moderator submits becomes one segment: with the [Typed captions plugin](https://github.com/bigbluebutton/bbb-plugin-typed-captions), every message sent with Enter or the send button, and nothing of what is still being typed. Its only event has `captionType` `TYPED`, `isFinal` `true`, the whole message as `text` (which can contain line breaks) and the moderator who typed it as `userId`, so the whole caption starts at the time it was sent. A typed caption and the live transcription of the same language end up in the same caption track.
+
+To rebuild the captions of a recording from these events:
+
+1. Group the events by `userId` and `captionId`, in the order they appear in `events.xml`. Like the live captions, a segment belongs to one user: events of another user with the same `captionId` are a segment of their own.
+2. The last event of a segment holds its text. Once an event with `isFinal` set to `true` was seen, later interim events of the same segment can be ignored.
+3. Apply the recording marks (`RecordStatusEvent`) as for the other events.
+4. Segments of different speakers in the same language can overlap in time.
+
+Recordings made with earlier versions contain `EditCaptionHistoryEvent` instead: one shared text per language, edited by character position. Each event replaces the characters from `startIndex` to `endIndex` with `text`, and `localeCode` names the language. These events carry no speaker. Some of these recordings also contain `TranscriptUpdatedEvent` (module `AUDIO-CAPTIONS`) with the current transcript of a language; it identifies neither the segment nor the speaker, and the recording processing does not use it.
+
 
 ### Participant
 
@@ -957,7 +1015,7 @@ The sections that follow cover the types of events you will encounter in `events
 
 | Event                      | Attributes                                                                                                                                |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| ConversionCompletedEvent   | - originalFilename<br/>- timestampUTC<br/> - presentationName<br/>- podId<br/> -share<br/>- date                                          |
+| ConversionCompletedEvent   | - originalFilename<br/>- timestampUTC<br/>- presentationName<br/>- podId<br/>- pageIds<br/>- date                                         |
 | ResizeAndMoveSlideEvent    | - timestampUTC<br/>- xOffset<br/>- presentationName<br/>- podId<br/>- heightRatio<br/>- id<br/>- date<br/>- yOffset<br/>- widthRatio      |
 | SharePresentationEvent     | - timestampUTC<br/>- presentationName<br/>- podId<br/>- share<br/>- date                                                                  |
 | GotoSlideEvent             | - timestampUTC<br/>- presentationName<br/>- podId<br/>- id<br/>- slide<br/>- date                                                         |
@@ -974,6 +1032,55 @@ The sections that follow cover the types of events you will encounter in `events
 | AddShapeEvent (poll)      | - num_responders <br/>- status<br/>- userId<br/>- result<br/>- whiteboardId<br/>- position<br/>- num_respondents<br/>- id<br/>- pageNumber<br/>- presentation<br/>- dataPoints<br/>- timestampUTC<br/>- date<br/>- pollType<br/>- type<br/>- shapeId |
 | UndoAnnotationEvent       | - timestampUTC<br/>- date<br/>- whiteboardID<br/>- pageNumber<br/>- userId<br/>- shapeId<br/>- presentation                                                                                                                                          |
 | WhiteboardCursorMoveEvent | - timestampUTC<br/>- xOffset<br/>- date<br/>- whiteboardId<br/>- pageNumber<br/>- userId<br/>- yOffset<br/>- presentation                                                                                                                            |
+| AddTldrawShapeEvent       | - timestampUTC<br/>- date<br/>- presentation<br/>- pageNumber<br/>- whiteboardId<br/>- userId<br/>- shapeId<br/>- shapeData                                                                                                                          |
+| DeleteTldrawShapeEvent    | - timestampUTC<br/>- date<br/>- presentation<br/>- pageNumber<br/>- whiteboardId<br/>- userId<br/>- shapeId                                                                                                                                          |
+
+### Page ids in recordings
+
+Since BigBlueButton 4.1 (`bbb_version="4.1.0"` on the `<recording>` element), every presentation page has a page id: a string that never changes, given to the page when its presentation is converted. Events name a page by its page id; earlier recordings named it `<presentationName>/<pageNumber>`, with a 1-based page number. Treat a page id as an opaque string.
+
+**ConversionCompletedEvent**
+
+| Attribute        | Type   | Description                                                                                         |
+| ---------------- | ------ | --------------------------------------------------------------------------------------------------- |
+| presentationName | String | Id of the presentation                                                                              |
+| originalFilename | String | Name of the uploaded file                                                                           |
+| pageIds          | String | Since 4.1: comma-separated list of the page id of each page of the presentation, in page order     |
+
+**PresentationPagesInsertedEvent** (since 4.1, recorded when pages are inserted into a presentation)
+
+| Attribute        | Type   | Description                                                                                          |
+| ---------------- | ------ | ---------------------------------------------------------------------------------------------------- |
+| presentationName | String | Id of the presentation                                                                               |
+| pageIds          | String | Comma-separated list of the page id of each page of the presentation after the insert, in page order |
+
+The pages of a presentation are listed by its last `ConversionCompletedEvent` or `PresentationPagesInsertedEvent`.
+
+**GotoSlideEvent**
+
+| Attribute        | Type    | Description                                                                         |
+| ---------------- | ------- | ----------------------------------------------------------------------------------- |
+| presentationName | String  | Id of the presentation                                                              |
+| id               | String  | Since 4.1: page id of the page shown. Before: `<presentationName>/<pageNumber>`     |
+| slide            | Integer | 0-based position of the page in the presentation when it was shown (unchanged)     |
+
+**ResizeAndMoveSlideEvent**
+
+| Attribute                                  | Type   | Description                                                                     |
+| ------------------------------------------ | ------ | ------------------------------------------------------------------------------- |
+| presentationName                           | String | Id of the presentation                                                          |
+| id                                         | String | Since 4.1: page id of the page. Before: `<presentationName>/<pageNumber>`       |
+| xOffset, yOffset, widthRatio, heightRatio  | Float  | Pan and zoom of the page (unchanged)                                            |
+
+**Whiteboard events** (`module="WHITEBOARD"`, for example `AddTldrawShapeEvent`, `DeleteTldrawShapeEvent` and `WhiteboardCursorMoveEvent`)
+
+| Attribute    | Type    | Description                                                                                    |
+| ------------ | ------- | ---------------------------------------------------------------------------------------------- |
+| presentation | String  | Id of the presentation of the page                                                             |
+| whiteboardId | String  | Since 4.1: page id of the page. Before: `<presentationName>/<pageNumber>`                      |
+| pageNumber   | Integer | 0-based position of the page in the presentation when the event happened (unchanged)          |
+
+The presentation files of a recording are named by the page id: `presentation/{presentationName}/svgs/slide{pageId}.svg`, `presentation/{presentationName}/textfiles/slide-{pageId}.txt` and `presentation/{presentationName}/thumbnails/thumb-{pageId}.png`, and the keys of `presentation_text.json` are `slide-{pageId}`. In earlier recordings the same files are named by the 1-based page number (`slide{pageNumber}.svg`, `slide-{pageNumber}.txt`, `thumb-{pageNumber}.png`).
 
 ### Voice
 
@@ -985,7 +1092,7 @@ The sections that follow cover the types of events you will encounter in `events
 | ParticipantMutedEvent   | - participant<br/>- timestampUTC<br/>- bridge<br/>- date<br/>- muted                                                         |
 | ParticipantLeftEvent    | - participant<br/>- timestampUTC<br/>- bridge<br/>- date                                                                     |
 
-### Pads (for shared notes and captions)
+### Pads (shared notes)
 
 | Event                        | Attributes                                             |
 | :--------------------------- | :----------------------------------------------------- |

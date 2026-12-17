@@ -7,7 +7,6 @@ object Dependencies {
 
   object Versions {
     // Scala
-    val scala = "2.13.9"
     val junit = "4.12"
     val junitInterface = "0.11"
     val scalactic = "3.0.8"
@@ -28,7 +27,7 @@ object Dependencies {
     // pulls in to the current patched release. Lettuce's bundled netty lags
     // the security tip, so retarget this pin on future lettuce upgrades
     // rather than dropping it.
-    val netty = "4.2.17.Final"
+    val netty = "4.2.19.Final"
 
     // reactor-core: lettuce transitive; only the 3.8 line receives fixes.
     val reactor = "3.8.7"
@@ -38,9 +37,6 @@ object Dependencies {
   }
 
   object Compile {
-    val scalaLibrary = "org.scala-lang" % "scala-library" % Versions.scala
-    val scalaCompiler = "org.scala-lang" % "scala-compiler" % Versions.scala
-
     val pekkoActor = "org.apache.pekko" %% "pekko-actor" % Versions.pekkoVersion
 
     val googleGson = "com.google.code.gson" % "gson" % Versions.gson
@@ -75,8 +71,6 @@ object Dependencies {
     Test.scalactic)
 
   val runtime = Seq(
-    Compile.scalaLibrary,
-    Compile.scalaCompiler,
     Compile.pekkoActor,
     Compile.googleGson,
     Compile.jacksonModule,

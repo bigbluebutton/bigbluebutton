@@ -11,6 +11,7 @@ import {
 } from '../core/constants';
 import { elements as e } from '../core/elements';
 import { ClientSettingsOverrides, Page } from '../core/page';
+import { pageStripes, STRIPE_COLORS, STRIPE_MAX_COLOR_DISTANCE, STRIPE_MIN_HEIGHT_PX } from '../core/pageNumberStripes';
 
 // The host never resolves: the browser only gets this video through routeExternalVideo.
 export const EXTERNAL_VIDEO_URL = 'https://bbb-test-stub.local/external-video.webm';
@@ -52,16 +53,18 @@ export async function expectExternalVideoPlaying(testPage: Page, description: st
     .toBeGreaterThan(startTime + 1);
 }
 
-export async function checkSvgIndex(testPage: Page, element: string) {
+// Slide images are served at /svg/<pageId>, the page id being a lowercase UUID v4.
+export const SVG_PAGE_PATH = /^\/svg\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+// The /svg/<id> path of the current slide's image, without the query string (it differs per user).
+export async function getCurrentSlideSvgPath(testPage: Page): Promise<string | null> {
   await testPage.waitForSelector(e.currentSlideImg);
-  const check = await testPage.page.evaluate(
-    ([el, slideImg]) => {
-      const node = document.querySelector(slideImg);
-      return !!node && node.outerHTML.includes(el);
-    },
-    [element, e.currentSlideImg],
+  const url = await testPage.page.evaluate(
+    ([slideImg]) =>
+      (document.querySelector(slideImg) as HTMLElement | null)?.style?.backgroundImage?.split('"')[1] ?? null,
+    [e.currentSlideImg],
   );
-  await expect(check).toBeTruthy();
+  return url ? (new URL(url).pathname.match(/\/svg\/[^/]+$/)?.[0] ?? null) : null;
 }
 
 export async function getSlideOuterHtml(testPage: Page) {
@@ -99,17 +102,24 @@ export async function getCurrentPresentationHeight(locator: Locator) {
   return locator.evaluate((element) => window.getComputedStyle(element).getPropertyValue('height'));
 }
 
+// The URL of the current slide image, absolute, from the computed background of the whiteboard's tl-image; null
+// while the whiteboard shows none.
+export async function slideImageUrl(testPage: Page): Promise<string | null> {
+  return testPage.page.evaluate(
+    ([selector]) => {
+      const element = document.querySelector(selector);
+      const match = element && /^url\("(.*)"\)$/.exec(getComputedStyle(element).backgroundImage);
+      return match ? match[1] : null;
+    },
+    [e.currentSlideImg],
+  );
+}
+
 // Returns the content of the current slide image: the server-generated SVG referenced
 // by the tl-image background, fetched through the authenticated browser context.
 export async function getCurrentSlideSvg(testPage: Page): Promise<string> {
   await testPage.waitForSelector(e.currentSlideImg);
-  const slideUrl = await testPage.page.evaluate(
-    ([selector]) => {
-      const el = document.querySelector(selector) as HTMLElement | null;
-      return el?.style?.backgroundImage?.split('"')[1] ?? null;
-    },
-    [e.currentSlideImg],
-  );
+  const slideUrl = await slideImageUrl(testPage);
   expect(slideUrl, 'should resolve the current slide image URL from the whiteboard').toBeTruthy();
 
   const response = await testPage.page.request.get(slideUrl as string);
@@ -211,13 +221,7 @@ export async function uploadSinglePresentation(
   uploadTimeout = UPLOAD_PDF_WAIT_TIME,
   thumbnailIndex = 1,
 ) {
-  const firstSlideSrc = await testPage.page.evaluate(
-    ([selector]) => {
-      const el = document.querySelector(selector) as HTMLElement | null;
-      return el?.style?.backgroundImage?.split('"')[1] ?? null;
-    },
-    [e.currentSlideImg],
-  );
+  const firstSlideSrc = await slideImageUrl(testPage);
   await testPage.waitAndClick(e.mediaAreaButton);
   await testPage.waitAndClick(e.managePresentations);
   await testPage.hasElement(
@@ -241,18 +245,16 @@ export async function uploadSinglePresentation(
   await newPDFThumbnail.click();
   await testPage.waitAndClick(e.sharePresentationButton);
   await testPage.press('Escape'); // close the media sharing menu
-  // ensures current slide differs from previous slide - successful upload
-  await testPage.page.waitForFunction(
-    ([selector, previousSlideSrc]) => {
-      if (typeof selector !== 'string') return false;
-      const currentSrc = (document.querySelector(selector) as HTMLElement)?.style?.backgroundImage?.split('"')[1];
-      return currentSrc !== previousSlideSrc;
-    },
-    [e.currentSlideImg, firstSlideSrc],
-    {
-      timeout: uploadTimeout,
-    },
-  );
+  // ensures current slide differs from previous slide - successful upload. With no slide on screen before, there may be
+  // none to wait for (the whiteboard shows no slide during a screenshare), and the caller waits for what it needs.
+  if (firstSlideSrc) {
+    await expect
+      .poll(() => slideImageUrl(testPage), {
+        message: 'should show a slide of the uploaded presentation on the whiteboard',
+        timeout: uploadTimeout,
+      })
+      .not.toBe(firstSlideSrc);
+  }
   await hasCurrentPresentationToastElement(testPage, { timeout: uploadTimeout });
 }
 
@@ -428,19 +430,177 @@ export async function waitForSlideToSettle(testPage: Page) {
     .toBe(true);
 }
 
+// Waits until the slide fills the whiteboard canvas: every edge of the slide background on the edge of the canvas,
+// within a tolerance. On failure the message carries both boxes, the edge offsets and the tolerance.
+// The slide background is the only image shape on a whiteboard without user images. The tolerance, 1.5 slide units
+// times the zoom plus 1px, is empirical: it was calibrated against the edge offsets measured on a fitted slide
+// (left, top, right, bottom: -0.557, -0.557, +0.718 and +0.451px at zoom 0.5366). It cannot be zero because the
+// whiteboard draws the background shape from 0.5 slide units before the slide's top-left corner to 1 unit past its
+// bottom-right one (whiteboard/container.jsx), but no derivation from that geometry reproduces the measured offsets.
+// The zoom is read from the shape itself, as its width on screen over its width in slide units.
+export async function expectSlideFitsCanvas(testPage: Page, message: string) {
+  await expect
+    .poll(
+      () =>
+        testPage.page.evaluate(
+          ([canvasSelector, imageShapeSelector]) => {
+            const box = (r: DOMRect) => [r.left, r.top, r.right, r.bottom].map((v) => v.toFixed(2)).join(',');
+            const canvases = document.querySelectorAll(canvasSelector);
+            if (canvases.length !== 1) return `${canvases.length} whiteboard canvases`;
+            const shapes = canvases[0].querySelectorAll<HTMLElement>(imageShapeSelector);
+            if (shapes.length !== 1) return `${shapes.length} image shapes in the whiteboard canvas`;
+            const canvas = canvases[0].getBoundingClientRect();
+            const slide = shapes[0].getBoundingClientRect();
+            const slideUnits = parseFloat(getComputedStyle(shapes[0]).width);
+            if (!canvas.width || !canvas.height || !slide.width || !slide.height || !slideUnits) {
+              return `empty box: canvas ${box(canvas)}, slide ${box(slide)}, slide width ${slideUnits} units`;
+            }
+            const zoom = slide.width / slideUnits;
+            const tolerance = 1.5 * zoom + 1;
+            const offsets = [
+              slide.left - canvas.left,
+              slide.top - canvas.top,
+              slide.right - canvas.right,
+              slide.bottom - canvas.bottom,
+            ];
+            if (offsets.every((offset) => Math.abs(offset) <= tolerance)) return 'fits';
+            return (
+              `canvas ${box(canvas)}, slide ${box(slide)} (left,top,right,bottom); ` +
+              `edge offsets ${offsets.map((v) => v.toFixed(2)).join(',')} over a ` +
+              `tolerance of ${tolerance.toFixed(2)}px at zoom ${zoom.toFixed(4)}`
+            );
+          },
+          [e.whiteboard, e.wbImageShape],
+        ),
+      { message, timeout: ELEMENT_WAIT_LONGER_TIME },
+    )
+    .toBe('fits');
+}
+
+interface ColorRun {
+  rgb: number[];
+  length: number;
+}
+
+// The current slide image drawn at its natural size, as runs of equal colour down its centre column, top to bottom.
+// Anything that keeps it from being read comes back as a message, so expect.poll tries again instead of failing on
+// the first error.
+async function readSlideCenterColumn(testPage: Page): Promise<ColorRun[] | string> {
+  try {
+    const images = await testPage.page.locator(e.currentSlideImg).count();
+    if (images !== 1) return `${images} slide images on the whiteboard`;
+    const url = await slideImageUrl(testPage);
+    if (!url) return 'no slide image URL on the whiteboard';
+    return await testPage.page.evaluate(async (imageUrl) => {
+      let blobUrl = '';
+      try {
+        const response = await fetch(imageUrl);
+        if (!response.ok) return `the slide image (${imageUrl}) answered HTTP ${response.status}`;
+        // A same-origin blob URL keeps the canvas readable
+        blobUrl = URL.createObjectURL(await response.blob());
+        const image = new Image();
+        image.src = blobUrl;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        const context = canvas.getContext('2d');
+        if (!context || !canvas.width || !canvas.height) {
+          return `cannot draw the ${canvas.width}x${canvas.height} slide image (${imageUrl}) on a canvas`;
+        }
+        context.fillStyle = '#ffffff';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(image, 0, 0);
+        const { data } = context.getImageData(Math.floor(canvas.width / 2), 0, 1, canvas.height);
+        const runs: { rgb: number[]; length: number }[] = [];
+        for (let i = 0; i < data.length; i += 4) {
+          const rgb = [data[i], data[i + 1], data[i + 2]];
+          const last = runs[runs.length - 1];
+          if (last && last.rgb.every((channel, c) => channel === rgb[c])) last.length += 1;
+          else runs.push({ rgb, length: 1 });
+        }
+        return runs;
+      } catch (error) {
+        return `failed to read the slide image (${imageUrl}): ${error}`;
+      } finally {
+        if (blobUrl) URL.revokeObjectURL(blobUrl);
+      }
+    }, url);
+  } catch (error) {
+    return `failed to read the slide image: ${error}`;
+  }
+}
+
+function stripeColorName(rgb: number[]) {
+  const [nearest] = STRIPE_COLORS.map(({ name, rgb: stripe }) => ({
+    name,
+    distance: Math.hypot(...stripe.map((channel, c) => channel - rgb[c])),
+  })).sort((a, b) => a.distance - b.distance);
+  return nearest.distance <= STRIPE_MAX_COLOR_DISTANCE ? nearest.name : `unknown(${rgb.join(',')})`;
+}
+
+// Waits until the whiteboard shows the given page of the page number stripes fixture (core/pageNumberStripes.js),
+// read from the slide image the client points at, not from the screen, so the check does not depend on zoom, layout
+// or whatever the client draws over the slide. Down the centre column of the image, the runs of equal colour are
+// ranked by height and as many of the tallest as the page has stripes are kept, in their order; each is matched to the
+// closest stripe colour and the sequence compared with the page's. The read also needs every kept run to be at least
+// STRIPE_MIN_HEIGHT_PX tall and every dropped one shorter: the dropped runs are the blended pixels on the stripe edges,
+// and a taller one means a stripe split by something else, or an image too small to read. What it cannot see is a
+// band of another colour shorter than STRIPE_MIN_HEIGHT_PX lying within that distance of a stripe edge: it only trims
+// the stripe. On failure the message carries the sequence read, with the height of each kept run, and the expected one.
+export async function expectSlideShows(testPage: Page, pageNumber: number, message: string) {
+  const stripes = pageStripes(pageNumber);
+  const stripeCount = stripes.length;
+  const expected = stripes.map(({ name }) => name).join(' ');
+  await expect
+    .poll(
+      async () => {
+        const runs = await readSlideCenterColumn(testPage);
+        if (typeof runs === 'string') return runs;
+        const byHeight = [...runs].sort((a, b) => b.length - a.length);
+        const kept = runs.filter((run) => byHeight.indexOf(run) < stripeCount);
+        const tallestDropped = byHeight[stripeCount]?.length ?? 0;
+        const shortestKept = Math.min(...kept.map(({ length }) => length));
+        const read = kept.map(({ rgb }) => stripeColorName(rgb)).join(' ');
+        const thick = shortestKept >= STRIPE_MIN_HEIGHT_PX && tallestDropped < STRIPE_MIN_HEIGHT_PX;
+        if (read === expected && thick) return read;
+        const detail = kept.map(({ rgb, length }) => `${stripeColorName(rgb)} ${length}px`).join(', ');
+        let cause = '';
+        if (shortestKept < STRIPE_MIN_HEIGHT_PX)
+          cause = `; the image is too small to read, stripes under ${STRIPE_MIN_HEIGHT_PX}px`;
+        else if (tallestDropped >= STRIPE_MIN_HEIGHT_PX)
+          cause = `; a dropped run of ${STRIPE_MIN_HEIGHT_PX}px or more: a split stripe or not the fixture`;
+        return (
+          `${read} (the ${stripeCount} tallest runs, top to bottom: ${detail}; ` +
+          `${runs.length - kept.length} shorter runs dropped, the tallest ${tallestDropped}px${cause})`
+        );
+      },
+      { message, timeout: ELEMENT_WAIT_LONGER_TIME },
+    )
+    .toBe(expected);
+}
+
+// The page count of the presenter's toolbar, waiting as long as the slide number does: it fills from a server event
+export async function expectPageCount(testPage: Page, pageCount: number, message: string) {
+  await expect(testPage.page.locator(`${e.skipSlide} option`), message).toHaveCount(pageCount, {
+    timeout: ELEMENT_WAIT_LONGER_TIME,
+  });
+}
+
+// The slide the presenter's toolbar shows as current; goToSlide (polling/util.ts) checks its move with it too
+export async function expectSlideNumber(testPage: Page, slideNumber: number, message: string) {
+  await expect(testPage.page.locator(e.skipSlide), message).toHaveValue(`${slideNumber}`, {
+    timeout: ELEMENT_WAIT_LONGER_TIME,
+  });
+}
+
 export async function uploadMultiplePresentations(
   testPage: Page,
   fileNames: string[],
   uploadTimeout = ELEMENT_WAIT_EXTRA_LONG_TIME,
 ) {
   // Capture the initial slide state before uploading
-  const firstSlideSrc = await testPage.page.evaluate(
-    ([selector]) => {
-      const el = document.querySelector(selector) as HTMLElement | null;
-      return el?.style?.backgroundImage?.split('"')[1] ?? null;
-    },
-    [e.currentSlideImg],
-  );
+  const firstSlideSrc = await slideImageUrl(testPage);
   await testPage.waitAndClick(e.mediaAreaButton);
   await testPage.waitAndClick(e.managePresentations);
   await testPage.hasElement(
@@ -469,18 +629,16 @@ export async function uploadMultiplePresentations(
   await newPDFThumbnail.click();
   await testPage.waitAndClick(e.sharePresentationButton);
   await testPage.press('Escape'); // close the media sharing menu
-  // ensures current slide differs from previous slide - successful upload
-  await testPage.page.waitForFunction(
-    ([selector, previousSlideSrc]) => {
-      if (typeof selector !== 'string') return false;
-      const currentSrc = (document.querySelector(selector) as HTMLElement)?.style?.backgroundImage?.split('"')[1];
-      return currentSrc !== previousSlideSrc;
-    },
-    [e.currentSlideImg, firstSlideSrc],
-    {
-      timeout: uploadTimeout,
-    },
-  );
+  // ensures current slide differs from previous slide - successful upload. With no slide on screen before, there may be
+  // none to wait for (the whiteboard shows no slide during a screenshare), and the caller waits for what it needs.
+  if (firstSlideSrc) {
+    await expect
+      .poll(() => slideImageUrl(testPage), {
+        message: 'should show a slide of the uploaded presentation on the whiteboard',
+        timeout: uploadTimeout,
+      })
+      .not.toBe(firstSlideSrc);
+  }
 
   // Poll row count instead of asserting visibility on transient processing/done icons —
   // the toast auto-dismisses ~2s after completion and the status span briefly renders 0-height.

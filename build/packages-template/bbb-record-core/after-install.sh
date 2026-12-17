@@ -15,9 +15,18 @@ case "$1" in
     sed -i 's/<policy domain="coder" rights="none" pattern="PDF" \/>/<policy domain="coder" rights="write" pattern="PDF" \/>/g' /etc/ImageMagick-6/policy.xml
   fi
 
-    if [ -f $SERVLET_DIR/WEB-INF/classes/bigbluebutton.properties ]; then
-      HOST=$(cat $SERVLET_DIR/WEB-INF/classes/bigbluebutton.properties | sed -n '/^bigbluebutton.web.serverURL/{s/.*\///;p}')
-    else
+    # The host of bbb-web as it runs: the serverURL in /etc/bigbluebutton/bbb-web.properties
+    # (written by bbb-conf --setip) wins over the shipped default. bigbluebutton.yml is replaced
+    # on every upgrade, so reading only the shipped default reset playback_host.
+    HOST=""
+    for PROPERTIES in /etc/bigbluebutton/bbb-web.properties $SERVLET_DIR/WEB-INF/classes/bigbluebutton.properties; do
+      if [ -z "$HOST" ] && [ -f $PROPERTIES ]; then
+        # The host after the scheme, without quotes, a trailing slash or a carriage return
+        HOST=$(sed -n '/^bigbluebutton.web.serverURL/p' $PROPERTIES | tail -n 1 | tr -d '\r"'"'"'' \
+          | sed -e 's/[[:space:]]*$//' -e 's/\/*$//' -e 's/.*\///')
+      fi
+    done
+    if [ -z "$HOST" ]; then
       HOST=$IP
     fi
 
@@ -84,9 +93,20 @@ case "$1" in
       echo "Error: FreeSWITCH not installed"
     fi
 
-    systemctl enable bbb-rap-resque-worker.service
-    systemctl enable bbb-rap-starter.service
-    systemctl enable bbb-rap-caption-inbox.service
+    # Start, not restart: a running worker keeps the job it is processing. A unit that was
+    # stopped or had failed before the upgrade would otherwise stay down until the next restart.
+    startService bbb-rap-resque-worker.service || echo "bbb-rap-resque-worker.service could not be registered or started"
+    # Starting a stopped main worker also starts the archive worker (Wants=); a main worker that
+    # was already running does not, so start archiving here, and only alongside the main worker.
+    # Same conditions as startService; a masked unit (the admin's way to keep it off) only warns.
+    if hash systemctl > /dev/null 2>&1 && [ ! -f /.dockerenv ]; then
+      systemctl enable bbb-rap-archive-worker.service || echo "bbb-rap-archive-worker.service could not be registered"
+      if systemctl is-active --quiet bbb-rap-resque-worker.service; then
+        systemctl start bbb-rap-archive-worker.service || true
+      fi
+    fi
+    startService bbb-rap-starter.service || echo "bbb-rap-starter.service could not be registered or started"
+    startService bbb-rap-caption-inbox.service || echo "bbb-rap-caption-inbox.service could not be registered or started"
   ;;
   
   *)

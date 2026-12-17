@@ -7,12 +7,20 @@ import spray.json._
 import scala.util.{Success, Failure}
 import scala.concurrent.ExecutionContext
 
+// Kept as one nested value so the page row stays within Slick's 22-element tuple limit.
+case class PresPageSpeakerNotesDbModel(
+    speakerNotes:     String,
+    speakerNotesJson: Option[JsValue],
+    slideTitle:       String
+)
+
 case class PresPageDbModel(
     pageId:          String,
     presentationId:  String,
     num:             Int,
     urlsJson:        JsValue,
     content:         String,
+    speakerNotes:    PresPageSpeakerNotesDbModel,
     slideRevealed:   Boolean,
     current:         Boolean,
     xOffset:         Double,
@@ -37,6 +45,9 @@ class PresPageDbTableDef(tag: Tag) extends Table[PresPageDbModel](tag, None, "pr
   val num = column[Int]("num")
   val urlsJson = column[JsValue]("urlsJson")
   val content = column[String]("content")
+  val speakerNotes = column[String]("speakerNotes")
+  val speakerNotesJson = column[Option[JsValue]]("speakerNotesJson")
+  val slideTitle = column[String]("slideTitle")
   val slideRevealed = column[Boolean]("slideRevealed")
   val current = column[Boolean]("current")
   val xOffset = column[Double]("xOffset")
@@ -53,8 +64,10 @@ class PresPageDbTableDef(tag: Tag) extends Table[PresPageDbModel](tag, None, "pr
   val infiniteWhiteboard = column[Boolean]("infiniteWhiteboard")
   val fitToWidth = column[Boolean]("fitToWidth")
 
+  def speakerNotesProjection = (speakerNotes, speakerNotesJson, slideTitle) <> (PresPageSpeakerNotesDbModel.tupled, PresPageSpeakerNotesDbModel.unapply)
+
   def * = (
-    pageId, presentationId, num, urlsJson, content, slideRevealed, current, xOffset, yOffset, widthRatio, heightRatio, width, height, viewBoxWidth, viewBoxHeight, maxImageWidth, maxImageHeight, uploadCompleted, infiniteWhiteboard, fitToWidth
+    pageId, presentationId, num, urlsJson, content, speakerNotesProjection, slideRevealed, current, xOffset, yOffset, widthRatio, heightRatio, width, height, viewBoxWidth, viewBoxHeight, maxImageWidth, maxImageHeight, uploadCompleted, infiniteWhiteboard, fitToWidth
   ) <> (PresPageDbModel.tupled, PresPageDbModel.unapply)
 }
 
@@ -76,6 +89,11 @@ object PresPageDAO {
           num = page.num,
           urlsJson = page.urls.toJson,
           content = page.content,
+          speakerNotes = PresPageSpeakerNotesDbModel(
+            speakerNotes = page.speakerNotes,
+            speakerNotesJson = scala.util.Try(page.speakerNotesJson.parseJson).toOption,
+            slideTitle = page.slideTitle
+          ),
           slideRevealed = page.current,
           current = page.current,
           xOffset = page.xOffset,
@@ -88,7 +106,7 @@ object PresPageDAO {
           viewBoxHeight = 1,
 
           // These values should be kept in sync across all BBB components.
-          // See the values under "process" in bbb-export-annotations/config/settings.json
+          // See the values under "process" in bbb-export-annotations/config/default.json
           maxImageWidth = 1440,
           maxImageHeight = 1080,
 
@@ -98,6 +116,63 @@ object PresPageDAO {
         )
       )
     )
+  }
+
+  private def toDbModel(presentationId: String, page: PresentationPage): PresPageDbModel = PresPageDbModel(
+    pageId = page.id,
+    presentationId = presentationId,
+    num = page.num,
+    urlsJson = page.urls.toJson,
+    content = page.content,
+    speakerNotes = PresPageSpeakerNotesDbModel(page.speakerNotes, scala.util.Try(page.speakerNotesJson.parseJson).toOption, page.slideTitle),
+    slideRevealed = page.current,
+    current = page.current,
+    xOffset = page.xOffset,
+    yOffset = page.yOffset,
+    widthRatio = page.widthRatio,
+    heightRatio = page.heightRatio,
+    width = page.width,
+    height = page.height,
+    viewBoxWidth = 1,
+    viewBoxHeight = 1,
+    maxImageWidth = 1440,
+    maxImageHeight = 1080,
+    uploadCompleted = page.converted,
+    infiniteWhiteboard = page.infiniteWhiteboard,
+    fitToWidth = page.fitToWidth,
+  )
+
+  /**
+   * An insert of pages into a presentation, in one transaction: the pages from insertedAt on move forward,
+   * the inserted pages are added (a plain INSERT: an existing page id fails, it is never overwritten), the
+   * total changes, the first inserted page becomes current when the insert navigates, and the row of the
+   * insert in progress is deleted. Only num of the existing pages changes; their other columns stay.
+   */
+  def insertPages(meetingId: String, presentationId: String, totalPages: Int, insertedAt: Int,
+                  inserted: Seq[PresentationPage], currentPageId: Option[String], progressRowId: String) = {
+    val count = inserted.size
+    val actions = DBIO.seq(
+      sqlu"""UPDATE pres_page SET "num" = "num" + $count
+                WHERE "presentationId" = $presentationId AND "num" >= $insertedAt""",
+      TableQuery[PresPageDbTableDef] ++= inserted.map(toDbModel(presentationId, _)),
+      sqlu"""UPDATE pres_presentation SET "totalPages" = $totalPages WHERE "presentationId" = $presentationId""",
+      currentPageId match {
+        case Some(pageId) =>
+          sqlu"""UPDATE pres_page SET
+                "current" = (case when "pageId" = $pageId then true else false end),
+                "slideRevealed" = (case when "pageId" = $pageId then true else "slideRevealed" end)
+                WHERE "presentationId" = $presentationId"""
+        case None => DBIO.successful(0)
+      },
+      sqlu"""DELETE FROM pres_presentation WHERE "meetingId" = $meetingId AND "presentationId" = $progressRowId"""
+    ).transactionally
+
+    DatabaseConnection.enqueue(actions.asTry.map {
+      case Failure(e) =>
+        DatabaseConnection.logger.error(s"Insert of $count page(s) into presentation $presentationId of meeting $meetingId " +
+          s"at position $insertedAt failed in the database; the meeting state is ahead of it", e)
+      case Success(_) =>
+    })
   }
 
   def setCurrentPage(presentation: PresentationInPod, pageId: String) = {

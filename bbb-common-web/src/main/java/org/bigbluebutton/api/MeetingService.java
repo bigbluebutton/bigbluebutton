@@ -57,7 +57,11 @@ import org.bigbluebutton.api2.domain.UploadedTrack;
 import org.bigbluebutton.common2.redis.RedisStorageService;
 import org.bigbluebutton.presentation.PresentationUrlDownloadService;
 import org.bigbluebutton.presentation.RejectedPresentationRegistry;
+import org.bigbluebutton.presentation.imp.InsertBlankPageHandler;
+import org.bigbluebutton.presentation.imp.InsertPagesDeliveryService;
 import org.bigbluebutton.presentation.imp.SlidesGenerationProgressNotifier;
+import org.bigbluebutton.api2.MsgBuilder;
+import org.bigbluebutton.common2.msgs.BbbCommonEnvCoreMsg;
 import org.bigbluebutton.web.services.UserCleanupTimerTask;
 import org.bigbluebutton.web.services.callback.CallbackUrlService;
 import org.bigbluebutton.web.services.callback.MeetingEndedEvent;
@@ -67,8 +71,6 @@ import org.slf4j.LoggerFactory;
 
 import com.google.gson.Gson;
 
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
 
 import org.springframework.data.domain.*;
 
@@ -114,8 +116,11 @@ public class MeetingService implements MessageListener {
   private IBbbWebApiGWApp gw;
 
   private final ConcurrentMap<String, PresentationUploadToken> uploadAuthzTokens;
+  private final ConcurrentMap<String, FileUploadToken> fileUploadTokens;
   private long presentationUploadStartTimeout = 300000;
   private RejectedPresentationRegistry rejectedPresentations;
+  private InsertPagesDeliveryService insertPagesDeliveryService;
+  private InsertBlankPageHandler insertBlankPageHandler;
 
   ObjectMapper objectMapper = new ObjectMapper();
 
@@ -124,6 +129,7 @@ public class MeetingService implements MessageListener {
     sessions = new ConcurrentHashMap<String, UserSession>(8, 0.9f, 1);
     removedSessions = new ConcurrentHashMap<String, UserSessionBasicData>(8, 0.9f, 1);
     uploadAuthzTokens = new ConcurrentHashMap<String, PresentationUploadToken>(8, 0.9f, 1);
+    fileUploadTokens = new ConcurrentHashMap<String, FileUploadToken>(8, 0.9f, 1);
   }
 
   public void addUserSession(String token, UserSession user) {
@@ -185,6 +191,68 @@ public class MeetingService implements MessageListener {
     }
 
     return null;
+  }
+
+  public Map<String, UserSession> getUserSessionsWithUserId(String meetingId, String userId) {
+    Map<String, UserSession> matching = new HashMap<>();
+    sessions.forEach((sessionToken, userSession) -> {
+      if (meetingId.equals(userSession.meetingID) && userId.equals(userSession.internalUserId)) {
+        matching.put(sessionToken, userSession);
+      }
+    });
+    return matching;
+  }
+
+  public String getSessionToken(UserSession session) {
+    return sessions.entrySet().stream()
+        .filter(entry -> entry.getValue() == session)
+        .map(Map.Entry::getKey)
+        .findFirst()
+        .orElse(null);
+  }
+
+  public Map<String, String> fileUploadQuotaHeaders(Meeting meeting, UserSession session) {
+    String externalUserId = session.externUserID;
+    if (meeting.isBreakout() && externalUserId != null) {
+      String parentInternalUserId = externalUserId.replaceFirst("-[0-9]+$", "");
+      Map<String, UserSession> parentSessions = getUserSessionsWithUserId(meeting.getParentMeetingId(), parentInternalUserId);
+      if (!parentSessions.isEmpty()) {
+        externalUserId = parentSessions.values().iterator().next().externUserID;
+      }
+      else {
+        log.warn(
+            "Unable to resolve parent session for breakout file upload quota meetingId={} userId={}",
+            meeting.getInternalId(), session.internalUserId
+        );
+      }
+    }
+    Map<String, String> headers = new HashMap<>();
+    headers.put("Meeting-Quota-Mb", meeting.getFileUploadMeetingQuotaMb().toString());
+    headers.put("User-Quota-Mb", meeting.getFileUploadUserQuotaMb().toString());
+    headers.put("Quota-User-Id", DigestUtils.sha256Hex(externalUserId));
+    return headers;
+  }
+
+  public FileUploadToken getFileUploadToken(String token) {
+    return token == null
+        ? null
+        : fileUploadTokens.get(token);
+  }
+
+  public FileUploadToken consumeFileUploadToken(String token, FileUploadToken expected) {
+    return token != null && expected != null && fileUploadTokens.remove(token, expected)
+        ? expected
+        : null;
+  }
+
+  void processFileUploadToken(FileUploadToken token) {
+    long cutoff = System.currentTimeMillis() - 60_000;
+    fileUploadTokens.values().removeIf(existing -> existing.createdAt < cutoff);
+    fileUploadTokens.put(token.token, token);
+  }
+
+  void removeFileUploadTokensForMeeting(String meetingId) {
+    fileUploadTokens.values().removeIf(token -> meetingId.equals(token.meetingId));
   }
 
   public UserSession getUserSessionWithSessionToken(String token) {
@@ -710,7 +778,7 @@ public class MeetingService implements MessageListener {
             m.getAllowModsToRequestCameraShare(), m.getMeetingKeepEvents(),
             m.breakoutRoomsParams, m.lockSettingsParams, m.getLoginUrl(), m.getLogoutUrl(), m.getCustomLogoURL(), m.getCustomDarkLogoURL(),
             m.getBannerText(), m.getBannerColor(), m.getGroups(), m.getDisabledFeatures(), m.getNotifyRecordingIsOn(),
-            m.getNotifyRecordingAppend(), m.getPresentationUploadExternalDescription(), m.getPresentationUploadExternalUrl(), m.getPlugins(),
+            m.getNotifyRecordingAppend(), m.getPresentationUploadExternalDescription(), m.getPresentationUploadExternalUrl(), m.getRoomMode(), m.getPlugins(),
             m.getHtml5PluginSdkVersion(), m.getOverrideClientSettings());
   }
 
@@ -837,6 +905,12 @@ public class MeetingService implements MessageListener {
     return m.getDisabledFeatures().contains("presentation");
   }
 
+  public boolean isMeetingWithDisabledFeature(String meetingId, String feature) {
+    // A feature counts as disabled unless the exact meeting is known and allows it.
+    Meeting m = meetingId == null ? null : meetings.get(meetingId);
+    return m == null || m.getDisabledFeatures().contains(feature);
+  }
+
   public String getRecordings2x(List<String> idList, List<String> states, Map<String, String> metadataFilters, String offset, String limit) {
     Pageable pageable = null;
     int o = -1;
@@ -949,8 +1023,11 @@ public class MeetingService implements MessageListener {
       params.put(ApiParams.SCREEN_SHARE_BRIDGE, message.screenShareBridge);
       params.put(ApiParams.NOTIFY_RECORDING_IS_ON,parentMeeting.getNotifyRecordingIsOn().toString());
       params.put(ApiParams.NOTIFY_RECORDING_APPEND, parentMeeting.getNotifyRecordingAppend());
+      params.put(ApiParams.EXTRACT_PRESENTATION_SPEAKER_NOTES, Boolean.toString(parentMeeting.getExtractPresentationSpeakerNotes()));
       params.put(ApiParams.DISABLED_FEATURES,String.join(",", message.disabledFeatures));
       params.put(ApiParams.GUEST_POLICY, GuestPolicy.ALWAYS_ACCEPT);
+      params.put(ApiParams.FILE_UPLOAD_MEETING_QUOTA_MB, parentMeeting.getFileUploadMeetingQuotaMb().toString());
+      params.put(ApiParams.FILE_UPLOAD_USER_QUOTA_MB, parentMeeting.getFileUploadUserQuotaMb().toString());
 
       // Apply lock settings from parent meeting to breakout room
       params.put(ApiParams.LOCK_SETTINGS_DISABLE_PRIVATE_CHAT, message.disablePrivChat.toString());
@@ -983,7 +1060,7 @@ public class MeetingService implements MessageListener {
 
       presDownloadService.extractPresentationPage(message.parentMeetingId,
         message.sourcePresentationId,
-        message.sourcePresentationSlide, breakout.getInternalId(), false);
+        message.sourcePresentationSlide, message.sourcePresentationPageId, breakout.getInternalId(), false);
     } else {
       Map<String, Object> logData = new HashMap<String, Object>();
       logData.put("meetingId", message.meetingId);
@@ -1016,6 +1093,9 @@ public class MeetingService implements MessageListener {
     Meeting m = getMeeting(message.meetingId);
     if (m != null) {
       m.setForciblyEnded(true);
+      if (insertPagesDeliveryService != null) {
+        insertPagesDeliveryService.removeMeeting(m.getInternalId());
+      }
       processRecording(m);
       if (m.getMeetingKeepEvents()) {
         // The creation of the ended tag must occur after the creation of the
@@ -1024,6 +1104,7 @@ public class MeetingService implements MessageListener {
       }
       destroyMeeting(m.getInternalId());
       meetings.remove(m.getInternalId());
+      removeFileUploadTokensForMeeting(m.getInternalId());
       removeUserSessionsFromMeeting(m.getInternalId());
 
       Map<String, Object> logData = new HashMap<>();
@@ -1061,10 +1142,36 @@ public class MeetingService implements MessageListener {
     if (rejectedPresentations != null) {
       rejectedPresentations.reject(message.meetingId, message.presentationId);
     }
+    removePendingUploadToken(message.presentationId);
   }
 
-  private void processPresentationUploadToken(PresentationUploadToken message) {
+  // A POST that arrives after the upload was refused (an insert past its deadline) must not convert.
+  void removePendingUploadToken(String presentationId) {
+    uploadAuthzTokens.values().removeIf(token -> presentationId.equals(token.presentationId));
+  }
+
+  void processPresentationUploadToken(PresentationUploadToken message) {
     uploadAuthzTokens.put(message.authzToken, message);
+  }
+
+  // ---------- the upload of an insert of pages: published to bbb-apps-akka through the gateway ----------
+
+  public void sendInsertPagesProgress(PresentationUploadToken token, String stage) {
+    gw.sendInsertPagesMessages(Collections.singletonList(MsgBuilder.buildPresentationInsertPagesProgressSysMsg(
+        token.meetingId, token.userId, token.podId, token.presentationId, stage, 0, 0)));
+  }
+
+  public void sendInsertPagesFailed(PresentationUploadToken token, String detail) {
+    gw.sendInsertPagesMessages(Collections.singletonList(MsgBuilder.buildPresentationInsertPagesFailedSysMsg(
+        token.meetingId, token.userId, token.podId, token.presentationId, InsertPagesDeliveryService.ERROR_FAILED, detail)));
+  }
+
+  public void sendInsertPagesMessages(List<BbbCommonEnvCoreMsg> messages) {
+    gw.sendInsertPagesMessages(messages);
+  }
+
+  public InsertPagesDeliveryService getInsertPagesDeliveryService() {
+    return insertPagesDeliveryService;
   }
 
   public void addUserCustomData(String meetingId, String userID,
@@ -1391,6 +1498,14 @@ public class MeetingService implements MessageListener {
     this.rejectedPresentations = rejectedPresentations;
   }
 
+  public void setInsertPagesDeliveryService(InsertPagesDeliveryService insertPagesDeliveryService) {
+    this.insertPagesDeliveryService = insertPagesDeliveryService;
+  }
+
+  public void setInsertBlankPageHandler(InsertBlankPageHandler insertBlankPageHandler) {
+    this.insertBlankPageHandler = insertBlankPageHandler;
+  }
+
   public void userJoinedVoice(UserJoinedVoice message) {
     Meeting m = getMeeting(message.meetingId);
     if (m != null) {
@@ -1537,16 +1652,23 @@ public class MeetingService implements MessageListener {
           processCreateBreakoutRoom((CreateBreakoutRoom) message);
         } else if (message instanceof PresentationUploadToken) {
           processPresentationUploadToken((PresentationUploadToken) message);
+        } else if (message instanceof FileUploadToken) {
+          processFileUploadToken((FileUploadToken) message);
         } else if (message instanceof PresentationConversionRejected) {
           processPresentationConversionRejected((PresentationConversionRejected) message);
+        } else if (message instanceof InsertBlankPage) {
+          if (insertBlankPageHandler != null) insertBlankPageHandler.handle((InsertBlankPage) message);
+        } else if (message instanceof InsertPagesDiscard) {
+          InsertPagesDiscard discard = (InsertPagesDiscard) message;
+          if (insertPagesDeliveryService != null) {
+            insertPagesDeliveryService.discard(discard.meetingId, discard.presentationId, discard.pageIds);
+          }
         } else if (message instanceof GuestStatusChangedEventMsg) {
           processGuestStatusChangedEventMsg((GuestStatusChangedEventMsg) message);
         } else if (message instanceof GuestPolicyChanged) {
           processGuestPolicyChanged((GuestPolicyChanged) message);
         } else if (message instanceof LockSettingsChanged) {
           processLockSettingsChanged((LockSettingsChanged) message);
-        } else if (message instanceof WebcamsOnlyForModeratorChanged) {
-          processWebcamsOnlyForModeratorChanged((WebcamsOnlyForModeratorChanged) message);
         } else if (message instanceof RecordChapterBreak) {
           processRecordingChapterBreak((RecordChapterBreak) message);
         } else if (message instanceof MakePresentationDownloadableMsg) {
@@ -1595,13 +1717,6 @@ public class MeetingService implements MessageListener {
     }
   }
 
-  public void processWebcamsOnlyForModeratorChanged(WebcamsOnlyForModeratorChanged msg) {
-    Meeting m = getMeeting(msg.meetingId);
-    if (m != null) {
-      m.setWebcamsOnlyForModerator(msg.webcamsOnlyForModerator);
-    }
-  }
-
   public void processRecordingChapterBreak(RecordChapterBreak msg) {
     recordingService.kickOffRecordingChapterBreak(msg.meetingId, msg.timestamp);
   }
@@ -1614,15 +1729,34 @@ public class MeetingService implements MessageListener {
     return recordingService.getDownloadablePresentationFile(meetingId, presId, presFilename);
   }
 
+  /**
+   * Reads the BigBlueButton version from the release file.
+   *
+   * @param releaseFile path to the release file, which contains a line like {@code BIGBLUEBUTTON_RELEASE=3.0.0}
+   * @return the version, or an empty string if the file cannot be read or has no such line; never {@code null}
+   */
+  static String readBbbVersion(java.nio.file.Path releaseFile) {
+    try {
+      String content = java.nio.file.Files.readString(releaseFile);
+      Optional<String> version = content.lines()
+          .filter(line -> line.startsWith("BIGBLUEBUTTON_RELEASE="))
+          .findFirst()
+          .map(line -> StringUtils.substringAfter(line, "=").trim());
+      if (version.isEmpty()) {
+        log.error("No BIGBLUEBUTTON_RELEASE line in {}", releaseFile);
+      }
+      return version.orElse("");
+    } catch (IOException e) {
+      log.error("Could not read BigBlueButton version from {}", releaseFile, e);
+      return "";
+    }
+  }
+
   public void start() {
     log.info("Starting Meeting Service.");
     try {
       processMessage = true;
-      Process p = Runtime.getRuntime().exec(new String[]{"/bin/sh", "-c", "cat /etc/bigbluebutton/bigbluebutton-release | cut -d '=' -f2"});
-
-      BufferedReader reader = new BufferedReader(new InputStreamReader(p.getInputStream()));
-
-      String apiVersionFromFile = reader.readLine();
+      String apiVersionFromFile = readBbbVersion(java.nio.file.Path.of("/etc/bigbluebutton/bigbluebutton-release"));
 
       paramsProcessorUtil.setBbbVersion(apiVersionFromFile);
       PluginUtils.setBbbVersion(apiVersionFromFile);

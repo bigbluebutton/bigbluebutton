@@ -11,6 +11,7 @@ export interface Chat {
   participant?: User;
   lastSeenAt: string;
   lastMessage: string | null;
+  lastMessageMetadata: string | null;
   lastMessageAt: string | null;
   lastMessageDeletedByName: string | null;
   pinnedMessageId: string | null;

@@ -371,6 +371,13 @@ const createEndpointTableData = [
     "description": (<>Setting to <code className="language-plaintext highlighter-rouge">true</code> starts the meeting with participants without a camera hidden from the webcam grid, for everyone. Moderators and the presenter can turn it off from the "Layout view" button in the actions bar. (added 4.1)</>)
   },
   {
+    "name": "roomMode",
+    "required": false,
+    "type": "String",
+    "default": "",
+    "description": (<>The room mode the room is meant for, such as <code className="language-plaintext highlighter-rouge">class</code> or <code className="language-plaintext highlighter-rouge">meeting</code>. It only marks the room: while the room has no mode, the pre-flight's room mode panel comes up with that mode picked. The moderator still starts the room to apply it, and with the panel off (see <code className="language-plaintext highlighter-rouge">userdata-bbb_pre_flight_room_modes</code>) nothing applies it. A mode the client does not offer is kept on the room with nothing picked. Lowercase letters, digits and dashes, starting with a letter, up to 32 characters; any other value fails the create with <code className="language-plaintext highlighter-rouge">validationError</code>. Breakout rooms do not inherit it. (added 4.1)</>)
+  },
+  {
     "name": "learningDashboardCleanupDelayInMinutes",
     "required": false,
     "type": "Number",
@@ -404,6 +411,20 @@ const createEndpointTableData = [
     "type": "Number",
     "default": 0,
     "description": (<>Setting to <code className="language-plaintext highlighter-rouge">0</code> will disable this threshold. Defines the max number of webcams a meeting can have simultaneously. (added 2.5.0)</>)
+  },
+  {
+    "name": "fileUploadMeetingQuotaMb",
+    "required": false,
+    "type": "Number",
+    "default": 100,
+    "description": (<>Maximum total size in MB of files stored for this meeting. The value must be a positive integer; zero does not disable the limit. Breakout rooms inherit the value and keep a separate total. (added 4.1)</>)
+  },
+  {
+    "name": "fileUploadUserQuotaMb",
+    "required": false,
+    "type": "Number",
+    "default": 25,
+    "description": (<>Maximum total size in MB stored by one participant in this meeting. The participant is identified by the <code className="language-plaintext highlighter-rouge">userID</code> supplied to <code>join</code>. In a breakout room the parent meeting identity is used when its session is available. The value must be a positive integer. (added 4.1)</>)
   },
   {
     "name": "maxPinnedCameras",
@@ -517,6 +538,9 @@ const createEndpointTableData = [
                 </li>
                 <li>
                   <code className="language-plaintext highlighter-rouge">pinChatMessage</code> - <b>Pin a Chat Message (moderators) (added in BigBlueButton 4.0)</b>
+                </li>
+                <li>
+                  <code className="language-plaintext highlighter-rouge">chatImageAttachments</code> - <b>Attach, paste, or drop images in chat messages (added in BigBlueButton 4.1)</b>
                 </li>
               </ul>
             </li>
@@ -637,7 +661,7 @@ const createEndpointTableData = [
               <code className="language-plaintext highlighter-rouge">layoutView</code> - <b>Enable/Disable the "Layout view" button in the actions bar, which lets moderators and the presenter hide participants without camera. While disabled, the option keeps the value it was created with (see <code className="language-plaintext highlighter-rouge">hideUsersWithoutCamera</code>). Can also be disabled for the whole server with <code className="language-plaintext highlighter-rouge">public.layout.layoutViewEnabled: false</code> (added in BigBlueButton 4.1)</b>
             </li>
             <li>
-              <code className="language-plaintext highlighter-rouge">lockSettings</code> - <b>Lock settings (added in BigBlueButton 4.0.3)</b> - no viewer restriction applies in the meeting or in its breakout rooms. The <code className="language-plaintext highlighter-rouge">lockSettings*</code> create parameters, <code className="language-plaintext highlighter-rouge">webcamsOnlyForModerator</code> and their server defaults are ignored (<code className="language-plaintext highlighter-rouge">lockSettingsPresenterPolicy</code> stays at <code className="language-plaintext highlighter-rouge">requireApproval</code>), and moderators cannot lock viewers during the meeting: the "Permissions and Policies" dialog keeps only its "Guest Policy" tab. Locking the public chat for a single user from the user list is still possible
+              <code className="language-plaintext highlighter-rouge">lockSettings</code> - <b>Lock settings (added in BigBlueButton 4.0.5)</b> - no viewer restriction applies in the meeting or in its breakout rooms. The <code className="language-plaintext highlighter-rouge">lockSettings*</code> create parameters, <code className="language-plaintext highlighter-rouge">webcamsOnlyForModerator</code> and their server defaults are ignored (<code className="language-plaintext highlighter-rouge">lockSettingsPresenterPolicy</code> stays at <code className="language-plaintext highlighter-rouge">requireApproval</code>), and moderators cannot lock viewers during the meeting: the "Permissions and Policies" dialog keeps only its "Guest Policy" tab. Locking the public chat for a single user from the user list is still possible
             </li>
           </ul>
         </>
@@ -668,6 +692,13 @@ const createEndpointTableData = [
     "required": false,
     "type": "String",
     "description": (<>Optional plain-text message appended after the standard recording notification description. It is shown only when recording notifications are enabled with <code className="language-plaintext highlighter-rouge">notifyRecordingIsOn=true</code>. If omitted or empty, the dialog is unchanged. HTML is displayed as text. (added 4.0)</>)
+  },
+  {
+    "name": "extractPresentationSpeakerNotes",
+    "required": false,
+    "type": "Boolean",
+    "default": false,
+    "description": (<>If it is true, the speaker notes of PowerPoint (<code>.ppt</code>, <code>.pptx</code>) and OpenDocument (<code>.odp</code>) presentations uploaded to the meeting are extracted during conversion and made available through GraphQL to the current presenter and the moderators (the bundled client does not display them). Extraction adds load to the server on every such conversion. Breakout rooms inherit the value of the parent meeting. The default value is taken from the <code className="language-plaintext highlighter-rouge">extractPresentationSpeakerNotes</code> property in <code>bbb-web.properties</code> (false). (added 4.0.8)</>)
   },
   {
     "name": "presentationUploadExternalUrl",

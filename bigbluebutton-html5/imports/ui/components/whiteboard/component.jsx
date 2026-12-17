@@ -135,6 +135,46 @@ const intlMessages = defineMessages({
 // any individual component instance without serialization overhead.
 const _pageZoomRatioCache = {};
 
+// tldraw portals its menus and pickers inside #whiteboard-element, so the capture-phase
+// key handlers of the whiteboard also receive the keys typed while one of them has focus.
+const TLDRAW_UI_SELECTOR = [
+  '[role="menu"]',
+  '[role="listbox"]',
+  '[role="dialog"]',
+  '[data-radix-popper-content-wrapper]',
+  '.tlui-menu',
+  '.tlui-popover__content',
+].join(', ');
+
+const isEventInsideTldrawUi = (event) => event.target instanceof Element
+  && !!event.target.closest(TLDRAW_UI_SELECTOR);
+
+const STYLE_GRID_ARROW_STEP = {
+  ArrowRight: 1,
+  ArrowDown: 1,
+  ArrowLeft: -1,
+  ArrowUp: -1,
+};
+
+// The style picker grids (color, fill, dash, size) are plain buttons with no key handling in
+// tldraw. Grids inside a Radix menu ("More" shapes) already move the focus with the arrows.
+// The focus stops at the first and last button, like in the tldraw menus.
+const focusStyleGridButton = (event) => {
+  const step = STYLE_GRID_ARROW_STEP[event.key];
+  if (!step || !(event.target instanceof Element)) return false;
+
+  const button = event.target.closest('.tlui-button-grid__button');
+  const grid = button?.closest('.tlui-buttons__grid');
+  if (!grid || grid.closest('[role="menu"]')) return false;
+
+  const buttons = Array.from(grid.querySelectorAll('.tlui-button-grid__button'));
+  const nextIndex = Math.min(Math.max(buttons.indexOf(button) + step, 0), buttons.length - 1);
+  event.preventDefault();
+  event.stopPropagation();
+  buttons[nextIndex].focus();
+  return true;
+};
+
 const Whiteboard = React.memo((props) => {
   const {
     isPresenter = false,
@@ -146,7 +186,7 @@ const Whiteboard = React.memo((props) => {
     currentUser = defaultUser,
     whiteboardId = undefined,
     zoomSlide,
-    curPageNum: curPageId,
+    curPageId,
     zoomChanger,
     isMultiUserActive,
     isRTL,
@@ -686,6 +726,11 @@ const Whiteboard = React.memo((props) => {
   }, [tlEditorRef]);
 
   const handleKeyDown = useCallback((event) => {
+    if (focusStyleGridButton(event)) return;
+    // keys typed in an open tldraw menu or picker belong to it, not to the canvas.
+    // Escape still clears the selection below; it does not stop the menu from closing.
+    if (event.key !== KEYS.ESCAPE && isEventInsideTldrawUi(event)) return;
+
     if (event.repeat) {
       event.preventDefault();
       event.stopPropagation();
@@ -1030,9 +1075,8 @@ const Whiteboard = React.memo((props) => {
     throwIfInvalid(yOffset, `camera.y ${description}`);
 
     const camera = tlEditorRef.current.getCamera();
-    const formattedPageId = Number(curPageIdRef.current);
-    if (Number.isNaN(formattedPageId)) {
-      throw new Error(`Invalid formattedPageId ${description}: ${formattedPageId}`);
+    if (!curPageIdRef.current) {
+      throw new Error(`No current page ${description}`);
     }
 
     const updatedCurrentCam = {
@@ -1642,8 +1686,7 @@ const Whiteboard = React.memo((props) => {
 
     if (editor && curPageIdRef.current) {
       const page = [];
-      const formattedPageId = parseInt(curPageIdRef.current, 10);
-      const currentPageId = `page:${formattedPageId}`;
+      const currentPageId = `page:${curPageIdRef.current}`;
       const currPageExists = tlEditorRef.current?.getPage(currentPageId);
 
       if (!currPageExists) {
@@ -2112,13 +2155,14 @@ const Whiteboard = React.memo((props) => {
 
   React.useEffect(() => {
     const handleArrowPress = (event) => {
-      const currPageNum = parseInt(curPageIdRef.current, 10);
+      // This handler is set up once: read the current page row at key press time.
+      const page = currentPresentationPageRef.current;
       const shapeSelected = tlEditorRef.current.getSelectedShapes()?.length > 0;
       const changeSlide = (direction) => {
-        if (!currentPresentationPage) return;
-        const newSlideNum = currPageNum + direction;
+        if (!page) return;
+        const newSlideNum = page.num + direction;
         const outOfBounds = direction > 0
-          ? newSlideNum > currentPresentationPage?.totalPages
+          ? newSlideNum > page.totalPages
           : newSlideNum < 1;
 
         if (outOfBounds) return;
@@ -2138,6 +2182,8 @@ const Whiteboard = React.memo((props) => {
     };
 
     const handleKeyDown2 = (event) => {
+      if (isEventInsideTldrawUi(event)) return;
+
       if (
         (event.key === KEYS.ARROW_RIGHT
           || event.key === KEYS.ARROW_LEFT)
@@ -2156,6 +2202,8 @@ const Whiteboard = React.memo((props) => {
     };
 
     const handleKeyUp = (event) => {
+      if (isEventInsideTldrawUi(event)) return;
+
       if (event.key === KEYS.SPACE) {
         event.preventDefault();
         event.stopPropagation();
@@ -2173,8 +2221,12 @@ const Whiteboard = React.memo((props) => {
       capture: true,
     });
     return () => {
-      whiteboardRef.current?.removeEventListener('keydown', handleKeyDown2);
-      whiteboardRef.current?.removeEventListener('keyup', handleKeyUp);
+      whiteboardRef.current?.removeEventListener('keydown', handleKeyDown2, {
+        capture: true,
+      });
+      whiteboardRef.current?.removeEventListener('keyup', handleKeyUp, {
+        capture: true,
+      });
     };
   }, [whiteboardRef.current]);
 
@@ -2418,8 +2470,8 @@ const Whiteboard = React.memo((props) => {
   };
 
   React.useEffect(() => {
-    const formattedPageId = parseInt(curPageIdRef.current, 10);
-    if (!tlEditorRef.current || formattedPageId === 0) return undefined;
+    const swapPageId = curPageIdRef.current;
+    if (!tlEditorRef.current || !swapPageId) return undefined;
 
     // The new page's background image-shape used to be mounted here synchronously, before
     // its SVG had been fetched/decoded, leaving the presentation area blank until the asset
@@ -2427,7 +2479,7 @@ const Whiteboard = React.memo((props) => {
     // background + setCurrentPage) behind a decode-gate so the page becomes visible once it
     // is paintable, double-buffering the change instead of flashing white.
     let cancelled = false;
-    const currentPageId = `page:${formattedPageId}`;
+    const currentPageId = `page:${swapPageId}`;
 
     // A viewer mid-edit must leave select.editing_shape before anything prunes the old
     // page's shapes. The same check inside applyPageSwap runs too late now that the swap
@@ -2440,7 +2492,7 @@ const Whiteboard = React.memo((props) => {
     // Create the new page + its camera record synchronously, before the gate. These records
     // are invisible (nothing renders until setCurrentPage runs in applyPageSwap), but remote
     // annotations for the new page arrive via debouncedUpdateShapes (service.js, 175ms)
-    // parented to `page:N`. With the visible swap now deferred behind the decode - commonly
+    // parented to `page:<pageId>`. With the visible swap now deferred behind the decode - commonly
     // past 175ms on the cold-cache path this fix targets - that debounce would otherwise put
     // page-parented shapes before the page exists, and tldraw drops them or throws in
     // ensureStoreIsUsable (inside a debounce callback, no error boundary). Creating the page
@@ -2458,7 +2510,7 @@ const Whiteboard = React.memo((props) => {
             (record) => record.typeName === 'camera' && record.id === `camera:${currentPageId}`,
           );
           if (!cameraExists) {
-            cameras.push(createCamera(formattedPageId, tlEditorRef.current.getCamera()?.z));
+            cameras.push(createCamera(swapPageId, tlEditorRef.current.getCamera()?.z));
           }
           if (pages.length) tlEditorRef.current.store.put(pages);
           if (cameras.length) tlEditorRef.current.store.put(cameras);
@@ -2474,7 +2526,7 @@ const Whiteboard = React.memo((props) => {
       // current one; re-check tlEditorRef too since the editor can be torn down mid-decode.
       if (cancelled) return;
       if (!tlEditorRef.current) return;
-      if (parseInt(curPageIdRef.current, 10) !== formattedPageId) return;
+      if (curPageIdRef.current !== swapPageId) return;
 
       // If a viewer is mid-edit (select.editing_shape) when the slide changes, the store
       // mutation below removes the shape being edited out from under tldraw, leaving a
@@ -2722,7 +2774,7 @@ Whiteboard.propTypes = {
   }),
   whiteboardId: PropTypes.string,
   zoomSlide: PropTypes.func.isRequired,
-  curPageNum: PropTypes.number.isRequired,
+  curPageId: PropTypes.string.isRequired,
   presentationWidth: PropTypes.number.isRequired,
   presentationHeight: PropTypes.number.isRequired,
   zoomChanger: PropTypes.func.isRequired,

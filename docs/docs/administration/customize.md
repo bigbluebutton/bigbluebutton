@@ -50,6 +50,51 @@ The contents of `apply-config.sh` are not owned by any package, so it will never
 
 ## Common Customizations
 
+### File uploads
+
+The client reads the shared upload limits from `public.fileUpload` in
+`/etc/bigbluebutton/bbb-html5.yml`. Its `maxFileSizeKb` and `maxConcurrentUploads` values are client-side
+copies of `limits.maxFileSizeKb` and `limits.maxConcurrentUploadsPerUser` in
+`/etc/bigbluebutton/bbb-file-upload.yml`. Change each pair together so the client and service enforce
+the same limits. Raising the file-size limit also requires raising `client_max_body_size` in both
+file-upload nginx locations. See [Configure the file upload service](#configure-the-file-upload-service).
+
+`public.fileUpload.uploadTimeoutMs` sets the browser deadline for an active upload POST and its response body. The default is `120000` (120 seconds). The value must be a positive integer of at most `2147483647` milliseconds. Invalid values, including `0`, use the default of `120000`. The deadline is always enabled. Time spent waiting in the queue or requesting an upload token does not count toward this deadline.
+
+#### Chat image attachments
+
+Image attachments in chat are disabled by default. Enable them for every meeting and set the maximum
+number of attachments in one message with an override in `/etc/bigbluebutton/bbb-html5.yml`:
+
+```yaml
+public:
+  chat:
+    maxAttachmentsPerMessage: 10
+    imageAttachments:
+      enabled: true
+```
+
+The value of `maxAttachmentsPerMessage` must be a positive integer; an invalid value falls back to
+`10`. The shared `public.fileUpload.maxFileSizeKb` setting above still limits each image. To apply the
+same configuration from a script, use `yq`:
+
+```bash
+yq eval '.public.chat.imageAttachments.enabled = true' -i /etc/bigbluebutton/bbb-html5.yml
+yq eval '.public.chat.maxAttachmentsPerMessage = 10' -i /etc/bigbluebutton/bbb-html5.yml
+```
+
+For one meeting, pass `chatImageAttachments` in the `disabledFeatures` create parameter to turn the
+surface off. The chat attachment UI exposes these stable classes for custom themes:
+
+- `bbb-chat-attachments`, `bbb-chat-attachments__gallery`
+- `bbb-chat-attachment`, `bbb-chat-attachment--card`, `bbb-chat-attachment__image`
+- `bbb-chat-attachment__preview`, `bbb-chat-attachment__more`, `bbb-chat-attachment__quote`
+- `bbb-chat-form__attach`, `bbb-chat-form__staged-files`, `bbb-chat-form__staged-list`
+- `bbb-chat-form__staged-file`, `bbb-chat-form__staged-thumb`, `bbb-chat-form__staged-remove`
+- `bbb-chat-form__staged-summary`, `bbb-chat-form__staged-progress`
+- `bbb-chat-file-drop`, `bbb-chat-file-drop__box`, `bbb-chat-file-drop__title`, `bbb-chat-file-drop__hint`
+- `bbb-chat-image-viewer`
+
 ### Recording
 
 #### Delete raw data from published recordings
@@ -301,7 +346,9 @@ The BigBlueButton server processes recordings as meetings finish: `bbb-rap-start
 0 21 * * * root systemctl start bbb-rap-resque-worker
 ```
 
-`bbb-conf --restart` also starts the worker, so a restart during the day resumes processing until the next stop.
+`bbb-conf --restart` and an upgrade of the `bbb-record-core` package also start the worker, so a restart or an upgrade during the day resumes processing until the next stop.
+
+Meetings are still archived as they end while `bbb-rap-resque-worker` is stopped, because archiving runs in `bbb-rap-archive-worker`. Data that is only kept for a short time after a meeting ends, such as the Learning Dashboard data, is therefore not lost.
 
 #### Allow all recordings to be returned
 
@@ -315,6 +362,8 @@ The `bbb-web` property `allowFetchAllRecordings` determines whether every record
 > If the `defaultKeepEvents` or `meetingKeepEvents` setting in bbb-web is enabled, you must not increase the number of BigBlueButton recording workers. Doing so could result in data loss, as meeting events will not be correctly archived.
 >
 > For more information, see [BigBlueButton issue #12503](https://github.com/bigbluebutton/bigbluebutton/issues/12503).
+
+Recordings are handled by two services. `bbb-rap-archive-worker` archives each meeting as soon as it ends. `bbb-rap-resque-worker` processes and publishes the recordings, and keeps meeting events when `defaultKeepEvents` or `meetingKeepEvents` is enabled. The steps below increase the workers in `bbb-rap-resque-worker`. Do not increase them in `bbb-rap-archive-worker`: two archives of the same meeting must not run at the same time.
 
 Run `systemctl edit bbb-rap-resque-worker.service`, and insert the following into the editor, replacing the number with the desired number of recordings to process concurrently.
 
@@ -338,9 +387,9 @@ If you run `systemctl status bbb-rap-resque-worker.service` now, you will see th
    CGroup: /system.slice/bbb-rap-resque-worker.service
       ├─23630 /bin/sh -c /usr/bin/rake -f ../Rakefile resque:workers >> /var/log/bigbluebutton/bbb-rap-worker.log
       ├─23631 /usr/bin/ruby /usr/bin/rake -f ../Rakefile resque:workers
-      ├─23650 resque-2.0.0: Waiting for rap:archive,rap:publish,rap:process,rap:sanity,rap:captions
-      ├─23651 resque-2.0.0: Waiting for rap:archive,rap:publish,rap:process,rap:sanity,rap:captions
-      └─23652 resque-2.0.0: Waiting for rap:archive,rap:publish,rap:process,rap:sanity,rap:captions
+      ├─23650 resque-2.0.0: Waiting for rap:publish,rap:process,rap:sanity,rap:captions,rap:events
+      ├─23651 resque-2.0.0: Waiting for rap:publish,rap:process,rap:sanity,rap:captions,rap:events
+      └─23652 resque-2.0.0: Waiting for rap:publish,rap:process,rap:sanity,rap:captions,rap:events
 ```
 
 #### Install additional recording processing formats
@@ -1351,6 +1400,24 @@ apps {
 }
 ```
 
+##### Limit the time an insert of pages may take
+
+An insert of pages into a presentation goes through three stages, each with a deadline in `bbb-apps-akka`. An insert that passes the deadline of its stage fails, the presenter is notified, and the inserts requested after it move on:
+
+- **30** seconds from the upload token to the start of the file upload (`presentationInsertRequestTimeoutSec`).
+- **300** seconds from the start of the file upload to the file accepted (`presentationInsertTransferTimeoutSec`).
+- **180** seconds of conversion without any progress (`presentationInsertIdleTimeoutSec`). A blank page counts from the request.
+
+The deadlines are checked every 10 seconds, so an insert may fail up to 10 seconds after its deadline. To change them, add an overwrite rule in `/etc/bigbluebutton/bbb-apps-akka.conf` under the `apps` block:
+
+```properties
+apps {
+  presentationInsertRequestTimeoutSec = 30
+  presentationInsertTransferTimeoutSec = 300
+  presentationInsertIdleTimeoutSec = 180
+}
+```
+
 ##### Limit `insertDocument` API calls
 
 `bbb-web` rate limits the `insertDocument` API per meeting:
@@ -1397,6 +1464,32 @@ Then copy the font (.ttf) to `/usr/share/fonts/`
 `sudo cp 'Street Ruler.ttf' /usr/share/fonts/`
 
 That's all! The font will be available on next presentations.
+
+#### Enable the extraction of presentation speaker notes
+
+Speaker notes extraction is disabled by default (`extractPresentationSpeakerNotes=false`), because it adds load to the server on every office presentation conversion. It can be enabled for the whole server (below) or for a single meeting with the `extractPresentationSpeakerNotes=true` parameter of the `create` API call; breakout rooms inherit the value of their parent meeting.
+
+When extraction is enabled and a PowerPoint (`.ppt`, `.pptx`) or OpenDocument (`.odp`) presentation is converted to PDF, the same LibreOffice run that creates the PDF also saves the speaker notes of each visible slide as a UTF-8 file under `speakernotes/slide-N.txt` in the presentation directory. `N` is the corresponding page number in the converted PDF. Hidden slides are skipped, and the notes are discarded if their number differs from the number of PDF pages. A failure to save notes does not prevent presentation conversion. Reading the notes stops at half of the conversion timeout (`officeToPdfConversionTimeout`, 60 seconds by default): when a presentation has more notes than can be read in that time, its notes are dropped and the PDF is still delivered within the timeout.
+
+Speaker notes require the default local LibreOffice conversion (`/usr/share/bbb-libreoffice-conversion/convert-local.sh`). The remote conversion scripts (`convert-remote.sh`, `convert-cool.sh`) only create the PDF, so presentations converted with them have no speaker notes. The local conversion reads the notes with two scripts that the `bbb-libreoffice-docker` package installs in `/usr/share/bbb-libreoffice/speaker-notes/`, owned by root; they are mounted read-only into the LibreOffice container, so the image itself only needs LibreOffice. That run is allowed by a second rule in `/etc/sudoers.d/zzz-bbb-docker-libreoffice`, next to the rule for the plain conversion.
+
+Next to each non-empty `slide-N.txt`, the same run saves `slide-N.json` with the formatting of the notes: paragraphs with their list level and bullet or number marker, and text runs with bold, italic, underline, strikethrough, superscript, subscript, direct text color and highlight. A slide whose formatting cannot be read keeps only its plain text.
+
+The same run also saves `slide-N.title.txt` with the text of the slide's title placeholder (whitespace collapsed to single spaces). It is empty when the slide has no title placeholder, as in many `.ppt` files.
+
+The notes are available through the GraphQL `pres_page_speakerNotes` fields `speakerNotes` (plain text), `speakerNotesJson` (the formatted notes, or null when missing, invalid or larger than 1 MiB in UTF-8) and `slideTitle` (the slide title, or an empty string) to the current presenter and moderators in the meeting. Speaker notes are not stored in the presentation conversion cache (`presentationConversionCacheEnabled`): each conversion saves them again, so they always follow the current `extractPresentationSpeakerNotes` setting.
+
+To enable extraction by default for every meeting, add the following override to `/etc/bigbluebutton/bbb-web.properties`:
+
+```properties
+extractPresentationSpeakerNotes=true
+```
+
+Restart BigBlueButton after changing the setting:
+
+```bash
+sudo bbb-conf --restart
+```
 
 
 #### Change the limit of 300 annotations per page
@@ -1449,9 +1542,10 @@ Apply the change with `sudo systemctl restart bbb-apps-akka`, or restart everyth
 
 #### Configure S3-based cache for presentation assets
 
-BigBlueButton can store the outputs (SVGs, PNGs, thumbnails and text) generated from PDFs or document files uploaded as presentations.
+BigBlueButton can store the outputs (SVGs, PNGs, thumbnails, text and the PDF of each page) generated from PDFs or document files uploaded as presentations.
 The processed outputs are cached in an S3-based storage system, keyed by a hash of the presentation file.
 When the same presentation is uploaded again, the system retrieves the cached outputs, avoiding redundant processing and improving performance.
+The file of an insert of pages into a presentation is also looked up in the cache, but its outputs are not stored there.
 
 In order to enable this feature, change the file `/etc/bigbluebutton/bbb-web.properties` including the following content:
 
@@ -1826,7 +1920,7 @@ nginx serves the client through `/usr/share/bigbluebutton/nginx/bbb-html5.nginx.
 $ sudo sh -c "sed 's|/html5client|/NEW_PATH|g' /usr/share/bigbluebutton/nginx/bbb-html5.nginx.static > /etc/bigbluebutton/nginx/html5-client-path.nginx"
 ```
 
-Keep the shipped `/html5client` locations in place next to the new ones. Parts of BigBlueButton use the default path whatever `basename` says: the Advanced Filtering audio processor loads its WASM files from `/html5client/wasm/`, the learning dashboard loads its locale files from `/html5client/locales/`, and the `bbb-web` properties `defaultAvatarURL`, `defaultBotAvatarURL` and `defaultWebcamBackgroundURL` point to `/html5client/resources/` unless you change them in `/etc/bigbluebutton/bbb-web.properties`.
+Keep the shipped `/html5client` locations in place next to the new ones. Parts of BigBlueButton use the default path whatever `basename` says: the learning dashboard loads its locale files from `/html5client/locales/`, and the `bbb-web` properties `defaultAvatarURL`, `defaultBotAvatarURL` and `defaultWebcamBackgroundURL` point to `/html5client/resources/` unless you change them in `/etc/bigbluebutton/bbb-web.properties`.
 
 Then point `bbb-web` at the new path in `/etc/bigbluebutton/bbb-web.properties`:
 
@@ -2056,6 +2150,7 @@ These configs can be set in `/etc/bigbluebutton/bbb-web.properties`. The table i
 | `allowFetchAllRecordings` | When true, `getRecordings` with no `meetingID` returns every recording on the server (potentially large response) | true/false | true |
 | `recordFullDurationMedia` | Whether media (audio, cameras, screen sharing) is captured on its full duration when `record=true`, ignoring the meeting's current paused/running recording state | true/false | false _`overwritable`_ |
 | `notifyRecordingIsOn` | Notify users that recording is on | true/false | false _`overwritable`_ |
+| `extractPresentationSpeakerNotes` | Extract the speaker notes of PowerPoint and OpenDocument presentations during conversion | true/false | false _`overwritable`_ |
 | `lockSettingsDisableCam` | Default lock setting: disable webcams | true/false | false _`overwritable`_ |
 | `lockSettingsDisableMic` | Default lock setting: disable microphones | true/false | false _`overwritable`_ |
 | `lockSettingsDisablePrivateChat` | Default lock setting: disable private chat | true/false | false _`overwritable`_ |
@@ -2082,8 +2177,6 @@ These configs can be set in `/etc/bigbluebutton/bbb-web.properties`. The table i
 | `pluginManifestCacheRefreshIntervalMinutes` | How often (in minutes) the plugin manifest cache refresh task runs | Integer | 60 |
 | `allowRequestsWithoutSession` | Allow requests without `JSESSIONID` to be handled (reduces security; only enable for trusted integrations like iframes) | true/false | false _`overwritable`_ |
 | `supportedChecksumAlgorithms` | Hash algorithms accepted when validating API checksums (comma-separated) | sha1, sha256, sha384, sha512 | sha1,sha256,sha384,sha512 |
-| `pageTokenSecret` | Secret used to generate per-page presentation access tokens (HMAC-SHA256). Override for additional security separation between presentation tokens and the rest of bbb-web | String | _(defaults to `${securitySalt}`)_ |
-| `beans.presentationService.pageTokenSecret` | Grails bean wiring that injects `pageTokenSecret` into the presentation service. Override only if the presentation service should use a different secret than `pageTokenSecret` | String | _(defaults to `${pageTokenSecret}`)_ |
 | `allowRevealOfBBBVersion` | Allow the `getMeetings` endpoint to reveal the current BigBlueButton version | true/false | false |
 
 - _`overwritable`_: The default is replaced when the matching parameter is present on an API `/create` request. Where the create-side name differs from the property name, it is shown in parentheses (e.g., `defaultMeetingLayout` → `meetingLayout`).
@@ -2135,7 +2228,7 @@ The class names the client generates for its components change from build to bui
 - `bbb-<block>__<element>` names a part of it, for example `bbb-navigation__item` or `bbb-chat-message__time`;
 - `bbb-<block>--<state>` marks a state, for example `bbb-avatar--presenter`, `bbb-navigation__item--active` or `bbb-mute-toggle--muted`.
 
-The classes cover the avatars, the navigation sidebar and its items, the sidebar panels and their headers, the chat and its messages, the user list, buttons, the actions bar, the microphone and camera buttons, the nav bar and its items, the talking indicator, the presentation and its toolbar, webcams, the timer indicator and the notifications bar. For example, to highlight the open item of the navigation sidebar and to turn the microphone button red while the user is muted:
+The classes cover the avatars, the navigation sidebar and its items, the sidebar panels and their headers, the auxiliary sidebar panel of Multi-Functional Mode, the chat and its messages (including their reactions, the pinned message and the reply preview), the user list and its raised hands list, buttons, action buttons, menus and their items, the modal close button, the actions bar, the microphone and camera buttons, the media sharing panel and the presentation uploader, the poll panel, the nav bar and its items, the talking indicator, the presentation and its toolbar, webcams and their page controls, the timer indicator and the notifications bar. For example, to highlight the open item of the navigation sidebar and to turn the microphone button red while the user is muted:
 
 ```css
 .bbb-navigation__item--active {
@@ -2148,6 +2241,19 @@ The classes cover the avatars, the navigation sidebar and its items, the sidebar
 ```
 
 Pass the stylesheet with `userdata-bbb_custom_style_url` or `userdata-bbb_custom_style` as above, or set `public.app.customStyleUrl` in `/etc/bigbluebutton/bbb-html5.yml` to load it for every user (a `userdata-bbb_custom_style_url` on the join URL replaces it for that user).
+
+##### Custom styles in the dark theme
+
+The client's colors are CSS custom properties. The dark theme is a stylesheet, `theme-dark.css`, that gives them dark values while `data-theme="dark"` is set on the `<html>` element. A custom stylesheet that sets a color in `:root` therefore changes the light theme only. To change the dark value of a color, set the same name with `-dark-theme` appended; `--color-overlays-dark-theme` sets every raised surface (menus, dropdowns, toasts) at once:
+
+```css
+:root {
+  --color-background-dark-theme: #101418;
+  --color-overlays-dark-theme: #22272e;
+}
+```
+
+Brand colors (the primary, danger, success and warning colors, the user role colors, badges and links) have no dark value of their own, so the value a custom stylesheet gives them applies in both themes. The full list of the colors that have a dark value is in [theme-dark.css](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-release/bigbluebutton-html5/public/stylesheets/theme-dark.css).
 
 #### Send client logs to the server
 
@@ -2234,3 +2340,22 @@ You may want to double check that both instances are running fine via `systemctl
 
 We recommend keeping the default (single instance) unless you expect that your BigBlueButton server will be handling hundreds of simultaneous users. A second instance would prove beneficial for those aiming to support a larger number (several hundreds users), especially on hardware which is multiple times more performant than what we outline in the [minimum server requirements](/administration/install#minimum-server-requirements).
 We have not yet noticed visible difference with more than two instances of Hasura, because at this level of usage, there are other aspects of BigBlueButton which will also begin showing signs of slowing down.
+
+## Configure the file upload service
+
+`bbb-file-upload` stores meeting-scoped files under `/var/bigbluebutton/<meeting-id>/file-uploads`. It accepts an upload only after bbb-apps-akka has issued a single-use token for an enabled surface. With the default client settings, no surface is enabled and the service accepts no uploads through nginx.
+
+Override its packaged configuration in `/etc/bigbluebutton/bbb-file-upload.yml`. The defaults limit each file to 5120 KB and 4096 pixels on either side, each meeting to 1000 files, each participant to two concurrent uploads, and the whole service to 16 concurrent uploads. The service also limits each meeting participant to 60 uploads per 60 seconds. Keep `limits.maxFileSizeKb` and `limits.maxConcurrentUploadsPerUser` aligned with the matching client values described in [File uploads](#file-uploads). When increasing `limits.maxFileSizeKb`, also increase `client_max_body_size` in both file-upload nginx locations. Consider increasing the client's `public.fileUpload.uploadTimeoutMs` for larger files or slower connections. Increasing the size limit does not change the deadline. The package reinstalls the file containing those locations on every upgrade, so repeat that edit after upgrading.
+
+The meeting quota defaults to 100 MB and the participant quota defaults to 25 MB. Set the server defaults with `fileUploadMeetingQuotaMb` and `fileUploadUserQuotaMb` in `/etc/bigbluebutton/bbb-web.properties`, or pass the parameters with the same names to `create`. Both values must be positive integers. Invalid values use the server default. Participant usage is held in the service memory, so restarting the service resets that part of the quota.
+
+The `bbb-file-upload` package is upgraded through the `bigbluebutton` meta-package. If you edited `/etc/nginx/conf.d/bbb-upstreams.conf`, the package keeps your file on upgrade. Before upgrading, add `upstream bbb-file-upload { server 127.0.0.1:8094; }` to it.
+
+The token request limit is configured separately with `apps.fileUploadTokenMaxRequests` and `apps.fileUploadTokenWindowSec` in `/etc/bigbluebutton/bbb-apps-akka.conf`. Keep it aligned with the service rate limit. If a server quota default is `0` or less and a meeting has no valid value for the matching create parameter, that meeting refuses every upload. The accepted image types are:
+
+- PNG
+- JPEG
+- GIF
+- WebP
+
+The daily BigBlueButton cleanup removes the meeting directory according to the `history` setting.

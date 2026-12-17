@@ -88,7 +88,9 @@ trait MakePresentationDownloadReqMsgHdlr extends RightsManagementTrait {
     val routing = collection.immutable.HashMap("sender" -> "bbb-apps-akka")
     val envelope = BbbCoreEnvelope(PresentationUploadTokenSysPubMsg.NAME, routing)
     val header = BbbClientMsgHeader(PresentationUploadTokenSysPubMsg.NAME, parentMeetingId, userId)
-    val body = PresentationUploadTokenSysPubMsgBody("DEFAULT_PRESENTATION_POD", presentationUploadToken, filename, parentMeetingId, presId)
+    // Not an insert: the intent is empty.
+    val body = PresentationUploadTokenSysPubMsgBody("DEFAULT_PRESENTATION_POD", presentationUploadToken, filename, parentMeetingId, presId,
+      "", 0, 0, false, "")
     val event = PresentationUploadTokenSysPubMsg(header, body)
     BbbCommonEnvCoreMsg(envelope, event)
   }
@@ -98,18 +100,19 @@ trait MakePresentationDownloadReqMsgHdlr extends RightsManagementTrait {
     pagesRange match {
       case (pageNumber :: pages) => {
 
-        if (pageNumber >= 1 && pageNumber <= pageCount) {
-
-          val whiteboardId = s"${presId}/${pageNumber.toString}"
-          val presentationPage: PresentationPage = currentPres.get.pages(whiteboardId)
-          val width: Double = presentationPage.width
-          val height: Double = presentationPage.height
-          val whiteboardHistory: Array[AnnotationVO] = liveMeeting.wbModel.getHistory(whiteboardId)
-
-          val page = new PresentationPageForExport(pageNumber, width, height, whiteboardHistory)
-          getPresentationPagesForExport(pages, pageCount, presId, currentPres, liveMeeting, storeAnnotationPages :+ page)
+        val presentationPage = if (pageNumber >= 1 && pageNumber <= pageCount) {
+          currentPres.flatMap(pres => PresentationInPod.pageByNum(pres, pageNumber))
         } else {
-          getPresentationPagesForExport(pages, pageCount, presId, currentPres, liveMeeting, storeAnnotationPages)
+          None
+        }
+
+        presentationPage match {
+          case Some(presPage) =>
+            val whiteboardHistory: Array[AnnotationVO] = liveMeeting.wbModel.getHistory(presPage.id)
+            val page = PresentationPageForExport(pageNumber, presPage.width, presPage.height, whiteboardHistory, presPage.id)
+            getPresentationPagesForExport(pages, pageCount, presId, currentPres, liveMeeting, storeAnnotationPages :+ page)
+          case None =>
+            getPresentationPagesForExport(pages, pageCount, presId, currentPres, liveMeeting, storeAnnotationPages)
         }
       }
 
@@ -129,24 +132,30 @@ trait MakePresentationDownloadReqMsgHdlr extends RightsManagementTrait {
     }
 
     val currentPres: Option[PresentationInPod] = presentationPods.flatMap(_.getPresentation(presId)).headOption
+    val disabledFeatures = liveMeeting.props.meetingProp.disabledFeatures
 
-    if (liveMeeting.props.meetingProp.disabledFeatures.contains("downloadPresentationWithAnnotations")
-      && m.body.fileStateType == "Annotated") {
-      val reason = "Annotated presentation download disabled for this meeting."
-      PermissionCheck.ejectUserForFailedPermission(meetingId, userId, reason, bus.outGW, liveMeeting)
-    } else if (liveMeeting.props.meetingProp.disabledFeatures.contains("downloadPresentationOriginalFile")
-      && m.body.fileStateType == "Original") {
-      val reason = "Original presentation download disabled for this meeting."
-      PermissionCheck.ejectUserForFailedPermission(meetingId, userId, reason, bus.outGW, liveMeeting)
-    } else if (liveMeeting.props.meetingProp.disabledFeatures.contains("downloadPresentationConvertedToPdf")
-      && m.body.fileStateType == "Converted") {
-      val reason = "Converted presentation download disabled for this meeting. (PDF format)"
-      PermissionCheck.ejectUserForFailedPermission(meetingId, userId, reason, bus.outGW, liveMeeting)
-    } else if (permissionFailed(PermissionCheck.GUEST_LEVEL, PermissionCheck.PRESENTER_LEVEL, liveMeeting.users2x, userId)) {
+    // Permission is checked before the request's content, so a refusal does not
+    // depend on the meeting's download settings.
+    val parsedType = PresentationDownloadPolicy.parse(m.body.fileStateType)
+    lazy val denial = for {
+      t <- parsedType
+      pres <- currentPres
+      reason <- PresentationDownloadPolicy.denialReason(
+        PresentationDownloadPolicy.effectiveType(t, pres.name, pres.filenameConverted),
+        disabledFeatures
+      )
+    } yield reason
+
+    if (permissionFailed(PermissionCheck.GUEST_LEVEL, PermissionCheck.PRESENTER_LEVEL, liveMeeting.users2x, userId)) {
       val reason = "No permission to download presentation."
       PermissionCheck.ejectUserForFailedPermission(meetingId, userId, reason, bus.outGW, liveMeeting)
+    } else if (parsedType.isEmpty) {
+      // Only the known file states are accepted.
+      PermissionCheck.ejectUserForFailedPermission(meetingId, userId, "Invalid presentation download request.", bus.outGW, liveMeeting)
     } else if (currentPres.isEmpty) {
       log.error(s"Presentation ${presId} not found in meeting ${meetingId}")
+    } else if (denial.isDefined) {
+      PermissionCheck.ejectUserForFailedPermission(meetingId, userId, denial.get, bus.outGW, liveMeeting)
     } else {
       val jobId: String = RandomStringGenerator.randomAlphanumericString(16);
       val allPages: Boolean = m.body.allPages
@@ -159,7 +168,8 @@ trait MakePresentationDownloadReqMsgHdlr extends RightsManagementTrait {
       val exportJob: ExportJob = new ExportJob(jobId, JobTypes.DOWNLOAD, currentPres.get.name, "annotated_slides", presId, presLocation, allPages, pagesRange, meetingId, "");
       val storeAnnotationPages: List[PresentationPageForExport] = getPresentationPagesForExport(pagesRange, pageCount, presId, currentPres, liveMeeting);
 
-      val isPresentationOriginalOrConverted = m.body.fileStateType == "Original" || m.body.fileStateType == "Converted"
+      val isPresentationOriginalOrConverted = parsedType.contains(PresentationDownloadPolicy.Original) ||
+        parsedType.contains(PresentationDownloadPolicy.Converted)
 
       if (!isPresentationOriginalOrConverted) {
         // Send Export Job to Redis

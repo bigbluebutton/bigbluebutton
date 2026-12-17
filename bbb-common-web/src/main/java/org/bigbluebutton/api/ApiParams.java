@@ -71,6 +71,8 @@ public class ApiParams {
     public static final String MULTIUSER_WHITEBOARD_ENABLED = "multiUserWhiteboardEnabled";
     public static final String MEETING_CAMERA_CAP = "meetingCameraCap";
     public static final String USER_CAMERA_CAP = "userCameraCap";
+    public static final String FILE_UPLOAD_MEETING_QUOTA_MB = "fileUploadMeetingQuotaMb";
+    public static final String FILE_UPLOAD_USER_QUOTA_MB = "fileUploadUserQuotaMb";
     public static final String MAX_PINNED_CAMERAS = "maxPinnedCameras";
     public static final String MEETING_EXPIRE_IF_NO_USER_JOINED_IN_MINUTES = "meetingExpireIfNoUserJoinedInMinutes";
     public static final String MEETING_EXPIRE_WHEN_LAST_USER_LEFT_IN_MINUTES = "meetingExpireWhenLastUserLeftInMinutes";
@@ -83,10 +85,12 @@ public class ApiParams {
     public static final String CLIENT_SETTINGS_OVERRIDE_JSON_URL = "clientSettingsOverrideJsonUrl";
     public static final String DISABLED_FEATURES_EXCLUDE = "disabledFeaturesExclude";
     public static final String NOTIFY_RECORDING_IS_ON = "notifyRecordingIsOn";
+    public static final String EXTRACT_PRESENTATION_SPEAKER_NOTES = "extractPresentationSpeakerNotes";
     public static final String NOTIFY_RECORDING_APPEND = "notifyRecordingAppend";
 
     public static final String PRESENTATION_UPLOAD_EXTERNAL_DESCRIPTION = "presentationUploadExternalDescription";
     public static final String PRESENTATION_UPLOAD_EXTERNAL_URL = "presentationUploadExternalUrl";
+    public static final String ROOM_MODE = "roomMode";
     public static final String PRESENTATION_CONVERSION_CACHE_ENABLED = "presentationConversionCacheEnabled";
 
     public static final String BREAKOUT_ROOMS_CAPTURE_SLIDES = "breakoutRoomsCaptureSlides";

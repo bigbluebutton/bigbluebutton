@@ -199,7 +199,7 @@ class Presentation extends PureComponent {
       slidePosition,
       presentationIsOpen,
       currentSlide,
-      setPresentationIsOpen,
+      reopenPresentation,
       restoreOnUpdate,
       layoutContextDispatch,
       userIsPresenter,
@@ -237,10 +237,12 @@ class Presentation extends PureComponent {
       });
     }
 
+    // Another page, not another position: an insert moves the current page without changing it, and
+    // another presentation can show a page at the same position.
     if (
-      currentSlide?.num != null
-      && prevProps?.currentSlide?.num != null
-      && currentSlide?.num !== prevProps.currentSlide?.num
+      currentSlide?.id != null
+      && prevProps?.currentSlide?.id != null
+      && currentSlide.id !== prevProps.currentSlide.id
     ) {
       addAlert(
         intl.formatMessage(intlMessages.slideContentChanged, {
@@ -284,7 +286,7 @@ class Presentation extends PureComponent {
           || positionChanged
           || (presentationChanged && (hadPresentation || !isDefaultPresentation))
         ) {
-          setPresentationIsOpen(layoutContextDispatch, !presentationIsOpen);
+          reopenPresentation(layoutContextDispatch);
         }
       }
 
@@ -643,7 +645,6 @@ class Presentation extends PureComponent {
         setIsToolbarVisible={this.setIsToolbarVisible}
         isToolbarVisible={isToolbarVisible}
         amIPresenter={userIsPresenter}
-        slideNum={currentSlide?.num}
         currentUser={currentUser}
         whiteboardId={currentSlide?.id}
       />
@@ -810,7 +811,6 @@ class Presentation extends PureComponent {
                     getSvgRef={this.getSvgRef}
                     tldrawAPI={tldrawAPI}
                     setTldrawAPI={this.setTldrawAPI}
-                    curPageId={currentSlide?.num.toString() || '0'}
                     svgUri={currentSlide?.svgUri}
                     intl={intl}
                     presentationWidth={svgWidth}
@@ -882,7 +882,7 @@ Presentation.propTypes = {
   }),
   // current multi-user status
   multiUser: PropTypes.bool.isRequired,
-  setPresentationIsOpen: PropTypes.func.isRequired,
+  reopenPresentation: PropTypes.func.isRequired,
   layoutContextDispatch: PropTypes.func.isRequired,
   presentationIsDownloadable: PropTypes.bool,
   currentPresentationId: PropTypes.string,

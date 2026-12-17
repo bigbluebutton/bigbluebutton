@@ -1,0 +1,11 @@
+# Recorded by bbb-conform record. Review it with bbb-conform review before committing.
+case presentation.conversion.files
+target bbb-web
+
+== step 16: fs ${intId}/${intId}/${presId}/page-*.pdf
+$.found false
+$.path "<sha1(meetingID)>-<time>/<sha1(meetingID)>-<time>/<sha1(?)>-<time>/page-*.pdf"
+
+== step 17: fs ${intId}/${intId}/${presId}/pngs/*
+$.found false
+$.path "<sha1(meetingID)>-<time>/<sha1(meetingID)>-<time>/<sha1(?)>-<time>/pngs/*"

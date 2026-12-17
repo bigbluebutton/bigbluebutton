@@ -6,16 +6,24 @@ location /html5client {
     try_files $uri $uri/ =404;
 }
 
+# index.html names the current bundle, so browsers must revalidate it on every load
+location = /html5client/index.html {
+    gzip_static on;
+    alias /usr/share/bigbluebutton/html5-client/index.html;
+    # not add_header: it would drop the add_headers inherited from the server level
+    expires -1;
+}
+
+# Vite puts a content hash in these file names, so browsers can keep them without revalidating
+location /html5client/assets/ {
+    gzip_static on;
+    alias /usr/share/bigbluebutton/html5-client/assets/;
+    # not add_header, see above
+    expires 1y;
+}
+
 location /html5client/locales {
   alias /usr/share/bigbluebutton/html5-client/locales;
   autoindex on;
   autoindex_format json;
-}
-
-location /html5client/wasm {
-    types {
-        application/wasm wasm;
-    }
-    gzip_static on;
-    alias /usr/share/bigbluebutton/html5-client/wasm;
 }

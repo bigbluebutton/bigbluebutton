@@ -235,6 +235,8 @@ export class DisabledFeatures extends MultiUsers {
   async importPresentationWithAnnotationsFromBreakoutRooms() {
     await this.modPage.waitAndClick(e.breakoutRoomSidebarButton);
     await this.modPage.waitForSelector(e.createBreakoutRoomsButton);
+    await this.modPage.waitAndClick(e.moreOptionsToggle);
+    await this.modPage.hasElement(e.allowChoiceRoom, 'should list the breakout room options');
     await this.modPage.wasRemoved(
       e.captureBreakoutWhiteboard,
       'should not display the option to capture the breakout room whiteboard when the create breakout rooms modal is opened',
@@ -244,6 +246,8 @@ export class DisabledFeatures extends MultiUsers {
   async importSharedNotesFromBreakoutRooms() {
     await this.modPage.waitAndClick(e.breakoutRoomSidebarButton);
     await this.modPage.waitForSelector(e.createBreakoutRoomsButton);
+    await this.modPage.waitAndClick(e.moreOptionsToggle);
+    await this.modPage.hasElement(e.allowChoiceRoom, 'should list the breakout room options');
     await this.modPage.wasRemoved(
       e.captureBreakoutSharedNotes,
       'should not display the option to capture the breakout room shared notes when the create breakout room modal is opened',
@@ -399,6 +403,7 @@ export class DisabledFeatures extends MultiUsers {
   async importSharedNotesFromBreakoutRoomsExclude() {
     await this.modPage.waitAndClick(e.breakoutRoomSidebarButton);
     await this.modPage.waitForSelector(e.createBreakoutRoomsButton);
+    await this.modPage.waitAndClick(e.moreOptionsToggle);
     await this.modPage.hasElement(
       e.captureBreakoutSharedNotes,
       'should display the option to capture the shared notes whiteboard on the create breakout rooms modal',

@@ -205,6 +205,8 @@ class ReceivedJsonMsgHandlerActor(
         routeVoiceMsg[UserDisconnectedFromGlobalAudioMsg](envelope, jsonNode)
       case MuteMeetingCmdMsg.NAME =>
         routeGenericMsg[MuteMeetingCmdMsg](envelope, jsonNode)
+      case SetRoomModeCmdMsg.NAME =>
+        routeGenericMsg[SetRoomModeCmdMsg](envelope, jsonNode)
       case IsMeetingMutedReqMsg.NAME =>
         routeGenericMsg[IsMeetingMutedReqMsg](envelope, jsonNode)
       case AudioFloorChangedVoiceConfEvtMsg.NAME =>
@@ -302,6 +304,8 @@ class ReceivedJsonMsgHandlerActor(
         routeGenericMsg[SetCurrentPresentationPubMsg](envelope, jsonNode)
       case SetCurrentPagePubMsg.NAME =>
         routeGenericMsg[SetCurrentPagePubMsg](envelope, jsonNode)
+      case SetCurrentPageByNumPubMsg.NAME =>
+        routeGenericMsg[SetCurrentPageByNumPubMsg](envelope, jsonNode)
       case SetPageInfiniteWhiteboardPubMsg.NAME =>
         routeGenericMsg[SetPageInfiniteWhiteboardPubMsg](envelope, jsonNode)
       case SetPresentationFitToWidthCmdMsg.NAME =>
@@ -316,6 +320,18 @@ class ReceivedJsonMsgHandlerActor(
         routeGenericMsg[SetPresentationDownloadablePubMsg](envelope, jsonNode)
       case PresentationUploadTokenReqMsg.NAME =>
         routeGenericMsg[PresentationUploadTokenReqMsg](envelope, jsonNode)
+      case FileUploadTokenReqMsg.NAME =>
+        routeGenericMsg[FileUploadTokenReqMsg](envelope, jsonNode)
+      case InsertBlankPagePubMsg.NAME =>
+        routeGenericMsg[InsertBlankPagePubMsg](envelope, jsonNode)
+      case PresentationInsertPagesProgressSysMsg.NAME =>
+        routeGenericMsg[PresentationInsertPagesProgressSysMsg](envelope, jsonNode)
+      case PresentationInsertPagesPageSysMsg.NAME =>
+        routeGenericMsg[PresentationInsertPagesPageSysMsg](envelope, jsonNode)
+      case PresentationInsertPagesReadySysMsg.NAME =>
+        routeGenericMsg[PresentationInsertPagesReadySysMsg](envelope, jsonNode)
+      case PresentationInsertPagesFailedSysMsg.NAME =>
+        routeGenericMsg[PresentationInsertPagesFailedSysMsg](envelope, jsonNode)
       case GetAllPresentationPodsReqMsg.NAME =>
         routeGenericMsg[GetAllPresentationPodsReqMsg](envelope, jsonNode)
       case PreuploadedPresentationsSysPubMsg.NAME =>

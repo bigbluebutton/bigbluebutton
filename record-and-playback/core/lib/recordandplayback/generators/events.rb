@@ -44,6 +44,67 @@ module BigBlueButton
       participants_ids.length
     end
 
+    # The events that list the page ids of a presentation, in page order: its conversion, and each insert
+    # of pages into it (the list after the insert).
+    PAGE_LIST_EVENTS =
+      "/recording/event[@eventname='ConversionCompletedEvent' or @eventname='PresentationPagesInsertedEvent']"
+
+    # The presentation and the page ids an event of PAGE_LIST_EVENTS lists, or nil when it lists none
+    # (a conversion recorded before pages had ids).
+    def self.listed_page_ids(event)
+      ids = event.at_xpath('pageIds')&.text
+      return nil if ids.nil? || ids.empty?
+
+      [event.at_xpath('presentationName').text, ids.split(',')]
+    end
+
+    # The pages of each presentation shown in the recording, in page order, keyed by presentation id.
+    # A page is identified by an opaque string: the page id, for recordings whose ConversionCompletedEvent
+    # lists them (BigBlueButton 4.1 and later); otherwise its 1-based page number, as a string, counted from
+    # the files of the presentation in presentation_dir. A presentation always has at least one page: an
+    # uploaded image is one page, and older recordings may have no thumbnails for it. A presentation with
+    # pages inserted into it has the pages listed by its last insert.
+    def self.presentation_page_ids(events, presentation_dir)
+      converted = {}
+      events.xpath(PAGE_LIST_EVENTS).each do |event|
+        presentation, ids = listed_page_ids(event)
+        # The last list of a presentation wins.
+        converted[presentation] = ids if presentation
+      end
+
+      page_ids = {}
+      events.xpath("/recording/event[@eventname='SharePresentationEvent']").each do |event|
+        presentation = event.at_xpath('presentationName').text
+        next if page_ids.key?(presentation)
+
+        page_ids[presentation] = converted.fetch(presentation) do
+          num_pages = BigBlueButton::Presentation.get_number_of_pages_for("#{presentation_dir}/#{presentation}")
+          (1..[num_pages, 1].max).map(&:to_s)
+        end
+      end
+      page_ids
+    end
+
+    # The page each presentation starts at when the recording first shows it, keyed by presentation id: the
+    # first page in the list in force at that moment. Pages inserted at the start later on do not change it.
+    # page_ids is the result of presentation_page_ids, the fallback for recordings without page ids.
+    def self.presentation_first_pages(events, page_ids)
+      listed = {}
+      first_pages = {}
+      events.xpath("#{PAGE_LIST_EVENTS} | /recording/event[@eventname='SharePresentationEvent']").each do |event|
+        if event['eventname'] == 'SharePresentationEvent'
+          presentation = event.at_xpath('presentationName').text
+          next if first_pages.key?(presentation) || !page_ids.key?(presentation)
+
+          first_pages[presentation] = listed.fetch(presentation, page_ids[presentation]).first
+        else
+          presentation, ids = listed_page_ids(event)
+          listed[presentation] = ids if presentation
+        end
+      end
+      first_pages
+    end
+
     # Get the meeting metadata
     def self.get_meeting_metadata(events_xml)
       BigBlueButton.logger.info("Task: Getting meeting metadata")
@@ -945,6 +1006,26 @@ module BigBlueButton
       reactions
     end
 
+    # Whether participant names are anonymized in the processed recording: defaults from
+    # bigbluebutton.yml ('anonymize_chat', 'anonymize_chat_moderators'), overridden per meeting
+    # by the create meta params 'meta_bbb-anonymize-chat' and 'meta_bbb-anonymize-chat-moderators'.
+    # Returns [anonymize, anonymize_moderators]
+    def self.anonymize_settings(events, bbb_props = {})
+      metadata = events.at_xpath('/recording/metadata')
+      anonymize = metadata['bbb-anonymize-chat'] unless metadata.nil?
+      anonymize = bbb_props['anonymize_chat'] if anonymize.nil?
+      anonymize_moderators = metadata['bbb-anonymize-chat-moderators'] unless metadata.nil?
+      anonymize_moderators = bbb_props['anonymize_chat_moderators'] if anonymize_moderators.nil?
+      [anonymize.to_s.casecmp?('true'), anonymize_moderators.to_s.casecmp?('true')]
+    end
+
+    # Display names of the participants keyed by internal user id, anonymized according to
+    # anonymize_settings. Used for chat senders and for the speaker labels of recorded captions.
+    def self.participant_name_map(events, bbb_props = {})
+      anonymize, anonymize_moderators = anonymize_settings(events, bbb_props)
+      anonymize ? anonymous_user_map(events, moderators: anonymize_moderators) : user_name_map(events)
+    end
+
     # Get a list of chat events, with start/end time for segments and recording marks applied.
     # Optionally anonymizes chat participant names.
     # Reads the keys 'anonymize_chat' and 'anonymize_chat_moderators' from bbb_props, but allows
@@ -969,16 +1050,7 @@ module BigBlueButton
       # Recordings without status events are assumed to have been recorded from the beginning
       record = events.at_xpath('/recording/event[@eventname="RecordStatusEvent"]').nil?
 
-      # Load the anonymize settings; defaults from bigbluebutton.yml, override with meta params
-      metadata = events.at_xpath('/recording/metadata')
-      anonymize_senders = metadata['bbb-anonymize-chat'] unless metadata.nil?
-      anonymize_senders = bbb_props['anonymize_chat'] if anonymize_senders.nil?
-      anonymize_senders = anonymize_senders.to_s.casecmp?('true')
-      anonymize_moderators = metadata['bbb-anonymize-chat-moderators'] unless metadata.nil?
-      anonymize_moderators = bbb_props['anonymize_chat_moderators'] if anonymize_moderators.nil?
-      anonymize_moderators = anonymize_moderators.to_s.casecmp?('true')
-
-      user_map = anonymize_senders ? anonymous_user_map(events, moderators: anonymize_moderators) : user_name_map(events);
+      user_map = participant_name_map(events, bbb_props)
       reaction_emoji = get_chat_reactions(events)
       chats = []
       events.xpath('/recording/event').each do |event|
@@ -997,6 +1069,7 @@ module BigBlueButton
           chatEmphasizedText = event.at_xpath('./chatEmphasizedText')&.content
           message_id = event.at_xpath('./messageId')&.content
           replyToMessageId = event.at_xpath('./replyToMessageId')&.content
+          attachments = parse_chat_attachments(event.at_xpath('./attachments')&.content)
 
           chats << {
             id: message_id,
@@ -1008,6 +1081,7 @@ module BigBlueButton
             chatEmphasizedText: chatEmphasizedText,
             replyToMessageId: replyToMessageId,
             message: linkify(event.at_xpath('./message').content.strip),
+            attachments: attachments,
             reactions: reaction_emoji[message_id],
             date: date,
           }
@@ -1049,6 +1123,22 @@ module BigBlueButton
       end
 
       chats
+    end
+
+    def self.parse_chat_attachments(value)
+      return [] if value.nil? || value.empty?
+
+      attachments = JSON.parse(value)
+      valid = attachments.is_a?(Array) && attachments.all? do |attachment|
+        attachment.is_a?(Hash) && attachment['url'].is_a?(String) && attachment['name'].is_a?(String)
+      end
+      return attachments if valid
+
+      BigBlueButton.logger.warn('Ignoring invalid chat attachments in recording event')
+      []
+    rescue JSON::ParserError
+      BigBlueButton.logger.warn('Ignoring malformed chat attachments JSON in recording event')
+      []
     end
 
     def self.get_record_status_events(events_xml)

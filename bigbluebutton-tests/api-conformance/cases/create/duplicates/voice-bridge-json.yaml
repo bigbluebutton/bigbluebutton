@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# With Accept: application/json, create's error for a voiceBridge another
+# meeting uses (create.duplicates.voice-bridge) comes back as JSON, as its
+# other errors do (getMeetings.errors.json-negotiation). A defect: bbb-web
+# answers 500 (expectations/bbb-web.yaml). The JSON branch of its error
+# list reads key and msg, which that method doesn't have; the strict
+# client-settings refusal shares it.
+id: create.duplicates.voice-bridge-json
+title: create's error for a voiceBridge in use is JSON when JSON is asked for
+endpoint: create
+class: defect
+tags: [ci]
+requires: [akka]
+steps:
+  - call: create
+    params: {meetingID: "${uid}", name: First}
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {voiceBridge: /response/voiceBridge}
+  - call: create
+    params: {meetingID: "${uid}-b", name: Second, voiceBridge: "${voiceBridge}"}
+    headers: {Accept: application/json}
+    expect: {status: 200, format: json, returncode: FAILED}
+teardown:
+  # Again until bbb-web no longer knows each meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    params: {meetingID: "${uid}-b"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

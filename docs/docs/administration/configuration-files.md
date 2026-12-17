@@ -36,7 +36,8 @@ Many of the configuration files have local overrides so the administrator can sp
 | /usr/share/livekit-server/livekit.yaml                                  | /etc/bigbluebutton/livekit.yaml                  | Merged when `livekit-server` starts; holds the API keys                          |
 | /usr/share/livekit-server/livekit-sip.yaml                              | /etc/bigbluebutton/livekit-sip.yaml              | Merged when `livekit-sip` starts                                                 |
 | /usr/share/bbb-shared-notes-server/config/default.yml                   | /etc/bigbluebutton/bbb-shared-notes-server.yml   |                                                  |
-| /usr/local/bigbluebutton/bbb-export-annotations/config/settings.json    | /etc/bigbluebutton/bbb-export-annotations.json   | JSON; arrays are merged by replacement           |
+| /usr/share/bbb-file-upload/config/default.yml                           | /etc/bigbluebutton/bbb-file-upload.yml           | YAML; the override is merged over the packaged defaults |
+| /usr/local/bigbluebutton/bbb-export-annotations/config/default.json    | /etc/bigbluebutton/bbb-export-annotations/production.json (4.0 had none: edits to `config/settings.json` are lost on the upgrade) | JSON; arrays are merged by replacement           |
 | /usr/local/bigbluebutton/core/scripts/bigbluebutton.yml                 | /etc/bigbluebutton/recording/recording.yml       | Top-level keys in the override replace the shipped values as a whole (for example the complete `steps` map) |
 | /usr/local/bigbluebutton/core/scripts/presentation.yml                  | /etc/bigbluebutton/recording/presentation.yml    | Top-level keys in the override replace the shipped values as a whole                |
 | /usr/local/bigbluebutton/core/scripts/video.yml                         | /etc/bigbluebutton/recording/video.yml           | Presets are merged by name: a preset in the override replaces the shipped preset of the same name as a whole |
@@ -45,6 +46,8 @@ Many of the configuration files have local overrides so the administrator can sp
 | /usr/local/bigbluebutton/bbb-webhooks/config/default.yml                |                                                  | No override file; regenerated on every install and upgrade of `bbb-webhooks`        |
 | /usr/share/bigbluebutton/nginx/*.nginx                                  | /etc/bigbluebutton/nginx/*.nginx                 | See [nginx](#nginx) below                                                          |
 | /etc/cron.daily/bigbluebutton                                           | /etc/default/bigbluebutton-cron-config    | Only variables allowed in the override
+
+An override must be readable by the user the service runs as, normally `bigbluebutton`. For the services that keep their override in a directory of its own (`bbb-webrtc-sfu`, `bbb-transcription-controller`, `bbb-export-annotations`), the directory must be listable by that user as well (mode `0755`). If it is not, the override is skipped without a message and the service runs on its defaults.
 
 <br /><br />
 
@@ -60,6 +63,12 @@ securitySalt=UsanRxRk938d02cTWfAqSM9Cvin7bnzsREfqFfzpf2U
 ```
 
 This override will ensure that `bbb-web` uses the above values regardless of changes the packaging scripts make to the upgrade.
+
+The packages generate `securitySalt` once, in this file, and never change a usable value that is already set here (one that is not empty and not the `CHANGE_ME` placeholder; a `${...}` reference to an environment variable, such as `${BBB_API_SECRET}` set in `/etc/bigbluebutton/bbb-web.env`, is kept). On an upgrade from a version that kept it only in `bigbluebutton.properties`, the value in use is copied here.
+
+`securitySalt` must be set in this file: the packaged `bigbluebutton.properties` only holds the `CHANGE_ME_API_SECRET` placeholder, and `bbb-web` refuses to start with it. A configuration-management template that writes this file must include `securitySalt`.
+
+The key that signs presentation page tokens needs no setting: `bbb-web` makes a new one each time it starts. `pageTokenSecret`, which BigBlueButton 4.0.3 to 4.0.5 required, is no longer read, and neither is `beans.presentationService.pageTokenSecret`: the `bbb-web` package removes both from this file when it is installed or upgraded, and `bbb-web` logs a warning if either is set again.
 
 Settings can also be given as `-D` system properties or environment variables. The order, highest first, is: `-D` > environment > `/etc/bigbluebutton/bbb-web.properties` > `/usr/share/bbb-web/WEB-INF/classes/bigbluebutton.properties`. An environment variable uses the key in upper case with `.` as `_` (for example `BIGBLUEBUTTON_WEB_SERVERURL` or `SECURITYSALT`), or the exact key name.
 
@@ -92,7 +101,7 @@ Redis has no password by default. To require one, set `requirepass` in `/etc/red
 | bbb-shared-notes-server    | /etc/bigbluebutton/bbb-shared-notes-server.yml               | `redis.password`                        |
 | bbb-webrtc-sfu             | /etc/bigbluebutton/bbb-webrtc-sfu/production.yml             | `redisPassword`                         |
 | Recording processing       | /etc/bigbluebutton/recording/recording.yml                   | `redis_password`                        |
-| bbb-export-annotations     | /etc/bigbluebutton/bbb-export-annotations.json               | `redis.password`                        |
+| bbb-export-annotations     | /etc/bigbluebutton/bbb-export-annotations/production.json    | `redis.password`                        |
 | bbb-webrtc-recorder        | /etc/bbb-webrtc-recorder/bbb-webrtc-recorder.yml             | `pubsub.adapters.redis.password`        |
 | bbb-transcription-controller | /etc/bigbluebutton/bbb-transcription-controller/production.yml | `redis.password`                      |
 | livekit-server             | /etc/bigbluebutton/livekit.yaml                              | `redis.password`                        |

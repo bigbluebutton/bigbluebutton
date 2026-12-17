@@ -223,6 +223,7 @@ webrtc_recorder_screenshare_dir = props['webrtc_recorder_screenshare_src']
 webrtc_recorder_audio_dir = props['webrtc_recorder_audio_src']
 log_dir = props['log_dir']
 bn_notes_endpoint = props['bn_notes_endpoint']
+file_upload_endpoint = props['file_upload_endpoint']
 notes_formats = props['notes_formats']
 
 # Determine the filenames for the done and fail files
@@ -239,6 +240,12 @@ BigBlueButton.logger = Logger.new("#{log_dir}/archive-#{meeting_id}.log", 'daily
 target_dir = "#{raw_archive_dir}/#{meeting_id}"
 FileUtils.mkdir_p target_dir
 archive_events(meeting_id, redis_host, redis_port, redis_password, raw_archive_dir, break_timestamp)
+events_file = "#{target_dir}/events.xml"
+if File.file?(events_file)
+  cited_uploads = BigBlueButton::FileUploads.cited_names(File.read(events_file), meeting_id)
+  BigBlueButton::FileUploads.download_cited(file_upload_endpoint, meeting_id, cited_uploads,
+                                            "#{target_dir}/#{BigBlueButton::FILE_UPLOADS_DIR_NAME}")
+end
 # FreeSWITCH Audio files
 archive_audio(meeting_id, audio_dir, raw_archive_dir)
 # Shared notes
@@ -246,9 +253,7 @@ archive_notes(meeting_id, bn_notes_endpoint, notes_formats, raw_archive_dir)
 # Presentation files
 archive_directory("#{presentation_dir}/#{meeting_id}/#{meeting_id}", "#{target_dir}/presentation")
 # Learning Analytics Dashboard JSON file
-# Match this session's directory only. Every session of an external meeting ID
-# shares the sha1 prefix, so a prefix match can pick another session's data.
-if (src = Dir["/var/bigbluebutton/learning-dashboard/#{meeting_id}/*/learning_dashboard_data.json"].first)
+if (src = BigBlueButton::LearningDashboard.data_file(meeting_id))
   FileUtils.mkdir_p("#{target_dir}/learning-dashboard")
   FileUtils.cp(src, "#{target_dir}/learning-dashboard/data.json")
   BigBlueButton.logger.info("Archived learning dashboard data for #{meeting_id}")

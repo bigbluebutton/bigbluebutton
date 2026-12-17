@@ -1,0 +1,46 @@
+# Recorded by bbb-conform record. Review it with bbb-conform review before committing.
+case create.moodle.options
+target bbb-web
+
+== step 1: call create
+status 200
+header Cache-Control no-cache
+header Content-Type text/xml;charset=utf-8
+body xml
+/response/returncode "SUCCESS"
+/response/meetingID "${uid}-2-6[0]"
+/response/internalMeetingID "<sha1(meetingID)>-<time>"
+/response/parentMeetingID "bbb-none"
+/response/attendeePW "Vp3kQ8sW2mRt"
+/response/moderatorPW "Mx7nB4cZ9hLd"
+/response/createTime "<time>"
+/response/voiceBridge "70005"
+/response/dialNumber "613-555-1234"
+/response/createDate "<date>"
+/response/hasUserJoined "false"
+/response/duration "0"
+/response/hasBeenForciblyEnded "false"
+/response/messageKey
+/response/message
+
+== step 2: bus MeetingCreatedEvtMsg select $.core.body.props.recordProp, $.core.body.props.voiceProp.muteOnStart, $.core.body.props.voiceProp.voiceConf, $.core.body.props.usersProp.guestPolicy, $.core.body.props.usersProp.maxUsers, $.core.body.props.lockSettingsProps
+$.core.body.props.lockSettingsProps.disableCam true
+$.core.body.props.lockSettingsProps.disableMic false
+$.core.body.props.lockSettingsProps.disableNotes false
+$.core.body.props.lockSettingsProps.disablePrivateChat true
+$.core.body.props.lockSettingsProps.disablePublicChat false
+$.core.body.props.lockSettingsProps.hideUserList true
+$.core.body.props.lockSettingsProps.hideViewersAnnotation false
+$.core.body.props.lockSettingsProps.hideViewersCursor false
+$.core.body.props.lockSettingsProps.lockOnJoin true
+$.core.body.props.lockSettingsProps.lockOnJoinConfigurable false
+$.core.body.props.lockSettingsProps.presenterPolicy "requireApproval"
+$.core.body.props.recordProp.allowStartStopRecording false
+$.core.body.props.recordProp.autoStartRecording true
+$.core.body.props.recordProp.keepEvents false
+$.core.body.props.recordProp.record true
+$.core.body.props.recordProp.recordFullDurationMedia false
+$.core.body.props.usersProp.guestPolicy "ASK_MODERATOR"
+$.core.body.props.usersProp.maxUsers 25
+$.core.body.props.voiceProp.muteOnStart true
+$.core.body.props.voiceProp.voiceConf "70005"

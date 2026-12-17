@@ -56,6 +56,9 @@ public class PresentationFileProcessor {
     private final ExecutorService supervisor;
     private volatile boolean processPresentation = false;
 
+    // Cache entries name their files by page id and carry a manifest; entries of the older form are never read.
+    static final String CACHE_KEY_SUFFIX = ".v2.tar.gz";
+
     private BlockingQueue<UploadedPresentation> presentations = new LinkedBlockingQueue<UploadedPresentation>();
 
     public PresentationFileProcessor(int numConversionThreads) {
@@ -85,13 +88,16 @@ public class PresentationFileProcessor {
         }
 
         //Download presentation outputs from cache (if enabled)
+        boolean restoredFromCache = false;
         try {
             pres.setUploadedFileHash(s3FileManager.generateHash(pres.getUploadedFile()));
-            String remoteFileName = pres.getUploadedFileHash() + ".tar.gz";
+            String remoteFileName = pres.getUploadedFileHash() + CACHE_KEY_SUFFIX;
             if(meeting.isPresentationConversionCacheEnabled() && s3FileManager.exists(remoteFileName)) {
                 S3Object s3Object = s3FileManager.download(remoteFileName);
                 File parentDir = new File(pres.getUploadedFile().getParent());
-                TarGzManager.decompress(s3Object, parentDir.getAbsolutePath());
+                List<String> pageIds = ConversionCacheRestore.restore(s3Object, parentDir);
+                pres.adoptPageIds(pageIds);
+                restoredFromCache = true;
                 log.info("Presentation outputs restored from cache successfully for {}.", pres.getId());
             }
         } catch (Exception e) {
@@ -103,8 +109,13 @@ public class PresentationFileProcessor {
             if (!isNumberOfPagesOk) {
                 return;
             }
+            discardSpeakerNotesIfPageCountDiffers(pres);
         } else if (SupportedFileTypes.isImageFile(pres.getFileType())) {
             pres.setNumberOfPages(1);
+        }
+
+        if (!restoredFromCache) {
+            pres.mintPageIds(pres.getNumberOfPages());
         }
 
         long maxConversionTime = pres.getMaxTotalConversionTime();
@@ -114,6 +125,17 @@ public class PresentationFileProcessor {
                 pres.getTemporaryPresentationId(), maxConversionTime, pres.getMeetingId(), pres.getAuthzToken());
         notifier.sendDocConversionProgress(started);
 
+    }
+
+    // Notes are matched to PDF pages by position, so a partial set would be shown on the wrong slides.
+    private void discardSpeakerNotesIfPageCountDiffers(UploadedPresentation pres) {
+        File speakerNotesDir = new File(pres.getUploadedFile().getParentFile(), OfficeToPdfConversionService.SPEAKER_NOTES_DIRECTORY);
+        File[] noteFiles = speakerNotesDir.listFiles((dir, name) -> name.matches("slide-\\d+\\.txt"));
+        if (noteFiles != null && noteFiles.length != pres.getNumberOfPages()) {
+            log.warn("Discarding speaker notes for meetingId={} presId={}: {} note files do not match PDF page count {}",
+                    pres.getMeetingId(), pres.getId(), noteFiles.length, pres.getNumberOfPages());
+            org.bigbluebutton.presentation.Util.deleteDirectory(speakerNotesDir);
+        }
     }
 
     private void processMakePresentationDownloadableMsg(UploadedPresentation pres) {
@@ -216,10 +238,14 @@ public class PresentationFileProcessor {
                 break;
             }
 
-            File pageFile = new File(presDir + "/page" + "-" + page + ".pdf");
+            File pageFile = PageArtifacts.Type.PDF.file(new File(presDir), pres.pageId(page));
 
             boolean useBlanks = false;
             if(!pageFile.exists()) {
+                File pagesDir = pageFile.getParentFile();
+                if (!pagesDir.isDirectory() && !pagesDir.mkdirs()) {
+                    log.error("Failed to create {}", pagesDir.getAbsolutePath());
+                }
                 File extractedPageFile = extractPage(pres, page);
                 if (extractedPageFile.length() > maxBigPdfPageSize) {
                     File downscaledPageFile = downscalePage(pres, extractedPageFile, page);

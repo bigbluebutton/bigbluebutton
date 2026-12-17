@@ -277,6 +277,39 @@ class TestEvents < Minitest::Test
     assert_equal('whoops, forgot to start recording…', chat[:message])
   end
 
+  def test_get_chat_events_parses_attachment_objects
+    events = Nokogiri::XML(<<~XML)
+      <recording>
+        <event timestamp="1000" module="CHAT" eventname="PublicChatEvent">
+          <sender>Moderator</sender><senderId>w_mod</senderId><messageId>message-1</messageId>
+          <message>hello</message>
+          <attachments>[{"url":"/bigbluebutton/fileUpload/meeting-123/0f8fad5b-d9cb-469f-a165-70867728950e.png","name":"one.png"},{"url":"/bigbluebutton/fileUpload/meeting-123/1f8fad5b-d9cb-469f-a165-70867728950e.png","name":"two.png"}]</attachments>
+        </event>
+        <event timestamp="2000" module="PARTICIPANT" eventname="EndAndKickAllEvent" />
+      </recording>
+    XML
+
+    chat = BigBlueButton::Events.get_chat_events(events, 1000, 2001).first
+
+    assert_equal ['one.png', 'two.png'], chat[:attachments].map { |attachment| attachment['name'] }
+  end
+
+  def test_get_chat_events_rejects_invalid_attachment_json
+    events = Nokogiri::XML(<<~XML)
+      <recording>
+        <event timestamp="1000" module="CHAT" eventname="PublicChatEvent">
+          <sender>Moderator</sender><senderId>w_mod</senderId><messageId>message-1</messageId>
+          <message>hello</message><attachments>{"url":"not-a-list"}</attachments>
+        </event>
+        <event timestamp="2000" module="PARTICIPANT" eventname="EndAndKickAllEvent" />
+      </recording>
+    XML
+
+    chat = BigBlueButton::Events.get_chat_events(events, 1000, 2001).first
+
+    assert_empty chat[:attachments]
+  end
+
   def test_create_webcam_edl_lock_hides_every_camera_of_a_user
     camera = lambda do |ts, user, track|
       <<~XML

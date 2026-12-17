@@ -13,9 +13,13 @@
 //	bbb-conform review --golden DIR [--cases DIR] [--id GLOB,..] [--since REV] [--html FILE]
 //	bbb-conform gap --results FILE [--results FILE ...] [--md FILE] [--html FILE]
 //	bbb-conform validate [--cases DIR] [--fixtures DIR] [--golden DIR]
+//	bbb-conform schemas --golden DIR [--cases DIR] [--fixtures DIR]
+//	bbb-conform coverage --report FILE --triage FILE [--baseline FILE] [--drop-allowance N]
+//	                     [--fail-on-drop] [--md FILE] [--untriaged FILE] [--write-baseline FILE]
+//	                     [--sources DIR ...] [--warn-on-problems]
 //	bbb-conform tap [--listen ADDR] [--redis URL] [--data-dir DIR] [--watch DIR,..]
 //	                [--channels CH,..] [--redis-keys GLOB,..] [--max-mb N] [--max-age D]
-//	bbb-conform sink [--listen ADDR] [--cert FILE --key FILE [--listen-http ADDR]] [--fixtures DIR] [--max-mb N] [--max-age D]
+//	bbb-conform sink [--listen ADDR] [--cert FILE --key FILE [--listen-http ADDR]] [--fixtures DIR] [--repo DIR] [--max-mb N] [--max-age D]
 //	bbb-conform version
 package main
 
@@ -32,12 +36,14 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/bigbluebutton/bigbluebutton/bigbluebutton-tests/api-conformance/runner/internal/convfix"
 	"github.com/bigbluebutton/bigbluebutton/bigbluebutton-tests/api-conformance/runner/internal/diff"
 	"github.com/bigbluebutton/bigbluebutton/bigbluebutton-tests/api-conformance/runner/internal/expectations"
 	"github.com/bigbluebutton/bigbluebutton/bigbluebutton-tests/api-conformance/runner/internal/gap"
 	"github.com/bigbluebutton/bigbluebutton/bigbluebutton-tests/api-conformance/runner/internal/golden"
 	"github.com/bigbluebutton/bigbluebutton/bigbluebutton-tests/api-conformance/runner/internal/normalize"
 	"github.com/bigbluebutton/bigbluebutton/bigbluebutton-tests/api-conformance/runner/internal/report"
+	"github.com/bigbluebutton/bigbluebutton/bigbluebutton-tests/api-conformance/runner/internal/respschema"
 	"github.com/bigbluebutton/bigbluebutton/bigbluebutton-tests/api-conformance/runner/internal/spec"
 	"github.com/bigbluebutton/bigbluebutton/bigbluebutton-tests/api-conformance/runner/internal/steps"
 	"github.com/bigbluebutton/bigbluebutton/bigbluebutton-tests/api-conformance/runner/internal/target"
@@ -59,6 +65,11 @@ const (
   bbb-conform gap --results FILE... [--md F] [--html F] the gap matrix of several runs
   bbb-conform validate [--cases DIR] [--fixtures DIR] [--golden DIR]
                                                         check case files, and their recordings in DIR
+  bbb-conform schemas --golden DIR [options]            write the response schemas from the recordings in DIR
+  bbb-conform coverage --report FILE --triage FILE [options]
+                                                        summarise bbb-web's coverage (make -C env coverage)
+  bbb-conform settings [options]                        check the table of bbb-web's settings (catalogue/settings.yaml)
+  bbb-conform endpoints [options]                       check the table of bbb-web's routes, params and keys (catalogue/endpoints.yaml)
   bbb-conform tap [options]                             serve a server's bus, redis and files to the runner
   bbb-conform sink [options]                            record a server's callbacks and fetches, serve fixtures
   bbb-conform version                                   print the version
@@ -89,6 +100,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return cmdGap(args[1:], stdout, stderr)
 	case "validate":
 		return cmdValidate(args[1:], stdout, stderr)
+	case "schemas":
+		return cmdSchemas(args[1:], stdout, stderr)
+	case "coverage":
+		return cmdCoverage(args[1:], stdout, stderr)
+	case "endpoints":
+		return cmdEndpoints(args[1:], stdout, stderr)
+	case "settings":
+		return cmdSettings(args[1:], stdout, stderr)
 	case "tap":
 		return cmdTap(args[1:], stdout, stderr)
 	case "sink":
@@ -109,7 +128,7 @@ func cmdValidate(args []string, stdout, stderr io.Writer) int {
 	fl.SetOutput(stderr)
 	cases := fl.String("cases", "cases", "directory of case files")
 	fixtures := fl.String("fixtures", "", "fixtures directory (default: fixtures next to the cases directory)")
-	goldenDir := fl.String("golden", "", "also check the recordings in this directory, e.g. golden/bbb-web")
+	goldenDir := fl.String("golden", "", "also check the recordings in this directory, e.g. golden/bbb-web, and the response schemas in the fixtures directory's schemas/ against them")
 	if err := fl.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return exitOK
@@ -120,7 +139,7 @@ func cmdValidate(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "bbb-conform validate: unexpected argument %q\n", fl.Arg(0))
 		return exitUsage
 	}
-	res, _, code := load(*cases, *fixtures, stderr)
+	res, fixturesDir, code := load(*cases, *fixtures, stderr)
 	if res == nil {
 		return code
 	}
@@ -141,10 +160,60 @@ func cmdValidate(args []string, stdout, stderr io.Writer) int {
 	}
 	if len(probs) > 0 {
 		fmt.Fprintf(stdout, "%d problem(s) with the recordings in %s\n", len(probs), *goldenDir)
+	} else {
+		fmt.Fprintf(stdout, "ok: every case's recording in %s is current\n", *goldenDir)
+	}
+	schemaProbs := checkSchemas(filepath.Join(fixturesDir, "schemas"), *goldenDir, res.Cases, stdout)
+	if len(probs) > 0 || schemaProbs > 0 {
 		return exitFailed
 	}
-	fmt.Fprintf(stdout, "ok: every case's recording in %s is current\n", *goldenDir)
 	return exitOK
+}
+
+// checkSchemas checks the response schemas in dir against the answers the
+// recordings in goldenDir hold, and prints what it finds. A suite with no
+// schema files (*.json) there, or no such directory, has nothing to check;
+// a directory it can't read is a problem. It returns the problem count.
+func checkSchemas(dir, goldenDir string, cases []*spec.Case, stdout io.Writer) int {
+	has, err := hasSchemas(dir)
+	if err != nil {
+		fmt.Fprintf(stdout, "%v\n1 problem(s) with the response schemas in %s\n", err, dir)
+		return 1
+	}
+	if !has {
+		fmt.Fprintf(stdout, "no response schemas (*.json) in %s: none checked\n", dir)
+		return 0
+	}
+	answers, probs := respschema.ReadAnswers(goldenDir, cases)
+	more, checked := respschema.Check(dir, answers)
+	probs = append(probs, more...)
+	for _, p := range probs {
+		fmt.Fprintln(stdout, p)
+	}
+	if len(probs) > 0 {
+		fmt.Fprintf(stdout, "%d problem(s) with the response schemas in %s: after a deliberate change, run bbb-conform schemas and review the diff\n", len(probs), dir)
+	} else {
+		fmt.Fprintf(stdout, "ok: the %d recorded answers fit the response schemas in %s\n", checked, dir)
+	}
+	return len(probs)
+}
+
+// hasSchemas says whether dir holds a schema file (*.json). No dir holds
+// none; one it can't read is an error.
+func hasSchemas(dir string) (bool, error) {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	for _, e := range entries {
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // checkRecordings checks that every case with something to record has a
@@ -184,6 +253,17 @@ func checkRecordings(dir string, cases []*spec.Case) []string {
 	return append(out, orphans(dir, cases)...)
 }
 
+// repoDir finds the repository the fixtures directory is in, when it is
+// the suite's own (bigbluebutton-tests/api-conformance/fixtures) and the
+// conversion suite is beside it; "" otherwise.
+func repoDir(fixtures string) string {
+	repo := filepath.Join(fixtures, "..", "..", "..")
+	if st, err := os.Stat(filepath.Join(repo, filepath.FromSlash(convfix.ManifestDir))); err != nil || !st.IsDir() {
+		return ""
+	}
+	return repo
+}
+
 // load loads the cases, defaulting the fixtures directory to a sibling of
 // the cases directory. That one needn't exist until a case refers to a
 // fixture, which is then reported as not found. It returns the fixtures
@@ -199,7 +279,7 @@ func load(cases, fixtures string, stderr io.Writer) (*spec.Result, string, int) 
 		fmt.Fprintf(stderr, "bbb-conform: fixtures directory %q not found\n", fixtures)
 		return nil, "", exitUsage
 	}
-	res, err := spec.LoadDir(cases, spec.Options{FixturesDir: fixtures})
+	res, err := spec.LoadDir(cases, spec.Options{FixturesDir: fixtures, RepoDir: repoDir(fixtures)})
 	if err != nil {
 		fmt.Fprintf(stderr, "bbb-conform: %v\n", err)
 		return nil, "", exitUsage

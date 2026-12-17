@@ -31,6 +31,10 @@ done
 # leak into later builds that reuse this cache/ (CI caches per package).
 rm -f /root/.sbt/1.0/global.sbt
 
+mkdir -p /root/.sbt
+cp sbt-repositories /root/.sbt/repositories
+export SBT_OPTS="${SBT_OPTS:+$SBT_OPTS }-Dsbt.override.build.repos=true"
+
 VERSION_NUMBER="$(cat "$SOURCE/bigbluebutton-config/bigbluebutton-release" | cut -d '=' -f2 | cut -d "-" -f1)"
 # this contains stuff like alpha4 etc
 VERSION_ADDON="$(cat "$SOURCE/bigbluebutton-config/bigbluebutton-release" | cut -d '=' -f2 | cut -s -d "-" -f2)"

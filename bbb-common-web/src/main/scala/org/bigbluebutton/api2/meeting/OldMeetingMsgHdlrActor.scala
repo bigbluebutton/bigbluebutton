@@ -5,6 +5,9 @@ import org.apache.pekko.actor.{Actor, ActorLogging, Props}
 import org.bigbluebutton.api.messaging.messages._
 import org.bigbluebutton.api2.bus.OldMessageReceivedGW
 import org.bigbluebutton.common2.msgs._
+import org.bigbluebutton.presentation.InsertPagesIntent
+
+import scala.jdk.CollectionConverters._
 
 object OldMeetingMsgHdlrActor {
   def props(olgMsgGW: OldMessageReceivedGW): Props =
@@ -12,7 +15,21 @@ object OldMeetingMsgHdlrActor {
 
   def toPresentationUploadToken(msg: PresentationUploadTokenSysPubMsg): PresentationUploadToken =
     new PresentationUploadToken(msg.body.podId, msg.body.authzToken, msg.body.filename,
-      msg.body.meetingId, msg.body.presentationId, msg.header.userId)
+      msg.body.meetingId, msg.body.presentationId, msg.header.userId,
+      new InsertPagesIntent(msg.body.insertIntoPresentationId, msg.body.insertAtPosition, msg.body.insertSeenTotalPages,
+        msg.body.insertNavigate, msg.body.insertRequestPageId))
+
+  def toFileUploadToken(msg: FileUploadTokenSysPubMsg): FileUploadToken =
+    new FileUploadToken(msg.body.token, msg.body.meetingId, msg.body.userId, msg.body.surface, msg.body.groups.asJava)
+
+  def toInsertBlankPage(msg: PresentationInsertBlankPageSysMsg): InsertBlankPage =
+    new InsertBlankPage(msg.header.meetingId, msg.body.podId,
+      new InsertPagesIntent(msg.body.insertIntoPresentationId, msg.body.insertAtPosition, msg.body.insertSeenTotalPages,
+        msg.body.insertNavigate, msg.body.insertRequestPageId),
+      msg.body.userId, msg.body.uploadPresentationId, msg.body.filename, msg.body.width, msg.body.height)
+
+  def toInsertPagesDiscard(msg: PresentationInsertPagesDiscardSysMsg): InsertPagesDiscard =
+    new InsertPagesDiscard(msg.body.meetingId, msg.body.presentationId, msg.body.pageIds.asJava)
 
   def toPresentationConversionRejected(msg: PresentationConversionRejectedSysMsg): PresentationConversionRejected =
     new PresentationConversionRejected(msg.body.meetingId, msg.body.podId, msg.body.presentationId, msg.body.reason)
@@ -37,18 +54,19 @@ class OldMeetingMsgHdlrActor(val olgMsgGW: OldMessageReceivedGW)
       case m: UserLeftMeetingEvtMsg             => handleUserLeftMeetingEvtMsg(m)
       case m: UserJoinedVoiceConfToClientEvtMsg => handleUserJoinedVoiceConfToClientEvtMsg(m)
       case m: UserLeftVoiceConfToClientEvtMsg   => handleUserLeftVoiceConfToClientEvtMsg(m)
-      case m: UnmuteRequestAnswerEvtMsg         => handleUnmuteRequestAnswerEvtMsg(m)
       case m: UserRoleChangedEvtMsg             => handleUserRoleChangedEvtMsg(m)
       case m: UserLockedInMeetingEvtMsg         => handleUserLockedInMeetingEvtMsg(m)
       case m: UserBroadcastCamStartedEvtMsg     => handleUserBroadcastCamStartedEvtMsg(m)
       case m: UserBroadcastCamStoppedEvtMsg     => handleUserBroadcastCamStoppedEvtMsg(m)
       case m: CreateBreakoutRoomSysCmdMsg       => handleCreateBreakoutRoomSysCmdMsg(m)
       case m: PresentationUploadTokenSysPubMsg  => handlePresentationUploadTokenSysPubMsg(m)
+      case m: FileUploadTokenSysPubMsg          => olgMsgGW.handle(OldMeetingMsgHdlrActor.toFileUploadToken(m))
       case m: PresentationConversionRejectedSysMsg => handlePresentationConversionRejectedSysMsg(m)
+      case m: PresentationInsertBlankPageSysMsg => olgMsgGW.handle(OldMeetingMsgHdlrActor.toInsertBlankPage(m))
+      case m: PresentationInsertPagesDiscardSysMsg => olgMsgGW.handle(OldMeetingMsgHdlrActor.toInsertPagesDiscard(m))
       case m: GuestsWaitingApprovedEvtMsg       => handleGuestsWaitingApprovedEvtMsg(m)
       case m: GuestPolicyChangedEvtMsg          => handleGuestPolicyChangedEvtMsg(m)
       case m: LockSettingsInMeetingChangedEvtMsg => handleLockSettingsInMeetingChangedEvtMsg(m)
-      case m: WebcamsOnlyForModeratorChangedEvtMsg => handleWebcamsOnlyForModeratorChangedEvtMsg(m)
       case m: RecordingChapterBreakSysMsg       => handleRecordingChapterBreakSysMsg(m)
       case m: SetPresentationDownloadableEvtMsg => handleSetPresentationDownloadableEvtMsg(m)
       case m: RecordingStatusChangedEvtMsg      => handleRecordingStatusChangedEvtMsg(m)
@@ -75,10 +93,6 @@ class OldMeetingMsgHdlrActor(val olgMsgGW: OldMessageReceivedGW)
                                             msg.body.hideViewersAnnotation,
                                             msg.body.presenterPolicy,
     ))
-  }
-
-  def handleWebcamsOnlyForModeratorChangedEvtMsg(msg: WebcamsOnlyForModeratorChangedEvtMsg): Unit = {
-    olgMsgGW.handle(new WebcamsOnlyForModeratorChanged(msg.header.meetingId, msg.body.webcamsOnlyForModerator))
   }
 
   def handleRecordingChapterBreakSysMsg(msg: RecordingChapterBreakSysMsg): Unit = {
@@ -136,7 +150,8 @@ class OldMeetingMsgHdlrActor(val olgMsgGW: OldMessageReceivedGW)
       msg.body.room.lockOnJoinConfigurable,
       msg.body.room.hideViewersCursor,
       msg.body.room.hideViewersAnnotation,
-      msg.body.room.webcamsOnlyForModerator
+      msg.body.room.webcamsOnlyForModerator,
+      msg.body.room.sourcePresentationPageId
     ))
   }
 
@@ -177,10 +192,6 @@ class OldMeetingMsgHdlrActor(val olgMsgGW: OldMessageReceivedGW)
 
   def handleUserLeftVoiceConfToClientEvtMsg(msg: UserLeftVoiceConfToClientEvtMsg): Unit = {
     olgMsgGW.handle(new UserLeftVoice(msg.header.meetingId, msg.body.intId))
-  }
-
-  def handleUnmuteRequestAnswerEvtMsg(msg: UnmuteRequestAnswerEvtMsg): Unit = {
-    olgMsgGW.handle(new UnmuteRequestAnswer(msg.header.meetingId, msg.body.userId))
   }
 
   def handleUserBroadcastCamStartedEvtMsg(msg: UserBroadcastCamStartedEvtMsg): Unit = {
