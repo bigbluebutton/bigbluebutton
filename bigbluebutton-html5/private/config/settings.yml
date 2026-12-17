@@ -44,13 +44,17 @@ public:
         #       leaves out: set one to null to drop it. Keys: guestPolicy
         #       (ASK_MODERATOR, ALWAYS_ACCEPT, ALWAYS_DENY), joinMuted,
         #       publicChat, presenterPolicy (moderatorOnly, requireApproval,
-        #       freeForAll), whiteboard, virtualBackgrounds,
-        #       reactions, raiseHand, polls, breakoutRooms, recording (on means
-        #       allowed).
+        #       freeForAll), whiteboard, shareMicrophone, shareWebcam,
+        #       virtualBackgrounds, reactions, raiseHand, polls, breakoutRooms,
+        #       recording (on means allowed).
         #       These set meeting.roomConfig: reactions sets userReactions and
         #       reactions, polls sets polls and quizzes, recording sets
         #       allowStartStopRecording, and is left out in a room created with
         #       autoStartRecording=true.
+        #       shareMicrophone and shareWebcam lock viewers' media, as the lock
+        #       viewers modal does: off mutes locked viewers and stops their
+        #       webcams, presenters included. Only a mode that sets them lists
+        #       them. Viewers do not see these locks in their own pre-flight.
         #     automatic: webcamsOnlyForModerator and lockOnJoin, both true or
         #       false, applied as set. A null or missing value there leaves the
         #       mode out, and so does a null preset, editable or automatic.

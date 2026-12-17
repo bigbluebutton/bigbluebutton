@@ -184,10 +184,17 @@ export const useRoomModeApplier = (): RoomModeApplier => {
     else if (restores('publicChat')) disablePubChat = baseLock.disablePubChat;
     if (settings.presenterPolicy !== undefined) presenterPolicy = settings.presenterPolicy;
     else if (restores('presenterPolicy')) presenterPolicy = baseLock.presenterPolicy;
+    let { disableMic, disableCam } = current;
+    if (settings.shareMicrophone !== undefined) disableMic = !settings.shareMicrophone;
+    else if (restores('shareMicrophone')) disableMic = baseLock.disableMic;
+    if (settings.shareWebcam !== undefined) disableCam = !settings.shareWebcam;
+    else if (restores('shareWebcam')) disableCam = baseLock.disableCam;
     const next: LockSettingsVariables = {
       ...current,
       disablePubChat,
       presenterPolicy,
+      disableMic,
+      disableCam,
       lockOnJoin: mode.preset.automatic.lockOnJoin,
     };
     // Only the locks that change: the server keeps the others as it has them, so one changed

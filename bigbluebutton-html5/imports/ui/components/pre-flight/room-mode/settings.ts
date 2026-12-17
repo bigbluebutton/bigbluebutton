@@ -19,6 +19,9 @@ export interface RoomModeEditableValues {
   publicChat: boolean;
   presenterPolicy: PresenterPolicy;
   whiteboard: boolean;
+  // Viewers' media, as the lock viewers modal shows it: on means not locked.
+  shareMicrophone: boolean;
+  shareWebcam: boolean;
   // The room's features, kept in meeting.roomConfig: on means allowed.
   virtualBackgrounds: boolean;
   reactions: boolean;
@@ -115,6 +118,14 @@ const intlMessages = defineMessages({
     id: 'app.preFlight.roomMode.settings.whiteboardForEveryone',
     description: 'Room mode setting: everyone can draw on the whiteboard',
   },
+  shareMicrophone: {
+    id: 'app.lock-viewers.microphoneLabel',
+    description: 'Label for the share microphone lock setting',
+  },
+  shareWebcam: {
+    id: 'app.lock-viewers.webcamLabel',
+    description: 'Label for the share webcam lock setting',
+  },
   webcams: {
     id: 'app.lock-viewers.otherViewersWebcamLabel',
     description: 'Label for the see other participants webcam setting',
@@ -161,10 +172,12 @@ interface BaseEditableSetting {
   testId: string;
   // Kept in the lock settings, which a room created with them disabled ignores.
   lockSetting?: true;
+  // Listed only for a mode whose preset sets it.
+  onlyWhenPresetSets?: true;
 }
 
 export interface SwitchSetting extends BaseEditableSetting {
-  id: 'joinMuted' | 'publicChat' | 'whiteboard' | RoomFeatureId;
+  id: 'joinMuted' | 'publicChat' | 'whiteboard' | 'shareMicrophone' | 'shareWebcam' | RoomFeatureId;
   kind: 'switch';
   // Describes the current state, so it follows the switch.
   helper?: { on: MessageDescriptor; off: MessageDescriptor };
@@ -230,6 +243,22 @@ export const EDITABLE_SETTINGS: EditableSetting[] = [
     kind: 'switch',
     label: intlMessages.whiteboard,
     testId: 'Whiteboard',
+  },
+  {
+    id: 'shareMicrophone',
+    kind: 'switch',
+    label: intlMessages.shareMicrophone,
+    testId: 'ShareMicrophone',
+    lockSetting: true,
+    onlyWhenPresetSets: true,
+  },
+  {
+    id: 'shareWebcam',
+    kind: 'switch',
+    label: intlMessages.shareWebcam,
+    testId: 'ShareWebcam',
+    lockSetting: true,
+    onlyWhenPresetSets: true,
   },
   {
     id: 'virtualBackgrounds',
@@ -304,6 +333,13 @@ export const isHiddenWithoutLockSettings = (setting: { lockSetting?: true }): bo
   !!setting.lockSetting && !isLockSettingsAvailable()
 );
 
+// The viewers' media locks are offered only by a mode that sets them, so the
+// modes that leave them out keep their summary.
+export const isLeftOutOfMode = (
+  setting: { id: RoomModeEditableId; onlyWhenPresetSets?: true },
+  preset: RoomModePreset,
+): boolean => !!setting.onlyWhenPresetSets && preset.editable[setting.id] === undefined;
+
 // A feature the create turned off is not offered: no switch can bring it back.
 export const isTurnedOffAtCreate = (setting: { id: string }): boolean => (
   isRoomFeature(setting.id) && roomFeatureKeysAllowedAtCreate(setting.id).length === 0
@@ -357,6 +393,8 @@ export const settingsToApply = (
   leftAsIs.forEach((id) => {
     if (edits[id] === undefined && mode.preset.editable[id] === undefined) delete settings[id];
   });
+  EDITABLE_SETTINGS.filter((setting) => isLeftOutOfMode(setting, mode.preset))
+    .forEach(({ id }) => delete settings[id]);
   EDITABLE_SETTINGS.filter(isTurnedOffAtCreate).forEach(({ id }) => delete settings[id]);
   if (!isChatAvailable()) delete settings.publicChat;
   EDITABLE_SETTINGS.filter(isHiddenWithoutLockSettings).forEach(({ id }) => delete settings[id]);
