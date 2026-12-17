@@ -980,6 +980,7 @@ export const meetingClientSettingsInitialValues: MeetingClientSettings = {
       },
     },
     whiteboard: {
+      insertImagesEnabled: false,
       annotationsQueueProcessInterval: 60,
       cursorInterval: 100,
       pointerDiameter: 5,

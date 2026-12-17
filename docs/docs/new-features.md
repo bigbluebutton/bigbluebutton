@@ -120,8 +120,9 @@ bbb-graphql-middleware, bbb-shared-notes-server, bbb-export-annotations and the 
 
 The archive step copies meeting uploads referenced anywhere in `events.xml` into the raw recording's
 `file-uploads/` directory. Presentation processing copies that directory into its process directory.
-Presentation and video recordings include image attachments that appear in public chat during
-playback. The shared client settings
+The presentation package includes uploads referenced by published whiteboard image shapes and image
+attachments that appear in public chat during playback. The video format includes only the chat
+attachments, and no uploads referenced only by whiteboard shapes. The shared client settings
 `public.fileUpload.maxFileSizeKb` and `public.fileUpload.maxConcurrentUploads` control the per-file size
 shown by the client and the number of simultaneous browser uploads.
 `public.fileUpload.uploadTimeoutMs` sets the deadline for each active upload POST, including reading its response.
@@ -131,6 +132,10 @@ Recent releases:
 - [4.1.0-alpha.1](https://github.com/bigbluebutton/bigbluebutton/releases/tag/v4.1.0-alpha.1)
 
 ### Other notable changes
+
+#### Paste and drop images on the whiteboard
+
+BigBlueButton 4.1 can accept PNG, JPEG, GIF and WebP images pasted or dropped on the whiteboard. Administrators enable it with `public.whiteboard.insertImagesEnabled` in `bbb-html5.yml`; its default is `false`. A meeting can disable it with `disabledFeatures=whiteboardInsertImages`. Uploaded images are included in slide snapshots, annotated PDF exports and presentation recordings when the compatible playback components are installed.
 
 #### Presentation pages have a fixed id
 
