@@ -197,6 +197,11 @@ const getSupportedLayouts = (deviceType) => suportedLayouts.filter(
 
 const isValidSynchronizationLayout = (layout) => layout && LAYOUTS_SYNC[layout] != null;
 
+// Whether the presenter pushes this layout element (LAYOUT_ELEMENTS) to the meeting in
+// this layout, so a change the presenter makes to it applies to every follower too.
+const isLayoutElementPropagated = (layout, element) => !!LAYOUTS_SYNC[layout]
+  ?.[SYNC.PROPAGATE_ELEMENTS]?.includes(element);
+
 const layoutAllowedInSettings = (layout) => layout !== LAYOUT_TYPE.CAMERAS_ONLY
   && layout !== LAYOUT_TYPE.PRESENTATION_ONLY
   && layout !== LAYOUT_TYPE.PARTICIPANTS_AND_CHAT_ONLY
@@ -225,5 +230,5 @@ const isPhoneLandscape = (browser) => deviceInfo.isPhone
 export {
   suportedLayouts, LAYOUTS_SYNC, getSupportedLayouts, isLayoutSupported, layoutAllowedInSettings,
   getWaitLayout, getDeviceType, getInitialSidebarContentPanel,
-  isValidSynchronizationLayout, isPhoneLandscape,
+  isValidSynchronizationLayout, isLayoutElementPropagated, isPhoneLandscape,
 };
