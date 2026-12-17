@@ -47,6 +47,9 @@ public:
         #       freeForAll), whiteboard, virtualBackgrounds,
         #       reactions, raiseHand, polls, breakoutRooms, recording (on means
         #       allowed).
+        #       These set meeting.roomConfig: reactions sets userReactions and
+        #       reactions, polls sets polls and quizzes, recording sets
+        #       allowStartStopRecording.
         #     automatic: webcamsOnlyForModerator and lockOnJoin, both true or
         #       false, applied as set. A null or missing value there leaves the
         #       mode out, and so does a null preset, editable or automatic.
