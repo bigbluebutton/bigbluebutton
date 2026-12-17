@@ -1,4 +1,5 @@
 import React, { Component } from 'react';
+import { v4 as uuid } from 'uuid';
 import PropTypes from 'prop-types';
 import { defineMessages, injectIntl } from 'react-intl';
 import deviceInfo from '/imports/utils/deviceInfo';
@@ -142,15 +143,7 @@ const intlMessages = defineMessages({
   },
   expandAnimations: {
     id: 'app.presentationUploader.expandAnimations',
-    description: 'Whether to expand PowerPoint animations before uploading a PPTX',
-  },
-  expandAnimationsYes: {
-    id: 'app.presentationUploader.expandAnimationsYes',
-    description: 'Expand PowerPoint animations',
-  },
-  expandAnimationsNo: {
-    id: 'app.presentationUploader.expandAnimationsNo',
-    description: 'Do not expand PowerPoint animations',
+    description: 'Choose which PPTX files to expand during upload',
   },
   uploadPptx: {
     id: 'app.presentationUploder.uploadLabel',
@@ -169,7 +162,6 @@ class PresentationUploader extends Component {
     this.state = {
       presentations: props.presentations,
       activeThumbnailId: null, // Initialize activeThumbnailId
-      expandAnimations: false,
       pendingPptxFiles: [],
     };
 
@@ -513,24 +505,35 @@ class PresentationUploader extends Component {
     }
 
     if (pptxFiles.length) {
+      const entries = pptxFiles.map((file) => ({ id: uuid(), file, expand: false }));
       this.setState(({ pendingPptxFiles }) => ({
-        pendingPptxFiles: pendingPptxFiles.concat(pptxFiles),
+        pendingPptxFiles: pendingPptxFiles.concat(entries),
       }));
     }
   }
 
+  handleAnimationChange(id, checked) {
+    this.setState(({ pendingPptxFiles }) => ({
+      pendingPptxFiles: pendingPptxFiles.map((entry) => (
+        entry.id === id ? { ...entry, expand: checked } : entry
+      )),
+    }));
+  }
+
   handlePptxUpload() {
     const { handleFiledrop, intl } = this.props;
-    const { pendingPptxFiles, expandAnimations } = this.state;
+    const { pendingPptxFiles } = this.state;
     if (!pendingPptxFiles.length) return;
 
-    this.setState({ pendingPptxFiles: [], expandAnimations: false }, () => {
-      handleFiledrop(pendingPptxFiles, [], this, intl, intlMessages, expandAnimations);
+    this.setState({ pendingPptxFiles: [] }, () => {
+      const files = pendingPptxFiles.map(({ file }) => file);
+      const filesToExpand = pendingPptxFiles.filter(({ expand }) => expand).map(({ file }) => file);
+      handleFiledrop(files, [], this, intl, intlMessages, filesToExpand);
     });
   }
 
   handlePptxCancel() {
-    this.setState({ pendingPptxFiles: [], expandAnimations: false });
+    this.setState({ pendingPptxFiles: [] });
   }
 
   deepMergeUpdateFileKey(id, key, value) {
@@ -821,7 +824,6 @@ class PresentationUploader extends Component {
     if (!isPresenter) return null;
     const {
       activeThumbnailId,
-      expandAnimations,
       pendingPptxFiles,
     } = this.state;
 
@@ -836,30 +838,20 @@ class PresentationUploader extends Component {
                 {intl.formatMessage(intlMessages.expandAnimations)}
               </Styled.AnimationOptionsLabel>
               <Styled.AnimationFiles>
-                {pendingPptxFiles.map((file, index) => (
-                  <li key={`${file.name}-${index}`}>{file.name}</li>
+                {pendingPptxFiles.map(({ id, file, expand }) => (
+                  <li key={id}>
+                    <Styled.AnimationOption>
+                      <input
+                        type="checkbox"
+                        checked={expand}
+                        onChange={(event) => this.handleAnimationChange(id, event.target.checked)}
+                        data-test="expandPptxAnimations"
+                      />
+                      <span>{file.name}</span>
+                    </Styled.AnimationOption>
+                  </li>
                 ))}
               </Styled.AnimationFiles>
-              <Styled.AnimationOption>
-                <input
-                  type="radio"
-                  name="expandPptxAnimations"
-                  checked={expandAnimations}
-                  onChange={() => this.setState({ expandAnimations: true })}
-                  data-test="expandPptxAnimationsYes"
-                />
-                {intl.formatMessage(intlMessages.expandAnimationsYes)}
-              </Styled.AnimationOption>
-              <Styled.AnimationOption>
-                <input
-                  type="radio"
-                  name="expandPptxAnimations"
-                  checked={!expandAnimations}
-                  onChange={() => this.setState({ expandAnimations: false })}
-                  data-test="expandPptxAnimationsNo"
-                />
-                {intl.formatMessage(intlMessages.expandAnimationsNo)}
-              </Styled.AnimationOption>
               <Styled.AnimationActions>
                 <BBButton
                   variant="secondary"

@@ -104,21 +104,23 @@ const AnimationOptionsLabel = styled.legend`
 `;
 
 const AnimationFiles = styled.ul`
-  max-height: 5rem;
+  max-height: 10rem;
   overflow-y: auto;
   margin: 0.25rem 0 0.5rem;
-  padding-inline-start: 1.25rem;
+  padding: 0;
+  list-style: none;
   overflow-wrap: anywhere;
 `;
 
 const AnimationOption = styled.label`
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 0.35rem;
-  margin-inline-end: 1rem;
+  padding: 0.25rem;
   cursor: pointer;
 
   input {
+    flex-shrink: 0;
     margin: 0;
     accent-color: ${colorPrimary};
   }

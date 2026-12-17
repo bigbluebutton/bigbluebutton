@@ -323,7 +323,7 @@ const useExternalUploadData = () => {
   };
 };
 
-function handleFiledrop(files, files2, that, intl, intlMessages, expandAnimations = false) {
+function handleFiledrop(files, files2, that, intl, intlMessages, filesToExpand = []) {
   if (that) {
     const {
       fileValidMimeTypes,
@@ -357,7 +357,7 @@ function handleFiledrop(files, files2, that, intl, intlMessages, expandAnimation
       return {
         file,
         downloadable: false, // by default new presentations are set not to be downloadable
-        expandAnimations: expandAnimations === true && /\.pptx$/i.test(file.name),
+        expandAnimations: filesToExpand.includes(file) && /\.pptx$/i.test(file.name),
         isRemovable: true,
         presentationId: id,
         name: file.name,
