@@ -72,8 +72,10 @@ class ConnectionController {
   }
 
   // The session tokens this browser joined with, kept in its HTTP session by every join.
+  // Reading them must not open an HTTP session for a request that has none.
   private List<String> httpSessionTokens() {
-    return Collections.list(session.getAttributeNames())
+    def httpSession = request.getSession(false)
+    return httpSession ? Collections.list(httpSession.getAttributeNames()) : []
   }
 
   private UserSession verifySignedFileUrl(String uri, String meetingId, String message) {

@@ -177,6 +177,22 @@ class ConnectionControllerSpec extends Specification implements ControllerUnitTe
     true                || 200
   }
 
+  def "file upload read authorization does not open an HTTP session for a request that has none"() {
+    given:
+    def service = Mock(MeetingService)
+    service.getUserSessionsFromTokens(MEETING_ID, USER_ID, []) >> [:]
+    service.allowsRequestsWithoutSession(MEETING_ID) >> false
+    controller.meetingService = service
+    request.addHeader('x-original-uri', "${FILE_PATH}?u=${USER_ID}&sig=${signature(TOKEN, FILE_PATH)}")
+
+    when:
+    controller.checkFileUploadAuthorization()
+
+    then:
+    response.status == 401
+    request.getSession(false) == null
+  }
+
   def "file upload read authorization rejects another session of the same user"() {
     given:
     def otherToken = 'other-session-token'
