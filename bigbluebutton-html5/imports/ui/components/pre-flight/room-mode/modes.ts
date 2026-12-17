@@ -76,6 +76,8 @@ const EDITABLE_CHECKS: Record<keyof RoomModeEditableValues, (value: unknown) => 
   publicChat: isBoolean,
   presenterPolicy: oneOf(PRESENTATION_POLICY_OPTIONS.map((option) => option.value)),
   whiteboard: isBoolean,
+  shareMicrophone: isBoolean,
+  shareWebcam: isBoolean,
   virtualBackgrounds: isBoolean,
   reactions: isBoolean,
   raiseHand: isBoolean,
