@@ -1006,6 +1006,26 @@ module BigBlueButton
       reactions
     end
 
+    # Whether participant names are anonymized in the processed recording: defaults from
+    # bigbluebutton.yml ('anonymize_chat', 'anonymize_chat_moderators'), overridden per meeting
+    # by the create meta params 'meta_bbb-anonymize-chat' and 'meta_bbb-anonymize-chat-moderators'.
+    # Returns [anonymize, anonymize_moderators]
+    def self.anonymize_settings(events, bbb_props = {})
+      metadata = events.at_xpath('/recording/metadata')
+      anonymize = metadata['bbb-anonymize-chat'] unless metadata.nil?
+      anonymize = bbb_props['anonymize_chat'] if anonymize.nil?
+      anonymize_moderators = metadata['bbb-anonymize-chat-moderators'] unless metadata.nil?
+      anonymize_moderators = bbb_props['anonymize_chat_moderators'] if anonymize_moderators.nil?
+      [anonymize.to_s.casecmp?('true'), anonymize_moderators.to_s.casecmp?('true')]
+    end
+
+    # Display names of the participants keyed by internal user id, anonymized according to
+    # anonymize_settings. Used for chat senders and for the speaker labels of recorded captions.
+    def self.participant_name_map(events, bbb_props = {})
+      anonymize, anonymize_moderators = anonymize_settings(events, bbb_props)
+      anonymize ? anonymous_user_map(events, moderators: anonymize_moderators) : user_name_map(events)
+    end
+
     # Get a list of chat events, with start/end time for segments and recording marks applied.
     # Optionally anonymizes chat participant names.
     # Reads the keys 'anonymize_chat' and 'anonymize_chat_moderators' from bbb_props, but allows
@@ -1030,16 +1050,7 @@ module BigBlueButton
       # Recordings without status events are assumed to have been recorded from the beginning
       record = events.at_xpath('/recording/event[@eventname="RecordStatusEvent"]').nil?
 
-      # Load the anonymize settings; defaults from bigbluebutton.yml, override with meta params
-      metadata = events.at_xpath('/recording/metadata')
-      anonymize_senders = metadata['bbb-anonymize-chat'] unless metadata.nil?
-      anonymize_senders = bbb_props['anonymize_chat'] if anonymize_senders.nil?
-      anonymize_senders = anonymize_senders.to_s.casecmp?('true')
-      anonymize_moderators = metadata['bbb-anonymize-chat-moderators'] unless metadata.nil?
-      anonymize_moderators = bbb_props['anonymize_chat_moderators'] if anonymize_moderators.nil?
-      anonymize_moderators = anonymize_moderators.to_s.casecmp?('true')
-
-      user_map = anonymize_senders ? anonymous_user_map(events, moderators: anonymize_moderators) : user_name_map(events);
+      user_map = participant_name_map(events, bbb_props)
       reaction_emoji = get_chat_reactions(events)
       chats = []
       events.xpath('/recording/event').each do |event|
@@ -1058,6 +1069,7 @@ module BigBlueButton
           chatEmphasizedText = event.at_xpath('./chatEmphasizedText')&.content
           message_id = event.at_xpath('./messageId')&.content
           replyToMessageId = event.at_xpath('./replyToMessageId')&.content
+          attachments = parse_chat_attachments(event.at_xpath('./attachments')&.content)
 
           chats << {
             id: message_id,
@@ -1069,6 +1081,7 @@ module BigBlueButton
             chatEmphasizedText: chatEmphasizedText,
             replyToMessageId: replyToMessageId,
             message: linkify(event.at_xpath('./message').content.strip),
+            attachments: attachments,
             reactions: reaction_emoji[message_id],
             date: date,
           }
@@ -1110,6 +1123,22 @@ module BigBlueButton
       end
 
       chats
+    end
+
+    def self.parse_chat_attachments(value)
+      return [] if value.nil? || value.empty?
+
+      attachments = JSON.parse(value)
+      valid = attachments.is_a?(Array) && attachments.all? do |attachment|
+        attachment.is_a?(Hash) && attachment['url'].is_a?(String) && attachment['name'].is_a?(String)
+      end
+      return attachments if valid
+
+      BigBlueButton.logger.warn('Ignoring invalid chat attachments in recording event')
+      []
+    rescue JSON::ParserError
+      BigBlueButton.logger.warn('Ignoring malformed chat attachments JSON in recording event')
+      []
     end
 
     def self.get_record_status_events(events_xml)

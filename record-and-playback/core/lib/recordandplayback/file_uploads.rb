@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'fileutils'
+require 'cgi'
 require 'net/http'
 require 'uri'
 
@@ -10,6 +11,7 @@ module BigBlueButton
     UUID_PATTERN = '[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}'
     FILE_NAME_REGEX = /\A#{UUID_PATTERN}\.[a-z0-9]{2,5}\z/.freeze
     URL_REGEX = %r{/bigbluebutton/fileUpload/(?<meeting_id>[A-Za-z0-9-]+)/(?<name>#{UUID_PATTERN}\.[a-z0-9]{2,5})}.freeze
+    IMAGE_EXTENSIONS = %w[png jpg jpeg gif webp].freeze
 
     def self.cited_names(text, meeting_id)
       text.to_s.to_enum(:scan, URL_REGEX).filter_map do
@@ -34,6 +36,26 @@ module BigBlueButton
     def self.published_path(src, prefix)
       match = /\A#{URL_REGEX}\z/.match(src.to_s)
       match && "#{prefix}#{match[:name]}"
+    end
+
+    def self.chat_attachment_html(attachment, prefix)
+      path = published_path(attachment['url'], prefix)
+      return if path.nil?
+
+      name = CGI.escapeHTML(attachment['name'].to_s)
+      escaped_path = CGI.escapeHTML(path)
+      extension = File.extname(path).delete_prefix('.')
+      if IMAGE_EXTENSIONS.include?(extension)
+        %(<img src="#{escaped_path}" alt="#{name}" />)
+      else
+        %(<a href="#{escaped_path}" download="#{name}" target="_blank" rel="noopener">#{name}</a>)
+      end
+    end
+
+    def self.chat_message_html(attachments, message, prefix)
+      parts = attachments.filter_map { |attachment| chat_attachment_html(attachment, prefix) }
+      parts << message unless message.to_s.empty?
+      parts.join('<br />')
     end
 
     def self.copy_referenced(from_dir, to_dir, names)

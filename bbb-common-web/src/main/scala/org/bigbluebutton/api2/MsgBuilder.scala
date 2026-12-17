@@ -4,6 +4,7 @@ import org.bigbluebutton.api.messaging.converters.messages._
 import org.bigbluebutton.api.messaging.messages.{ ChatMessageFromApi, RegisterUserSessionToken }
 import org.bigbluebutton.api.service.ServiceUtils
 import org.bigbluebutton.api2.meeting.RegisterUser
+import org.bigbluebutton.api2.util.SpeakerNotesJsonReader
 import org.bigbluebutton.common2.domain.{ DefaultProps, PageVO, PresentationPageConvertedVO, PresentationVO }
 import org.bigbluebutton.common2.msgs._
 import org.bigbluebutton.presentation.imp.PageArtifacts
@@ -105,7 +106,8 @@ object MsgBuilder {
   }
 
   def generatePresentationPage(conference: String, room: String, presId: String, presBaseUrl: String, presDir: String,
-                               pageId: String, num: Int, pageTokenSecret: String = ""): PresentationPageConvertedVO = {
+                               pageId: String, num: Int, pageTokenSecret: String = "",
+                               readSpeakerNotes: Boolean = true): PresentationPageConvertedVO = {
     val pageToken = if (pageTokenSecret.nonEmpty) generatePageToken(conference, room, presId, pageId, pageTokenSecret) else ""
     val tokenParam = if (pageToken.nonEmpty) "?pageToken=" + pageToken else ""
     val thumbUrl = presBaseUrl + "/thumbnail/" + pageId + tokenParam
@@ -130,10 +132,34 @@ object MsgBuilder {
         logger.warn(s"SVG dimensions unresolved from probe (width/height/viewBox absent or unparseable); using defaults ${width.toInt}x${height.toInt} for $pageAbsoluteSvgPath")
     }
 
-    val content = Try {
-      val maxChars: Int = 1024 * 1024 // limit ~1 MB to avoid OOM
-      val pageAbsoluteTxtPath = PageArtifacts.Type.TEXT.file(new File(presDir), pageId).getAbsolutePath
-      Using(Source.fromFile(pageAbsoluteTxtPath, StandardCharsets.UTF_8.name())) { source =>
+    val content = readPageTextFile(PageArtifacts.Type.TEXT.file(new File(presDir), pageId).getAbsolutePath)
+    val (speakerNotes, speakerNotesJson, slideTitle) = if (readSpeakerNotes) {
+      val notesDir = Paths.get(presDir, "speakernotes")
+      (readPageTextFile(notesDir.resolve(s"slide-$num.txt").toString),
+        SpeakerNotesJsonReader.readValidJson(notesDir.resolve(s"slide-$num.json")).getOrElse(""),
+        readPageTextFile(notesDir.resolve(s"slide-$num.title.txt").toString))
+    } else ("", "", "")
+
+    PresentationPageConvertedVO(
+      id = pageId,
+      num = num,
+      urls = urls,
+      content = content,
+      speakerNotes = speakerNotes,
+      speakerNotesJson = speakerNotesJson,
+      slideTitle = slideTitle,
+      current = num == 1,
+      width = width,
+      height = height,
+      pageToken = pageToken
+    )
+  }
+
+  /** Reads a per-page UTF-8 text file, capped at ~1 MB to avoid OOM; a missing or unreadable file yields "". */
+  private def readPageTextFile(path: String): String = {
+    Try {
+      val maxChars: Int = 1024 * 1024
+      Using(Source.fromFile(path, StandardCharsets.UTF_8.name())) { source =>
         val buffer = new StringBuilder
         val iter = source.iter
         var count = 0
@@ -144,17 +170,6 @@ object MsgBuilder {
         buffer.toString()
       }.get
     }.getOrElse("")
-
-    PresentationPageConvertedVO(
-      id = pageId,
-      num = num,
-      urls = urls,
-      content = content,
-      current = num == 1,
-      width = width,
-      height = height,
-      pageToken = pageToken
-    )
   }
 
   def buildPresentationPageConvertedSysMsg(msg: DocPageGeneratedProgress, pageTokenSecret: String = ""): BbbCommonEnvCoreMsg = {

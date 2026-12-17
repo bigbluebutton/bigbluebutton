@@ -59,6 +59,42 @@ copies of `limits.maxFileSizeKb` and `limits.maxConcurrentUploadsPerUser` in
 the same limits. Raising the file-size limit also requires raising `client_max_body_size` in both
 file-upload nginx locations. See [Configure the file upload service](#configure-the-file-upload-service).
 
+`public.fileUpload.uploadTimeoutMs` sets the browser deadline for an active upload POST and its response body. The default is `120000` (120 seconds). The value must be a positive integer of at most `2147483647` milliseconds. Invalid values, including `0`, use the default of `120000`. The deadline is always enabled. Time spent waiting in the queue or requesting an upload token does not count toward this deadline.
+
+#### Chat image attachments
+
+Image attachments in chat are disabled by default. Enable them for every meeting and set the maximum
+number of attachments in one message with an override in `/etc/bigbluebutton/bbb-html5.yml`:
+
+```yaml
+public:
+  chat:
+    maxAttachmentsPerMessage: 10
+    imageAttachments:
+      enabled: true
+```
+
+The value of `maxAttachmentsPerMessage` must be a positive integer; an invalid value falls back to
+`10`. The shared `public.fileUpload.maxFileSizeKb` setting above still limits each image. To apply the
+same configuration from a script, use `yq`:
+
+```bash
+yq eval '.public.chat.imageAttachments.enabled = true' -i /etc/bigbluebutton/bbb-html5.yml
+yq eval '.public.chat.maxAttachmentsPerMessage = 10' -i /etc/bigbluebutton/bbb-html5.yml
+```
+
+For one meeting, pass `chatImageAttachments` in the `disabledFeatures` create parameter to turn the
+surface off. The chat attachment UI exposes these stable classes for custom themes:
+
+- `bbb-chat-attachments`, `bbb-chat-attachments__gallery`
+- `bbb-chat-attachment`, `bbb-chat-attachment--card`, `bbb-chat-attachment__image`
+- `bbb-chat-attachment__preview`, `bbb-chat-attachment__more`, `bbb-chat-attachment__quote`
+- `bbb-chat-form__attach`, `bbb-chat-form__staged-files`, `bbb-chat-form__staged-list`
+- `bbb-chat-form__staged-file`, `bbb-chat-form__staged-thumb`, `bbb-chat-form__staged-remove`
+- `bbb-chat-form__staged-summary`, `bbb-chat-form__staged-progress`
+- `bbb-chat-file-drop`, `bbb-chat-file-drop__box`, `bbb-chat-file-drop__title`, `bbb-chat-file-drop__hint`
+- `bbb-chat-image-viewer`
+
 ### Recording
 
 #### Delete raw data from published recordings
@@ -1429,6 +1465,32 @@ Then copy the font (.ttf) to `/usr/share/fonts/`
 
 That's all! The font will be available on next presentations.
 
+#### Enable the extraction of presentation speaker notes
+
+Speaker notes extraction is disabled by default (`extractPresentationSpeakerNotes=false`), because it adds load to the server on every office presentation conversion. It can be enabled for the whole server (below) or for a single meeting with the `extractPresentationSpeakerNotes=true` parameter of the `create` API call; breakout rooms inherit the value of their parent meeting.
+
+When extraction is enabled and a PowerPoint (`.ppt`, `.pptx`) or OpenDocument (`.odp`) presentation is converted to PDF, the same LibreOffice run that creates the PDF also saves the speaker notes of each visible slide as a UTF-8 file under `speakernotes/slide-N.txt` in the presentation directory. `N` is the corresponding page number in the converted PDF. Hidden slides are skipped, and the notes are discarded if their number differs from the number of PDF pages. A failure to save notes does not prevent presentation conversion. Reading the notes stops at half of the conversion timeout (`officeToPdfConversionTimeout`, 60 seconds by default): when a presentation has more notes than can be read in that time, its notes are dropped and the PDF is still delivered within the timeout.
+
+Speaker notes require the default local LibreOffice conversion (`/usr/share/bbb-libreoffice-conversion/convert-local.sh`). The remote conversion scripts (`convert-remote.sh`, `convert-cool.sh`) only create the PDF, so presentations converted with them have no speaker notes. The local conversion reads the notes with two scripts that the `bbb-libreoffice-docker` package installs in `/usr/share/bbb-libreoffice/speaker-notes/`, owned by root; they are mounted read-only into the LibreOffice container, so the image itself only needs LibreOffice. That run is allowed by a second rule in `/etc/sudoers.d/zzz-bbb-docker-libreoffice`, next to the rule for the plain conversion.
+
+Next to each non-empty `slide-N.txt`, the same run saves `slide-N.json` with the formatting of the notes: paragraphs with their list level and bullet or number marker, and text runs with bold, italic, underline, strikethrough, superscript, subscript, direct text color and highlight. A slide whose formatting cannot be read keeps only its plain text.
+
+The same run also saves `slide-N.title.txt` with the text of the slide's title placeholder (whitespace collapsed to single spaces). It is empty when the slide has no title placeholder, as in many `.ppt` files.
+
+The notes are available through the GraphQL `pres_page_speakerNotes` fields `speakerNotes` (plain text), `speakerNotesJson` (the formatted notes, or null when missing, invalid or larger than 1 MiB in UTF-8) and `slideTitle` (the slide title, or an empty string) to the current presenter and moderators in the meeting. Speaker notes are not stored in the presentation conversion cache (`presentationConversionCacheEnabled`): each conversion saves them again, so they always follow the current `extractPresentationSpeakerNotes` setting.
+
+To enable extraction by default for every meeting, add the following override to `/etc/bigbluebutton/bbb-web.properties`:
+
+```properties
+extractPresentationSpeakerNotes=true
+```
+
+Restart BigBlueButton after changing the setting:
+
+```bash
+sudo bbb-conf --restart
+```
+
 
 #### Change the limit of 300 annotations per page
 
@@ -2100,6 +2162,7 @@ These configs can be set in `/etc/bigbluebutton/bbb-web.properties`. The table i
 | `allowFetchAllRecordings` | When true, `getRecordings` with no `meetingID` returns every recording on the server (potentially large response) | true/false | true |
 | `recordFullDurationMedia` | Whether media (audio, cameras, screen sharing) is captured on its full duration when `record=true`, ignoring the meeting's current paused/running recording state | true/false | false _`overwritable`_ |
 | `notifyRecordingIsOn` | Notify users that recording is on | true/false | false _`overwritable`_ |
+| `extractPresentationSpeakerNotes` | Extract the speaker notes of PowerPoint and OpenDocument presentations during conversion | true/false | false _`overwritable`_ |
 | `lockSettingsDisableCam` | Default lock setting: disable webcams | true/false | false _`overwritable`_ |
 | `lockSettingsDisableMic` | Default lock setting: disable microphones | true/false | false _`overwritable`_ |
 | `lockSettingsDisablePrivateChat` | Default lock setting: disable private chat | true/false | false _`overwritable`_ |
@@ -2294,7 +2357,7 @@ We have not yet noticed visible difference with more than two instances of Hasur
 
 `bbb-file-upload` stores meeting-scoped files under `/var/bigbluebutton/<meeting-id>/file-uploads`. It accepts an upload only after bbb-apps-akka has issued a single-use token for an enabled surface. With the default client settings, no surface is enabled and the service accepts no uploads through nginx.
 
-Override its packaged configuration in `/etc/bigbluebutton/bbb-file-upload.yml`. The defaults limit each file to 5120 KB and 4096 pixels on either side, each meeting to 1000 files, each participant to two concurrent uploads, and the whole service to 16 concurrent uploads. The service also limits each meeting participant to 60 uploads per 60 seconds. Keep `limits.maxFileSizeKb` and `limits.maxConcurrentUploadsPerUser` aligned with the matching client values described in [File uploads](#file-uploads). When increasing `limits.maxFileSizeKb`, also increase `client_max_body_size` in both file-upload nginx locations. The package reinstalls the file containing those locations on every upgrade, so repeat that edit after upgrading.
+Override its packaged configuration in `/etc/bigbluebutton/bbb-file-upload.yml`. The defaults limit each file to 5120 KB and 4096 pixels on either side, each meeting to 1000 files, each participant to two concurrent uploads, and the whole service to 16 concurrent uploads. The service also limits each meeting participant to 60 uploads per 60 seconds. Keep `limits.maxFileSizeKb` and `limits.maxConcurrentUploadsPerUser` aligned with the matching client values described in [File uploads](#file-uploads). When increasing `limits.maxFileSizeKb`, also increase `client_max_body_size` in both file-upload nginx locations. Consider increasing the client's `public.fileUpload.uploadTimeoutMs` for larger files or slower connections. Increasing the size limit does not change the deadline. The package reinstalls the file containing those locations on every upgrade, so repeat that edit after upgrading.
 
 The meeting quota defaults to 100 MB and the participant quota defaults to 25 MB. Set the server defaults with `fileUploadMeetingQuotaMb` and `fileUploadUserQuotaMb` in `/etc/bigbluebutton/bbb-web.properties`, or pass the parameters with the same names to `create`. Both values must be positive integers. Invalid values use the server default. Participant usage is held in the service memory, so restarting the service resets that part of the quota.
 
