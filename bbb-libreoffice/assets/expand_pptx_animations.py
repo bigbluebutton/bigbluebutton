@@ -201,7 +201,7 @@ def write_package(path: Path, files: dict[str, bytes]) -> None:
 def rel_target_to_part(base_part: str, target: str) -> str:
     return posixpath.normpath(
         posixpath.join(posixpath.dirname(base_part), target)
-    )
+    ).lstrip("/")
 
 
 def part_to_rel_target(base_part: str, target_part: str) -> str:
