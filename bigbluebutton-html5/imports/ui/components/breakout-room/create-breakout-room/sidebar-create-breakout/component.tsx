@@ -22,7 +22,11 @@ import { BREAKOUT_ROOM_CREATE } from '../../mutations';
 import { ACTIONS, PANELS } from '/imports/ui/components/layout/enums';
 import { layoutDispatch } from '/imports/ui/components/layout/context';
 import logger from '/imports/startup/client/logger';
-import { getRemainingMeetingTime, isNewTimeValid } from '/imports/ui/core/utils/calculateRemaingTime';
+import {
+  type BreakoutDurationProblem,
+  breakoutDurationProblem,
+  getRemainingMeetingTime,
+} from '/imports/ui/core/utils/calculateRemaingTime';
 import {
   useIsImportPresentationWithAnnotationsFromBreakoutRoomsEnabled,
   useIsImportSharedNotesFromBreakoutRoomsEnabled,
@@ -146,6 +150,10 @@ const intlMessages = defineMessages({
     id: 'app.createBreakoutRoom.minimumDurationWarnBreakout',
     description: 'Warning: minimum breakout duration',
   },
+  timeCannotExceedMainRoom: {
+    id: 'app.createBreakoutRoom.timeCannotExceedMainRoom',
+    description: 'Warning: breakout duration cannot exceed the time left in the meeting',
+  },
   timerHours: {
     id: 'app.createBreakoutRoom.timerHours',
     description: 'Timer hours field label',
@@ -183,9 +191,12 @@ const intlMessages = defineMessages({
 interface CreateTimerPickerProps {
   minBreakoutTime: number;
   onDurationChange: (s: number) => void;
+  durationProblem: BreakoutDurationProblem;
 }
 
-const CreateTimerPicker = React.memo(({ minBreakoutTime, onDurationChange }: CreateTimerPickerProps) => {
+const CreateTimerPicker = React.memo(({
+  minBreakoutTime, onDurationChange, durationProblem,
+}: CreateTimerPickerProps) => {
   const intl = useIntl();
   const [hours, setHours] = useState(0);
   const [minutes, setMinutes] = useState(DEFAULT_SIDEBAR_BREAKOUT_TIME);
@@ -295,12 +306,17 @@ const CreateTimerPicker = React.memo(({ minBreakoutTime, onDurationChange }: Cre
           </Styled.TimeUnitLabel>
         </Styled.TimeUnitContainer>
       </Styled.TimeInputGroup>
-      {duration < minBreakoutTime && (
+      {durationProblem === 'belowMinimum' && (
         <Styled.TimerWarning data-test="minimumDurationWarnBreakout">
           {intl.formatMessage(
             intlMessages.minimumDurationWarnBreakout,
             { timeInMinutes: minBreakoutTime / 60 },
           )}
+        </Styled.TimerWarning>
+      )}
+      {durationProblem === 'exceedsMeeting' && (
+        <Styled.TimerWarning data-test="breakoutDurationExceedsMeeting">
+          {intl.formatMessage(intlMessages.timeCannotExceedMainRoom)}
         </Styled.TimerWarning>
       )}
     </Styled.TimerSection>
@@ -370,7 +386,12 @@ const SidebarCreateBreakout: React.FC<SidebarCreateBreakoutProps> = ({
   const forceRecord = !!lockBreakoutRecordingSetting && isBreakoutRecordable;
 
   const [numberOfRooms, setNumberOfRooms] = useState(MIN_BREAKOUT_ROOMS);
-  const [isDurationValid, setIsDurationValid] = useState(true);
+  const [durationProblem, setDurationProblem] = useState<BreakoutDurationProblem>(() => (
+    breakoutDurationProblem(
+      DEFAULT_SIDEBAR_BREAKOUT_TIME * 60,
+      getRemainingMeetingTime(durationInSeconds, createdTime, timeSync),
+    )
+  ));
   const [moreOptionsOpen, setMoreOptionsOpen] = useState(false);
   const [infoBannerVisible, setInfoBannerVisible] = useState(true);
 
@@ -399,11 +420,33 @@ const SidebarCreateBreakout: React.FC<SidebarCreateBreakoutProps> = ({
   const resetAssignmentsFunction = useRef<() => void>(() => {});
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const breakoutDurationRef = useRef<number>(DEFAULT_SIDEBAR_BREAKOUT_TIME * 60);
+  const meetingTimeRef = useRef({ durationInSeconds, createdTime, timeSync });
+  meetingTimeRef.current = { durationInSeconds, createdTime, timeSync };
+
+  const refreshDurationProblem = useCallback((secs: number) => {
+    const meetingTime = meetingTimeRef.current;
+    const remainingTime = getRemainingMeetingTime(
+      meetingTime.durationInSeconds,
+      meetingTime.createdTime,
+      meetingTime.timeSync,
+    );
+    const next = breakoutDurationProblem(secs, remainingTime);
+    setDurationProblem((prev) => (prev === next ? prev : next));
+  }, []);
 
   const handleDurationChange = useCallback((secs: number) => {
     breakoutDurationRef.current = secs;
-    setIsDurationValid(secs >= MIN_BREAKOUT_TIME);
-  }, []);
+    refreshDurationProblem(secs);
+  }, [refreshDurationProblem]);
+
+  // The meeting clock is not a prop, so re-check once a second while this panel is open.
+  // Otherwise Start stays enabled after the chosen length runs past the time left.
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      refreshDurationProblem(breakoutDurationRef.current);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [refreshDurationProblem]);
 
   const setRoomsRef = useCallback((rooms: Rooms) => { roomsRef.current = rooms; }, []);
   const setMoveRegisterRef = useCallback((moveRegister: moveUserRegistery) => {
@@ -462,10 +505,8 @@ const SidebarCreateBreakout: React.FC<SidebarCreateBreakoutProps> = ({
 
   const handleCreateRoom = useCallback(() => {
     const breakoutDuration = breakoutDurationRef.current;
-    if (breakoutDuration < MIN_BREAKOUT_TIME) return;
-
     const remainingTime = getRemainingMeetingTime(durationInSeconds, createdTime, timeSync);
-    if (!isNewTimeValid(remainingTime, breakoutDuration)) return;
+    if (breakoutDurationProblem(breakoutDuration, remainingTime) !== null) return;
 
     const rooms = roomsRef.current;
     const roomsArray: RoomToWithSettings[] = [];
@@ -537,7 +578,7 @@ const SidebarCreateBreakout: React.FC<SidebarCreateBreakoutProps> = ({
 
   const roomPadNum = (n: number) => n.toString().padStart(2, '0');
 
-  const canStart = isDurationValid && (freeJoin || leastOneUserIsValid);
+  const canStart = durationProblem === null && (freeJoin || leastOneUserIsValid);
 
   const assignBtnProps = useMemo(() => {
     if (assignmentState === 'allAssigned') {
@@ -572,7 +613,10 @@ const SidebarCreateBreakout: React.FC<SidebarCreateBreakoutProps> = ({
   }, [assignmentState]);
 
   const tooltipText = (() => {
-    if (!isDurationValid) {
+    if (durationProblem === 'exceedsMeeting') {
+      return intl.formatMessage(intlMessages.timeCannotExceedMainRoom);
+    }
+    if (durationProblem === 'belowMinimum') {
       return intl.formatMessage(
         intlMessages.minimumDurationWarnBreakout,
         { timeInMinutes: MIN_BREAKOUT_TIME / 60 },
@@ -645,6 +689,7 @@ const SidebarCreateBreakout: React.FC<SidebarCreateBreakoutProps> = ({
       <CreateTimerPicker
         minBreakoutTime={MIN_BREAKOUT_TIME}
         onDurationChange={handleDurationChange}
+        durationProblem={durationProblem}
       />
 
       <Styled.Separator />
