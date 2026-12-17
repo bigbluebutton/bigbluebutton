@@ -1,10 +1,17 @@
 public:
   fileUpload:
-    # Copies of bbb-file-upload limits.maxFileSizeKb and limits.maxConcurrentUploadsPerUser; change them together.
+    # A copy of bbb-file-upload limits.maxFileSizeKb; change them together.
     maxFileSizeKb: 5120
+    # How many uploads one browser tab runs at once. The service limits each participant
+    # (limits.maxConcurrentUploadsPerUser, across all tabs) to the same number by default.
     maxConcurrentUploads: 2
     # Deadline for an active upload POST and its response body, in milliseconds.
     uploadTimeoutMs: 120000
+    # Deadline for getting an upload token (request and wait for the answer), in milliseconds.
+    tokenTimeoutMs: 10000
+    # Wait before an upload that was refused with 403 is sent once more, in milliseconds. The token
+    # can reach the upload check a moment after it reached the browser.
+    tokenRetryDelayMs: 500
   app:
     mobileFontSize: 16px
     desktopFontSize: 14px
@@ -849,7 +856,8 @@ public:
     max_message_length: 5000
     # Maximum number of files in one chat message. A value below 1 means 10.
     maxAttachmentsPerMessage: 10
-    # Lets participants attach images to chat messages. Also needs public.fileUpload enabled and the chatImageAttachments feature not disabled.
+    # Lets participants attach images to chat messages. A meeting can still turn it off with the
+    # chatImageAttachments entry of disabledFeatures.
     imageAttachments:
       enabled: false
     type_system: SYSTEM_MESSAGE

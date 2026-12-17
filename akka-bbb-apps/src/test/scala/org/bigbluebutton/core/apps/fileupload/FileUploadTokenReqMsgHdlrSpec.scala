@@ -2,7 +2,7 @@ package org.bigbluebutton.core.apps.fileupload
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.bigbluebutton.core.apps.groupchats.GroupChatApp
-import org.bigbluebutton.core.models.PresentationUploadTokenRateLimiter
+import org.bigbluebutton.core.models.UploadTokenRateLimiter
 
 class FileUploadTokenReqMsgHdlrSpec extends AnyFlatSpec {
   "file upload surfaces" should "keep group settings and disabled features in one table" in {
@@ -77,15 +77,15 @@ class FileUploadTokenReqMsgHdlrSpec extends AnyFlatSpec {
   }
 
   "file upload refusal rows" should "stop at the per-window cap" in {
-    val limiter = new PresentationUploadTokenRateLimiter
-    val cap = PresentationUploadTokenRateLimiter.MaxRateLimitRowsPerWindow
+    val limiter = new UploadTokenRateLimiter
+    val cap = UploadTokenRateLimiter.MaxRateLimitRowsPerWindow
     (0 until cap).foreach(index =>
       assert(limiter.allowRateLimitRow("user", index, cap, 60000L)))
     assert(!limiter.allowRateLimitRow("user", cap, cap, 60000L))
   }
 
   it should "delete the oldest rows beyond the per-user limit" in {
-    val limiter = new PresentationUploadTokenRateLimiter
+    val limiter = new UploadTokenRateLimiter
     assert(limiter.recordRejectionRow("user", "first", 2).isEmpty)
     assert(limiter.recordRejectionRow("user", "second", 2).isEmpty)
     assert(limiter.recordRejectionRow("user", "third", 2) == Vector("first"))

@@ -14,6 +14,7 @@ import {
 } from '/imports/ui/stylesheets/styled-components/palette';
 import {
   smPaddingX,
+  lgPadding,
   xsPadding,
   borderRadius,
   borderSize,
@@ -123,7 +124,11 @@ const AttachInput = styled.input`
 
 const AttachButton = styled(Button)`
   min-width: auto !important;
-  padding: 8px !important;
+  padding: ${lgPadding} !important;
+
+  [dir="rtl"] & {
+    transform: scaleX(-1);
+  }
 `;
 
 // @ts-ignore - as button comes from JS, we can't provide its props

@@ -11,8 +11,12 @@ import { useIsPinChatMessageEnabled } from '/imports/ui/services/features';
 import { fetchFile, IMAGE_EXTENSIONS } from '/imports/ui/services/file-upload';
 import type { UploadedFile } from '/imports/ui/services/file-upload';
 import logger from '/imports/startup/client/logger';
+import { notify } from '/imports/ui/services/notification';
 
 const intlMessages = defineMessages({
+  downloadFailed: {
+    id: 'app.chat.attachments.downloadFailed',
+  },
   reply: {
     id: 'app.chat.toolbar.reply',
     description: 'reply label',
@@ -92,16 +96,18 @@ const ChatMessageToolbar: React.FC<ChatMessageToolbarProps> = (props) => {
   const chatPinEnabled = useIsPinChatMessageEnabled();
   const SHOW_PIN_MESSAGE_TOOL = window.meetingClientSettings.public.chat.toolbar.includes('pin');
 
-  const showReplyButton = chatReplyEnabled;
-  const showReactionsButton = chatReactionsEnabled;
-  const showEditButton = chatEditEnabled && own && !isCustomPluginMessage;
-  const showDeleteButton = chatDeleteEnabled && (own || amIModerator);
+  // A locked participant can still read the chat, so only the buttons that write to it are hidden.
+  const showReplyButton = chatReplyEnabled && !locked;
+  const showReactionsButton = chatReactionsEnabled && !locked;
+  const showEditButton = chatEditEnabled && own && !isCustomPluginMessage && !locked;
+  const showDeleteButton = chatDeleteEnabled && (own || amIModerator) && !locked;
   const showPinMessageButton = chatPinEnabled && SHOW_PIN_MESSAGE_TOOL
-    && amIModerator && !isCustomPluginMessage && isPublicChat;
+    && amIModerator && !isCustomPluginMessage && isPublicChat && !locked;
   const showDownloadButton = attachments.length > 0;
 
   const downloadAttachments = async (e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
+    let failed = 0;
     await attachments.reduce(async (previousDownload, attachment) => {
       await previousDownload;
       try {
@@ -114,12 +120,14 @@ const ChatMessageToolbar: React.FC<ChatMessageToolbarProps> = (props) => {
         link.click();
         window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
       } catch (error) {
+        failed += 1;
         logger.error({
           logCode: 'chat_attachment_download_failed',
           extraInfo: { error, attachment: attachment.name },
         }, 'Failed to download chat attachment');
       }
     }, Promise.resolve());
+    if (failed > 0) notify(intl.formatMessage(intlMessages.downloadFailed, { count: failed }), 'error');
   };
 
   if ([
@@ -129,7 +137,7 @@ const ChatMessageToolbar: React.FC<ChatMessageToolbarProps> = (props) => {
     showDeleteButton,
     showPinMessageButton,
     showDownloadButton,
-  ].every((showButton) => !showButton) || !hasToolbar || locked || deleted) return null;
+  ].every((showButton) => !showButton) || !hasToolbar || deleted) return null;
 
   const showDivider = (showReplyButton || showReactionsButton || showPinMessageButton)
     && (showEditButton || showDeleteButton);

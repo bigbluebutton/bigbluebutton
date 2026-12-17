@@ -125,6 +125,7 @@ playback. The shared client settings
 `public.fileUpload.maxFileSizeKb` and `public.fileUpload.maxConcurrentUploads` control the per-file size
 shown by the client and the number of simultaneous browser uploads.
 `public.fileUpload.uploadTimeoutMs` sets the deadline for each active upload POST, including reading its response.
+`public.fileUpload.tokenTimeoutMs` and `public.fileUpload.tokenRetryDelayMs` set the deadline for getting the upload token and the wait before an upload refused with 403 is sent once more.
 
 Recent releases:
 
@@ -216,6 +217,8 @@ These changes apply to the client configuration file (`/etc/bigbluebutton/bbb-ht
 - `public.fileUpload.maxFileSizeKb` (default `5120`) - the maximum file size the client accepts before upload, in kilobytes.
 - `public.fileUpload.maxConcurrentUploads` (default `2`) - the maximum number of uploads the client starts at the same time.
 - `public.fileUpload.uploadTimeoutMs` (default `120000`) - the deadline in milliseconds for an active upload POST and its response body.
+- `public.fileUpload.tokenTimeoutMs` (default `10000`) - the deadline in milliseconds for getting an upload token.
+- `public.fileUpload.tokenRetryDelayMs` (default `500`) - the wait in milliseconds before an upload refused with 403 is sent once more.
 
 ### Override file location changes
 

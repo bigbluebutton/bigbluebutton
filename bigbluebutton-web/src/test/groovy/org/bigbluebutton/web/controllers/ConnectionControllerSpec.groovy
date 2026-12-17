@@ -140,7 +140,7 @@ class ConnectionControllerSpec extends Specification implements ControllerUnitTe
     given:
     def current = userSession()
     def service = Mock(MeetingService)
-    service.getUserSessionsWithUserId(MEETING_ID, USER_ID) >> [(TOKEN): current]
+    service.getUserSessionsFromTokens(MEETING_ID, USER_ID, _) >> [(TOKEN): current]
     service.getUserSessionWithSessionToken(TOKEN) >> current
     controller.meetingService = service
     session[TOKEN] = TOKEN
@@ -157,6 +157,8 @@ class ConnectionControllerSpec extends Specification implements ControllerUnitTe
     given:
     def current = userSession()
     def service = Mock(MeetingService)
+    service.getUserSessionsFromTokens(MEETING_ID, USER_ID, _) >> [:]
+    service.allowsRequestsWithoutSession(MEETING_ID) >> allowWithoutSession
     service.getUserSessionsWithUserId(MEETING_ID, USER_ID) >> [(TOKEN): current]
     service.getUserSessionWithSessionToken(TOKEN) >> current
     service.getAllowRequestsWithoutSession(TOKEN) >> allowWithoutSession
@@ -175,12 +177,28 @@ class ConnectionControllerSpec extends Specification implements ControllerUnitTe
     true                || 200
   }
 
+  def "file upload read authorization does not open an HTTP session for a request that has none"() {
+    given:
+    def service = Mock(MeetingService)
+    service.getUserSessionsFromTokens(MEETING_ID, USER_ID, []) >> [:]
+    service.allowsRequestsWithoutSession(MEETING_ID) >> false
+    controller.meetingService = service
+    request.addHeader('x-original-uri', "${FILE_PATH}?u=${USER_ID}&sig=${signature(TOKEN, FILE_PATH)}")
+
+    when:
+    controller.checkFileUploadAuthorization()
+
+    then:
+    response.status == 401
+    request.getSession(false) == null
+  }
+
   def "file upload read authorization rejects another session of the same user"() {
     given:
     def otherToken = 'other-session-token'
     def other = userSession(otherToken)
     def service = Mock(MeetingService)
-    service.getUserSessionsWithUserId(MEETING_ID, USER_ID) >> [(TOKEN): userSession(), (otherToken): other]
+    service.getUserSessionsFromTokens(MEETING_ID, USER_ID, _) >> [(TOKEN): userSession()]
     service.getUserSessionWithSessionToken(otherToken) >> other
     controller.meetingService = service
     session[TOKEN] = TOKEN
@@ -197,7 +215,7 @@ class ConnectionControllerSpec extends Specification implements ControllerUnitTe
     given:
     def current = userSession()
     def service = Mock(MeetingService)
-    service.getUserSessionsWithUserId(MEETING_ID, USER_ID) >> [(TOKEN): current]
+    service.getUserSessionsFromTokens(MEETING_ID, USER_ID, _) >> [(TOKEN): current]
     service.getUserSessionWithSessionToken(TOKEN) >> null
     controller.meetingService = service
     session[TOKEN] = TOKEN
@@ -220,14 +238,14 @@ class ConnectionControllerSpec extends Specification implements ControllerUnitTe
     def user = Mock(User)
     def service = Mock(MeetingService)
     service.getFileUploadToken('upload-token') >> uploadToken
-    service.getUserSessionsWithUserId(MEETING_ID, USER_ID) >> [(TOKEN): current]
+    service.getUserSessionsFromTokens(MEETING_ID, USER_ID, _) >> [(TOKEN): current]
     service.getUserSessionWithSessionToken(TOKEN) >> current
     service.getMeeting(MEETING_ID) >> meeting
     meeting.getUserById(USER_ID) >> user
     meeting.isForciblyEnded() >> false
     user.hasLeft() >> false
     service.consumeFileUploadToken('upload-token', uploadToken) >> uploadToken
-    service.fileUploadQuotaHeaders(meeting, current) >> [
+    service.fileUploadQuotaHeaders(meeting, current, _) >> [
       'Meeting-Quota-Mb': '100', 'User-Quota-Mb': '25', 'Quota-User-Id': 'quota-id'
     ]
     controller.meetingService = service
@@ -260,7 +278,7 @@ class ConnectionControllerSpec extends Specification implements ControllerUnitTe
     def user = Mock(User)
     def service = Mock(MeetingService)
     service.getFileUploadToken('upload-token') >> uploadToken
-    service.getUserSessionsWithUserId(MEETING_ID, USER_ID) >> [(TOKEN): current]
+    service.getUserSessionsFromTokens(MEETING_ID, USER_ID, _) >> [(TOKEN): current]
     service.getUserSessionWithSessionToken(TOKEN) >> current
     service.getMeeting(MEETING_ID) >> meeting
     meeting.getUserById(USER_ID) >> user
@@ -296,14 +314,14 @@ class ConnectionControllerSpec extends Specification implements ControllerUnitTe
     def user = Mock(User)
     def service = Mock(MeetingService)
     service.getFileUploadToken('upload-token') >>> [uploadToken, uploadToken]
-    service.getUserSessionsWithUserId(MEETING_ID, USER_ID) >> [(TOKEN): current]
+    service.getUserSessionsFromTokens(MEETING_ID, USER_ID, _) >> [(TOKEN): current]
     service.getUserSessionWithSessionToken(TOKEN) >> current
     service.getMeeting(MEETING_ID) >> meeting
     meeting.getUserById(USER_ID) >> user
     meeting.isForciblyEnded() >> false
     user.hasLeft() >> false
     service.consumeFileUploadToken('upload-token', uploadToken) >>> [uploadToken, null]
-    service.fileUploadQuotaHeaders(meeting, current) >> [
+    service.fileUploadQuotaHeaders(meeting, current, _) >> [
       'Meeting-Quota-Mb': '100', 'User-Quota-Mb': '25', 'Quota-User-Id': 'quota-id'
     ]
     controller.meetingService = service
@@ -347,8 +365,9 @@ class ConnectionControllerSpec extends Specification implements ControllerUnitTe
     }
 
     expect:
-    service.fileUploadQuotaHeaders(regularMeeting, parentFirst)['Quota-User-Id'] == DigestUtils.sha256Hex('stable-external-user')
-    service.fileUploadQuotaHeaders(breakoutMeeting, breakoutSession)['Quota-User-Id'] == DigestUtils.sha256Hex('stable-external-user')
+    service.fileUploadQuotaHeaders(regularMeeting, parentFirst, ['parent-1'])['Quota-User-Id'] == DigestUtils.sha256Hex('stable-external-user')
+    service.fileUploadQuotaHeaders(breakoutMeeting, breakoutSession, ['breakout', 'parent-1'])['Quota-User-Id'] == DigestUtils.sha256Hex('stable-external-user')
+    service.fileUploadQuotaHeaders(breakoutMeeting, breakoutSession, ['breakout'])['Quota-User-Id'] == DigestUtils.sha256Hex('stable-external-user')
 
     when: 'the parent session is replaced by a rejoin with the same user id'
     service.removeUserSessionWithSessionToken('parent-1')
@@ -357,12 +376,12 @@ class ConnectionControllerSpec extends Specification implements ControllerUnitTe
     service.addUserSession('parent-2', parentRejoin)
 
     then:
-    service.fileUploadQuotaHeaders(breakoutMeeting, breakoutSession)['Quota-User-Id'] == DigestUtils.sha256Hex('stable-external-user')
+    service.fileUploadQuotaHeaders(breakoutMeeting, breakoutSession, ['breakout', 'parent-2'])['Quota-User-Id'] == DigestUtils.sha256Hex('stable-external-user')
 
     when: 'the parent session is absent'
     service.removeUserSessionWithSessionToken('parent-2')
 
     then: 'the breakout identity is the documented fallback and the service logs its warning'
-    service.fileUploadQuotaHeaders(breakoutMeeting, breakoutSession)['Quota-User-Id'] == DigestUtils.sha256Hex("${USER_ID}-1")
+    service.fileUploadQuotaHeaders(breakoutMeeting, breakoutSession, ['breakout'])['Quota-User-Id'] == DigestUtils.sha256Hex("${USER_ID}-1")
   }
 }

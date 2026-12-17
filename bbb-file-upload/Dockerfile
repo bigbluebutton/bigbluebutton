@@ -14,6 +14,6 @@ COPY --from=build /app/package.json ./package.json
 COPY --from=build /app/config ./config
 ENV SERVER_HOST=0.0.0.0
 USER bigbluebutton
-EXPOSE 8094
-HEALTHCHECK CMD node -e "fetch('http://127.0.0.1:8094/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
+EXPOSE 8095
+HEALTHCHECK CMD node -e "fetch('http://127.0.0.1:8095/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
 CMD ["node", "dist/index.js"]

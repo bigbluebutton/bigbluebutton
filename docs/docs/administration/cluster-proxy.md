@@ -214,7 +214,7 @@ browser should ask for access permission only once.
 
 ### File uploads
 
-Route `/bigbluebutton/fileUpload/` to the same BigBlueButton server as the participant's meeting. Upload and read requests use credentials and a signed query, so the proxy must preserve the query string and cookies. The proxy may set the allowed CORS origin through the existing `$bbb_cors_origin` mechanism. Do not expose port 8094: it has no participant authentication and is intended only for nginx and trusted server-side consumers.
+Route `/bigbluebutton/fileUpload/` to the same BigBlueButton server as the participant's meeting. Upload and read requests use credentials and a signed query, so the proxy must preserve the query string and cookies. The proxy may set the allowed CORS origin through the existing `$bbb_cors_origin` mechanism. Do not expose port 8095: it has no participant authentication and is intended only for nginx and trusted server-side consumers.
 
 ### Security
 

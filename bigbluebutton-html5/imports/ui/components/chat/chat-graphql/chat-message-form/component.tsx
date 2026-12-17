@@ -70,14 +70,15 @@ import {
   FILE_TYPES, FileUploadError, lastExtension, uploadErrorMessage, uploadFile,
 } from '/imports/ui/services/file-upload';
 import StagedFiles, { StagedFile } from './staged-files/component';
+import {
+  maxAttachmentsPerMessage, stagedFilesByChat, uploadAbortByChat, uploadsInFlightByChat,
+} from './staged-uploads';
 import { enabledAttachmentGroups, FileUploadGroup } from './attachment-groups';
 import { CHAT_FILES_DROPPED } from '../file-drop/component';
 
 const CLOSED_CHAT_LIST_KEY = 'closedChatList';
 const START_TYPING_THROTTLE_INTERVAL = 1000;
 const MENTIONS_FALLBACK = meetingClientSettingsInitialValues.public.chat.mentions;
-const stagedFilesByChat = new Map<string, StagedFile[]>();
-const uploadsInFlightByChat = new Set<string>();
 type UploadStateListener = (error: string | null, syncDraft?: boolean, submittedText?: string) => void;
 const uploadStateListenersByChat = new Map<string, Set<UploadStateListener>>();
 
@@ -128,6 +129,11 @@ const messages = defineMessages({
   errorOnSendMessage: {
     id: 'app.chat.errorOnSendMessage',
   },
+  attachmentsSendFailed: { id: 'app.chat.attachments.sendFailed' },
+  cancelUploadLabel: { id: 'app.chat.attachments.cancel' },
+  filesRefused_editing: { id: 'app.chat.attachments.refused.editing' },
+  filesRefused_uploading: { id: 'app.chat.attachments.refused.uploading' },
+  filesRefused_unavailable: { id: 'app.chat.attachments.refused.unavailable' },
   errorServerDisconnected: {
     id: 'app.chat.disconnected',
   },
@@ -204,10 +210,14 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
   const { isMobile } = deviceInfo;
   const prevChatId = usePreviousValue(chatId);
   const messageRef = useRef<string>('');
+  const errorRef = useRef<string | null>(null);
+  const uploadingRefusalRef = useRef<string>('');
   const messageBeforeEditingRef = useRef<string | null>(null);
   const currentChatIdRef = useRef(chatId);
   currentChatIdRef.current = chatId;
   messageRef.current = message;
+  errorRef.current = error;
+  uploadingRefusalRef.current = intl.formatMessage(messages.filesRefused_uploading);
   const updateUnsentMessages = (chatId: string, message: string) => {
     const unsentMessages = Storage.getItem('unsentMessages') as Record<string, string> || {};
     unsentMessages[chatId] = message;
@@ -234,6 +244,15 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
       if (!uploadInFlight && uploadError && currentChatIdRef.current === chatId) {
         setError(uploadError);
         setHasErrors(true);
+      } else if (
+        !uploadInFlight
+        && !uploadError
+        && currentChatIdRef.current === chatId
+        && errorRef.current === uploadingRefusalRef.current
+      ) {
+        // The upload the refusal talks about is over, so the refusal is stale.
+        setError(null);
+        setHasErrors(false);
       }
     };
     const listeners = uploadStateListenersByChat.get(chatId) ?? new Set();
@@ -268,8 +287,7 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
   const groups = enabledAttachmentGroups(imageAttachmentsEnabled)
     .filter(({ enabled }) => enabled).map(({ group }) => group);
   const attachmentsEnabled = groups.length > 0;
-  const maxAttachments = Number.isInteger(CHAT_CONFIG.maxAttachmentsPerMessage)
-    && CHAT_CONFIG.maxAttachmentsPerMessage > 0 ? CHAT_CONFIG.maxAttachmentsPerMessage : 10;
+  const maxAttachments = maxAttachmentsPerMessage();
 
   const replaceStagedFiles = (files: StagedFile[], targetChatId = chatId) => {
     stagedFilesByChat.set(targetChatId, files);
@@ -283,8 +301,21 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
     replaceStagedFiles([], targetChatId);
   };
 
+  const refuseFiles = (reason: 'editing' | 'uploading' | 'unavailable') => {
+    setError(intl.formatMessage(messages[`filesRefused_${reason}`]));
+    setHasErrors(true);
+    return false;
+  };
+
+  const focusTextArea = (targetChatId = chatId) => {
+    if (!isMobile && currentChatIdRef.current === targetChatId) textAreaRef.current?.textarea.focus();
+  };
+
   const stageFiles = (fileList: FileList | File[]) => {
-    if (!attachmentsEnabled || disabled || partnerIsLoggedOut || editingMessage.current || uploadingFiles) return false;
+    if (!attachmentsEnabled) return false;
+    if (disabled || partnerIsLoggedOut) return refuseFiles('unavailable');
+    if (editingMessage.current) return refuseFiles('editing');
+    if (uploadingFiles) return refuseFiles('uploading');
     const current = stagedFilesByChat.get(chatId) ?? [];
     const available = Math.max(0, maxAttachments - current.length);
     const accepted: StagedFile[] = [];
@@ -789,17 +820,19 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
           }
         } else {
           const mutationChatId = submitChatId === PUBLIC_CHAT_ID ? PUBLIC_GROUP_CHAT_ID : submitChatId;
+          const uploadController = new AbortController();
+          uploadAbortByChat.set(submitChatId, uploadController);
+          const uploaded = [...submitFiles];
           try {
             uploadsInFlightByChat.add(submitChatId);
             updateUnsentMessages(submitChatId, msg);
             notifyUploadState(submitChatId);
-            const uploaded = [...submitFiles];
             const uploadResults = await Promise.allSettled(uploaded.map(async (item, index) => {
               if (!item.result && item.file) {
                 uploaded[index] = {
                   ...item,
                   result: await uploadFile(item.file, {
-                    surface: 'chat', chatId: mutationChatId, groups,
+                    surface: 'chat', chatId: mutationChatId, groups, signal: uploadController.signal,
                   }),
                 };
                 replaceStagedFiles([...uploaded], submitChatId);
@@ -808,6 +841,24 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
             const failedUpload = uploadResults.find((result) => result.status === 'rejected');
             if (failedUpload?.status === 'rejected') throw failedUpload.reason;
             replaceStagedFiles(uploaded, submitChatId);
+          } catch (uploadError) {
+            const failedName = (stagedFilesByChat.get(submitChatId) ?? submitFiles)
+              .find(({ result }) => !result)?.file?.name ?? submitFiles[0]?.file?.name ?? '';
+            const fileError = uploadError instanceof FileUploadError
+              ? uploadError : new FileUploadError('upload-failed');
+            uploadAbortByChat.delete(submitChatId);
+            uploadsInFlightByChat.delete(submitChatId);
+            // Cancelling is the participant's own decision, so it is not reported as an error.
+            notifyUploadState(
+              submitChatId,
+              fileError.reason === 'cancelled' ? null : uploadErrorMessage(intl, fileError, failedName),
+            );
+            focusTextArea(submitChatId);
+            return;
+          }
+          uploadAbortByChat.delete(submitChatId);
+          // The files are uploaded and stay staged, with their results, if the message is refused.
+          try {
             await chatSendMessage({
               variables: {
                 chatMessageInMarkdownFormat: msg,
@@ -821,14 +872,15 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
             });
             discardStagedFiles(uploaded, submitChatId);
             sendCancelEvents();
-          } catch (uploadError) {
-            const failedName = (stagedFilesByChat.get(submitChatId) ?? submitFiles)
-              .find(({ result }) => !result)?.file?.name ?? submitFiles[0]?.file?.name ?? '';
-            const fileError = uploadError instanceof FileUploadError
-              ? uploadError : new FileUploadError('upload-failed');
-            const errorMessage = uploadErrorMessage(intl, fileError, failedName);
+          } catch (sendError) {
+            const error = sendError instanceof Error ? sendError : new Error(String(sendError));
+            logger.error({
+              logCode: 'chat_send_message_error',
+              extraInfo: { errorMessage: error.message },
+            }, `Sending the message failed: ${error.message}`);
             uploadsInFlightByChat.delete(submitChatId);
-            notifyUploadState(submitChatId, errorMessage);
+            notifyUploadState(submitChatId, intl.formatMessage(messages.attachmentsSendFailed));
+            focusTextArea(submitChatId);
             return;
           }
         }
@@ -850,6 +902,7 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
         if ((unsentMessages[submitChatId] || '') === msg) updateUnsentMessages(submitChatId, '');
         uploadsInFlightByChat.delete(submitChatId);
         notifyUploadState(submitChatId, null, msg);
+        focusTextArea(submitChatId);
       }
     };
 
@@ -1028,6 +1081,7 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
             files={stagedFiles}
             maxFiles={maxAttachments}
             uploading={uploadingFiles}
+            onCancel={() => uploadAbortByChat.get(chatId)?.abort()}
             onRemove={(id) => {
               const item = stagedFiles.find((candidate) => candidate.id === id);
               if (item?.previewUrl.startsWith('blob:')) URL.revokeObjectURL(item.previewUrl);
@@ -1062,7 +1116,7 @@ const ChatMessageForm: React.FC<ChatMessageFormProps> = ({
               autoCorrect="off"
               autoComplete="off"
               spellCheck="true"
-              disabled={disabled || partnerIsLoggedOut || uploadingFiles}
+              disabled={disabled || partnerIsLoggedOut}
               value={message}
               onFocus={() => {
                 window.dispatchEvent(new CustomEvent(PluginSdk.ChatFormUiDataNames.CHAT_INPUT_IS_FOCUSED, {
