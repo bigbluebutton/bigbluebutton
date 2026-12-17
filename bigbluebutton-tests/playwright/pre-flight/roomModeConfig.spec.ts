@@ -37,4 +37,9 @@ test.describe.parallel('Room modes declared in the settings: edge cases', { tag:
     const config = new RoomModeConfig(browser, context);
     await config.leavesMediaLocksOutWhenDisabled(page, { testInfo });
   });
+
+  test('A tapped mode shows its summary on a phone with four modes', async ({ browser, context, page }, testInfo) => {
+    const config = new RoomModeConfig(browser, context);
+    await config.showsSummaryOfPickWithFourModes(page, { testInfo });
+  });
 });

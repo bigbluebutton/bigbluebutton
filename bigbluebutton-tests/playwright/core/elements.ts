@@ -336,6 +336,7 @@ export const elements = {
   preFlightRoomModeAulaMagna: '[data-test="preFlightRoomModeAulaMagna"]',
   preFlightRoomModeLecture: '[data-test="preFlightRoomModeLecture"]',
   preFlightRoomModeDebate: '[data-test="preFlightRoomModeDebate"]',
+  preFlightRoomModeThesisDefense: '[data-test="preFlightRoomModeThesisDefense"]',
   preFlightRoomModeCard: '[role="radio"][data-test^="preFlightRoomMode"]',
   preFlightRoomModeIllustration: '[data-test="preFlightRoomModeIllustration"]',
   preFlightRoomModeEmptyState: '[data-test="preFlightRoomModeEmptyState"]',
