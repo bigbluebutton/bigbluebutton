@@ -1,7 +1,6 @@
 import styled from 'styled-components';
 import {
   colorBorder,
-  colorBorderSurface,
   colorGray,
   colorPrimary,
   colorText,

@@ -6,7 +6,6 @@ import { useMutation } from '@apollo/client';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import MenuItem from '@mui/material/MenuItem';
 import { Input } from '/imports/ui/components/layout/layoutTypes';
-import { BBBToggle } from '@bigbluebutton/bbb-ui-components-react/Toggle';
 import Styled from './styles';
 import {
   CameraBrightnessInput,

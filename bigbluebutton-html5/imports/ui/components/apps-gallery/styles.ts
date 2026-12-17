@@ -3,7 +3,6 @@ import {
   appsGalleryOutlineColorSurface,
   colorBlueAux,
   colorBorder,
-  colorBorderSurface,
   colorPrimary,
   colorWhite,
   colorWhiteSurface,

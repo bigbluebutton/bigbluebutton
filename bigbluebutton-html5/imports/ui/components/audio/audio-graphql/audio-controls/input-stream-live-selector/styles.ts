@@ -8,7 +8,6 @@ import {
   colorDanger,
   colorGrayDark,
   colorOffWhite,
-  colorPrimary,
   colorSuccess,
   colorWhiteBorder,
 } from '/imports/ui/stylesheets/styled-components/palette';

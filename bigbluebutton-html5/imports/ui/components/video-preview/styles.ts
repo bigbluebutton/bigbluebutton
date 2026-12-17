@@ -11,7 +11,6 @@ import {
   colorBlack,
   colorBorder,
   colorGrayLabel,
-  colorGrayLighterText,
   colorGrayLight,
   colorGrayLightest,
   colorPrimary,

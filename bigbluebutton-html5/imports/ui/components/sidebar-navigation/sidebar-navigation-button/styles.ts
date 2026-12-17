@@ -6,7 +6,6 @@ import {
   navigationSidebarIconSizeSmallHeight,
 } from '/imports/ui/stylesheets/styled-components/general';
 import {
-  colorPrimary,
   activeFocusRingColor,
   colorGrayIcons,
   colorGrayLightest,
