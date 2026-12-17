@@ -49,7 +49,7 @@ test.describe('Uploaded caption track', { tag: '@nightly' }, () => {
       .toEqual(['de-DE', LIVE_CAPTION_LOCALE].sort());
     expect(await playbackCaptionText(recordId, 'de-DE'), 'the playback should have the uploaded text').toBe(uploaded);
     expect(await playbackCaptionText(recordId, LIVE_CAPTION_LOCALE), 'the playback should keep the live caption').toBe(
-      liveCaption,
+      `Moderator: ${liveCaption}`,
     );
   });
 });

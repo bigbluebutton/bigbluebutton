@@ -28,6 +28,7 @@ import java.util.regex.Pattern;
 
 import com.google.gson.*;
 import org.bigbluebutton.api.domain.*;
+import org.bigbluebutton.api.model.request.CreateMeeting;
 import org.bigbluebutton.api.util.PluginUtils;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
@@ -116,6 +117,7 @@ public class ParamsProcessorUtil {
     private Integer maxPluginManifestsFetchUrlPayloadSize;
     private String html5PluginSdkVersion;
     private boolean defaultNotifyRecordingIsOn = false;
+    private boolean defaultExtractPresentationSpeakerNotes = false;
     private boolean defaultKeepEvents = false;
     private Boolean useDefaultLogo;
     private Boolean useDefaultDarkLogo;
@@ -784,6 +786,11 @@ public class ParamsProcessorUtil {
             notifyRecordingIsOn = Boolean.parseBoolean(params.get(ApiParams.NOTIFY_RECORDING_IS_ON));
         }
 
+        Boolean extractPresentationSpeakerNotes = defaultExtractPresentationSpeakerNotes;
+        if (!StringUtils.isEmpty(params.get(ApiParams.EXTRACT_PRESENTATION_SPEAKER_NOTES))) {
+            extractPresentationSpeakerNotes = Boolean.parseBoolean(params.get(ApiParams.EXTRACT_PRESENTATION_SPEAKER_NOTES));
+        }
+
         String notifyRecordingAppend = "";
         if (!StringUtils.isBlank(params.get(ApiParams.NOTIFY_RECORDING_APPEND))) {
             notifyRecordingAppend = ParamsUtil.stripControlChars(params.get(ApiParams.NOTIFY_RECORDING_APPEND));
@@ -925,6 +932,18 @@ public class ParamsProcessorUtil {
             presentationUploadExternalUrl = params.get(ApiParams.PRESENTATION_UPLOAD_EXTERNAL_URL);
         }
 
+        // CreateMeeting validates it sanitized, so it is stored sanitized.
+        String roomMode = "";
+        if (!StringUtils.isEmpty(params.get(ApiParams.ROOM_MODE))) {
+            roomMode = ParamsUtil.sanitizeString(params.get(ApiParams.ROOM_MODE));
+        }
+        // Validation sanitizes the keys too, so the value it checked can come from
+        // another key that sanitizes to roomMode.
+        if (!roomMode.matches(CreateMeeting.ROOM_MODE_PATTERN)) {
+            log.warn("Invalid param [roomMode] for meeting=[{}]", internalMeetingId);
+            roomMode = "";
+        }
+
         String meetingLayout = defaultMeetingLayout;
 
         ArrayList<Group> groups = processGroupsParams(params);
@@ -1026,9 +1045,11 @@ public class ParamsProcessorUtil {
                 .withHtml5PluginSdkVersion(html5PluginSdkVersion)
                 .withDisabledFeatures(listOfDisabledFeatures)
                 .withNotifyRecordingIsOn(notifyRecordingIsOn)
+                .withExtractPresentationSpeakerNotes(extractPresentationSpeakerNotes)
                 .withNotifyRecordingAppend(notifyRecordingAppend)
                 .withPresentationUploadExternalDescription(presentationUploadExternalDescription)
                 .withPresentationUploadExternalUrl(presentationUploadExternalUrl)
+                .withRoomMode(roomMode)
                 .build();
 
         if (!StringUtils.isEmpty(params.get(ApiParams.MODERATOR_ONLY_MESSAGE))) {
@@ -1946,6 +1967,10 @@ public class ParamsProcessorUtil {
 
 	public void setNotifyRecordingIsOn(Boolean notifyRecordingIsOn) {
 		this.defaultNotifyRecordingIsOn = notifyRecordingIsOn;
+	}
+
+	public void setExtractPresentationSpeakerNotes(Boolean extractPresentationSpeakerNotes) {
+		this.defaultExtractPresentationSpeakerNotes = extractPresentationSpeakerNotes;
 	}
 
 	public void setPresentationUploadExternalDescription(String presentationUploadExternalDescription) {

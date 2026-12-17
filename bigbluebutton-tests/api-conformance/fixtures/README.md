@@ -14,15 +14,19 @@ is the same file, with the request recorded under `<key>`.
   - `two-pages.pdf` (`pdf-text-order-poll-2p.pdf`): a PDF of two pages;
   - `image.png` (`img-png-alpha.png`): an image, which converts to one page;
   - `slides.odp` (`off-odp-one-slide.odp`): an Office document of one slide;
+  - `slides-notes.odp`: `slides.odp` with the speaker note "Speaker note
+    marker" on its slide, saved by LibreOffice;
   - `drawing.svg` (`img-svg-upload.svg`): a type bbb-web doesn't accept;
   - `hidden-slides.pptx` (`off-pptx-one-slide.pptx` with its slide
     hidden): a deck bbb-web's Office pre-check refuses, since it shows no
     slide;
 
-  and three that suite has no counterpart for:
+  and four that suite has no counterpart for:
   - `empty.pdf`: an empty file;
   - `large-image.png`: a 2100×1600 image of one colour, over bbb-web's
     largest image (2048×1536), which bbb-web shrinks before converting;
+  - `wide-image.png`: a 2400×1000 image of two colours, wider than that
+    largest image but not taller;
   - `no-content.docx`: an Office package holding only its
     `[Content_Types].xml`, which bbb-web takes for a Word document and
     LibreOffice can't convert.
@@ -55,6 +59,10 @@ is the same file, with the request recorded under `<key>`.
 - `recordings/`: recordings in every state, laid out like
   `/var/bigbluebutton`, which the tap installs and restores (see its
   README). The sink serves them too, which nothing uses.
+- `schemas/`: the response schemas, one per call or route and body
+  format, which `bbb-conform schemas` makes from `golden/bbb-web/` and
+  `validate --golden` checks against it (see the main README, "Response
+  schemas"). Don't edit them by hand.
 
 `generated/` is the sink's: `fixtures/generated/<name>?_size=N` is a file
 of N bytes made for the request, never a file here. Use it for anything

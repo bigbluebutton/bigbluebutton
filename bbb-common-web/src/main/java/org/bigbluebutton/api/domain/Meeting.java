@@ -56,6 +56,7 @@ public class Meeting {
 	private String learningDashboardAccessToken;
 	private ArrayList<String> disabledFeatures;
 	private Boolean notifyRecordingIsOn;
+	private boolean extractPresentationSpeakerNotes = false;
 	private String notifyRecordingAppend = "";
 	private String welcomeMsgTemplate;
 	private String welcomeMsg;
@@ -118,6 +119,7 @@ public class Meeting {
 	private Boolean meetingKeepEvents;
 	private String presentationUploadExternalDescription;
 	private String presentationUploadExternalUrl;
+	private String roomMode = "";
 
 	private Integer meetingExpireIfNoUserJoinedInMinutes = 5;
 	private Integer meetingExpireWhenLastUserLeftInMinutes = 1;
@@ -149,9 +151,11 @@ public class Meeting {
 		pluginManifests = builder.pluginManifests;
 		html5PluginSdkVersion = builder.html5PluginSdkVersion;
 		notifyRecordingIsOn = builder.notifyRecordingIsOn;
+		extractPresentationSpeakerNotes = builder.extractPresentationSpeakerNotes;
 		notifyRecordingAppend = builder.notifyRecordingAppend;
 		presentationUploadExternalDescription = builder.presentationUploadExternalDescription;
 		presentationUploadExternalUrl = builder.presentationUploadExternalUrl;
+		roomMode = builder.roomMode;
 		if (builder.viewerPass == null){
 			viewerPass = "";
 		} else {
@@ -450,6 +454,10 @@ public class Meeting {
 		return notifyRecordingIsOn;
 	}
 
+	public boolean getExtractPresentationSpeakerNotes() {
+		return extractPresentationSpeakerNotes;
+	}
+
 	public String getNotifyRecordingAppend() {
 		return notifyRecordingAppend;
 	}
@@ -459,6 +467,10 @@ public class Meeting {
 	}
 	public String getPresentationUploadExternalUrl() {
 		return presentationUploadExternalUrl;
+	}
+
+	public String getRoomMode() {
+		return roomMode;
 	}
 
   public String getWelcomeMessageTemplate() {
@@ -491,10 +503,6 @@ public class Meeting {
 
 	public void setLockSettings(LockSettingsParams lockSettingsParams) {
 		this.lockSettingsParams = lockSettingsParams;
-	}
-
-	public void setWebcamsOnlyForModerator(Boolean webcamsOnlyForModerator) {
-		this.webcamsOnlyForModerator = webcamsOnlyForModerator;
 	}
 
     public void setMultiUserWhiteboardEnabled(Boolean multiUserWhiteboardEnabled) {
@@ -1000,9 +1008,11 @@ public class Meeting {
 		private ArrayList<PluginManifest> pluginManifests;
 		private String html5PluginSdkVersion;
 		private Boolean notifyRecordingIsOn;
+		private boolean extractPresentationSpeakerNotes = false;
 		private String notifyRecordingAppend = "";
 		private String presentationUploadExternalDescription;
 		private String presentationUploadExternalUrl;
+		private String roomMode = "";
     	private int duration;
     	private String telVoice;
     	private String welcomeMsgTemplate;
@@ -1197,6 +1207,11 @@ public class Meeting {
 	    	return this;
 	    }
 
+		public Builder withExtractPresentationSpeakerNotes(boolean b) {
+			this.extractPresentationSpeakerNotes = b;
+			return this;
+		}
+
 		public Builder withNotifyRecordingAppend(String message) {
 			this.notifyRecordingAppend = message;
 			return this;
@@ -1209,6 +1224,11 @@ public class Meeting {
 
 			public Builder withPresentationUploadExternalUrl(String u) {
 	    	this.presentationUploadExternalUrl = u;
+	    	return this;
+	    }
+
+	    public Builder withRoomMode(String m) {
+	    	this.roomMode = m;
 	    	return this;
 	    }
 

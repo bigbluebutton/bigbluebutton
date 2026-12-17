@@ -371,6 +371,13 @@ const createEndpointTableData = [
     "description": (<>Setting to <code className="language-plaintext highlighter-rouge">true</code> starts the meeting with participants without a camera hidden from the webcam grid, for everyone. Moderators and the presenter can turn it off from the "Layout view" button in the actions bar. (added 4.1)</>)
   },
   {
+    "name": "roomMode",
+    "required": false,
+    "type": "String",
+    "default": "",
+    "description": (<>The room mode the room is meant for, such as <code className="language-plaintext highlighter-rouge">class</code> or <code className="language-plaintext highlighter-rouge">meeting</code>. It only marks the room: while the room has no mode, the pre-flight's room mode panel comes up with that mode picked. The moderator still starts the room to apply it, and with the panel off (see <code className="language-plaintext highlighter-rouge">userdata-bbb_pre_flight_room_modes</code>) nothing applies it. A mode the client does not offer is kept on the room with nothing picked. Lowercase letters, digits and dashes, starting with a letter, up to 32 characters; any other value fails the create with <code className="language-plaintext highlighter-rouge">validationError</code>. Breakout rooms do not inherit it. (added 4.1)</>)
+  },
+  {
     "name": "learningDashboardCleanupDelayInMinutes",
     "required": false,
     "type": "Number",
@@ -532,6 +539,9 @@ const createEndpointTableData = [
                 <li>
                   <code className="language-plaintext highlighter-rouge">pinChatMessage</code> - <b>Pin a Chat Message (moderators) (added in BigBlueButton 4.0)</b>
                 </li>
+                <li>
+                  <code className="language-plaintext highlighter-rouge">chatImageAttachments</code> - <b>Attach, paste, or drop images in chat messages (added in BigBlueButton 4.1)</b>
+                </li>
               </ul>
             </li>
             <li>
@@ -685,6 +695,13 @@ const createEndpointTableData = [
     "required": false,
     "type": "String",
     "description": (<>Optional plain-text message appended after the standard recording notification description. It is shown only when recording notifications are enabled with <code className="language-plaintext highlighter-rouge">notifyRecordingIsOn=true</code>. If omitted or empty, the dialog is unchanged. HTML is displayed as text. (added 4.0)</>)
+  },
+  {
+    "name": "extractPresentationSpeakerNotes",
+    "required": false,
+    "type": "Boolean",
+    "default": false,
+    "description": (<>If it is true, the speaker notes of PowerPoint (<code>.ppt</code>, <code>.pptx</code>) and OpenDocument (<code>.odp</code>) presentations uploaded to the meeting are extracted during conversion and made available through GraphQL to the current presenter and the moderators (the bundled client does not display them). Extraction adds load to the server on every such conversion. Breakout rooms inherit the value of the parent meeting. The default value is taken from the <code className="language-plaintext highlighter-rouge">extractPresentationSpeakerNotes</code> property in <code>bbb-web.properties</code> (false). (added 4.0.8)</>)
   },
   {
     "name": "presentationUploadExternalUrl",

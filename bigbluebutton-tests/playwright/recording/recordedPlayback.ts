@@ -156,7 +156,7 @@ function expectRecordedLength(actual: number, recorded: RecordedMeeting, descrip
 }
 
 // The format is listed for the recording; returns its URL.
-function formatUrl(recorded: RecordedMeeting, type: string): string {
+export function formatUrl(recorded: RecordedMeeting, type: string): string {
   test.skip(!RECORDING_FORMATS.includes(type), `RECORDING_FORMATS does not list the ${type} format`);
   const url = findPlaybackFormat(recorded.recording, type)?.url?.[0];
   expect(url, `the recording should list the ${type} format (record ${recorded.recordId})`).toBeTruthy();

@@ -14,6 +14,10 @@ const intlMessages: { [key: string]: { id: string; description?: string } } = de
     id: 'app.videoPreview.cameraLabel',
     description: 'Camera dropdown label',
   },
+  fallbackNoPermission: {
+    id: 'app.audio.audioSettings.fallbackNoPermission',
+    description: 'No permission to access devices label',
+  },
   webcamNotFoundLabel: {
     id: 'app.videoPreview.webcamNotFoundLabel',
     description: 'Webcam not found label',
@@ -52,6 +56,8 @@ interface CameraDeviceSelectorProps {
   // Shown in place of the selector when there is no device to list. Defaults to
   // "webcam not found", which only fits when enumeration has actually run.
   emptyLabel?: string;
+  // Shown when the selector has no identified value yet (e.g. before camera permission).
+  placeholder?: string;
   // Flags the selector; the caller renders the text, under the selector's row.
   error?: boolean;
   describedBy?: string;
@@ -64,6 +70,7 @@ export const CameraDeviceSelector: React.FC<CameraDeviceSelectorProps> = ({
   onChange,
   disabled = false,
   emptyLabel,
+  placeholder,
   error = false,
   describedBy,
   dataTest,
@@ -77,6 +84,10 @@ export const CameraDeviceSelector: React.FC<CameraDeviceSelectorProps> = ({
   return (
     <Styled.DeviceSelector
       value={value}
+      displayEmpty={!!placeholder}
+      renderValue={placeholder && !value
+        ? () => <Styled.DevicePlaceholder>{placeholder}</Styled.DevicePlaceholder>
+        : undefined}
       onChange={(e) => onChange(e.target.value as string)}
       IconComponent={ExpandMoreIcon}
       disabled={disabled}
@@ -87,11 +98,24 @@ export const CameraDeviceSelector: React.FC<CameraDeviceSelectorProps> = ({
       }}
       SelectDisplayProps={{ 'data-test': dataTest } as React.HTMLAttributes<HTMLDivElement>}
     >
-      {devices.map((webcam, index) => (
-        <MenuItem key={webcam.deviceId} value={webcam.deviceId}>
-          {webcam.label || `${formatMessage(intlMessages.cameraLabel)} ${index + 1}`}
-        </MenuItem>
-      ))}
+      {devices.map((webcam, index) => {
+        const baseLabel = webcam.label || `${formatMessage(intlMessages.cameraLabel)} ${index + 1}`;
+        const label = !webcam.label && !webcam.deviceId && error
+          ? `${baseLabel} ${formatMessage(intlMessages.fallbackNoPermission)}`
+          : baseLabel;
+
+        return (
+          // Before camera permission the browser lists anonymous entries, with no
+          // id to select: shown so the device count reads, but not pickable.
+          <MenuItem
+            key={webcam.deviceId || `camera-${index}`}
+            value={webcam.deviceId}
+            disabled={!webcam.deviceId}
+          >
+            {label}
+          </MenuItem>
+        );
+      })}
     </Styled.DeviceSelector>
   );
 };

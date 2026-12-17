@@ -43,9 +43,25 @@ Set `unrecorded_days` in `/etc/default/bigbluebutton-cron-config`. With `unrecor
 
 BigBlueButton stores the uploaded presentations and the slides generated from them in `/var/bigbluebutton/<meetingId>/`, also when the meeting was created with `record=false`. The daily cleanup job deletes these directories `history` (default 5) days after the meeting. For recorded meetings, the archive step also copies them into the raw recording directory.
 
+Since 4.0.8, in a meeting created with `extractPresentationSpeakerNotes=true` (off by default; see [Enable the extraction of presentation speaker notes](/administration/customize#enable-the-extraction-of-presentation-speaker-notes)), the conversion of a PowerPoint (`.ppt`, `.pptx`) or OpenDocument (`.odp`) presentation also saves the speaker notes of its slides, in the `speakernotes` directory of the presentation. They are kept, deleted and archived with it, and while the meeting runs its moderators and the current presenter can read them through GraphQL (the bundled client does not display them).
+
 #### BigBlueButton stores files uploaded during sessions
 
 The file upload service stores accepted files in `/var/bigbluebutton/<meetingId>/file-uploads/`. Stored names are random and do not contain the participant's original filename. The daily cleanup job removes the meeting directory after the configured `history` period.
+
+For a chat attachment, the participant-provided display name is stored in the chat message metadata and,
+when the meeting is recorded, in the recorded chat event. Saved-chat exports include the display name but
+not the file URL. Deleting a chat message removes its attachment list from the live message, but does not
+immediately delete the uploaded file or remove it from the meeting's quota.
+
+Recorded meetings keep files referenced by public chat events in the raw archive. Presentation and video recordings publish only the files referenced by the public chat messages that
+remain in their playback, so an attachment from a deleted public message is not included in either
+package. Private-chat
+attachments are not recorded.
+
+Clearing the public chat hides earlier messages from that point onward in playback, but does not remove
+their attachments from a published package. The files remain available for the portion of the playback
+timeline in which those messages are visible.
 
 Participants in the same meeting read files through a URL signed for that path and participant. The nginx access log contains the participant's internal id, the path-specific signature and, for an upload, its single-use token. It never contains the session token. Browsers may retain a file in their private cache for one day. If `allowRequestsWithoutSession` is enabled, possession of a signed URL is sufficient until the meeting ends.
 
@@ -83,7 +99,9 @@ The raw data of a recorded meeting (audio, webcam and screen sharing files, even
 
 The raw recording also keeps an uploaded file when its URL appears anywhere in the meeting events,
 including outside recording marks and in a public chat message that was later deleted. A file referenced
-only by private chat is not included. Published recordings do not include these uploads. Uploaded files
+only by private chat is not included. Published presentation and video recordings include only uploads referenced by public chat messages
+that remain in playback. Those files remain in the published package until the recording is deleted.
+The daily recording cleanup removes raw recordings only. Uploaded files
 in raw recordings follow the raw cleanup described above, including the cleanup of meetings without
 recording marks.
 
