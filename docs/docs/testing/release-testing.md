@@ -1140,6 +1140,12 @@ The modes come from `public.app.preFlight.roomModes.modes`, a map keyed by mode 
     - Change back to "Debate": the viewer should be able to unmute and share the webcam again
     - A viewer who joins while "Lecture" is applied joins muted, even with the microphone on in the pre-flight, and the webcam picked there is not shared
 
+6. On a phone, create a session whose `clientSettingsOverride` declares two more modes, `webinar` and `thesis-defense`, each with an `icon`, a `name`, a `hint` and a `preset`. Join it as a moderator with the room mode panel on, open "Set up room" and tap "Thesis defense"
+
+    - The screen should scroll until "Selected mode" shows above the "Start room" bar
+    - Moving the pick with the arrow keys should keep the focused card on screen instead
+    - On a tablet, where the summary already shows under the cards, the tap should not scroll the screen
+
 ### Room mode reported in the meeting's events [(Automated)](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/bigbluebutton-tests/playwright/pre-flight/roomModeReport.spec.ts)
 
 The spec reads the events with `redis-cli`, so it runs on the BBB host. Turn on `public.app.preFlight.enabled` and `public.app.preFlight.roomModes.enabled`. Create a session with `record=true`, join it as a moderator, pick "Class" and click "Start room".
