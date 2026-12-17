@@ -18,11 +18,8 @@ import { applyDocumentLanguage, isRtlLocale } from '/imports/utils/document-lang
 const LARGE_FONT_LANGUAGES = ['te', 'km'];
 
 export const applyLocaleToDocument = (locale: string) => {
-  const isRTL = RTL_LANGUAGES.includes(locale.substring(0, 2));
-  const { formattedLocale } = formatLocaleCode(locale);
-  document.documentElement.setAttribute('dir', isRTL ? 'rtl' : 'ltr');
-  document.documentElement.lang = formattedLocale;
-  return isRTL;
+  applyDocumentLanguage(locale);
+  return isRtlLocale(locale);
 };
 
 /**
