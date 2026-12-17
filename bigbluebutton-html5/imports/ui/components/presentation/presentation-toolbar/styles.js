@@ -4,7 +4,6 @@ import { smallOnly, hasPhoneDimentions } from '/imports/ui/stylesheets/styled-co
 import {
   appsGalleryOutlineColorSurface,
   colorBlueLightestBorder,
-  colorControlBorder,
   colorGrayDarkBorder,
   colorGrayDarkSurface,
   colorOffWhite,

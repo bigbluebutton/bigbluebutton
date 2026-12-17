@@ -4,6 +4,7 @@ import Icon from '/imports/ui/components/common/icon/component';
 import MenuItem from '@mui/material/MenuItem';
 import {
   colorPrimary,
+  colorWhite,
   colorWhiteBorder,
   colorWhiteSurface,
 } from '/imports/ui/stylesheets/styled-components/palette';
