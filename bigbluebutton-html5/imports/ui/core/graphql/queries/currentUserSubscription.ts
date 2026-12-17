@@ -13,6 +13,7 @@ subscription userCurrentSubscription {
     ejectReasonCode
     ejected
     reactionEmoji
+    reactionEmojiTime
     extId
     guest
     guestStatus

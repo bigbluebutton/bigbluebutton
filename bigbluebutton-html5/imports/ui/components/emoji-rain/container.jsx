@@ -18,6 +18,7 @@ const EmojiRainContainer = () => {
   const { data: currentUser } = useCurrentUser((u) => ({
     userId: u.userId,
     reactionEmoji: u.reactionEmoji,
+    reactionEmojiTime: u.reactionEmojiTime,
   }));
   const { isLocked, lockSettings } = useLockContext();
   const [reactions, setReactions] = useState([]);
@@ -35,18 +36,19 @@ const EmojiRainContainer = () => {
   // The stream is answered once for the whole meeting, so while hideUserList is on it does not
   // bring a locked viewer their own reactions. They are taken from user_current.
   const ownReactionsAreHidden = isLocked && lockSettings.hideUserList;
-  const ownReaction = currentUser?.userId ? currentUser.reactionEmoji ?? 'none' : undefined;
-  const previousOwnReaction = useRef(undefined);
+  // The time tells a new reaction from the previous one even when the emoji is the same
+  const ownReactionTime = currentUser?.userId ? currentUser.reactionEmojiTime ?? null : undefined;
+  const previousOwnReactionTime = useRef(undefined);
   useEffect(() => {
     // undefined: user not loaded yet, whose current reaction is not a new one
-    const isNewReaction = previousOwnReaction.current !== undefined
-      && ownReaction !== previousOwnReaction.current
-      && ownReaction !== 'none';
-    previousOwnReaction.current = ownReaction;
+    const isNewReaction = previousOwnReactionTime.current !== undefined
+      && ownReactionTime !== previousOwnReactionTime.current
+      && !!ownReactionTime;
+    previousOwnReactionTime.current = ownReactionTime;
     if (isNewReaction && ownReactionsAreHidden) {
-      setReactions([{ reaction: ownReaction, creationDate: new Date() }]);
+      setReactions([{ reaction: currentUser.reactionEmoji, creationDate: new Date() }]);
     }
-  }, [ownReaction]);
+  }, [ownReactionTime]);
 
   return <EmojiRain reactions={reactions} />;
 };

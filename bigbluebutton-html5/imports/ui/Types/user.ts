@@ -81,6 +81,7 @@ export interface User {
   avatar: string;
   webcamBackground: string;
   reactionEmoji: string;
+  reactionEmojiTime?: string | null;
   presenter?: boolean;
   pinned?: boolean;
   bot?: boolean;

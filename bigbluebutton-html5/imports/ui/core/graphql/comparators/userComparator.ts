@@ -31,6 +31,7 @@ export const userComparator = (a?: Partial<User>, b?: Partial<User>): boolean =>
   if ((a.ejectReasonCode ?? '') !== (b.ejectReasonCode ?? '')) return false;
   if ((a.ejected ?? false) !== (b.ejected ?? false)) return false;
   if ((a.reactionEmoji ?? '') !== (b.reactionEmoji ?? '')) return false;
+  if ((a.reactionEmojiTime ?? '') !== (b.reactionEmojiTime ?? '')) return false;
   if ((a.extId ?? '') !== (b.extId ?? '')) return false;
   if ((a.guest ?? false) !== (b.guest ?? false)) return false;
   if ((a.guestStatus ?? '') !== (b.guestStatus ?? '')) return false;

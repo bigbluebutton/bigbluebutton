@@ -294,6 +294,15 @@ export class LockedViewerOwnData extends LockViewers {
     ]);
     expect(await otherViewerRain, 'should not rain the reaction to the other locked viewer').toBe(false);
 
+    await expect(rainOf(this.userPage), 'should end the rain of the first reaction').toHaveCount(0);
+    await Promise.all([
+      expect(
+        rainOf(this.userPage).first(),
+        'should rain again when the locked viewer repeats the same emoji',
+      ).toBeAttached({ timeout: ELEMENT_WAIT_LONGER_TIME }),
+      react(this.userPage),
+    ]);
+
     await Promise.all([
       expect(rainOf(this.userPage2).first(), 'should rain the moderator reaction to the locked viewer').toBeAttached({
         timeout: ELEMENT_WAIT_LONGER_TIME,

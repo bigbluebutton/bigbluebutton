@@ -109,6 +109,7 @@ Permission: Restricted to User Viewing Self-Related Data
 - `presenter`
 - `raiseHand`
 - `reactionEmoji`
+- `reactionEmojiTime`
 - `registeredAt`
 - `registeredOn`
 - `role`

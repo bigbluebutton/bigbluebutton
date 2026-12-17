@@ -122,9 +122,12 @@ const PresentationContainer = ({
   const lastSeenEventAt = useRef(0);
   // Where the stream got to since the annotations were last fetched
   const streamPosition = useRef({ annotations: null, updatedAt: null });
-  // Changing streams continues from the last event received, not from the fetched annotations
+  // The shared stream may have skipped a shape of the current user when the lock was turned on, so
+  // the per-user one starts from the fetched annotations: it brings only the last state of each
+  // shape, and what is already on the whiteboard does not change. The way back continues from the
+  // last event received.
   const streamStartAt = useMemo(() => (
-    streamPosition.current.annotations === initialPageAnnotations
+    !needsOwnAnnotationsStream && streamPosition.current.annotations === initialPageAnnotations
       ? streamPosition.current.updatedAt ?? lastUpdatedAt
       : lastUpdatedAt
   ), [initialPageAnnotations, lastUpdatedAt, needsOwnAnnotationsStream]);

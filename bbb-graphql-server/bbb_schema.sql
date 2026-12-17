@@ -518,6 +518,7 @@ SELECT
     "user"."away",
     "user"."raiseHand",
     "user"."reactionEmoji",
+    "user"."reactionEmojiTime",
     "user"."guest",
     "user"."guestStatus",
     "user"."mobile",
