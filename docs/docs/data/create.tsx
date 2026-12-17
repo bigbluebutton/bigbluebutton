@@ -620,7 +620,7 @@ const createEndpointTableData = [
               <code className="language-plaintext highlighter-rouge">webcamGrid</code> - <b>Enable/Disable the webcam grid, ie. the avatar tiles rendered for camera-less users while the presentation is minimized (added in BigBlueButton 4.0)</b>
             </li>
             <li>
-              <code className="language-plaintext highlighter-rouge">lockSettings</code> - <b>Lock settings (added in BigBlueButton 4.0.3)</b> - no viewer restriction applies in the meeting or in its breakout rooms. The <code className="language-plaintext highlighter-rouge">lockSettings*</code> create parameters, <code className="language-plaintext highlighter-rouge">webcamsOnlyForModerator</code> and their server defaults are ignored (<code className="language-plaintext highlighter-rouge">lockSettingsPresenterPolicy</code> stays at <code className="language-plaintext highlighter-rouge">requireApproval</code>), and moderators cannot lock viewers during the meeting: the "Permissions and Policies" dialog keeps only its "Guest Policy" tab. Locking the public chat for a single user from the user list is still possible
+              <code className="language-plaintext highlighter-rouge">lockSettings</code> - <b>Lock settings (added in BigBlueButton 4.0.5)</b> - no viewer restriction applies in the meeting or in its breakout rooms. The <code className="language-plaintext highlighter-rouge">lockSettings*</code> create parameters, <code className="language-plaintext highlighter-rouge">webcamsOnlyForModerator</code> and their server defaults are ignored (<code className="language-plaintext highlighter-rouge">lockSettingsPresenterPolicy</code> stays at <code className="language-plaintext highlighter-rouge">requireApproval</code>), and moderators cannot lock viewers during the meeting: the "Permissions and Policies" dialog keeps only its "Guest Policy" tab. Locking the public chat for a single user from the user list is still possible
             </li>
           </ul>
         </>
@@ -651,6 +651,13 @@ const createEndpointTableData = [
     "required": false,
     "type": "String",
     "description": (<>Optional plain-text message appended after the standard recording notification description. It is shown only when recording notifications are enabled with <code className="language-plaintext highlighter-rouge">notifyRecordingIsOn=true</code>. If omitted or empty, the dialog is unchanged. HTML is displayed as text. (added 4.0)</>)
+  },
+  {
+    "name": "extractPresentationSpeakerNotes",
+    "required": false,
+    "type": "Boolean",
+    "default": false,
+    "description": (<>If it is true, the speaker notes of PowerPoint (<code>.ppt</code>, <code>.pptx</code>) and OpenDocument (<code>.odp</code>) presentations uploaded to the meeting are extracted during conversion and made available through GraphQL to the current presenter and the moderators (the bundled client does not display them). Extraction adds load to the server on every such conversion. Breakout rooms inherit the value of the parent meeting. The default value is taken from the <code className="language-plaintext highlighter-rouge">extractPresentationSpeakerNotes</code> property in <code>bbb-web.properties</code> (false). (added 4.0.8)</>)
   },
   {
     "name": "presentationUploadExternalUrl",

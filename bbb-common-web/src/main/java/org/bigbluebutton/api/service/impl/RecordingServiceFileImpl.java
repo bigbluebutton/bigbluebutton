@@ -21,10 +21,14 @@ package org.bigbluebutton.api.service.impl;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -32,19 +36,26 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.MissingNode;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
 import org.bigbluebutton.api.Util;
 import org.bigbluebutton.api.RecordingService;
-import org.bigbluebutton.api.domain.Recording;
 import org.bigbluebutton.api.domain.RecordingMetadata;
+import org.bigbluebutton.api.domain.RecordingProcessingInfo;
 import org.bigbluebutton.api.messaging.messages.MakePresentationDownloadableMsg;
 import org.bigbluebutton.api.service.XmlService;
 import org.bigbluebutton.api.util.RecordingMetadataReaderHelper;
 import org.bigbluebutton.api2.domain.UploadedTrack;
+import org.bigbluebutton.common2.redis.RedisStorageService;
+import org.bigbluebutton.common2.redis.ResqueJobs;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -67,6 +78,13 @@ public class RecordingServiceFileImpl implements RecordingService {
     private String presentationBaseDir;
     private String defaultServerUrl;
     private String defaultTextTrackUrl;
+    private RedisStorageService redisStorageService;
+
+    // The status directories in which a .fail marker records a failed step.
+    private static final String[] FAILED_STEP_DIRS = {"archived", "sanity", "processed", "published"};
+    // record-and-playback's Resque queues are named rap:<step>.
+    private static final String RAP_QUEUE_PREFIX = "rap:";
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     private void copyPresentationFile(File presFile, File dlownloadableFile) {
         try {
@@ -137,6 +155,114 @@ public class RecordingServiceFileImpl implements RecordingService {
             }
         } catch (IOException e) {
             log.error("Exception occurred when trying to create {} file.", done, e);
+        }
+    }
+
+    /**
+     * Where this server's recordings are in the record-and-playback pipeline.
+     * The status markers are read before Resque's jobs: rap-starter queues a
+     * job before it removes the marker that asked for it, and the events job
+     * removes its marker only once it runs, so work is seen in one place or
+     * the other.
+     *
+     * @throws RuntimeException if the markers or Resque's jobs can't be read,
+     *         or the status directory is missing
+     */
+    public RecordingProcessingInfo getRecordingProcessingInfo() {
+        if (redisStorageService == null) {
+            throw new IllegalStateException("No Redis connection to read the recording queues from");
+        }
+        // bbb-record-core's install creates the status directories. Without
+        // them (a recording volume that isn't mounted, for example) nothing
+        // can be told, whereas each missing directory below would read as empty.
+        if (!new File(recordStatusDir).isDirectory()) {
+            throw new IllegalStateException("No recording status directory at " + recordStatusDir);
+        }
+        RecordingProcessingCounter counter = new RecordingProcessingCounter();
+        File statusDir = new File(recordStatusDir).getParentFile();
+        File archivedDir = new File(statusDir, "archived");
+
+        // Recorded meetings that rap-starter hasn't queued for archiving yet.
+        forEachFile(new File(recordStatusDir), ".done", counter::queued);
+        // Ended meetings whose events are still to be kept (meetingKeepEvents).
+        // After a failed archive rap-starter never queues their events job, and
+        // the archive's .fail counts instead.
+        forEachFile(new File(statusDir, "ended"), ".done", (name, time) -> {
+            if (!new File(archivedDir, name + ".fail").exists()) {
+                counter.queued(name, time);
+            }
+        });
+        // Caption uploads that rap-caption-inbox hasn't processed yet.
+        forEachFile(new File(getCaptionTrackInboxDir()), "-track.json", counter::queued);
+        for (String step : FAILED_STEP_DIRS) {
+            forEachFile(new File(statusDir, step), ".fail", (name, time) -> counter.failed(name));
+        }
+
+        ResqueJobs jobs = redisStorageService.readResqueJobs(RAP_QUEUE_PREFIX);
+        for (String job : jobs.queued()) {
+            JsonNode args = readJson(job).path("args").path(0);
+            JsonNode queuedAt = args.path("queued_at");
+            counter.queued(jobName(args, job), queuedAt.canConvertToLong() ? queuedAt.asLong() : null);
+        }
+        for (String work : jobs.running()) {
+            JsonNode running = readJson(work);
+            // Only a job known to be on another queue is left out: one that
+            // can't be read may be a recording's step.
+            JsonNode queue = running.path("queue");
+            if (!queue.isTextual() || queue.asText().startsWith(RAP_QUEUE_PREFIX)) {
+                counter.running(jobName(running.path("payload").path("args").path(0), work), startedAt(running));
+            }
+        }
+        return counter.result();
+    }
+
+    // The meeting a job is for, or the job itself if it doesn't say: a job
+    // still counts as a recording's work even if it can't be read.
+    private static String jobName(JsonNode args, String job) {
+        String meetingId = args.path("meeting_id").asText();
+        return meetingId.isEmpty() ? job : meetingId;
+    }
+
+    // When the worker started the job (Resque's run_at, ISO 8601), in
+    // milliseconds since the epoch, or null if it doesn't say.
+    private static Long startedAt(JsonNode running) {
+        try {
+            return OffsetDateTime.parse(running.path("run_at").asText()).toInstant().toEpochMilli();
+        } catch (DateTimeParseException e) {
+            return null;
+        }
+    }
+
+    private static JsonNode readJson(String json) {
+        try {
+            return JSON.readTree(json);
+        } catch (JsonProcessingException e) {
+            log.warn("Unreadable Resque job: {}", json);
+            return MissingNode.getInstance();
+        }
+    }
+
+    // Calls action with the name, less suffix, and the modification time of
+    // each file in dir whose name ends with suffix. A missing dir has none.
+    private static void forEachFile(File dir, String suffix, BiConsumer<String, Long> action) {
+        try (DirectoryStream<Path> files = Files.newDirectoryStream(dir.toPath())) {
+            for (Path file : files) {
+                String name = file.getFileName().toString();
+                if (!name.endsWith(suffix)) {
+                    continue;
+                }
+                long time;
+                try {
+                    time = Files.getLastModifiedTime(file).toMillis();
+                } catch (NoSuchFileException e) {
+                    continue; // Picked up since it was listed.
+                }
+                action.accept(name.substring(0, name.length() - suffix.length()), time);
+            }
+        } catch (NoSuchFileException e) {
+            // Nothing has created the directory yet.
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
         }
     }
 
@@ -243,21 +369,6 @@ public class RecordingServiceFileImpl implements RecordingService {
         return resultRecordings;
     }
 
-    private ArrayList<File> getAllRecordingsFor(String recordId) {
-        String[] format = getPlaybackFormats(publishedDir);
-        ArrayList<File> ids = new ArrayList<File>();
-
-        for (int i = 0; i < format.length; i++) {
-            List<File> recordings = getDirectories(publishedDir + File.separatorChar + format[i]);
-            for (int f = 0; f < recordings.size(); f++) {
-                if (recordId.equals(recordings.get(f).getName()))
-                    ids.add(recordings.get(f));
-            }
-        }
-
-        return ids;
-    }
-
     public boolean isRecordingExist(String recordId) {
         List<String> publishList = getAllRecordingIds(publishedDir);
         List<String> unpublishList = getAllRecordingIds(unpublishedDir);
@@ -325,41 +436,6 @@ public class RecordingServiceFileImpl implements RecordingService {
         return recs;
     }
 
-    private static void deleteRecording(String id, String path) {
-        String[] format = getPlaybackFormats(path);
-        for (String aFormat : format) {
-            List<File> recordings = getDirectories(path + File.separatorChar + aFormat);
-            for (File recording : recordings) {
-                if (recording.getName().equals(id)) {
-                    deleteDirectory(recording);
-                    createDirectory(recording);
-                }
-            }
-        }
-    }
-
-    private static void createDirectory(File directory) {
-        if (!directory.exists())
-            directory.mkdirs();
-    }
-
-    private static void deleteDirectory(File directory) {
-        /**
-         * Go through each directory and check if it's not empty. We need to
-         * delete files inside a directory before a directory can be deleted.
-         **/
-        File[] files = directory.listFiles();
-        for (File file : files) {
-            if (file.isDirectory()) {
-                deleteDirectory(file);
-            } else {
-                file.delete();
-            }
-        }
-        // Now that the directory is empty. Delete it.
-        directory.delete();
-    }
-
     private static List<File> getDirectories(String path) {
         List<File> files = new ArrayList<>();
         try {
@@ -424,6 +500,10 @@ public class RecordingServiceFileImpl implements RecordingService {
 
     public void setXmlService(XmlService xmlService) { this.xmlService = xmlService; }
 
+    public void setRedisStorageService(RedisStorageService redisStorageService) {
+        this.redisStorageService = redisStorageService;
+    }
+
     private boolean shouldIncludeState(List<String> states, String type) {
         boolean r = false;
 
@@ -431,21 +511,21 @@ public class RecordingServiceFileImpl implements RecordingService {
             if (states.contains("any")) {
                 r = true;
             } else {
-                if (type.equals(Recording.STATE_PUBLISHED) && states.contains(Recording.STATE_PUBLISHED)) {
+                if (type.equals(RecordingMetadata.STATE_PUBLISHED) && states.contains(RecordingMetadata.STATE_PUBLISHED)) {
                     r = true;
-                } else if (type.equals(Recording.STATE_UNPUBLISHED) && states.contains(Recording.STATE_UNPUBLISHED)) {
+                } else if (type.equals(RecordingMetadata.STATE_UNPUBLISHED) && states.contains(RecordingMetadata.STATE_UNPUBLISHED)) {
                     r = true;
-                } else if (type.equals(Recording.STATE_DELETED) && states.contains(Recording.STATE_DELETED)) {
+                } else if (type.equals(RecordingMetadata.STATE_DELETED) && states.contains(RecordingMetadata.STATE_DELETED)) {
                     r = true;
-                } else if (type.equals(Recording.STATE_PROCESSING) && states.contains(Recording.STATE_PROCESSING)) {
+                } else if (type.equals(RecordingMetadata.STATE_PROCESSING) && states.contains(RecordingMetadata.STATE_PROCESSING)) {
                     r = true;
-                } else if (type.equals(Recording.STATE_PROCESSED) && states.contains(Recording.STATE_PROCESSED)) {
+                } else if (type.equals(RecordingMetadata.STATE_PROCESSED) && states.contains(RecordingMetadata.STATE_PROCESSED)) {
                     r = true;
                 }
             }
 
         } else {
-            if (type.equals(Recording.STATE_PUBLISHED) || type.equals(Recording.STATE_UNPUBLISHED)) {
+            if (type.equals(RecordingMetadata.STATE_PUBLISHED) || type.equals(RecordingMetadata.STATE_UNPUBLISHED)) {
                 r = true;
             }
         }
@@ -455,13 +535,13 @@ public class RecordingServiceFileImpl implements RecordingService {
 
     public boolean changeState(String recordingId, String state) {
         boolean succeeded = false;
-        if (state.equals(Recording.STATE_PUBLISHED)) {
+        if (state.equals(RecordingMetadata.STATE_PUBLISHED)) {
             // It can only be published if it is unpublished
             succeeded |= changeState(unpublishedDir, recordingId, state);
-        } else if (state.equals(Recording.STATE_UNPUBLISHED)) {
+        } else if (state.equals(RecordingMetadata.STATE_UNPUBLISHED)) {
             // It can only be unpublished if it is published
             succeeded |= changeState(publishedDir, recordingId, state);
-        } else if (state.equals(Recording.STATE_DELETED)) {
+        } else if (state.equals(RecordingMetadata.STATE_DELETED)) {
             // It can be deleted from any state
             succeeded |= changeState(publishedDir, recordingId, state);
             succeeded |= changeState(unpublishedDir, recordingId, state);
@@ -479,13 +559,13 @@ public class RecordingServiceFileImpl implements RecordingService {
                 if (recording.getName().equals(recordingId)) {
                     exists = true;
                     File dest;
-                    if (state.equals(Recording.STATE_PUBLISHED)) {
+                    if (state.equals(RecordingMetadata.STATE_PUBLISHED)) {
                         dest = new File(publishedDir + File.separatorChar + aFormat);
                         succeeded &= publishRecording(dest, recordingId, recording, aFormat);
-                    } else if (state.equals(Recording.STATE_UNPUBLISHED)) {
+                    } else if (state.equals(RecordingMetadata.STATE_UNPUBLISHED)) {
                         dest = new File(unpublishedDir + File.separatorChar + aFormat);
                         succeeded &= unpublishRecording(dest, recordingId, recording, aFormat);
-                    } else if (state.equals(Recording.STATE_DELETED)) {
+                    } else if (state.equals(RecordingMetadata.STATE_DELETED)) {
                         dest = new File(deletedDir + File.separatorChar + aFormat);
                         succeeded &= deleteRecording(dest, recordingId, recording, aFormat);
                     } else {
@@ -507,7 +587,7 @@ public class RecordingServiceFileImpl implements RecordingService {
             try {
                 FileUtils.moveDirectory(recordingDir, new File(destDir.getPath() + File.separatorChar + recordingId));
 
-                r.setState(Recording.STATE_PUBLISHED);
+                r.setState(RecordingMetadata.STATE_PUBLISHED);
                 r.setPublished(true);
 
                 File medataXmlFile = recordingServiceHelper.getMetadataXmlLocation(
@@ -531,7 +611,7 @@ public class RecordingServiceFileImpl implements RecordingService {
 
             try {
                 FileUtils.moveDirectory(recordingDir, new File(destDir.getPath() + File.separatorChar + recordingId));
-                r.setState(Recording.STATE_UNPUBLISHED);
+                r.setState(RecordingMetadata.STATE_UNPUBLISHED);
                 r.setPublished(false);
 
                 File medataXmlFile = recordingServiceHelper.getMetadataXmlLocation(
@@ -555,7 +635,7 @@ public class RecordingServiceFileImpl implements RecordingService {
 
             try {
                 FileUtils.moveDirectory(recordingDir, new File(destDir.getPath() + File.separatorChar + recordingId));
-                r.setState(Recording.STATE_DELETED);
+                r.setState(RecordingMetadata.STATE_DELETED);
                 r.setPublished(false);
 
                 File medataXmlFile = recordingServiceHelper.getMetadataXmlLocation(
@@ -589,29 +669,29 @@ public class RecordingServiceFileImpl implements RecordingService {
     private Map<String, List<File>> getAllDirectories(List<String> states) {
         Map<String, List<File>> allDirectories = new HashMap<>();
 
-        if ( shouldIncludeState(states, Recording.STATE_PUBLISHED) ) {
-            List<File> listedDirectories = getAllDirectories(Recording.STATE_PUBLISHED);
-            allDirectories.put(Recording.STATE_PUBLISHED, listedDirectories);
+        if ( shouldIncludeState(states, RecordingMetadata.STATE_PUBLISHED) ) {
+            List<File> listedDirectories = getAllDirectories(RecordingMetadata.STATE_PUBLISHED);
+            allDirectories.put(RecordingMetadata.STATE_PUBLISHED, listedDirectories);
         }
 
-        if ( shouldIncludeState(states, Recording.STATE_UNPUBLISHED) ) {
-            List<File> listedDirectories = getAllDirectories(Recording.STATE_UNPUBLISHED);
-            allDirectories.put(Recording.STATE_UNPUBLISHED, listedDirectories);
+        if ( shouldIncludeState(states, RecordingMetadata.STATE_UNPUBLISHED) ) {
+            List<File> listedDirectories = getAllDirectories(RecordingMetadata.STATE_UNPUBLISHED);
+            allDirectories.put(RecordingMetadata.STATE_UNPUBLISHED, listedDirectories);
         }
 
-        if ( shouldIncludeState(states, Recording.STATE_DELETED) ) {
-            List<File> listedDirectories = getAllDirectories(Recording.STATE_DELETED);
-            allDirectories.put(Recording.STATE_DELETED, listedDirectories);
+        if ( shouldIncludeState(states, RecordingMetadata.STATE_DELETED) ) {
+            List<File> listedDirectories = getAllDirectories(RecordingMetadata.STATE_DELETED);
+            allDirectories.put(RecordingMetadata.STATE_DELETED, listedDirectories);
         }
 
-        if ( shouldIncludeState(states, Recording.STATE_PROCESSING) ) {
-            List<File> listedDirectories = getAllDirectories(Recording.STATE_PROCESSING);
-            allDirectories.put(Recording.STATE_PROCESSING, listedDirectories);
+        if ( shouldIncludeState(states, RecordingMetadata.STATE_PROCESSING) ) {
+            List<File> listedDirectories = getAllDirectories(RecordingMetadata.STATE_PROCESSING);
+            allDirectories.put(RecordingMetadata.STATE_PROCESSING, listedDirectories);
         }
 
-        if ( shouldIncludeState(states, Recording.STATE_PROCESSED) ) {
-            List<File> listedDirectories = getAllDirectories(Recording.STATE_PROCESSED);
-            allDirectories.put(Recording.STATE_PROCESSED, listedDirectories);
+        if ( shouldIncludeState(states, RecordingMetadata.STATE_PROCESSED) ) {
+            List<File> listedDirectories = getAllDirectories(RecordingMetadata.STATE_PROCESSED);
+            allDirectories.put(RecordingMetadata.STATE_PROCESSED, listedDirectories);
         }
 
         return allDirectories;
@@ -620,9 +700,9 @@ public class RecordingServiceFileImpl implements RecordingService {
     public void updateMetaParams(List<String> recordIDs, Map<String,String> metaParams) {
         // Define the directories used to lookup the recording
         List<String> states = new ArrayList<>();
-        states.add(Recording.STATE_PUBLISHED);
-        states.add(Recording.STATE_UNPUBLISHED);
-        states.add(Recording.STATE_DELETED);
+        states.add(RecordingMetadata.STATE_PUBLISHED);
+        states.add(RecordingMetadata.STATE_UNPUBLISHED);
+        states.add(RecordingMetadata.STATE_DELETED);
 
         // Gather all the existent directories based on the states defined for the lookup
         Map<String, List<File>> allDirectories = getAllDirectories(states);
@@ -667,18 +747,6 @@ public class RecordingServiceFileImpl implements RecordingService {
     }
 
 
-    private Map<String,File> indexRecordings(List<File> recs) {
-        Map<String,File> indexedRecs = new HashMap<>();
-
-        Iterator<File> iterator = recs.iterator();
-        while (iterator.hasNext()) {
-            File rec = iterator.next();
-            indexedRecs.put(rec.getName(), rec);
-        }
-
-        return indexedRecs;
-    }
-
     private String getDestinationBaseDirectoryName(String state) {
         return getDestinationBaseDirectoryName(state, false);
     }
@@ -686,13 +754,13 @@ public class RecordingServiceFileImpl implements RecordingService {
     private String getDestinationBaseDirectoryName(String state, boolean forceDefault) {
         String baseDir = null;
 
-        if ( state.equals(Recording.STATE_PROCESSING) || state.equals(Recording.STATE_PROCESSED) )
+        if ( state.equals(RecordingMetadata.STATE_PROCESSING) || state.equals(RecordingMetadata.STATE_PROCESSED) )
             baseDir = processDir;
-        else if ( state.equals(Recording.STATE_PUBLISHED) )
+        else if ( state.equals(RecordingMetadata.STATE_PUBLISHED) )
             baseDir = publishedDir;
-        else if ( state.equals(Recording.STATE_UNPUBLISHED) )
+        else if ( state.equals(RecordingMetadata.STATE_UNPUBLISHED) )
             baseDir = unpublishedDir;
-        else if ( state.equals(Recording.STATE_DELETED) )
+        else if ( state.equals(RecordingMetadata.STATE_DELETED) )
             baseDir = deletedDir;
         else if ( forceDefault )
             baseDir = publishedDir;
@@ -702,10 +770,6 @@ public class RecordingServiceFileImpl implements RecordingService {
 
     public String getCaptionTrackInboxDir() {
         return captionsDir + File.separatorChar + "inbox";
-    }
-
-    public String getCaptionsDir() {
-        return captionsDir;
     }
 
     public String getCaptionFileUrlDirectory() {

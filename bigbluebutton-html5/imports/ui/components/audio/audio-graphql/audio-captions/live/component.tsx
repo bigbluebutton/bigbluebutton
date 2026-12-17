@@ -112,6 +112,7 @@ const AudioCaptionsLiveContainer: React.FC = () => {
     <Styled.CaptionsContainer
       as="section"
       aria-label={intl.formatMessage(messages.captions)}
+      data-test="liveCaptions"
       style={{
         position: 'absolute',
         left: captionsStyle.left,

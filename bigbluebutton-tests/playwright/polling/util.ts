@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
 
-import { ELEMENT_WAIT_LONGER_TIME, ELEMENT_WAIT_TIME } from '../core/constants';
+import { ELEMENT_WAIT_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
 import { Page } from '../core/page';
-import { uploadSinglePresentation } from '../presentation/util';
+import { expectSlideNumber, uploadSinglePresentation } from '../presentation/util';
 
 export async function openPoll(testPage: Page) {
   const { pollEnabled } = testPage.settings || {};
@@ -44,6 +44,16 @@ export async function answerPollOption(testPage: Page, optionLabel: string) {
     .click();
 }
 
+export async function selectQuizOption(testPage: Page, optionLabel: string) {
+  await testPage.hasElement(e.pollingContainer, 'should display the polling container to answer the quiz');
+  await testPage.page.getByRole('radio', { name: optionLabel, exact: true }).check();
+}
+
+export async function answerQuizOption(testPage: Page, optionLabel: string) {
+  await selectQuizOption(testPage, optionLabel);
+  await testPage.waitAndClick(e.submitQuizAnswer);
+}
+
 export function liveResultRow(testPage: Page, userName: string) {
   return testPage.page.locator(e.pollLiveResultRow).filter({ has: testPage.page.locator(`td:text-is("${userName}")`) });
 }
@@ -62,10 +72,7 @@ export async function uploadSPresentationForTestingPolls(testPage: Page, fileNam
 // made it the current one.
 export async function goToSlide(testPage: Page, slideNumber: number) {
   await testPage.selectSlide(`Slide ${slideNumber}`);
-  await expect(testPage.page.locator(e.skipSlide), `should show slide ${slideNumber} to the presenter`).toHaveValue(
-    `${slideNumber}`,
-    { timeout: ELEMENT_WAIT_LONGER_TIME },
-  );
+  await expectSlideNumber(testPage, slideNumber, `should show slide ${slideNumber} to the presenter`);
 }
 
 export async function countingVotes(testPage: Page, selector: string, count: number, textFilter: string) {

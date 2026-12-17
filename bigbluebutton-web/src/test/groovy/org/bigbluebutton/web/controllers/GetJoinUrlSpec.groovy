@@ -571,7 +571,7 @@ class GetJoinUrlSpec extends Specification implements ControllerUnitTest<ApiCont
     assert !validationService.getSecuritySalt().isEmpty():
         "salt must be set or GetChecksumValidator short-circuits to true"
 
-    GetChecksum getChecksum = new GetChecksum("join", checksum, rawQuery, null)
+    GetChecksum getChecksum = new GetChecksum("join", checksum, rawQuery)
     return new GetChecksumValidator().isValid(getChecksum, null)
   }
 }

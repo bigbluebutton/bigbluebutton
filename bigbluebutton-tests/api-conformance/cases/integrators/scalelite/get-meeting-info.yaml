@@ -1,0 +1,44 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Scalelite's poller checks each meeting it knows with getMeetingInfo,
+# meetingID only (blindsidenetworks/scalelite@86bc1df883,
+# lib/tasks/poll.rake:150-165). It only tells answers apart: notFound
+# means the meeting has ended and Scalelite forgets it; any other FAILED
+# is logged and the meeting kept.
+id: getMeetingInfo.scalelite.poll
+title: Scalelite's getMeetingInfo poll finds the meeting, then notFound once it ends
+endpoint: getMeetingInfo
+class: contract
+tags: [ci]
+requires: [akka, bus]
+steps:
+  - call: create
+    sign: sha256
+    params: {meetingID: "${uid}", name: Ann's Room, moderatorPW: Q7mZ2kXp}
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  - call: getMeetingInfo
+    sign: sha256
+    params: {meetingID: "${uid}"}
+    expect: {returncode: SUCCESS}
+  # An end that reaches akka-apps before the create does is lost.
+  - bus: {name: MeetingCreatedEvtMsg, meetingId: "${intId}", within: 5s}
+    golden: off
+  - call: end
+    sign: sha256
+    params: {meetingID: "${uid}"}
+    golden: off
+    expect: {returncode: SUCCESS}
+  - call: getMeetingInfo
+    sign: sha256
+    params: {meetingID: "${uid}"}
+    eventually: {within: 10s, every: 200ms, until: {messageKey: notFound}}
+    expect: {returncode: FAILED, messageKey: notFound}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    sign: sha256
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

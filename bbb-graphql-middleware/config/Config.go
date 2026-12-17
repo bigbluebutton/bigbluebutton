@@ -35,6 +35,7 @@ type Config struct {
 		MaxConnectionConcurrentSubscriptions int    `yaml:"max_connection_concurrent_subscriptions"`
 		MaxQueryLength                       int    `yaml:"max_query_length"`
 		MaxQueryDepth                        int    `yaml:"max_query_depth"`
+		MaxQueryVariablesLength              int    `yaml:"max_query_variables_length"`
 		MaxMutationLength                    int    `yaml:"max_mutation_length"`
 		AuthorizedCrossOrigin                string `yaml:"authorized_cross_origin"`
 		JsonPatchDisabled                    bool   `yaml:"json_patch_disabled"`
@@ -59,9 +60,11 @@ type Config struct {
 	SessionVarsHook struct {
 		Url string `yaml:"url"`
 	} `yaml:"session_vars_hook"`
-	LogLevel                         string `yaml:"log_level"`
-	PrometheusAdvancedMetricsEnabled bool   `yaml:"prometheus_advanced_metrics_enabled"`
-	DumpQueriesDir                   string `yaml:"dump_queries_dir"`
+	LogLevel                           string `yaml:"log_level"`
+	PrometheusAdvancedMetricsEnabled   bool   `yaml:"prometheus_advanced_metrics_enabled"`
+	PrometheusOperationNameLimit       int    `yaml:"prometheus_operation_name_limit"`
+	PrometheusClientOperationNamesFile string `yaml:"prometheus_client_operation_names_file"`
+	DumpQueriesDir                     string `yaml:"dump_queries_dir"`
 }
 
 func GetConfig() *Config {

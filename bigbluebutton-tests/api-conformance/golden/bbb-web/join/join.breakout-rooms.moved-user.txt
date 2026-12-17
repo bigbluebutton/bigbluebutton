@@ -1,0 +1,9 @@
+# Recorded by bbb-conform record. Review it with bbb-conform review before committing.
+case join.breakout-rooms.moved-user
+target bbb-web
+
+== step 12: url ${r1url}
+status 302
+header Set-Cookie JSESSIONID=<token>; HttpOnly; Path=/; Secure
+location ${baseUrl}/html5client/?sessionToken=<token>
+body (redirect)

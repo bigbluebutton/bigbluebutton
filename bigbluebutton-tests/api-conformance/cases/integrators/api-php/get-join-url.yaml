@@ -1,0 +1,53 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# bigbluebutton-api-php's getJoinUrl sends the user's sessionToken and,
+# like every call it makes, a SHA-256 checksum, which bbb-web doesn't need
+# here (bigbluebutton/bigbluebutton-api-php@7152515e23, src/BigBlueButton.php:
+# 252-257, src/Util/UrlBuilder.php:166-179). It sends no cookies
+# (docs/src/general/cookies.md), so bbb-web answers it only for a meeting
+# created with allowRequestsWithoutSession=true, as the library's FAQ says
+# (docs/src/other/faq.md:15-17). It reads the JSON answer's url, a join
+# link for the same user, and sessionToken
+# (src/Responses/GetJoinUrlResponse.php), which bbb-web's answer doesn't
+# have, as its API documentation shows: the library then gives null. The
+# user is in the meeting.
+id: getJoinUrl.api-php.signed
+title: bigbluebutton-api-php's signed getJoinUrl, without the user's cookie, gives a join url
+endpoint: getJoinUrl
+class: contract
+tags: [ci, presence]
+requires: [akka, presence]
+steps:
+  - call: create
+    sign: sha256
+    params: {meetingID: "${uid}", name: Molecular Chemistry, allowRequestsWithoutSession: "true"}
+    golden: off
+    expect: {returncode: SUCCESS}
+  - call: join
+    sign: sha256
+    client: ann
+    params: {meetingID: "${uid}", fullName: Ann Example, redirect: "false", role: MODERATOR}
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {token: /response/session_token, userId: /response/user_id}
+  - presence: {action: join, as: ann, sessionToken: "${token}"}
+    golden: off
+  # bbb-web learns of the join from akka-apps a moment later.
+  - call: getJoinUrl
+    client: php
+    sign: sha256
+    params: {sessionToken: "${token}"}
+    eventually: {within: 10s, every: 200ms, until: {returncode: SUCCESS}}
+    expect:
+      format: json
+      returncode: SUCCESS
+      jsonpath:
+        $.response.url: {regex: "/join\\?(.*&)?existingUserID=${userId}(&|$)"}
+        $.response.sessionToken: {absent: true}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    sign: sha256
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

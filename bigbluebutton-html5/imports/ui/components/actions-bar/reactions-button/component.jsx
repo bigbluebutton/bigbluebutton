@@ -101,6 +101,7 @@ const ReactionsButton = (props) => {
     onClick: () => (currentUserReaction !== 'none' ? handleReactionSelect('none') : null),
     customStyles: actionCustomStyles,
     dataTest: 'remove-reaction',
+    className: 'bbb-menu__item--remove-reaction',
   });
 
   const svgIcon = currentUserReaction === 'none' ? 'reactions' : null;
@@ -125,6 +126,7 @@ const ReactionsButton = (props) => {
         <Styled.ReactionsDropdown id="interactionsButton">
           <Styled.ReactionsButton
             data-test="reactionsButton"
+            avoidAdjacentControls={!deviceInfo.isMobile}
             icon={!customIcon ? 'reactions' : null}
             customIcon={customIcon}
             label={intl.formatMessage(intlMessages.reactionsLabel)}

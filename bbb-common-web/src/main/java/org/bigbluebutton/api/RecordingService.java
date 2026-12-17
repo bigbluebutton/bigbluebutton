@@ -19,6 +19,7 @@
 
 package org.bigbluebutton.api;
 
+import org.bigbluebutton.api.domain.RecordingProcessingInfo;
 import org.bigbluebutton.api.messaging.messages.MakePresentationDownloadableMsg;
 import org.bigbluebutton.api2.domain.UploadedTrack;
 
@@ -34,7 +35,6 @@ public interface RecordingService {
     String getRecordingTextTracks(String recordId);
     String putRecordingTextTrack(UploadedTrack track);
     String getCaptionTrackInboxDir();
-    String getCaptionsDir();
     boolean isRecordingExist(String recordId);
     String getRecordings2x(List<String> idList, List<String> states, Map<String, String> metadataFilters, int offset, Pageable pageable);
     boolean existAnyRecording(List<String> idList);
@@ -43,6 +43,7 @@ public interface RecordingService {
     void startIngestAndProcessing(String meetingId);
     void markAsEnded(String meetingId);
     void kickOffRecordingChapterBreak(String meetingId, Long timestamp);
+    RecordingProcessingInfo getRecordingProcessingInfo();
     void processMakePresentationDownloadableMsg(MakePresentationDownloadableMsg msg);
     File getDownloadablePresentationFile(String meetingId, String presId, String presFilename);
 

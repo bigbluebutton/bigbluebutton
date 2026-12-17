@@ -2,7 +2,6 @@ import { expect } from '@playwright/test';
 
 import { ELEMENT_WAIT_LONGER_TIME, LOOP_INTERVAL, VIDEO_LOADING_WAIT_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
-import { isLiveKit } from '../core/livekit';
 import { checkScreenshots } from '../layouts/util';
 import { MultiUsers } from '../user/multiusers';
 import { constants } from './constants';
@@ -81,6 +80,15 @@ export class CreateParameters extends MultiUsers {
   async bannerText() {
     await this.modPage.hasElement(e.mediaAreaButton, 'should the media area button be displayed');
     await this.modPage.hasElement(e.notificationBannerBar, 'should display the banner text on the top of the meeting');
+    const notificationBar = this.modPage.page.locator(e.notificationBannerBar);
+    await expect(notificationBar, 'should expose the banner text as a status message').toHaveAttribute(
+      'role',
+      'status',
+    );
+    await expect(notificationBar, 'should announce the banner text to screen readers').toHaveAttribute(
+      'aria-live',
+      'polite',
+    );
   }
 
   async bannerColor(colorToRGB: string) {
@@ -111,6 +119,12 @@ export class CreateParameters extends MultiUsers {
       /[1-2]:[0-5][0-9]/,
       'should display the time remaining of the meeting decreasing',
     );
+    const notificationBar = this.modPage.page.locator(e.notificationBannerBar);
+    await expect(notificationBar, 'should not announce every countdown tick to screen readers').toHaveAttribute(
+      'aria-live',
+      'off',
+    );
+    await expect(notificationBar, 'should not expose the countdown as a status message').not.toHaveAttribute('role');
   }
 
   async meetingEndsAfterDuration() {
@@ -200,14 +214,8 @@ export class CreateParameters extends MultiUsers {
     await this.userPage.hasElement(e.unmuteMicButton, 'should display the unmute microphone button for the attendee');
     await this.modPage.waitAndClick(e.usersListSidebarButton);
     await this.modPage.waitAndClick(e.unmuteUser);
-    // With LiveKit the server cannot publish a remote user's track, so the
-    // moderator's unmute always goes through the attendee's consent modal.
-    if (isLiveKit) {
-      await this.userPage.hasElement(e.confirmUnmuteButton, 'should display the unmute consent modal for the attendee');
-      await this.userPage.hasElement(e.denyUnmuteButton, 'should display the deny option on the unmute consent modal');
-      await this.userPage.waitAndClick(e.confirmUnmuteButton);
-    }
     await this.userPage.hasElement(e.muteMicButton, 'should display the mute microphone button for the attendee');
+    await this.userPage.wasRemoved(e.simpleModal, 'should not ask the attendee for consent');
   }
 
   async lockSettingsDisableCam() {

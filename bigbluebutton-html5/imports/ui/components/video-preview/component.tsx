@@ -7,7 +7,7 @@ import {
 import VirtualBgSelector from '/imports/ui/components/video-preview/virtual-background/component';
 import browserInfo from '/imports/utils/browserInfo';
 import { MutationFunction } from '@apollo/client';
-import { BBButton } from '@bigbluebutton/bbb-ui-components-react';
+import { BBButton, BBBCheckbox } from '@bigbluebutton/bbb-ui-components-react';
 import PreviewService from './service';
 import VideoService from '/imports/ui/components/video-provider/service';
 import ModalSimple from '/imports/ui/components/common/modal/simple/component';
@@ -20,7 +20,6 @@ import {
   getSessionVirtualBackgroundInfoWithDefault,
 } from '/imports/ui/services/virtual-background/service';
 import { getSettingsSingletonInstance } from '/imports/ui/services/settings';
-import Checkbox from '/imports/ui/components/common/checkbox/component';
 import AppService from '/imports/ui/components/app/service';
 import Session from '/imports/ui/services/storage/in-memory';
 import { useVideoPreview } from './hooks/useVideoPreview';
@@ -430,15 +429,16 @@ const VideoPreview: React.FC<VideoPreviewProps> = ({
           <Styled.Marker>100</Styled.Marker>
         </Styled.MarkerWrapper>
         <div style={{ display: 'flex', marginTop: '.5rem' }}>
-          <Checkbox
+          <BBBCheckbox
             onChange={handleBrightnessAreaChange}
             checked={wholeImageBrightness}
-            ariaLabel={intl.formatMessage(intlMessages.wholeImageBrightnessLabel)}
-            ariaDescribedBy="whole-image-desc"
-            ariaDesc={intl.formatMessage(intlMessages.wholeImageBrightnessDesc)}
             disabled={!isVirtualBackgroundSupported() || isCameraLoading}
             label={intl.formatMessage(intlMessages.wholeImageBrightnessLabel)}
+            slotProps={{ input: { 'aria-describedby': 'whole-image-desc' } }}
           />
+          <div id="whole-image-desc" hidden>
+            {intl.formatMessage(intlMessages.wholeImageBrightnessDesc)}
+          </div>
         </div>
       </Styled.InternCol>
     );
@@ -470,25 +470,30 @@ const VideoPreview: React.FC<VideoPreviewProps> = ({
     );
   };
 
-  const renderTabsContent = () => {
-    const shouldShowVirtualBackgrounds = isVirtualBackgroundsEnabled && !cameraAsContent;
+  const shouldShowVirtualBackgroundsTab = isVirtualBackgroundsEnabled
+    && !cameraAsContent
+    && !isCameraAsContentDevice(webcamDeviceId)
+    && isVirtualBackgroundSupported();
 
-    return (
-      <Styled.ContentCol>
-        {selectedTab === 0 && (
-          <Styled.Col>
-            {renderDeviceSelectors()}
-            {isVirtualBackgroundSupported() && renderBrightnessInput()}
-          </Styled.Col>
-        )}
-        {selectedTab === 1 && shouldShowVirtualBackgrounds && (
+  // Each panel must render inside Styled.WebcamTabs (see the modal body) so
+  // react-tabs links it to its tab through id/aria-controls/aria-labelledby.
+  const renderTabsContent = () => (
+    <Styled.ContentCol>
+      <Styled.WebcamTabPanel selectedClassName="is-selected">
+        <Styled.Col>
+          {renderDeviceSelectors()}
+          {isVirtualBackgroundSupported() && renderBrightnessInput()}
+        </Styled.Col>
+      </Styled.WebcamTabPanel>
+      {shouldShowVirtualBackgroundsTab && (
+        <Styled.WebcamTabPanel selectedClassName="is-selected">
           <Styled.BgnCol>
             {renderVirtualBgSelector()}
           </Styled.BgnCol>
-        )}
-      </Styled.ContentCol>
-    );
-  };
+        </Styled.WebcamTabPanel>
+      )}
+    </Styled.ContentCol>
+  );
 
   const renderContent = () => {
     const Settings = getSettingsSingletonInstance();
@@ -646,10 +651,6 @@ const VideoPreview: React.FC<VideoPreviewProps> = ({
   }
 
   const allowCloseModal = !!(deviceError || previewError) || !shouldSkipVideoPreview() || forceOpen;
-  const shouldShowVirtualBackgroundsTab = isVirtualBackgroundsEnabled
-    && !cameraAsContent
-    && !isCameraAsContentDevice(webcamDeviceId)
-    && isVirtualBackgroundSupported();
 
   // @ts-ignore
   const BASE_NAME = window.meetingClientSettings.public.app.basename;
@@ -671,26 +672,26 @@ const VideoPreview: React.FC<VideoPreviewProps> = ({
       priority={priority}
     >
       <Styled.Container>
-        <Styled.Header>
-          <Styled.WebcamTabs onSelect={setSelectedTab} selectedIndex={selectedTab}>
+        <Styled.WebcamTabs onSelect={setSelectedTab} selectedIndex={selectedTab}>
+          <Styled.Header>
             <Styled.WebcamTabList>
               <Styled.WebcamTabSelector selectedClassName="is-selected">
-                <Styled.IconSvg src={WebcamSettingsImg} darkThemeState={darkThemeState} />
+                <Styled.IconSvg src={WebcamSettingsImg} alt="" darkThemeState={darkThemeState} />
                 <span id="webcam-settings-title">{getModalTitle()}</span>
               </Styled.WebcamTabSelector>
               {shouldShowVirtualBackgroundsTab && (
                 <>
                   <Styled.HeaderSeparator />
                   <Styled.WebcamTabSelector selectedClassName="is-selected">
-                    <Styled.IconSvg src={WebcamBackgroundImg} darkThemeState={darkThemeState} />
+                    <Styled.IconSvg src={WebcamBackgroundImg} alt="" darkThemeState={darkThemeState} />
                     <span id="backgrounds-title">{intl.formatMessage(intlMessages.webcamVirtualBackgroundTitle)}</span>
                   </Styled.WebcamTabSelector>
                 </>
               )}
             </Styled.WebcamTabList>
-          </Styled.WebcamTabs>
-        </Styled.Header>
-        {deviceInfo.hasMediaDevices ? renderModalContent() : supportWarning()}
+          </Styled.Header>
+          {deviceInfo.hasMediaDevices ? renderModalContent() : supportWarning()}
+        </Styled.WebcamTabs>
       </Styled.Container>
     </ModalSimple>
   );

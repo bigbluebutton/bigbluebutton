@@ -1,5 +1,5 @@
 import React from 'react';
-import { injectIntl } from 'react-intl';
+import { defineMessages, injectIntl } from 'react-intl';
 import PropTypes from 'prop-types';
 import { debounce } from '/imports/utils/debounce';
 import { throttle } from '/imports/utils/throttle';
@@ -34,6 +34,21 @@ import { colorBackground } from '/imports/ui/stylesheets/styled-components/palet
 const MOBILE_HOVER_TIMEOUT = 5000;
 const MOBILE_HOVER_INTERVAL = 2000;
 const SCREEN_SIZE_DISPATCH_INTERVAL = 500;
+
+const volumeIntlMessages = defineMessages({
+  muteLabel: {
+    id: 'app.screenshare.muteLabel',
+    description: 'Label of the button that mutes the screen share audio',
+  },
+  unmuteLabel: {
+    id: 'app.screenshare.unmuteLabel',
+    description: 'Label of the button that unmutes the screen share audio',
+  },
+  volumeLabel: {
+    id: 'app.screenshare.volumeLabel',
+    description: 'Label of the screen share volume slider',
+  },
+});
 
 const renderPluginItems = (pluginItems, bottom, right) => {
   if (pluginItems !== undefined) {
@@ -155,11 +170,16 @@ class ScreenshareComponent extends React.Component {
     if (isPresenter) setStreamEnabled(shouldShowScreenshare);
 
     if (prevProps.shouldShowScreenshare && !shouldShowScreenshare) {
+      this.rememberPlayingVolume();
       setVolume(0);
+      // Render the new level now, not on the next mouse move
+      this.forceUpdate();
     } else if (!prevProps.shouldShowScreenshare && shouldShowScreenshare) {
       this.volume = this.volume || 1;
       // if this.volume is 0, means user didn't change the volume, so we set it to 1
       setVolume(this.volume);
+      // Render the restored level now, not on the next mouse move
+      this.forceUpdate();
     }
 
     if ((prevState.videoTagRef !== videoTagRef) && videoTagRef) {
@@ -266,9 +286,12 @@ class ScreenshareComponent extends React.Component {
 
   handleOnMuted(muted) {
     if (muted) {
+      this.rememberPlayingVolume();
       setVolume(0);
     } else {
       setVolume(this.volume);
+      // Render the restored level now, not on the next mouse move
+      this.forceUpdate();
     }
   }
 
@@ -297,6 +320,15 @@ class ScreenshareComponent extends React.Component {
     // Debounced version of the dispatcher to pace things out - we don't want
     // to hog the CPU just for resize recalculations...
     this.debouncedDispatchScreenShareSize();
+  }
+
+  // Muting or hiding sets the volume to 0; unmuting or showing again brings
+  // back the level that was playing right before, which may have been set by
+  // a drag or by the global speaker level.
+  rememberPlayingVolume() {
+    const playing = getVolume();
+
+    if (typeof playing === 'number' && playing > 0) this.volume = playing;
   }
 
   dispatchScreenShareSize() {
@@ -347,6 +379,21 @@ class ScreenshareComponent extends React.Component {
     });
   }
 
+  // The attendee volume control shows while focus is inside the screenshare. Its usual way in is
+  // the fullscreen button; when that button does not render (fullscreen disabled, or an iPhone,
+  // where the button renders nothing) and there is no plugin button, there is no Tab stop inside,
+  // so the screenshare itself becomes one.
+  needsKeyboardEntryPoint() {
+    const { isPresenter, isBot, enableVolumeControl } = this.props;
+    const { loaded } = this.state;
+    const ALLOW_FULLSCREEN = window.meetingClientSettings.public.app.allowFullscreen;
+    const fullscreenButtonRenders = ALLOW_FULLSCREEN && !deviceInfo.isIphone;
+
+    if (isPresenter || isBot || !loaded || !enableVolumeControl) return false;
+    if (fullscreenButtonRenders) return false;
+    return Object.values(this.splitPluginItems()).every((items) => items.length === 0);
+  }
+
   renderFullscreenButton() {
     const {
       intl,
@@ -362,7 +409,6 @@ class ScreenshareComponent extends React.Component {
     return (
       <Styled.FullscreenButtonWrapperForScreenshare>
         <FullscreenButtonContainer
-          key={uniqueId('fullscreenButton-')}
           elementName={intl.formatMessage(this.locales.label)}
           fullscreenRef={this.screenshareContainer}
           elementId={fullscreenElementId}
@@ -421,7 +467,7 @@ class ScreenshareComponent extends React.Component {
   }
 
   renderVolumeSlider() {
-    const { isBot } = this.props;
+    const { isBot, intl } = this.props;
     const { showHoverToolBar } = this.state;
 
     if (isBot) return null;
@@ -436,6 +482,7 @@ class ScreenshareComponent extends React.Component {
 
     return [(
       <Styled.HoverToolbar
+        data-test="screenshareHoverToolbar"
         toolbarStyle={toolbarStyle}
         key="hover-toolbar-screenshare"
       >
@@ -444,6 +491,11 @@ class ScreenshareComponent extends React.Component {
           muted={getVolume() === 0}
           onVolumeChanged={this.handleOnVolumeChanged}
           onMuted={this.handleOnMuted}
+          muteLabel={intl.formatMessage(volumeIntlMessages.muteLabel)}
+          unmuteLabel={intl.formatMessage(volumeIntlMessages.unmuteLabel)}
+          volumeLabel={intl.formatMessage(volumeIntlMessages.volumeLabel)}
+          muteButtonDataTest="volumeSliderToggle"
+          volumeSliderDataTest="volumeSlider"
         />
       </Styled.HoverToolbar>
     ),
@@ -589,6 +641,7 @@ class ScreenshareComponent extends React.Component {
       zIndex,
       fullscreenContext,
       shouldShowScreenshare,
+      intl,
     } = this.props;
 
     // Conditions to render the connecting animation
@@ -598,6 +651,7 @@ class ScreenshareComponent extends React.Component {
       || (isPresenter && !isGloballyBroadcasting);
 
     const display = (width > 0 && height > 0) && shouldShowScreenshare ? 'inherit' : 'none';
+    const keyboardEntryPoint = this.needsKeyboardEntryPoint();
     const Settings = getSettingsSingletonInstance();
     const { animations } = Settings.application;
 
@@ -644,6 +698,9 @@ class ScreenshareComponent extends React.Component {
             }
           }}
           id="screenshareContainer"
+          tabIndex={keyboardEntryPoint ? 0 : undefined}
+          role={keyboardEntryPoint ? 'group' : undefined}
+          aria-label={keyboardEntryPoint ? intl.formatMessage(this.locales.label) : undefined}
         >
           {this.renderScreenshareButtons()}
           {isPresenter

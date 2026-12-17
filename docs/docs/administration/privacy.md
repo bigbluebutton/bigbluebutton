@@ -43,6 +43,8 @@ Set `unrecorded_days` in `/etc/default/bigbluebutton-cron-config`. With `unrecor
 
 BigBlueButton stores the uploaded presentations and the slides generated from them in `/var/bigbluebutton/<meetingId>/`, also when the meeting was created with `record=false`. The daily cleanup job deletes these directories `history` (default 5) days after the meeting. For recorded meetings, the archive step also copies them into the raw recording directory.
 
+Since 4.0.8, in a meeting created with `extractPresentationSpeakerNotes=true` (off by default; see [Enable the extraction of presentation speaker notes](/administration/customize#enable-the-extraction-of-presentation-speaker-notes)), the conversion of a PowerPoint (`.ppt`, `.pptx`) or OpenDocument (`.odp`) presentation also saves the speaker notes of its slides, in the `speakernotes` directory of the presentation. They are kept, deleted and archived with it, and while the meeting runs its moderators and the current presenter can read them through GraphQL (the bundled client does not display them).
+
 ##### Resolution
 
 Lower `history` in `/etc/default/bigbluebutton-cron-config`.

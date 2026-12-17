@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# bigbluebutton-api-php's isMeetingRunning sends meetingID only and reads
+# running (bigbluebutton/bigbluebutton-api-php@7152515e23,
+# src/BigBlueButton.php:384-389,
+# src/Responses/IsMeetingRunningResponse.php:28-31). A meeting no one has
+# joined isn't running.
+id: isMeetingRunning.api-php.default
+title: bigbluebutton-api-php's isMeetingRunning gives running
+endpoint: isMeetingRunning
+class: contract
+tags: [ci]
+requires: [akka]
+steps:
+  - call: create
+    sign: sha256
+    params: {meetingID: "${uid}", name: Molecular Chemistry}
+    golden: off
+    expect: {returncode: SUCCESS}
+  - call: isMeetingRunning
+    sign: sha256
+    params: {meetingID: "${uid}"}
+    expect:
+      returncode: SUCCESS
+      xpath: {/response/running: "false"}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    sign: sha256
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

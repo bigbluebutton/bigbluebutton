@@ -46,6 +46,42 @@ const intlMessages = defineMessages({
     id: 'app.userList.menu.chat.label',
     description: 'label for option to start a new private chat',
   },
+  startPrivateChatAria: {
+    id: 'app.userList.toolbar.privateChat.aria',
+    description: 'Accessible name of the user list toolbar button that starts a private chat',
+  },
+  muteUserAria: {
+    id: 'app.userList.toolbar.muteUser.aria',
+    description: 'Accessible name of the user list toolbar button that mutes a user',
+  },
+  unmuteUserAria: {
+    id: 'app.userList.toolbar.unmuteUser.aria',
+    description: 'Accessible name of the user list toolbar button that unmutes a user',
+  },
+  microphoneOpenAria: {
+    id: 'app.userList.toolbar.microphoneOpen.aria',
+    description: 'Accessible name of the user list toolbar item that shows a user microphone is open',
+  },
+  microphoneClosedAria: {
+    id: 'app.userList.toolbar.microphoneClosed.aria',
+    description: 'Accessible name of the user list toolbar item that shows a user microphone is closed',
+  },
+  listenOnlyAria: {
+    id: 'app.userList.toolbar.listenOnly.aria',
+    description: 'Accessible name of the user list toolbar item that shows a user is in listen only mode',
+  },
+  giveWhiteboardAccessAria: {
+    id: 'app.userList.toolbar.giveWhiteboardAccess.aria',
+    description: 'Accessible name of the user list toolbar button that gives whiteboard access to a user',
+  },
+  removeWhiteboardAccessAria: {
+    id: 'app.userList.toolbar.removeWhiteboardAccess.aria',
+    description: 'Accessible name of the user list toolbar button that removes whiteboard access from a user',
+  },
+  lowerUserHandAria: {
+    id: 'app.userList.toolbar.lowerHand.aria',
+    description: 'Accessible name of the user list toolbar button that lowers the hand of a user',
+  },
   muteUserAudioLabel: {
     id: 'app.userList.menu.muteUserAudio.label',
     description: 'Forcefully mute this user',
@@ -337,6 +373,14 @@ export const toggleVoice = (
   }
 };
 
+const isUserInAudio = (user: User) => !!user.voice?.joined && !user.voice?.deafened;
+
+export const getUserAudioState = (user: User, isUnmuted: boolean | undefined) => {
+  if (!isUserInAudio(user)) return null;
+  if (user.voice?.listenOnly || user.voice?.listenOnlyInputDevice) return 'listenOnly';
+  return isUnmuted ? 'microphoneOpen' : 'microphoneClosed';
+};
+
 export const createToolbarOptions = (
   intl: IntlShape,
   user: User,
@@ -373,19 +417,19 @@ export const createToolbarOptions = (
     allowedToLowerHand,
   } = actionsPermitions;
 
-  const subjectUserInAudio = user.voice?.joined && !user.voice?.deafened;
   const userLocked = user.locked
     && lockSettings?.hasActiveLockSetting
     && !user.isModerator;
   const userChatLocked = !!user.userLockSettings?.disablePublicChat;
 
   const getAudioStateOption = (isMuted: boolean) => {
-    const isListenOnly = user.voice?.listenOnly || user.voice?.listenOnlyInputDevice;
+    const audioState = getUserAudioState(user, !isMuted);
 
-    if (isListenOnly) {
+    if (audioState === 'listenOnly') {
       return {
         key: 'audio',
         label: intl.formatMessage(intlMessages.listenOnly),
+        ariaLabel: intl.formatMessage(intlMessages.listenOnlyAria, { userName: user.name }),
         icon: 'listen',
         onClick: () => {},
         disabled: true,
@@ -396,13 +440,16 @@ export const createToolbarOptions = (
     const hasPermissionToUnmute = allowedToUnmuteAudio;
     const hasPermissionToMute = allowedToMuteAudio;
 
-    if (isMuted) {
+    if (audioState === 'microphoneClosed') {
       return {
         key: 'audio',
         icon: 'mute',
         label: hasPermissionToUnmute
           ? intl.formatMessage(intlMessages.unmuteUserAudioLabel)
           : intl.formatMessage(intlMessages.microphoneClosed),
+        ariaLabel: hasPermissionToUnmute
+          ? intl.formatMessage(intlMessages.unmuteUserAria, { userName: user.name })
+          : intl.formatMessage(intlMessages.microphoneClosedAria, { userName: user.name }),
         onClick: hasPermissionToUnmute
           ? () => toggleVoice(user.userId, false, voiceToggle)
           : () => {},
@@ -417,6 +464,9 @@ export const createToolbarOptions = (
       label: hasPermissionToMute
         ? intl.formatMessage(intlMessages.muteUserAudioLabel)
         : intl.formatMessage(intlMessages.microphoneOpen),
+      ariaLabel: hasPermissionToMute
+        ? intl.formatMessage(intlMessages.muteUserAria, { userName: user.name })
+        : intl.formatMessage(intlMessages.microphoneOpenAria, { userName: user.name }),
       onClick: hasPermissionToMute
         ? () => toggleVoice(user.userId, true, voiceToggle)
         : () => {},
@@ -431,6 +481,7 @@ export const createToolbarOptions = (
         allowed: allowedToLowerHand,
         key: 'lowerHand',
         label: intl.formatMessage(intlMessages.lowerUserHand, { userName: user.name }),
+        ariaLabel: intl.formatMessage(intlMessages.lowerUserHandAria, { userName: user.name }),
         icon: 'hand_off',
         onClick: () => {
           setRaiseHand({
@@ -446,6 +497,7 @@ export const createToolbarOptions = (
         allowed: allowedToChatPrivately,
         key: 'privateChat',
         label: intl.formatMessage(intlMessages.startPrivateChat),
+        ariaLabel: intl.formatMessage(intlMessages.startPrivateChatAria, { userName: user.name }),
         onClick: () => {
           setPendingChat(user.userId);
           startPrivateChatOnClick(layoutContextDispatch, chatCreateWithUser, user);
@@ -453,13 +505,16 @@ export const createToolbarOptions = (
         icon: 'group_chat',
         dataTest: 'startPrivateChat',
       },
-      ...(subjectUserInAudio ? [{ key: 'audio', allowed: true, resolve: getAudioStateOption }] : []),
+      ...(isUserInAudio(user) ? [{ key: 'audio', allowed: true, resolve: getAudioStateOption }] : []),
       {
         allowed: allowedToChangeWhiteboardAccess && !!pageId,
         key: 'changeWhiteboardAccess',
         label: whiteboardAccess
           ? intl.formatMessage(intlMessages.removeWhiteboardAccess)
           : intl.formatMessage(intlMessages.giveWhiteboardAccess),
+        ariaLabel: whiteboardAccess
+          ? intl.formatMessage(intlMessages.removeWhiteboardAccessAria, { userName: user.name })
+          : intl.formatMessage(intlMessages.giveWhiteboardAccessAria, { userName: user.name }),
         onClick: () => {
           handleWhiteboardAccessChange(user, pageId, userSetWhiteboardWriteAccess, !whiteboardAccess);
         },
@@ -570,6 +625,7 @@ export const createToolbarOptions = (
         },
         icon: 'circle_close',
         dataTest: 'removeUser',
+        className: 'bbb-menu__item--remove-user',
       },
     ],
   };

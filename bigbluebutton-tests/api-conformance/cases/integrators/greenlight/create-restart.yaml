@@ -1,0 +1,53 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Greenlight v3 sends create again whenever someone starts a room whose
+# meeting is already running (bigbluebutton/greenlight@8650a22aee,
+# app/controllers/api/v1/meetings_controller.rb:32-35, through
+# bigbluebutton-api-ruby 2.0.0: SHA-1, params sorted). It treats only
+# idNotUnique as an error to step past; any other FAILED answer fails the
+# start. Re-sending the same create answers SUCCESS with duplicateWarning
+# and the first create's createTime, which Greenlight stores and sends with
+# each join.
+id: create.greenlight.restart
+title: Greenlight's create for a running room answers with the meeting's createTime
+endpoint: create
+class: contract
+tags: [ci]
+requires: [akka]
+defs:
+  create: &create
+    guestPolicy: ALWAYS_ACCEPT
+    loginURL: https://greenlight.test/rooms/abc-def-ghi-jkl/join
+    logoutURL: https://greenlight.test/rooms/abc-def-ghi-jkl/join
+    meetingEndedURL: https://greenlight.test/meeting_ended?token=eyJhbGciOiJIUzI1NiJ9.eyJtZWV0aW5nX2lkIjoieCJ9.c2lnbmF0dXJl
+    meetingID: "${uid}"
+    meta_bbb-context-id: abc-def-ghi-jkl
+    meta_bbb-context-name: Ann's Room
+    meta_bbb-origin: greenlight
+    meta_bbb-origin-server-name: greenlight.test
+    meta_bbb-origin-version: v3
+    meta_bbb-recording-ready-url: https://greenlight.test/recording_ready
+    moderatorOnlyMessage: "To invite someone to the meeting, send them this link:<br>https://greenlight.test/rooms/abc-def-ghi-jkl/join"
+    muteOnStart: "true"
+    name: Ann's Room
+    record: "true"
+steps:
+  - call: create
+    sign: sha1
+    params: *create
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {createTime: /response/createTime}
+  - call: create
+    sign: sha1
+    params: *create
+    expect:
+      returncode: SUCCESS
+      messageKey: duplicateWarning
+      xpath: {/response/createTime: "${createTime}"}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

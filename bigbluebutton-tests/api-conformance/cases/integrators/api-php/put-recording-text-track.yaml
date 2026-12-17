@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# bigbluebutton-api-php's putRecordingTextTrack sends recordID, kind, lang
+# and label in the query and POSTs the track as a multipart field named
+# file (bigbluebutton/bigbluebutton-api-php@7152515e23, src/BigBlueButton.php:
+# 566-574, src/Parameters/PutRecordingTextTrackParameters.php). It reads
+# the JSON answer's messageKey and recordId. The recording is
+# conform-rec-mut-captions; serial, with it and its captions put back
+# before and after.
+id: putRecordingTextTrack.api-php.upload
+title: bigbluebutton-api-php's putRecordingTextTrack uploads the track
+endpoint: putRecordingTextTrack
+class: contract
+tags: [ci, serial]
+defs:
+  rec: &rec 52388302b3d61ff0ce98e0d6192952f38e0604aa-1700032400000
+steps:
+  - restore: {recordings: [*rec]}
+  - call: putRecordingTextTrack
+    sign: sha256
+    method: POST
+    params: {recordID: *rec, kind: subtitles, lang: en, label: English}
+    body:
+      multipart:
+        files:
+          - {field: file, filename: track.vtt, contentType: text/vtt, content: "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHello.\n"}
+    expect:
+      format: json
+      returncode: SUCCESS
+      messageKey: upload_text_track_success
+      jsonpath: {$.response.recordId: *rec}
+teardown:
+  - restore: {recordings: [*rec]}

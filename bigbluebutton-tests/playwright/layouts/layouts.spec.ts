@@ -113,6 +113,24 @@ test.describe.parallel('Unified Layout - new presenter propagation', { tag: '@ci
   });
 });
 
+test.describe.parallel('Unified Layout - automatic reopen and shared content', { tag: '@ci' }, () => {
+  test('A presentation reopened by an upload stays open after a screen share', async ({
+    browser,
+    context,
+  }, testInfo) => {
+    linkIssue(26514);
+    const layouts = new Layouts(browser, context);
+    await initializePages(layouts, browser, {
+      isMultiUser: true,
+      createParameter: 'meetingLayout=UNIFIED_LAYOUT',
+      joinParameter: 'userdata-bbb_hide_presentation_on_join=true',
+      testInfo,
+      recordVideo: true,
+    });
+    await layouts.unifiedLayoutAutoReopenedPresentationSurvivesScreenshare();
+  });
+});
+
 test.describe.parallel('Unified Layout - focused camera replication', { tag: '@nightly' }, () => {
   test(
     'Viewer follows a camera focus and keeps a local unfocus while webcams come and go',

@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# For a recording with breakout rooms, Moodle's BigBlueButton activity reads
+# the rooms' record IDs from breakoutRooms/breakoutRoom and fetches them in
+# one more getRecordings, by recordID, with no state
+# (moodle/moodle@7e0fe78324, public/mod/bigbluebuttonbn/classes/local/proxy/
+# recording_proxy.php:286-300). conform-rec-parent has two published
+# rooms.
+id: getRecordings.moodle.breakout-children
+title: Moodle's getRecordings lists a recording's breakout rooms, then fetches them by recordID
+endpoint: getRecordings
+class: contract
+tags: [ci]
+requires: [recordings-fs]
+steps:
+  - call: getRecordings
+    sign: sha256
+    params: {recordID: 18e5f907ce98e6c297471554522029c6118e2aff-1700018000000, state: any}
+    expect:
+      returncode: SUCCESS
+      xpath:
+        /response/recordings/recording: {count: 1}
+        /response/recordings/recording/breakoutRooms/breakoutRoom: {count: 2}
+        /response/recordings/recording/breakoutRooms/breakoutRoom[1]: aaf6466158b3f54add039d90754c86b695f52222-1700018011301
+        /response/recordings/recording/breakoutRooms/breakoutRoom[2]: e628f5f97465b84a9a43cd4d1ff2bdf7e97a3dad-1700018011301
+  - call: getRecordings
+    sign: sha256
+    params: {recordID: "aaf6466158b3f54add039d90754c86b695f52222-1700018011301,e628f5f97465b84a9a43cd4d1ff2bdf7e97a3dad-1700018011301"}
+    expect:
+      returncode: SUCCESS
+      xpath:
+        /response/recordings/recording: {count: 2}
+        /response/recordings/recording[recordID='aaf6466158b3f54add039d90754c86b695f52222-1700018011301']/state: published
+        /response/recordings/recording[recordID='e628f5f97465b84a9a43cd4d1ff2bdf7e97a3dad-1700018011301']/state: published

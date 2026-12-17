@@ -101,7 +101,6 @@ public class MeetingService implements MessageListener {
   private long usersTimeout;
   private int numPluginManifestsFetchingThreads;
   private long pluginManifestFetchTimeout;
-  private long waitingGuestUsersTimeout;
   private int sessionsCleanupDelayInMinutes;
 
   private ParamsProcessorUtil paramsProcessorUtil;
@@ -114,6 +113,7 @@ public class MeetingService implements MessageListener {
   private IBbbWebApiGWApp gw;
 
   private final ConcurrentMap<String, PresentationUploadToken> uploadAuthzTokens;
+  private long presentationUploadStartTimeout = 300000;
   private RejectedPresentationRegistry rejectedPresentations;
 
   ObjectMapper objectMapper = new ObjectMapper();
@@ -263,12 +263,6 @@ public class MeetingService implements MessageListener {
     gw.sendChatMessage(new ChatMessageFromApi(meetingId, name, message));
   }
 
-  private void kickOffProcessingOfRecording(Meeting m) {
-    if (m.isRecord() && m.getNumUsers() == 0) {
-      processRecording(m);
-    }
-  }
-
   public Boolean authzTokenIsValid(String authzToken) { // Note we DO NOT consume the token
     return authzToken != null && uploadAuthzTokens.containsKey(authzToken);
   }
@@ -284,6 +278,59 @@ public class MeetingService implements MessageListener {
   public PresentationUploadToken consumePresentationUploadToken(String authzToken) {
     if (authzToken == null) return null;
     return uploadAuthzTokens.remove(authzToken);
+  }
+
+  // The upload request for this token has reached bbb-web: its file is on its way, and the purge
+  // below leaves the token alone from here on. True for the first request to arrive for the
+  // token, which then has to see the upload ended (PresentationUploadFilter does). False for a
+  // later request, and when the token is gone, which the purge can cause at that very moment.
+  public boolean markPresentationUploadStarted(String authzToken) {
+    if (authzToken == null) return false;
+    boolean[] first = new boolean[1];
+    uploadAuthzTokens.computeIfPresent(authzToken, (key, presUploadToken) -> {
+      first[0] = presUploadToken.markUploadStarted();
+      return presUploadToken;
+    });
+    return first[0];
+  }
+
+  /**
+   * Drop the upload tokens no upload request arrived for in time and report those uploads as
+   * failed. bbb-apps-akka creates the presentation when it issues the token, and nothing else
+   * ends an upload whose request never arrives: it would show as uploading until the meeting ends.
+   * A presentationUploadStartTimeout of 0 turns this off.
+   */
+  public void purgePresentationUploadTokens() {
+    purgePresentationUploadTokens(System.currentTimeMillis());
+  }
+
+  public void purgePresentationUploadTokens(long now) {
+    if (presentationUploadStartTimeout <= 0) {
+      return;
+    }
+    for (String authzToken : uploadAuthzTokens.keySet()) {
+      try {
+        // Decided under the map's lock for this token, as markPresentationUploadStarted is: a
+        // token is either dropped or kept for its upload, never both.
+        PresentationUploadToken[] dropped = new PresentationUploadToken[1];
+        uploadAuthzTokens.computeIfPresent(authzToken, (key, presUploadToken) -> {
+          if (!presUploadToken.isAbandoned(now, presentationUploadStartTimeout)) return presUploadToken;
+          dropped[0] = presUploadToken;
+          return null;
+        });
+        if (dropped[0] != null) {
+          log.info("No upload arrived in time for a presentation upload token. meetingId={} presentationId={}",
+              dropped[0].meetingId, dropped[0].presentationId);
+          sendPresentationUploadFailedMessage(dropped[0], "No upload request arrived in time");
+        }
+      } catch (Exception e) {
+        log.error("Could not purge a presentation upload token", e);
+      }
+    }
+  }
+
+  public void sendPresentationUploadFailedMessage(PresentationUploadToken presUploadToken, String errorDetail) {
+    notifier.sendUploadFailedMessage(presUploadToken, errorDetail);
   }
 
   public void sendPresentationUploadMaxFilesizeMessage(PresentationUploadToken presUploadToken, int uploadedFileSize, int maxUploadFileSize) {
@@ -692,21 +739,6 @@ public class MeetingService implements MessageListener {
         return null;
     }
 
-  public Collection<Meeting> getMeetingsWithId(String meetingId) {
-    if (meetingId == null)
-      return Collections.<Meeting>emptySet();
-
-    Collection<Meeting> m = new HashSet<>();
-
-    for (Map.Entry<String, Meeting> entry : meetings.entrySet()) {
-        String key = entry.getKey();
-        if (key.startsWith(meetingId))
-            m.add(entry.getValue());
-    }
-
-    return m;
-  }
-
   public Meeting getNotEndedMeetingWithId(String meetingId) {
       if (meetingId == null)
           return null;
@@ -742,7 +774,7 @@ public class MeetingService implements MessageListener {
     return recordingService.getRecordingTextTracks(recordId);
   }
 
-  public String putRecordingTextTrack(String recordId, String kind, String lang, File file, String label,
+  public String putRecordingTextTrack(String recordId, String kind, String lang, String label,
           String origFilename, String trackId, String contentType, String tempFilename) {
 
     Map<String, Object> logData = new HashMap<>();
@@ -760,17 +792,13 @@ public class MeetingService implements MessageListener {
     String logStr = gson.toJson(logData);
     log.info(" --analytics-- data={}", logStr);
 
-      UploadedTrack track = new UploadedTrack(recordId, kind, lang, label, origFilename, file, trackId,
+      UploadedTrack track = new UploadedTrack(recordId, kind, lang, label, origFilename, trackId,
               getCaptionTrackInboxDir(), contentType, tempFilename);
       return recordingService.putRecordingTextTrack(track);
   }
 
   public String getCaptionTrackInboxDir() {
   	return recordingService.getCaptionTrackInboxDir();
-  }
-
-  public String getCaptionsDir() {
-    return recordingService.getCaptionsDir();
   }
 
   public boolean isRecordingExist(String recordId) {
@@ -780,6 +808,12 @@ public class MeetingService implements MessageListener {
   public boolean isMeetingWithDisabledPresentation(String meetingId) {
     Meeting m = getMeeting(meetingId);
     return m.getDisabledFeatures().contains("presentation");
+  }
+
+  public boolean isMeetingWithDisabledFeature(String meetingId, String feature) {
+    // A feature counts as disabled unless the exact meeting is known and allows it.
+    Meeting m = meetingId == null ? null : meetings.get(meetingId);
+    return m == null || m.getDisabledFeatures().contains(feature);
   }
 
   public String getRecordings2x(List<String> idList, List<String> states, Map<String, String> metadataFilters, String offset, String limit) {
@@ -811,14 +845,18 @@ public class MeetingService implements MessageListener {
     return recordingService.existAnyRecording(idList);
   }
 
+  public RecordingProcessingInfo getRecordingProcessingInfo() {
+    return recordingService.getRecordingProcessingInfo();
+  }
+
   public void setPublishRecording(List<String> idList, boolean publish) {
     for (String id : idList) {
       if (publish) {
-        if (recordingService.changeState(id, Recording.STATE_PUBLISHED)) {
+        if (recordingService.changeState(id, RecordingMetadata.STATE_PUBLISHED)) {
           gw.publishedRecording(new PublishedRecordingMessage(id));
         }
       } else {
-        if (recordingService.changeState(id, Recording.STATE_UNPUBLISHED)) {
+        if (recordingService.changeState(id, RecordingMetadata.STATE_UNPUBLISHED)) {
           gw.unpublishedRecording(new UnpublishedRecordingMessage(id));
         }
       }
@@ -827,7 +865,7 @@ public class MeetingService implements MessageListener {
 
   public void deleteRecordings(List<String> idList) {
     for (String id : idList) {
-      if (recordingService.changeState(id, Recording.STATE_DELETED)) {
+      if (recordingService.changeState(id, RecordingMetadata.STATE_DELETED)) {
         gw.deletedRecording(new DeletedRecordingMessage(id));
       }
     }
@@ -890,6 +928,7 @@ public class MeetingService implements MessageListener {
       params.put(ApiParams.SCREEN_SHARE_BRIDGE, message.screenShareBridge);
       params.put(ApiParams.NOTIFY_RECORDING_IS_ON,parentMeeting.getNotifyRecordingIsOn().toString());
       params.put(ApiParams.NOTIFY_RECORDING_APPEND, parentMeeting.getNotifyRecordingAppend());
+      params.put(ApiParams.EXTRACT_PRESENTATION_SPEAKER_NOTES, Boolean.toString(parentMeeting.getExtractPresentationSpeakerNotes()));
       params.put(ApiParams.DISABLED_FEATURES,String.join(",", message.disabledFeatures));
       params.put(ApiParams.GUEST_POLICY, GuestPolicy.ALWAYS_ACCEPT);
 
@@ -1486,8 +1525,6 @@ public class MeetingService implements MessageListener {
           processGuestPolicyChanged((GuestPolicyChanged) message);
         } else if (message instanceof LockSettingsChanged) {
           processLockSettingsChanged((LockSettingsChanged) message);
-        } else if (message instanceof WebcamsOnlyForModeratorChanged) {
-          processWebcamsOnlyForModeratorChanged((WebcamsOnlyForModeratorChanged) message);
         } else if (message instanceof RecordChapterBreak) {
           processRecordingChapterBreak((RecordChapterBreak) message);
         } else if (message instanceof MakePresentationDownloadableMsg) {
@@ -1533,13 +1570,6 @@ public class MeetingService implements MessageListener {
                 msg.hideViewersAnnotation,
                 msg.presenterPolicy)
       );
-    }
-  }
-
-  public void processWebcamsOnlyForModeratorChanged(WebcamsOnlyForModeratorChanged msg) {
-    Meeting m = getMeeting(msg.meetingId);
-    if (m != null) {
-      m.setWebcamsOnlyForModerator(msg.webcamsOnlyForModerator);
     }
   }
 
@@ -1613,6 +1643,10 @@ public class MeetingService implements MessageListener {
     this.gw = gw;
   }
 
+  public void setPresentationUploadStartTimeout(long seconds) {
+    presentationUploadStartTimeout = seconds * 1000;
+  }
+
   public void setUserCleanupTimerTask(UserCleanupTimerTask c) {
     userCleaner = c;
     userCleaner.setMeetingService(this);
@@ -1625,10 +1659,6 @@ public class MeetingService implements MessageListener {
 
   public void setUsersTimeout(long value) {
     usersTimeout = value;
-  }
-
-  public void setWaitingGuestUsersTimeout(long value) {
-    waitingGuestUsersTimeout = value;
   }
 
   public void setNumPluginManifestsFetchingThreads(int value) {

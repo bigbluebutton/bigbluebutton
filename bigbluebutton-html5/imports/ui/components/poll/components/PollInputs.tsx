@@ -1,7 +1,6 @@
 import React from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 import { MdOutlineDelete } from 'react-icons/md';
-import { BBButton } from '@bigbluebutton/bbb-ui-components-react/Button';
 import { pollTypes } from '../service';
 import Styled from '../styles';
 import Tooltip from '/imports/ui/components/common/tooltip/container';
@@ -59,7 +58,7 @@ const PollInputs: React.FC<PollInputsProps> = ({
 }) => {
   const POLL_SETTINGS = window.meetingClientSettings.public.poll;
   const MAX_CUSTOM_FIELDS = POLL_SETTINGS.maxCustom;
-  const MAX_INPUT_CHARS = POLL_SETTINGS.maxTypedAnswerLength;
+  const MAX_INPUT_CHARS = POLL_SETTINGS.maxOptionLength;
   const MIN_OPTIONS_LENGTH = 2;
   const intl = useIntl();
   let hasVal = false;
@@ -88,7 +87,8 @@ const PollInputs: React.FC<PollInputsProps> = ({
           )}
           <Styled.PollInputContainer>
             <Styled.PollOptionInput
-              type="text"
+              // Grows with the text, so a long option stays readable while it is edited.
+              multiline
               value={o.val}
               placeholder={intl.formatMessage(intlMessages.customPlaceholder)}
               $isCorrect={isQuiz && correctAnswer.index === i}
@@ -99,6 +99,8 @@ const PollInputs: React.FC<PollInputsProps> = ({
                 htmlInput: {
                   'data-test': 'pollOptionItem',
                   maxLength: MAX_INPUT_CHARS,
+                  // An option is a single line: Enter must not break it.
+                  onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter') e.preventDefault(); },
                   onPaste: (e: React.ClipboardEvent) => { e.stopPropagation(); },
                   onCut: (e: React.ClipboardEvent) => { e.stopPropagation(); },
                   onCopy: (e: React.ClipboardEvent) => { e.stopPropagation(); },
@@ -115,23 +117,21 @@ const PollInputs: React.FC<PollInputsProps> = ({
             )}
           </Styled.PollInputContainer>
           {optList.length > MIN_OPTIONS_LENGTH && (
-            <Styled.DeletePollOptionButton>
-              <BBButton
-                layout="squared"
-                icon={<MdOutlineDelete />}
-                // The legacy button showed this label as a tooltip whenever it was
-                // hidden; the library only does it when asked, so it is passed here.
-                tooltipLabel={intl.formatMessage(intlMessages.delete)}
-                ariaLabel={intl.formatMessage(intlMessages.delete)}
-                ariaDescribedBy={`option-${i}`}
-                dataTest="deletePollOption"
-                variant="tertiary"
-                color="default"
-                onClick={() => {
-                  handleRemoveOption(i);
-                }}
-              />
-            </Styled.DeletePollOptionButton>
+            <Styled.DeletePollOptionButton
+              layout="squared"
+              icon={<MdOutlineDelete />}
+              // The legacy button showed this label as a tooltip whenever it was
+              // hidden; the library only does it when asked, so it is passed here.
+              tooltipLabel={intl.formatMessage(intlMessages.delete)}
+              ariaLabel={intl.formatMessage(intlMessages.delete)}
+              ariaDescribedBy={`option-${i}`}
+              dataTest="deletePollOption"
+              variant="tertiary"
+              color="default"
+              onClick={() => {
+                handleRemoveOption(i);
+              }}
+            />
           )}
           <span className="sr-only" id={`option-${i}`}>
             {intl.formatMessage(

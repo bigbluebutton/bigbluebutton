@@ -1,0 +1,75 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# A leftover pageTokenSecret, or beans.presentationService.pageTokenSecret,
+# in bbb-web's settings changes nothing: the page URLs bbb-web gives out
+# are still served with their pageToken, both by nginx after
+# checkAuthorization (SVG, thumbnail, text) and by bbb-web (PNG), and a
+# page's pageToken still opens only that page.
+id: presentation.slides.leftover-page-token-keys
+title: A leftover pageTokenSecret changes nothing about the page tokens
+endpoint: presentation
+class: contract
+tags: [ci, conversion, disruptive]
+requires: [akka, bus, callbacks, presentation-conversion]
+profile: leftover-page-token-keys
+steps:
+  - call: create
+    method: POST
+    params: {meetingID: "${uid}", name: Slides}
+    body: {xml: '<modules><module name="presentation"><document url="${sinkUrl}/${uid}/fixtures/presentations/two-pages.pdf"/></module></modules>'}
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  - call: join
+    client: ann
+    params: {meetingID: "${uid}", fullName: Ann, role: moderator, redirect: "false"}
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {annToken: /response/session_token}
+  - bus: {name: PresentationConversionCompletedSysPubMsg, meetingId: "${intId}", within: 180s}
+    golden: off
+    expect:
+      jsonpath: {$.core.body.presentation.name: two-pages.pdf}
+    capture:
+      presId: $.core.body.presentation.id
+      svg1: "$.core.body.presentation.pages[?@.num==1].svgUri"
+      thumb1: "$.core.body.presentation.pages[?@.num==1].thumbUri"
+      txt1: "$.core.body.presentation.pages[?@.num==1].txtUri"
+      page2: "$.core.body.presentation.pages[?@.num==2].svgUri"
+  - url: '${svg1}&sessionToken=${annToken}'
+    client: ann
+    golden: off
+    expect:
+      status: 200
+      headers: {Content-Type: image/svg+xml}
+  - url: '${thumb1}&sessionToken=${annToken}'
+    client: ann
+    golden: off
+    expect:
+      status: 200
+      headers: {Content-Type: image/png}
+  - url: '${txt1}&sessionToken=${annToken}'
+    client: ann
+    golden: off
+    expect:
+      status: 200
+      headers: {Content-Type: text/plain}
+  - url: '${baseUrl}/bigbluebutton/presentation/${intId}/${intId}/${presId}/png/1?pageToken=${match(svg1, "pageToken=([0-9a-f]+)")}&sessionToken=${annToken}'
+    client: ann
+    golden: off
+    expect:
+      status: 200
+      headers: {Content-Type: {regex: '^image'}}
+  # Page 2's pageToken on page 1.
+  - url: '${baseUrl}/bigbluebutton/presentation/${intId}/${intId}/${presId}/svg/1?pageToken=${match(page2, "pageToken=([0-9a-f]+)")}&sessionToken=${annToken}'
+    client: ann
+    golden: off
+    expect: {status: 403}
+  - url: '${baseUrl}/bigbluebutton/presentation/${intId}/${intId}/${presId}/png/1?pageToken=${match(page2, "pageToken=([0-9a-f]+)")}&sessionToken=${annToken}'
+    client: ann
+    golden: off
+    expect: {status: 403}
+teardown:
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

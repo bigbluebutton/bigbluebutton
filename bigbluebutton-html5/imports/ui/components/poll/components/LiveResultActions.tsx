@@ -1,7 +1,8 @@
-import React, { useCallback, useState } from 'react';
+import React, {
+  useCallback, useEffect, useRef, useState,
+} from 'react';
 import { useMutation } from '@apollo/client';
 import { defineMessages, useIntl } from 'react-intl';
-import { BBButton } from '@bigbluebutton/bbb-ui-components-react/Button';
 import Styled from '../styles';
 import { POLL_CANCEL, POLL_PUBLISH_RESULT } from '../mutations';
 import { layoutDispatch } from '../../layout/context';
@@ -41,6 +42,17 @@ const LiveResultActions: React.FC = () => {
   const layoutContextDispatch = layoutDispatch();
 
   const { currentPoll, respondedUsersCount } = useCurrentPoll();
+  const previousPollId = useRef<string | null>(null);
+  const currentPollId = currentPoll?.pollId ?? null;
+
+  useEffect(() => {
+    if (currentPollId && currentPollId !== previousPollId.current) {
+      requestAnimationFrame(() => {
+        document.querySelector<HTMLElement>('button[data-test="cancelPollLabel"]')?.focus();
+      });
+    }
+    previousPollId.current = currentPollId;
+  }, [currentPollId]);
 
   const publishPoll = useCallback((pId: string, showAnswer: boolean) => {
     pollPublishResult({
@@ -74,7 +86,7 @@ const LiveResultActions: React.FC = () => {
         </Styled.ShowCorrectAnswerLabel>
       )}
       <Styled.LiveResultActionsRow>
-        <BBButton
+        <Styled.LiveResultActionButton
           dataTest="publishPollingLabel"
           label={intl.formatMessage(intlMessages.publishLabel)}
           variant="primary"
@@ -98,7 +110,7 @@ const LiveResultActions: React.FC = () => {
             });
           }}
         />
-        <BBButton
+        <Styled.LiveResultActionButton
           dataTest="cancelPollLabel"
           label={intl.formatMessage(intlMessages.cancelPollLabel)}
           variant="tertiary"

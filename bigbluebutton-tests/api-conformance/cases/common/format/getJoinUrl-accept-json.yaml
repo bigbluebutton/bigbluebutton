@@ -1,0 +1,41 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# getJoinUrl answers JSON whatever Accept says; Accept: application/json gets
+# the same answers: the join link, and a refusal for a token bbb-web never
+# handed out.
+id: getJoinUrl.format.accept-json
+title: getJoinUrl answers JSON to Accept application/json
+endpoint: getJoinUrl
+class: contract
+tags: [ci, presence]
+requires: [akka, presence]
+steps:
+  - call: create
+    params: {meetingID: "${uid}", name: Accept JSON}
+    golden: off
+    expect: {returncode: SUCCESS}
+  - presence: {action: join, as: ann, args: {meetingID: "${uid}", fullName: Ann, role: viewer}}
+    golden: off
+    capture: {annId: $.userId, annToken: $.sessionToken}
+  # bbb-web learns of the join from akka-apps a moment later.
+  - call: getJoinUrl
+    client: ann
+    params: {sessionToken: "${annToken}"}
+    headers: {Accept: application/json}
+    eventually: {within: 10s, every: 200ms, until: {returncode: SUCCESS}}
+    expect:
+      format: json
+      returncode: SUCCESS
+      jsonpath:
+        $.response.url: {regex: '^\Q${baseUrl}\E/bigbluebutton/api/join\?&?fullName=Ann&meetingID=${uid}&role=VIEWER&redirect=true&existingUserID=${annId}&checksum=[0-9a-f]{128}$'}
+  - call: getJoinUrl
+    client: ann
+    params: {sessionToken: "${uid}"}
+    headers: {Accept: application/json}
+    expect: {format: json, returncode: FAILED, message: Invalid session token}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

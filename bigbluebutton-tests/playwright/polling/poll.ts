@@ -30,6 +30,10 @@ export class Polling extends MultiUsers {
       'Done',
       'should display the anonymous poll as done after each attendee has answered',
     );
+    await expect(
+      this.modPage.page.locator(e.pollLiveResultTextItem),
+      'should expose the vote count of each option as text, even in an anonymous poll',
+    ).toHaveText(['A: 1 vote', 'B: 0 votes', 'C: 0 votes', 'D: 0 votes']);
   }
 
   async quickPoll() {
@@ -37,6 +41,13 @@ export class Polling extends MultiUsers {
     await util.uploadSPresentationForTestingPolls(this.modPage, e.questionSlideFileName);
 
     // The slide needs to be uploaded and converted, so wait a bit longer for this step
+    await this.modPage.hasElement(e.quickPoll, 'should display the quick poll button', ELEMENT_WAIT_LONGER_TIME);
+    // the accessible name starts with the detected options shown on the button (WCAG 2.5.3)
+    const quickPollLocator = this.modPage.page.locator(e.quickPoll);
+    const quickPollOptions = (await quickPollLocator.innerText()).trim();
+    await expect(quickPollLocator, 'should name the quick poll button after its visible options').toHaveAccessibleName(
+      `${quickPollOptions} – ${e.quickPollLabel}`,
+    );
     await this.modPage.waitAndClick(e.quickPoll, ELEMENT_WAIT_LONGER_TIME);
     if (!quickPollConfirmationStep) {
       await this.userPage.hasElement(
@@ -248,6 +259,26 @@ export class Polling extends MultiUsers {
 
     await this.modPage.hasText(e.currentPollQuestion, /Test/, 'should display the answer that the attendee selected');
     await this.modPage.hasText(e.userVoteLiveResult, '1', 'should display the live result');
+  }
+
+  async customAnswerNamedLikeVoteCount() {
+    await this.modPage.hasElement(e.whiteboard, 'should display the whiteboard', ELEMENT_WAIT_LONGER_TIME);
+    await this.modPage.waitAndClick(e.pollSidebarButton);
+    await this.modPage.waitAndClickElement(e.autoOptioningPollBtn);
+
+    await this.modPage.fill(e.pollQuestionArea, 'Test');
+    await this.modPage.waitAndClick(e.addPollItem);
+    await this.modPage.fill(e.pollOptionItem1, 'Vote');
+    await this.modPage.waitAndClick(e.addPollItem);
+    await this.modPage.fill(e.pollOptionItem2, 'Votes');
+    await this.modPage.waitAndClick(e.startPoll);
+
+    await util.answerPollOption(this.userPage, 'Vote');
+    await expect(
+      this.modPage.page.locator(e.pollLiveResultTextItem),
+      'should keep the authored text of answers named like the vote count label',
+    ).toHaveText(['Vote: 1 vote', 'Votes: 0 votes']);
+    await this.modPage.hasText(e.userVoteLiveResult, 'Vote', 'should display the authored answer in the live result');
   }
 
   async allowMultipleChoices() {
@@ -549,6 +580,59 @@ export class Polling extends MultiUsers {
     ).not.toHaveValue(/longfor/, { timeout: ELEMENT_WAIT_TIME });
   }
 
+  // Regression test for issue #24230: text in a slide footer must not become an extra option. Slide 1 has
+  // "13.11.25" next to the slide number, slide 2 "13. November 2025", slide 3 lettered answers with
+  // "13.11.25" next to "S. 3". Each slide must offer exactly its two answers.
+  async footerTextNotAnOption() {
+    await this.uploadFootersAndGridDeck();
+    await this.quickPollOffersAnswers(1, 'When do you prefer to meet?', ['1. Morning', '2. Afternoon']);
+    await this.quickPollOffersAnswers(2, 'Which day suits you better?', ['1. Monday', '2. Friday']);
+    await this.quickPollOffersAnswers(3, 'Which colour do you prefer?', ['a. Blue', 'b. Green']);
+  }
+
+  // Slide 4 lays its four answers out in a 2x2 grid, so two answers share each text line.
+  async answersInGrid() {
+    await this.uploadFootersAndGridDeck();
+    await this.quickPollOffersAnswers(4, 'Which city is the capital of France?', [
+      'a) Paris',
+      'b) Rome',
+      'c) Berlin',
+      'd) Madrid',
+    ]);
+  }
+
+  private async uploadFootersAndGridDeck() {
+    await this.modPage.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
+    await util.uploadSPresentationForTestingPolls(this.modPage, e.smartSlidesFootersAndGrid);
+    // join-sync barrier: the participants panel is closed by default on 4.0,
+    // so open it before asserting the attendee's list item
+    await this.userPage.waitAndClick(e.usersListSidebarButton);
+    await this.userPage.hasElement(e.userListItem, 'should display the user list item for the attendee');
+    await this.modPage.closeAllToastNotifications();
+  }
+
+  private async quickPollOffersAnswers(slide: number, question: string, answers: string[]) {
+    await util.goToSlide(this.modPage, slide);
+    await this.modPage.hasElement(
+      e.quickPoll,
+      `should display the quick poll button on slide ${slide}`,
+      ELEMENT_WAIT_EXTRA_LONG_TIME,
+    );
+    await this.modPage.waitAndClick(e.quickPoll, ELEMENT_WAIT_LONGER_TIME);
+    await this.modPage.waitAndClick(e.startPoll);
+    await this.modPage.hasText(
+      e.currentPollQuestion,
+      question,
+      `the quick poll should take its question from slide ${slide}`,
+    );
+    await expect(
+      this.userPage.page.locator(e.pollAnswerOptionBtn),
+      `the attendee should get exactly the answers of slide ${slide}`,
+    ).toHaveText(answers, { timeout: ELEMENT_WAIT_TIME });
+    await this.modPage.waitAndClick(e.cancelPollBtn);
+    await this.userPage.wasRemoved(e.pollingContainer, 'should remove the poll for the attendee once it is cancelled');
+  }
+
   async pollResultsOnChat() {
     const { pollChatMessage } = this.modPage.settings || {};
 
@@ -586,6 +670,20 @@ export class Polling extends MultiUsers {
       lastChatPollMessageTextUser,
       'should display the poll results on the chat for the attendee',
     ).toBeVisible();
+    const pollMessageItem = this.modPage.page
+      .locator(e.chatMessageItem)
+      .filter({ has: this.modPage.page.locator(e.chatPollMessageText) })
+      .last();
+    const pollMessageName = await pollMessageItem.evaluate((item) => {
+      const labelledBy = item.getAttribute('aria-labelledby') || '';
+      return labelledBy
+        .split(/\s+/)
+        .map((id) => document.getElementById(id)?.textContent ?? '')
+        .join(' ');
+    });
+    // the name points at the summary paragraph only: the answers list repeats each answer as "A — 1"
+    expect(pollMessageName, 'should name the poll message from its summary').toContain('A: 1 vote');
+    expect(pollMessageName, 'should not name the poll message from the repeated answers list').not.toMatch(/ — \d/);
   }
 
   async pollResultsOnWhiteboard() {
@@ -640,8 +738,8 @@ export class Polling extends MultiUsers {
     await util.selectQuizCorrectAnswer(this.modPage, 1);
     await this.modPage.waitAndClick(e.startPoll);
 
-    await util.answerPollOption(this.userPage, 'B');
-    await util.answerPollOption(this.userPage2, 'C');
+    await util.answerQuizOption(this.userPage, 'B');
+    await util.answerQuizOption(this.userPage2, 'C');
     await this.modPage.hasText(e.pollStatus, 'Done', 'should display the quiz as done after both attendees answered');
 
     const correctRow = util.liveResultRow(this.modPage, this.userPage.username);
@@ -667,6 +765,43 @@ export class Polling extends MultiUsers {
       incorrectRow.locator(e.quizCorrectResultMark),
       'should not mark the second attendee answer as correct',
     ).toHaveCount(0);
+  }
+
+  async quizAnswerCanBeChangedBeforeSubmitting() {
+    await util.openQuiz(this.modPage);
+    await util.selectQuizCorrectAnswer(this.modPage, 0);
+    await this.modPage.waitAndClick(e.startPoll);
+
+    await util.selectQuizOption(this.userPage, 'B');
+    await this.userPage.hasElement(e.pollingContainer, 'should keep the quiz open after selecting an answer');
+    await expect(
+      this.userPage.page.locator(e.submitQuizAnswer),
+      'should enable Submit after selecting an answer',
+    ).toBeEnabled();
+    await expect(
+      this.userPage.page.locator(e.quizResponseHint),
+      'should explain that the answer is not sent',
+    ).toContainText('Answer not sent yet');
+    await expect(
+      this.userPage.page.locator(e.quizSelectionAnnouncement),
+      'should announce the selected option',
+    ).toContainText('B selected');
+    await expect(
+      this.userPage.page.locator(e.quizResponseNotice),
+      'should explain that the presenter can see the quiz answer',
+    ).toContainText('the presenter can see your answer');
+    await expect(
+      util.liveResultRow(this.modPage, this.userPage.username).locator(e.userVoteLiveResult),
+      'should not send an answer before Submit',
+    ).toBeEmpty();
+
+    await util.selectQuizOption(this.userPage, 'A');
+    await expect(this.userPage.page.getByRole('radio', { name: 'A', exact: true })).toBeChecked();
+    await this.userPage.waitAndClick(e.submitQuizAnswer);
+    await this.userPage.wasRemoved(e.pollingContainer, 'should close the quiz after submitting');
+    const resultRow = util.liveResultRow(this.modPage, this.userPage.username);
+    await expect(resultRow.locator(e.userVoteLiveResult), 'should submit the changed answer').toHaveText('A');
+    await expect(resultRow.locator(e.quizCorrectResultMark), 'should mark the changed answer as correct').toBeVisible();
   }
 
   async quizWithoutCorrectAnswer() {
@@ -713,7 +848,7 @@ export class Polling extends MultiUsers {
     await util.openQuiz(this.modPage);
     await util.selectQuizCorrectAnswer(this.modPage, 1);
     await this.modPage.waitAndClick(e.startPoll);
-    await util.answerPollOption(this.userPage, 'B');
+    await util.answerQuizOption(this.userPage, 'B');
 
     await this.modPage.page.locator(e.showCorrectAnswerCheckbox).setChecked(true);
     await this.modPage.hasElementChecked(

@@ -5,6 +5,7 @@ import { elements as e } from '../core/elements';
 import { getMeetingInfo } from '../core/endpoints';
 import { graphql, readRows } from '../core/graphql';
 import { Page } from '../core/page';
+import { getDefaultLocaleValue } from '../core/util';
 import {
   getCurrentSlideSrc,
   hasCurrentPresentationToastElement,
@@ -23,6 +24,9 @@ const AUDIO_REJOIN_SETTLE_TIME = 3000;
 // The running rooms accept no less than one minute left; the server checks the time
 // every few seconds after that.
 const SHORTEST_BREAKOUT_END_TIME = 90000;
+// Well above a one-line button's height, well below the 140px the room card's join
+// button grew to when a flex basis meant for the bottom bar's rows applied to it
+const ROOM_CARD_BUTTON_MAX_HEIGHT = 80;
 
 // a public chat message sent the way the client sends it, and the public messages a participant reads
 const SEND_CHAT_MESSAGE =
@@ -50,6 +54,13 @@ interface PresentationName {
 }
 // Converting the captured whiteboard and notes back in the parent meeting takes a while
 const CAPTURED_FILES_WAIT_TIME = 90000;
+// A short countdown before an ended room's tab closes, and the settings that keep the OK button
+// from relying on a logout URL: without the breakout fallback this tab would have no button at all
+const SHORT_TAB_CLOSE_DELAY = 5000;
+export const ENDED_ROOM_WITHOUT_LOGOUT_URL_OVERRIDE = {
+  public: { app: { timeoutBeforeRedirectOnMeetingEnd: SHORT_TAB_CLOSE_DELAY, allowDefaultLogoutUrl: false } },
+};
+const CLOSE_TAB_COUNTDOWN_MESSAGE = /This tab will close in (one second|[1-9]\d* seconds)\./;
 
 interface RoomPrivateChat {
   disabledFeatures: string[];
@@ -84,6 +95,12 @@ export class Join extends Create {
     }
 
     await this.userPage.waitAndClick(e.breakoutRoomSidebarButton);
+    const joinButton = this.userPage.page.locator(e.joinFirstRoom);
+    await expect
+      .poll(async () => (await joinButton.boundingBox())?.height, {
+        message: 'the join room button should keep a normal button height in its room card',
+      })
+      .toBeLessThan(ROOM_CARD_BUTTON_MAX_HEIGHT);
     await this.userPage.waitAndClick(e.joinFirstRoom);
     await this.userPage.hasElement(
       e.alreadyConnected,
@@ -317,6 +334,100 @@ export class Join extends Create {
       e.presentationTitle,
       'should display the presentation title on the breakout room',
     );
+    const runningTimeInputs = this.modPage.page.locator(`${e.breakoutRemainingTime} input[type="number"]`);
+    for (let index = 0; index < (await runningTimeInputs.count()); index += 1) {
+      const input = runningTimeInputs.nth(index);
+      const { value, valueText } = await input.evaluate((element: HTMLInputElement) => ({
+        value: Number(element.value),
+        valueText: element.getAttribute('aria-valuetext'),
+      }));
+      expect(valueText).toBe(String(value));
+    }
+    const secondsInput = this.modPage.page.locator(e.breakoutRoomTimerSecondsInput);
+    const secondsDisplay = this.modPage.page.locator(e.breakoutRoomTimerSecondsDisplay);
+    await expect(secondsDisplay).toHaveText(/^(?:[1-4][0-9]|5[0-5])$/, { timeout: 15000 });
+    const initialSeconds = await secondsDisplay.textContent();
+    await expect(secondsDisplay).toHaveAttribute('aria-hidden', 'true');
+    const unfocusedWrites = await secondsInput.evaluate(async (node: HTMLInputElement) => {
+      const descriptor = Object.getOwnPropertyDescriptor(node, 'value');
+      if (!descriptor?.set) throw new Error('Expected a tracked timer value');
+      const writes: string[] = [];
+      Object.defineProperty(node, 'value', {
+        ...descriptor,
+        set(value: string) {
+          writes.push(value);
+          descriptor.set?.call(this, value);
+        },
+      });
+      try {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 3300);
+        });
+        return writes;
+      } finally {
+        Object.defineProperty(node, 'value', descriptor);
+      }
+    });
+    expect(unfocusedWrites).toEqual([]);
+    await expect(secondsDisplay).not.toHaveText(initialSeconds ?? '');
+    const minutesInput = this.modPage.page.locator(e.breakoutRoomTimerMinutesInput);
+    const minutesDisplay = this.modPage.page.locator(e.breakoutRoomTimerMinutesDisplay);
+    const initialMinutesDisplay = await minutesDisplay.textContent();
+    await expect(minutesDisplay).not.toHaveText(initialMinutesDisplay ?? '', { timeout: 65000 });
+    const currentMinutes = (await minutesDisplay.textContent())?.trim() ?? '';
+    await expect(minutesInput).toHaveValue(currentMinutes);
+    await expect(minutesInput).toHaveAttribute('aria-valuetext', String(Number(currentMinutes)));
+
+    await secondsInput.focus();
+    const focusedSeconds = await secondsInput.inputValue();
+    const focusedValueText = await secondsInput.getAttribute('aria-valuetext');
+    await this.modPage.page.waitForTimeout(1500);
+    await expect(secondsInput).toHaveValue(focusedSeconds);
+    await expect(secondsInput).toHaveAttribute('aria-valuetext', focusedValueText ?? '');
+    await secondsInput.blur();
+    await this.modPage.page.waitForTimeout(1100);
+    await secondsInput.focus();
+    await expect(secondsInput).not.toHaveValue(focusedSeconds);
+    await secondsInput.blur();
+
+    await minutesInput.focus();
+    const initialMinutes = Number(await minutesInput.inputValue());
+    const typedMinutes = Math.max(0, initialMinutes - 2);
+    await minutesInput.fill(String(typedMinutes));
+    await expect(minutesInput).toHaveValue(String(typedMinutes).padStart(2, '0'));
+    await minutesInput.press('ArrowUp');
+    await minutesInput.press('ArrowUp');
+    await expect(minutesInput).toHaveValue(String(typedMinutes + 2).padStart(2, '0'));
+    await minutesInput.blur();
+    await this.modPage.page.waitForTimeout(2200);
+    await minutesInput.focus();
+    await expect(minutesInput).toHaveAttribute('aria-valuetext', String(Number(await minutesInput.inputValue())));
+    await minutesInput.blur();
+
+    // A native step must use the live countdown, not the stale value frozen on focus.
+    await minutesInput.fill('14');
+    await minutesInput.blur();
+    await secondsInput.fill('02');
+    await secondsInput.blur();
+    await this.modPage.page.waitForTimeout(2200);
+    await minutesInput.focus();
+    await expect.poll(async () => Number(await secondsDisplay.textContent())).toBeGreaterThan(50);
+    await minutesInput.press('ArrowUp');
+    await minutesInput.press('ArrowUp');
+    await expect(minutesInput).toHaveValue('15');
+    await this.modPage.page.waitForTimeout(2200);
+    await expect(minutesInput).toHaveValue('15');
+    await expect(minutesInput).toHaveAttribute('aria-valuetext', '15');
+    await minutesInput.blur();
+
+    const hoursInput = this.modPage.page.locator(e.breakoutRoomTimerHoursInput);
+    await hoursInput.focus();
+    await hoursInput.press('ArrowDown');
+    await this.modPage.page.waitForTimeout(2200);
+    await expect(hoursInput).toHaveValue('00');
+    await expect(hoursInput).toHaveAttribute('aria-valuetext', '0');
+    await expect(minutesInput).toHaveValue('15');
+    await hoursInput.blur();
 
     // Decrease from 15 to 5 minutes by clicking in the minus button 10 times
     for (let i = 0; i < 10; i += 1) {
@@ -325,15 +436,40 @@ export class Join extends Create {
 
     await this.modPage.hasValue(
       e.breakoutRoomTimerMinutesInput,
-      '04',
+      '05',
       'should have the breakout room time remaining counting down on the main meeting',
     );
+    await expect(this.modPage.page.locator(e.breakoutRoomTimerMinutesInput)).toHaveAttribute('aria-valuetext', '5');
 
     await breakoutUserPage.hasText(
       e.timeRemaining,
-      /[4-5]:[0-5][0-9]/,
+      /[5-6]:[0-5][0-9]/,
       'should have the time remaining counting down on the breakout room',
     );
+
+    // Once the countdown is below one minute, an edit that would be shorter than
+    // the one-minute minimum must keep exposing the clamped value after settling.
+    await minutesInput.fill('0');
+    await minutesInput.blur();
+    await expect
+      .poll(
+        async () => {
+          const [minutesValue, secondsValue] = await Promise.all([
+            this.modPage.page.locator(e.breakoutRoomTimerMinutesDisplay).textContent(),
+            secondsDisplay.textContent(),
+          ]);
+          return Number(minutesValue) * 60 + Number(secondsValue);
+        },
+        { timeout: 20000 },
+      )
+      .toBeLessThanOrEqual(45);
+    await secondsInput.focus();
+    await secondsInput.fill('20');
+    await expect(secondsInput).toHaveValue('00');
+    await expect(secondsInput).toHaveAttribute('aria-valuetext', '0');
+    await this.modPage.page.waitForTimeout(2200);
+    await expect(secondsInput).toHaveValue('00');
+    await expect(secondsInput).toHaveAttribute('aria-valuetext', '0');
   }
 
   async inviteUserAfterCreatingRooms() {
@@ -383,8 +519,8 @@ export class Join extends Create {
       await this.modPage.waitAndClick(e.decreaseBreakoutTimeButton);
     }
 
-    await this.modPage.hasValue(
-      e.breakoutRoomTimerMinutesInput,
+    await this.modPage.hasText(
+      e.breakoutRoomTimerMinutesDisplay,
       '04',
       'should have the breakout room time remaining counting down on the main meeting',
     );
@@ -415,6 +551,48 @@ export class Join extends Create {
     }, 'should display create breakout rooms button after ending all breakout rooms').toPass({
       timeout: ELEMENT_WAIT_EXTRA_LONG_TIME,
     });
+  }
+
+  // run with ENDED_ROOM_WITHOUT_LOGOUT_URL_OVERRIDE on the context
+  async stayInEndedRoom() {
+    const breakoutUserPage = await this.joinRoom();
+    await this.modPage.waitAndClick(e.finishBreakoutButton);
+    await breakoutUserPage.hasText(
+      e.meetingEndedModal,
+      e.breakoutEndedByModeratorLabel,
+      'should tell the attendee that the moderator ended the breakout room',
+      ELEMENT_WAIT_LONGER_TIME,
+    );
+    await breakoutUserPage.hasText(
+      e.meetingEndedCountdown,
+      CLOSE_TAB_COUNTDOWN_MESSAGE,
+      'should show the countdown to the tab closing',
+    );
+
+    await breakoutUserPage.waitAndClick(e.stayOnMeetingEndedPage);
+    await breakoutUserPage.wasRemoved(e.meetingEndedCountdown, 'should remove the countdown once stopped');
+    await expect(
+      breakoutUserPage.page.locator(e.redirectButton),
+      'should move the focus to the OK button, offered in a breakout even without a logout URL',
+    ).toBeFocused();
+    // longer than the countdown it stopped
+    await breakoutUserPage.page.waitForTimeout(SHORT_TAB_CLOSE_DELAY + 2000);
+    expect(breakoutUserPage.page.isClosed(), 'should keep the ended room tab open').toBe(false);
+    await breakoutUserPage.hasText(
+      e.meetingEndedModal,
+      e.breakoutEndedByModeratorLabel,
+      'should keep telling the attendee that the room ended',
+    );
+    await breakoutUserPage.hasText(
+      e.meetingEndedModal,
+      e.breakoutEndedCloseTabMessage,
+      'should tell the attendee that the button closes the tab',
+    );
+    await expect(
+      breakoutUserPage.page.locator(e.meetingEndedModal),
+      'should not send the attendee of an ended room to a home screen',
+    ).not.toContainText('continue to the home screen');
+    await confirmRedirectClosesBreakout(breakoutUserPage);
   }
 
   async endingRoomsReturnsAudioToMain() {
@@ -497,12 +675,12 @@ export class Join extends Create {
     );
 
     await this.modPage.dragDropSelector(e.moveUser, e.breakoutBox2);
-    await this.modPage.hasText(
-      e.smallToastMsg,
-      e.inviteSentRoom2,
-      `should appear the text "${e.inviteSentRoom2}" on the toast message after dropping the ` +
-        `attendee into the breakout room.`,
-    );
+    const roomLabel = getDefaultLocaleValue('app.createBreakoutRoom.room');
+    const transferToast = getDefaultLocaleValue('app.createBreakoutRoom.removedAndInvitedToast')
+      .replace('{userName}', 'Attendee')
+      .replace('{fromRoomName}', roomLabel.replace('{roomNumber}', '1'))
+      .replace('{toRoomName}', roomLabel.replace('{roomNumber}', '2'));
+    await this.modPage.hasText(e.smallToastMsg, transferToast, 'should report both rooms after moving the attendee');
 
     await this.userPage.hasElement(
       e.modalConfirmButton,
@@ -523,6 +701,49 @@ export class Join extends Create {
       e.userNameBreakoutRoom2,
       /Attendee/,
       'should display the user name below the second breakout room name',
+      ELEMENT_WAIT_LONGER_TIME,
+    );
+  }
+
+  async unassignUserFromRoom(action: 'removeButton' | 'dragToUnassigned') {
+    if (!this?.modPage) throw new Error('modPage not initialized');
+    if (!this?.userPage) throw new Error('userPage not initialized');
+
+    const breakoutUserPage = await this.joinRoom();
+    await breakoutUserPage.hasElement(
+      e.presentationTitle,
+      'should display the presentation title inside the breakout room',
+    );
+
+    await this.modPage.hasText(
+      e.userNameBreakoutRoom,
+      /Attendee/,
+      'should display the user name below the first breakout room name',
+    );
+
+    if (action === 'removeButton') {
+      await this.modPage.waitAndClick(e.unassignUserFromRoom1);
+    } else {
+      await this.modPage.dragDropSelector(e.moveUser, e.breakoutBox0);
+    }
+
+    await breakoutUserPage.hasElement(
+      e.meetingEndedModal,
+      'should display the meeting ended modal for the breakout page after being unassigned from the room',
+    );
+    await this.modPage.wasRemoved(
+      e.userNameBreakoutRoom,
+      'should remove the user name from the first breakout room after unassigning the user',
+    );
+    await expect(
+      this.modPage.page.locator(e.unassignedUser, { hasText: /^Attendee$/ }),
+      'should list the attendee among the unassigned users after unassigning them',
+    ).toBeVisible({ timeout: ELEMENT_WAIT_TIME });
+
+    await this.userPage.page.bringToFront();
+    await this.userPage.hasElement(
+      e.breakoutNotAssigned,
+      'should show the attendee as not assigned to any breakout room in the main room',
       ELEMENT_WAIT_LONGER_TIME,
     );
   }

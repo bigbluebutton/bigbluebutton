@@ -237,14 +237,14 @@ Permission: Restricted by Lock Settings
 - `speechLocale`
 - `userId`
 ### Relationships:
-- `cameras: Array` [Type user_camera](#type-user_camera)
+- `cameras: Array` **Type user_list_camera** (same fields as [user_camera](#type-user_camera), meeting-scoped permission: never filtered by the current user)
 - `lastBreakoutRoom: Object` [Type breakoutRoom_user](#type-breakoutroom_user)
 - `lastBreakoutRoomAssigned: Object` [Type breakoutRoom_user](#type-breakoutroom_user)
 - `meeting: Object` [Type meeting](#type-meeting)
 - `presPagesWritable: Array` [Type pres_page_writers](#type-pres_page_writers)
 - `userLockSettings: Object` **Type user_lockSettings**
   - `disablePublicChat`
-- `voice: Object` [Type user_voice](#type-user_voice)
+- `voice: Object` **Type user_list_voice** (same fields as [user_voice](#type-user_voice), meeting-scoped permission: never filtered by the current user)
 
 ## Type: pres_annotation_curr
 ### Fields:
@@ -337,6 +337,17 @@ Permission: Restricted to Presenter
 - `yOffset`
 ### Relationships:
 - `presentation: Object` [Type pres_presentation](#type-pres_presentation)
+
+## Type: pres_page_speakerNotes
+Permission: Restricted to presenters and moderators
+### Fields:
+- `isCurrentPage`
+- `num`
+- `pageId`
+- `presentationId`
+- `speakerNotes`
+- `speakerNotesJson`
+- `slideTitle`
 
 ## Type: pres_page_curr
 ### Fields:
@@ -565,6 +576,7 @@ Permission: Restricted to Presenter
 - `userCameraCap`
 - `webcamsOnlyForModerator`
 - `multiUserWhiteboardEnabled`
+- `requireUserConsentBeforeUnmuting`
 
 ## Type: chat
 ### Fields:

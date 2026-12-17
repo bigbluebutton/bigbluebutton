@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# bigbluebutton-api-php's publishRecordings sends recordID and publish
+# (bigbluebutton/bigbluebutton-api-php@7152515e23, src/BigBlueButton.php:
+# 494-499, src/Responses/PublishRecordingsResponse.php:28-31) and reads
+# published. The recording is conform-rec-mut-pub; serial, with it put
+# back before and after.
+id: publishRecordings.api-php.unpublish
+title: bigbluebutton-api-php's publishRecordings with publish=false unpublishes the recording
+endpoint: publishRecordings
+class: contract
+tags: [ci, serial]
+requires: [recordings-fs]
+defs:
+  rec: &rec 4d64ff980226cdc0de5d24362bf27a829e1a8ab2-1700025200000
+steps:
+  - restore: {recordings: [*rec]}
+  - call: publishRecordings
+    sign: sha256
+    params: {recordID: *rec, publish: "false"}
+    expect:
+      returncode: SUCCESS
+      xpath: {/response/published: "false"}
+  - call: getRecordings
+    sign: sha256
+    params: {recordID: *rec}
+    golden: off
+    expect:
+      returncode: SUCCESS
+      xpath: {/response/recordings/recording/state: unpublished}
+teardown:
+  - restore: {recordings: [*rec]}

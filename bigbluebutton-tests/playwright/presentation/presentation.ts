@@ -10,6 +10,7 @@ import {
 import { elements as e } from '../core/elements';
 import { prepareForScreenshot, screenshotMask } from '../core/screenshots';
 import { checkNotificationText } from '../notifications/util';
+import { type GraphqlSockets } from '../reconnection/util';
 import { MultiUsers } from '../user/multiusers';
 import {
   buildExecutableNamedPdf,
@@ -20,20 +21,43 @@ import {
   expectSlidesEqualBetweenPages,
   EXTERNAL_VIDEO_URL,
   fixtureFile,
+  GeneratedFile,
   getCurrentPresentationHeight,
   getCurrentSlideAspectRatio,
   getCurrentSlideDarkPixelRatio,
   getCurrentSlideSvg,
   getExternalVideoTime,
   getSlideOuterHtml,
+  HeldUploadTokenRequest,
+  holdUploadRequests,
   isExternalVideoPaused,
+  listPresentations,
+  loseUploadAnswers,
+  LostUploadAnswer,
+  refuseUploadRequests,
   routeExternalVideo,
+  sendStalledUpload,
+  sendUploadWithoutItsMeeting,
+  slideImageUrl,
+  startUpload,
+  stopInterceptingUploadRequests,
   uploadMultiplePresentations,
   uploadRefusedPresentation,
   uploadSinglePresentation,
+  uploadToastOf,
 } from './util';
 
 const defaultZoomLevel = '100%';
+
+// bbb-web gives a client presentationUploadStartTimeout (300 s by default) to start sending a
+// file and looks for the uploads that did not every 15 s.
+const UPLOAD_START_TIMEOUT = 360000;
+// bbb-web stops waiting for the rest of a request body after about a minute.
+const UPLOAD_STALL_TIMEOUT = 120000;
+// bbb-apps-akka gives a user whose connection closed 10 s to come back, and every 10 s removes
+// the users who did not.
+const USER_RECONNECT_GRACE = 10000;
+const USER_REMOVAL_TIME = 2 * USER_RECONNECT_GRACE + ELEMENT_WAIT_LONGER_TIME;
 
 export class Presentation extends MultiUsers {
   async skipSlide() {
@@ -194,7 +218,9 @@ export class Presentation extends MultiUsers {
       e.presentationContainer,
       'should not display the presentation container after the default presentation is removed',
     );
+    await this.modPage.wasRemoved(e.presentationThumbnails, 'should not list the removed presentation');
     await this.modPage.press('Escape');
+    await this.modPage.wasRemoved(e.restorePresentation, 'should not offer to restore the removed presentation');
 
     // because the previous presentation was removed, the one to be uploaded is expected to be the only one (index 0)
     await uploadSinglePresentation(this.modPage, e.uploadPresentationFileName, UPLOAD_PDF_WAIT_TIME, 0);
@@ -245,6 +271,67 @@ export class Presentation extends MultiUsers {
     );
     await expectExternalVideoPlaying(this.modPage, 'should play the shared video for the moderator');
     await expectExternalVideoPlaying(this.userPage, 'should play the shared video for the attendee');
+  }
+
+  // https://github.com/bigbluebutton/bigbluebutton/issues/26704
+  // The attendee's external video toolbar used to appear only on mouse hover, so keyboard users
+  // could not reach the volume controls. Drives it with the keyboard only (no pointer over the player).
+  async externalVideoVolumeByKeyboard() {
+    // startExternalVideo() already asserted the share button is absent when the feature is
+    // disabled; there is no overlay to drive in that case.
+    if (!this.modPage.settings?.externalVideoPlayer) return;
+    const { userPage } = this;
+    await userPage.hasElement(e.externalVideoOverlay, 'should display the external video overlay for the attendee');
+    // Park the pointer outside the player: from here on only the keyboard may reveal the toolbar.
+    await userPage.page.mouse.move(0, 0);
+    await expect(
+      userPage.page.locator(e.externalVideoVolumeSlider),
+      'the volume slider should stay hidden while the player is neither hovered nor focused',
+    ).toBeHidden({ timeout: ELEMENT_WAIT_LONGER_TIME });
+
+    const overlay = userPage.page.locator(e.externalVideoOverlay);
+    await expect(overlay, 'the focusable video overlay should be exposed as a group').toHaveRole('group');
+    await expect(overlay, 'the focusable video overlay should have an accessible name').toHaveAccessibleName(
+      'External video',
+    );
+    await expect(overlay, 'the video overlay should describe its keyboard shortcut').toHaveAccessibleDescription(
+      'Use the Up and Down arrow keys to change the volume',
+    );
+
+    // Tab from the overlay walks the toolbar before leaving the player. The stub is a file
+    // player, so its toolbar is mute, volume, reload and fullscreen (no subtitles button).
+    const volumeSlider = userPage.page.locator(e.externalVideoVolumeSlider);
+    const muteButton = userPage.page.locator(e.externalVideoMuteButton);
+    await overlay.focus();
+    await userPage.press('Tab');
+    await expect(muteButton, 'Tab from the video overlay should focus the mute button').toBeFocused();
+    await userPage.press('Tab');
+    await expect(volumeSlider, 'Tab from the mute button should focus the volume slider').toBeFocused();
+    await userPage.press('Tab');
+    await userPage.press('Tab');
+    await expect(
+      userPage.page.locator(e.externalVideoFullscreenButton),
+      'Tab from the reload button should focus the fullscreen button',
+    ).toBeFocused();
+
+    await overlay.focus();
+    await userPage.press('ArrowDown');
+    await expect(volumeSlider, 'ArrowDown on the player should move focus to the volume slider').toBeFocused();
+    await expect(volumeSlider, 'the volume slider should be visible while it has focus').toBeVisible();
+
+    await userPage.press('Shift+Tab');
+    await expect(muteButton, 'Shift+Tab from the volume slider should focus the mute button').toBeFocused();
+    await expect(muteButton, 'the mute button should be visible while it has focus').toBeVisible();
+    await expect(muteButton, 'the mute button should have its own accessible name').toHaveAttribute(
+      'aria-label',
+      'Mute video',
+    );
+
+    await userPage.press('Enter');
+    await expect(muteButton, 'Enter on the mute button should mute the video').toHaveAttribute(
+      'aria-label',
+      'Unmute video',
+    );
   }
 
   async checkVideoAfterUserJoins() {
@@ -452,13 +539,7 @@ export class Presentation extends MultiUsers {
     // 4.0 renders slides as tldraw image assets, so a visual snapshot cannot tell a rasterized
     // (embedded-PNG) slide apart from a vector slide of the same content. Inspect the served
     // slide SVG file instead, deriving its URL from the current tl-image asset.
-    const slideSvgUrl = await this.modPage.page.evaluate(
-      ([selector]) => {
-        const element = document.querySelector(selector) as HTMLElement | null;
-        return element?.style?.backgroundImage?.split('"')[1] ?? null;
-      },
-      [e.currentSlideImg],
-    );
+    const slideSvgUrl = await slideImageUrl(this.modPage);
     // the asset URL carries pageToken/sessionToken query params, e.g. .../svg/1?pageToken=...
     expect(slideSvgUrl, 'should resolve the served slide SVG url from the current slide asset').toMatch(
       /\/svg\/\d+(\?|$)/,
@@ -1018,6 +1099,67 @@ export class Presentation extends MultiUsers {
     await expect(wbBox).toHaveScreenshot('moderator1-no-zoom.png');
   }
 
+  async compactToolbarZoom() {
+    const optionsButton = this.modPage.page.locator(e.whiteboardOptionsButton);
+    const renderedSlideScale = () =>
+      this.modPage.page.evaluate(() => {
+        const wrapper = document.getElementById('presentationInnerWrapper');
+        const slide = document.querySelector('#whiteboard-element .tl-image');
+        return wrapper?.offsetWidth && slide ? slide.getBoundingClientRect().width / wrapper.offsetWidth : 0;
+      });
+
+    await expect(optionsButton).toBeVisible({ timeout: ELEMENT_WAIT_LONGER_TIME });
+    await expect(this.modPage.page.locator(e.zoomInButton)).toBeHidden();
+    await this.modPage.page.locator('#whiteboard-element .tl-image').first().waitFor({
+      state: 'visible',
+      timeout: ELEMENT_WAIT_LONGER_TIME,
+    });
+    await expect
+      .poll(renderedSlideScale, {
+        message: 'should settle the camera on the fitted slide before zooming',
+        timeout: ELEMENT_WAIT_LONGER_TIME,
+      })
+      .toBeCloseTo(1, 2);
+    const initialScale = await renderedSlideScale();
+    expect(initialScale).toBeGreaterThan(0);
+
+    await optionsButton.tap();
+    const zoomIn = this.modPage.page.locator(e.presentationZoomIn);
+    const zoomOut = this.modPage.page.locator(e.presentationZoomOut);
+    const resetZoom = this.modPage.page.locator(e.presentationZoomReset);
+    await expect(zoomIn).toBeVisible();
+    await expect(zoomOut).toBeDisabled();
+    await expect(resetZoom).toBeDisabled();
+
+    await zoomIn.tap();
+    await expect
+      .poll(renderedSlideScale, { message: 'should render the slide at 125% after zooming in' })
+      .toBeCloseTo(initialScale * 1.25, 2);
+    await optionsButton.tap();
+    await expect(zoomOut).toBeEnabled();
+    await expect(resetZoom).toBeEnabled();
+
+    await zoomOut.tap();
+    await expect
+      .poll(renderedSlideScale, { message: 'should render the slide at 100% after zooming out' })
+      .toBeCloseTo(initialScale, 2);
+    await optionsButton.tap();
+    await expect(zoomOut).toBeDisabled();
+    await expect(resetZoom).toBeDisabled();
+
+    await zoomIn.tap();
+    await expect
+      .poll(renderedSlideScale, { message: 'should render the slide at 125% before resetting' })
+      .toBeCloseTo(initialScale * 1.25, 2);
+    await optionsButton.tap();
+    await resetZoom.tap();
+    await expect
+      .poll(renderedSlideScale, { message: 'should render the slide at 100% after resetting' })
+      .toBeCloseTo(initialScale, 2);
+    await optionsButton.tap();
+    await expect(resetZoom).toBeDisabled();
+  }
+
   async selectSlide() {
     await this.modPage.waitForSelector(e.skipSlide);
 
@@ -1044,6 +1186,258 @@ export class Presentation extends MultiUsers {
   // One page over maxNumPages, assumed to be the default 200
   async tooManyPagesIsRefused() {
     await uploadRefusedPresentation(this.modPage, buildPdfWithPages(201), e.presentationPageCountExceededLabel);
+  }
+
+  // The file of an upload-failure test, under a name that tells its upload toast apart.
+  private static fileToUpload(name: string): GeneratedFile {
+    return { ...fixtureFile('sample.pdf'), name };
+  }
+
+  private async startHeldUpload(file: GeneratedFile): Promise<string> {
+    await this.modPage.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
+    await this.modPage.closeAllToastNotifications();
+    const held = await holdUploadRequests(this.modPage);
+    await startUpload(this.modPage, file);
+    const uploadUrl = await held.url;
+    await expect(
+      uploadToastOf(this.modPage, file.name),
+      'should show the upload as in progress while its request is on the way',
+    ).toBeVisible();
+    return uploadUrl;
+  }
+
+  private async secondModeratorTakesPresenter() {
+    await this.modPage2.waitAndClick(e.usersListSidebarButton);
+    await this.modPage2.waitAndClick(e.moreOptionsUserItemButton);
+    await this.modPage2.waitAndClick(e.takePresenter);
+    await this.modPage2.hasElement(e.wbToolbar, 'should make the second moderator the presenter');
+  }
+
+  // An upload that is never finished nor failed is shown as uploading to every later presenter.
+  private async nextPresenterIsNotShownTheUpload(fileName: string) {
+    await this.secondModeratorTakesPresenter();
+    // the list also proves that the presentations have reached this client
+    expect(
+      await listPresentations(this.modPage2),
+      'should not list the failed upload for the next presenter',
+    ).not.toContain(fileName);
+    await expect(
+      uploadToastOf(this.modPage2, fileName),
+      'should not show the failed upload as uploading to the next presenter',
+    ).toHaveCount(0);
+  }
+
+  private async fileIsListedOnce(fileName: string) {
+    await this.modPage.waitAndClick(e.mediaAreaButton);
+    await this.modPage.waitAndClick(e.managePresentations);
+    await expect(
+      this.modPage.page.locator(e.presentationNames).filter({ hasText: fileName }),
+      `should list ${fileName} once`,
+    ).toHaveCount(1, { timeout: UPLOAD_PDF_WAIT_TIME });
+    await this.modPage.press('Escape');
+    // an upload of the file that was left waiting would keep the upload toast open
+    await expect(
+      uploadToastOf(this.modPage, fileName),
+      `should leave no upload of ${fileName} in progress`,
+    ).toHaveCount(0, { timeout: ELEMENT_WAIT_LONGER_TIME });
+  }
+
+  // closeAllToastNotifications does not reach the upload toast
+  private async closeUploadToastOf(fileName: string) {
+    await uploadToastOf(this.modPage, fileName).click();
+    await this.modPage.page.mouse.move(0, 0); // a pointer left on a toast keeps it open
+    await expect(
+      uploadToastOf(this.modPage, fileName),
+      'should close the notice of the failed upload when it is clicked',
+    ).toHaveCount(0);
+  }
+
+  async refusedUploadCanBeSentAgain() {
+    const file = Presentation.fileToUpload('refused-upload.pdf');
+    await this.modPage.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
+    await this.modPage.closeAllToastNotifications();
+    await refuseUploadRequests(this.modPage);
+    await startUpload(this.modPage, file);
+    await checkNotificationText(this.modPage, `${file.name}: ${e.presentationUploadFailedLabel}`);
+    await expect(
+      uploadToastOf(this.modPage, file.name),
+      'should not keep showing the refused upload as uploading',
+    ).toHaveCount(0, { timeout: ELEMENT_WAIT_LONGER_TIME });
+
+    await stopInterceptingUploadRequests(this.modPage);
+    await startUpload(this.modPage, file);
+    await this.fileIsListedOnce(file.name);
+  }
+
+  // The client's own request is held, so only the server can end this upload.
+  async uploadRefusedByServerIsShownAsFailed() {
+    const file = Presentation.fileToUpload('refused-by-server.pdf');
+    const uploadUrl = await this.startHeldUpload(file);
+    await sendUploadWithoutItsMeeting(this.modPage, uploadUrl, file);
+    await expect(
+      uploadToastOf(this.modPage, file.name),
+      'should tell the uploader that the upload failed',
+    ).toContainText(e.presentationUploadFailedLabel, { timeout: ELEMENT_WAIT_LONGER_TIME });
+
+    // An upload left as uploading came back on every slide change after its notice was closed
+    await this.closeUploadToastOf(file.name);
+    await this.modPage.waitAndClick(e.nextSlide);
+    await expect
+      .poll(() => getSlideOuterHtml(this.modPage), { message: 'should change to slide 2' })
+      .toContain('/svg/2');
+    await expect(
+      uploadToastOf(this.modPage, file.name),
+      'should not show the failed upload again once its notice was closed',
+    ).toHaveCount(0);
+    await this.nextPresenterIsNotShownTheUpload(file.name);
+  }
+
+  async uploadIsDroppedWhenItsUploaderLeaves() {
+    const file = Presentation.fileToUpload('uploader-leaves.pdf');
+    await this.startHeldUpload(file);
+    await this.secondModeratorTakesPresenter();
+    await expect(
+      uploadToastOf(this.modPage2, file.name),
+      'should show the upload as in progress to the next presenter while its uploader is there',
+    ).toBeVisible({ timeout: ELEMENT_WAIT_LONGER_TIME });
+
+    // Leaving the page, as closing its tab does. Closing it from here would send the held request.
+    await this.modPage.page.goto('about:blank');
+    await expect(
+      uploadToastOf(this.modPage2, file.name),
+      'should drop the upload once its uploader has left',
+    ).toHaveCount(0, { timeout: USER_REMOVAL_TIME });
+    expect(await listPresentations(this.modPage2), 'should not list the upload of the user who left').not.toContain(
+      file.name,
+    );
+  }
+
+  // A removed user is out of the meeting at once, without the wait a closed connection gets
+  async uploadIsDroppedWhenItsUploaderIsRemoved() {
+    const file = Presentation.fileToUpload('uploader-removed.pdf');
+    await this.startHeldUpload(file);
+    await this.secondModeratorTakesPresenter();
+    await expect(
+      uploadToastOf(this.modPage2, file.name),
+      'should show the upload as in progress to the next presenter while its uploader is there',
+    ).toBeVisible({ timeout: ELEMENT_WAIT_LONGER_TIME });
+
+    const uploaderRow = this.modPage2.page.locator(e.userListItem).filter({ hasText: this.modPage.username });
+    await uploaderRow.locator(e.moreOptionsUserItemButton).click();
+    // every row has its own copy of the menu, and the closed ones stay in the DOM
+    await this.modPage2.page.locator(`${e.removeUser}:visible`).first().click();
+    await this.modPage2.waitAndClick(e.removeUserConfirmationBtn);
+    await expect(
+      uploadToastOf(this.modPage2, file.name),
+      'should drop the upload once its uploader has been removed',
+    ).toHaveCount(0, { timeout: ELEMENT_WAIT_LONGER_TIME });
+    expect(await listPresentations(this.modPage2), 'should not list the upload of the removed user').not.toContain(
+      file.name,
+    );
+  }
+
+  // The spec routes the uploader's graphql sockets with routeGraphqlSockets before it joins
+  async uploadIsKeptWhenTheConnectionOfItsUploaderDrops(uploaderSockets: GraphqlSockets) {
+    const file = Presentation.fileToUpload('uploader-reconnects.pdf');
+    await this.startHeldUpload(file);
+    await this.secondModeratorTakesPresenter();
+    await expect(
+      uploadToastOf(this.modPage2, file.name),
+      'should show the upload as in progress to the next presenter while its uploader is there',
+    ).toBeVisible({ timeout: ELEMENT_WAIT_LONGER_TIME });
+
+    expect(uploaderSockets.drop(), 'should drop the graphql connection of the uploader').toBeGreaterThan(0);
+    // bbb-apps-akka learns of the closed connection at once, and the notice of an upload dropped
+    // on that news closes about 3 s later. Most of the time the user is given to come back is
+    // ample for that, and too short for the user to have been removed.
+    await this.modPage2.page.waitForTimeout(0.8 * USER_RECONNECT_GRACE);
+    await expect(
+      uploadToastOf(this.modPage2, file.name),
+      'should keep the upload of a user whose connection dropped: the page goes on sending the file',
+    ).toBeVisible();
+  }
+
+  // The server has the file; only its answer did not reach the client
+  async uploadWhoseAnswerIsLostIsKept(answer: LostUploadAnswer) {
+    const file = Presentation.fileToUpload(answer === 'no answer' ? 'lost-answer.pdf' : 'answer-timed-out.pdf');
+    await this.modPage.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
+    await this.modPage.closeAllToastNotifications();
+    const lost = await loseUploadAnswers(this.modPage, file, answer);
+    await startUpload(this.modPage, file);
+    // Before this the client has not seen its request go wrong, and has had no reason to remove
+    // the presentation: the checks below would pass without having tested anything.
+    await lost.pageRequestEnded;
+    await this.fileIsListedOnce(file.name);
+  }
+
+  // The spec holds the token request with holdUploadTokenRequest before the moderator joins
+  async lateUploadTokenIsNotLeftUploading(tokenRequest: HeldUploadTokenRequest) {
+    const file = Presentation.fileToUpload('late-token.pdf');
+    await this.modPage.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
+    await this.modPage.closeAllToastNotifications();
+    await startUpload(this.modPage, file);
+    await this.modPage.hasText(
+      e.smallToastMsg,
+      e.presentationUploadCouldNotStartLabel,
+      'should tell the presenter that the upload could not start once the token is overdue',
+      ELEMENT_WAIT_LONGER_TIME,
+    );
+
+    // Only now does the request reach the server, which creates a presentation for it
+    tokenRequest.release();
+    await expect
+      .poll(() => tokenRequest.removalRequested(), {
+        message: 'should ask the server to remove the presentation of the token that came too late',
+        timeout: ELEMENT_WAIT_EXTRA_LONG_TIME,
+      })
+      .toBe(true);
+    await expect(
+      uploadToastOf(this.modPage, file.name),
+      'should not leave the upload the client had given up on showing as uploading',
+    ).toHaveCount(0, { timeout: ELEMENT_WAIT_LONGER_TIME });
+    expect(
+      await listPresentations(this.modPage),
+      'should not list the upload the client had given up on',
+    ).not.toContain(file.name);
+    // The client asking is not the server removing: a presentation still there, waiting for its
+    // file, is shown as uploading to the next presenter.
+    await this.nextPresenterIsNotShownTheUpload(file.name);
+  }
+
+  async uploadThatNeverArrivesIsShownAsFailed() {
+    const file = Presentation.fileToUpload('never-sent.pdf');
+    await this.startHeldUpload(file);
+    await expect(
+      uploadToastOf(this.modPage, file.name),
+      'should tell the uploader that the upload failed once the time to start it has passed',
+    ).toContainText(e.presentationUploadFailedLabel, { timeout: UPLOAD_START_TIMEOUT });
+    await this.nextPresenterIsNotShownTheUpload(file.name);
+  }
+
+  async stalledUploadIsShownAsFailed() {
+    const file = Presentation.fileToUpload('stalled-upload.pdf');
+    const uploadUrl = await this.startHeldUpload(file);
+    const stalled = sendStalledUpload(uploadUrl, file);
+    try {
+      await expect(
+        uploadToastOf(this.modPage, file.name),
+        'should tell the uploader that the upload failed once the server stops waiting for the file',
+      ).toContainText(e.presentationUploadFailedLabel, { timeout: UPLOAD_STALL_TIMEOUT });
+      // otherwise something else ended the upload, such as the time it had to start
+      await expect
+        .poll(() => stalled.state(), {
+          message: 'should have the server end the stalled request',
+          timeout: ELEMENT_WAIT_LONGER_TIME,
+        })
+        .toBe('closed by the server');
+    } finally {
+      stalled.close();
+    }
+
+    await this.closeUploadToastOf(file.name);
+    await stopInterceptingUploadRequests(this.modPage);
+    await startUpload(this.modPage, file);
+    await this.fileIsListedOnce(file.name);
   }
 
   private async openPresentationManager() {

@@ -6,8 +6,8 @@ import {
   setAudioCaptions,
   setUserLocaleProperty,
 } from '/imports/ui/components/audio/audio-graphql/audio-captions/service';
+import { BBBToggle } from '@bigbluebutton/bbb-ui-components-react/Toggle';
 import { AudioCaptionsTextControlsProps } from './types';
-import TooltipContainer from '/imports/ui/components/common/tooltip/container';
 import Styled from './styles';
 import AudioCaptionsTextSelector from './selector/component';
 
@@ -71,28 +71,19 @@ const AudioCaptionsTextControls = ({
 
   return (
     <Styled.CaptionsToggleContainer>
-      <TooltipContainer
-        title={intl.formatMessage(intlMessages.availableCaptionsTooltip)}
-      >
-        <Styled.SwitchTitle
-          sx={{ margin: 0 }}
-          control={(
-            <Styled.MaterialSwitch
-              sx={{ marginRight: '1rem' }}
-              // Can't select a transcription text track while there is no user
-              // with transcription enabled.
-              // Transcription text tracks become available as there are users
-              // transcribing on that language
-              disabled={noAvailableCaption}
-              checked={textActive}
-              onChange={(_: unknown, checked: boolean) => {
-                onCaptionsToggleClick(checked);
-              }}
-            />
-          )}
-          label={intl.formatMessage(intlMessages.captions)}
-        />
-      </TooltipContainer>
+      <BBBToggle
+        // Can't select a transcription text track while there is no user
+        // with transcription enabled.
+        // Transcription text tracks become available as there are users
+        // transcribing on that language
+        disabled={noAvailableCaption}
+        checked={textActive}
+        onChange={(_: unknown, checked: boolean) => {
+          onCaptionsToggleClick(checked);
+        }}
+        label={intl.formatMessage(intlMessages.captions)}
+        tooltipLabel={intl.formatMessage(intlMessages.availableCaptionsTooltip)}
+      />
       {renderSubCaptionInfo()}
       {hasAvailableCaptions && (
         <AudioCaptionsTextSelector

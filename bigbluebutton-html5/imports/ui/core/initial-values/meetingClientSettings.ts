@@ -172,54 +172,43 @@ export const meetingClientSettingsInitialValues: MeetingClientSettings = {
           minUtteranceLength: 1,
         },
       },
+      showShortcutsInTooltips: true,
       shortcuts: {
         openOptions: {
           accesskey: 'O',
-          descId: 'openOptions',
         },
         toggleUserList: {
           accesskey: 'U',
-          descId: 'toggleUserList',
         },
         openLeaveMenu: {
           accesskey: 'X',
-          descId: 'openLeaveMenu',
         },
         toggleMute: {
           accesskey: 'M',
-          descId: 'toggleMute',
         },
         joinAudio: {
           accesskey: 'J',
-          descId: 'joinAudio',
         },
         leaveAudio: {
           accesskey: 'L',
-          descId: 'leaveAudio',
         },
         togglePublicChat: {
           accesskey: 'P',
-          descId: 'togglePublicChat',
         },
         hidePrivateChat: {
           accesskey: 'H',
-          descId: 'hidePrivateChat',
         },
         closePrivateChat: {
           accesskey: 'G',
-          descId: 'closePrivateChat',
         },
         raiseHand: {
           accesskey: 'R',
-          descId: 'raiseHand',
         },
         openActions: {
           accesskey: 'A',
-          descId: 'openActions',
         },
         openDebugWindow: {
           accesskey: 'K',
-          descId: 'openDebugWindow',
         },
       },
       branding: {
@@ -506,12 +495,15 @@ export const meetingClientSettingsInitialValues: MeetingClientSettings = {
       enabled: true,
       allowCustomResponseInput: true,
       maxCustom: 5,
-      maxTypedAnswerLength: 45,
+      maxQuestionLength: 500,
+      maxOptionLength: 100,
+      maxTypedAnswerLength: 100,
       chatMessage: true,
       quickPollConfirmationStep: false,
       quiz: {
         enabled: true,
         quickPollCorrectAnswerSuffix: '__',
+        answerConfirmationStep: true,
       },
     },
     captions: {
@@ -552,6 +544,7 @@ export const meetingClientSettingsInitialValues: MeetingClientSettings = {
       enabled: true,
       itemsPerPage: 100,
       enableSaveAndCopyPublicChat: true,
+      clearPublicChatConfirmationStep: true,
       startClosed: false,
       min_message_length: 1,
       max_message_length: 5000,

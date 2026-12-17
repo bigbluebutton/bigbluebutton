@@ -1,4 +1,6 @@
 import { expect, Page as PlaywrightPage, test } from '@playwright/test';
+import axios from 'axios';
+import { randomUUID } from 'crypto';
 
 import { openPublicChat } from '../chat/util';
 import {
@@ -8,7 +10,10 @@ import {
   RECORDING_PROCESSING_WAIT_TIME,
 } from '../core/constants';
 import { elements as e, playbackElements } from '../core/elements';
-import { getRecordings } from '../core/endpoints';
+import { getMeetingInfo, getRecordingProcessingInfo, getRecordings } from '../core/endpoints';
+import { graphql, readRows } from '../core/graphql';
+import { apiCall, getApiCallUrl } from '../core/helpers';
+import { parameters } from '../core/parameters';
 import { answerPollOption, openPoll } from '../polling/util';
 import { startScreenshare } from '../screenshare/util';
 import { getBlockNoteEditorLocator, startSharedNotesBlockNote } from '../sharednotes/blocknote/util';
@@ -33,6 +38,7 @@ const SCREENSHARE_START_SECONDS = 8;
 const SHAPE_START_SECONDS = 4;
 const PAUSE_SECONDS = 15;
 const RESUMED_SECONDS = 6;
+const PROCESSING_RECORDING_SECONDS = 5;
 const RECORDING_POLL_INTERVAL = 10000;
 // The recorded fake speech has an RMS of about 0.09 (-21 dBFS); a recording without a
 // microphone has digital silence, about 0.00003 (-91 dBFS).
@@ -183,6 +189,73 @@ export async function waitForPublishedRecording(
   return { recordId, recording: recording! };
 }
 
+export const LIVE_CAPTION_LOCALE = 'en-US';
+
+const SUBMIT_CAPTION =
+  'mutation SubmitText($transcriptId: String!, $start: Int!, $end: Int!, $text: String!, $transcript: String!, $locale: String!, $isFinal: Boolean!) { captionSubmitText(transcriptId: $transcriptId, start: $start, end: $end, text: $text, transcript: $transcript, locale: $locale, isFinal: $isFinal) }';
+const CAPTIONS = 'subscription { caption_history { captionText } }';
+
+export interface TextTrack {
+  kind: string;
+  lang: string;
+  label: string;
+  source: string;
+  href: string;
+}
+
+// putRecordingTextTrack: uploads a WebVTT track for a recording; returns bbb-web's answer.
+export async function uploadTextTrack(
+  recordId: string,
+  kind: string,
+  lang: string,
+  label: string,
+  vtt: string,
+): Promise<string> {
+  const url = getApiCallUrl('putRecordingTextTrack', { recordID: recordId, kind, lang, label });
+  const form = new FormData();
+  form.append('file', new Blob([vtt], { type: 'text/vtt' }), `${lang}.vtt`);
+  const response = await axios.post(url, form, { adapter: 'http' });
+  return JSON.stringify(response.data);
+}
+
+export async function textTracks(recordId: string): Promise<TextTrack[]> {
+  const { data } = await apiCall<{ response: { tracks?: TextTrack[] } }>('getRecordingTextTracks', {
+    recordID: recordId,
+  });
+  return data.response.tracks ?? [];
+}
+
+// The caption tracks the presentation playback offers (its published captions.json), and
+// the cue text of one of them.
+const playbackFileUrl = (recordId: string, file: string): string =>
+  `${new URL(parameters.server!).origin}/presentation/${recordId}/${file}`;
+
+export async function playbackCaptionLocales(recordId: string): Promise<string[]> {
+  const response = await axios.get<{ locale: string }[]>(playbackFileUrl(recordId, 'captions.json'), {
+    adapter: 'http',
+  });
+  return response.data.map((caption) => caption.locale).sort();
+}
+
+export async function playbackCaptionText(recordId: string, locale: string): Promise<string> {
+  const response = await axios.get<string>(playbackFileUrl(recordId, `caption_${locale}.vtt`), {
+    adapter: 'http',
+    responseType: 'text',
+  });
+  return response.data
+    .split('\n')
+    .filter((line) => line && line !== 'WEBVTT' && !line.includes('-->'))
+    .join(' ')
+    .trim();
+}
+
+// getRecordingProcessingInfo's processing: 'true' while the server has recordings queued
+// or running, 'false' once it has none; undefined if the call failed.
+async function processingState(): Promise<string | undefined> {
+  const { data } = await getRecordingProcessingInfo();
+  return data.response.processing?.[0];
+}
+
 export class RecordedPlayback extends Recording {
   private get recordingButton() {
     return this.modPage.page.locator(`${e.recordingIndicator} button`);
@@ -206,6 +279,42 @@ export class RecordedPlayback extends Recording {
     const endedAt = Date.now();
     await this.modPage.hasElement(e.meetingEndedModal, 'should display the meeting ended modal for the moderator');
     return endedAt;
+  }
+
+  // Records a few seconds and ends the meeting, then follows getRecordingProcessingInfo as a
+  // script draining the server would: once bbb-web no longer knows the meeting, its
+  // recording is queued or running; processing then turns false, by which time the
+  // recording is published.
+  async processingUntilPublished(): Promise<void> {
+    const { meetingId } = this.modPage;
+    await this.modPage.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
+    await this.toggleRecording('Pause recording', 'the recording should start');
+    await this.modPage.page.waitForTimeout(PROCESSING_RECORDING_SECONDS * 1000);
+    await this.endRecordedMeeting();
+
+    // bbb-web answers apiCall's errors in JSON (axios asks for JSON first), so the unknown
+    // meeting's returncode is the string 'FAILED', not the one-element array of an XML answer
+    await expect
+      .poll(async () => (await getMeetingInfo(meetingId)).data.response.returncode, {
+        message: 'bbb-web should forget the ended meeting',
+        timeout: ELEMENT_WAIT_LONGER_TIME,
+      })
+      .toBe('FAILED');
+    expect(await processingState(), "the ended meeting's recording should be queued or running").toBe('true');
+
+    await expect
+      .poll(processingState, {
+        message: 'the server should finish processing its recordings',
+        timeout: RECORDING_PROCESSING_WAIT_TIME,
+        intervals: [RECORDING_POLL_INTERVAL],
+      })
+      .toBe('false');
+    const { data } = await getRecordings(meetingId);
+    const recording: RecordingData | undefined = data.response.recordings?.[0]?.recording?.[0];
+    expect(
+      findPlaybackFormat(recording, 'presentation'),
+      'the recording should be published in the presentation format once processing is false',
+    ).toBeTruthy();
   }
 
   // The moderator talks (fake speech) with the camera on through about 20 s of recording,
@@ -235,6 +344,46 @@ export class RecordedPlayback extends Recording {
       recording,
       recordedSeconds: (endedAt - startedAt) / 1000,
       marks: { screenshareRequested, screenshareStarted },
+    };
+  }
+
+  // The moderator, in audio, sends one final live caption in LIVE_CAPTION_LOCALE through a few
+  // seconds of recording. akka-apps takes captions only from a user in audio who is not
+  // listen-only, and records them for the recording's caption track.
+  async recordMeetingWithLiveCaption(text: string): Promise<RecordedMeeting> {
+    await this.modPage.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
+    await this.modPage.joinMicrophone({ shouldUnmute: false });
+
+    const startedAt = await this.toggleRecording('Pause recording', 'the recording should start');
+    const submitted = await graphql(this.modPage, SUBMIT_CAPTION, {
+      transcriptId: randomUUID(),
+      start: 0,
+      end: 0,
+      text,
+      transcript: text,
+      locale: LIVE_CAPTION_LOCALE,
+      isFinal: true,
+    });
+    expect(submitted.errors, 'the live caption should be accepted').toBeUndefined();
+    await expect
+      .poll(
+        async () =>
+          (await readRows<{ captionText: string }>(this.modPage, CAPTIONS, 'caption_history')).map(
+            (row) => row.captionText,
+          ),
+        { message: 'the live caption should be stored', timeout: ELEMENT_WAIT_LONGER_TIME },
+      )
+      .toContain(text);
+    await this.modPage.page.waitForTimeout(PROCESSING_RECORDING_SECONDS * 1000);
+    const endedAt = await this.endRecordedMeeting();
+
+    const { recordId, recording } = await waitForPublishedRecording(this.modPage.page, this.modPage.meetingId);
+    return {
+      meetingId: this.modPage.meetingId,
+      recordId,
+      recording,
+      recordedSeconds: (endedAt - startedAt) / 1000,
+      marks: {},
     };
   }
 
