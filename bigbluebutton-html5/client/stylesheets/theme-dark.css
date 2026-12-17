@@ -421,3 +421,19 @@
 :root[data-theme='dark'] .MuiMenu-list[role='listbox'] .MuiMenuItem-root:hover {
   background-color: var(--list-item-bg-hover, #393C48);
 }
+
+/* Focus rings (WCAG 2.4.7). The ring and the inner separator ring are white on the dark
+   surfaces, as #27117 set them for the previous dark theme engine; overridable like any token. */
+:root[data-theme='dark'] {
+  --focus-ring-color: var(--focus-ring-color-dark-theme, #FFFFFF);
+  --active-focus-ring-color: var(--active-focus-ring-color-dark-theme, #FFFFFF);
+}
+
+/* These three controls draw their own ring on the dark navigation bar; the brand blue
+   would not reach 3:1 there. */
+:root[data-theme='dark'] [data-test="recordingIndicator"] button:focus-visible,
+:root[data-theme='dark'] [data-test="leaveMeetingDropdown"]:focus-visible,
+:root[data-theme='dark'] [data-test="optionsButton"]:focus-visible {
+  outline: 0.125rem solid var(--color-primary-text-dark-theme, #6FA8EB);
+  outline-offset: 0.125rem;
+}
