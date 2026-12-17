@@ -8,6 +8,7 @@ import {
   colorWhite,
   colorWhiteSurface,
   unpinnedAppIconColor,
+  focusRingColor,
 } from '/imports/ui/stylesheets/styled-components/palette';
 import {
   titlesFontWeight,
@@ -25,6 +26,8 @@ import {
   appsPanelItemsSpacing,
   appsPanelGroupItemsSpacing,
   contentSidebarPadding,
+  borderSize,
+  borderSizeSmall,
 } from '/imports/ui/stylesheets/styled-components/general';
 import {
   PanelContent as BasePanelContent,
@@ -191,7 +194,8 @@ const SearchWrapper = styled.div`
   background-color: ${colorWhiteSurface};
 
   &:focus-within {
-    box-shadow: 0 0 0 0.2rem ${colorBorderSurface};
+    outline: ${borderSize} solid ${focusRingColor};
+    outline-offset: ${borderSizeSmall};
   }
 
   > i {

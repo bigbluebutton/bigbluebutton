@@ -66,21 +66,25 @@ export const TimeUnitContainer = styled.div`
   gap: 0.25rem;
 `;
 
-export const TimerInput = styled.input<{ $selected?: boolean }>`
-  background: none;
-  border: none;
-  background-color: color-mix(in srgb, ${colorBlueLighter} 20%, transparent);
-  color: ${colorPrimary};
+const timerDigits = css`
   font-family: inherit;
   font-size: 2rem;
   line-height: 1.2;
   font-weight: 600;
-  border-radius: ${borderRadiusRounded};
   font-variant-numeric: tabular-nums;
   text-align: center;
   width: 5rem;
   height: 2.8rem;
   padding: 0.4rem 1rem 0.2rem 0;
+`;
+
+export const TimerInput = styled.input<{ $selected?: boolean }>`
+  background: none;
+  border: none;
+  background-color: color-mix(in srgb, ${colorBlueLighter} 20%, transparent);
+  ${timerDigits}
+  color: transparent;
+  border-radius: ${borderRadiusRounded};
   -moz-appearance: textfield;
   outline: none;
   transition: all 150ms ease;
@@ -92,6 +96,7 @@ export const TimerInput = styled.input<{ $selected?: boolean }>`
   }
 
   &:focus {
+    color: ${colorPrimary};
     outline: none;
     background-color: color-mix(in srgb, ${colorPrimary} 15%, transparent);
     box-shadow: 0 0 0 0.125rem ${colorPrimary};
@@ -107,6 +112,22 @@ export const TimerInput = styled.input<{ $selected?: boolean }>`
     cursor: not-allowed;
     opacity: .75;
     background-color: transparent;
+  }
+`;
+
+export const TimerDisplay = styled.span`
+  ${timerDigits}
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: ${colorPrimary};
+  pointer-events: none;
+
+  ${TimerInput}:focus + & {
+    visibility: hidden;
   }
 `;
 
@@ -241,12 +262,20 @@ export const UsersList = styled.div`
 `;
 
 export const UserItem = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   padding: 0.3rem 0.25rem;
   font-size: ${fontSizeBase};
   color: ${colorText};
   cursor: grab;
   user-select: none;
   border-radius: 0.25rem;
+
+  & > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
 
   &:hover {
     background: ${colorGrayUserListToolbar};
@@ -296,7 +325,12 @@ export const RoomCardLeft = styled.div`
   overflow: hidden;
 `;
 
-export const RoomCardName = styled.span`
+export const RoomCardName = styled.button`
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  font-family: inherit;
   font-size: ${fontSizeBase};
   font-weight: 700;
   color: ${colorText};
@@ -360,13 +394,22 @@ export const RoomCardUserList = styled.div`
 export const RoomCardUserItem = styled.div`
   display: flex;
   align-items: center;
-  justify-content: space-between;
   padding: 0.25rem 0.25rem;
   font-size: ${fontSizeBase};
   color: ${colorText};
   cursor: grab;
   user-select: none;
   border-radius: 0.25rem;
+
+  & > span {
+    min-width: 0;
+    margin-inline-end: auto;
+    overflow-wrap: anywhere;
+  }
+
+  & > div {
+    flex-shrink: 0;
+  }
 
   &:hover {
     background: ${colorGrayUserListToolbar};
@@ -391,12 +434,27 @@ export const UserRemoveBtn = styled.button`
   align-items: center;
   transition: opacity 0.1s, color 0.1s;
 
-  ${RoomCardUserItem}:hover & {
+  ${UserItem}:hover &, ${UserItem}:focus-within &,
+  ${RoomCardUserItem}:hover &, ${RoomCardUserItem}:focus-within & {
     opacity: 1;
   }
 
   &:hover {
     color: ${colorDanger};
+  }
+
+  &:focus-visible { opacity: 1; }
+`;
+
+export const MoveUserBtn = styled(UserRemoveBtn)`
+  color: ${colorPrimary};
+
+  &::before {
+    content: '↪';
+  }
+
+  &:hover {
+    color: ${colorPrimary};
   }
 `;
 
@@ -477,6 +535,7 @@ export default {
   TimeInputGroup,
   TimeUnitContainer,
   TimerInput,
+  TimerDisplay,
   TimeUnitLabel,
   InputArrows,
   InputArrowButton,
@@ -497,6 +556,7 @@ export default {
   RoomCardUserList,
   RoomCardUserItem,
   UserRemoveBtn,
+  MoveUserBtn,
   BottomBar,
   BottomBarButton,
   MegaphoneChatArea,

@@ -76,8 +76,7 @@ const PresentationOptionsContainer = ({
       hideLabel
       circle
       size={deviceInfo.isMobile ? 'md' : 'lg'}
-      onClick={(e) => {
-        e.currentTarget.blur();
+      onClick={() => {
         setPresentationIsOpen(layoutContextDispatch, !presentationIsOpen);
         if (onlyPresentation) {
           Session.setItem('presentationLastState', !presentationIsOpen);
@@ -86,6 +85,7 @@ const PresentationOptionsContainer = ({
       id="restore-presentation"
       disabled={!isThereCurrentPresentation}
       data-test={!presentationIsOpen ? 'restorePresentation' : 'minimizePresentation'}
+      avoidAdjacentControls={!deviceInfo.isMobile}
       hoverColor={listItemBgHover}
     />
   );

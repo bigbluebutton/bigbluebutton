@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, memo } from 'react';
 import { UI_DATA_LISTENER_SUBSCRIBED } from 'bigbluebutton-html-plugin-sdk/dist/cjs/ui-data/hooks/consts';
 import { UserListUiDataPayloads } from 'bigbluebutton-html-plugin-sdk/dist/cjs/ui-data/domain/user-list/types';
+import { defineMessages, useIntl } from 'react-intl';
 import * as PluginSdk from 'bigbluebutton-html-plugin-sdk';
 import { User } from '/imports/ui/Types/user';
 import { getUsersPerUserListPage, makeUserSearchWhere } from '/imports/ui/components/user-list/service';
@@ -15,6 +16,10 @@ import IntersectionWatcher from './intersection-watcher/intersectionWatcher';
 import { setLocalUserList } from '/imports/ui/core/hooks/useLoadedUserList';
 import roveBuilder from '/imports/ui/core/utils/keyboardRove';
 
+const intlMessages = defineMessages({
+  participantsTitle: { id: 'app.userList.participantsTitle' },
+});
+
 interface UserListParticipantsProps {
   count: number;
   parentRef: React.RefObject<HTMLDivElement | null>;
@@ -26,6 +31,7 @@ const UserListParticipants: React.FC<UserListParticipantsProps> = ({
   parentRef,
   searchQuery,
 }) => {
+  const intl = useIntl();
   const [visibleUsers, setVisibleUsers] = React.useState<{
     [key: number]: User[];
   }>({});
@@ -131,12 +137,14 @@ const UserListParticipants: React.FC<UserListParticipantsProps> = ({
 
   return (
     <>
-      <Styled.UserListColumn
-        onKeyDown={rove}
-        tabIndex={0}
-        role="list"
-      >
-        <Styled.VirtualizedList as="ul">
+      <Styled.UserListColumn>
+        <Styled.VirtualizedList
+          as="ul"
+          aria-label={intl.formatMessage(intlMessages.participantsTitle)}
+          className="bbb-participant-list"
+          onKeyDown={rove}
+          tabIndex={0}
+        >
           {renderedPaginatedUsers}
         </Styled.VirtualizedList>
       </Styled.UserListColumn>

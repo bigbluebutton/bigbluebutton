@@ -42,6 +42,37 @@ const GuestWait: React.FC<GuestWaitStateProps> = (props) => {
             dangerouslySetInnerHTML={{ __html: message }}
           />
         </Styled.MessageContainer>
+        {isDenied && (
+          <Styled.DeniedActions>
+            {countdown.active && (
+              <Styled.Countdown id={COUNTDOWN_ID} data-test="guestDeniedCountdown">
+                {countdownMessage(countdown.secondsLeft)}
+              </Styled.Countdown>
+            )}
+            <MeetingEndedStyled.Actions>
+              {countdown.active && (
+                <MeetingEndedStyled.MeetingEndedButton
+                  id={STAY_BUTTON_ID}
+                  data-test="guestDeniedStay"
+                  aria-describedby={COUNTDOWN_ID}
+                  onClick={countdown.stop}
+                >
+                  {intl.formatMessage(intlMessages.stayOnPage)}
+                </MeetingEndedStyled.MeetingEndedButton>
+              )}
+              <MeetingEndedStyled.MeetingEndedButton
+                id={LEAVE_BUTTON_ID}
+                data-test="guestDeniedLeave"
+                onClick={leave}
+              >
+                {intl.formatMessage(intlMessages.leave)}
+              </MeetingEndedStyled.MeetingEndedButton>
+            </MeetingEndedStyled.Actions>
+          </Styled.DeniedActions>
+        )}
+        <VisuallyHiddenStyles.VisuallyHidden role="status" data-test="guestDeniedAnnouncement">
+          {announcement}
+        </VisuallyHiddenStyles.VisuallyHidden>
         {animate && (
           <Styled.WaitingIndicator>
             <Styled.WaitingDot />

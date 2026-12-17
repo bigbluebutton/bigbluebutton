@@ -4,7 +4,7 @@ import org.bigbluebutton.api.model.constraint.UserSessionConstraint;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
 
-public class SignOut extends RequestWithSession<SignOut.Params> {
+public class SignOut extends RequestWithSession {
 
     public enum Params implements RequestParameters {
         SESSION_TOKEN("sessionToken");
@@ -21,10 +21,6 @@ public class SignOut extends RequestWithSession<SignOut.Params> {
 
     public SignOut(HttpServletRequest servletRequest) {
         super(servletRequest);
-    }
-
-    public String getSessionToken() {
-        return sessionToken;
     }
 
     public void setSessionToken(String sessionToken) {

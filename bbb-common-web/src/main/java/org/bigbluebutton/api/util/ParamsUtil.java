@@ -7,7 +7,6 @@ import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.text.StringEscapeUtils;
 
 public class ParamsUtil {
@@ -15,7 +14,6 @@ public class ParamsUtil {
 
   private static final Pattern VALID_ID_PATTERN = Pattern.compile("[a-zA-Z][a-zA-Z0-9- ]*$");
 
-  public static final String INVALID_CHARS = ",";
 
   public static String stripControlChars(String text) {
     return text.replaceAll("\\p{Cc}", "").trim();
@@ -27,15 +25,6 @@ public class ParamsUtil {
 
   public static String escapeHTMLTags(String value) {
     return StringEscapeUtils.escapeHtml4(value);
-  }
-
-  public static boolean isValidMeetingId(String meetingId) {
-    //return  VALID_ID_PATTERN.matcher(meetingId).matches();
-    return !containsChar(meetingId, INVALID_CHARS);
-  }
-
-  public static boolean containsChar(String text, String chars) {
-    return StringUtils.containsAny(text, chars);
   }
 
   public static String getSessionToken(String url) {

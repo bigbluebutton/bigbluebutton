@@ -145,9 +145,9 @@ const BBBMenuItem = styled(MenuItem)`
   &:focus,
   &:hover {
     i { 
-      color: #FFF !important;
+      color: ${colorWhite} !important;
     }
-    color: #FFF !important;
+    color: ${colorWhite} !important;
     background-color: ${colorPrimary} !important;
   }
 
@@ -161,7 +161,7 @@ const BBBMenuItem = styled(MenuItem)`
     &:hover {
       div,
       i {
-        color: #FFF ;
+        color: ${colorWhite};
       }
     }
   `}

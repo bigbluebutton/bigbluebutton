@@ -14,10 +14,6 @@ public class PluginManifest {
         this.validatedUrl = validatedUrl;
     }
 
-    public PluginManifest(String url, String checksum) {
-        this(url, checksum, null);
-    }
-
     public PluginManifest(String url, ValidatedUrl validatedUrl) {
         this(url, "", validatedUrl);
     }
@@ -30,10 +26,6 @@ public class PluginManifest {
         return url;
     }
 
-    public void setUrl(String url) {
-        this.url = url;
-    }
-
     public String getChecksum() {
         return checksum;
     }
@@ -44,10 +36,6 @@ public class PluginManifest {
 
     public ValidatedUrl getValidatedUrl() {
         return validatedUrl;
-    }
-
-    public void setValidatedUrl(ValidatedUrl validatedUrl) {
-        this.validatedUrl = validatedUrl;
     }
 
     public boolean isCacheable() {

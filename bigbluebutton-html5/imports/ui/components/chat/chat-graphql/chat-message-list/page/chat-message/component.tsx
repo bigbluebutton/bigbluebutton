@@ -613,7 +613,12 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
           color: '#3B48A9',
           isModerator: true,
           component: (
-            <ChatPollContent ref={pollActionsRef} metadata={message.messageMetadata} createdAt={message.createdAt} />
+            <ChatPollContent
+              ref={pollActionsRef}
+              metadata={message.messageMetadata}
+              createdAt={message.createdAt}
+              summaryId={`chat-message-${message.messageId}-poll-summary`}
+            />
           ),
           avatarIcon: 'icon-bbb-polling',
           showAvatar: true,
@@ -791,6 +796,7 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
   const pollHeaderActions = message.messageType === ChatMessageType.POLL ? (
     <>
       <PollHeaderAction
+        data-test="copyPollResultsButton"
         type="button"
         title={intl.formatMessage(intlMessages.copyPollResults)}
         aria-label={intl.formatMessage(intlMessages.copyPollResults)}
@@ -809,6 +815,7 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
         </span>
       </PollHeaderAction>
       <PollHeaderAction
+        data-test="downloadPollResultsButton"
         type="button"
         title={intl.formatMessage(intlMessages.downloadPollResults)}
         aria-label={intl.formatMessage(intlMessages.downloadPollResults)}
@@ -992,6 +999,33 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
 
   const showPluginMetadataFooter = !deleteTime && isCustomMessageFromPlugin && currentUserIsModerator;
 
+  const focusable = (!messageContent.isSystemSender || message.messageType === ChatMessageType.POLL)
+    && !isCustomPluginMessage;
+  const messageLabelId = `chat-message-${message.messageId}`;
+  const senderLabelId = `${messageLabelId}-sender`;
+  const headerTimeLabelId = `${messageLabelId}-time`;
+  const repliedLabelId = `${messageLabelId}-replied`;
+  const contentLabelId = `${messageLabelId}-content`;
+  const offlineLabelId = `${messageLabelId}-offline`;
+  const headerEditedLabelId = `${messageLabelId}-edited`;
+  const pollSummaryLabelId = `${messageLabelId}-poll-summary`;
+  const footerEditedLabelId = `${messageLabelId}-footer-edited`;
+  const deletedLabelId = `${messageLabelId}-deleted`;
+  const footerTimeLabelId = `${messageLabelId}-footer-time`;
+  const messageLabelledBy = [
+    shouldRenderHeader && senderLabelId,
+    shouldRenderHeader && !(message.user?.currentlyInMeeting ?? true) && offlineLabelId,
+    deleteTime && deletedLabelId,
+    shouldRenderHeader && !deleteTime && editTime && headerEditedLabelId,
+    shouldRenderHeader && headerTimeLabelId,
+    message.replyToMessage && !deleteTime && repliedLabelId,
+    !deleteTime && (message.messageType === ChatMessageType.POLL ? pollSummaryLabelId : contentLabelId),
+    ((sameSender || (isSystemSender && !messagesWithHeaders)) && !isCustomMessageFromPlugin)
+      && !deleteTime && editTime && footerEditedLabelId,
+    ((sameSender || (isSystemSender && !messagesWithHeaders)) && !isCustomMessageFromPlugin)
+      && footerTimeLabelId,
+  ].filter(Boolean).join(' ');
+
   const contentElement = (
     <ChatMessageContentWrapper
       className="chat-message-content bbb-chat-message__bubble"
@@ -1005,32 +1039,10 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
       $keyboardFocused={keyboardFocused}
       $reactionPopoverIsOpen={isToolbarReactionPopoverOpen}
       $emphasizedMessage={message.chatEmphasizedText}
-      role="listitem"
     >
-      <ChatMessageToolbar
-        isCustomPluginMessage={isCustomPluginMessage}
-        hasToolbar={hasToolbar && messageContent.showToolbar}
-        locked={locked}
-        deleted={!!deleteTime}
-        isPinned={isPinned}
-        own={message.user?.userId === currentUserId}
-        amIModerator={currentUserIsModerator}
-        messageSequence={message.messageSequence}
-        onReactionPopoverOpenChange={setIsToolbarReactionPopoverOpen}
-        reactionPopoverIsOpen={isToolbarReactionPopoverOpen}
-        chatDeleteEnabled={chatDeleteEnabled}
-        chatEditEnabled={chatEditEnabled}
-        chatReactionsEnabled={chatReactionsEnabled}
-        chatReplyEnabled={chatReplyEnabled}
-        onDelete={onDelete}
-        onEdit={onEdit}
-        onReply={onReply}
-        togglePin={togglePin}
-        isPublicChat={isPublicChat}
-        attachments={parseAttachments(message.messageMetadata)}
-      />
       {message.replyToMessage && !deleteTime && (
         <ChatMessageReplied
+          id={repliedLabelId}
           message={message.replyToMessage.messageAsHtml || ''}
           sequence={message.replyToMessage.messageSequence}
           deletedByUser={message.replyToMessage.deletedBy?.name ?? null}
@@ -1040,6 +1052,7 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
       )}
       {!deleteTime && (
         <MessageItemWrapper
+          id={contentLabelId}
           data-test="chatMessageContent"
           data-chat-message-id={message?.messageId}
           ref={registerMessageContent}
@@ -1071,20 +1084,46 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
             <Tooltip title={intl.formatTime(editTime)}>
               <EditLabel data-test="chatMessageFooterEditedLabel">
                 <Icon iconName="pen_tool" />
-                <span>{intl.formatMessage(intlMessages.edited)}</span>
+                <span id={footerEditedLabelId}>{intl.formatMessage(intlMessages.edited)}</span>
               </EditLabel>
             </Tooltip>
           )}
-          <ChatTime className="bbb-chat-message__time" data-test="chatMessageFooterTime">
+          <ChatTime
+            id={footerTimeLabelId}
+            className="bbb-chat-message__time"
+            data-test="chatMessageFooterTime"
+          >
             <FormattedTime value={dateTime} />
           </ChatTime>
         </ChatContentFooter>
       )}
       {deleteTime && (
-        <DeleteMessage>
+        <DeleteMessage id={deletedLabelId}>
           {intl.formatMessage(intlMessages.deleteMessage, { userName: message.deletedBy?.name })}
         </DeleteMessage>
       )}
+      <ChatMessageToolbar
+        isCustomPluginMessage={isCustomPluginMessage}
+        hasToolbar={hasToolbar && messageContent.showToolbar}
+        locked={locked}
+        deleted={!!deleteTime}
+        isPinned={isPinned}
+        own={message.user?.userId === currentUserId}
+        amIModerator={currentUserIsModerator}
+        messageSequence={message.messageSequence}
+        onReactionPopoverOpenChange={setIsToolbarReactionPopoverOpen}
+        reactionPopoverIsOpen={isToolbarReactionPopoverOpen}
+        chatDeleteEnabled={chatDeleteEnabled}
+        chatEditEnabled={chatEditEnabled}
+        chatReactionsEnabled={chatReactionsEnabled}
+        chatReplyEnabled={chatReplyEnabled}
+        onDelete={onDelete}
+        onEdit={onEdit}
+        onReply={onReply}
+        togglePin={togglePin}
+        isPublicChat={isPublicChat}
+        attachments={parseAttachments(message.messageMetadata)}
+      />
     </ChatMessageContentWrapper>
   );
 
@@ -1128,12 +1167,10 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
     </Popover>
   );
 
-  const focusable = !deleteTime
-    && (!messageContent.isSystemSender || message.messageType === ChatMessageType.POLL)
-    && !isCustomPluginMessage;
-
   return (
     <Container
+      role="listitem"
+      aria-labelledby={focusable ? messageLabelledBy : undefined}
       data-test="chatMessageItem"
       className={classNames('chat-message-container', 'bbb-chat-message', {
         'chat-message-container-keyboard-focused': keyboardFocused,
@@ -1147,7 +1184,7 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
       data-focusable={focusable}
       onKeyDown={(e) => {
         const isTargetElement = e.target === e.currentTarget;
-        if (e.key === KEYS.TAB && isTargetElement) {
+        if (e.key === KEYS.TAB && isTargetElement && !deleteTime) {
           setKeyboardFocused(true);
         }
       }}
@@ -1175,13 +1212,16 @@ const ChatMessage = React.forwardRef<ChatMessageRef, ChatMessageProps>(({
             )}
             {shouldRenderHeader && (
               <ChatMessageHeader
+                nameId={senderLabelId}
+                timeId={headerTimeLabelId}
+                offlineId={offlineLabelId}
+                editedId={headerEditedLabelId}
                 sameSender={message?.user ? sameSender : false}
                 name={messageContent.name}
                 currentlyInMeeting={message.user?.currentlyInMeeting ?? true}
                 dateTime={dateTime}
                 deleteTime={deleteTime}
                 editTime={editTime}
-                role="listitem"
                 actions={pollHeaderActions}
               />
             )}

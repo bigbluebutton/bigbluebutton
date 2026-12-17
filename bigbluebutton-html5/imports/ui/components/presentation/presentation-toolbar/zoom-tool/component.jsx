@@ -1,6 +1,7 @@
 import React, { PureComponent } from 'react';
 import PropTypes from 'prop-types';
 import { defineMessages, injectIntl } from 'react-intl';
+import deviceInfo from '/imports/utils/deviceInfo';
 import {
   HUNDRED_PERCENT
 } from '/imports/utils/slideCalcUtils';
@@ -185,6 +186,7 @@ class ZoomTool extends PureComponent {
               aria-label={zoomOutAriaLabel}
               label={intl.formatMessage(intlMessages.zoomOutLabel)}
               data-test="zoomOutBtn"
+              avoidAdjacentControls={!deviceInfo.isMobile}
               icon="substract"
               onClick={() => { }}
               disabled={(zoomValue <= minBound) || !isConnected}
@@ -206,6 +208,7 @@ class ZoomTool extends PureComponent {
               onClick={() => this.resetZoom()}
               label={intl.formatMessage(intlMessages.resetZoomLabel)}
               data-test="resetZoomButton"
+              avoidAdjacentControls={!deviceInfo.isMobile}
               hideLabel
             />
             <div id="resetZoomDescription" hidden>
@@ -230,6 +233,7 @@ class ZoomTool extends PureComponent {
               aria-label={zoomInAriaLabel}
               label={intl.formatMessage(intlMessages.zoomInLabel)}
               data-test="zoomInBtn"
+              avoidAdjacentControls={!deviceInfo.isMobile}
               icon="add"
               onClick={() => { }}
               disabled={(zoomValue >= maxBound) || !isConnected}

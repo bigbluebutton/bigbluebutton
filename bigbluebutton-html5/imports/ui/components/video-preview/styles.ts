@@ -12,6 +12,7 @@ import {
   colorBorder,
   colorGrayLabel,
   colorGrayLighterText,
+  colorGrayLight,
   colorGrayLightest,
   colorPrimary,
   colorText,
@@ -322,7 +323,7 @@ const WebcamTabSelector = styled(Tab)`
   flex-grow: 1;
   text-align: center;
   font-weight: bold;
-  color: ${colorGrayLighterText};
+  color: ${colorGrayLight};
 
   &.is-selected {
     border: none;
