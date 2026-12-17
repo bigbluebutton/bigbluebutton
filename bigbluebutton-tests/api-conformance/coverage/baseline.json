@@ -9,16 +9,16 @@
   "packages": {
     "org.bigbluebutton.api": {
       "methods": {
-        "covered": 292,
-        "missed": 16
+        "covered": 304,
+        "missed": 32
       },
       "lines": {
-        "covered": 1836,
-        "missed": 223
+        "covered": 1897,
+        "missed": 280
       },
       "branches": {
-        "covered": 598,
-        "missed": 173
+        "covered": 613,
+        "missed": 208
       },
       "reached": [
         "ApiErrors#<init>",
@@ -101,8 +101,12 @@
         "MeetingService#purgePresentationUploadTokens->",
         "MeetingService#purgeUsers",
         "MeetingService#putRecordingTextTrack",
+        "MeetingService#readBbbVersion",
+        "MeetingService#readBbbVersion->{1}",
+        "MeetingService#readBbbVersion->{2}",
         "MeetingService#registerUser",
         "MeetingService#registerUserSession",
+        "MeetingService#removeFileUploadTokensForMeeting",
         "MeetingService#removeUserSessionWithSessionToken",
         "MeetingService#removeUserSessionsFromMeeting",
         "MeetingService#requestPluginManifests",
@@ -117,6 +121,8 @@
         "MeetingService#sendPresentationUploadMaxFilesizeMessage(Lorg/bigbluebutton/api/messaging/messages/PresentationUploadToken;II)V",
         "MeetingService#setCallbackUrlService",
         "MeetingService#setGw",
+        "MeetingService#setInsertBlankPageHandler",
+        "MeetingService#setInsertPagesDeliveryService",
         "MeetingService#setLearningDashboardService",
         "MeetingService#setMaxSharedNotesInitialContentUrlPayloadSize",
         "MeetingService#setNumPluginManifestsFetchingThreads",
@@ -184,6 +190,7 @@
         "ParamsProcessorUtil#isMetaValid",
         "ParamsProcessorUtil#isPluginParameterValid",
         "ParamsProcessorUtil#parentMeetingExists",
+        "ParamsProcessorUtil#positiveInteger",
         "ParamsProcessorUtil#processBreakoutRoomsParams",
         "ParamsProcessorUtil#processCreateParams",
         "ParamsProcessorUtil#processDialNumber",
@@ -206,6 +213,7 @@
         "ParamsProcessorUtil#sanitizeHeader",
         "ParamsProcessorUtil#sanitizeHtmlRemovingUnsafeTags",
         "ParamsProcessorUtil#setAllowModsToEjectCameras",
+        "ParamsProcessorUtil#setAllowModsToRequestCameraShare",
         "ParamsProcessorUtil#setAllowModsToUnmuteUsers",
         "ParamsProcessorUtil#setAllowOverrideClientSettingsOnCreateCall",
         "ParamsProcessorUtil#setAllowRequestsWithoutSession",
@@ -229,8 +237,11 @@
         "ParamsProcessorUtil#setDefaultBotAvatarURL",
         "ParamsProcessorUtil#setDefaultDarkLogoURL",
         "ParamsProcessorUtil#setDefaultDialAccessNumber",
+        "ParamsProcessorUtil#setDefaultFileUploadMeetingQuotaMb",
+        "ParamsProcessorUtil#setDefaultFileUploadUserQuotaMb",
         "ParamsProcessorUtil#setDefaultGuestPolicy",
         "ParamsProcessorUtil#setDefaultHTML5ClientUrl",
+        "ParamsProcessorUtil#setDefaultHideUsersWithoutCamera",
         "ParamsProcessorUtil#setDefaultHttpSessionTimeout",
         "ParamsProcessorUtil#setDefaultKeepEvents",
         "ParamsProcessorUtil#setDefaultLogoURL",
@@ -250,6 +261,7 @@
         "ParamsProcessorUtil#setDisabledFeatures",
         "ParamsProcessorUtil#setEndWhenNoModerator",
         "ParamsProcessorUtil#setEndWhenNoModeratorDelayInMinutes",
+        "ParamsProcessorUtil#setExtractPresentationSpeakerNotes",
         "ParamsProcessorUtil#setGetJoinUrlUserdataBlocklist",
         "ParamsProcessorUtil#setGraphqlApiUrl",
         "ParamsProcessorUtil#setGraphqlWebsocketUrl",
@@ -317,11 +329,11 @@
     },
     "org.bigbluebutton.api.domain": {
       "methods": {
-        "covered": 281,
+        "covered": 293,
         "missed": 6
       },
       "lines": {
-        "covered": 681,
+        "covered": 711,
         "missed": 15
       },
       "branches": {
@@ -341,6 +353,7 @@
         "Meeting#calcGuestStatus",
         "Meeting#countUniqueExtIds",
         "Meeting#getAllowModsToEjectCameras",
+        "Meeting#getAllowModsToRequestCameraShare",
         "Meeting#getAllowModsToUnmuteUsers",
         "Meeting#getAllowPromoteGuestToModerator",
         "Meeting#getAllowRequestsWithoutSession",
@@ -366,8 +379,12 @@
         "Meeting#getEndWhenNoModerator",
         "Meeting#getEndWhenNoModeratorDelayInMinutes",
         "Meeting#getExternalId",
+        "Meeting#getExtractPresentationSpeakerNotes",
+        "Meeting#getFileUploadMeetingQuotaMb",
+        "Meeting#getFileUploadUserQuotaMb",
         "Meeting#getGroups",
         "Meeting#getGuestPolicy",
+        "Meeting#getHideUsersWithoutCamera",
         "Meeting#getHtml5PluginSdkVersion",
         "Meeting#getInternalId",
         "Meeting#getLearningDashboardAccessToken",
@@ -408,6 +425,7 @@
         "Meeting#getPresentationUploadExternalUrl",
         "Meeting#getRecordFullDurationMedia",
         "Meeting#getRequireUserConsentBeforeUnmuting",
+        "Meeting#getRoomMode",
         "Meeting#getScreenShareBridge",
         "Meeting#getSequence",
         "Meeting#getSharedNotesInitialContentJson",
@@ -446,6 +464,7 @@
         "Meeting#isRunning",
         "Meeting#removeUser",
         "Meeting#setAllowModsToEjectCameras",
+        "Meeting#setAllowModsToRequestCameraShare",
         "Meeting#setAllowModsToUnmuteUsers",
         "Meeting#setAllowRequestsWithoutSession",
         "Meeting#setCaptureNotes",
@@ -462,6 +481,7 @@
         "Meeting#setGuestPolicy",
         "Meeting#setGuestStatusWithId",
         "Meeting#setHaveRecordingMarks",
+        "Meeting#setHideUsersWithoutCamera",
         "Meeting#setLockSettings",
         "Meeting#setMaxNumPages",
         "Meeting#setMeetingEndedCallbackURL",
@@ -505,6 +525,9 @@
         "Meeting$Builder#withDialNumber",
         "Meeting$Builder#withDisabledFeatures",
         "Meeting$Builder#withDuration",
+        "Meeting$Builder#withExtractPresentationSpeakerNotes",
+        "Meeting$Builder#withFileUploadMeetingQuotaMb",
+        "Meeting$Builder#withFileUploadUserQuotaMb",
         "Meeting$Builder#withGroups",
         "Meeting$Builder#withGuestPolicy",
         "Meeting$Builder#withHtml5PluginSdkVersion",
@@ -532,6 +555,7 @@
         "Meeting$Builder#withPresentationUploadExternalUrl",
         "Meeting$Builder#withRecordFullDurationMedia",
         "Meeting$Builder#withRecording",
+        "Meeting$Builder#withRoomMode",
         "Meeting$Builder#withScreenShareBridge",
         "Meeting$Builder#withSharedNotesInitialContentJsonUrl",
         "Meeting$Builder#withSharedNotesInitialContentMarkdown",
@@ -690,12 +714,12 @@
     },
     "org.bigbluebutton.api.messaging.messages": {
       "methods": {
-        "covered": 27,
-        "missed": 7
+        "covered": 28,
+        "missed": 12
       },
       "lines": {
-        "covered": 188,
-        "missed": 34
+        "covered": 191,
+        "missed": 61
       },
       "branches": {
         "covered": 7,
@@ -716,8 +740,9 @@
         "MeetingDestroyed#<init>",
         "MeetingEnded#<init>",
         "MeetingStarted#<init>",
-        "PresentationUploadToken#<init>",
+        "PresentationUploadToken#<init>(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lorg/bigbluebutton/presentation/InsertPagesIntent;)V",
         "PresentationUploadToken#isAbandoned",
+        "PresentationUploadToken#isInsert",
         "PresentationUploadToken#isSystemUpload",
         "PresentationUploadToken#isValidFor",
         "PresentationUploadToken#markUploadStarted",
@@ -733,15 +758,15 @@
     },
     "org.bigbluebutton.api.model.request": {
       "methods": {
-        "covered": 103,
-        "missed": 0
+        "covered": 104,
+        "missed": 1
       },
       "lines": {
-        "covered": 220,
-        "missed": 0
+        "covered": 224,
+        "missed": 1
       },
       "branches": {
-        "covered": 56,
+        "covered": 58,
         "missed": 2
       },
       "reached": [
@@ -756,6 +781,7 @@
         "CreateMeeting#setName",
         "CreateMeeting#setPresentationUploadExternalUrl",
         "CreateMeeting#setRecordString",
+        "CreateMeeting#setRoomMode",
         "CreateMeeting#setVoiceBridgeString",
         "CreateMeeting$Params#<clinit>",
         "CreateMeeting$Params#<init>",
@@ -1110,15 +1136,15 @@
     "org.bigbluebutton.api.util": {
       "methods": {
         "covered": 95,
-        "missed": 9
+        "missed": 19
       },
       "lines": {
-        "covered": 420,
-        "missed": 119
+        "covered": 424,
+        "missed": 159
       },
       "branches": {
-        "covered": 112,
-        "missed": 32
+        "covered": 113,
+        "missed": 63
       },
       "reached": [
         "MeetingResponseDetail#<init>",
@@ -1220,16 +1246,16 @@
     },
     "org.bigbluebutton.api2": {
       "methods": {
-        "covered": 107,
-        "missed": 18
+        "covered": 111,
+        "missed": 25
       },
       "lines": {
-        "covered": 580,
-        "missed": 60
+        "covered": 589,
+        "missed": 76
       },
       "branches": {
-        "covered": 87,
-        "missed": 86
+        "covered": 93,
+        "missed": 92
       },
       "reached": [
         "BbbWebApiGWApp#<init>",
@@ -1241,6 +1267,8 @@
         "BbbWebApiGWApp#endMeeting",
         "BbbWebApiGWApp#generateSingleUseCaptionToken",
         "BbbWebApiGWApp#incomingJsonMessageBus",
+        "BbbWebApiGWApp#insertPagesDeliveryService",
+        "BbbWebApiGWApp#insertPagesDeliveryService_$eq",
         "BbbWebApiGWApp#jsonMsgToAkkaAppsBus",
         "BbbWebApiGWApp#messageSenderActorRef",
         "BbbWebApiGWApp#msgFromAkkaAppsEventBus",
@@ -1262,6 +1290,7 @@
         "BbbWebApiGWApp#sendChatMessage",
         "BbbWebApiGWApp#sendDocConversionMsg",
         "BbbWebApiGWApp#sendKeepAlive",
+        "BbbWebApiGWApp#setInsertPagesDeliveryService",
         "BbbWebApiGWApp#system",
         "BbbWebApiGWApp#unpublishedRecording",
         "BbbWebApiGWApp#validateSingleUseCaptionToken",
@@ -1297,7 +1326,8 @@
         "MsgBuilder$#generatePresentationPage",
         "MsgBuilder$#generatePresentationPage=>",
         "MsgBuilder$#generatePresentationPages",
-        "MsgBuilder$#generatePresentationPages=>",
+        "MsgBuilder$#generatePresentationPages=>{1}",
+        "MsgBuilder$#generatePresentationPages=>{2}",
         "MsgBuilder$#logger",
         "MsgBuilder$#logger$lzycompute",
         "MsgBuilder$#parseCssLengthPx",
@@ -1347,12 +1377,12 @@
         "missed": 2
       },
       "lines": {
-        "covered": 94,
-        "missed": 17
+        "covered": 97,
+        "missed": 20
       },
       "branches": {
-        "covered": 80,
-        "missed": 96
+        "covered": 86,
+        "missed": 108
       },
       "reached": [
         "JsonMsgToAkkaAppsBus#<init>",
@@ -1431,8 +1461,8 @@
         "missed": 8
       },
       "branches": {
-        "covered": 49,
-        "missed": 33
+        "covered": 50,
+        "missed": 32
       },
       "reached": [
         "GetRecTextTracksResp#<init>",
@@ -1595,15 +1625,15 @@
     "org.bigbluebutton.api2.meeting": {
       "methods": {
         "covered": 48,
-        "missed": 7
-      },
-      "lines": {
-        "covered": 116,
         "missed": 10
       },
+      "lines": {
+        "covered": 122,
+        "missed": 16
+      },
       "branches": {
-        "covered": 43,
-        "missed": 11
+        "covered": 46,
+        "missed": 14
       },
       "reached": [
         "OldMeetingMsgHdlrActor#<init>",
@@ -1705,35 +1735,39 @@
     },
     "org.bigbluebutton.presentation": {
       "methods": {
-        "covered": 115,
-        "missed": 11
+        "covered": 124,
+        "missed": 16
       },
       "lines": {
-        "covered": 426,
-        "missed": 71
+        "covered": 452,
+        "missed": 83
       },
       "branches": {
-        "covered": 74,
-        "missed": 26
+        "covered": 92,
+        "missed": 38
       },
       "reached": [
         "DocumentConversionServiceImp#<clinit>",
         "DocumentConversionServiceImp#<init>",
         "DocumentConversionServiceImp#isRateLimited",
+        "DocumentConversionServiceImp#isSpeakerNotesExtractionEnabled",
         "DocumentConversionServiceImp#processDocument",
         "DocumentConversionServiceImp#processDocumentStart",
         "DocumentConversionServiceImp#sendDocConversionFailedOnMimeType",
         "DocumentConversionServiceImp#sendDocConversionRequestReceived",
         "DocumentConversionServiceImp#setBbbWebApiGWApp",
         "DocumentConversionServiceImp#setConversionRateLimiter",
-        "DocumentConversionServiceImp#setExtractPresentationSpeakerNotes",
         "DocumentConversionServiceImp#setMaxPageConversionTime",
+        "DocumentConversionServiceImp#setMeetingService",
         "DocumentConversionServiceImp#setOfficeToPdfConversionService",
         "DocumentConversionServiceImp#setPresentationFileProcessor",
         "DocumentConversionServiceImp#setSlidesGenerationProgressNotifier",
         "ImageResolution#<init>",
         "ImageResolution#getHeight",
         "ImageResolution#getWidth",
+        "InsertPagesIntent#<clinit>",
+        "InsertPagesIntent#<init>",
+        "InsertPagesIntent#isInsert",
         "MimeTypeUtils#<clinit>",
         "MimeTypeUtils#<init>",
         "MimeTypeUtils#extensionMatchMimeType",
@@ -1750,6 +1784,7 @@
         "PresentationUrlDownloadService#<init>",
         "PresentationUrlDownloadService#extractPage",
         "PresentationUrlDownloadService#extractPresentationPage",
+        "PresentationUrlDownloadService#pagePdfOf",
         "PresentationUrlDownloadService#processUploadedFile",
         "PresentationUrlDownloadService#processUploadedPresentation",
         "PresentationUrlDownloadService#savePresentation",
@@ -1787,7 +1822,6 @@
         "SupportedFileTypes#isImageFile",
         "SupportedFileTypes#isOfficeFile",
         "SupportedFileTypes#isPdfFile",
-        "SupportedFileTypes#isPresentationFile",
         "SupportedFileTypes#isPresentationMimeTypeValid",
         "SupportedFileTypes$1#<init>",
         "SupportedFileTypes$2#<init>",
@@ -1807,6 +1841,7 @@
         "UploadedPresentation#getMeetingId",
         "UploadedPresentation#getName",
         "UploadedPresentation#getNumberOfPages",
+        "UploadedPresentation#getPageIds",
         "UploadedPresentation#getPodId",
         "UploadedPresentation#getTemporaryPresentationId",
         "UploadedPresentation#getUploadedFile",
@@ -1816,9 +1851,13 @@
         "UploadedPresentation#isDefaultPresentation",
         "UploadedPresentation#isDownloadable",
         "UploadedPresentation#isExtractSpeakerNotes",
+        "UploadedPresentation#isInsert",
         "UploadedPresentation#isRemovable",
         "UploadedPresentation#isSystemUpload",
         "UploadedPresentation#isUploadFailed",
+        "UploadedPresentation#mintPageIds",
+        "UploadedPresentation#pageId",
+        "UploadedPresentation#registerPageIds",
         "UploadedPresentation#setConversionStatus",
         "UploadedPresentation#setExtractSpeakerNotes",
         "UploadedPresentation#setFileType",
@@ -1900,16 +1939,16 @@
     },
     "org.bigbluebutton.presentation.imp": {
       "methods": {
-        "covered": 227,
-        "missed": 30
+        "covered": 253,
+        "missed": 54
       },
       "lines": {
-        "covered": 1245,
-        "missed": 482
+        "covered": 1286,
+        "missed": 703
       },
       "branches": {
-        "covered": 262,
-        "missed": 254
+        "covered": 292,
+        "missed": 400
       },
       "reached": [
         "CountingPageException#<init>",
@@ -1950,6 +1989,22 @@
         "ImageSlidesGenerationService#setSvgImageCreator",
         "ImageSlidesGenerationService#setTextFileCreator",
         "ImageSlidesGenerationService#setThumbnailCreator",
+        "InsertBlankPageHandler#<clinit>",
+        "InsertBlankPageHandler#<init>",
+        "InsertBlankPageHandler#setDocumentConversionService",
+        "InsertBlankPageHandler#setGw",
+        "InsertBlankPageHandler#setInsertPagesDeliveryService",
+        "InsertBlankPageHandler#setPresentationBaseURL",
+        "InsertBlankPageHandler#setPresentationDir",
+        "InsertBlankPageHandler#stop",
+        "InsertPagesDeliveryService#<clinit>",
+        "InsertPagesDeliveryService#<init>",
+        "InsertPagesDeliveryService#outcomeFor",
+        "InsertPagesDeliveryService#removeMeeting",
+        "InsertPagesDeliveryService#setPageTokenSecret",
+        "InsertPagesDeliveryService#setPresentationDir",
+        "InsertPagesDeliveryService#setRejectedPresentationRegistry",
+        "InsertPagesDeliveryService#uploadIdOf",
         "Office2PdfPageConverter#<clinit>",
         "Office2PdfPageConverter#convert",
         "OfficeDocumentValidator2#<clinit>",
@@ -1971,6 +2026,13 @@
         "OfficeToPdfConversionService#setSkipOfficePrecheck",
         "OfficeToPdfConversionService#setupOutputPdfFile",
         "OfficeToPdfConversionService#speakerNotesDirectory",
+        "PageArtifacts#<clinit>",
+        "PageArtifacts#isValidPageId",
+        "PageArtifacts#requireValid",
+        "PageArtifacts$Type#<clinit>",
+        "PageArtifacts$Type#<init>",
+        "PageArtifacts$Type#file",
+        "PageArtifacts$Type#fileName",
         "PageCounterService#<clinit>",
         "PageCounterService#<init>",
         "PageCounterService#checkIfNumberOfPagesExceedsLimit",
@@ -2012,6 +2074,7 @@
         "PngCreatorImp#determinePngDirectory",
         "PngCreatorImp#generatePng",
         "PngCreatorImp#renamePng",
+        "PngCreatorImp#renamePng->",
         "PngCreatorImp#setBlankPng",
         "PngCreatorImp#setConvTimeout",
         "PngCreatorImp#setExecTimeout",
@@ -2130,12 +2193,14 @@
         "TextFileCreatorImp#determineTextfilesDirectory",
         "TextFileCreatorImp#generateTextFile",
         "TextFileCreatorImp#setExecTimeout",
+        "TextFileCreatorImp#textFile",
         "ThumbnailCreatorImp#<clinit>",
         "ThumbnailCreatorImp#<init>",
         "ThumbnailCreatorImp#createThumbnail",
         "ThumbnailCreatorImp#determineThumbnailDirectory",
         "ThumbnailCreatorImp#generateThumbnail",
-        "ThumbnailCreatorImp#renameThumbnails",
+        "ThumbnailCreatorImp#renameThumbnail",
+        "ThumbnailCreatorImp#renameThumbnail->",
         "ThumbnailCreatorImp#setBlankThumbnail",
         "ThumbnailCreatorImp#setExecTimeout",
         "ThumbnailCreatorImp#setImageMagickDir"
@@ -2147,7 +2212,7 @@
         "missed": 3
       },
       "lines": {
-        "covered": 153,
+        "covered": 155,
         "missed": 15
       },
       "branches": {
@@ -2175,20 +2240,22 @@
     },
     "org.bigbluebutton.web": {
       "methods": {
-        "covered": 52,
+        "covered": 50,
         "missed": 1
       },
       "lines": {
         "covered": 97,
-        "missed": 3
+        "missed": 4
       },
       "branches": {
-        "covered": 10,
-        "missed": 18
+        "covered": 11,
+        "missed": 19
       },
       "reached": [
         "Application#<clinit>",
         "Application#main",
+        "Application$SystemPropertiesFirst#initialize",
+        "Application$SystemPropertiesFirst#initialize{}",
         "BootStrap#<clinit>",
         "BootStrap#destroy{}",
         "BootStrap#init{}{1}",
@@ -2228,11 +2295,7 @@
         "UrlMappings#mappings{}{36}",
         "UrlMappings#mappings{}{37}",
         "UrlMappings#mappings{}{38}",
-        "UrlMappings#mappings{}{39}",
         "UrlMappings#mappings{}{3}",
-        "UrlMappings#mappings{}{40}",
-        "UrlMappings#mappings{}{41}",
-        "UrlMappings#mappings{}{42}",
         "UrlMappings#mappings{}{4}",
         "UrlMappings#mappings{}{5}",
         "UrlMappings#mappings{}{6}",
@@ -2243,16 +2306,16 @@
     },
     "org.bigbluebutton.web.controllers": {
       "methods": {
-        "covered": 241,
-        "missed": 20
+        "covered": 222,
+        "missed": 16
       },
       "lines": {
-        "covered": 1726,
-        "missed": 298
+        "covered": 1687,
+        "missed": 358
       },
       "branches": {
-        "covered": 1108,
-        "missed": 1126
+        "covered": 1080,
+        "missed": 1264
       },
       "reached": [
         "ApiController#<clinit>",
@@ -2430,25 +2493,6 @@
         "PresentationController#extractQueryParam",
         "PresentationController#generatePageToken",
         "PresentationController#generatePageToken{}",
-        "PresentationController#numberOfSlides{}{1}",
-        "PresentationController#numberOfSlides{}{2}",
-        "PresentationController#numberOfSlides{}{3}",
-        "PresentationController#numberOfSlides{}{4}",
-        "PresentationController#numberOfSlides{}{5}",
-        "PresentationController#numberOfSlides{}{6}",
-        "PresentationController#numberOfSlides{}{7}",
-        "PresentationController#numberOfSvgs{}{1}",
-        "PresentationController#numberOfSvgs{}{2}",
-        "PresentationController#numberOfSvgs{}{3}",
-        "PresentationController#numberOfSvgs{}{4}",
-        "PresentationController#numberOfTextfiles{}{1}",
-        "PresentationController#numberOfTextfiles{}{2}",
-        "PresentationController#numberOfTextfiles{}{3}",
-        "PresentationController#numberOfTextfiles{}{4}",
-        "PresentationController#numberOfThumbnails{}{1}",
-        "PresentationController#numberOfThumbnails{}{2}",
-        "PresentationController#numberOfThumbnails{}{3}",
-        "PresentationController#numberOfThumbnails{}{4}",
         "PresentationController#rejectInvalidPresentationPath",
         "PresentationController#sanitizeForLog",
         "PresentationController#showPng{}",
@@ -2541,16 +2585,16 @@
     },
     "org.bigbluebutton.web.services": {
       "methods": {
-        "covered": 45,
+        "covered": 43,
         "missed": 5
       },
       "lines": {
-        "covered": 136,
-        "missed": 43
+        "covered": 132,
+        "missed": 39
       },
       "branches": {
-        "covered": 47,
-        "missed": 75
+        "covered": 45,
+        "missed": 91
       },
       "reached": [
         "KeepAlivePing#<init>",
@@ -2576,9 +2620,7 @@
         "PresentationService#<clinit>",
         "PresentationService#initDownloadExecutor",
         "PresentationService#initDownloadExecutor{}",
-        "PresentationService#numberOfSvgs{}",
-        "PresentationService#numberOfTextfiles{}",
-        "PresentationService#numberOfThumbnails{}",
+        "PresentationService#pageArtifact",
         "PresentationService#presentationDirectory",
         "PresentationService#processUploadedPresentation{}{1}",
         "PresentationService#processUploadedPresentation{}{2}",
@@ -2672,16 +2714,16 @@
   },
   "total": {
     "methods": {
-      "covered": 2198,
-      "missed": 185
+      "covered": 2240,
+      "missed": 252
     },
     "lines": {
-      "covered": 9718,
-      "missed": 1708
+      "covered": 9864,
+      "missed": 2148
     },
     "branches": {
-      "covered": 3109,
-      "missed": 2201
+      "covered": 3162,
+      "missed": 2600
     }
   }
 }
