@@ -427,6 +427,10 @@ class PresentationController {
         } catch (IOException e) {
           log.error("Unable to create PowerPoint animation expansion marker for " + presFilename, e)
           org.bigbluebutton.presentation.Util.deleteDirectoryFromFileHandlingErrors(pres)
+		  meetingService.sendPresentationUploadFailedMessage(
+			  presUploadToken,
+			  "Unable to create PowerPoint animation expansion marker"
+          )
           response.status = 500
           response.addHeader("Cache-Control", "no-cache")
           response.contentType = 'text/plain'
