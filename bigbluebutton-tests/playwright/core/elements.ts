@@ -851,7 +851,7 @@ export const elements = {
   alwaysDeny: 'li[data-test="alwaysDeny"]',
   deniedMessageElement: 'p[class="error-message"]',
   moreOptionsUserItemButton: 'button[data-test="moreOptionsUserItemButton"]',
-  otherUserMoreOptionsButton: 'div[data-test="userListItem"] button[data-test="moreOptionsUserItemButton"]',
+  otherUserMoreOptionsButton: '[data-test="userListItem"] button[data-test="moreOptionsUserItemButton"]',
   promoteToModerator: 'li[data-test="promoteToModerator"]',
   demoteToViewer: 'li[data-test="demoteToViewer"]',
   makePresenter: 'li[data-test="makePresenter"]',
