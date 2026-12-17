@@ -1127,6 +1127,13 @@ The modes come from `public.app.preFlight.roomModes.modes`, a map keyed by mode 
 
     - The create should succeed: the keys under `public.app.preFlight.roomModes.modes` are not checked against `settings.yml`
 
+5. Create a session whose `clientSettingsOverride` declares a mode `lecture` with `shareMicrophone: false` and `shareWebcam: false` in its preset's `editable`, and a mode `debate` without them, and leave `lockSettingsLockOnJoin` on, its default: the locks reach only viewers locked on join. Start the room with "Debate", then join as a viewer with the microphone and the webcam on
+
+    - In the pre-flight, "Lecture" should list "Share microphone" and "Share webcam", off; "Debate" and "Class" should not list them
+    - In "Room modes", change to "Lecture": the viewer should be muted, unable to unmute, and the viewer's webcam should stop
+    - Change back to "Debate": the viewer should be able to unmute and share the webcam again
+    - A viewer who joins while "Lecture" is applied joins muted, even with the microphone on in the pre-flight, and the webcam picked there is not shared
+
 ### Room mode reported in the meeting's events [(Automated)](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/bigbluebutton-tests/playwright/pre-flight/roomModeReport.spec.ts)
 
 The spec reads the events with `redis-cli`, so it runs on the BBB host. Turn on `public.app.preFlight.enabled` and `public.app.preFlight.roomModes.enabled`. Create a session with `record=true`, join it as a moderator, pick "Class" and click "Start room".
