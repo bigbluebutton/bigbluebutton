@@ -97,10 +97,21 @@ module BigBlueButton
       raise "HTTP #{response.code} #{response.message}" unless response.is_a?(Net::HTTPSuccess)
 
       FileUtils.mkdir_p(to_dir)
-      File.binwrite(File.join(to_dir, name), response.body)
+      write_whole(File.join(to_dir, name), response.body)
       BigBlueButton.logger.info("Downloaded cited file upload #{name} for meeting #{meeting_id}")
       name
     end
-    private_class_method :download_one
+
+    # Writes to a name FILE_NAME_REGEX does not match, then renames, so that a file under its final
+    # name is always complete: download_cited and the archive treat any file that is there as archived.
+    def self.write_whole(path, content)
+      temporary = "#{path}.tmp"
+      File.binwrite(temporary, content)
+      File.rename(temporary, path)
+    ensure
+      FileUtils.rm_f(temporary) if temporary
+    end
+
+    private_class_method :download_one, :write_whole
   end
 end

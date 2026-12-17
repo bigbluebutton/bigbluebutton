@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'minitest/autorun'
+require 'minitest/mock'
 require 'logger'
 require 'socket'
 require 'stringio'
@@ -144,6 +145,29 @@ class TestFileUploads < Minitest::Test
         assert_equal [NAME], BigBlueButton::FileUploads.download_cited(endpoint, MEETING_ID, [NAME], dir)
         assert_equal 'archived earlier', File.binread(File.join(dir, NAME))
         assert_empty @log.string.scan('Downloaded cited file upload')
+      end
+    end
+  end
+
+  def test_download_cited_leaves_nothing_under_the_final_name_when_the_write_fails
+    with_http_server(NAME => 'image bytes') do |endpoint|
+      Dir.mktmpdir do |dir|
+        partial_write = lambda do |path, _content|
+          File.write(path, 'image')
+          raise Errno::ENOSPC
+        end
+
+        result = File.stub(:binwrite, partial_write) do
+          BigBlueButton::FileUploads.download_cited(endpoint, MEETING_ID, [NAME], dir)
+        end
+
+        assert_empty result
+        assert_empty Dir.children(dir)
+        assert_match(/Failed to download.*#{NAME}/, @log.string)
+
+        assert_equal [NAME], BigBlueButton::FileUploads.download_cited(endpoint, MEETING_ID, [NAME], dir)
+        assert_equal 'image bytes', File.binread(File.join(dir, NAME))
+        assert_equal [NAME], Dir.children(dir)
       end
     end
   end
