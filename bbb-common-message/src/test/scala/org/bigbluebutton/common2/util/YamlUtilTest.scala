@@ -210,4 +210,79 @@ class YamlUtilTest extends UnitSpec2 {
     )
     assert(YamlUtil.diffOverrideAgainstBase(baseWithNull, overrides).isEmpty)
   }
+
+  // A catalog with the room modes section, one of YamlUtil.DynamicSubtrees.
+  val roomModesBase: Map[String, Object] = Map(
+    "public" -> Map[String, Object](
+      "app" -> Map[String, Object](
+        "preFlight" -> Map[String, Object](
+          "roomModes" -> Map[String, Object](
+            "enabled" -> Boolean.box(false),
+            "modes" -> Map[String, Object](
+              "class" -> Map[String, Object]("enabled" -> Boolean.box(true), "icon" -> "school")
+            )
+          )
+        )
+      )
+    )
+  )
+
+  it should "ignore the public.app.preFlight.roomModes.modes subtree" in {
+    val overrides = Map[String, Object](
+      "public" -> Map[String, Object](
+        "app" -> Map[String, Object](
+          "preFlight" -> Map[String, Object](
+            "roomModes" -> Map[String, Object](
+              "modes" -> Map[String, Object](
+                "defense" -> Map[String, Object]("icon" -> "gavel", "name" -> "Thesis defense"),
+                "class" -> Map[String, Object]("enabled" -> "no")
+              )
+            )
+          )
+        )
+      )
+    )
+    assert(YamlUtil.diffOverrideAgainstBase(roomModesBase, overrides).isEmpty)
+  }
+
+  it should "report a value in place of the public.app.preFlight.roomModes.modes section" in {
+    val overrides = Map[String, Object](
+      "public" -> Map[String, Object](
+        "app" -> Map[String, Object](
+          "preFlight" -> Map[String, Object](
+            "roomModes" -> Map[String, Object]("modes" -> "class")
+          )
+        )
+      )
+    )
+    val issues = YamlUtil.diffOverrideAgainstBase(roomModesBase, overrides)
+    assert(issues == List(ConfigOverrideIssue(
+      "public.app.preFlight.roomModes.modes",
+      "shape-mismatch",
+      "expected an object/section, got a value"
+    )))
+  }
+
+  it should "accept any public.plugins value, which settings.yml does not declare" in {
+    val overrides = Map[String, Object]("public" -> Map[String, Object]("plugins" -> "anything"))
+    assert(YamlUtil.diffOverrideAgainstBase(roomModesBase, overrides).isEmpty)
+  }
+
+  it should "still check the keys beside public.app.preFlight.roomModes.modes" in {
+    val overrides = Map[String, Object](
+      "public" -> Map[String, Object](
+        "app" -> Map[String, Object](
+          "preFlight" -> Map[String, Object](
+            "roomModes" -> Map[String, Object](
+              "enabeld" -> Boolean.box(true), // typo
+              "modesExtra" -> Boolean.box(true)
+            )
+          )
+        )
+      )
+    )
+    val issues = YamlUtil.diffOverrideAgainstBase(roomModesBase, overrides)
+    assert(issues.map(_.path) == List("public.app.preFlight.roomModes.enabeld", "public.app.preFlight.roomModes.modesExtra"))
+    assert(issues.forall(_.kind == "unknown-key"))
+  }
 }

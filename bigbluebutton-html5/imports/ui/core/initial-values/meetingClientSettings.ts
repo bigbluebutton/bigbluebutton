@@ -27,6 +27,40 @@ export const meetingClientSettingsInitialValues: MeetingClientSettings = {
         enabled: false,
         roomModes: {
           enabled: false,
+          modes: {
+            class: {
+              enabled: true,
+              icon: 'school',
+              preset: {
+                editable: {
+                  joinMuted: true,
+                  publicChat: true,
+                  presenterPolicy: 'requireApproval',
+                  whiteboard: true,
+                },
+                automatic: {
+                  webcamsOnlyForModerator: false,
+                  lockOnJoin: true,
+                },
+              },
+            },
+            meeting: {
+              enabled: true,
+              icon: 'groups',
+              preset: {
+                editable: {
+                  joinMuted: true,
+                  publicChat: true,
+                  presenterPolicy: 'freeForAll',
+                  whiteboard: false,
+                },
+                automatic: {
+                  webcamsOnlyForModerator: false,
+                  lockOnJoin: true,
+                },
+              },
+            },
+          },
         },
       },
       listenOnlyMode: true,

@@ -26,6 +26,67 @@ public:
       # Per session: userdata-bbb_pre_flight_room_modes.
       roomModes:
         enabled: false
+        # The modes a moderator picks from, keyed by mode id (^[a-z][a-z0-9-]{0,31}$,
+        # stored as the room's mode). An override sends only what changes, e.g.
+        # `meeting: { enabled: false }` hides Meeting, and a new id adds a mode.
+        # class and meeting come first, then the other modes by id.
+        # Each mode:
+        #   enabled: false hides the mode.
+        #   icon: one of school, groups, gavel, cast-for-education, co-present,
+        #     record-voice-over.
+        #   name, hint: the card's text. A locale key
+        #     app.preFlight.roomMode.modes.<id>.name (and .hint) wins when the
+        #     locale has it; class and meeting use theirs.
+        #   preset: what picking the mode applies.
+        #     editable: values the moderator can still change before applying;
+        #       a setting left out, or set to null, stays as the room has it.
+        #       An override of class or meeting keeps the shipped values it
+        #       leaves out: set one to null to drop it. Keys: guestPolicy
+        #       (ASK_MODERATOR, ALWAYS_ACCEPT, ALWAYS_DENY), joinMuted,
+        #       publicChat, presenterPolicy (moderatorOnly, requireApproval,
+        #       freeForAll), whiteboard, shareMicrophone, shareWebcam,
+        #       virtualBackgrounds, reactions, raiseHand, polls, breakoutRooms,
+        #       recording (on means allowed).
+        #       shareMicrophone and shareWebcam lock viewers' media, as the lock
+        #       viewers modal does: off mutes locked viewers and stops their
+        #       webcams, presenters included. Only a mode that sets them lists
+        #       them. Viewers do not see these locks in their own pre-flight.
+        #     automatic: webcamsOnlyForModerator and lockOnJoin, both true or
+        #       false, applied as set. A null or missing value there leaves the
+        #       mode out, and so does a null preset, editable or automatic.
+        # The client leaves out a broken mode, with a warning in its log.
+        # Broken: an invalid id, an unknown key, icon or setting, no preset, or
+        # a value of the wrong type. A mode other than class and meeting also
+        # needs a name and a hint.
+        modes:
+          class:
+            enabled: true
+            icon: school
+            # A presenter leads, so presenting goes through a moderator and
+            # everyone can draw.
+            preset:
+              editable:
+                joinMuted: true
+                publicChat: true
+                presenterPolicy: requireApproval
+                whiteboard: true
+              automatic:
+                webcamsOnlyForModerator: false
+                lockOnJoin: true
+          meeting:
+            enabled: true
+            icon: groups
+            # Everyone takes part: anyone can present, the whiteboard stays the
+            # presenter's.
+            preset:
+              editable:
+                joinMuted: true
+                publicChat: true
+                presenterPolicy: freeForAll
+                whiteboard: false
+              automatic:
+                webcamsOnlyForModerator: false
+                lockOnJoin: true
     # Set to false disables the listen only option in audio modal.
     listenOnlyMode: true
     forceListenOnly: false
