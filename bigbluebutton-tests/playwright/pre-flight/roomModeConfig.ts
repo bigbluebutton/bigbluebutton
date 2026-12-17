@@ -1,6 +1,6 @@
 import { expect, Page as PlaywrightPage, test } from '@playwright/test';
 
-import { ELEMENT_WAIT_LONGER_TIME, VIDEO_LOADING_WAIT_TIME } from '../core/constants';
+import { ELEMENT_WAIT_LONGER_TIME, ELEMENT_WAIT_TIME, VIDEO_LOADING_WAIT_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
 import { ClientSettingsOverrides, Page } from '../core/page';
 import { InitExtraPageOptionsProps } from '../user/multiusers';
@@ -13,8 +13,9 @@ import {
   type RoomSettings,
 } from './roomMode';
 import { CLASS_APPLIED, expectOneRoomModeNotice, recordToasts } from './roomModeApply';
-import { hasNoPanel, hasPanel, RoomModePanel, startsRoom } from './roomModePanel';
+import { hasNoPanel, hasPanel, RoomModePanel, startsRoom, TABLET_VIEWPORT } from './roomModePanel';
 import { readLockSettings } from './roomModeSwitch';
+import { PHONE_VIEWPORT } from './util';
 
 const preset = (
   editable: ClientSettingsOverrides,
@@ -283,6 +284,48 @@ const expectCards = async (page: Page, selector: string, expected: string[], mes
   }).toPass({ timeout: ELEMENT_WAIT_LONGER_TIME });
 };
 
+// Four modes: Class and Meeting, then the declared ones by id, so the last two cards sit
+// low on a phone.
+const FOUR_MODES: ClientSettingsOverrides = {
+  webinar: {
+    enabled: true,
+    icon: 'cast-for-education',
+    name: 'Webinar',
+    hint: 'Speakers present to an audience that watches and asks questions',
+    preset: preset({ joinMuted: true, presenterPolicy: 'moderatorOnly' }),
+  },
+  'thesis-defense': {
+    enabled: true,
+    icon: 'gavel',
+    name: 'Thesis defense',
+    hint: 'A committee examines a thesis, then deliberates in private',
+    preset: preset({ joinMuted: true, whiteboard: false }),
+  },
+};
+
+const FOUR_MODES_INIT_OPTIONS: InitExtraPageOptionsProps = {
+  createParameter: CLASS_CREATE_PARAMETER,
+  createClientSettingsOverride: {
+    public: { app: { enableApolloDevTools: true, preFlight: { roomModes: { modes: FOUR_MODES } } } },
+  },
+};
+
+// Inside the window, with the top and bottom edges not covered by another element, such
+// as the pinned bar.
+const isFullyShown = (page: Page, selector: string) =>
+  page.page.locator(selector).evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    if (box.top < 0 || box.bottom > window.innerHeight) return false;
+    const x = box.left + box.width / 2;
+    return [box.top + 2, box.bottom - 2].every((y) => {
+      const hit = document.elementFromPoint(x, y);
+      return !!hit && element.contains(hit);
+    });
+  });
+
+// The pre-flight scrolls as a whole in the phone layout.
+const readScroll = (page: Page) => page.page.locator(e.preFlight).evaluate((element) => element.scrollTop);
+
 export class RoomModeConfig extends RoomModePanel {
   // One room with declared modes. The pre-flight and the tab list the same modes, and the
   // declared ones apply their presets. A switch to one names it in the notice.
@@ -523,5 +566,81 @@ export class RoomModeConfig extends RoomModePanel {
       await this.modPage.checkElement(e.settingsRoomModeTab),
       'should not offer the room modes tab when every mode is turned off',
     ).toBeFalsy();
+  }
+
+  async showsSummaryOfPickWithFourModes(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
+    await test.step('A tap on a low card on a phone brings its summary up above the pinned bar', async () => {
+      await page.setViewportSize(PHONE_VIEWPORT);
+      await this.initModPageWithPanel(page, { ...FOUR_MODES_INIT_OPTIONS, ...options });
+      await this.modPage.waitAndClick(e.preFlightRoomModeTab);
+      await expectCards(
+        this.modPage,
+        e.preFlightRoomModeCard,
+        ['Class', 'Meeting', 'ThesisDefense', 'Webinar'].map((id) => `preFlightRoomMode${id}`),
+        'should list Class, Meeting and the two declared modes by id',
+      );
+      await this.modPage.waitAndClick(e.preFlightRoomModeThesisDefense);
+      await expect
+        .poll(() => isFullyShown(this.modPage, e.preFlightRoomModeSelected), {
+          message: 'should show the picked mode at the top of its summary, clear of the pinned bar',
+          timeout: ELEMENT_WAIT_LONGER_TIME,
+        })
+        .toBe(true);
+    });
+
+    await test.step('A pick with the arrow keys keeps the focused card in view', async () => {
+      await this.modPage.page.locator(e.preFlightRoomModeThesisDefense).focus();
+      await this.modPage.page.keyboard.press('ArrowUp');
+      await this.modPage.page.keyboard.press('ArrowUp');
+      await expect(
+        this.modPage.page.locator(e.preFlightRoomModeClass),
+        'should move the pick with the arrow keys',
+      ).toHaveAttribute('aria-checked', 'true');
+      await expect(
+        this.modPage.page.locator(e.preFlightRoomModeClass),
+        'should move the focus with the pick',
+      ).toBeFocused();
+      await expect
+        .poll(() => isFullyShown(this.modPage, e.preFlightRoomModeClass), {
+          message: 'should keep the focused card on screen',
+          timeout: ELEMENT_WAIT_LONGER_TIME,
+        })
+        .toBe(true);
+    });
+
+    await test.step('A pick with Enter keeps the screen where it is', async () => {
+      await this.modPage.page.locator(e.preFlight).evaluate((element) => element.scrollTo({ top: 0 }));
+      const card = this.modPage.page.locator(e.preFlightRoomModeThesisDefense);
+      await card.focus();
+      const before = await readScroll(this.modPage);
+      expect(
+        await isFullyShown(this.modPage, e.preFlightRoomModeSelected),
+        'should start with the summary under the pinned bar',
+      ).toBe(false);
+      await this.modPage.page.keyboard.press('Enter');
+      await expect(card, 'should pick the focused card with Enter').toHaveAttribute('aria-checked', 'true');
+      // Nothing is expected to move, so the scroll is read after a quiet spell long
+      // enough for a smooth scroll to have started.
+      await this.modPage.page.waitForTimeout(ELEMENT_WAIT_TIME);
+      expect(await readScroll(this.modPage), 'should not scroll to the summary on a pick with Enter').toBe(before);
+    });
+
+    await test.step('A tablet with the summary already in view does not scroll', async () => {
+      const tablet = await this.newPageForNextRoom();
+      await tablet.setViewportSize(TABLET_VIEWPORT);
+      await this.initModPageWithPanel(tablet, { ...FOUR_MODES_INIT_OPTIONS, ...options });
+      await this.modPage.waitAndClick(e.preFlightRoomModeTab);
+      const before = await readScroll(this.modPage);
+      await this.modPage.waitAndClick(e.preFlightRoomModeThesisDefense);
+      await this.modPage.hasElement(e.preFlightRoomModeSelected, 'should show the summary of the picked mode');
+      expect(
+        await isFullyShown(this.modPage, e.preFlightRoomModeSelected),
+        'should show the picked mode on the tablet without scrolling to it',
+      ).toBe(true);
+      // Read after a quiet spell, as in the Enter step. This guards the outcome only:
+      // scrolling to an element already in view is a no-op, so no client change makes it fail.
+      await this.modPage.page.waitForTimeout(ELEMENT_WAIT_TIME);
+      expect(await readScroll(this.modPage), 'should leave the tablet scrolled where it was').toBe(before);
+    });
   }
 }
