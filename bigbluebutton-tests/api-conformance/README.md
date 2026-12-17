@@ -136,9 +136,13 @@ handshake, would pass those cases too, so a target without
 `ownPluginManifest` (`BBB_OWN_PLUGIN_MANIFEST`) is the URL of a plugin
 manifest the server serves under its own serverURL's `/plugins/`, and
 grants `own-plugin-manifest`. bbb-web takes a manifest from there even at
-a local address, and `create.plugins.own-server` checks it does. Tier 1's
-nginx serves one; on a server that serves none, leave it unset and the
-case is skipped.
+a local address, and `create.plugins.own-server` checks it does. The case
+and its recording expect Tier 1's manifest: served at
+`/plugins/conform/manifest.json`, with the content
+`env/nginx/bigbluebutton.conf` gives it (name `ConformOwnServer`,
+entrypoint `ConformOwnServer.js`). Any other manifest fails the case
+rather than skipping it. Tier 1's nginx serves it; on a server that
+serves none, leave it unset and the case is skipped.
 
 A target with a tap has the `bus`, `fs` and `redis` capabilities, and one
 with a sink the `callbacks` capability. Listing them without one is an
