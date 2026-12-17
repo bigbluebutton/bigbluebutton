@@ -2,6 +2,7 @@ package org.bigbluebutton.api.util;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.Collection;
 import java.util.Map;
 import java.util.regex.Pattern;
 import javax.crypto.Mac;
@@ -35,15 +36,28 @@ public class SignedUrlVerifier {
     }
   }
 
-  /** Verifies an HMAC-SHA256 message against every session key for the user in the meeting. */
-  public Verification verifyWithToken(String meetingId, String userId, String signature, String message) {
+  /**
+   * Verifies an HMAC-SHA256 message against the session keys of the user in the meeting. The candidates are
+   * the sessions among {@code httpSessionTokens}, the tokens of the request's HTTP session. Only when none of
+   * them verifies, and the meeting accepts requests without an HTTP session, every session of the user is tried.
+   */
+  public Verification verifyWithToken(String meetingId, String userId, String signature, String message,
+      Collection<String> httpSessionTokens) {
     if (meetingId == null || userId == null || message == null || signature == null
         || !SIGNATURE.matcher(signature).matches()) {
       return null;
     }
     byte[] supplied = hex(signature);
-    for (Map.Entry<String, UserSession> entry
-        : meetingService.getUserSessionsWithUserId(meetingId, userId).entrySet()) {
+    Verification verified = firstThatSigned(
+        meetingService.getUserSessionsFromTokens(meetingId, userId, httpSessionTokens), message, supplied);
+    if (verified == null && meetingService.allowsRequestsWithoutSession(meetingId)) {
+      verified = firstThatSigned(meetingService.getUserSessionsWithUserId(meetingId, userId), message, supplied);
+    }
+    return verified;
+  }
+
+  private static Verification firstThatSigned(Map<String, UserSession> candidates, String message, byte[] supplied) {
+    for (Map.Entry<String, UserSession> entry : candidates.entrySet()) {
       if (MessageDigest.isEqual(hmac(entry.getKey(), message), supplied)) {
         return new Verification(entry.getKey(), entry.getValue());
       }

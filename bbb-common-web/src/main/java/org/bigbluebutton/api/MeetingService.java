@@ -117,9 +117,6 @@ public class MeetingService implements MessageListener {
 
   private final ConcurrentMap<String, PresentationUploadToken> uploadAuthzTokens;
   private final ConcurrentMap<String, FileUploadToken> fileUploadTokens;
-  // Session tokens by meeting and user, kept in step with `sessions` so that a signed file URL
-  // is checked against the sessions of one user instead of every session on the server.
-  private final ConcurrentMap<String, Set<String>> sessionTokensByUser;
   /** How long an issued file upload token stays valid, shared with ConnectionController. */
   public static final long FILE_UPLOAD_TOKEN_TTL_MS = 60_000;
   private long presentationUploadStartTimeout = 300000;
@@ -135,32 +132,10 @@ public class MeetingService implements MessageListener {
     removedSessions = new ConcurrentHashMap<String, UserSessionBasicData>(8, 0.9f, 1);
     uploadAuthzTokens = new ConcurrentHashMap<String, PresentationUploadToken>(8, 0.9f, 1);
     fileUploadTokens = new ConcurrentHashMap<String, FileUploadToken>(8, 0.9f, 1);
-    sessionTokensByUser = new ConcurrentHashMap<String, Set<String>>(8, 0.9f, 1);
-  }
-
-  private static String userKey(String meetingId, String userId) {
-    return meetingId + '\u0000' + userId;
-  }
-
-  private void indexSession(String token, UserSession user) {
-    sessionTokensByUser.compute(userKey(user.meetingID, user.internalUserId), (key, tokens) -> {
-      Set<String> set = tokens == null ? ConcurrentHashMap.newKeySet() : tokens;
-      set.add(token);
-      return set;
-    });
-  }
-
-  private void unindexSession(String token, UserSession user) {
-    if (user == null) return;
-    sessionTokensByUser.computeIfPresent(userKey(user.meetingID, user.internalUserId), (key, tokens) -> {
-      tokens.remove(token);
-      return tokens.isEmpty() ? null : tokens;
-    });
   }
 
   public void addUserSession(String token, UserSession user) {
-    unindexSession(token, sessions.put(token, user));
-    indexSession(token, user);
+    sessions.put(token, user);
   }
 
   public String getTokenByUserId(String internalUserId) {
@@ -220,11 +195,23 @@ public class MeetingService implements MessageListener {
     return null;
   }
 
+  /** Every session of the user in the meeting, found by scanning all sessions on the server. */
   public Map<String, UserSession> getUserSessionsWithUserId(String meetingId, String userId) {
     Map<String, UserSession> matching = new HashMap<>();
-    Set<String> tokens = sessionTokensByUser.get(userKey(meetingId, userId));
+    sessions.forEach((sessionToken, userSession) -> {
+      if (meetingId.equals(userSession.meetingID) && userId.equals(userSession.internalUserId)) {
+        matching.put(sessionToken, userSession);
+      }
+    });
+    return matching;
+  }
+
+  /** The sessions among the given tokens (the ones of the request's HTTP session) that belong to the user in the meeting. */
+  public Map<String, UserSession> getUserSessionsFromTokens(String meetingId, String userId, Collection<String> tokens) {
+    Map<String, UserSession> matching = new HashMap<>();
     if (tokens == null) return matching;
     for (String sessionToken : tokens) {
+      if (sessionToken == null) continue;
       UserSession userSession = sessions.get(sessionToken);
       if (userSession != null && meetingId.equals(userSession.meetingID) && userId.equals(userSession.internalUserId)) {
         matching.put(sessionToken, userSession);
@@ -233,11 +220,16 @@ public class MeetingService implements MessageListener {
     return matching;
   }
 
-  public Map<String, String> fileUploadQuotaHeaders(Meeting meeting, UserSession session) {
+  public Map<String, String> fileUploadQuotaHeaders(Meeting meeting, UserSession session, Collection<String> httpSessionTokens) {
     String externalUserId = session.externUserID;
     if (meeting.isBreakout() && externalUserId != null) {
       String parentInternalUserId = externalUserId.replaceFirst("-[0-9]+$", "");
-      Map<String, UserSession> parentSessions = getUserSessionsWithUserId(meeting.getParentMeetingId(), parentInternalUserId);
+      String parentMeetingId = meeting.getParentMeetingId();
+      Map<String, UserSession> parentSessions = getUserSessionsFromTokens(parentMeetingId, parentInternalUserId, httpSessionTokens);
+      if (parentSessions.isEmpty()) {
+        // The parent session is not in this HTTP session (another browser or device); any session of that user gives the same key.
+        parentSessions = getUserSessionsWithUserId(parentMeetingId, parentInternalUserId);
+      }
       if (!parentSessions.isEmpty()) {
         externalUserId = parentSessions.values().iterator().next().externUserID;
       }
@@ -290,10 +282,15 @@ public class MeetingService implements MessageListener {
     if (us == null) {
       return false;
     } else {
-      Meeting meeting = getMeeting(us.meetingID);
-      if (meeting == null || meeting.isForciblyEnded()) return false;
-      return meeting.getAllowRequestsWithoutSession();
+      return allowsRequestsWithoutSession(us.meetingID);
     }
+  }
+
+  /** Whether the meeting exists, has not been ended, and accepts requests that carry no HTTP session. */
+  public boolean allowsRequestsWithoutSession(String meetingId) {
+    Meeting meeting = getMeeting(meetingId);
+    if (meeting == null || meeting.isForciblyEnded()) return false;
+    return Boolean.TRUE.equals(meeting.getAllowRequestsWithoutSession());
   }
 
   public void removeUserSessionWithSessionToken(String token) {
@@ -311,7 +308,7 @@ public class MeetingService implements MessageListener {
       removedUser.sessionToken = us.authToken;
       removedUser.role = us.role;
       removedSessions.put(token, removedUser);
-      unindexSession(token, sessions.remove(token));
+      sessions.remove(token);
     } else {
       log.debug("Not found token={}", token);
     }

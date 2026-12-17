@@ -60,7 +60,7 @@ class ConnectionController {
     response.addHeader('Meeting-Id', token.meetingId)
     response.addHeader('User-Id', token.userId)
     response.addHeader('Upload-Groups', token.groups.join(','))
-    meetingService.fileUploadQuotaHeaders(meeting, verified).each { name, value -> response.addHeader(name, value) }
+    meetingService.fileUploadQuotaHeaders(meeting, verified, httpSessionTokens()).each { name, value -> response.addHeader(name, value) }
     finishFileUploadAuthorization(200)
   }
 
@@ -71,11 +71,16 @@ class ConnectionController {
     response.outputStream << (status == 200 ? 'authorized' : 'unauthorized')
   }
 
+  // The session tokens this browser joined with, kept in its HTTP session by every join.
+  private List<String> httpSessionTokens() {
+    return Collections.list(session.getAttributeNames())
+  }
+
   private UserSession verifySignedFileUrl(String uri, String meetingId, String message) {
     String userId = ParamsUtil.extractQueryParam(uri, 'u')
     String signature = ParamsUtil.extractQueryParam(uri, 'sig')
     if (!userId || !signature) return null
-    SignedUrlVerifier.Verification result = new SignedUrlVerifier(meetingService).verifyWithToken(meetingId, userId, signature, message)
+    SignedUrlVerifier.Verification result = new SignedUrlVerifier(meetingService).verifyWithToken(meetingId, userId, signature, message, httpSessionTokens())
     if (!result) return null
     String sessionToken = result.sessionToken
     UserSession verified = result.session
