@@ -10,8 +10,8 @@
 # which goes on under the same limit for each of its commands, may write
 # the SVG again after the conversion completes, and writes a blank of its
 # own when its command is stopped. So the steps wait for the blank, which
-# is the page's size or, when two writes collide, the packaged blank:
-# either way an empty svg element.
+# is the page's size or, when two writes collide, the packaged blank
+# (#27179): either way an empty svg element.
 id: presentation.conversion.page-time-out
 title: A page that runs out of time becomes a blank page, and the conversion completes
 endpoint: presentation
