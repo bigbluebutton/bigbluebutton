@@ -2865,7 +2865,7 @@ const Whiteboard = React.memo((props) => {
       el.style.removeProperty('--tl-cursor-grab');
       el.style.removeProperty('--tl-cursor-grabbing');
     }
-  }, [laserMode, isPresenter]);
+  }, [laserMode, isPresenter, mountedTldrawEditor]);
 
   React.useEffect(() => {
     if (tlEditorRef.current) {
