@@ -88,9 +88,6 @@ declare global {
   }
 }
 
-// Init script: the browser refuses the given devices. Only the microphone and
-// camera permission queries and the getUserMedia calls asking for a refused
-// device are touched; everything else, the grant included, runs for real.
 export const SECOND_CAMERA_LABEL = 'Second camera';
 export const SECOND_CAMERA_ID = 'pre-flight-second-camera';
 
@@ -124,6 +121,9 @@ export const saveCamera = (deviceId: string) => {
   }
 };
 
+// Init script: the browser refuses the given devices. Only the microphone and
+// camera permission queries and the getUserMedia calls asking for a refused
+// device are touched; everything else, the grant included, runs for real.
 export const refuseDevices = (refused: Record<DeviceKind, boolean>) => {
   const state = { ...refused };
   const refusals: Record<DeviceKind, number> = { audio: 0, video: 0 };
