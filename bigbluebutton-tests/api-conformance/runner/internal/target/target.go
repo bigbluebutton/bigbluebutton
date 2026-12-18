@@ -66,6 +66,13 @@ type Target struct {
 	// BBB_TAP_URL when blank. It gives the target the bus, fs and redis
 	// capabilities.
 	TapURL string `yaml:"tapUrl"`
+	// MediaURL is the media service (env/full-install/media): a browser
+	// that joins users to a meeting's audio for media steps, or
+	// BBB_MEDIA_URL when blank. It gives the target the media capability.
+	MediaURL string `yaml:"mediaUrl"`
+	// MediaToken is the bearer token the media service was started with,
+	// from BBB_MEDIA_TOKEN: a secret, never in a target file.
+	MediaToken string `yaml:"-"`
 	// TapToken and SinkToken are the bearer tokens the tap and the sink
 	// were started with, from BBB_TAP_TOKEN and BBB_SINK_TOKEN: secrets,
 	// so never in a target file.
@@ -198,6 +205,19 @@ func (t *Target) complete(getenv func(string) string) error {
 	}
 	if err := t.completeSink(getenv); err != nil {
 		return err
+	}
+	t.MediaURL = strings.TrimSuffix(cmp.Or(t.MediaURL, getenv("BBB_MEDIA_URL")), "/")
+	t.MediaToken = getenv("BBB_MEDIA_TOKEN")
+	switch {
+	case t.MediaURL != "":
+		if u, err := url.Parse(t.MediaURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || (u.Path != "" && u.Path != "/") {
+			return fmt.Errorf("mediaUrl %q must be an http:// or https:// URL, scheme and host only, e.g. http://127.0.0.1:8098", t.MediaURL)
+		}
+		if !t.Has("media") {
+			t.Capabilities = append(t.Capabilities, "media")
+		}
+	case t.Has("media"):
+		return fmt.Errorf("capability media needs a media service: set mediaUrl or BBB_MEDIA_URL")
 	}
 	if t.GraphQLURL == "" {
 		t.GraphQLURL = strings.Replace(t.BaseURL, "http", "ws", 1) + "/graphql"

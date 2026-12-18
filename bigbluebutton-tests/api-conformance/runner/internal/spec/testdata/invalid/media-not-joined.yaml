@@ -1,0 +1,7 @@
+# want: 7: steps[0]: vic hasn't joined in an earlier step (media: {action: join, as: vic, ...})
+id: create.x.y
+title: t
+endpoint: create
+class: contract
+steps:
+  - media: {action: audio, as: vic, audio: none}

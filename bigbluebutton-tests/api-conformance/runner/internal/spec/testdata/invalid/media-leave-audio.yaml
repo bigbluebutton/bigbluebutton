@@ -1,0 +1,8 @@
+# want: 8: steps[1]: leave takes no audio
+id: create.x.y
+title: t
+endpoint: create
+class: contract
+steps:
+  - media: {action: join, as: vic, args: {meetingID: m}, audio: none}
+  - media: {action: leave, as: vic, audio: none}

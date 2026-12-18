@@ -793,6 +793,10 @@ func scan(cases []*spec.Case, routes map[string]string, recorded map[string][]st
 				for _, kv := range s.Presence.Args {
 					x.addParam("join", c.ID, kv.Key)
 				}
+			case s.Kind == spec.KindMedia && s.Media != nil:
+				for _, kv := range s.Media.Args {
+					x.addParam("join", c.ID, kv.Key)
+				}
 			case s.Kind == spec.KindCall && s.Call != nil:
 				cs := s.Call
 				meth := strings.ToUpper(cs.Method)

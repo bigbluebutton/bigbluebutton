@@ -41,6 +41,7 @@ const (
 	KindWait     StepKind = "wait"
 	KindPresence StepKind = "presence"
 	KindGraphQL  StepKind = "graphql"
+	KindMedia    StepKind = "media"
 	KindBus      StepKind = "bus"
 	KindFS       StepKind = "fs"
 	KindRedis    StepKind = "redis"
@@ -55,6 +56,8 @@ func (k StepKind) Capability() string {
 	switch k {
 	case KindPresence, KindGraphQL:
 		return "presence"
+	case KindMedia:
+		return "media"
 	case KindBus:
 		return "bus"
 	case KindFS:
@@ -78,6 +81,7 @@ type Step struct {
 	Wait     time.Duration // KindWait
 	Presence *PresenceStep // KindPresence
 	GraphQL  *GraphQLStep  // KindGraphQL
+	Media    *MediaStep    // KindMedia
 	Bus      *BusStep      // KindBus
 	FS       *FSStep       // KindFS
 	Redis    *RedisStep    // KindRedis
@@ -130,6 +134,18 @@ type PresenceStep struct {
 	Args         []KV // join params, signed like a call step's
 	SessionToken string
 	Timeout      time.Duration
+}
+
+// MediaStep has a browser user join a meeting through the HTML5 client,
+// move their audio, or leave, through the target's media service. A join
+// comes from exactly one of JoinURL and Args.
+type MediaStep struct {
+	Action  string // join | audio | leave
+	As      string // the user's handle, not one a presence step uses
+	JoinURL string
+	Args    []KV   // join params, signed like a call step's
+	Audio   string // join, audio: microphone | listen-only | none
+	Timeout time.Duration
 }
 
 // GraphQLStep runs one GraphQL operation as a user who joined.

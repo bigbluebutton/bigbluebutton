@@ -272,3 +272,30 @@ func TestSink(t *testing.T) {
 		}
 	}
 }
+
+func TestMedia(t *testing.T) {
+	tg := Target{Name: "x", BaseURL: "https://h", Salt: "s", Capabilities: []string{"akka"}}
+	if err := tg.complete(env(map[string]string{"BBB_MEDIA_URL": "http://127.0.0.1:8098/", "BBB_MEDIA_TOKEN": "tok"})); err != nil {
+		t.Fatal(err)
+	}
+	if tg.MediaURL != "http://127.0.0.1:8098" || tg.MediaToken != "tok" || strings.Join(tg.Capabilities, ",") != "akka,media" {
+		t.Errorf("from the environment: %+v", tg)
+	}
+	tg = Target{Name: "x", BaseURL: "https://h", Salt: "s", MediaURL: "http://own:1", Capabilities: []string{"media"}}
+	if err := tg.complete(env(map[string]string{"BBB_MEDIA_URL": "http://env:2"})); err != nil ||
+		tg.MediaURL != "http://own:1" || strings.Join(tg.Capabilities, ",") != "media" {
+		t.Errorf("the file's URL should win: %+v %v", tg, err)
+	}
+	for _, tt := range []struct {
+		in   Target
+		want string
+	}{
+		{Target{Name: "x", BaseURL: "https://h", Salt: "s", Capabilities: []string{"media"}}, "capability media needs a media service"},
+		{Target{Name: "x", BaseURL: "https://h", Salt: "s", MediaURL: "127.0.0.1:8098"}, "mediaUrl \"127.0.0.1:8098\" must be an http:// or https:// URL"},
+		{Target{Name: "x", BaseURL: "https://h", Salt: "s", MediaURL: "http://m/x"}, "mediaUrl \"http://m/x\" must be an http:// or https:// URL, scheme and host only"},
+	} {
+		if err := tt.in.complete(env(nil)); err == nil || !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("%+v: %v", tt.in, err)
+		}
+	}
+}

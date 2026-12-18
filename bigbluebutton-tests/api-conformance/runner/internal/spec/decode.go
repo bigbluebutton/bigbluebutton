@@ -118,6 +118,7 @@ type decoder struct {
 	nulls   map[string]bool   // its null vars, already reported where misused
 	defined map[string]bool   // captures earlier steps define
 	joined  map[string]bool   // handles earlier presence steps joined
+	media   map[string]bool   // handles earlier media steps joined
 	uses    map[string]bool   // the target URLs the case refers to
 	serial  bool              // the case is tagged serial
 }
@@ -146,7 +147,7 @@ func (d *decoder) decodeCase(root *yaml.Node, file, variantID string) *Case {
 	}
 	c.Requires = d.names(mapGet(root, "requires"), knownCapabilities, "capability")
 
-	d.defined, d.joined, d.uses = map[string]bool{}, map[string]bool{}, map[string]bool{}
+	d.defined, d.joined, d.media, d.uses = map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for i, st := range mapGet(root, "steps").Content {
 		c.Steps = append(c.Steps, d.step(st, fmt.Sprintf("steps[%d]", i)))
 	}
@@ -249,6 +250,11 @@ func (d *decoder) step(n *yaml.Node, where string) Step {
 		}
 	case KindPresence:
 		s.Presence = d.presence(mapGet(n, key), where)
+		if e := mapGet(n, "expect"); e != nil {
+			s.Expect = d.expect(e)
+		}
+	case KindMedia:
+		s.Media = d.mediaStep(mapGet(n, key), where)
 		if e := mapGet(n, "expect"); e != nil {
 			s.Expect = d.expect(e)
 		}
@@ -454,6 +460,9 @@ func (d *decoder) presence(n *yaml.Node, where string) *PresenceStep {
 	if v := mapGet(n, "timeout"); v != nil {
 		p.Timeout = duration(v)
 	}
+	if d.media[p.As] {
+		d.f.errf(n, "%s: %s is a media user; a presence user needs a handle of their own", where, p.As)
+	}
 	if p.Action == "join" {
 		switch {
 		case d.joined[p.As] && len(sources) > 0:
@@ -469,6 +478,64 @@ func (d *decoder) presence(n *yaml.Node, where string) *PresenceStep {
 	}
 	d.mustHaveJoined(n, p.As, where)
 	return p
+}
+
+// mediaAudio are the audio modes of a media step.
+var mediaAudio = []string{"microphone", "listen-only", "none"}
+
+func (d *decoder) mediaStep(n *yaml.Node, where string) *MediaStep {
+	m := &MediaStep{Action: mapGet(n, "action").Value, As: mapGet(n, "as").Value}
+	var sources []string
+	if v := mapGet(n, "joinUrl"); v != nil {
+		m.JoinURL = d.str(v)
+		sources = append(sources, "joinUrl")
+	}
+	if v := mapGet(n, "args"); v != nil {
+		m.Args = d.kvs(v)
+		sources = append(sources, "args")
+	}
+	audio := mapGet(n, "audio")
+	if audio != nil {
+		m.Audio = audio.Value
+		if !slices.Contains(mediaAudio, m.Audio) {
+			d.f.errf(audio, "%s: audio must be one of %s", where, strings.Join(mediaAudio, ", "))
+		}
+	}
+	if v := mapGet(n, "timeout"); v != nil {
+		m.Timeout = duration(v)
+	}
+	if d.joined[m.As] {
+		d.f.errf(n, "%s: %s is a presence user; a media user needs a handle of their own", where, m.As)
+	}
+	switch m.Action {
+	case "join":
+		switch {
+		case d.media[m.As]:
+			d.f.errf(n, "%s: %s joined in an earlier step; move their audio with action: audio", where, m.As)
+		case len(sources) != 1:
+			d.f.errf(n, "%s: join needs exactly one of joinUrl and args; found %s", where, describe(sources))
+		}
+		if audio == nil {
+			d.f.errf(n, "%s: join needs audio: %s", where, strings.Join(mediaAudio, ", "))
+		}
+		d.media[m.As] = true
+		return m
+	case "audio":
+		if audio == nil {
+			d.f.errf(n, "%s: audio needs audio: %s", where, strings.Join(mediaAudio, ", "))
+		}
+	case "leave":
+		if audio != nil {
+			d.f.errf(audio, "%s: leave takes no audio", where)
+		}
+	}
+	if len(sources) > 0 {
+		d.f.errf(n, "%s: only join takes %s", where, strings.Join(sources, " or "))
+	}
+	if !d.media[m.As] {
+		d.f.errf(n, "%s: %s hasn't joined in an earlier step (media: {action: join, as: %s, ...})", where, m.As, m.As)
+	}
+	return m
 }
 
 func (d *decoder) mustHaveJoined(n *yaml.Node, as, where string) {

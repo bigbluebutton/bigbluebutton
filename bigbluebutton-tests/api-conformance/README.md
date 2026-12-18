@@ -93,17 +93,20 @@ sinkLocalUrl: https://127.0.0.1:8444  # the sink at a local IP address the serve
 fixtureUrl: https://sink.test:8444/fixtures   # for ${fixtureUrl}
 graphqlUrl: wss://bbb.example.com/graphql  # the default: baseUrl's host at /graphql; keep that host, for the join's cookie
 tapUrl: http://10.0.0.5:8099         # the server's tap, for bus, fs and redis steps
+mediaUrl: http://127.0.0.1:8098      # the media service, for media steps
 vars:
   turnSecret: {env: TURN_SECRET, secret: true, capability: turn}   # ${target.turnSecret}
 ```
 
 Blank fields fall back to the variables the Playwright suite uses: `BBB_URL`
 (e.g. `https://bbb-ci.test/bigbluebutton/`) and `BBB_SECRET`; to
-`BBB_TAP_URL` for `tapUrl`; and to `BBB_SINK_URL`, `BBB_SINK_READ_URL`,
-`BBB_SINK_HTTP_URL`, `BBB_SINK_LOCAL_URL` and `BBB_FIXTURE_URL` for the sink's. `targets/bbb-web.yaml` and
-`targets/bbb-api.yaml` are set up that way. The tap's and the sink's tokens
-come only from `BBB_TAP_TOKEN` and `BBB_SINK_TOKEN`, never a target file;
-like the salt, they are redacted from what the runner writes.
+`BBB_TAP_URL` for `tapUrl`; to `BBB_MEDIA_URL` for `mediaUrl`; and to
+`BBB_SINK_URL`, `BBB_SINK_READ_URL`, `BBB_SINK_HTTP_URL`,
+`BBB_SINK_LOCAL_URL` and `BBB_FIXTURE_URL` for the sink's.
+`targets/bbb-web.yaml` and `targets/bbb-api.yaml` are set up that way. The
+tokens of the tap, the sink and the media service come only from
+`BBB_TAP_TOKEN`, `BBB_SINK_TOKEN` and `BBB_MEDIA_TOKEN`, never a target
+file; like the salt, they are redacted from what the runner writes.
 
 A var's `capability` is a capability the target has while the var has a
 value, so the cases that need the value are skipped, not failed, on a
@@ -376,7 +379,15 @@ access for the first build.
   starts the stack from the packages of the newest Automated tests build of
   v4.0.x-develop, at the commit that build is of, and uploads
   `api-conformance-bbb-web-slow`. A manual run of that workflow can name
-  another branch or build. `build-debs.sh --key`, a hash of what the debs
+  another branch or build. The same workflow's
+  `api-conformance-full-install` job runs everything else but `slow`,
+  `full-stack` included, against a server `.github/actions/install-bbb`
+  installs from the same packages, with the tap, the sink and the
+  [media service](#browser-users-media) on the runner next to it and
+  profiles switched by `env/full-install/profile.sh`. The cases that need
+  what only Tier 1 has are skipped there. It uploads
+  `api-conformance-full-install`; a manual run with `record-full-stack`
+  also records the `full-stack` cases there, which Tier 1 can't. `build-debs.sh --key`, a hash of what the debs
   are built from, is for local caches.
 
 ## The tap: `tap`
@@ -931,7 +942,7 @@ after 2s with a warning.
 | `endpoint` | The endpoint the case is about. |
 | `class` | `contract` (documented or relied-on behaviour), `compat` (a bbb-web quirk clients may depend on) or `defect` (asserts the *correct* behaviour that bbb-web gets wrong). |
 | `tags` | Any of `ci`, `slow`, `disruptive`, `full-stack`, `presence`, `conversion`, `serial`, `triage`. `triage` marks behaviour still to be classified as contract, compat or defect: until then each of its steps (outside teardown) must say `golden: document` or `off`, which `validate` checks. |
-| `requires` | Capabilities the target must declare, or the case is skipped: `akka`, `presence`, `recordings-fs`, `callbacks`, `presentation-conversion`, `bus`, `fs`, `redis`, `clamav`, `full-stack`, `turn`, `shipped-settings`, `recordings-unprocessed`, `own-plugin-manifest`. A target var can grant one while it has a value, as `turnSecret` grants `turn`, `clamav` (`BBB_CLAMAV`) grants `clamav`, `shippedSettings` (`BBB_SHIPPED_SETTINGS`) grants `shipped-settings`, `recordingsUnprocessed` (`BBB_RECORDINGS_UNPROCESSED`) grants `recordings-unprocessed` and `ownPluginManifest` (`BBB_OWN_PLUGIN_MANIFEST`) grants `own-plugin-manifest`. Step types add their own: `presence` and `graphql` add `presence`; `bus`, `fs` and `redis` add themselves; `sink` adds `callbacks`; `restore` adds `recordings-fs`, which a target also has when its tap has [fixture recordings](#fixture-recordings). |
+| `requires` | Capabilities the target must declare, or the case is skipped: `akka`, `presence`, `recordings-fs`, `callbacks`, `presentation-conversion`, `bus`, `fs`, `redis`, `clamav`, `full-stack`, `turn`, `shipped-settings`, `recordings-unprocessed`, `own-plugin-manifest`, `media`. A target var can grant one while it has a value, as `turnSecret` grants `turn`, `clamav` (`BBB_CLAMAV`) grants `clamav`, `shippedSettings` (`BBB_SHIPPED_SETTINGS`) grants `shipped-settings`, `recordingsUnprocessed` (`BBB_RECORDINGS_UNPROCESSED`) grants `recordings-unprocessed` and `ownPluginManifest` (`BBB_OWN_PLUGIN_MANIFEST`) grants `own-plugin-manifest`. Step types add their own: `presence` and `graphql` add `presence`; `bus`, `fs` and `redis` add themselves; `sink` adds `callbacks`; `restore` adds `recordings-fs`, which a target also has when its tap has [fixture recordings](#fixture-recordings). |
 | `profile` | A named config overlay the target must run with, e.g. one with short timeouts. |
 | `variants` | See below. |
 | `defs` | Ignored. A place to define YAML anchors. |
@@ -997,6 +1008,7 @@ Each step has exactly one step-type key.
 | `wait` | A duration: `wait: 500ms`. | yes |
 | `presence` | `{action: join\|leave\|disconnect\|reconnect, as: <user>, args\|joinUrl\|sessionToken, timeout}`: a headless user; see [Users](#users-presence-and-graphql). `expect: {jsonpath}`. | yes |
 | `graphql` | `{as: <user>, query, variables, timeout}`, run as a user `presence` joined. `expect: {jsonpath, errors}`, `eventually`. | yes |
+| `media` | `{action: join\|audio\|leave, as: <user>, args\|joinUrl, audio, timeout}`: a user in a browser, with a fake microphone, for state only real media sets; see [Browser users](#browser-users-media). `expect: {jsonpath}`. | yes |
 | `bus` | `{name, channel, meetingId, within}`: a message on the redis bus. `expect: {jsonpath, absent, count}`; `select` limits what is recorded. See [Side effects](#side-effects-bus-fs-and-redis). | yes |
 | `fs` | `{path, within}`: a file under the server's data directory; `path` may be a glob. `expect: {exists, absent, contents, jsonpath}`. | yes |
 | `redis` | `{key, within}`: a redis key. `expect: {exists, absent, hash, members, ttl}`. | yes |
@@ -1144,6 +1156,61 @@ serves by ID (`${sinkUrl}/${uid}/conversion/<id>`). Then:
   `golden: off` for SVGs, thumbnails and page text, whose content is the
   conversion suite's to compare (a blank page's SVG, which is the point of
   `blank-page`, is recorded).
+
+#### Browser users: `media`
+
+Some state only real media sets: a user's `hasJoinedVoice` and
+`isListeningOnly` in getMeetingInfo and getMeetings, and the meeting's
+`voiceParticipantCount` and `listenerCount`. bbb-web learns of a voice
+user from akka-apps, which learns of it from the media server, so a
+headless user can't make one. A `media` step has a browser join through
+the HTML5 client instead, with a fake microphone, through the target's
+media service (`mediaUrl`, or `BBB_MEDIA_URL` and `BBB_MEDIA_TOKEN`),
+which gives it the `media` capability:
+
+```yaml
+  - media: {action: join, as: vic, args: {meetingID: "${uid}", fullName: Vic, role: viewer, userID: vic}, audio: microphone}
+  - media: {action: audio, as: vic, audio: none}       # leaves the audio, in the client
+  - media: {action: leave, as: vic}                    # closes the browser
+```
+
+- **`join`** opens a join URL, from `args` (signed like a call step's) or
+  `joinUrl`; the browser sends the join, so the session's cookies are its
+  own. `audio` says how it joins the audio: `microphone`, `listen-only` or
+  `none`.
+- **`audio`** moves a user who joined to `microphone`, `listen-only` or
+  `none`. On LiveKit, leaving the audio deafens the user's voice user,
+  which lasts until they leave the meeting: a case that checks a voice
+  user going closes the browser
+  (`cases/getMeetingInfo/users/voice-microphone.yaml`).
+- **`leave`** closes the browser. The runner closes those still open
+  after the teardown.
+- The step's document is the audio the user is in, `{"audio": "microphone"}`.
+  A client that doesn't get there within the step's `timeout` (90s by
+  default) fails the step; a media service that can't be reached errors it.
+- A media user's handle is their own: a `presence` or `graphql` step can't
+  use it, nor a `media` step a presence user's.
+- LiveKit, the default media bridge, has no listen-only audio: a case
+  that listens only creates its meeting with `audioBridge: bbb-webrtc-sfu`.
+- Camera state needs no media: akka-apps takes a camera's start from the
+  client (`cameraBroadcastStart`), so `cases/getMeetingInfo/users/camera.yaml`
+  starts one with a `graphql` step, and runs on Tier 1.
+
+**The media service** is `env/full-install/media`, a Node service that
+drives Chromium with Playwright, run next to the server under test:
+
+```sh
+cd env/full-install/media
+npm ci && npx playwright install --with-deps chromium
+BBB_MEDIA_TOKEN=... node server.mjs --listen 127.0.0.1:8098
+```
+
+Its API is in `server.mjs` and `runner/internal/media`. Each session is a
+browser context of its own; one left open longer than `--max-age` (15
+minutes) is closed. Tier 1 runs no media server, so the cases with
+`media` steps are tagged `full-stack` and run on a full install, as the
+nightly `api-conformance-full-install` job does (**In CI** under
+[Tier 1](#tier-1-a-stack-to-run-against)).
 
 #### Side effects: `bus`, `fs` and `redis`
 
