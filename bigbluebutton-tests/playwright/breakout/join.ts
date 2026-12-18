@@ -5,6 +5,7 @@ import { elements as e } from '../core/elements';
 import { getMeetingInfo } from '../core/endpoints';
 import { graphql, readRows } from '../core/graphql';
 import { Page } from '../core/page';
+import { prepareForScreenshot } from '../core/screenshots';
 import { getDefaultLocaleValue } from '../core/util';
 import {
   getCurrentSlideSrc,
@@ -905,9 +906,12 @@ export class Join extends Create {
     await waitForSlideToSettle(this.modPage);
     // visual assertion
     const wbLocator = await this.modPage.page.locator(e.whiteboard);
+    // the pointer and the focused Media Area button leave a tooltip over the capture
+    const restoreFocus = await prepareForScreenshot(this.modPage);
     await expect(wbLocator).toHaveScreenshot('capture-breakout-whiteboard.png', {
       maxDiffPixels: 1500,
     });
+    await restoreFocus();
   }
 
   async userCanChooseRoom() {
