@@ -17,6 +17,7 @@ import sha from 'sha.js';
 import * as xml2js from 'xml2js';
 
 import { MultiUsers } from '../user/multiusers';
+import { recordConsoleMessage } from './cluster';
 import { type ClientSettingsOverrides, Page } from './page';
 import { parameters } from './parameters';
 
@@ -275,6 +276,22 @@ export function getJoinURL({ meetingID, fullName, options }: GetJoinUrlProp): st
   return `${parameters.server}/api/join?${query}&checksum=${checksum}`;
 }
 
+let graphqlWebsocketUrl: Promise<string> | undefined;
+
+// The GraphQL websocket URL bbb-web advertises in its API index, which is where the client connects:
+// the node's, also when a cluster proxy serves the client and window.location is the proxy
+export function getGraphqlWebsocketUrl(): Promise<string> {
+  graphqlWebsocketUrl ??= axios
+    .get(`${parameters.server}/api`, { headers: { 'Content-Type': 'application/json' } })
+    .then(({ data }) => {
+      const url = data?.response?.graphqlWebsocketUrl;
+      if (typeof url !== 'string' || !url)
+        throw new Error(`${parameters.server}/api advertises no graphqlWebsocketUrl`);
+      return url;
+    });
+  return graphqlWebsocketUrl;
+}
+
 async function sanitizeLog(
   msg: ConsoleMessage,
   { colorize, drop_references }: { colorize?: boolean; drop_references?: boolean } = {},
@@ -369,6 +386,7 @@ export async function setBrowserLogs(pageInstance: Page, forceErrorLogFailure?: 
   };
 
   pageInstance.page.on('console', async (msg: ConsoleMessage) => {
+    recordConsoleMessage(pageInstance.username, msg.text());
     let errorInfo: ErrorInfo | null = null;
 
     if (msg.type() === 'error') {

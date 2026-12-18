@@ -5,7 +5,7 @@ import path from 'path';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { resolveLocale, SUPPORTED_LOCALES } = require('../../../bbb-learning-dashboard/src/locales');
 
-test.describe('Learning Dashboard locale selection', { tag: '@ci' }, () => {
+test.describe('Learning Dashboard locale selection', { tag: ['@ci', '@cluster'] }, () => {
   test('accepts packaged locales after normalization', () => {
     expect(resolveLocale('en')).toBe('en');
     expect(resolveLocale('pt-br')).toBe('pt_BR');

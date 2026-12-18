@@ -3,7 +3,7 @@ import { initializePages, linkIssue } from '../core/helpers';
 import { test } from '../core/setup/fixtures';
 import { Layouts, MOBILE_VIEWPORT } from './layouts';
 
-test.describe.parallel('Unified Layout - meeting create param', { tag: '@ci' }, () => {
+test.describe.parallel('Unified Layout - meeting create param', { tag: ['@ci', '@cluster'] }, () => {
   test('First minimize of presentation shows participant tiles for moderator without audio', async ({
     browser,
     context,
@@ -38,7 +38,7 @@ test.describe.parallel('Unified Layout - restored presentation', { tag: '@nightl
   );
 });
 
-test.describe.parallel('Unified Layout - meeting create param - with audio', { tag: '@ci' }, () => {
+test.describe.parallel('Unified Layout - meeting create param - with audio', { tag: ['@ci', '@cluster'] }, () => {
   test('First minimize of presentation shows participant tiles for moderator in audio', async ({
     browser,
     context,
@@ -97,7 +97,7 @@ test.describe.parallel('Unified Layout - viewer minimize persistence', { tag: '@
   );
 });
 
-test.describe.parallel('Unified Layout - new presenter propagation', { tag: '@ci' }, () => {
+test.describe.parallel('Unified Layout - new presenter propagation', { tag: ['@ci', '@cluster'] }, () => {
   test('A viewer that restored the presentation locally pushes it once made presenter', async ({
     browser,
     context,
@@ -113,7 +113,7 @@ test.describe.parallel('Unified Layout - new presenter propagation', { tag: '@ci
   });
 });
 
-test.describe.parallel('Unified Layout - automatic reopen and shared content', { tag: '@ci' }, () => {
+test.describe.parallel('Unified Layout - automatic reopen and shared content', { tag: ['@ci', '@cluster'] }, () => {
   test('A presentation reopened by an upload stays open after a screen share', async ({
     browser,
     context,

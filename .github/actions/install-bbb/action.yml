@@ -98,8 +98,11 @@ runs:
         subjectAltName = @alt_names
         [alt_names]
         DNS.1 = bbb-ci.test
+        # the names the cluster proxy job serves the client under (cluster-proxy-setup.sh)
+        DNS.2 = proxy.bbb-ci.test
+        DNS.3 = bbb-proxy.test
         EOF
-        openssl req -nodes -newkey rsa:2048 -keyout bbb-ci.test.key -out bbb-ci.test.csr -subj "/C=CA/ST=BBB/L=BBB/O=BBB/OU=BBB/CN=bbb-ci.test" -addext "subjectAltName = DNS:bbb-ci.test"
+        openssl req -nodes -newkey rsa:2048 -keyout bbb-ci.test.key -out bbb-ci.test.csr -subj "/C=CA/ST=BBB/L=BBB/O=BBB/OU=BBB/CN=bbb-ci.test" -addext "subjectAltName = DNS:bbb-ci.test,DNS:proxy.bbb-ci.test,DNS:bbb-proxy.test"
         openssl x509 -req -in bbb-ci.test.csr -CA bbb-dev-ca.crt -CAkey bbb-dev-ca.key -CAcreateserial -out bbb-ci.test.crt -days 825 -sha256 -passin file:/root/bbb-ci-ssl/bbb-dev-ca.pass -extfile bbb-ci.test.ext
         cd
 
