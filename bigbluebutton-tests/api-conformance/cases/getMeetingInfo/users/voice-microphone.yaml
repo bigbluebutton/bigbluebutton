@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# A user whose microphone is in the meeting's audio shows in getMeetingInfo:
+# their hasJoinedVoice turns true and voiceParticipantCount counts them,
+# and both go back when they leave. Only real media sets these: bbb-web
+# learns of the voice user from akka-apps, which learns of it from the
+# media server. So a browser joins, through the HTML5 client with a fake
+# microphone (a media step), on the default bridge, LiveKit. LiveKit's
+# voice user lasts as long as the user is in its room, so the user leaves
+# by closing the browser: leaving the audio in the client only deafens
+# them.
+id: getMeetingInfo.users.voice-microphone
+title: getMeetingInfo shows a user in the audio while their microphone is joined
+endpoint: getMeetingInfo
+class: contract
+tags: [full-stack]
+requires: [akka, media]
+steps:
+  - call: create
+    params: {meetingID: "${uid}", name: Voice}
+    golden: off
+    expect: {returncode: SUCCESS}
+  - media: {action: join, as: vic, args: {meetingID: "${uid}", fullName: Vic, role: viewer, userID: vic}, audio: microphone}
+    golden: off
+  - call: getMeetingInfo
+    params: {meetingID: "${uid}"}
+    eventually: {within: 15s, every: 500ms, until: {xpath: {/response/voiceParticipantCount: "1"}}}
+    expect:
+      xpath:
+        /response/voiceParticipantCount: "1"
+        /response/listenerCount: "0"
+        "/response/attendees/attendee[userID='vic']/hasJoinedVoice": "true"
+        "/response/attendees/attendee[userID='vic']/isListeningOnly": "false"
+  # LiveKit takes a while to see that a closed browser is gone.
+  - media: {action: leave, as: vic}
+    golden: off
+  - call: getMeetingInfo
+    params: {meetingID: "${uid}"}
+    eventually: {within: 60s, every: 1s, until: {xpath: {/response/voiceParticipantCount: "0"}}}
+    expect:
+      xpath:
+        /response/voiceParticipantCount: "0"
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}
