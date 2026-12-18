@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 
-import { ELEMENT_WAIT_LONGER_TIME } from '../core/constants';
+import { ELEMENT_WAIT_LONGER_TIME, ELEMENT_WAIT_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
 import { Page } from '../core/page';
 import { checkTextContent, getDefaultLocaleValue } from '../core/util';
@@ -532,7 +532,12 @@ export class Chat extends MultiUsers {
     await this.modPage.page.waitForTimeout(500);
     // modPage send message
     await this.modPage.waitAndClick(e.emojiPickerButton);
-    await this.modPage.getByLabelAndClick(e.thumbsUpEmoji);
+    // chat messages are labelled with their text, so look for the emoji inside the picker only
+    await this.modPage.page
+      .locator(e.emojiPicker)
+      .getByLabel(e.thumbsUpEmoji)
+      .first()
+      .click({ timeout: ELEMENT_WAIT_TIME });
     await this.modPage.waitAndClick(e.sendButton);
     await this.userPage.waitAndClick(e.privateChatButton);
     await this.userPage.waitAndClick(e.privateChatItem);
@@ -553,7 +558,11 @@ export class Chat extends MultiUsers {
     );
     // userPage send message
     await this.userPage.waitAndClick(e.emojiPickerButton);
-    await this.userPage.getByLabelAndClick(e.thumbsUpEmoji);
+    await this.userPage.page
+      .locator(e.emojiPicker)
+      .getByLabel(e.thumbsUpEmoji)
+      .first()
+      .click({ timeout: ELEMENT_WAIT_TIME });
     await this.userPage.waitAndClick(e.sendButton);
     // check sent messages
     await this.modPage.hasText(
