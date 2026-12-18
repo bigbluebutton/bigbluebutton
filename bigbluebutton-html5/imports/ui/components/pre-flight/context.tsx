@@ -56,9 +56,9 @@ export interface PreFlightContextValue {
   microphoneReady: boolean;
   setMicrophoneReady: (ready: boolean) => void;
   // Set by the setup panel so the join can persist the camera selections
-  // right before joining: the device always, so a camera picked while off
-  // is there when it is shared later; profile and virtual background only
-  // with the camera shared.
+  // right before joining: the device when the camera is shared or was picked
+  // in the panel, so a camera picked while off is there when it is shared
+  // later; profile and virtual background only with the camera shared.
   commitCameraRef: React.MutableRefObject<((sharing: boolean) => void) | null>;
   commit: () => void;
 }

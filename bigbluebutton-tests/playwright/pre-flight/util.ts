@@ -113,6 +113,17 @@ export const offerSecondCamera = ({ deviceId, label }: { deviceId: string; label
   };
 };
 
+export const UNPLUGGED_CAMERA_ID = 'pre-flight-unplugged-camera';
+
+// Init script: a camera saved in an earlier session, before the client loads, in the
+// sessionStorage of the default userSettingsStorage. Only an empty key is written, so
+// whatever the client saves later stays.
+export const saveCamera = (deviceId: string) => {
+  if (sessionStorage.getItem('BBB_WebcamDeviceId') === null) {
+    sessionStorage.setItem('BBB_WebcamDeviceId', deviceId);
+  }
+};
+
 export const refuseDevices = (refused: Record<DeviceKind, boolean>) => {
   const state = { ...refused };
   const refusals: Record<DeviceKind, number> = { audio: 0, video: 0 };

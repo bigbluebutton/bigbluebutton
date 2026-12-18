@@ -21,8 +21,10 @@ import {
   PRE_FLIGHT_CREATE_PARAMETER,
   PRE_FLIGHT_INIT_OPTIONS,
   refuseDevices,
+  saveCamera,
   SECOND_CAMERA_ID,
   SECOND_CAMERA_LABEL,
+  UNPLUGGED_CAMERA_ID,
 } from './util';
 
 const GUEST_DENY_REDIRECT_TIMEOUT = 15000;
@@ -327,6 +329,25 @@ export class PreFlight extends MultiUsers {
     expect(await this.storedWebcamDeviceId(), 'should save the camera picked while the camera is off on the join').toBe(
       SECOND_CAMERA_ID,
     );
+  }
+
+  // With the camera off and no pick, the panel falls back to the first camera listed.
+  // That fallback is not a choice: the join keeps the saved camera, even one that is
+  // not plugged in.
+  async keepsSavedCameraWithoutPick() {
+    await this.initUserPageWithPreFlight((page) => page.addInitScript(saveCamera, UNPLUGGED_CAMERA_ID));
+    const cameraDevice = this.userPage.page.locator(e.preFlightCameraDevice);
+    await expect(cameraDevice, 'should list the cameras').toBeVisible({ timeout: ELEMENT_WAIT_LONGER_TIME });
+    await expect(cameraDevice, 'should finish listing the cameras').not.toContainText('Finding webcams', {
+      timeout: ELEMENT_WAIT_LONGER_TIME,
+    });
+
+    await this.confirmJoin();
+    await this.userPage.hasElement(e.joinVideo, 'should join with the camera off', ELEMENT_WAIT_LONGER_TIME);
+    expect(
+      await this.storedWebcamDeviceId(),
+      'should keep the saved camera on a join with the camera off and no pick',
+    ).toBe(UNPLUGGED_CAMERA_ID);
   }
 
   async picksDevicesInTheSetupPanel() {

@@ -120,6 +120,12 @@ test.describe.parallel('Pre-flight: faults and denials', { tag: '@nightly' }, ()
     await preFlight.recommitsSetupOnStalledJoinRetry();
   });
 
+  test('Keeps the saved camera on a join with the camera off and no pick', async ({ browser, context }, testInfo) => {
+    const preFlight = new PreFlight(browser, context);
+    await preFlight.createMeetingWithoutModerator({ testInfo });
+    await preFlight.keepsSavedCameraWithoutPick();
+  });
+
   test('Guest denial within the pre-flight', async ({ browser, context, page }, testInfo) => {
     const preFlight = new PreFlight(browser, context);
     await preFlight.initModPage(page, { testInfo, createParameter: GUEST_LOBBY_CREATE_PARAMETER });
