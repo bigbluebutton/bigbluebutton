@@ -88,6 +88,39 @@ declare global {
   }
 }
 
+export const SECOND_CAMERA_LABEL = 'Second camera';
+export const SECOND_CAMERA_ID = 'pre-flight-second-camera';
+
+// Lists a second camera beside the fake one, which is the only camera the fake capture
+// has: picking the camera already picked changes nothing. Never opened, so only for a
+// pick made while the camera is off.
+export const offerSecondCamera = ({ deviceId, label }: { deviceId: string; label: string }) => {
+  const enumerate = navigator.mediaDevices.enumerateDevices.bind(navigator.mediaDevices);
+  navigator.mediaDevices.enumerateDevices = async () => {
+    const devices = await enumerate();
+    const camera = devices.find(({ kind }) => kind === 'videoinput');
+    if (!camera) return devices;
+    const second = {
+      deviceId,
+      groupId: camera.groupId,
+      kind: 'videoinput' as MediaDeviceKind,
+      label,
+    };
+    return [...devices, { ...second, toJSON: () => second } as MediaDeviceInfo];
+  };
+};
+
+export const UNPLUGGED_CAMERA_ID = 'pre-flight-unplugged-camera';
+
+// Init script: a camera saved in an earlier session, before the client loads, in the
+// sessionStorage of the default userSettingsStorage. Only an empty key is written, so
+// whatever the client saves later stays.
+export const saveCamera = (deviceId: string) => {
+  if (sessionStorage.getItem('BBB_WebcamDeviceId') === null) {
+    sessionStorage.setItem('BBB_WebcamDeviceId', deviceId);
+  }
+};
+
 // Init script: the browser refuses the given devices. Only the microphone and
 // camera permission queries and the getUserMedia calls asking for a refused
 // device are touched; everything else, the grant included, runs for real.
