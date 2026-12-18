@@ -1,5 +1,5 @@
 import React from 'react';
-import { FormattedMessage, injectIntl, defineMessages } from 'react-intl';
+import { FormattedMessage, defineMessages } from 'react-intl';
 import { filterUserReactions } from '../services/ReactionService';
 import UserAvatar from './UserAvatar';
 
@@ -367,4 +367,4 @@ class StatusTable extends React.Component {
   }
 }
 
-export default injectIntl(StatusTable);
+export default StatusTable;

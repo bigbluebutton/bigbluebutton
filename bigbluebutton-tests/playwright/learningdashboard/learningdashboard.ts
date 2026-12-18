@@ -306,7 +306,7 @@ export class LearningDashboard extends MultiUsers {
     const header = this.dashboardPage.page.locator(e.dashboardColumnHeader).filter({ hasText: question });
     await expect(header, `should display the "${question}" column header`).toBeVisible();
     const field = await header.getAttribute('data-field');
-    const cell = this.dashboardPage.page.locator(`div[role="cell"][data-field="${field}"]`);
+    const cell = this.dashboardPage.page.locator(`div[role="gridcell"][data-field="${field}"]`);
     await expect(cell, `should display the correct answer for "${question}"`).toContainText(answer, {
       timeout: ELEMENT_WAIT_EXTRA_LONG_TIME,
     });

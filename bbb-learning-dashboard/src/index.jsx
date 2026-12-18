@@ -1,5 +1,5 @@
 import React from 'react';
-import ReactDOM from 'react-dom';
+import { createRoot } from 'react-dom/client';
 import './index.css';
 import { IntlProvider } from 'react-intl';
 import App from './App';
@@ -104,4 +104,4 @@ class Dashboard extends React.Component {
 }
 
 const rootElement = document.getElementById('root');
-ReactDOM.render(<Dashboard />, rootElement);
+createRoot(rootElement).render(<Dashboard />);
