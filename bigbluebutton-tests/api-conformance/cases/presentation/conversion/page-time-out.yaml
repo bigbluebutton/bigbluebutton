@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# A page whose conversion takes longer than maxPageConversionTime (1 second
+# under the short-page-conversion-time profile) is replaced by a blank
+# page, and the conversion still completes with every page. The document is
+# the old bbb-web test resources' big-lots-of-objects.pdf (the conversion
+# suite's repo-big-lots-of-objects): two pages with so many vector objects
+# that their SVGs are too complex, so bbb-web rasterizes them, which takes
+# seconds a page; converted, each page's SVG holds the image. The time
+# limit writes the blank slide, but doesn't stop the page's conversion,
+# which goes on under the same limit for each of its commands, may write
+# the SVG again after the conversion completes, and writes a blank of its
+# own when its command is stopped. So the steps wait for the blank, which
+# is the page's size or, when two writes collide, the packaged blank:
+# either way an empty svg element.
+id: presentation.conversion.page-time-out
+title: A page that runs out of time becomes a blank page, and the conversion completes
+endpoint: presentation
+class: contract
+tags: [ci, conversion, disruptive]
+requires: [akka, bus, fs, callbacks, presentation-conversion]
+profile: short-page-conversion-time
+steps:
+  - call: create
+    method: POST
+    params: {meetingID: "${uid}", name: Conversion}
+    body: {xml: '<modules><module name="presentation"><document url="${sinkUrl}/${uid}/conversion/repo-big-lots-of-objects" filename="objects.pdf"/></module></modules>'}
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  - bus: {name: PresentationConversionCompletedEvtMsg, meetingId: "${intId}", within: 180s}
+    select: [$.core.body.presentation.name]
+    expect:
+      jsonpath:
+        $.core.body.presentation.name: objects.pdf
+        "$.core.body.presentation.pages[*]": {count: 2}
+    capture: {presId: $.core.body.presentation.id}
+  - fs: {path: "${intId}/${intId}/${presId}/svgs/slide1.svg", within: 15s}
+    golden: off
+    expect:
+      contents: {regex: '^(<\?xml[^>]*>\s*)?<svg\s[^>]*>\s*</svg>\s*$'}
+  - fs: {path: "${intId}/${intId}/${presId}/svgs/slide2.svg", within: 15s}
+    golden: off
+    expect:
+      contents: {regex: '^(<\?xml[^>]*>\s*)?<svg\s[^>]*>\s*</svg>\s*$'}
+teardown:
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true

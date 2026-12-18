@@ -17,7 +17,10 @@ Methods nothing calls, left behind as the code changed:
   shares;
 - `presentation.UploadedPresentation.getUploadFailReason`: only
   `DocumentConversionServiceImp` calls it, for a failed upload, and the
-  upload action doesn't hand a failed upload on.
+  upload action doesn't hand a failed upload on;
+- `presentation.imp.SvgImageCreatorImp.copyBlankSvgs`: a private method
+  nothing calls; a page's blank SVG is written by `createBlank` and
+  `writeBlankSvg`.
 
 ## Not methods
 

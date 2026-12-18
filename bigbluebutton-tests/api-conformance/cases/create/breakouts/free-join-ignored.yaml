@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# bbb-web reads freeJoin only for a breakout room (isBreakout=true): a
+# meeting that isn't one keeps freeJoin false in its breakoutProps, whatever
+# create asks for (create.breakouts.free-join).
+id: create.breakouts.free-join-ignored
+title: create ignores freeJoin for a meeting that isn't a breakout room
+endpoint: create
+class: contract
+tags: [ci]
+requires: [akka, bus]
+steps:
+  - call: create
+    params: {meetingID: "${uid}", name: Not a room, freeJoin: "true"}
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  - bus: {name: MeetingCreatedEvtMsg, meetingId: "${intId}", within: 5s}
+    select: [$.core.body.props.breakoutProps]
+    expect:
+      jsonpath: {$.core.body.props.breakoutProps.freeJoin: "false"}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

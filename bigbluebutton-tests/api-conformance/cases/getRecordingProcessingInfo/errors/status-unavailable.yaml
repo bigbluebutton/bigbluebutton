@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Without record-and-playback's status directory (recordStatusDir; the
+# missing-record-status-dir profile points it where there is none),
+# getRecordingProcessingInfo can't tell what is queued or running, and
+# fails with recordingStatusUnavailable rather than answer processing
+# false: a caller draining a server waits for that.
+id: getRecordingProcessingInfo.errors.status-unavailable
+title: getRecordingProcessingInfo fails without the recording status directory
+endpoint: getRecordingProcessingInfo
+class: contract
+tags: [ci, disruptive]
+profile: missing-record-status-dir
+steps:
+  - call: getRecordingProcessingInfo
+    expect: {returncode: FAILED, messageKey: recordingStatusUnavailable}
