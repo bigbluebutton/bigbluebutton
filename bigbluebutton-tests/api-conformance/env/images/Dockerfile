@@ -31,7 +31,8 @@ COPY --chmod=755 images/unpack /usr/local/bin/unpack
 # fetches them: from Maven Central, retried for up to a minute after a 429,
 # a 5xx or a timeout, then from Google's mirror of it, since Central at
 # times refuses CI runners (a 429, once a 404). The sums decide what is
-# kept. A new version needs its two sums here.
+# kept. A new version needs its two sums here, and in
+# full-install/coverage.sh, whose data the nightly job merges with Tier 1's.
 FROM base AS jacoco
 RUN mkdir -p /opt/jacoco && cd /opt/jacoco \
  && fetch() { \

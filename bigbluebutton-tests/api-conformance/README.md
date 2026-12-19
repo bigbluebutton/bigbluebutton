@@ -390,8 +390,10 @@ access for the first build.
   profiles switched by `env/full-install/profile.sh`. The cases that need
   what only Tier 1 has are skipped there. It uploads
   `api-conformance-full-install`; a manual run with `record-full-stack`
-  also records the `full-stack` cases there, which Tier 1 can't. `build-debs.sh --key`, a hash of what the debs
-  are built from, is for local caches.
+  also records the `full-stack` cases there, which Tier 1 can't. Both
+  jobs measure bbb-web's coverage, and `api-conformance-coverage` merges
+  the two ([Coverage](#coverage-coverage)). `build-debs.sh --key`, a hash
+  of what the debs are built from, is for local caches.
 
 ## The tap: `tap`
 
@@ -1547,7 +1549,7 @@ coverage can't show either.
 make -C env up COVERAGE=1     # bbb-web with the agent
 cd runner
 go run ./cmd/bbb-conform run --target ../targets/bbb-web.yaml --cases ../cases ...
-make -C ../env coverage       # ../out/coverage/: jacoco.xml, jacoco.csv, html/index.html
+make -C ../env coverage       # ../out/coverage/: jacoco.xml, jacoco.csv, html/index.html, bbb-web.exec
 w=../../../bigbluebutton-web
 go run ./cmd/bbb-conform coverage --report ../out/coverage/jacoco.xml \
     --triage ../coverage/triage.yaml --md ../out/coverage/summary.md \
@@ -1610,6 +1612,22 @@ go run ./cmd/bbb-conform coverage --report ../out/coverage/jacoco.xml \
   by chance. A change that reaches more needs nothing: the baseline is a
   floor, and moving it up is for whoever wants to (the artifact has a
   baseline to take).
+- **On a full install, and every night.** `env/full-install/coverage.sh`
+  does the same on a packaged server, as root: `fetch /opt/jacoco` gets
+  JaCoCo, at the version and sums Tier 1's image uses; `enable` restarts
+  bbb-web with the agent through a systemd drop-in, which profile switches
+  keep; `save DIR` stops bbb-web so the agent writes, and copies the data
+  to `DIR/bbb-web.exec`; `disable` takes the drop-in away. `report DIR WEB
+  EXEC...` merges data files and reports on them, from the class files
+  under `WEB`, a `/usr/share/bbb-web` of the build that ran. `make
+  coverage` puts Tier 1's data in `bbb-web.exec` too. The nightly
+  `api-conformance-coverage` job merges Tier 1's (the slow and ClamAV
+  cases) with the full install's (all the others it can run), using the
+  build's bbb-web package for the class files, and puts the table and the
+  untriaged methods in its summary and its artifact. It compares nothing:
+  the PR job's baseline is for the PR job's selection. Triage entries whose
+  `case` outcome is a slow or `full-stack` case are warnings there, as
+  claiming no unreached method: those cases reached them.
 - **Methods, branches and lines.** The triage file and the baseline
   comparison work on methods. Methods and branches leave out the methods an
   ignore rule names (a branch belongs to one method). Lines are JaCoCo's

@@ -5,7 +5,9 @@
 #
 #   coverage.sh report DIR   stop bbb-web, so the agent writes what it has;
 #                            write jacoco.xml, jacoco.csv and html/ to DIR,
-#                            from the classes that ran; start bbb-web again
+#                            from the classes that ran, and the data itself
+#                            as bbb-web.exec, to merge with another run's;
+#                            start bbb-web again
 #   coverage.sh clean        forget the coverage data
 set -eu
 
@@ -82,7 +84,8 @@ report)
 			lib=/usr/share/bbb-web/WEB-INF/lib
 			set -- $lib/bbb-common-web-*.jar
 			[ "$#" -eq 1 ] && [ -f "$1" ] || { echo "expected one bbb-common-web jar in $lib" >&2; exit 1; }
-			rm -rf /out/html /out/jacoco.xml /out/jacoco.csv
+			rm -rf /out/html /out/jacoco.xml /out/jacoco.csv /out/bbb-web.exec
+			cp '"$data"' /out/bbb-web.exec
 			java -jar /opt/jacoco/jacococli.jar report '"$data"' --name bbb-web \
 				--classfiles /usr/share/bbb-web/WEB-INF/classes --classfiles "$1" \
 				--sourcefiles /src/bigbluebutton-web/grails-app/controllers \
@@ -105,7 +108,7 @@ report)
 		exit 1
 	fi
 	rm -f "$log"
-	echo "coverage report in $out (jacoco.xml, jacoco.csv, html/index.html)"
+	echo "coverage report in $out (jacoco.xml, jacoco.csv, html/index.html; the data in bbb-web.exec)"
 	;;
 clean)
 	if running bbb-web; then

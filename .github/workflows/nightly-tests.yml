@@ -16,9 +16,11 @@ name: "Nightly tests"
 # the same build's packages, then the cases that need ClamAV, with its daemon in the stack. The
 # api-conformance-full-install job runs the rest of that suite, its full-stack cases included
 # (audio joined by a browser, through bigbluebutton-tests/api-conformance/env/full-install/
-# media), against a freshly installed server, as the chromium-* jobs do. The report job merges
-# the Playwright results into one HTML report per group (artifact nightly-test-reports) and
-# lists in its summary the tests that passed only on retry.
+# media), against a freshly installed server, as the chromium-* jobs do. Both measure bbb-web's
+# coverage, which api-conformance-coverage merges into one report (artifact
+# api-conformance-coverage). The report job merges the Playwright results into one HTML report
+# per group (artifact nightly-test-reports) and lists in its summary the tests that passed only
+# on retry.
 # Screenshot comparisons run as in the per-PR gate: GitHub sets CI=true on its runners, which skips
 # only the ones the suite wraps in `if (!CI)` (in options/options.ts and presentation/presentation.ts).
 #
@@ -310,10 +312,11 @@ jobs:
             cp "$ARTIFACTS/${p}"_*.deb env/.state/debs/
           done
           ls -l env/.state/debs
-      # With ClamAV's daemon, for the cases that need it.
+      # With ClamAV's daemon, for the cases that need it, and bbb-web with
+      # JaCoCo's agent, for api-conformance-coverage.
       - name: Bring up Tier 1
         id: up
-        run: make -C env up CLAMAV=1
+        run: make -C env up CLAMAV=1 COVERAGE=1
       - name: Run the slow cases
         run: |
           vars=$(make -s -C env env)
@@ -335,6 +338,14 @@ jobs:
           go run ./cmd/bbb-conform run --target ../targets/bbb-web.yaml --cases ../cases \
             --golden ../golden/bbb-web --expect ../expectations/bbb-web.yaml \
             --requires clamav --exclude-tags slow --fail-on-skip --junit ../out/clamav/junit.xml --json ../out/clamav/results.json
+      # What the two runs reached, in out/coverage: JaCoCo's reports and its
+      # data, which api-conformance-coverage merges with the full install's.
+      - name: Save bbb-web's coverage
+        if: ${{ !cancelled() && steps.up.outcome == 'success' }}
+        run: |
+          if ! make -C env coverage; then
+            echo "::warning title=bbb-web coverage::JaCoCo's report couldn't be made on Tier 1"
+          fi
       - name: Write the summary
         if: always()
         run: |
@@ -420,6 +431,17 @@ jobs:
         run: |
           npm ci
           npx playwright install --with-deps chromium
+      # From here on, profile switches included, bbb-web runs with JaCoCo's
+      # agent, for api-conformance-coverage. Coverage is secondary: the
+      # suite runs without it.
+      - name: Start bbb-web with JaCoCo's agent
+        id: coverage
+        continue-on-error: true
+        run: |
+          if ! { sudo env/full-install/coverage.sh fetch /opt/jacoco && sudo env/full-install/coverage.sh enable; }; then
+            echo "::warning title=bbb-web coverage::bbb-web couldn't be started with JaCoCo's agent: this run's coverage is left out"
+            exit 1
+          fi
       # The sink's certificate names sink.test, the runner's address in the
       # server's /etc/hosts, and comes from the CA install-bbb made, which
       # the server's JVM trusts. Each service gets a token of its own.
@@ -493,6 +515,9 @@ jobs:
           cd runner
           go run ./cmd/bbb-conform gap --results ../out/results.json --md ../out/gap.md --html ../out/gap.html
           cat ../out/gap.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Save bbb-web's coverage
+        if: ${{ !cancelled() && steps.coverage.outcome == 'success' }}
+        run: sudo env/full-install/coverage.sh save out/coverage
       - name: Check the server's health
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         timeout-minutes: 10
@@ -518,6 +543,86 @@ jobs:
             configs
             bbb-logs.tar.gz
           retention-days: 7
+  # bbb-web's coverage over the nightly runs of the API conformance suite:
+  # Tier 1's (the slow and ClamAV cases) merged with the full install's
+  # (every other case Tier 2 can run, the full-stack ones included). The
+  # summary has the per-package table and the methods the triage file
+  # doesn't account for; nothing is compared, so nothing fails on it.
+  api-conformance-coverage:
+    if: ${{ !cancelled() && needs.find-build.result == 'success' }}
+    needs:
+      - find-build
+      - api-conformance-slow
+      - api-conformance-full-install
+    runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: bigbluebutton-tests/api-conformance
+    steps:
+      - name: Checkout the commit that was built
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.find-build.outputs.sha }}
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: bigbluebutton-tests/api-conformance/runner/go.mod
+          cache-dependency-path: bigbluebutton-tests/api-conformance/runner/go.sum
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Download the runs' results
+        uses: actions/download-artifact@v7
+        with:
+          pattern: api-conformance-*
+          path: ${{ runner.temp }}/runs
+      # The class files both runs ran: the build's bbb-web package.
+      - name: Download all-bbb-artifacts
+        uses: actions/download-artifact@v7
+        with:
+          name: all-bbb-artifacts
+          path: ${{ runner.temp }}/bbb-artifacts
+          run-id: ${{ needs.find-build.outputs.run-id }}
+          github-token: ${{ github.token }}
+      - name: Merge and report
+        env:
+          RUNS: ${{ runner.temp }}/runs
+          ARTIFACTS: ${{ runner.temp }}/bbb-artifacts
+        run: |
+          set -eu
+          set --
+          for run in api-conformance-bbb-web-slow api-conformance-full-install; do
+            if [ -s "$RUNS/$run/coverage/bbb-web.exec" ]; then
+              set -- "$@" "$RUNS/$run/coverage/bbb-web.exec"
+            else
+              echo "::warning title=bbb-web coverage::$run has no coverage data: the merged report leaves that run out"
+            fi
+          done
+          if [ "$#" -eq 0 ]; then
+            exit 0
+          fi
+          web=$RUNNER_TEMP/bbb-web
+          mkdir -p "$web"
+          dpkg-deb -x "$(ls "$ARTIFACTS"/bbb-web_*.deb)" "$web"
+          export JACOCO=$RUNNER_TEMP/jacoco
+          env/full-install/coverage.sh fetch "$JACOCO"
+          env/full-install/coverage.sh report out/coverage "$web/usr/share/bbb-web" "$@"
+          cd runner
+          set -- --report ../out/coverage/jacoco.xml --triage ../coverage/triage.yaml \
+            --md ../out/coverage/summary.md --untriaged ../out/coverage/untriaged.txt --warn-on-problems
+          # Where bbb-web's Groovy sources are, to name its closures.
+          for d in grails-app/controllers grails-app/services grails-app/init src/main/groovy; do
+            set -- "$@" --sources "../../../bigbluebutton-web/$d"
+          done
+          go run ./cmd/bbb-conform coverage "$@" | tee ../out/coverage/coverage.txt
+          cat ../out/coverage/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: api-conformance-coverage
+          path: bigbluebutton-tests/api-conformance/out/
+          if-no-files-found: ignore
   report:
     if: ${{ !cancelled() && needs.find-build.result == 'success' }}
     needs:
