@@ -5,7 +5,7 @@ import { BlockNoteEditor } from '@blocknote/core';
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { DropzoneRenderFunction } from 'react-dropzone';
 import ModalSimple from '/imports/ui/components/common/modal/simple/component';
-import Button from '/imports/ui/components/common/button/component';
+import ModalStyles from '/imports/ui/components/common/modal/styles';
 import Icon from '/imports/ui/components/common/icon/component';
 import Styled from './styles';
 
@@ -261,6 +261,23 @@ const MarkdownImportModal: React.FC<MarkdownImportModalProps> = ({ editor, onClo
       modalIsOpen
       onRequestClose={onClose}
       dataTest="notesImportMarkdownModal"
+      footerContent={(
+        <ModalStyles.FooterActions>
+          <ModalStyles.FooterButton
+            variant="secondary"
+            label={intl.formatMessage(intlMessages.cancelLabel)}
+            onClick={onClose}
+            dataTest="notesImportMarkdownCancel"
+          />
+          <ModalStyles.FooterButton
+            variant="primary"
+            label={intl.formatMessage(intlMessages.importLabel)}
+            onClick={applyImport}
+            disabled={markdown.trim().length === 0}
+            dataTest="notesImportMarkdownConfirm"
+          />
+        </ModalStyles.FooterActions>
+      )}
     >
       <Styled.Container>
         <Styled.Dropzone
@@ -355,23 +372,6 @@ const MarkdownImportModal: React.FC<MarkdownImportModalProps> = ({ editor, onClo
             </Styled.ModeText>
           </Styled.ModeOption>
         </Styled.ModeGroup>
-        <Styled.Actions>
-          <Button
-            label={intl.formatMessage(intlMessages.cancelLabel)}
-            onClick={onClose}
-            color="default"
-            size="sm"
-            dataTest="notesImportMarkdownCancel"
-          />
-          <Button
-            label={intl.formatMessage(intlMessages.importLabel)}
-            onClick={applyImport}
-            color="primary"
-            size="sm"
-            disabled={markdown.trim().length === 0}
-            dataTest="notesImportMarkdownConfirm"
-          />
-        </Styled.Actions>
       </Styled.Container>
     </ModalSimple>
   );
