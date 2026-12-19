@@ -187,8 +187,6 @@ const RecordingIndicator: React.FC<RecordingIndicatorProps> = ({
       notify(intl.formatMessage(intlMessages.emptyAudioBrdige), 'error', 'warning');
     }
     setIsRecordingModalOpen(true);
-    const focusedElement = document.activeElement as HTMLElement;
-    focusedElement.blur();
   }, []);
 
   useEffect(() => {

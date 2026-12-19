@@ -134,10 +134,6 @@ public class ImageSlidesGenerationService {
 	  this.generatePngs = generatePngs;
 	}
 
-	public void setSvgImagesRequired(boolean svg) {
-	  this.svgImagesRequired = svg;
-	}
-
 	public void setSlidesGenerationProgressNotifier(SlidesGenerationProgressNotifier notifier) {
 		this.notifier = notifier;
 	}

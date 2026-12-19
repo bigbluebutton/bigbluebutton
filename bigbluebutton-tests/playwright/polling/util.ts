@@ -44,6 +44,16 @@ export async function answerPollOption(testPage: Page, optionLabel: string) {
     .click();
 }
 
+export async function selectQuizOption(testPage: Page, optionLabel: string) {
+  await testPage.hasElement(e.pollingContainer, 'should display the polling container to answer the quiz');
+  await testPage.page.getByRole('radio', { name: optionLabel, exact: true }).check();
+}
+
+export async function answerQuizOption(testPage: Page, optionLabel: string) {
+  await selectQuizOption(testPage, optionLabel);
+  await testPage.waitAndClick(e.submitQuizAnswer);
+}
+
 export function liveResultRow(testPage: Page, userName: string) {
   return testPage.page.locator(e.pollLiveResultRow).filter({ has: testPage.page.locator(`td:text-is("${userName}")`) });
 }

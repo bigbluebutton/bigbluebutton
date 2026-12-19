@@ -9,6 +9,7 @@ import {
   colorGrayDark,
   colorBlueLightest,
   toolbarButtonColorDisabled,
+  focusRingColor,
 } from '/imports/ui/stylesheets/styled-components/palette';
 import {
   whiteboardToolbarMargin,
@@ -38,6 +39,14 @@ const PresentationToolbarWrapper = styled.div`
   padding: 2px;
   box-sizing: border-box;
 
+  button:focus-visible {
+    outline-offset: calc(-1 * ${borderSize});
+
+    > span {
+      outline-offset: calc(-1 * ${borderSize});
+    }
+  }
+
   width: var(--slide-width, 100%);
   max-width: 100%;
 
@@ -62,9 +71,6 @@ const PresentationToolbarWrapper = styled.div`
   }
 
   select {
-    &:-moz-focusring {
-      outline: none;
-    }
     border: 0;
     background-color: ${colorOffWhite};
     color: ${toolbarButtonColor};
@@ -125,6 +131,14 @@ const PresentationSlideControls = styled.div`
 `;
 
 const PrevSlideButton = styled(Button)`
+  &.buttonWrapper:focus:not(:focus-visible) > span {
+    box-shadow: none !important;
+  }
+
+  &.buttonWrapper:focus:not(:focus-visible):not(:hover):not(:active) > span {
+    background-color: transparent !important;
+  }
+
   i {
     font-size: 1rem;
 
@@ -139,6 +153,14 @@ const PrevSlideButton = styled(Button)`
 `;
 
 const NextSlideButton = styled(Button)`
+  &.buttonWrapper:focus:not(:focus-visible) > span {
+    box-shadow: none !important;
+  }
+
+  &.buttonWrapper:focus:not(:focus-visible):not(:hover):not(:active) > span {
+    background-color: transparent !important;
+  }
+
   i {
     font-size: 1rem;
     
@@ -176,8 +198,15 @@ const SkipSlideSelect = styled.select`
   }
 
   &:focus {
-    outline-style: solid;
-    box-shadow: 0 0 0 1px #cdd6e0 !important;
+    outline: ${borderSize} solid ${focusRingColor};
+    outline-offset: calc(-1 * ${borderSize});
+    box-shadow: none;
+  }
+
+  &:focus:not(:focus-visible) {
+    box-shadow: none !important;
+    outline: none;
+    background-color: transparent;
   }
 `;
 

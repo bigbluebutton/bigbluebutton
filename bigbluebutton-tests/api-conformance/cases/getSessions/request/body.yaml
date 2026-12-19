@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# getSessions takes a form body, as getMeetingInfo does
+# (getMeetingInfo.request.body-accepted), and refuses any other with
+# unsupportedContentType.
+id: getSessions.request.body
+title: getSessions with a ${type} body
+endpoint: getSessions
+class: contract
+# Runs alone (serial): the answer lists the server's sessions, and bbb-web
+# cuts it short when the last one goes away while it lists them.
+tags: [ci, serial]
+variants:
+  - {id: form, vars: {type: application/x-www-form-urlencoded, content: conform=1, returncode: SUCCESS}}
+  - {id: json, vars: {type: application/json, content: "{}", returncode: FAILED}}
+steps:
+  - call: getSessions
+    method: POST
+    body: {raw: "${content}", contentType: "${type}"}
+    expect: {returncode: "${returncode}"}

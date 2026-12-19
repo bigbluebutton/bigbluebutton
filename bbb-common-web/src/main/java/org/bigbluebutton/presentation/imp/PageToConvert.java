@@ -49,15 +49,9 @@ public class PageToConvert {
     this.notifier = notifier;
   }
 
-  public File getPageFile() {
-    return pageFile;
-  }
-
   public int getPageNumber() {
     return page;
   }
-
-  public UploadedPresentation getPres() { return this.pres; }
 
   public String getPresId() {
     return pres.getId();
@@ -69,10 +63,6 @@ public class PageToConvert {
 
   public String getMessageErrorInConversion() {
     return messageErrorInConversion;
-  }
-
-  public void setMessageErrorInConversion(String messageErrorInConversion) {
-    this.messageErrorInConversion = messageErrorInConversion;
   }
 
   public boolean convert() {

@@ -6,10 +6,8 @@ import org.bigbluebutton.api.MeetingService
 import org.bigbluebutton.api.ParamsProcessorUtil
 import org.bigbluebutton.api.domain.RecordingProcessingInfo
 import org.bigbluebutton.api.util.ResponseBuilder
-import org.bigbluebutton.api.ApiErrors
 import org.bigbluebutton.api.ApiParams
 import org.apache.commons.lang3.StringUtils
-import org.json.JSONArray
 import org.apache.commons.lang3.LocaleUtils
 
 class RecordingController {
@@ -48,7 +46,6 @@ class RecordingController {
       key, value -> params[key] = sanitizeInput(value)
     }
 
-    // BEGIN - backward compatibility
     if (StringUtils.isEmpty(params.checksum)) {
       invalid("checksumError", "You did not pass the checksum security check")
       return
@@ -56,27 +53,10 @@ class RecordingController {
 
     if (!paramsProcessorUtil.isChecksumSame(API_CALL, params.checksum, request.getQueryString())) {
       invalid("checksumError", "You did not pass the checksum security check")
-      return
-    }
-    // END - backward compatibility
-
-    ApiErrors errors = new ApiErrors()
-
-    // Do we have a checksum? If none, complain.
-    if (StringUtils.isEmpty(params.checksum)) {
-      errors.missingParamError("checksum");
-      respondWithErrors(errors)
       return
     }
 
     log.debug request.getQueryString()
-
-    // Do we agree on the checksum? If not, complain.
-    if (!paramsProcessorUtil.isChecksumSame(API_CALL, params.checksum, request.getQueryString())) {
-      errors.checksumError()
-      respondWithErrors(errors)
-      return
-    }
 
     List<String> externalMeetingIds = new ArrayList<String>();
     if (!StringUtils.isEmpty(params.meetingID)) {
@@ -180,7 +160,6 @@ class RecordingController {
       key, value -> params[key] = sanitizeInput(value)
     }
 
-    // BEGIN - backward compatibility
     if (StringUtils.isEmpty(params.checksum)) {
       invalid("checksumError", "You did not pass the checksum security check")
       return
@@ -195,32 +174,8 @@ class RecordingController {
       invalid("checksumError", "You did not pass the checksum security check")
       return
     }
-    // END - backward compatibility
 
-    ApiErrors errors = new ApiErrors()
-
-    // Do we have a checksum? If none, complain.
-    if (StringUtils.isEmpty(params.checksum)) {
-      errors.missingParamError("checksum");
-    }
-
-    // Do we have a recording id? If none, complain.
     String recordId = params.recordID
-    if (StringUtils.isEmpty(recordId)) {
-      errors.missingParamError("recordID");
-    }
-
-    if (errors.hasErrors()) {
-      respondWithErrors(errors)
-      return
-    }
-
-    // Do we agree on the checksum? If not, complain.
-    if (!paramsProcessorUtil.isChecksumSame(API_CALL, params.checksum, request.getQueryString())) {
-      errors.checksumError()
-      respondWithErrors(errors)
-      return
-    }
 
     List<String> recordIdList = new ArrayList<String>();
     if (!StringUtils.isEmpty(recordId)) {
@@ -262,7 +217,6 @@ class RecordingController {
       key, value -> params[key] = sanitizeInput(value)
     }
 
-    // BEGIN - backward compatibility
     if (StringUtils.isEmpty(params.checksum)) {
       invalid("checksumError", "You did not pass the checksum security check")
       return
@@ -282,37 +236,9 @@ class RecordingController {
       invalid("checksumError", "You did not pass the checksum security check")
       return
     }
-    // END - backward compatibility
 
-    ApiErrors errors = new ApiErrors()
-
-    // Do we have a checksum? If none, complain.
-    if (StringUtils.isEmpty(params.checksum)) {
-      errors.missingParamError("checksum");
-    }
-
-    // Do we have a recording id? If none, complain.
     String recordId = params.recordID
-    if (StringUtils.isEmpty(recordId)) {
-      errors.missingParamError("recordID");
-    }
-    // Do we have a publish status? If none, complain.
     String publish = params.publish
-    if (StringUtils.isEmpty(publish)) {
-      errors.missingParamError("publish");
-    }
-
-    if (errors.hasErrors()) {
-      respondWithErrors(errors)
-      return
-    }
-
-    // Do we agree on the checksum? If not, complain.
-    if (!paramsProcessorUtil.isChecksumSame(API_CALL, params.checksum, request.getQueryString())) {
-      errors.checksumError()
-      respondWithErrors(errors)
-      return
-    }
 
     ArrayList<String> recordIdList = new ArrayList<String>();
     if (!StringUtils.isEmpty(recordId)) {
@@ -348,7 +274,6 @@ class RecordingController {
       key, value -> params[key] = sanitizeInput(value)
     }
 
-    // BEGIN - backward compatibility
     if (StringUtils.isEmpty(params.checksum)) {
       invalid("checksumError", "You did not pass the checksum security check")
       return
@@ -363,32 +288,8 @@ class RecordingController {
       invalid("checksumError", "You did not pass the checksum security check")
       return
     }
-    // END - backward compatibility
 
-    ApiErrors errors = new ApiErrors()
-
-    // Do we have a checksum? If none, complain.
-    if (StringUtils.isEmpty(params.checksum)) {
-      errors.missingParamError("checksum");
-    }
-
-    // Do we have a recording id? If none, complain.
     String recordId = params.recordID
-    if (StringUtils.isEmpty(recordId)) {
-      errors.missingParamError("recordID");
-    }
-
-    if (errors.hasErrors()) {
-      respondWithErrors(errors)
-      return
-    }
-
-    // Do we agree on the checksum? If not, complain.
-    if (!paramsProcessorUtil.isChecksumSame(API_CALL, params.checksum, request.getQueryString())) {
-      errors.checksumError()
-      respondWithErrors(errors)
-      return
-    }
 
     List<String> recordIdList = new ArrayList<String>();
     if (!StringUtils.isEmpty(recordId)) {
@@ -571,7 +472,7 @@ class RecordingController {
       uploadedCaptionsFile.transferTo(captionsFile)
 
       String result = meetingService.putRecordingTextTrack(recordId, captionsKind,
-          captionsLang, captionsFile, captionsLabel, origFilename, trackId, fileContentType, tempFilename)
+          captionsLang, captionsLabel, origFilename, trackId, fileContentType, tempFilename)
 
       response.addHeader("Cache-Control", "no-cache")
       withFormat {
@@ -597,65 +498,25 @@ class RecordingController {
 
   }
 
-  private void invalid(key, msg, redirectResponse = false) {
+  private void invalid(key, msg) {
     // Note: This xml scheme will be DEPRECATED.
     log.debug CONTROLLER_NAME + "#invalid " + msg
-    if (redirectResponse) {
-      ArrayList<Object> errors = new ArrayList<Object>()
-      Map<String, String> errorMap = new LinkedHashMap<String, String>()
-      errorMap.put("key", key)
-      errorMap.put("message", msg)
-      errors.add(errorMap)
-
-      JSONArray errorsJSONArray = new JSONArray(errors)
-      log.debug "JSON Errors {}", errorsJSONArray.toString()
-
-      respondWithRedirect(errorsJSONArray)
-    } else {
-      response.addHeader("Cache-Control", "no-cache")
-      withFormat {
-        xml {
-          render(text: responseBuilder.buildError(key, msg, RESP_CODE_FAILED), contentType: "text/xml")
+    response.addHeader("Cache-Control", "no-cache")
+    withFormat {
+      xml {
+        render(text: responseBuilder.buildError(key, msg, RESP_CODE_FAILED), contentType: "text/xml")
+      }
+      json {
+        log.debug "Rendering as json"
+        def builder = new JsonBuilder()
+        builder.response {
+          returncode RESP_CODE_FAILED
+          messageKey key
+          message msg
         }
-        json {
-          log.debug "Rendering as json"
-          def builder = new JsonBuilder()
-          builder.response {
-            returncode RESP_CODE_FAILED
-            messageKey key
-            message msg
-          }
-          render(contentType: "application/json", text: builder.toPrettyString())
-        }
+        render(contentType: "application/json", text: builder.toPrettyString())
       }
     }
-  }
-
-  private void respondWithRedirect(errorsJSONArray) {
-    String logoutUrl = paramsProcessorUtil.getDefaultLogoutUrl()
-    URI oldUri = URI.create(logoutUrl)
-
-    if (!StringUtils.isEmpty(params.logoutURL)) {
-      try {
-        oldUri = URI.create(params.logoutURL)
-      } catch (Exception e) {
-        // Do nothing, the variable oldUri was already initialized
-      }
-    }
-
-    String newQuery = oldUri.getQuery()
-
-    if (newQuery == null) {
-      newQuery = "errors="
-    } else {
-      newQuery += "&" + "errors="
-    }
-    newQuery += errorsJSONArray
-
-    URI newUri = new URI(oldUri.getScheme(), oldUri.getAuthority(), oldUri.getPath(), newQuery, oldUri.getFragment())
-
-    log.debug "Constructed logout URL {}", newUri.toString()
-    redirect(url: newUri)
   }
 
   private def sanitizeInput (input) {
@@ -666,40 +527,5 @@ class RecordingController {
       return input
 
     StringUtils.strip(input.replaceAll("\\p{Cntrl}", ""));
-  }
-
-  private void respondWithErrors(errorList, redirectResponse = false) {
-    log.debug CONTROLLER_NAME + "#invalid"
-    if (redirectResponse) {
-      ArrayList<Object> errors = new ArrayList<Object>();
-      errorList.getErrors().each { error ->
-        Map<String, String> errorMap = new LinkedHashMap<String, String>()
-        errorMap.put("key", error[0])
-        errorMap.put("message", error[1])
-        errors.add(errorMap)
-      }
-
-      JSONArray errorsJSONArray = new JSONArray(errors);
-      log.debug errorsJSONArray
-
-      respondWithRedirect(errorsJSONArray)
-    } else {
-      response.addHeader("Cache-Control", "no-cache")
-      withFormat {
-        xml {
-          render(text: responseBuilder.buildErrors(errorList.getErrors(), RESP_CODE_FAILED), contentType: "text/xml")
-        }
-        json {
-          log.debug "Rendering as json"
-          def builder = new JsonBuilder()
-          builder.response {
-            returncode RESP_CODE_FAILED
-            messageKey key
-            message msg
-          }
-          render(contentType: "application/json", text: builder.toPrettyString())
-        }
-      }
-    }
   }
 }
