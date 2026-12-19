@@ -1,4 +1,5 @@
 import React from 'react';
+import { BBBTypography } from '@bigbluebutton/bbb-ui-components-react/Typography';
 import { defineMessages, useIntl } from 'react-intl';
 import AudioDeviceSelect from '/imports/ui/components/media-setup/audio-test/device-select';
 import AudioLevelMeter from '/imports/ui/components/media-setup/audio-test/level-meter';
@@ -69,12 +70,12 @@ const DeviceTest: React.FC<DeviceTestProps> = ({ selection, onSelectionChange })
   return (
     <Styled.DeviceTestContainer>
       <Styled.SectionHeader>
-        <Styled.AudioTitle>
+        <BBBTypography variant="selected" as="h3">
           {intl.formatMessage(intlMessages.title)}
-        </Styled.AudioTitle>
-        <Styled.SectionDescription>
+        </BBBTypography>
+        <BBBTypography as="h4">
           {intl.formatMessage(intlMessages.description)}
-        </Styled.SectionDescription>
+        </BBBTypography>
       </Styled.SectionHeader>
       <AudioDeviceSelect
         label={intl.formatMessage(intlMessages.microphoneLabel)}

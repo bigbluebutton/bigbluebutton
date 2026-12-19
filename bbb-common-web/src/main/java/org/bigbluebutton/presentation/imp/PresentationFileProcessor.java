@@ -37,7 +37,6 @@ public class PresentationFileProcessor {
     private boolean generatePngs;
     private PageExtractor pageExtractor;
 
-    private long bigPdfSize;
     private long maxBigPdfPageSize;
 
     private TextFileCreator textFileCreator;
@@ -54,12 +53,9 @@ public class PresentationFileProcessor {
 
     private final ExecutorService executor;
     private final ExecutorService supervisor;
-    private volatile boolean processPresentation = false;
 
     // Cache entries name their files by page id and carry a manifest; entries of the older form are never read.
     static final String CACHE_KEY_SUFFIX = ".v2.tar.gz";
-
-    private BlockingQueue<UploadedPresentation> presentations = new LinkedBlockingQueue<UploadedPresentation>();
 
     public PresentationFileProcessor(int numConversionThreads) {
         executor = Executors.newFixedThreadPool(numConversionThreads);
@@ -361,11 +357,7 @@ public class PresentationFileProcessor {
     }
 
     private void sendFailedToCountPageMessage(CountingPageException e, UploadedPresentation pres) {
-        ConversionUpdateMessage.MessageBuilder builder = new ConversionUpdateMessage.MessageBuilder(pres);
-
         if (e.getExceptionType() == CountingPageException.ExceptionType.PAGE_COUNT_EXCEPTION) {
-            builder.messageKey(ConversionMessageConstants.PAGE_COUNT_FAILED_KEY);
-
             Map<String, Object> logData = new HashMap<>();
             logData.put("podId", pres.getPodId());
             logData.put("meetingId", pres.getMeetingId());
@@ -386,10 +378,6 @@ public class PresentationFileProcessor {
             notifier.sendDocConversionProgress(progress);
 
         } else if (e.getExceptionType() == CountingPageException.ExceptionType.PAGE_EXCEEDED_EXCEPTION) {
-            builder.numberOfPages(e.getPageCount());
-            builder.maxNumberPages(e.getMaxNumberOfPages());
-            builder.messageKey(ConversionMessageConstants.PAGE_COUNT_EXCEEDED_KEY);
-
             Map<String, Object> logData = new HashMap<String, Object>();
             logData.put("podId", pres.getPodId());
             logData.put("meetingId", pres.getMeetingId());
@@ -413,34 +401,6 @@ public class PresentationFileProcessor {
         }
     }
 
-    public void start() {
-        log.info("Ready to process presentation files!");
-
-        try {
-            processPresentation = true;
-
-            Runnable messageProcessor = new Runnable() {
-                public void run() {
-                    while (processPresentation) {
-                        try {
-                            UploadedPresentation pres = presentations.take();
-                            processUploadedPresentation(pres);
-                        } catch (InterruptedException e) {
-                            log.warn("Error while taking presentation file from queue.");
-                        }
-                    }
-                }
-            };
-            executor.submit(messageProcessor);
-        } catch (Exception e) {
-            log.error("Error processing presentation file:", e);
-        }
-    }
-
-    public void stop() {
-        processPresentation = false;
-    }
-
     public void setSlidesGenerationProgressNotifier(SlidesGenerationProgressNotifier notifier) {
         this.notifier = notifier;
     }
@@ -457,16 +417,8 @@ public class PresentationFileProcessor {
         this.generatePngs = generatePngs;
     }
 
-    public void setBigPdfSize(long bigPdfSize) {
-        this.bigPdfSize = bigPdfSize;
-    }
-
     public void setMaxBigPdfPageSize(long maxBigPdfPageSize) {
         this.maxBigPdfPageSize = maxBigPdfPageSize;
-    }
-
-    public void setSvgImagesRequired(boolean svgImagesRequired) {
-        this.svgImagesRequired = svgImagesRequired;
     }
 
     public void setThumbnailCreator(ThumbnailCreator thumbnailCreator) {

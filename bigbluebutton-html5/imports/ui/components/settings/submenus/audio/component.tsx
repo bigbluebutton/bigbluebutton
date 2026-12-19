@@ -1,6 +1,8 @@
 import React from 'react';
+import { BBBTypography } from '@bigbluebutton/bbb-ui-components-react/Typography';
 import { defineMessages, injectIntl } from 'react-intl';
 import BaseMenu from '../base/component';
+import SubMenusStyle from '../styles';
 import Styled from './styles';
 import {
   AudioFilterMode, AudioFilterOption, AudioMenuProps, AudioMenuSection, AudioMenuState,
@@ -273,17 +275,17 @@ class AudioMenu extends BaseMenu {
     const { intl } = this.props;
 
     return (
-      <>
-        <Styled.AudioTitle id={AUDIO_SECTION_TITLE_ID}>
-          {intl.formatMessage(intlMessages.audioTabTitle)}
-        </Styled.AudioTitle>
-        <Styled.AudioSubtitle>
-          {intl.formatMessage(intlMessages.audioTabSubtitle)}
-        </Styled.AudioSubtitle>
-        <Styled.Form>
-          {this.renderAudioFilters()}
-        </Styled.Form>
-      </>
+      <SubMenusStyle.Section>
+        <SubMenusStyle.Group>
+          <BBBTypography variant="selected" as="h3" id={AUDIO_SECTION_TITLE_ID}>
+            {intl.formatMessage(intlMessages.audioTabTitle)}
+          </BBBTypography>
+          <BBBTypography as="h4">
+            {intl.formatMessage(intlMessages.audioTabSubtitle)}
+          </BBBTypography>
+        </SubMenusStyle.Group>
+        {this.renderAudioFilters()}
+      </SubMenusStyle.Section>
     );
   }
 
@@ -340,11 +342,11 @@ class AudioMenu extends BaseMenu {
     );
 
     if (!showProcessing) {
-      return <Styled.AudioMenuContainer>{deviceTest}</Styled.AudioMenuContainer>;
+      return <SubMenusStyle.Section>{deviceTest}</SubMenusStyle.Section>;
     }
 
     return (
-      <Styled.AudioMenuContainer>
+      <SubMenusStyle.Section>
         {this.renderSectionTabs()}
         <div
           role="tabpanel"
@@ -353,7 +355,7 @@ class AudioMenu extends BaseMenu {
         >
           {selectedSection === 'processing' ? this.renderProcessing() : deviceTest}
         </div>
-      </Styled.AudioMenuContainer>
+      </SubMenusStyle.Section>
     );
   }
 }

@@ -18,7 +18,8 @@ const colorGrayBorder = `var(--color-gray-border, ${colorGray})`;
 const colorGrayDark = 'var(--color-gray-dark, #06172A)';
 const colorGrayDarkBorder = `var(--color-gray-dark-border, ${colorGrayDark})`;
 const colorGrayDarkSurface = `var(--color-gray-dark-surface, ${colorGrayDark})`;
-const colorGrayLight = 'var(--color-gray-light, #8B9AA8)';
+const colorGrayLight = 'var(--color-gray-light, #5B6A78)';
+const colorGrayLightText = `var(--color-gray-light-text, ${colorGrayLight})`;
 const colorGrayLightBorder = `var(--color-gray-light-border, ${colorGrayLight})`;
 const colorGrayLightSurface = `var(--color-gray-light-surface, ${colorGrayLight})`;
 const colorGrayLighter = 'var(--color-gray-lighter, #A7B3BD)';
@@ -27,7 +28,7 @@ const colorGrayLighterText = `var(--color-gray-lighter-text, ${colorGrayLighter}
 const colorGrayLightest = 'var(--color-gray-lightest, #D4D9DF)';
 const colorGrayLightestBorder = `var(--color-gray-lightest-border, ${colorGrayLightest})`;
 const colorGrayLightestText = `var(--color-gray-lightest-text, ${colorGrayLightest})`;
-const colorGrayIcons = 'var(--color-gray-icons, #909CAF)';
+const colorGrayIcons = 'var(--color-gray-icons, #717C91)';
 const colorGrayUserListToolbar = 'var(--color-gray-user-list-toolbar, #F4F6FA)';
 
 const colorBorder = 'var(--color-border, #B8C9D8)';
@@ -41,6 +42,9 @@ const colorBlueLightestBorder = `var(--color-blue-lightest-border, ${colorBlueLi
 const colorBlueAux = 'var(--color-blue-aux, #E5EFFB)';
 const colorInfoBannerBg = 'var(--color-info-banner-bg, #e8f0fe)';
 const colorBlueDark = 'var(--color-blue-dark, #0F4D9D)';
+// Text drawn in the dark blue. --color-blue-dark itself is also a button background
+// under white text, so the dark theme re-values only this text role.
+const colorBlueDarkText = `var(--color-blue-dark-text, ${colorBlueDark})`;
 const colorBlueLightestChannel = '228 236 242';
 const colorBlueLighterChannel = '146 188 234';
 
@@ -48,7 +52,7 @@ const colorTransparent = 'var(--color-transparent, #ff000000)';
 
 const colorUserModerator = 'var(--color-user-moderator, #7B209F)';
 const colorUserYou = 'var(--color-user-you, #19237C)';
-const colorUserViewer = 'var(--color-user-viewer, #2296C9)';
+const colorUserViewer = 'var(--color-user-viewer, #1A7AA6)';
 
 const colorPrimary = 'var(--color-primary, #0F70D7)';
 const colorStandout = 'var(--color-standout, #A16207)';
@@ -101,6 +105,8 @@ const colorTextStrong = 'var(--color-text-strong, #2d2d2d)';
 const colorTextEmphasis = 'var(--color-text-emphasis, #333333)';
 const colorTextSecondary = 'var(--color-text-secondary, #666666)';
 const itemFocusBorder = `var(--item-focus-border, ${colorPrimary})`;
+const focusRingColor = `var(--focus-ring-color, ${colorPrimary})`;
+const activeFocusRingColor = `var(--active-focus-ring-color, ${colorWhite})`;
 
 const btnDefaultColor = `var(--btn-default-color, ${colorGray})`;
 const btnDefaultColorSurface = `var(--btn-default-color-surface, ${btnDefaultColor})`;
@@ -299,6 +305,7 @@ export {
   colorGrayDarkBorder,
   colorGrayDarkSurface,
   colorGrayLight,
+  colorGrayLightText,
   colorGrayLightBorder,
   colorGrayLightSurface,
   colorGrayLighter,
@@ -325,6 +332,7 @@ export {
   colorBlueAux,
   colorInfoBannerBg,
   colorBlueDark,
+  colorBlueDarkText,
   colorPrimary,
   colorStandout,
   colorDanger,
@@ -354,6 +362,8 @@ export {
   listItemBgHover,
   colorTipBg,
   itemFocusBorder,
+  focusRingColor,
+  activeFocusRingColor,
   btnDefaultColor,
   btnDefaultColorSurface,
   btnDefaultBg,

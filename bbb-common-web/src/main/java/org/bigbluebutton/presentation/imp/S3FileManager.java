@@ -74,48 +74,24 @@ public class S3FileManager {
         return hashString.toString();
     }
 
-    public String getAccessKeyId() {
-        return accessKeyId;
-    }
-
     public void setAccessKeyId(String accessKeyId) {
         this.accessKeyId = accessKeyId;
-    }
-
-    public String getAccessKeySecret() {
-        return accessKeySecret;
     }
 
     public void setAccessKeySecret(String accessKeySecret) {
         this.accessKeySecret = accessKeySecret;
     }
 
-    public String getBucketName() {
-        return bucketName;
-    }
-
     public void setBucketName(String bucketName) {
         this.bucketName = bucketName;
-    }
-
-    public String getRegion() {
-        return region;
     }
 
     public void setRegion(String region) {
         this.region = region;
     }
 
-    public String getEndpointUrl() {
-        return endpointUrl;
-    }
-
     public void setEndpointUrl(String endpointUrl) {
         this.endpointUrl = endpointUrl;
-    }
-
-    public boolean isPathStyleAccess() {
-        return pathStyleAccess;
     }
 
     public void setPathStyleAccess(boolean pathStyleAccess) {

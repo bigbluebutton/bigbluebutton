@@ -23,14 +23,17 @@ class TestEvents < Minitest::Test
 
     BigBlueButton::EDL::Video.enforce_cut_lengths(edl, 25)
 
-    assert_equal(2, edl.length)
+    assert_equal(3, edl.length)
     assert_equal(0, edl[0][:timestamp])
-    # In this special case, it deletes the original first entry, but then offsets start timestamps
-    # back to 0, which can result in negative video timestamps
-    assert_equal(2, edl[0][:areas][:webcam].length)
+    assert_equal(1, edl[0][:areas][:webcam].length)
     assert_equal({ timestamp: 0, filename: 'a' }, edl[0][:areas][:webcam][0])
-    assert_equal({ timestamp: -10, filename: 'b' }, edl[0][:areas][:webcam][1])
-    assert_equal(10_000, edl[1][:timestamp])
+    # In this special case, the cut is pushed back to the minimum cut length (80ms at 25fps) and the
+    # video start timestamps are offset to match, so none of them become negative
+    assert_equal(80, edl[1][:timestamp])
+    assert_equal(2, edl[1][:areas][:webcam].length)
+    assert_equal({ timestamp: 80, filename: 'a' }, edl[1][:areas][:webcam][0])
+    assert_equal({ timestamp: 70, filename: 'b' }, edl[1][:areas][:webcam][1])
+    assert_equal(10_000, edl[2][:timestamp])
   end
 
   def test_enforce_cut_lengths_short_cut_middle

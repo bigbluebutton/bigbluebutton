@@ -11,12 +11,14 @@ import {
   colorPrimary,
   colorText,
   colorWhiteSurface,
+  focusRingColor,
 } from '/imports/ui/stylesheets/styled-components/palette';
 import {
   smPaddingX,
   xsPadding,
   borderRadius,
   borderSize,
+  borderSizeSmall,
 } from '/imports/ui/stylesheets/styled-components/general';
 import { fontSizeBase } from '/imports/ui/stylesheets/styled-components/typography';
 import TextareaAutosize from 'react-autosize-textarea';
@@ -98,6 +100,11 @@ const SendButton = styled(Button)`
   align-self: center;
   font-size: 0.9rem;
   height: 100%;
+
+  &.Mui-focusVisible {
+    outline: ${borderSize} solid ${focusRingColor};
+    outline-offset: ${borderSizeSmall};
+  }
 
   & > span {
     height: 100%;
