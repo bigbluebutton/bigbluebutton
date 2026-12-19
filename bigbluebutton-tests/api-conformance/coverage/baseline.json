@@ -9,16 +9,16 @@
   "packages": {
     "org.bigbluebutton.api": {
       "methods": {
-        "covered": 292,
-        "missed": 16
+        "covered": 295,
+        "missed": 14
       },
       "lines": {
-        "covered": 1836,
-        "missed": 223
+        "covered": 1861,
+        "missed": 206
       },
       "branches": {
-        "covered": 598,
-        "missed": 173
+        "covered": 606,
+        "missed": 167
       },
       "reached": [
         "ApiErrors#<init>",
@@ -145,6 +145,8 @@
         "MeetingService#userLeft",
         "MeetingService#userLockedInMeeting",
         "MeetingService#userRoleChanged",
+        "MeetingService#userSharedWebcam",
+        "MeetingService#userUnsharedWebcam",
         "MeetingService#validateTextTrackSingleUseToken",
         "MeetingService$1#<init>",
         "MeetingService$2#<init>",
@@ -250,6 +252,7 @@
         "ParamsProcessorUtil#setDisabledFeatures",
         "ParamsProcessorUtil#setEndWhenNoModerator",
         "ParamsProcessorUtil#setEndWhenNoModeratorDelayInMinutes",
+        "ParamsProcessorUtil#setExtractPresentationSpeakerNotes",
         "ParamsProcessorUtil#setGetJoinUrlUserdataBlocklist",
         "ParamsProcessorUtil#setGraphqlApiUrl",
         "ParamsProcessorUtil#setGraphqlWebsocketUrl",
@@ -317,16 +320,16 @@
     },
     "org.bigbluebutton.api.domain": {
       "methods": {
-        "covered": 281,
-        "missed": 6
+        "covered": 285,
+        "missed": 4
       },
       "lines": {
-        "covered": 681,
-        "missed": 15
+        "covered": 692,
+        "missed": 10
       },
       "branches": {
-        "covered": 77,
-        "missed": 13
+        "covered": 79,
+        "missed": 11
       },
       "reached": [
         "BreakoutRoomsParams#<init>",
@@ -366,6 +369,7 @@
         "Meeting#getEndWhenNoModerator",
         "Meeting#getEndWhenNoModeratorDelayInMinutes",
         "Meeting#getExternalId",
+        "Meeting#getExtractPresentationSpeakerNotes",
         "Meeting#getGroups",
         "Meeting#getGuestPolicy",
         "Meeting#getHtml5PluginSdkVersion",
@@ -505,6 +509,7 @@
         "Meeting$Builder#withDialNumber",
         "Meeting$Builder#withDisabledFeatures",
         "Meeting$Builder#withDuration",
+        "Meeting$Builder#withExtractPresentationSpeakerNotes",
         "Meeting$Builder#withGroups",
         "Meeting$Builder#withGuestPolicy",
         "Meeting$Builder#withHtml5PluginSdkVersion",
@@ -564,6 +569,7 @@
         "RegisteredUser#<init>",
         "RegisteredUser#setGuestStatus",
         "User#<init>",
+        "User#addStream",
         "User#getClientType",
         "User#getExternalUserId",
         "User#getFullname",
@@ -583,6 +589,7 @@
         "User#isVoiceJoined",
         "User#joined",
         "User#left",
+        "User#removeStream",
         "User#setGuestStatus",
         "User#setLocked",
         "User#setRole",
@@ -690,12 +697,12 @@
     },
     "org.bigbluebutton.api.messaging.messages": {
       "methods": {
-        "covered": 27,
-        "missed": 7
+        "covered": 29,
+        "missed": 5
       },
       "lines": {
-        "covered": 188,
-        "missed": 34
+        "covered": 198,
+        "missed": 24
       },
       "branches": {
         "covered": 7,
@@ -728,7 +735,9 @@
         "UserLeft#<init>",
         "UserLockedInMeeting#<init>",
         "UserRoleChanged#<init>",
-        "UserStatusChanged#<init>"
+        "UserSharedWebcam#<init>",
+        "UserStatusChanged#<init>",
+        "UserUnsharedWebcam#<init>"
       ]
     },
     "org.bigbluebutton.api.model.request": {
@@ -1347,12 +1356,12 @@
         "missed": 2
       },
       "lines": {
-        "covered": 94,
-        "missed": 17
+        "covered": 96,
+        "missed": 15
       },
       "branches": {
-        "covered": 80,
-        "missed": 96
+        "covered": 82,
+        "missed": 94
       },
       "reached": [
         "JsonMsgToAkkaAppsBus#<init>",
@@ -1594,16 +1603,16 @@
     },
     "org.bigbluebutton.api2.meeting": {
       "methods": {
-        "covered": 48,
-        "missed": 7
+        "covered": 50,
+        "missed": 5
       },
       "lines": {
-        "covered": 116,
-        "missed": 10
+        "covered": 118,
+        "missed": 8
       },
       "branches": {
-        "covered": 43,
-        "missed": 11
+        "covered": 45,
+        "missed": 9
       },
       "reached": [
         "OldMeetingMsgHdlrActor#<init>",
@@ -1622,6 +1631,8 @@
         "OldMeetingMsgHdlrActor#handlePresenterUnassignedEvtMsg",
         "OldMeetingMsgHdlrActor#handleRecordingStatusChangedEvtMsg",
         "OldMeetingMsgHdlrActor#handleSetPresentationDownloadableEvtMsg",
+        "OldMeetingMsgHdlrActor#handleUserBroadcastCamStartedEvtMsg",
+        "OldMeetingMsgHdlrActor#handleUserBroadcastCamStoppedEvtMsg",
         "OldMeetingMsgHdlrActor#handleUserJoinedMeetingEvtMsg",
         "OldMeetingMsgHdlrActor#handleUserLeftMeetingEvtMsg",
         "OldMeetingMsgHdlrActor#handleUserLockedInMeetingEvtMsg",
@@ -1706,28 +1717,29 @@
     "org.bigbluebutton.presentation": {
       "methods": {
         "covered": 115,
-        "missed": 11
+        "missed": 12
       },
       "lines": {
-        "covered": 426,
-        "missed": 71
+        "covered": 427,
+        "missed": 72
       },
       "branches": {
-        "covered": 74,
-        "missed": 26
+        "covered": 75,
+        "missed": 31
       },
       "reached": [
         "DocumentConversionServiceImp#<clinit>",
         "DocumentConversionServiceImp#<init>",
         "DocumentConversionServiceImp#isRateLimited",
+        "DocumentConversionServiceImp#isSpeakerNotesExtractionEnabled",
         "DocumentConversionServiceImp#processDocument",
         "DocumentConversionServiceImp#processDocumentStart",
         "DocumentConversionServiceImp#sendDocConversionFailedOnMimeType",
         "DocumentConversionServiceImp#sendDocConversionRequestReceived",
         "DocumentConversionServiceImp#setBbbWebApiGWApp",
         "DocumentConversionServiceImp#setConversionRateLimiter",
-        "DocumentConversionServiceImp#setExtractPresentationSpeakerNotes",
         "DocumentConversionServiceImp#setMaxPageConversionTime",
+        "DocumentConversionServiceImp#setMeetingService",
         "DocumentConversionServiceImp#setOfficeToPdfConversionService",
         "DocumentConversionServiceImp#setPresentationFileProcessor",
         "DocumentConversionServiceImp#setSlidesGenerationProgressNotifier",
@@ -1787,7 +1799,6 @@
         "SupportedFileTypes#isImageFile",
         "SupportedFileTypes#isOfficeFile",
         "SupportedFileTypes#isPdfFile",
-        "SupportedFileTypes#isPresentationFile",
         "SupportedFileTypes#isPresentationMimeTypeValid",
         "SupportedFileTypes$1#<init>",
         "SupportedFileTypes$2#<init>",
@@ -1840,12 +1851,12 @@
         "missed": 4
       },
       "lines": {
-        "covered": 140,
-        "missed": 58
+        "covered": 141,
+        "missed": 57
       },
       "branches": {
-        "covered": 25,
-        "missed": 25
+        "covered": 26,
+        "missed": 24
       },
       "reached": [
         "AbstractCommandHandler#<clinit>",
@@ -1904,12 +1915,12 @@
         "missed": 30
       },
       "lines": {
-        "covered": 1245,
-        "missed": 482
+        "covered": 1250,
+        "missed": 477
       },
       "branches": {
-        "covered": 262,
-        "missed": 254
+        "covered": 265,
+        "missed": 251
       },
       "reached": [
         "CountingPageException#<init>",
@@ -2672,16 +2683,16 @@
   },
   "total": {
     "methods": {
-      "covered": 2198,
-      "missed": 185
+      "covered": 2209,
+      "missed": 178
     },
     "lines": {
-      "covered": 9718,
-      "missed": 1708
+      "covered": 9775,
+      "missed": 1667
     },
     "branches": {
-      "covered": 3109,
-      "missed": 2201
+      "covered": 3128,
+      "missed": 2190
     }
   }
 }
