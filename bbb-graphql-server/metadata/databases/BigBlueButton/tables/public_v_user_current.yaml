@@ -204,6 +204,7 @@ select_permissions:
         - inactivityWarningDisplay
         - inactivityWarningTimeoutSecs
         - requestedUnmuteByMod
+        - unmuteRequestId
         - requestedPresenter
         - bot
         - isDialIn
@@ -290,6 +291,7 @@ select_permissions:
         - registeredAt
         - registeredOn
         - requestedUnmuteByMod
+        - unmuteRequestId
         - requestedPresenter
         - role
         - speechLocale
