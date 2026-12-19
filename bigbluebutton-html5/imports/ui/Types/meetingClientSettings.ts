@@ -734,6 +734,7 @@ export interface Presentation {
 }
 
 export interface MirroredFromBbbcore {
+  allowPptxAnimationExpansion: boolean
   uploadSizeMax: number
   uploadPagesMax: number
 }

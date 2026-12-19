@@ -1,4 +1,5 @@
 import React, { Component } from 'react';
+import { v4 as uuid } from 'uuid';
 import PropTypes from 'prop-types';
 import { defineMessages, injectIntl } from 'react-intl';
 import deviceInfo from '/imports/utils/deviceInfo';
@@ -140,6 +141,18 @@ const intlMessages = defineMessages({
     id: 'app.mediaSharing.modal.share',
     description: 'Label for the share button in the sharing media modal',
   },
+  expandAnimations: {
+    id: 'app.presentationUploader.expandAnimations',
+    description: 'Choose which PPTX files to expand during upload',
+  },
+  uploadPptx: {
+    id: 'app.presentationUploder.uploadLabel',
+    description: 'Upload the selected PPTX files',
+  },
+  cancelPptx: {
+    id: 'app.presentationUploder.dismissLabel',
+    description: 'Cancel the selected PPTX files',
+  },
 });
 
 class PresentationUploader extends Component {
@@ -149,6 +162,7 @@ class PresentationUploader extends Component {
     this.state = {
       presentations: props.presentations,
       activeThumbnailId: null, // Initialize activeThumbnailId
+      pendingPptxFiles: [],
     };
 
     this.hasError = null;
@@ -159,6 +173,9 @@ class PresentationUploader extends Component {
     this.handleRemove = this.handleRemove.bind(this);
     this.handleCurrentChange = this.handleCurrentChange.bind(this);
     this.handleDownloadingOfPresentation = this.handleDownloadingOfPresentation.bind(this);
+    this.handleSelectedFiles = this.handleSelectedFiles.bind(this);
+    this.handlePptxUpload = this.handlePptxUpload.bind(this);
+    this.handlePptxCancel = this.handlePptxCancel.bind(this);
     // renders
     this.renderDropzone = this.renderDropzone.bind(this);
     this.renderPicDropzone = this.renderPicDropzone.bind(this);
@@ -472,6 +489,53 @@ class PresentationUploader extends Component {
     exportPresentation(item.presentationId, fileStateType);
   }
 
+  handleSelectedFiles(files, rejectedFiles) {
+    const { handleFiledrop, intl } = this.props;
+    const { mirroredFromBBBCore } = window.meetingClientSettings.public.presentation;
+    if (mirroredFromBBBCore?.allowPptxAnimationExpansion !== true) {
+      handleFiledrop(files, rejectedFiles, this, intl, intlMessages);
+      return;
+    }
+
+    const pptxFiles = files.filter((file) => /\.pptx$/i.test(file.name));
+    const otherFiles = files.filter((file) => !/\.pptx$/i.test(file.name));
+
+    if (otherFiles.length || rejectedFiles.length) {
+      handleFiledrop(otherFiles, rejectedFiles, this, intl, intlMessages);
+    }
+
+    if (pptxFiles.length) {
+      const entries = pptxFiles.map((file) => ({ id: uuid(), file, expand: false }));
+      this.setState(({ pendingPptxFiles }) => ({
+        pendingPptxFiles: pendingPptxFiles.concat(entries),
+      }));
+    }
+  }
+
+  handleAnimationChange(id, checked) {
+    this.setState(({ pendingPptxFiles }) => ({
+      pendingPptxFiles: pendingPptxFiles.map((entry) => (
+        entry.id === id ? { ...entry, expand: checked } : entry
+      )),
+    }));
+  }
+
+  handlePptxUpload() {
+    const { handleFiledrop, intl } = this.props;
+    const { pendingPptxFiles } = this.state;
+    if (!pendingPptxFiles.length) return;
+
+    this.setState({ pendingPptxFiles: [] }, () => {
+      const files = pendingPptxFiles.map(({ file }) => file);
+      const filesToExpand = pendingPptxFiles.filter(({ expand }) => expand).map(({ file }) => file);
+      handleFiledrop(files, [], this, intl, intlMessages, filesToExpand);
+    });
+  }
+
+  handlePptxCancel() {
+    this.setState({ pendingPptxFiles: [] });
+  }
+
   deepMergeUpdateFileKey(id, key, value) {
     const applyValue = (toUpdate) => update(toUpdate, { $merge: value });
     this.updateFileKey(id, key, applyValue, '$apply');
@@ -649,7 +713,6 @@ class PresentationUploader extends Component {
     const {
       intl,
       fileValidMimeTypes,
-      handleFiledrop,
     } = this.props;
 
     return (
@@ -662,7 +725,7 @@ class PresentationUploader extends Component {
         activeClassName="dropzoneActive"
         accept={fileValidMimeTypes.map((fileValid) => fileValid.extension)}
         disablepreview="true"
-        onDrop={(files, files2) => handleFiledrop(files, files2, this, intl, intlMessages)}
+        onDrop={this.handleSelectedFiles}
       >
         <Styled.UploadIcon />
         <Styled.DropzoneMessage>
@@ -761,6 +824,7 @@ class PresentationUploader extends Component {
     if (!isPresenter) return null;
     const {
       activeThumbnailId,
+      pendingPptxFiles,
     } = this.state;
 
     return (
@@ -768,6 +832,42 @@ class PresentationUploader extends Component {
         <Styled.UploadScrollArea>
           {isMobile ? this.renderPicDropzone() : null}
           {this.renderDropzone()}
+          {pendingPptxFiles.length > 0 && (
+            <Styled.AnimationOptions data-test="pptxAnimationOptions">
+              <Styled.AnimationOptionsLabel>
+                {intl.formatMessage(intlMessages.expandAnimations)}
+              </Styled.AnimationOptionsLabel>
+              <Styled.AnimationFiles>
+                {pendingPptxFiles.map(({ id, file, expand }) => (
+                  <li key={id}>
+                    <Styled.AnimationOption>
+                      <input
+                        type="checkbox"
+                        checked={expand}
+                        onChange={(event) => this.handleAnimationChange(id, event.target.checked)}
+                        data-test="expandPptxAnimations"
+                      />
+                      <span>{file.name}</span>
+                    </Styled.AnimationOption>
+                  </li>
+                ))}
+              </Styled.AnimationFiles>
+              <Styled.AnimationActions>
+                <BBButton
+                  variant="secondary"
+                  label={intl.formatMessage(intlMessages.cancelPptx)}
+                  onClick={this.handlePptxCancel}
+                  dataTest="cancelPptxUpload"
+                />
+                <BBButton
+                  variant="primary"
+                  label={intl.formatMessage(intlMessages.uploadPptx)}
+                  onClick={this.handlePptxUpload}
+                  dataTest="confirmPptxUpload"
+                />
+              </Styled.AnimationActions>
+            </Styled.AnimationOptions>
+          )}
           {fileUploadConstraintsHint ? this.renderExtraHint() : null}
           {this.renderExternalUpload()}
           {this.renderPresentationList()}

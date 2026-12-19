@@ -110,20 +110,21 @@ trait SystemConfiguration {
   lazy val clientSettingsPathOverride = Try(config.getString("client.clientSettingsOverrideFilePath")).getOrElse(
     "/etc/bigbluebutton/bbb-html5.yml"
   )
-  // Strict validation flag - single source of truth, shared with bbb-web. Read directly from
-  // bbb-web's properties so one setting controls both the bbb-web create rejection and this
-  // akka-apps boot refusal (no separate akka flag to drift out of sync). Defaults to false.
-  lazy val clientSettingsOverrideStrictValidation: Boolean = Try {
+  // Server policies shared with bbb-web. Missing or unreadable properties default to false.
+  private def webFlag(name: String): Boolean = Try {
     val propsFile = new java.io.File("/etc/bigbluebutton/bbb-web.properties")
     if (!propsFile.exists()) false
     else {
       val props = new java.util.Properties()
       val in = new java.io.FileInputStream(propsFile)
       try props.load(in) finally in.close()
-      "true".equalsIgnoreCase(props.getProperty("clientSettingsOverrideStrictValidation", "false").trim)
+      "true".equalsIgnoreCase(props.getProperty(name, "false").trim)
     }
     // A read failure must never take down boot - default to lenient (false).
   }.getOrElse(false)
+
+  lazy val clientSettingsOverrideStrictValidation: Boolean = webFlag("clientSettingsOverrideStrictValidation")
+  lazy val allowPptxAnimationExpansion: Boolean = webFlag("allowPptxAnimationExpansion")
 
   // Grab the "interface" parameter from the http config
   val httpHost = config.getString("http.interface")
