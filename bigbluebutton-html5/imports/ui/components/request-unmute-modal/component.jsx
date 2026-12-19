@@ -70,30 +70,32 @@ const RequestUnmuteComponent = ({
       priority="high"
       title={intl.formatMessage(intlMessages.modalTitle)}
       onRequestClose={handleDeny}
+      footerContent={(
+        <>
+          <Styled.FooterButton
+            label={denyLabel}
+            dataTest="denyUnmute"
+            iconStart={isSmallViewport ? undefined : <Icon iconName="mute" />}
+            labelOverflow={isSmallViewport ? 'wrap' : undefined}
+            onClick={handleDeny}
+            variant="secondary"
+            color="danger"
+          />
+          <Styled.FooterButton
+            label={intl.formatMessage(intlMessages.confirmButtonLabel)}
+            dataTest="confirmUnmute"
+            iconStart={isSmallViewport ? undefined : <Icon iconName="unmute" />}
+            labelOverflow={isSmallViewport ? 'wrap' : undefined}
+            onClick={handleConfirm}
+            variant="primary"
+            color="default"
+          />
+        </>
+      )}
     >
       <Styled.Subtitle>
         <FormattedMessage {...intlMessages.modalSubtitle} />
       </Styled.Subtitle>
-      <Styled.RequestModalContent>
-        <Styled.RequestButton
-          label={intl.formatMessage(intlMessages.confirmButtonLabel)}
-          dataTest="confirmUnmute"
-          iconStart={isSmallViewport ? undefined : <Icon iconName="unmute" />}
-          labelOverflow={isSmallViewport ? 'wrap' : undefined}
-          onClick={handleConfirm}
-          variant="primary"
-          color="default"
-        />
-        <Styled.RequestButton
-          label={denyLabel}
-          dataTest="denyUnmute"
-          iconStart={isSmallViewport ? undefined : <Icon iconName="mute" />}
-          labelOverflow={isSmallViewport ? 'wrap' : undefined}
-          onClick={handleDeny}
-          variant="secondary"
-          color="danger"
-        />
-      </Styled.RequestModalContent>
     </ModalSimple>
   );
 };
