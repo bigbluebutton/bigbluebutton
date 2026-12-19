@@ -3,6 +3,7 @@ import { injectIntl } from 'react-intl';
 import { DataGrid } from '@mui/x-data-grid';
 import ReactMarkdown from 'react-markdown';
 import UserAvatar from './UserAvatar';
+import { LINK_PROTOCOLS, toSafeUrl } from '../safeUrl';
 
 // Type of pluginUserData is of the form: {
 //  columnTitle: string;
@@ -130,7 +131,12 @@ const PluginsTable = (props) => {
             img: ({
               node, src, alt, ...restProps
             }) => (
-              <a href={src} target="_blank" rel="noopener noreferrer" className="block border border-gray-300">
+              <a
+                href={toSafeUrl(src, LINK_PROTOCOLS) || undefined}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block border border-gray-300"
+              >
                 <img
                   src={src}
                   alt={alt}
