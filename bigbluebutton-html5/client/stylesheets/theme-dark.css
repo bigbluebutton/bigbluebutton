@@ -261,6 +261,7 @@
   --color-gray-lighter-surface: var(--color-gray-lighter-surface-dark-theme, #444e57);
   --color-gray-lighter-text: var(--color-gray-lighter-text-dark-theme, #b1aca4);
   --color-gray-light: var(--color-gray-light-dark-theme, #FFFFFF);
+  --color-gray-light-text: var(--color-gray-light-text-dark-theme, #b1aca4);
   --color-gray-light-border: var(--color-gray-light-border-dark-theme, #52575a);
   --color-gray-light-surface: var(--color-gray-light-surface-dark-theme, #4f5b66);
   --color-gray: var(--color-gray-dark-theme, #FFFFFF);

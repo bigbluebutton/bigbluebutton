@@ -19,6 +19,7 @@ const colorGrayDark = 'var(--color-gray-dark, #06172A)';
 const colorGrayDarkBorder = `var(--color-gray-dark-border, ${colorGrayDark})`;
 const colorGrayDarkSurface = `var(--color-gray-dark-surface, ${colorGrayDark})`;
 const colorGrayLight = 'var(--color-gray-light, #5B6A78)';
+const colorGrayLightText = `var(--color-gray-light-text, ${colorGrayLight})`;
 const colorGrayLightBorder = `var(--color-gray-light-border, ${colorGrayLight})`;
 const colorGrayLightSurface = `var(--color-gray-light-surface, ${colorGrayLight})`;
 const colorGrayLighter = 'var(--color-gray-lighter, #A7B3BD)';
@@ -304,6 +305,7 @@ export {
   colorGrayDarkBorder,
   colorGrayDarkSurface,
   colorGrayLight,
+  colorGrayLightText,
   colorGrayLightBorder,
   colorGrayLightSurface,
   colorGrayLighter,
