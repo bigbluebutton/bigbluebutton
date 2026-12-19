@@ -12,7 +12,7 @@ import {
   send,
   watchNetwork,
 } from '../chat/attachments';
-import { openPrivateChat, openPublicChat } from '../chat/util';
+import { clearPublicChat, openPrivateChat, openPublicChat } from '../chat/util';
 import { ELEMENT_WAIT_LONGER_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
 import { getMeetingInfo } from '../core/endpoints';
@@ -80,8 +80,7 @@ export class ChatAttachmentsRecording extends RecordedPlayback {
     await send(this.modPage.page, 'before clear');
     storedNames.beforeClear = await storedNameForLastMessage(this, attachmentNames.beforeClear);
     const beforeClear = (Date.now() - startedAt) / 1000;
-    await this.modPage.waitAndClick(e.chatOptions);
-    await this.modPage.waitAndClick(e.chatClear);
+    await clearPublicChat(this.modPage);
     await this.modPage.hasText(
       e.chatNotificationMessageText,
       'The public chat history has been cleared by a moderator',
