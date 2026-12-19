@@ -1,0 +1,44 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Three meta_ params are options for the meeting's recording, which
+# record-and-playback reads from the recording's metadata:
+# bbb-disable-recording-formats, the formats it doesn't process (a list
+# split at commas, each name trimmed and lower-cased), and
+# bbb-anonymize-chat, whether the processed chat hides viewers' names, and
+# bbb-anonymize-chat-moderators, whether it hides moderators' too when it
+# hides viewers' (true in any case; without them, bigbluebutton.yml's
+# anonymize_chat and anonymize_chat_moderators). The suite doesn't process
+# recordings. bbb-web's part is the meeting's metadata in redis
+# (create.redis.info), which the recording scripts copy into events.xml:
+# each value as create sent it.
+id: create.redis.recording-options
+title: create stores the recording options in the meeting's metadata in redis
+endpoint: create
+class: contract
+tags: [ci]
+requires: [akka, redis]
+steps:
+  - call: create
+    params:
+      meetingID: "${uid}"
+      name: Recording options
+      record: "true"
+      meta_bbb-disable-recording-formats: "presentation, Video"
+      meta_bbb-anonymize-chat: "TRUE"
+      meta_bbb-anonymize-chat-moderators: "false"
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  - redis: {key: "meeting:info:${intId}", within: 5s}
+    expect:
+      hash:
+        bbb-disable-recording-formats: "presentation, Video"
+        bbb-anonymize-chat: "TRUE"
+        bbb-anonymize-chat-moderators: "false"
+      ttl: -1
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}
