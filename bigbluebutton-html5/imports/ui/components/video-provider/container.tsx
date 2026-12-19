@@ -110,6 +110,7 @@ const VideoProviderContainer: React.FC<VideoProviderContainerProps> = (props) =>
       (uv) => (
         (
           (uv.type === VIDEO_TYPES.STREAM && uv.user.isModerator)
+          || (uv.type === VIDEO_TYPES.AUDIO_ONLY && uv.user.isModerator)
           || (uv.type === VIDEO_TYPES.GRID && uv.isModerator)
         )
         || uv.userId === currentUserId
