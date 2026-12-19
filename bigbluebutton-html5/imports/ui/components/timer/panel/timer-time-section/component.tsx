@@ -107,6 +107,14 @@ const intlMessages = defineMessages({
     id: 'app.timer.aria.addTimeName',
     description: 'Accessible name for quick-add buttons: visible label followed by the action',
   },
+  timeRemaining: {
+    id: 'app.timer.aria.timeRemaining',
+    description: 'Screen reader only text for the time left on a running timer: Time remaining: {time}',
+  },
+  timeElapsed: {
+    id: 'app.timer.aria.timeElapsed',
+    description: 'Screen reader only text for the time passed on a stopwatch: Time elapsed: {time}',
+  },
   hoursSingular: {
     id: 'app.timer.aria.hoursSingular',
     description: 'Accessible timer duration in hours, singular',
@@ -139,6 +147,7 @@ export interface TimerTimeSectionProps {
   time: number;
   isPaused: boolean;
   onSyncLocalTime?: (h: number, m: number, s: number) => void;
+  onFieldsDisabled?: () => void;
 }
 
 const TimerTimeSectionComponent: React.FC<TimerTimeSectionProps> = ({
@@ -147,6 +156,7 @@ const TimerTimeSectionComponent: React.FC<TimerTimeSectionProps> = ({
   time,
   isPaused,
   onSyncLocalTime,
+  onFieldsDisabled,
 }) => {
   const intl = useIntl();
   const [timerSetTime] = useMutation(TIMER_SET_TIME);
@@ -194,9 +204,7 @@ const TimerTimeSectionComponent: React.FC<TimerTimeSectionProps> = ({
     return intl.formatList(timeParts, { type: 'unit' });
   };
 
-  const [focusedUnit, setFocusedUnit] = useState<'hours' | 'minutes' | 'seconds' | null>(null);
   const [selectedUnit, setSelectedUnit] = useState<'hours' | 'minutes' | 'seconds' | null>(null);
-  const [focusedRunningValue, setFocusedRunningValue] = useState<number | null>(null);
   const [localHours, setLocalHours] = useState(0);
   const [localMinutes, setLocalMinutes] = useState(0);
   const [localSeconds, setLocalSeconds] = useState(0);
@@ -209,16 +217,21 @@ const TimerTimeSectionComponent: React.FC<TimerTimeSectionProps> = ({
   const [currentPresetIndex, setCurrentPresetIndex] = useState(0);
   const totalPresets = PRESET_SECONDS.length;
 
+  // The fields get disabled when the timer starts, and a disabled field cannot keep the focus.
+  // Remember during render, before the DOM changes, whether the focus was on one of them.
+  const wasRunningRef = useRef(running);
+  const focusWasOnFieldRef = useRef(false);
+  if (running && !wasRunningRef.current) {
+    const { activeElement } = document;
+    focusWasOnFieldRef.current = [hoursInputRef, minutesInputRef, secondsInputRef]
+      .some((ref) => ref.current !== null && ref.current === activeElement);
+  }
+  wasRunningRef.current = running;
+
   useEffect(() => {
-    if (!running) {
-      setFocusedRunningValue(null);
-    } else if (focusedUnit) {
-      const runningValues = {
-        hours: localHours,
-        minutes: localMinutes,
-        seconds: localSeconds,
-      };
-      setFocusedRunningValue(runningValues[focusedUnit]);
+    if (running && focusWasOnFieldRef.current) {
+      focusWasOnFieldRef.current = false;
+      onFieldsDisabled?.();
     }
   }, [running]);
 
@@ -260,9 +273,7 @@ const TimerTimeSectionComponent: React.FC<TimerTimeSectionProps> = ({
   };
 
   const handleHoursBlur = () => {
-    setFocusedUnit(null);
     setSelectedUnit(null);
-    setFocusedRunningValue(null);
     if (running) return;
     syncTimeWithBackend(localHours, localMinutes, localSeconds);
   };
@@ -284,9 +295,7 @@ const TimerTimeSectionComponent: React.FC<TimerTimeSectionProps> = ({
   };
 
   const handleMinutesBlur = () => {
-    setFocusedUnit(null);
     setSelectedUnit(null);
-    setFocusedRunningValue(null);
     if (running) return;
     syncTimeWithBackend(localHours, localMinutes, localSeconds);
   };
@@ -311,18 +320,14 @@ const TimerTimeSectionComponent: React.FC<TimerTimeSectionProps> = ({
   };
 
   const handleSecondsBlur = () => {
-    setFocusedUnit(null);
     setSelectedUnit(null);
-    setFocusedRunningValue(null);
     if (running) return;
     syncTimeWithBackend(localHours, localMinutes, localSeconds);
   };
 
-  const handleInputFocus = (unit: 'hours' | 'minutes' | 'seconds', value: number) => {
+  const handleInputFocus = (unit: 'hours' | 'minutes' | 'seconds') => {
     focusCaptureVersionRef.current += 1;
-    setFocusedUnit(unit);
     setSelectedUnit(unit);
-    setFocusedRunningValue(running ? value : null);
   };
 
   const changeTime = useCallback((amountInSeconds: number) => {
@@ -422,8 +427,8 @@ const TimerTimeSectionComponent: React.FC<TimerTimeSectionProps> = ({
         >
           {humanizeSeconds(timeInSeconds)}
         </Styled.TimerCurrent>
-        <span className="sr-only" data-test="stopwatchAccessibleTime">
-          {formatAccessibleDuration(timeInSeconds)}
+        <span className="sr-only" role="timer" aria-live="off" data-test="stopwatchAccessibleTime">
+          {intl.formatMessage(intlMessages.timeElapsed, { time: formatAccessibleDuration(timeInSeconds) })}
         </span>
       </>
     );
@@ -432,12 +437,6 @@ const TimerTimeSectionComponent: React.FC<TimerTimeSectionProps> = ({
   const displayedHours = running ? serverHours : localHours;
   const displayedMinutes = running ? serverMinutes : localMinutes;
   const displayedSeconds = running ? serverSeconds : localSeconds;
-  const exposedHours = focusedUnit === 'hours' && focusedRunningValue !== null
-    ? focusedRunningValue : displayedHours;
-  const exposedMinutes = focusedUnit === 'minutes' && focusedRunningValue !== null
-    ? focusedRunningValue : displayedMinutes;
-  const exposedSeconds = focusedUnit === 'seconds' && focusedRunningValue !== null
-    ? focusedRunningValue : displayedSeconds;
 
   return (
     <>
@@ -485,21 +484,19 @@ const TimerTimeSectionComponent: React.FC<TimerTimeSectionProps> = ({
           <Styled.TimeUnitContainer>
             <Styled.TimerInput
               aria-label={intl.formatMessage(intlMessages.hoursAriaLabel)}
-              aria-valuetext={String(exposedHours)}
-              aria-disabled={running}
+              aria-valuetext={String(displayedHours)}
               type="number"
-              readOnly={running}
-              value={String(exposedHours).padStart(2, '0')}
+              disabled={running}
+              value={String(displayedHours).padStart(2, '0')}
               max={MAX_HOURS}
               min="0"
               step="1"
               onChange={handleHoursChange}
               onBlur={handleHoursBlur}
-              onFocus={() => handleInputFocus('hours', displayedHours)}
+              onFocus={() => handleInputFocus('hours')}
               ref={hoursInputRef}
               data-test="timerHoursInput"
               isSelected={!running && selectedUnit === 'hours'}
-              tabIndex={0}
             />
             <Styled.InputArrows disabled={running} aria-hidden={running} isSelected={!running && selectedUnit === 'hours'}>
               <Styled.InputArrowButton
@@ -534,21 +531,19 @@ const TimerTimeSectionComponent: React.FC<TimerTimeSectionProps> = ({
           <Styled.TimeUnitContainer>
             <Styled.TimerInput
               aria-label={intl.formatMessage(intlMessages.minutesAriaLabel)}
-              aria-valuetext={String(exposedMinutes)}
-              aria-disabled={running}
+              aria-valuetext={String(displayedMinutes)}
               type="number"
-              readOnly={running}
-              value={String(exposedMinutes).padStart(2, '0')}
+              disabled={running}
+              value={String(displayedMinutes).padStart(2, '0')}
               max="59"
               min="0"
               step="1"
               onChange={handleMinutesChange}
               onBlur={handleMinutesBlur}
-              onFocus={() => handleInputFocus('minutes', displayedMinutes)}
+              onFocus={() => handleInputFocus('minutes')}
               ref={minutesInputRef}
               data-test="timerMinutesInput"
               isSelected={!running && selectedUnit === 'minutes'}
-              tabIndex={0}
             />
             <Styled.InputArrows disabled={running} aria-hidden={running} isSelected={!running && selectedUnit === 'minutes'}>
               <Styled.InputArrowButton
@@ -583,21 +578,19 @@ const TimerTimeSectionComponent: React.FC<TimerTimeSectionProps> = ({
           <Styled.TimeUnitContainer>
             <Styled.TimerInput
               aria-label={intl.formatMessage(intlMessages.secondsAriaLabel)}
-              aria-valuetext={String(exposedSeconds)}
-              aria-disabled={running}
+              aria-valuetext={String(displayedSeconds)}
               type="number"
-              readOnly={running}
-              value={String(exposedSeconds).padStart(2, '0')}
+              disabled={running}
+              value={String(displayedSeconds).padStart(2, '0')}
               max="59"
               min="0"
               step="1"
               onChange={handleSecondsChange}
               onBlur={handleSecondsBlur}
-              onFocus={() => handleInputFocus('seconds', displayedSeconds)}
+              onFocus={() => handleInputFocus('seconds')}
               ref={secondsInputRef}
               data-test="timerSecondsInput"
               isSelected={!running && selectedUnit === 'seconds'}
-              tabIndex={0}
             />
             <Styled.InputArrows disabled={running} aria-hidden={running} isSelected={!running && selectedUnit === 'seconds'}>
               <Styled.InputArrowButton
@@ -665,6 +658,11 @@ const TimerTimeSectionComponent: React.FC<TimerTimeSectionProps> = ({
           })}
         </Styled.TimerAddsRow>
       </Styled.TimeInputWrapper>
+      {running && (
+        <span className="sr-only" role="timer" aria-live="off" data-test="timerAccessibleTime">
+          {intl.formatMessage(intlMessages.timeRemaining, { time: formatAccessibleDuration(timeInSeconds) })}
+        </span>
+      )}
     </>
   );
 };
