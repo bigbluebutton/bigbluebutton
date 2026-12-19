@@ -433,6 +433,11 @@ export class LockViewers extends MultiUsers {
       1,
       'should contain one user on the user list for the second attendee',
     );
+    await this.userPage2.wasRemoved(
+      e.userListSearch,
+      'should not display the user list search for the locked second attendee',
+    );
+    await this.modPage.hasElement(e.userListSearch, 'should keep the user list search for the moderator');
     await this.userPage.waitAndClick(e.usersListSidebarButton);
     await this.userPage.hasElementCount(
       e.userListItem,
@@ -453,6 +458,29 @@ export class LockViewers extends MultiUsers {
       e.userListItem,
       2,
       'should contain two users on the user list for the second attendee',
+    );
+    await this.userPage2.hasElement(
+      e.userListSearch,
+      'should display the user list search again for the unlocked second attendee',
+    );
+
+    // lock the second attendee again in the middle of a search: the search is dropped with the search box
+    await this.userPage2.fill(e.userListSearch, 'no-such-participant');
+    await this.userPage2.hasText(
+      e.userListPanel,
+      e.noSearchResultsMessage,
+      'should tell the unlocked second attendee that no participant matches',
+    );
+    await attendeeRow.locator(e.moreOptionsUserItemButton).click();
+    await this.modPage.page.locator(`${e.unlockUserButton}:visible`).first().click();
+    await this.userPage2.wasRemoved(
+      e.userListSearch,
+      'should not display the user list search for the second attendee locked again',
+    );
+    await this.userPage2.hasElementCount(
+      e.userListItem,
+      1,
+      'should list the own row again, unfiltered, for the second attendee locked again',
     );
   }
 
