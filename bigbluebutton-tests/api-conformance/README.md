@@ -45,6 +45,7 @@ go run ./cmd/bbb-conform run --target my-server.yaml --cases ../cases \
 | `--target FILE` | The server to test (required). |
 | `--cases DIR` | Default `cases`. `--fixtures DIR` defaults to `fixtures` next to it. |
 | `--tags a,b` | Only cases with one of these tags. `--exclude-tags` drops cases with any of them. |
+| `--requires a,b` | Only cases that need one of these [capabilities](#a-case), counting those their steps add, e.g. `--requires clamav`. |
 | `--id glob,...` | Only cases whose ID matches, e.g. `--id 'create.*'`. |
 | `--parallel N` | Cases at once (default 4). Cases tagged `serial` run alone afterwards. |
 | `--golden DIR` | Compare each step with the reviewed recordings in DIR, e.g. `golden/bbb-web` (see [record](#recording-what-a-server-answers-record)). `--masks FILE` as for `diff`. |
