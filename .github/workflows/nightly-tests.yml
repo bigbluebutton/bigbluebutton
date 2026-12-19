@@ -13,11 +13,12 @@ name: "Nightly tests"
 # api-conformance-slow job runs the API conformance suite's slow cases (bigbluebutton-tests/
 # api-conformance: callback retries, expiry timing and an hour-long text-track token expiry,
 # about 85 minutes), which the per-PR gate leaves out, on the suite's Tier 1 stack built from
-# the same build's packages. The api-conformance-full-install job runs the rest of that suite,
-# its full-stack cases included (audio joined by a browser, through bigbluebutton-tests/
-# api-conformance/env/full-install/media), against a freshly installed server, as the chromium-*
-# jobs do. The report job merges the Playwright results into one HTML report per group (artifact
-# nightly-test-reports) and lists in its summary the tests that passed only on retry.
+# the same build's packages, then the cases that need ClamAV, with its daemon in the stack. The
+# api-conformance-full-install job runs the rest of that suite, its full-stack cases included
+# (audio joined by a browser, through bigbluebutton-tests/api-conformance/env/full-install/
+# media), against a freshly installed server, as the chromium-* jobs do. The report job merges
+# the Playwright results into one HTML report per group (artifact nightly-test-reports) and
+# lists in its summary the tests that passed only on retry.
 # Screenshot comparisons run as in the per-PR gate: GitHub sets CI=true on its runners, which skips
 # only the ones the suite wraps in `if (!CI)` (in options/options.ts and presentation/presentation.ts).
 #
@@ -270,7 +271,7 @@ jobs:
   api-conformance-slow:
     needs: find-build
     runs-on: ${{ vars.CI_HEAVY_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 120
+    timeout-minutes: 150
     defaults:
       run:
         working-directory: bigbluebutton-tests/api-conformance
@@ -309,8 +310,10 @@ jobs:
             cp "$ARTIFACTS/${p}"_*.deb env/.state/debs/
           done
           ls -l env/.state/debs
+      # With ClamAV's daemon, for the cases that need it.
       - name: Bring up Tier 1
-        run: make -C env up
+        id: up
+        run: make -C env up CLAMAV=1
       - name: Run the slow cases
         run: |
           vars=$(make -s -C env env)
@@ -320,12 +323,27 @@ jobs:
           go run ./cmd/bbb-conform run --target ../targets/bbb-web.yaml --cases ../cases \
             --golden ../golden/bbb-web --expect ../expectations/bbb-web.yaml \
             --tags slow --exclude-tags full-stack --fail-on-skip --junit ../out/junit.xml --json ../out/results.json
+      # The cases that need ClamAV, which the PR job's stack doesn't run
+      # (they are full-stack, as the full install has no daemon either).
+      - name: Run the ClamAV cases
+        if: ${{ !cancelled() && steps.up.outcome == 'success' }}
+        run: |
+          vars=$(make -s -C env env)
+          eval "$vars"
+          mkdir -p out/clamav
+          cd runner
+          go run ./cmd/bbb-conform run --target ../targets/bbb-web.yaml --cases ../cases \
+            --golden ../golden/bbb-web --expect ../expectations/bbb-web.yaml \
+            --requires clamav --exclude-tags slow --fail-on-skip --junit ../out/clamav/junit.xml --json ../out/clamav/results.json
       - name: Write the summary
         if: always()
         run: |
           [ -f out/results.json ] || exit 0
           # The counts, as an annotation on the run.
           jq -r '"::notice title=API conformance (slow)::" + ([.counts | to_entries[] | "\(.value) \(.key)"] | join(", "))' out/results.json
+          if [ -f out/clamav/results.json ]; then
+            jq -r '"::notice title=API conformance (ClamAV)::" + ([.counts | to_entries[] | "\(.value) \(.key)"] | join(", "))' out/clamav/results.json
+          fi
           cd runner
           go run ./cmd/bbb-conform gap --results ../out/results.json --md ../out/gap.md --html ../out/gap.html
           cat ../out/gap.md >> "$GITHUB_STEP_SUMMARY"

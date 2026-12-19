@@ -356,10 +356,11 @@ access for the first build.
 - **ClamAV.** `make up CLAMAV=1` runs the daemon where bbb-web looks for
   it; the `clamav-scan` profile turns scanning on. While the daemon runs,
   `make env` also sets `BBB_CLAMAV`, which gives the target the `clamav`
-  capability the scanning cases need (they are `full-stack`, so CI skips
-  them), and unsets it once the daemon stops. `clamav-scan-unreachable`
-  turns scanning on with no daemon, so every scan fails; it won't switch
-  while the daemon runs.
+  capability the scanning cases need (they are `full-stack`, so the PR job
+  skips them; the nightly `api-conformance-slow` job runs them, with the
+  daemon, as `--requires clamav`), and unsets it once the daemon stops.
+  `clamav-scan-unreachable` turns scanning on with no daemon, so every
+  scan fails; it won't switch while the daemon runs.
 - **In CI.** The `api-conformance` job of `.github/workflows/automated-tests.yml`
   starts the stack, without ClamAV, from the debs that workflow's
   `build-package` job made for the same change, so nothing is built twice.
@@ -377,8 +378,9 @@ access for the first build.
   cases, about 85 minutes (one waits an hour for a text-track token to
   expire), run every night instead: the
   `api-conformance-slow` job of `.github/workflows/nightly-tests.yml`
-  starts the stack from the packages of the newest Automated tests build of
-  v4.0.x-develop, at the commit that build is of, and uploads
+  starts the stack, with ClamAV, from the packages of the newest Automated
+  tests build of v4.0.x-develop, at the commit that build is of, runs them
+  and then the cases that need ClamAV, and uploads
   `api-conformance-bbb-web-slow`. A manual run of that workflow can name
   another branch or build. The same workflow's
   `api-conformance-full-install` job runs everything else but `slow`,
