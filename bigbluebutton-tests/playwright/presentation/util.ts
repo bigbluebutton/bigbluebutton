@@ -38,6 +38,31 @@ export async function routeExternalVideo(context: BrowserContext) {
   });
 }
 
+// The host never resolves: the browser only gets the embed page and the embed API through routePeerTube.
+export const PEERTUBE_VIDEO_URL = 'https://bbb-test-stub.local/w/peertube-stub';
+
+// Stands in for PeerTube: a blank embed page and an embed API whose player only has what the client calls.
+export async function routePeerTube(context: BrowserContext) {
+  await context.route('https://bbb-test-stub.local/videos/embed/**', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<!DOCTYPE html><title>stub</title><body></body>' }),
+  );
+  await context.route('https://unpkg.com/@peertube/embed-api@*/**', (route) =>
+    route.fulfill({
+      contentType: 'application/javascript',
+      body: `window.PeerTubePlayer = class {
+  constructor() { this.ready = Promise.resolve(); }
+  addEventListener() {}
+  play() {}
+  pause() {}
+  seek() {}
+  setVolume() {}
+  setPlaybackRate() {}
+  getPlaybackRate() { return Promise.resolve(1); }
+};`,
+    }),
+  );
+}
+
 export async function getExternalVideoTime(testPage: Page): Promise<number> {
   return testPage.page.locator(e.externalVideo).evaluate((video: HTMLVideoElement) => video.currentTime);
 }

@@ -909,6 +909,8 @@
     "app.talkingIndicator.moreThanMaxIndicatorsWereTalking": "{userCount}+ were talking",
     "app.talkingIndicator.wasTalking": "{userName} stopped talking",
     "app.mediaSharing.modal.title": "Media Sharing",
+    "app.mediaSharing.modal.backLabel": "Back",
+    "app.mediaSharing.modal.closeLabel": "Close",
     "app.mediaSharing.modal.slides": "Slides",
     "app.mediaSharing.modal.videoLink": "Play video from link",
     "app.mediaSharing.modal.mustBePresenter": "You must be a presenter to share content.",

@@ -1,5 +1,12 @@
 import React, { Component } from 'react'
+import { defineMessages, IntlContext } from 'react-intl';
 import getSDK from './get-sdk';
+
+const intlMessages = defineMessages({
+  title: {
+    id: 'app.externalVideo.fullscreenLabel',
+  },
+});
 
 //To work with PeerTube >=v3.3 URL patterns
 const MATCH_URL = new RegExp("(https?)://(.*)(/videos/watch/|/w/)(.*)");
@@ -8,6 +15,10 @@ const SDK_URL = 'https://unpkg.com/@peertube/embed-api@0.0.4/build/player.min.js
 
 export class PeerTubePlayer extends Component {
   static displayName = 'PeerTubePlayer';
+
+  // The title follows the current language through the context: ReactPlayer keeps the config of a URL
+  // and a prop it does not know would reach the DOM of its wrapper
+  static contextType = IntlContext;
 
   static canPlay = url => {
     return MATCH_URL.test(url)
@@ -156,12 +167,14 @@ export class PeerTubePlayer extends Component {
       overflow: 'hidden',
     };
     const { url } = this.props;
+    const title = this.context && this.context.formatMessage(intlMessages.title);
 
     return (
       <iframe
         key={url}
         style={style}
         src={this.getEmbedUrl(url)}
+        title={title}
         id={"peerTubeContainer"}
         allow="autoplay; fullscreen"
         sandbox="allow-same-origin allow-scripts allow-popups"

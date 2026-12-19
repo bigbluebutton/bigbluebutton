@@ -17,6 +17,8 @@ export const elements = {
   // what the media area button opens
   mediaAreaMenu: 'div#mediaAreaDropUp',
   mediaAreaCloseButton: 'div#mediaAreaDropUp .bbb-media-sharing__header button',
+  mediaAreaScreenShareOption: 'div[data-test="startScreenShare"]',
+  mediaAreaBackButton: 'div#mediaAreaDropUp .bbb-media-sharing__subview-header button',
   optionsButton: 'button[data-test="optionsButton"]',
   settings: 'li[data-test="settings"]',
   presenceToggle: 'div[data-test="presenceToggle"]',
@@ -632,6 +634,7 @@ export const elements = {
   startShareVideoBtn: 'button[data-test="ShareExternalVideo"]',
   mediaAreaStopSharing: 'button[data-test="StopSharing"]',
   videoPlayer: 'div[data-test="videoPlayer"]',
+  peerTubeIframe: 'iframe#peerTubeContainer',
   externalVideo: 'div[data-test="videoPlayer"] video',
   externalVideoOverlay: 'div[id="external-video-overlay"]',
   externalVideoMuteButton: 'button[data-test="externalVideoMuteButton"]',
