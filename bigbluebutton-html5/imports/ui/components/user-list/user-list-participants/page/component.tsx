@@ -148,6 +148,7 @@ const UserListParticipantsPageContainer: React.FC<UserListParticipantsContainerP
     userId: c.userId,
     extId: c.extId,
     voice: c.voice,
+    role: c.role,
     isModerator: c.isModerator,
     presenter: c.presenter,
     guest: c.guest,
@@ -174,14 +175,6 @@ const UserListParticipantsPageContainer: React.FC<UserListParticipantsContainerP
     CurrentPresentationPagesSubscriptionResponse>(CURRENT_PRESENTATION_PAGE_SUBSCRIPTION);
   const presentationPage = presentationData?.pres_page_curr[0];
   const pageId = presentationPage?.pageId || '';
-
-  useEffect(() => {
-    setVisibleUsers((prev) => {
-      const newList = { ...prev };
-      newList[index] = users;
-      return newList;
-    });
-  }, [usersData]);
 
   useEffect(() => {
     return () => {
@@ -219,6 +212,15 @@ const UserListParticipantsPageContainer: React.FC<UserListParticipantsContainerP
       ? [currentUser as User, ...usersWithoutCurrent]
       : usersWithoutCurrent;
   }, [offset, currentUser, users, searchQuery]);
+
+  // What is displayed, the own user included, is what plugins get from useLoadedUserList
+  useEffect(() => {
+    setVisibleUsers((prev) => {
+      const newList = { ...prev };
+      newList[index] = usersLoading ? [] : displayUsers;
+      return newList;
+    });
+  }, [usersData, usersLoading, currentUser]);
 
   const isLoading = usersLoading
     || meetingLoading
