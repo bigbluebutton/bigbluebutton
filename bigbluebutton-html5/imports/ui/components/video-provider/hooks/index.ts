@@ -33,6 +33,7 @@ import {
   AudioOnlyUsersResponse,
 } from '/imports/ui/components/video-provider/queries';
 import videoService from '/imports/ui/components/video-provider/service';
+import { mergeOwnCameras, projectOwnCameras } from '/imports/ui/components/video-provider/own-cameras';
 import { useIsWebcamGridEnabled } from '/imports/ui/services/features';
 import { CAMERA_BROADCAST_STOP } from '/imports/ui/components/video-provider/mutations';
 import {
@@ -70,6 +71,7 @@ const useVideoStreamsSubscription = createUseSubscription(
 
 export const useStreams = () => {
   const { data: meeting } = useMeeting((m) => ({ meetingId: m.meetingId }));
+  const { data: currentUser } = useCurrentUser(projectOwnCameras);
   const { data, loading, errors } = useVideoStreamsSubscription();
 
   if (loading) return [];
@@ -86,11 +88,15 @@ export const useStreams = () => {
   }
 
   const filteredStreams = meeting?.meetingId
-    ? filterByMeetingId(
-      data as StreamSubscriptionData[],
+    ? mergeOwnCameras(
+      filterByMeetingId(
+        data as StreamSubscriptionData[],
+        meeting.meetingId,
+        VIDEO_STREAMS_SUBSCRIPTION,
+        (s) => ({ mismatchedUserId: s.user?.userId, mismatchedName: s.user?.name }),
+      ),
+      currentUser,
       meeting.meetingId,
-      VIDEO_STREAMS_SUBSCRIPTION,
-      (s) => ({ mismatchedUserId: s.user?.userId, mismatchedName: s.user?.name }),
     )
     : [];
 
@@ -176,14 +182,19 @@ const projectStreamIdentity = (s: Partial<StreamSubscriptionData>) => ({
 
 export const useVideoStreamsCount = () => {
   const { data: meeting } = useMeeting((m) => ({ meetingId: m.meetingId }));
+  const { data: currentUser } = useCurrentUser((u) => ({ userId: u.userId, cameras: u.cameras }));
   const { data, loading } = useVideoStreamsSubscription(projectStreamIdentity);
 
   if (loading || !meeting?.meetingId) return 0;
 
-  return filterByMeetingId(
-    data as StreamSubscriptionData[],
+  return mergeOwnCameras(
+    filterByMeetingId(
+      data as StreamSubscriptionData[],
+      meeting.meetingId,
+      VIDEO_STREAMS_SUBSCRIPTION,
+    ),
+    currentUser,
     meeting.meetingId,
-    VIDEO_STREAMS_SUBSCRIPTION,
   ).length;
 };
 

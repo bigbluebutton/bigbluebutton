@@ -1,4 +1,4 @@
-name: GraphQL - user list must stay multiplexed per meeting
+name: GraphQL - shared subscriptions must stay multiplexed per meeting
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -21,5 +21,5 @@ jobs:
           python-version: "3.12"
       - name: install pyyaml
         run: pip install pyyaml
-      - name: no per-user session variable reachable from the user list
+      - name: no per-user session variable reachable from the shared subscriptions
         run: python3 bbb-graphql-server/scripts/check-userlist-cohort-safety.py

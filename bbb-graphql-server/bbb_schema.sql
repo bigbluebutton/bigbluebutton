@@ -518,6 +518,7 @@ SELECT
     "user"."away",
     "user"."raiseHand",
     "user"."reactionEmoji",
+    "user"."reactionEmojiTime",
     "user"."guest",
     "user"."guestStatus",
     "user"."mobile",
@@ -783,7 +784,7 @@ FROM "user_voice"
 WHERE "user_voice"."joined" is true;
 
 -- This view is used ONLY for the `voice` relationship of v_user (user list, raised hands,
--- audio-only users, grid...). Its permission must never reference a per-user session variable
+-- audio-only users, grid...) and of v_user_camera (VideoStreams). Its permission must never reference a per-user session variable
 -- (X-Hasura-UserId, X-Hasura-LockedUserId...): that would make Hasura run the user list once per
 -- connected user instead of once per meeting. The current user's own voice is served by
 -- user_current.voice (v_user_voice). See bbb-graphql-server/scripts/check-userlist-cohort-safety.py
@@ -860,6 +861,9 @@ CREATE INDEX "idx_user_camera_userId" ON "user_camera"("meetingId", "userId");
 CREATE INDEX "idx_user_camera_userId_reverse" ON "user_camera"("userId", "meetingId");
 CREATE INDEX "idx_user_camera_meeting_contentType" ON "user_camera"("meetingId", "contentType", "showAsContent");
 
+-- Subscribed by every client (VideoStreams), so its permission must never reference a per-user
+-- session variable (see v_user_list_voice). While webcamsOnlyForModerator is on, a locked viewer
+-- gets their own cameras from user_current.cameras (v_user_current_camera).
 CREATE OR REPLACE VIEW "v_user_camera" AS
 SELECT * FROM "user_camera";
 
@@ -869,8 +873,7 @@ SELECT * FROM "user_camera";
 
 -- This view is used ONLY for the `cameras` relationship of v_user (user list, grid...).
 -- Its permission must never reference a per-user session variable (see v_user_list_voice).
--- The current user's own cameras are served by user_current.cameras (v_user_current_camera)
--- and by the user_camera root field (v_user_camera).
+-- The current user's own cameras are served by user_current.cameras (v_user_current_camera).
 CREATE OR REPLACE VIEW "v_user_list_camera" AS
 SELECT * FROM "user_camera";
 

@@ -85,6 +85,7 @@ Patched_getNotificationStream
 Patched_getUserSubscription
 Patched_getUserVoiceStateStream
 Patched_hasPendingPoll
+Patched_ownAndVisibleAnnotationsStream
 Patched_pinnedChatMessage
 Patched_presenterRequestSubscription
 Patched_userCurrentSubscription
@@ -190,6 +191,7 @@ getUserSubscription
 getUserVoiceStateStream
 getWelcomeMessage
 hasPendingPoll
+ownAndVisibleAnnotationsStream
 pinNotes
 pinnedChatMessage
 presentationSetFitToWidth

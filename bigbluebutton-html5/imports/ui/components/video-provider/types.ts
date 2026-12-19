@@ -25,6 +25,7 @@ interface GridVoice {
 }
 
 interface Voice extends GridVoice {
+  deafened?: boolean;
   floor: boolean;
   lastFloorTime: string;
 }

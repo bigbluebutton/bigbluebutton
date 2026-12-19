@@ -34,6 +34,4 @@ select_permissions:
                           _eq: X-Hasura-MeetingId
                       - hideViewersCursor:
                           _eq: false
-              - userId:
-                  _eq: X-Hasura-LockedUserId
     comment: ""
