@@ -426,11 +426,13 @@ jobs:
           (cd runner && go build -o "$RUNNER_TEMP/bbb-conform" ./cmd/bbb-conform)
           # The tap installs the fixture recordings into the data directory,
           # which belongs to bigbluebutton, so it runs as that user, from a
-          # copy of the fixtures it can read.
+          # copy of the fixtures it can read and a copy of the runner it can
+          # run: that user can't enter the runner's home.
           recordings=$(mktemp -d)
           cp -r fixtures/recordings/. "$recordings"
           chmod -R a+rX "$recordings"
-          sudo --preserve-env=BBB_TAP_TOKEN -u bigbluebutton "$RUNNER_TEMP/bbb-conform" tap --listen 127.0.0.1:8099 \
+          sudo install -m 0755 "$RUNNER_TEMP/bbb-conform" /usr/local/bin/bbb-conform-tap
+          sudo --preserve-env=BBB_TAP_TOKEN -u bigbluebutton /usr/local/bin/bbb-conform-tap tap --listen 127.0.0.1:8099 \
             --recordings "$recordings" > out/tap.log 2>&1 &
           "$RUNNER_TEMP/bbb-conform" sink --listen 0.0.0.0:8444 --listen-http 0.0.0.0:8445 --cert "$certs/sink.crt" --key "$certs/sink.key" \
             --fixtures "$PWD/fixtures" --repo "$GITHUB_WORKSPACE" > out/sink.log 2>&1 &
