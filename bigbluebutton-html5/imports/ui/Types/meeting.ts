@@ -131,7 +131,9 @@ export interface Meeting {
   durationInSeconds: number;
   extId: string;
   isBreakout: boolean;
-  learningDashboardAccessToken: string;
+  learningDashboard: {
+    learningDashboardAccessToken: string;
+  } | null;
   maxPinnedCameras: number;
   meetingCameraCap: number;
   cameraBridge: string;

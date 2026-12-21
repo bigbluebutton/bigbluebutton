@@ -20,11 +20,14 @@ const LearningDashboardListItem = () => {
   const { data: currentUser } = useCurrentUser((u: Partial<User>) => ({ isModerator: u?.isModerator }));
   const isModerator = currentUser?.isModerator || false;
   const { data: meetingInfo } = useMeeting((meeting) => ({
-    learningDashboardAccessToken: meeting.learningDashboardAccessToken,
+    learningDashboard: meeting.learningDashboard,
   }));
 
   const openLearningDashboardPanel = useCallback(() => {
-    LearningDashboardService.openLearningDashboardUrl(intl.locale, meetingInfo?.learningDashboardAccessToken);
+    LearningDashboardService.openLearningDashboardUrl(
+      intl.locale,
+      meetingInfo?.learningDashboard?.learningDashboardAccessToken,
+    );
   }, [intl, meetingInfo]);
 
   const label = intl.formatMessage(intlMessages.learningDashboardLabel);

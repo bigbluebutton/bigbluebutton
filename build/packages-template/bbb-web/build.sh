@@ -93,7 +93,6 @@ pwd
 # Copy this as simply 'web' and we'll make a symbolic link later in the .postinst script
 mkdir -p "$STAGING"/usr/share/bigbluebutton/nginx
 cp bbb-web.nginx "$STAGING"/usr/share/bigbluebutton/nginx/web
-cp loadbalancer.nginx "$STAGING"/usr/share/bigbluebutton/nginx/loadbalancer.nginx
 
 # Copy script to run commands through `system-run --user`
 cp run-in-systemd.sh "$STAGING"/usr/share/bbb-web
