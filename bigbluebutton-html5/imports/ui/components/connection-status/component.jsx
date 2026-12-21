@@ -12,6 +12,7 @@ import getStatus from '../../core/utils/getStatus';
 import logger from '/imports/startup/client/logger';
 import useTimeSync, { setTimeSync } from '/imports/ui/core/local-states/useTimeSync';
 import useMeeting from '../../core/hooks/useMeeting';
+import { connectionAliveTraceLog } from './traceLog';
 
 const createRttWorker = () => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
 
@@ -23,6 +24,10 @@ const ConnectionStatus = ({
   const STATS_TIMEOUT = window.meetingClientSettings.public.stats.timeout;
   const networkRttInMs = useRef(0); // Ref to store the last network rtt
   const applicationRttInMs = useRef(0); // Ref to store the last application rtt
+  // The alive-ping worker is started once. Read presenter from this ref so a
+  // later presenter change is what the next ping sends.
+  const presenterRef = useRef(user.presenter);
+  presenterRef.current = user.presenter;
   const [timeSync] = useTimeSync();
   const timeSyncRef = useRef(timeSync);
 
@@ -100,7 +105,7 @@ const ConnectionStatus = ({
 
       networkRttInMs.current = networkRtt;
       const nowSyncedWithServer = new Date(Date.now() + timeSyncRef.current);
-      const traceLog = user.presenter ? `traceLog@client|${nowSyncedWithServer.toISOString()}` : '';
+      const traceLog = connectionAliveTraceLog(() => presenterRef.current, nowSyncedWithServer);
       const rttLevels = window.meetingClientSettings.public.stats.rtt;
       updateConnectionAliveAtM({
         variables: {
