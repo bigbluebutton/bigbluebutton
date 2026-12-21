@@ -34,7 +34,7 @@ import {
 } from '/imports/ui/stylesheets/styled-components/general';
 import { smallOnly } from '/imports/ui/stylesheets/styled-components/breakpoints';
 
-const CloseIcon = styled(Icon)`
+const CloseIcon = styled(Icon)<{ animations?: boolean }>`
   align-self: flex-start;
   background: transparent;
   outline: none;
@@ -77,7 +77,7 @@ const CloseIcon = styled(Icon)`
   }
 `;
 
-const ToastContainer = styled.div`
+const ToastContainer = styled.div<{ small?: boolean }>`
   display: flex;
   flex-direction: column;
 
@@ -86,7 +86,7 @@ const ToastContainer = styled.div`
   `}
 `;
 
-const ToastIcon = styled.div`
+const ToastIcon = styled.div<{ small?: boolean }>`
   align-self: flex-start;
   margin: 0 ${smPaddingX} auto 0;
   width: ${toastIconMd};
@@ -124,7 +124,7 @@ const ToastCustomIcon = styled.span`
   justify-content: center;
 `;
 
-const ToastMessage = styled.div`
+const ToastMessage = styled.div<{ small?: boolean }>`
   margin-top: auto;
   margin-bottom: auto;
   font-size: ${fontSizeSmall};
@@ -145,7 +145,7 @@ const BackgroundColorInherit = styled.div`
   position: relative;
 `;
 
-const Separator = styled.div`
+const Separator = styled.div<{ visible?: boolean }>`
   position: relative;
   width: 100%;
   height: ${borderSizeSmall};
@@ -157,7 +157,7 @@ const Separator = styled.div`
   `}
 `;
 
-const Toast = styled.div`
+const Toast = styled.div<{ type?: string; $disablePointer?: boolean }>`
   display: flex;
   cursor: ${(props) => (props.$disablePointer ? 'auto' : 'default')};
 
