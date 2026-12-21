@@ -49,6 +49,13 @@ const (
 	probePause = 300 * time.Millisecond
 )
 
+// probeWait is how long one readiness probe waits for its answer before
+// the driver sends another. The middleware drops, unanswered, an
+// in-meeting query that reaches it before it has heard of the join, and
+// doesn't send it on once it has: only a new probe gets an answer. A
+// variable, for the tests.
+var probeWait = 2 * time.Second
+
 // User is a headless user: a connection to bbb-graphql-middleware for the
 // session a join began, and what user_current last said about them.
 type User struct {
@@ -273,20 +280,31 @@ func (u *User) Join(ctx context.Context, waitForApproval bool) error {
 
 // ready waits until the middleware answers the user's in-meeting queries:
 // akka-apps refreshes the session's variables after the join, and until
-// then the user can't see the user view.
+// then the user can't see the user view. A probe that gets no answer in
+// probeWait is given up and sent again.
 func (u *User) ready(ctx context.Context) error {
+	last := "no answer yet"
 	for {
-		res, err := u.connection().Do(ctx, Request{Query: "query PresenceReady { user(limit: 1) { userId } }", OperationName: "PresenceReady"}, false)
-		if err != nil {
-			return fmt.Errorf("waiting for the in-meeting role: %w", err)
-		}
-		if len(res.Errors) == 0 {
+		probe, cancel := context.WithTimeout(ctx, probeWait)
+		res, err := u.connection().Do(probe, Request{Query: "query PresenceReady { user(limit: 1) { userId } }", OperationName: "PresenceReady"}, false)
+		cancel()
+		switch {
+		case err == nil && len(res.Errors) == 0:
 			return nil
+		case err == nil:
+			last = strings.Join(res.Messages(), "; ")
+		case ctx.Err() != nil:
+			return fmt.Errorf("waiting for the in-meeting role: %w (last: %s)", ctx.Err(), last)
+		case errors.Is(err, context.DeadlineExceeded):
+			last = fmt.Sprintf("no answer to a probe in %s", probeWait)
+			continue // the wait was the pause
+		default:
+			return fmt.Errorf("waiting for the in-meeting role: %w", err)
 		}
 		select {
 		case <-time.After(probePause):
 		case <-ctx.Done():
-			return fmt.Errorf("waiting for the in-meeting role: %w (last: %s)", ctx.Err(), strings.Join(res.Messages(), "; "))
+			return fmt.Errorf("waiting for the in-meeting role: %w (last: %s)", ctx.Err(), last)
 		}
 	}
 }
