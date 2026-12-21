@@ -1,5 +1,5 @@
 // .mjs instead of "type": "module" in package.json, with which default imports of some CommonJS
-// packages (e.g. react-toggle) break: https://vite.dev/guide/migration#consistent-commonjs-interop
+// packages break: https://vite.dev/guide/migration#consistent-commonjs-interop
 import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
@@ -149,7 +149,7 @@ export default defineConfig(({ command, mode }) => {
       },
     },
     optimizeDeps: {
-      include: ['react-toggle', 'react-autosize-textarea', 'eventemitter2'],
+      include: ['react-autosize-textarea', 'eventemitter2'],
     },
     build: {
       outDir: 'dist',
