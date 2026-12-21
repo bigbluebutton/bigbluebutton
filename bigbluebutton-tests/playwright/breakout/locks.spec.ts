@@ -91,4 +91,16 @@ test.describe.parallel('Breakout lock settings', { tag: '@nightly' }, () => {
       await locks.otherViewersWebcamsInRoom(false);
     },
   );
+
+  test('With the user list hidden, a viewer left out of the rooms gets no trace of them', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    const locks = new BreakoutLocks(browser, context);
+    await locks.initModPage(page, { createParameter: 'lockSettingsHideUserList=true', testInfo });
+    await locks.initUserPage(context, { testInfo, fullName: 'Viewer In Room' });
+    await locks.initUserPage2(context, { testInfo, fullName: 'Viewer Left Out' });
+    await locks.unassignedViewerGetsNoTraceOfTheRooms();
+  });
 });
