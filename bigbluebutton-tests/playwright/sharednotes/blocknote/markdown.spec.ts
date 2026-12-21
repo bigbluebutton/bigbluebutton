@@ -14,7 +14,7 @@ test.describe.parallel('Shared Notes - BlockNote Markdown', { tag: '@ci' }, () =
       });
     });
 
-    test('Export shared notes as Markdown', async () => {
+    test('Export shared notes as Markdown', { tag: '@cluster' }, async () => {
       await markdownSharedNotes.exportAsMarkdown();
     });
 
