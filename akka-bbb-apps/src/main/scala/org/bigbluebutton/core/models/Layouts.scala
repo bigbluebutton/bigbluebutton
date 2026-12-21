@@ -59,6 +59,14 @@ object Layouts {
     instance.presentationVideoRate
   }
 
+  def setPresentationVideoRateAtResizeStart(instance: Layouts, pvr: Double) = {
+    instance.presentationVideoRateAtResizeStart = pvr
+  }
+
+  def getPresentationVideoRateAtResizeStart(instance: Layouts): Double = {
+    instance.presentationVideoRateAtResizeStart
+  }
+
   def setScreenshareAsContent(instance: Layouts, screenshareAsContent: Boolean) = {
     instance.screenshareAsContent = screenshareAsContent
   }
@@ -85,6 +93,7 @@ class Layouts {
   private var cameraPosition: String = "";
   private var focusedCamera: String = "none";
   private var presentationVideoRate: Double = 0;
+  private var presentationVideoRateAtResizeStart: Double = 0;
   private var screenshareAsContent: Boolean = false;
 }
 
