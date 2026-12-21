@@ -13,6 +13,7 @@ import { getSettingsSingletonInstance } from '/imports/ui/services/settings';
 import Session from '/imports/ui/services/storage/in-memory';
 import Auth from '/imports/ui/services/auth';
 import ModalStyled from '../styles';
+import { sortPresentationsByName } from './sortPresentations';
 
 const { isMobile } = deviceInfo;
 const propTypes = {
@@ -497,35 +498,14 @@ class PresentationUploader extends Component {
 
   renderPresentationList() {
     const { presentations } = this.state;
-    const {
-      currentPresentation: currentPresentationId,
-    } = this.props; // Added currentPresentationId
 
     let presentationsSorted = [];
 
     try {
-      const currentPres = presentations.find((p) => p.presentationId === currentPresentationId);
-      const otherPresentations = presentations.filter(
-        (p) => p.presentationId !== currentPresentationId,
-      );
-
-      // Sort other presentations by createdAt descending (newest first)
-      otherPresentations.sort((a, b) => {
-        // Ensure createdAt exists and is a string before parsing
-        const dateA = a.createdAt && typeof a.createdAt === 'string' ? new Date(a.createdAt) : new Date(0);
-        const dateB = b.createdAt && typeof b.createdAt === 'string' ? new Date(b.createdAt) : new Date(0);
-
-        if (dateB.getTime() !== dateA.getTime()) {
-          return dateB.getTime() - dateA.getTime();
-        }
-        return a.name.localeCompare(b.name);
-      });
-
-      if (currentPres) {
-        presentationsSorted = [currentPres, ...otherPresentations];
-      } else {
-        presentationsSorted = otherPresentations;
-      }
+      // Name order for every file, including the current one. createdAt is not
+      // on the presentation subscription, and pinning the current file put the
+      // list in an order that was neither alphabetical nor upload order.
+      presentationsSorted = sortPresentationsByName(presentations);
     } catch (error) {
       logger.error({
         logCode: 'presentationuploader_component_render_error',
