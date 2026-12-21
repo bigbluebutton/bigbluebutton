@@ -1,5 +1,5 @@
-/* eslint prefer-promise-reject-errors: 0 */
-import { makeVar, useReactiveVar } from '@apollo/client';
+/* eslint-disable no-underscore-dangle */
+import { makeVar, ReactiveVar, useReactiveVar } from '@apollo/client';
 import Storage from '/imports/ui/services/storage/session';
 
 function getAndRemoveSessionTokenFromUrl() {
@@ -15,11 +15,41 @@ function getAndRemoveSessionTokenFromUrl() {
   return tokenFromUrl;
 }
 
+// Undefined until set: the constructor leaves the stored values alone when the
+// session token of the URL is not the stored one.
+type Credential = string | null | undefined;
+
+// The cast is an assertion: the storage parses what it reads as JSON, so a
+// value made only of digits would come back as a number.
+const getStoredItem = (key: string) => Storage.getItem(key) as string | null;
+
 class Auth {
+  _loggedIn: ReactiveVar<boolean>;
+
+  _meetingID: Credential;
+
+  _userID: Credential;
+
+  _authToken: Credential;
+
+  _sessionToken?: ReactiveVar<string | null>;
+
+  _logoutURL: Credential;
+
+  _confname: Credential;
+
+  _externUserID: Credential;
+
+  _fullname: Credential;
+
+  _connectionID: Credential;
+
+  uniqueClientSession: Credential;
+
   constructor() {
     this._loggedIn = makeVar(false);
 
-    const storedSessionToken = Storage.getItem('sessionToken');
+    const storedSessionToken = getStoredItem('sessionToken');
     const tokenFromUrl = getAndRemoveSessionTokenFromUrl();
 
     if (tokenFromUrl) {
@@ -34,40 +64,37 @@ class Auth {
       return;
     }
 
-    this._meetingID = Storage.getItem('meetingID');
-    this._userID = Storage.getItem('userID');
-    this._authToken = Storage.getItem('authToken');
-    this._sessionToken = makeVar(Storage.getItem('sessionToken'));
-    this._logoutURL = Storage.getItem('logoutURL');
-    this._confname = Storage.getItem('confname');
-    this._externUserID = Storage.getItem('externUserID');
-    this._fullname = Storage.getItem('fullname');
-    this._connectionID = Storage.getItem('connectionID');
+    this._meetingID = getStoredItem('meetingID');
+    this._userID = getStoredItem('userID');
+    this._authToken = getStoredItem('authToken');
+    this._sessionToken = makeVar(getStoredItem('sessionToken'));
+    this._logoutURL = getStoredItem('logoutURL');
+    this._confname = getStoredItem('confname');
+    this._externUserID = getStoredItem('externUserID');
+    this._fullname = getStoredItem('fullname');
+    this._connectionID = getStoredItem('connectionID');
   }
 
-  get meetingID() {
+  get meetingID(): Credential {
     return this._meetingID;
   }
 
-  set meetingID(meetingID) {
+  set meetingID(meetingID: string | null) {
     this._meetingID = meetingID;
     Storage.setItem('meetingID', this._meetingID);
   }
 
-  set connectionID(connectionId) {
+  set connectionID(connectionId: string | null) {
     this._connectionID = connectionId;
     Storage.setItem('connectionID', this._connectionID);
   }
 
-  get sessionToken() {
-    try {
-      return this._sessionToken();
-    } catch {
-      return null;
-    }
+  get sessionToken(): string | null {
+    if (!this._sessionToken) return null;
+    return this._sessionToken();
   }
 
-  set sessionToken(sessionToken) {
+  set sessionToken(sessionToken: string | null) {
     if (this._sessionToken) {
       this._sessionToken(sessionToken);
     } else {
@@ -76,57 +103,57 @@ class Auth {
     Storage.setItem('sessionToken', this._sessionToken());
   }
 
-  get userID() {
+  get userID(): Credential {
     return this._userID;
   }
 
-  set userID(userID) {
+  set userID(userID: string | null) {
     this._userID = userID;
     Storage.setItem('userID', this._userID);
   }
 
-  get token() {
+  get token(): Credential {
     return this._authToken;
   }
 
-  set token(authToken) {
+  set token(authToken: string | null) {
     this._authToken = authToken;
     Storage.setItem('authToken', this._authToken);
   }
 
-  set logoutURL(logoutURL) {
+  set logoutURL(logoutURL: string | null) {
     this._logoutURL = logoutURL;
     Storage.setItem('logoutURL', this._logoutURL);
   }
 
-  get logoutURL() {
+  get logoutURL(): Credential {
     return this._logoutURL;
   }
 
-  set confname(confname) {
+  set confname(confname: string | null) {
     this._confname = confname;
     Storage.setItem('confname', this._confname);
   }
 
-  get confname() {
+  get confname(): Credential {
     return this._confname;
   }
 
-  set externUserID(externUserID) {
+  set externUserID(externUserID: string | null) {
     this._externUserID = externUserID;
     Storage.setItem('externUserID', this._externUserID);
   }
 
-  get externUserID() {
+  get externUserID(): Credential {
     return this._externUserID;
   }
 
-  set fullname(fullname) {
+  set fullname(fullname: string | null) {
     this._fullname = fullname;
     Storage.setItem('fullname', this._fullname);
   }
 
-  get fullname() {
+  get fullname(): Credential {
     return this._fullname;
   }
 
@@ -134,7 +161,7 @@ class Auth {
     return this._loggedIn();
   }
 
-  set loggedIn(value) {
+  set loggedIn(value: boolean) {
     this._loggedIn(value);
   }
 
@@ -168,14 +195,14 @@ class Auth {
   }
 
   set(
-    meetingId,
-    requesterUserId,
-    requesterToken,
-    logoutURL,
-    sessionToken,
-    fullname,
-    externUserID,
-    confname,
+    meetingId: string | null,
+    requesterUserId: string | null,
+    requesterToken: string | null,
+    logoutURL: string | null,
+    sessionToken: string | null,
+    fullname: string | null,
+    externUserID: string | null,
+    confname: string | null,
   ) {
     this.meetingID = meetingId;
     this.userID = requesterUserId;
@@ -187,7 +214,7 @@ class Auth {
     this.confname = confname;
   }
 
-  clearCredentials(...args) {
+  clearCredentials<T = void>(value?: T) {
     this.meetingID = null;
     this.userID = null;
     this.token = null;
@@ -198,10 +225,10 @@ class Auth {
     this.externUserID = null;
     this.confname = null;
     this.uniqueClientSession = null;
-    return Promise.resolve(...args);
+    return Promise.resolve(value);
   }
 
-  authenticateURL(url) {
+  authenticateURL(url: string) {
     let authURL = url;
     if (authURL.indexOf('sessionToken=') === -1) {
       if (authURL.indexOf('?') !== -1) {
