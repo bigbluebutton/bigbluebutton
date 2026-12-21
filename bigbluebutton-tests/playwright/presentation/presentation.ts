@@ -39,6 +39,7 @@ import {
   sendStalledUpload,
   sendUploadWithoutItsMeeting,
   slideImageUrl,
+  SlidePreloads,
   startUpload,
   stopInterceptingUploadRequests,
   uploadMultiplePresentations,
@@ -141,6 +142,20 @@ export class Presentation extends MultiUsers {
       [e.whiteboard, '/svg/1'],
       { timeout: ELEMENT_WAIT_LONGER_TIME },
     );
+  }
+
+  async failedSlidePreloadKeepsTheWhiteboard(preloads: SlidePreloads) {
+    await this.modPage.hasElement(e.currentSlideImg, 'should display the current slide', ELEMENT_WAIT_LONGER_TIME);
+    await expect
+      .poll(() => preloads.failed.length, { message: 'should have tried to preload the next slides' })
+      .toBeGreaterThan(0);
+    // the recovery message shows within a few hundred ms of a failed request that reaches it
+    await this.modPage.page.waitForTimeout(1000);
+    const recoveryMessageShown = await this.modPage.page.evaluate(
+      () => (window as Window & { recoveryMessageShown?: boolean }).recoveryMessageShown ?? false,
+    );
+    expect(recoveryMessageShown, 'should not show the whiteboard recovery message').toBe(false);
+    await this.modPage.hasElement(e.currentSlideImg, 'should still display the current slide');
   }
 
   async shareCameraAsContent() {
