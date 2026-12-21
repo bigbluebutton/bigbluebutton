@@ -4,8 +4,11 @@
 # back when they leave the audio, while they stay in the meeting. LiveKit,
 # the default bridge, has no listen-only audio, so the meeting asks for the
 # legacy one (audioBridge=bbb-webrtc-sfu), whose voice users are
-# FreeSWITCH's. getMeetingInfo.users.voice-microphone says how the browser
-# joins.
+# FreeSWITCH's. Its listen-only is by default a muted microphone
+# connection, which bbb-web counts as a voice user, not as a listener, so
+# the user asks for the receive-only connection
+# (userdata-bbb_transparent_listen_only=false).
+# getMeetingInfo.users.voice-microphone says how the browser joins.
 id: getMeetingInfo.users.voice-listen-only
 title: getMeetingInfo shows a user who listens only while they are in the audio
 endpoint: getMeetingInfo
@@ -17,7 +20,11 @@ steps:
     params: {meetingID: "${uid}", name: Voice, audioBridge: bbb-webrtc-sfu}
     golden: off
     expect: {returncode: SUCCESS}
-  - media: {action: join, as: vic, args: {meetingID: "${uid}", fullName: Vic, role: viewer, userID: vic}, audio: listen-only}
+  - media:
+      action: join
+      as: vic
+      args: {meetingID: "${uid}", fullName: Vic, role: viewer, userID: vic, userdata-bbb_transparent_listen_only: "false"}
+      audio: listen-only
     golden: off
   - call: getMeetingInfo
     params: {meetingID: "${uid}"}
@@ -28,9 +35,13 @@ steps:
         "/response/attendees/attendee[userID='vic']/isListeningOnly": "true"
   - media: {action: audio, as: vic, audio: none}
     golden: off
+  # Until the user is out of the audio, not only out of the count.
   - call: getMeetingInfo
     params: {meetingID: "${uid}"}
-    eventually: {within: 15s, every: 500ms, until: {xpath: {/response/listenerCount: "0"}}}
+    eventually:
+      within: 15s
+      every: 500ms
+      until: {xpath: {/response/listenerCount: "0", "/response/attendees/attendee[userID='vic']/hasJoinedVoice": "false"}}
     expect:
       xpath:
         /response/listenerCount: "0"

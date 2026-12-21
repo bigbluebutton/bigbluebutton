@@ -47,8 +47,11 @@ const sel = {
   joinAudio: 'button[data-test="joinAudio"]',
   audioDropdownMenu: 'button[data-test="audioDropdownMenu"]',
   leaveAudio: 'li[data-test="leaveAudio"]',
+  leaveListenOnly: 'button[data-test="leaveListenOnly"]',
 };
-const inAudio = `${sel.unmuteMicButton}, ${sel.muteMicButton}`;
+// In the audio, the client shows its mute toggle, or, for the legacy
+// bridge's receive-only listen-only, a button that leaves the audio.
+const inAudio = `${sel.unmuteMicButton}, ${sel.muteMicButton}, ${sel.leaveListenOnly}`;
 const modes = ['microphone', 'listen-only', 'none'];
 
 const log = (...args) => {
@@ -91,7 +94,10 @@ async function loaded(page, deadline) {
 }
 
 async function leaveAudio(page, deadline) {
-  if (await page.$(inAudio)) {
+  if (await page.$(sel.leaveListenOnly)) {
+    await page.click(sel.leaveListenOnly, { timeout: Math.max(deadline - Date.now(), 1) });
+    await waitFor(page, sel.joinAudio, deadline, 'the client did not leave the audio');
+  } else if (await page.$(inAudio)) {
     await page.click(sel.audioDropdownMenu, { timeout: Math.max(deadline - Date.now(), 1) });
     await page.click(sel.leaveAudio, { timeout: Math.max(deadline - Date.now(), 1) });
     await waitFor(page, sel.joinAudio, deadline, 'the client did not leave the audio');
