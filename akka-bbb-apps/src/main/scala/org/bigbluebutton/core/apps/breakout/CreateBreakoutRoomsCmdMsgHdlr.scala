@@ -130,8 +130,9 @@ trait CreateBreakoutRoomsCmdMsgHdlr extends RightsManagementTrait {
         breakout.presId,
         roomSlides,
         msg.body.record && liveMeeting.props.breakoutProps.record,
-        liveMeeting.props.recordProp.autoStartRecording,
-        // Turned off during the session too (meeting.roomConfig), as with disabledFeatures below.
+        // Both narrowed by what a moderator turned off during the session (meeting.roomConfig),
+        // as with disabledFeatures below.
+        FeatureCheck.canAutoStartRecording(liveMeeting),
         FeatureCheck.canStartStopRecording(liveMeeting),
         liveMeeting.props.breakoutProps.privateChatEnabled,
         breakout.captureNotes,

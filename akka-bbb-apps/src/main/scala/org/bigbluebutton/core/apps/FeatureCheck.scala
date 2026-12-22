@@ -23,6 +23,13 @@ object FeatureCheck {
     liveMeeting.props.recordProp.allowStartStopRecording &&
       MeetingStatus2x.roomConfig(liveMeeting.status).allowStartStopRecording
 
+  // Whether the recording may start on its own: the create's autoStartRecording, unless a
+  // moderator turned recording off since. The room config changes nothing in a room created
+  // without start and stop, here as for its running recording.
+  def canAutoStartRecording(liveMeeting: LiveMeeting): Boolean =
+    liveMeeting.props.recordProp.autoStartRecording &&
+      (!liveMeeting.props.recordProp.allowStartStopRecording || canStartStopRecording(liveMeeting))
+
   // Everything off right now, as a breakout room created from this meeting gets it.
   def disabledFeatures(liveMeeting: LiveMeeting): Vector[String] =
     (liveMeeting.props.meetingProp.disabledFeatures ++ MeetingStatus2x.roomConfig(liveMeeting.status).turnedOff).distinct
