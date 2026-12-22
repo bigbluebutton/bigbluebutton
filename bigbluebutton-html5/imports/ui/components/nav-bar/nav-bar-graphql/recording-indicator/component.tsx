@@ -161,6 +161,11 @@ const RecordingIndicator: React.FC<RecordingIndicatorProps> = ({
   // clicked; the button stays expanded for that whole time.
   const [isRecordingModalOpen, setIsRecordingModalOpen] = useState(false);
 
+  // Without the button, the confirmation must not come back by itself with it.
+  useEffect(() => {
+    if (!showButton) setIsRecordingModalOpen(false);
+  }, [showButton]);
+
   const closeRecordingConfirmation = useCallback(() => {
     setIsRecordingModalOpen(false);
   }, [setIsRecordingModalOpen]);
