@@ -573,11 +573,21 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - name: Download the runs' results
+      # Each run's results go into a directory of their own, downloaded by
+      # pattern rather than by name: a run that stopped early has no
+      # artifact, which fails a download by name, and a pattern that matches
+      # one artifact puts it in the path itself, not in a directory named
+      # after it.
+      - name: Download the slow run's results
         uses: actions/download-artifact@v7
         with:
-          pattern: api-conformance-*
-          path: ${{ runner.temp }}/runs
+          pattern: api-conformance-bbb-web-slow
+          path: ${{ runner.temp }}/runs/api-conformance-bbb-web-slow
+      - name: Download the full install's results
+        uses: actions/download-artifact@v7
+        with:
+          pattern: api-conformance-full-install
+          path: ${{ runner.temp }}/runs/api-conformance-full-install
       # The class files both runs ran: the build's bbb-web package.
       - name: Download all-bbb-artifacts
         uses: actions/download-artifact@v7
