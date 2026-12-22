@@ -51,6 +51,8 @@ const SET_REACTION =
 const CREATE_POLL =
   'mutation CreatePoll($pollId: String!, $pollType: String!, $secretPoll: Boolean!, $question: String!, $multipleResponse: Boolean!, $quiz: Boolean!, $answers: [String]!, $correctAnswer: String) { pollCreate(pollId: $pollId, pollType: $pollType, secretPoll: $secretPoll, question: $question, multipleResponse: $multipleResponse, quiz: $quiz, answers: $answers, correctAnswer: $correctAnswer) }';
 const POLLS = 'subscription { poll { questionText } }';
+const POLL_KINDS = 'subscription { poll { questionText quiz } }';
+const POLL_RESPONSES = 'subscription { poll_user { responded } }';
 const CANCEL_POLL = 'mutation CancelPoll { pollCancel }';
 const BREAKOUT_ROOMS = 'subscription { breakoutRoom { breakoutRoomMeetingId } }';
 const SET_ROOM_MODE = 'mutation SetRoomMode($roomMode: String!) { meetingSetRoomMode(roomMode: $roomMode) }';
@@ -148,6 +150,8 @@ export class RoomConfigSwitch extends PreFlight {
     await check(this.modPage, e.pollSidebarButton, 'polls');
     await check(this.modPage, e.breakoutRoomSidebarButton, 'breakout rooms');
     await this.modPage.waitAndClick(e.joinVideo);
+    // The modal first: before it renders, the tab is missing either way.
+    await this.modPage.hasElement(e.webcamSettingsTitle, 'should open the webcam settings');
     await check(this.modPage, e.backgroundSettingsTitle, 'virtual backgrounds');
     // Escape leaves the modal open when it has no backgrounds tab to take the focus.
     await this.modPage.waitAndClick(e.cancelSharingWebcam);
@@ -278,29 +282,78 @@ export class RoomConfigSwitch extends PreFlight {
     await this.userPage.wasRemoved(e.raiseHandBtn, 'should hide raise hand once turned off');
   }
 
-  // @nightly: the presenter keeps the poll panel to end a poll that runs when polls go off.
-  async keepsRunningPollPanel(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
-    await this.initModPage(page, options);
+  // @nightly: a poll that runs when polls go off goes on until it ends: the presenter keeps
+  // the panel to end it, and viewers can still vote.
+  async keepsRunningPoll(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
+    await this.initRoom(page, options);
     await this.modPage.hasElement(e.pollSidebarButton, 'should offer polls to the presenter (positive control)');
     await this.modPage.wasRemoved(e.pollPaneTitle, 'should start with the poll panel closed');
     const poll = await startPoll(this.modPage, false);
     await expect.poll(async () => pollQuestions(this.modPage), { message: 'should start the poll' }).toContain(poll);
+    await this.userPage.hasElement(e.pollingContainer, 'should show the poll to the viewer (positive control)');
 
     // Raise hand goes off in the same change: its button leaving shows the client applied it.
     await this.modPage.hasElement(e.raiseHandBtn, 'should offer raise hand (positive control)');
     await setRoomConfig(this.modPage, { polls: false, raiseHand: false });
     await this.modPage.wasRemoved(e.raiseHandBtn, 'should apply the change in the client');
+    await this.userPage.wasRemoved(e.raiseHandBtn, 'should apply the change in the viewer client');
     const pollButton = this.modPage.page.locator(e.pollSidebarButton);
+    const votingCard = this.userPage.page.locator(e.pollingContainer);
     const start = Date.now();
     while (Date.now() - start < ELEMENT_WAIT_TIME) {
       // eslint-disable-next-line no-await-in-loop
-      expect(await pollButton.isVisible(), 'should keep the poll panel while the poll runs').toBe(true);
+      expect(await pollButton.isVisible(), 'should keep offering the poll panel while the poll runs').toBe(true);
+      expect(await votingCard.isVisible(), 'should keep the voting card while the poll runs').toBe(true);
       // eslint-disable-next-line no-await-in-loop
       await this.modPage.page.waitForTimeout(250);
     }
 
+    await this.userPage.page.locator(e.pollAnswerOptionBtn).first().click();
+    await expect
+      .poll(async () => readRows<{ responded: boolean }>(this.modPage, POLL_RESPONSES, 'poll_user'), {
+        timeout: ELEMENT_WAIT_LONGER_TIME,
+        message: 'should take a vote with polls off while the poll runs',
+      })
+      .toContainEqual({ responded: true });
+
     await sendMutation(this.modPage, CANCEL_POLL, 'pollCancel', {});
     await this.modPage.wasRemoved(e.pollSidebarButton, 'should remove the poll panel once the poll ends');
+  }
+
+  // @nightly: with no poll running, polls going off close the creation form open at the time.
+  async closesPollCreation(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
+    await this.initModPage(page, options);
+    await this.modPage.waitAndClick(e.pollSidebarButton);
+    await this.modPage.hasElement(e.startPoll, 'should open the creation form (positive control)');
+
+    await setRoomConfig(this.modPage, { polls: false });
+    await this.modPage.wasRemoved(e.startPoll, 'should close the creation form once polls are off');
+    await this.modPage.wasRemoved(e.pollSidebarButton, 'should remove the polls app once polls are off');
+
+    await setRoomConfig(this.modPage, { polls: true });
+    await this.modPage.hasElement(e.pollSidebarButton, 'should offer polls again once back on');
+    await this.modPage.wasRemoved(e.pollPaneTitle, 'should not reopen the panel on its own');
+  }
+
+  // @nightly: a quiz draft open when quizzes go off is started as a regular poll.
+  async quizDraftBecomesPoll(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
+    await this.initRoom(page, options);
+    await this.modPage.waitAndClick(e.pollSidebarButton);
+    await this.modPage.waitAndClick(e.pollQuizTab);
+    await this.modPage.page.locator(e.pollQuestionArea).fill('Quiz draft?');
+    await this.modPage.waitAndClick(e.pollLetterAlternatives);
+    await this.modPage.page.locator(e.quizCorrectAnswerCheckbox).first().click();
+    await this.modPage.hasElement(e.correctAnswerLabel, 'should mark the correct answer (positive control)');
+
+    await setRoomConfig(this.modPage, { quizzes: false });
+    await this.modPage.wasRemoved(e.pollQuizTab, 'should take the quiz tab away');
+    await this.modPage.wasRemoved(e.correctAnswerLabel, 'should drop the correct answer from the draft');
+    await this.modPage.waitAndClick(e.startPoll);
+    await this.userPage.hasElement(e.pollingContainer, 'should start the draft as a poll', ELEMENT_WAIT_LONGER_TIME);
+    expect(
+      await readRows<{ questionText: string; quiz: boolean }>(this.modPage, POLL_KINDS, 'poll'),
+      'should not start the draft as a quiz',
+    ).toEqual([expect.objectContaining({ questionText: 'Quiz draft?', quiz: false })]);
   }
 
   // @nightly: quizzes off leaves regular polls, as each key is one disabledFeatures value.
@@ -403,6 +456,32 @@ export class RoomConfigSwitch extends PreFlight {
         'should not offer backgrounds turned off by a moderator',
       );
     });
+  }
+
+  // @nightly: a background picked in the preview, not shared yet, goes away with its tab.
+  async virtualBackgroundsOffInPreview(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
+    await this.initModPage(page, options);
+    const cameraTab = this.modPage.page
+      .getByRole('tab')
+      .filter({ has: this.modPage.page.locator(e.webcamSettingsTitle) });
+    await this.modPage.waitAndClick(e.joinVideo);
+    await this.modPage.waitAndClick(e.backgroundSettingsTitle);
+    await this.modPage.waitAndClick(e.selectBlurBackground);
+    await expect(
+      this.modPage.page.locator(e.selectBlurBackground),
+      'should pick the blur in the preview (positive control)',
+    ).toHaveAttribute('aria-pressed', 'true');
+    await this.modPage.hasElementEnabled(e.startSharingWebcam, 'should finish loading the background');
+
+    await setRoomConfig(this.modPage, { virtualBackgrounds: false });
+    await this.modPage.wasRemoved(e.backgroundSettingsTitle, 'should take the backgrounds tab away');
+    await expect(cameraTab, 'should go back to the camera tab').toHaveAttribute('aria-selected', 'true');
+
+    await this.modPage.waitAndClick(e.startSharingWebcam);
+    await expect(
+      this.modPage.page.locator(e.currentUserLocalStreamVideo),
+      'should share the camera without the background',
+    ).toHaveAttribute('data-virtual-background', 'none', { timeout: ELEMENT_WAIT_LONGER_TIME });
   }
 
   // @nightly: with room modes or the pre-flight turned off at create, the switch changes

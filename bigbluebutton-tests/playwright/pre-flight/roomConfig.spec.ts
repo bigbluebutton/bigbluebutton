@@ -25,9 +25,19 @@ test.describe.parallel('Runtime feature switch: side effects and inheritance', {
     await roomConfig.lowersRaisedHands(page, { testInfo });
   });
 
-  test('Polls turned off keep the panel of a running poll', async ({ browser, context, page }, testInfo) => {
+  test('Polls turned off let a running poll go on until it ends', async ({ browser, context, page }, testInfo) => {
     const roomConfig = new RoomConfigSwitch(browser, context);
-    await roomConfig.keepsRunningPollPanel(page, { testInfo });
+    await roomConfig.keepsRunningPoll(page, { testInfo });
+  });
+
+  test('Polls turned off close the poll creation form', async ({ browser, context, page }, testInfo) => {
+    const roomConfig = new RoomConfigSwitch(browser, context);
+    await roomConfig.closesPollCreation(page, { testInfo });
+  });
+
+  test('Quizzes turned off turn an open quiz draft into a poll', async ({ browser, context, page }, testInfo) => {
+    const roomConfig = new RoomConfigSwitch(browser, context);
+    await roomConfig.quizDraftBecomesPoll(page, { testInfo });
   });
 
   test('Quizzes turned off keep regular polls', async ({ browser, context, page }, testInfo) => {
@@ -51,6 +61,11 @@ test.describe.parallel('Runtime feature switch: side effects and inheritance', {
   }, testInfo) => {
     const roomConfig = new RoomConfigSwitch(browser, context);
     await roomConfig.virtualBackgroundsOff(page, { testInfo });
+  });
+
+  test('Virtual backgrounds turned off leave the webcam preview', async ({ browser, context, page }, testInfo) => {
+    const roomConfig = new RoomConfigSwitch(browser, context);
+    await roomConfig.virtualBackgroundsOffInPreview(page, { testInfo });
   });
 
   test('A room created with room modes or the pre-flight disabled keeps its features', async ({
