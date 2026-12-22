@@ -475,6 +475,9 @@ jobs:
       - name: Check the server's health
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         timeout-minutes: 10
+        # bash, which GitHub runs with pipefail, so a failed check fails
+        # the step through tee.
+        shell: bash
         run: sudo bash ../server-health-check.sh | tee out/health.txt
       - uses: actions/upload-artifact@v6
         if: always()
