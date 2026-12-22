@@ -26,7 +26,7 @@ const ROOM_MODE_POLL_INTERVAL = 100;
 type LockSettingsVariables = ReturnType<typeof lockSettingsVariables>;
 
 interface ApplyRoomModeSettings {
-  lockSettings?: LockSettingsVariables;
+  lockSettings?: Partial<LockSettingsVariables>;
   webcamsOnlyForModerator?: boolean;
   guestPolicy?: string;
   muteOnStart?: boolean;
@@ -188,11 +188,14 @@ export const useRoomModeApplier = (): RoomModeApplier => {
       presenterPolicy,
       lockOnJoin: mode.preset.automatic.lockOnJoin,
     };
-    const lockChanged = (Object.keys(next) as (keyof LockSettingsVariables)[])
-      .some((key) => next[key] !== current[key]);
+    // Only the locks that change: the server keeps the others as it has them, so one changed
+    // meanwhile by another moderator is not undone.
+    const lockChanges: Partial<LockSettingsVariables> = Object.fromEntries(
+      Object.entries(next).filter(([key, value]) => value !== current[key as keyof LockSettingsVariables]),
+    );
     // A room with lock settings disabled ignores them, webcams only for moderator included.
     const lockSettingsAvailable = isLockSettingsAvailable();
-    if (lockChanged && lockSettingsAvailable) applySettings.lockSettings = next;
+    if (Object.keys(lockChanges).length > 0 && lockSettingsAvailable) applySettings.lockSettings = lockChanges;
 
     const { webcamsOnlyForModerator } = mode.preset.automatic;
     if (lockSettingsAvailable && webcamsOnlyForModerator !== usersPolicies.webcamsOnlyForModerator) {
