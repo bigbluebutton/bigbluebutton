@@ -124,16 +124,16 @@ async function leaveAudio(page, deadline) {
   } else if (await page.$(sel.audioModal)) {
     if (await page.$(sel.closeModal)) await click(page, sel.closeModal, deadline, 'the audio modal did not let itself be closed');
     else await page.keyboard.press('Escape');
+    // LiveKit's client joins the audio, muted, in the handler that closes
+    // its modal, and disables its join button from then until the
+    // connection is up. The in-audio controls come once the server reports
+    // the voice user, which can be later still: wait for them, and leave.
+    const joining = (await page.locator(`${sel.joinAudio}[aria-disabled="true"]`).count()) > 0;
     await waitFor(page, sel.audioModal, deadline, 'the audio modal did not close', 'detached');
-    // LiveKit's client joins the audio, muted, when its modal closes, and
-    // holds its join button disabled until the user is in: leave that.
-    await waitFor(
-      page,
-      `${inAudio}, ${sel.joinAudio}:not([aria-disabled="true"])`,
-      deadline,
-      'the client did not settle once its audio modal closed',
-    );
-    if (await page.$(inAudio)) await leaveAudio(page, deadline);
+    if (joining) {
+      await waitFor(page, inAudio, deadline, 'the client did not end the join it starts as its modal closes');
+      await leaveAudio(page, deadline);
+    }
   }
 }
 
@@ -164,12 +164,13 @@ async function joinAudio(page, audio, deadline) {
 
 async function setAudio(s, audio, deadline) {
   if (s.audio === audio) return;
-  if (s.audio !== 'none' || audio === 'none') await leaveAudio(s.page, deadline);
-  s.audio = 'none';
-  if (audio !== 'none') {
-    await joinAudio(s.page, audio, deadline);
-    s.audio = audio;
-  }
+  // Unknown until the client gets there: a move that fails can leave it
+  // anywhere, even after its answer. leaveAudio looks before it acts.
+  const was = s.audio;
+  s.audio = 'unknown';
+  if (was !== 'none' || audio === 'none') await leaveAudio(s.page, deadline);
+  if (audio !== 'none') await joinAudio(s.page, audio, deadline);
+  s.audio = audio;
 }
 
 async function open(url, audio, deadline) {
@@ -180,7 +181,12 @@ async function open(url, audio, deadline) {
   sessions.set(id, s);
   try {
     await page.goto(url, { timeout: remaining(deadline) }).catch((e) => {
-      throw new Refused(`the join URL did not load: ${e.message.split('\n')[0]}`);
+      // A server that doesn't answer, or not with a page, refuses; a
+      // browser that crashed is the service's.
+      if (e instanceof errors.TimeoutError || /net::ERR_/.test(e.message)) {
+        throw new Refused(`the join URL did not load: ${e.message.split('\n')[0]}`);
+      }
+      throw e;
     });
     await loaded(page, deadline);
     if (audio === 'none') await leaveAudio(page, deadline);

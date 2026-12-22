@@ -1165,7 +1165,7 @@ Some state only real media sets: a user's `hasJoinedVoice` and
 user from akka-apps, which learns of it from the media server, so a
 headless user can't make one. A `media` step has a browser join through
 the HTML5 client instead, with a fake microphone, through the target's
-media service (`mediaUrl`, or `BBB_MEDIA_URL` and `BBB_MEDIA_TOKEN`),
+media service (`mediaUrl` or `BBB_MEDIA_URL`, and `BBB_MEDIA_TOKEN`),
 which gives it the `media` capability:
 
 ```yaml
@@ -1192,6 +1192,11 @@ which gives it the `media` capability:
   use it, nor a `media` step a presence user's.
 - LiveKit, the default media bridge, has no listen-only audio: a case
   that listens only creates its meeting with `audioBridge: bbb-webrtc-sfu`.
+  To be counted as a listener (`listenerCount`, `isListeningOnly`), the
+  user also joins with `userdata-bbb_transparent_listen_only: "false"`:
+  transparent listen-only, 4.0's default, joins as a voice user, which
+  bbb-web doesn't count as one
+  (`cases/getMeetingInfo/users/voice-listen-only.yaml`).
 - Camera state needs no media: akka-apps takes a camera's start from the
   client (`cameraBroadcastStart`), so `cases/getMeetingInfo/users/camera.yaml`
   starts one with a `graphql` step, and runs on Tier 1.
@@ -1204,6 +1209,9 @@ cd env/full-install/media
 npm ci && npx playwright install --with-deps chromium
 BBB_MEDIA_TOKEN=... node server.mjs --listen 127.0.0.1:8098
 ```
+
+The runner needs the same `BBB_MEDIA_TOKEN` in its environment, however
+it gets the service's URL: a target file never holds it.
 
 Its API is in `server.mjs` and `runner/internal/media`. Each session is a
 browser context of its own; one left open longer than `--max-age` (15
