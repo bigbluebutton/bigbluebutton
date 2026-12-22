@@ -790,13 +790,9 @@ func scan(cases []*spec.Case, routes map[string]string, recorded map[string][]st
 			}
 			switch {
 			case s.Kind == spec.KindPresence && s.Presence != nil:
-				for _, kv := range s.Presence.Args {
-					x.addParam("join", c.ID, kv.Key)
-				}
+				x.addJoinParams(c.ID, s.Presence.Args, s.Presence.JoinURL)
 			case s.Kind == spec.KindMedia && s.Media != nil:
-				for _, kv := range s.Media.Args {
-					x.addParam("join", c.ID, kv.Key)
-				}
+				x.addJoinParams(c.ID, s.Media.Args, s.Media.JoinURL)
 			case s.Kind == spec.KindCall && s.Call != nil:
 				cs := s.Call
 				meth := strings.ToUpper(cs.Method)
@@ -837,6 +833,19 @@ func scan(cases []*spec.Case, routes map[string]string, recorded map[string][]st
 		}
 	}
 	return x
+}
+
+// addJoinParams adds what a presence or media join sends: its args, or
+// the query of its join URL when that is the target's own join.
+func (x *sent) addJoinParams(caseID string, args []spec.KV, joinURL string) {
+	for _, kv := range args {
+		x.addParam("join", caseID, kv.Key)
+	}
+	if p, ok := basePath(joinURL); ok && p == apiPrefix+"join" {
+		for _, k := range urlQueryParams(joinURL) {
+			x.addParam("join", caseID, k)
+		}
+	}
 }
 
 func (x *sent) addParam(call, caseID, name string) {

@@ -286,6 +286,10 @@ func TestMedia(t *testing.T) {
 		tg.MediaURL != "http://own:1" || strings.Join(tg.Capabilities, ",") != "media" {
 		t.Errorf("the file's URL should win: %+v %v", tg, err)
 	}
+	tg = Target{Name: "x", BaseURL: "https://h", Salt: "s", MediaURL: "HTTPS://Own:1/", Vars: map[string]Var{"browser": {Value: "on", Capability: "media"}}}
+	if err := tg.complete(env(nil)); err != nil || strings.Join(tg.Capabilities, ",") != "media" {
+		t.Errorf("a var and the URL both give media: %+v %v", tg, err)
+	}
 	for _, tt := range []struct {
 		in   Target
 		want string
@@ -293,6 +297,15 @@ func TestMedia(t *testing.T) {
 		{Target{Name: "x", BaseURL: "https://h", Salt: "s", Capabilities: []string{"media"}}, "capability media needs a media service"},
 		{Target{Name: "x", BaseURL: "https://h", Salt: "s", MediaURL: "127.0.0.1:8098"}, "mediaUrl \"127.0.0.1:8098\" must be an http:// or https:// URL"},
 		{Target{Name: "x", BaseURL: "https://h", Salt: "s", MediaURL: "http://m/x"}, "mediaUrl \"http://m/x\" must be an http:// or https:// URL, scheme and host only"},
+		// The client puts its paths after the URL as it is.
+		{Target{Name: "x", BaseURL: "https://h", Salt: "s", MediaURL: "http://m?x=1"}, "scheme and host only"},
+		{Target{Name: "x", BaseURL: "https://h", Salt: "s", MediaURL: "http://m?"}, "scheme and host only"},
+		{Target{Name: "x", BaseURL: "https://h", Salt: "s", MediaURL: "http://m#note"}, "scheme and host only"},
+		{Target{Name: "x", BaseURL: "https://h", Salt: "s", MediaURL: "http://m//"}, "scheme and host only"},
+		{Target{Name: "x", BaseURL: "https://h", Salt: "s", MediaURL: "http://u@m"}, "scheme and host only"},
+		// A var that gives media needs the service too.
+		{Target{Name: "x", BaseURL: "https://h", Salt: "s", Vars: map[string]Var{"browser": {Value: "on", Capability: "media"}}},
+			"capability media needs a media service"},
 	} {
 		if err := tt.in.complete(env(nil)); err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("%+v: %v", tt.in, err)

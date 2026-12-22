@@ -1184,7 +1184,7 @@ which gives it the `media` capability:
   user going closes the browser
   (`cases/getMeetingInfo/users/voice-microphone.yaml`).
 - **`leave`** closes the browser. The runner closes those still open
-  after the teardown.
+  after the teardown, a browser whose `leave` failed among them.
 - The step's document is the audio the user is in, `{"audio": "microphone"}`.
   A client that doesn't get there within the step's `timeout` (90s by
   default) fails the step; a media service that can't be reached errors it.

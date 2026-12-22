@@ -208,16 +208,16 @@ func (t *Target) complete(getenv func(string) string) error {
 	}
 	t.MediaURL = strings.TrimSuffix(cmp.Or(t.MediaURL, getenv("BBB_MEDIA_URL")), "/")
 	t.MediaToken = getenv("BBB_MEDIA_TOKEN")
-	switch {
-	case t.MediaURL != "":
-		if u, err := url.Parse(t.MediaURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || (u.Path != "" && u.Path != "/") {
+	if t.MediaURL != "" {
+		// The client puts its paths straight after the URL: a path, a
+		// query or a fragment would come before them.
+		if u, err := url.Parse(t.MediaURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" ||
+			!strings.EqualFold(t.MediaURL, u.Scheme+"://"+u.Host) {
 			return fmt.Errorf("mediaUrl %q must be an http:// or https:// URL, scheme and host only, e.g. http://127.0.0.1:8098", t.MediaURL)
 		}
 		if !t.Has("media") {
 			t.Capabilities = append(t.Capabilities, "media")
 		}
-	case t.Has("media"):
-		return fmt.Errorf("capability media needs a media service: set mediaUrl or BBB_MEDIA_URL")
 	}
 	if t.GraphQLURL == "" {
 		t.GraphQLURL = strings.Replace(t.BaseURL, "http", "ws", 1) + "/graphql"
@@ -259,6 +259,10 @@ func (t *Target) complete(getenv func(string) string) error {
 	}
 	if err := t.varCapabilities(); err != nil {
 		return err
+	}
+	// After varCapabilities, as a var can give media too.
+	if t.Has("media") && t.MediaURL == "" {
+		return fmt.Errorf("capability media needs a media service: set mediaUrl or BBB_MEDIA_URL")
 	}
 	if t.TLS.CAFile != "" && !filepath.IsAbs(t.TLS.CAFile) {
 		t.TLS.CAFile = filepath.Join(t.Dir, t.TLS.CAFile)

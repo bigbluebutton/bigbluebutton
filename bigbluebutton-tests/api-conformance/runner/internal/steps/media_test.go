@@ -26,6 +26,7 @@ type fakeMedia struct {
 	auth    string
 	refuse  string // an audio mode it answers 422 for
 	broken  bool   // every call answers 500
+	closes  []int  // the statuses the next closes answer, before 200s
 	open    map[string]bool
 	next    int
 }
@@ -60,6 +61,13 @@ func (f *fakeMedia) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		answer(http.StatusOK, map[string]string{"id": id, "audio": in.Audio})
 	case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/audio"):
 		answer(http.StatusOK, map[string]string{"audio": in.Audio})
+	case r.Method == http.MethodDelete && len(f.closes) > 0:
+		status := f.closes[0]
+		f.closes = f.closes[1:]
+		if status == http.StatusNotFound {
+			delete(f.open, strings.TrimPrefix(r.URL.Path, "/sessions/"))
+		}
+		answer(status, map[string]string{"error": http.StatusText(status)})
 	case r.Method == http.MethodDelete:
 		delete(f.open, strings.TrimPrefix(r.URL.Path, "/sessions/"))
 		answer(http.StatusOK, map[string]string{})
@@ -142,6 +150,36 @@ func TestMediaClosesSessionsAtTheEnd(t *testing.T) {
 	}
 	if f.auth != "" {
 		t.Errorf("Authorization %q without a token", f.auth)
+	}
+}
+
+func TestMediaLeaveThatFailsIsClosedAgain(t *testing.T) {
+	for _, tt := range []struct {
+		status int
+		closes string // the DELETEs the case sends
+	}{
+		{http.StatusInternalServerError, "DELETE /sessions/s1|DELETE /sessions/s1"},
+		// A session the service doesn't know is gone already.
+		{http.StatusNotFound, "DELETE /sessions/s1"},
+	} {
+		f := &fakeMedia{closes: []int{tt.status}}
+		res := runMedia(t, f, "", `steps:
+  - media: {action: join, as: vic, args: {meetingID: "${uid}", fullName: Vic}, audio: microphone}
+  - media: {action: leave, as: vic}
+`)
+		logSteps(t, res)
+		if res.Status != report.Error || res.Steps[1].Status != report.Error {
+			t.Errorf("%d: status %s, leave %s, want ERROR", tt.status, res.Status, res.Steps[1].Status)
+		}
+		var deletes []string
+		for _, c := range f.calls {
+			if strings.HasPrefix(c, "DELETE") {
+				deletes = append(deletes, c)
+			}
+		}
+		if strings.Join(deletes, "|") != tt.closes || len(f.open) != 0 {
+			t.Errorf("%d: closes %q, want %q; open %v", tt.status, deletes, tt.closes, f.open)
+		}
 	}
 }
 

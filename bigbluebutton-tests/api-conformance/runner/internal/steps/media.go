@@ -58,8 +58,11 @@ func (x *exec) media(ctx context.Context, phase string, index int, s spec.Step, 
 	case m.Action == "audio":
 		st, err = x.r.Media.SetAudio(ctx, id, m.Audio, timeout)
 	case m.Action == "leave":
-		delete(x.browsers, m.As)
-		err = x.r.Media.Close(ctx, id)
+		// A close that fails keeps the session's id, for the end of the
+		// case to close it again.
+		if err = x.r.Media.Close(ctx, id); err == nil || mediaGone(err) {
+			delete(x.browsers, m.As)
+		}
 		st.Audio = media.None
 	}
 	if err != nil && !mediaRefused(err) {
@@ -87,6 +90,13 @@ func (x *exec) media(ctx context.Context, phase string, index int, s spec.Step, 
 func mediaRefused(err error) bool {
 	var e *media.Error
 	return errors.As(err, &e) && e.Status == http.StatusUnprocessableEntity
+}
+
+// mediaGone says whether the media service doesn't know a session: it has
+// ended it already.
+func mediaGone(err error) bool {
+	var e *media.Error
+	return errors.As(err, &e) && e.Status == http.StatusNotFound
 }
 
 // usesMedia says whether a case has a media step.
