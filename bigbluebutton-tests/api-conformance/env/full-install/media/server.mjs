@@ -125,12 +125,12 @@ async function leaveAudio(page, deadline) {
     if (await page.$(sel.closeModal)) await click(page, sel.closeModal, deadline, 'the audio modal did not let itself be closed');
     else await page.keyboard.press('Escape');
     // LiveKit's client joins the audio, muted, in the handler that closes
-    // its modal, and disables its join button from then until the
-    // connection is up. The in-audio controls come once the server reports
-    // the voice user, which can be later still: wait for them, and leave.
-    const joining = (await page.locator(`${sel.joinAudio}[aria-disabled="true"]`).count()) > 0;
+    // its modal, so the render that takes the modal away disables its join
+    // button, until the connection is up; a join that's done shows the
+    // in-audio controls instead. Those come once the server reports the
+    // voice user, which can be later still: wait for them, and leave.
     await waitFor(page, sel.audioModal, deadline, 'the audio modal did not close', 'detached');
-    if (joining) {
+    if ((await page.locator(`${sel.joinAudio}[aria-disabled="true"], ${inAudio}`).count()) > 0) {
       await waitFor(page, inAudio, deadline, 'the client did not end the join it starts as its modal closes');
       await leaveAudio(page, deadline);
     }
@@ -175,7 +175,10 @@ async function setAudio(s, audio, deadline) {
 
 async function open(url, audio, deadline) {
   const context = await (await getBrowser()).newContext({ ignoreHTTPSErrors: true, permissions: ['microphone'] });
-  const page = await context.newPage();
+  const page = await context.newPage().catch(async (e) => {
+    await context.close().catch(() => {});
+    throw e;
+  });
   const s = { context, page, audio: 'none', opened: Date.now() };
   const id = randomUUID();
   sessions.set(id, s);
