@@ -35,7 +35,6 @@ const SidebarNavigationContainer = () => {
   } = useTimer();
   const intl = useIntl();
   const sidebarNavigationInput = layoutSelectInput((i: Input) => i.sidebarNavigation);
-  const { sidebarContentPanel } = layoutSelectInput((i: Input) => i.sidebarContent);
   const sidebarNavigation = layoutSelectOutput((i: Output) => i.sidebarNavigation);
   const deviceType = layoutSelect((i: Layout) => i.deviceType);
   const isMobile = deviceType === DEVICE_TYPE.MOBILE;
@@ -43,10 +42,8 @@ const SidebarNavigationContainer = () => {
   const isPollingEnabled = useIsPollingEnabled();
   const { data: meeting } = useMeeting((m) => ({ componentsFlags: m.componentsFlags }));
   const hasPoll = meeting?.componentsFlags?.hasPoll ?? false;
-  // With polls turned off, a presenter keeps the poll panel while a poll runs or the
-  // panel is open, to end the poll.
-  const showPolls = isPresenter
-    && (isPollingEnabled || hasPoll || sidebarContentPanel === PANELS.POLL);
+  // With polls turned off, a presenter keeps the poll panel while a poll runs, to end it.
+  const showPolls = isPresenter && (isPollingEnabled || hasPoll);
   const isTimerFeatureEnabled = useIsTimerFeatureEnabled();
   const {
     top,
