@@ -432,8 +432,9 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
       # From here on, profile switches included, bbb-web runs with JaCoCo's
-      # agent, for api-conformance-coverage. Coverage is secondary: the
-      # suite runs without it.
+      # agent, for api-conformance-coverage. Coverage is secondary: a
+      # bbb-web that doesn't answer with the agent is started again without
+      # it (coverage.sh enable), and the suite runs without coverage.
       - name: Start bbb-web with JaCoCo's agent
         id: coverage
         continue-on-error: true

@@ -9,7 +9,9 @@
 #   coverage.sh enable       restart bbb-web with the agent, from
 #                            /opt/jacoco (fetch it there first), through a
 #                            systemd drop-in; the data goes to
-#                            /var/bigbluebutton/coverage/bbb-web.exec
+#                            /var/bigbluebutton/coverage/bbb-web.exec. A
+#                            bbb-web that doesn't answer with the agent is
+#                            started again without it, and enable fails
 #   coverage.sh save DIR     stop bbb-web, so the agent writes what it has;
 #                            copy the data to DIR/bbb-web.exec; start
 #                            bbb-web again
@@ -85,6 +87,13 @@ restart_web() {
 	wait_web "$old"
 }
 
+# without_agent: remove the drop-in and restart bbb-web without the agent.
+without_agent() {
+	rm -f "$dropin"
+	systemctl daemon-reload
+	restart_web
+}
+
 # The JAVA_TOOL_OPTIONS bbb-web's unit sets without the drop-in, which the
 # drop-in keeps (the package sets -XX:-UseBASE64Intrinsics). systemd quotes
 # an assignment that holds a space; xargs undoes the quotes.
@@ -124,7 +133,12 @@ enable)
 	printf '[Service]\nEnvironment="JAVA_TOOL_OPTIONS=%s"\nTimeoutStopSec=60\n' \
 		"$(printf '%s' "${options:+$options }$agent" | sed 's/%/%%/g')" >"$dropin"
 	systemctl daemon-reload
+	# A bbb-web that doesn't answer with the agent goes back to running
+	# without it, for the suite to run without coverage.
+	answered=no
+	trap '[ "$answered" = yes ] || { echo "starting bbb-web again without the agent" >&2; without_agent; }' EXIT
 	restart_web
+	answered=yes
 	# An EnvironmentFile that sets JAVA_TOOL_OPTIONS would win over the
 	# drop-in: check the process that runs.
 	pid=$(systemctl show -p MainPID --value bbb-web)
@@ -151,9 +165,7 @@ save)
 	echo "coverage data in $out/bbb-web.exec"
 	;;
 disable)
-	rm -f "$dropin"
-	systemctl daemon-reload
-	restart_web
+	without_agent
 	echo "bbb-web runs without the agent; the data stays in $data"
 	;;
 report)
@@ -180,11 +192,16 @@ report)
 	drop_reports() {
 		rm -rf "$out/html" "$out/jacoco.xml" "$out/jacoco.csv" "$out/bbb-web.exec"
 	}
-	drop_reports
 	merged=$(mktemp)
 	log=$(mktemp)
 	trap 'rm -f "$merged" "$log"' EXIT
-	java -jar "$cli" merge "$@" --destfile "$merged" >/dev/null
+	# The data is read before the reports go: DIR/bbb-web.exec, which save
+	# writes, can be among it.
+	if ! java -jar "$cli" merge "$@" --destfile "$merged" >/dev/null; then
+		drop_reports
+		exit 1
+	fi
+	drop_reports
 	b=$repo/bigbluebutton-web
 	c=$repo/bbb-common-web
 	if ! java -jar "$cli" report "$merged" --name bbb-web \
