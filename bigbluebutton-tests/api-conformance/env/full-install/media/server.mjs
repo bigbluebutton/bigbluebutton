@@ -23,7 +23,7 @@
 import { createServer } from 'node:http';
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { parseArgs } from 'node:util';
-import { chromium } from 'playwright';
+import { chromium, errors } from 'playwright';
 
 const { values: opts } = parseArgs({
   options: {
@@ -65,26 +65,46 @@ class Refused extends Error {}
 // BadRequest is a request the service can't make sense of (400).
 class BadRequest extends Error {}
 
-let browser;
-async function getBrowser() {
-  if (!browser || !browser.isConnected()) {
-    browser = await chromium.launch({
+// launch is the browser's launch, which requests that come at once share.
+// A launch that fails, or a browser that goes, is dropped, for the next
+// request to launch another.
+let launch;
+function getBrowser() {
+  if (!launch) {
+    const l = chromium.launch({
       headless: true,
       args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
     });
+    const drop = () => {
+      if (launch === l) launch = undefined;
+    };
+    l.then((b) => b.on('disconnected', drop), drop);
+    launch = l;
   }
-  return browser;
+  return launch;
 }
 
 const sessions = new Map(); // id -> {context, page, audio, opened}
 
-async function waitFor(page, selector, deadline, what) {
-  const timeout = Math.max(deadline - Date.now(), 1);
-  try {
-    return await page.waitForSelector(selector, { timeout });
-  } catch {
-    throw new Refused(`${what} within the step's time`);
-  }
+// remaining is the step's time that's left, as a Playwright timeout.
+const remaining = (deadline) => Math.max(deadline - Date.now(), 1);
+
+// timedOut makes an action that ran out of the step's time a refusal; any
+// other failure, a browser that crashed say, stays the service's.
+function timedOut(what) {
+  return (e) => {
+    if (e instanceof errors.TimeoutError) throw new Refused(`${what} within the step's time`);
+    throw e;
+  };
+}
+
+async function waitFor(page, selector, deadline, what, state = 'visible') {
+  return page.waitForSelector(selector, { state, timeout: remaining(deadline) }).catch(timedOut(what));
+}
+
+// click clicks selector once the client lets it, within the step's time.
+async function click(page, selector, deadline, what) {
+  await page.click(selector, { timeout: remaining(deadline) }).catch(timedOut(what));
 }
 
 // The client is loaded once it shows the audio modal it opens on join, or
@@ -95,23 +115,31 @@ async function loaded(page, deadline) {
 
 async function leaveAudio(page, deadline) {
   if (await page.$(sel.leaveListenOnly)) {
-    await page.click(sel.leaveListenOnly, { timeout: Math.max(deadline - Date.now(), 1) });
+    await click(page, sel.leaveListenOnly, deadline, 'the client did not let the user leave the audio');
     await waitFor(page, sel.joinAudio, deadline, 'the client did not leave the audio');
   } else if (await page.$(inAudio)) {
-    await page.click(sel.audioDropdownMenu, { timeout: Math.max(deadline - Date.now(), 1) });
-    await page.click(sel.leaveAudio, { timeout: Math.max(deadline - Date.now(), 1) });
+    await click(page, sel.audioDropdownMenu, deadline, 'the client did not open its audio menu');
+    await click(page, sel.leaveAudio, deadline, 'the client did not offer to leave the audio');
     await waitFor(page, sel.joinAudio, deadline, 'the client did not leave the audio');
   } else if (await page.$(sel.audioModal)) {
-    const close = await page.$(sel.closeModal);
-    if (close) await close.click();
+    if (await page.$(sel.closeModal)) await click(page, sel.closeModal, deadline, 'the audio modal did not let itself be closed');
     else await page.keyboard.press('Escape');
-    await waitFor(page, sel.joinAudio, deadline, 'the audio modal did not close');
+    await waitFor(page, sel.audioModal, deadline, 'the audio modal did not close', 'detached');
+    // LiveKit's client joins the audio, muted, when its modal closes, and
+    // holds its join button disabled until the user is in: leave that.
+    await waitFor(
+      page,
+      `${inAudio}, ${sel.joinAudio}:not([aria-disabled="true"])`,
+      deadline,
+      'the client did not settle once its audio modal closed',
+    );
+    if (await page.$(inAudio)) await leaveAudio(page, deadline);
   }
 }
 
 async function joinAudio(page, audio, deadline) {
   if (!(await page.$(sel.audioModal))) {
-    await page.click(sel.joinAudio, { timeout: Math.max(deadline - Date.now(), 1) });
+    await click(page, sel.joinAudio, deadline, 'the client did not let the user join the audio');
     await waitFor(page, sel.audioModal, deadline, 'the audio modal did not open');
   }
   // The modal's first phase, microphone or listen only, is the legacy
@@ -122,15 +150,14 @@ async function joinAudio(page, audio, deadline) {
     deadline,
     'the audio modal offered no way in',
   );
-  const mic = await page.$(sel.microphoneButton);
   if (audio === 'listen-only') {
-    const listen = await page.$(sel.listenOnlyButton);
-    if (!listen) throw new Refused('the client offers no listen-only audio (LiveKit has none)');
-    await listen.click();
+    if (!(await page.$(sel.listenOnlyButton))) throw new Refused('the client offers no listen-only audio (LiveKit has none)');
+    await click(page, sel.listenOnlyButton, deadline, 'the client did not let the user listen only');
   } else {
-    if (mic) await mic.click();
-    const join = await waitFor(page, sel.joinEchoTestButton, deadline, 'the audio check did not offer to join');
-    await join.click();
+    if (await page.$(sel.microphoneButton)) {
+      await click(page, sel.microphoneButton, deadline, 'the client did not let the user join with a microphone');
+    }
+    await click(page, sel.joinEchoTestButton, deadline, 'the audio check did not offer to join');
   }
   await waitFor(page, inAudio, deadline, `the client did not join ${audio} audio`);
 }
@@ -152,7 +179,7 @@ async function open(url, audio, deadline) {
   const id = randomUUID();
   sessions.set(id, s);
   try {
-    await page.goto(url, { timeout: Math.max(deadline - Date.now(), 1) }).catch((e) => {
+    await page.goto(url, { timeout: remaining(deadline) }).catch((e) => {
       throw new Refused(`the join URL did not load: ${e.message.split('\n')[0]}`);
     });
     await loaded(page, deadline);
@@ -252,7 +279,8 @@ server.listen(Number(port), host, () => {
 const shutdown = async () => {
   server.close();
   await Promise.all([...sessions.keys()].map(close));
-  if (browser) await browser.close().catch(() => {});
+  const b = await launch?.catch(() => undefined);
+  await b?.close().catch(() => {});
   process.exit(0);
 };
 process.on('SIGINT', shutdown);
