@@ -50,7 +50,8 @@ export const isLockSettingsAvailable = (): boolean => {
  * services/features hook (disabledFeatures and settings.yml), read from
  * meetingStaticData for the same reason; allowStartStopRecording follows the
  * recording policies. A key the create left off stays off whatever roomConfig
- * says.
+ * says. A room created to record on its own counts as off too: turning the key
+ * off there would stop a recording no moderator started.
  */
 export const isRoomConfigKeyAllowedAtCreate = (key: string): boolean => {
   const data = meetingStaticData.getMeetingData();
@@ -68,7 +69,9 @@ export const isRoomConfigKeyAllowedAtCreate = (key: string): boolean => {
     case 'quizzes':
       return allowed && settings.poll.quiz.enabled;
     case 'allowStartStopRecording':
-      return !!data?.recordingPolicies?.record && !!data?.recordingPolicies?.allowStartStopRecording;
+      return !!data?.recordingPolicies?.record
+        && !!data?.recordingPolicies?.allowStartStopRecording
+        && !data?.recordingPolicies?.autoStartRecording;
     default:
       return allowed;
   }
