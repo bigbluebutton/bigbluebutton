@@ -1064,7 +1064,7 @@ Moderators change the room mode from the settings window, in a "Room modes" tab.
 
 ### Room features in the room modes [(Automated)](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/bigbluebutton-tests/playwright/pre-flight/roomModeRoomConfig.spec.ts)
 
-The room mode settings, in the panel and in the "Room modes" tab, list the room's features as switches. These are virtual backgrounds, reactions, raise hand, polls (quizzes included), breakout rooms, and starting and stopping the recording. They start as the room has them; neither mode changes them. A feature the session was created without is not listed.
+The room mode settings, in the panel and in the "Room modes" tab, list the room's features as switches. These are virtual backgrounds, reactions, raise hand, polls (quizzes included), breakout rooms, and starting and stopping the recording. They start as the room has them; neither mode changes them. A feature the session was created without is not listed, and neither is the recording switch in a session created with `autoStartRecording=true`: turning it off there would stop a recording no moderator started.
 
 1. In a session created with `record=true`, open the room mode panel as a moderator and pick "Class"
 
@@ -1080,6 +1080,12 @@ The room mode settings, in the panel and in the "Room modes" tab, list the room'
 
     - The breakout rooms button should leave the sidebar
     - Doing the same with the switch back on should bring it back
+
+4. Create a session with `record=true&autoStartRecording=true`, join it as a moderator and pick "Class"
+
+    - The recording switch should not be listed; the other five should
+    - After "Start room", the session should be recording. The gear of "Class" in the "Room modes" tab should list the same five, with "Recording starts on its own" on under "Fixed for this session"
+    - Turn "Raise hand" off there, click "Apply changes" and then "Change room mode": the recording should keep running
 
 ### Room mode reported in the meeting's events [(Automated)](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/bigbluebutton-tests/playwright/pre-flight/roomModeReport.spec.ts)
 
