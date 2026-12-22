@@ -13,7 +13,6 @@ import {
   roomFeatureKeysAllowedAtCreate,
 } from './settings';
 import useRoomModeBase from './base';
-import RoomModeNotShownError from './not-shown-error';
 import { isLockSettingsAvailable } from '../features';
 
 // How long the room waits for the mode after the apply.
@@ -51,7 +50,7 @@ const inStep = async (step: string, run: () => Promise<unknown>): Promise<void> 
   try {
     await run();
   } catch (error) {
-    if (error instanceof RoomModeClaimLostError || error instanceof RoomModeNotShownError) throw error;
+    if (error instanceof RoomModeClaimLostError) throw error;
     throw new Error(`${step}: ${(error as Error).message}`);
   }
 };
@@ -70,7 +69,7 @@ const waitForRoomMode = (
       // Any other mode showing on a claimed room is the one that won.
       reject(new RoomModeClaimLostError(roomMode));
     } else if (Date.now() >= deadline) {
-      reject(new RoomModeNotShownError());
+      reject(new Error('the room did not show the mode'));
     } else {
       setTimeout(check, ROOM_MODE_POLL_INTERVAL);
     }
@@ -83,7 +82,7 @@ export interface RoomModeApplyOptions {
   isCancelled?: () => boolean;
   // Claims the room; RoomModeClaimLostError says another mode won.
   expectedRoomMode?: string;
-  // Called as the apply is sent: from then on it can land with no answer.
+  // Called as the apply is sent: from then on it can land, whatever the answer.
   onSent?: () => void;
 }
 

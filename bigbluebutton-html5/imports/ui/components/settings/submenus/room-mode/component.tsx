@@ -15,7 +15,6 @@ import { RoomModeSummaryView } from '/imports/ui/components/pre-flight/room-mode
 import SummaryStyled from '/imports/ui/components/pre-flight/room-mode/summary/styles';
 import { getRoomMode, RoomModeDefinition } from '/imports/ui/components/pre-flight/room-mode/modes';
 import { ROOM_MODE_APPLY_TIMEOUT, useRoomModeApplier } from '/imports/ui/components/pre-flight/room-mode/applier';
-import RoomModeNotShownError from '/imports/ui/components/pre-flight/room-mode/not-shown-error';
 import {
   RoomModeEdits,
   RoomModeRoomValues,
@@ -208,12 +207,12 @@ const RoomModeTab: React.FC<RoomModeTabProps> = ({
           }),
         ]);
       } catch (error) {
-        if ((cancelled && sent) || error instanceof RoomModeNotShownError) {
-          // Sent, but not shown in time: it can still land.
+        if (sent) {
+          // Answered with an error or not shown in time: it can still land.
           logger.warn({
             logCode: 'room_mode_change_unconfirmed',
-            extraInfo: { modeId: mode.id },
-          }, 'Room mode sent from the settings but not shown in time: it may still land');
+            extraInfo: { modeId: mode.id, error: (error as Error).message },
+          }, 'Room mode sent from the settings but not confirmed: it may still land');
         } else {
           logger.warn({
             logCode: 'room_mode_change_failed',

@@ -14,7 +14,6 @@ import {
 import { getRoomMode } from './modes';
 import roomModeHandoffVar, { roomModeHandoffTakerVar } from './handoff';
 import { ROOM_MODE_APPLY_TIMEOUT, RoomModeClaimLostError, useRoomModeApplier } from './applier';
-import RoomModeNotShownError from './not-shown-error';
 import {
   ResolvedRoomModeSettings,
   RoomModeChoice,
@@ -193,15 +192,15 @@ const RoomModeApplyOnJoin: React.FC<RoomModeApplyOnJoinProps> = ({
     onDoneRef.current();
   };
 
-  // An apply already sent that did not show in time can still land: logged
-  // apart from one that never left.
-  const unconfirmed = () => {
+  // An apply already sent can land even when it is answered with an error or
+  // does not show in time: logged apart from one that never left.
+  const unconfirmed = (error: string) => {
     if (!settle()) return;
 
     logger.warn({
       logCode: 'pre_flight_room_mode_apply_unconfirmed',
-      extraInfo: { modeId: choiceRef.current.modeId },
-    }, 'Room mode sent after the join but not shown in time: it may still land');
+      extraInfo: { modeId: choiceRef.current.modeId, error },
+    }, 'Room mode sent after the join but not confirmed: it may still land');
     onDoneRef.current();
   };
 
@@ -222,7 +221,7 @@ const RoomModeApplyOnJoin: React.FC<RoomModeApplyOnJoinProps> = ({
     // Covers the meeting data that never arrives and a mutation that never answers.
     unmountedRef.current = false;
     const timer = setTimeout(() => {
-      if (sentRef.current) unconfirmed();
+      if (sentRef.current) unconfirmed('timed out');
       else finish('timed out');
     }, ROOM_MODE_APPLY_TIMEOUT);
 
@@ -260,9 +259,10 @@ const RoomModeApplyOnJoin: React.FC<RoomModeApplyOnJoinProps> = ({
     })
       .then(() => finish(undefined, settings))
       .catch((error) => {
+        const message = (error as Error).message || 'unknown error';
         if (error instanceof RoomModeClaimLostError) lose(error.roomMode);
-        else if (error instanceof RoomModeNotShownError) unconfirmed();
-        else finish((error as Error).message || 'unknown error');
+        else if (sentRef.current) unconfirmed(message);
+        else finish(message);
       });
   }, [ready, otherModerators]);
 
