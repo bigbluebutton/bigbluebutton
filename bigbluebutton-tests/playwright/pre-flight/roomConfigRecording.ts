@@ -36,7 +36,7 @@ const isRecording = async (page: Page) =>
 const setRecording = (page: Page, recording: boolean) =>
   sendMutation(page, SET_RECORDING, 'meetingRecordingSetStatus', { recording });
 
-const expectRecording = async (page: Page, recording: boolean, message: string) => {
+export const expectRecording = async (page: Page, recording: boolean, message: string) => {
   await expect.poll(() => isRecording(page), { timeout: ELEMENT_WAIT_LONGER_TIME, message }).toBe(recording);
 };
 

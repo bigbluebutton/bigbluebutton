@@ -4,6 +4,7 @@ import { ELEMENT_WAIT_LONGER_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
 import { InitExtraPageOptionsProps } from '../user/multiusers';
 import { ALL_ALLOWED, expectRoomConfig } from './roomConfig';
+import { expectRecording } from './roomConfigRecording';
 import { openRoomModeTab } from './roomMode';
 import { hasPanel, startsRoom } from './roomModePanel';
 import { RECORDING_ROOM_CREATE_PARAMETER } from './roomModeSummary';
@@ -25,19 +26,25 @@ const tabSwitch = (feature: Feature) => e[`settingsRoomMode${feature}`];
 const CREATE_DISABLED_PARAMETER = `${PRE_FLIGHT_CREATE_PARAMETER}&disabledFeatures=polls,virtualBackgrounds`;
 const OFFERED: Feature[] = ['Reactions', 'RaiseHand', 'BreakoutRooms'];
 const HIDDEN: Feature[] = ['Polls', 'VirtualBackgrounds', 'Recording'];
+// Recording starts on its own: every feature but the recording switch.
+const OFFERED_WITH_AUTO_START = FEATURES.filter((feature) => feature !== 'Recording');
 
 export class RoomModeRoomConfig extends RoomModeSwitch {
-  private async expectSwitches(selector: (feature: Feature) => string, where: string) {
+  private async expectSwitches(
+    selector: (feature: Feature) => string,
+    where: string,
+    { offered = OFFERED, hidden = HIDDEN }: { offered?: Feature[]; hidden?: Feature[] } = {},
+  ) {
     // Each one is offered as a switch, before anything about the others is read.
-    for (const feature of OFFERED) {
+    for (const feature of offered) {
       // eslint-disable-next-line no-await-in-loop
       await expect(this.modPage.page.locator(selector(feature)), `should offer ${feature} in ${where}`).toBeEnabled();
     }
-    for (const feature of HIDDEN) {
+    for (const feature of hidden) {
       // eslint-disable-next-line no-await-in-loop
       await expect(
         this.modPage.page.locator(selector(feature)),
-        `should not offer ${feature}, turned off at create, in ${where}`,
+        `should not offer ${feature}, as the create left it, in ${where}`,
       ).toHaveCount(0);
     }
   }
@@ -103,6 +110,42 @@ export class RoomModeRoomConfig extends RoomModeSwitch {
       this.modPage.page.locator(e.settingsRoomModeFixedSetting),
       'should list only auto-start as fixed for the session',
     ).toHaveCount(1);
+  }
+
+  // In a room that records on its own the recording switch is not offered, in the
+  // pre-flight or in the tab, and a mode leaves the recording running.
+  async hidesRecordingWithAutoStart(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
+    const switches = { offered: OFFERED_WITH_AUTO_START, hidden: ['Recording'] as Feature[] };
+    await this.initModPageWithPanel(page, {
+      createParameter: `${RECORDING_ROOM_CREATE_PARAMETER}&autoStartRecording=true`,
+      ...options,
+    });
+    await hasPanel(this.modPage);
+    await this.modPage.waitAndClick(e.preFlightRoomModeClass);
+    await this.modPage.hasElement(e.preFlightRoomModeSummary, 'should show the class summary');
+    await this.expectSwitches(preFlightSwitch, 'the pre-flight', switches);
+    await startsRoom(this.modPage);
+    await expectRecording(this.modPage, true, 'should record on its own once the room starts');
+
+    await openRoomModeTab(this.modPage);
+    await this.modPage.waitAndClick(e.settingsRoomModeEditClass);
+    await this.modPage.hasElement(e.settingsRoomModeSummary, "should open the class mode's summary");
+    await this.expectSwitches(tabSwitch, 'the tab', switches);
+    await expect(
+      this.modPage.page.locator(e.settingsRoomModeFixedAutoStartRecording),
+      'should show auto-start on, as fixed for the session',
+    ).toBeChecked();
+
+    await this.modPage.page.locator(e.settingsRoomModeRaiseHand).uncheck();
+    await this.modPage.waitAndClick(e.settingsRoomModeApplyChangesButton);
+    await this.modPage.waitAndClick(e.settingsRoomModeChangeButton);
+    await this.modPage.wasRemoved(e.settingsRoomModePanel, 'should close the settings once the change is applied');
+    await expectRoomConfig(
+      this.modPage,
+      { ...ALL_ALLOWED, raiseHand: false },
+      'should change the feature and leave the recording key alone',
+    );
+    await expectRecording(this.modPage, true, 'should keep recording after the change');
   }
 
   // A feature turned off from the tab is applied with the mode change, and turned on again.

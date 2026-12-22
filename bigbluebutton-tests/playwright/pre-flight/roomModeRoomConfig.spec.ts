@@ -19,6 +19,15 @@ test.describe.parallel('Room features in the room modes: limits and the tab', { 
     await roomConfig.hidesFeaturesOffAtCreate(page, { testInfo });
   });
 
+  test('Recording switch is not offered in a room that records on its own', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    const roomConfig = new RoomModeRoomConfig(browser, context);
+    await roomConfig.hidesRecordingWithAutoStart(page, { testInfo });
+  });
+
   test('A feature is turned off and on again from the room modes tab', async ({ browser, context, page }, testInfo) => {
     const roomConfig = new RoomModeRoomConfig(browser, context);
     await roomConfig.switchesFeatureFromTab(page, { testInfo });
