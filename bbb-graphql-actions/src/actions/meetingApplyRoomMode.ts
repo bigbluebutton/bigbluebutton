@@ -19,7 +19,7 @@ const ROOM_CONFIG_FEATURES = [
 
 const GUEST_POLICIES = ['ALWAYS_ACCEPT', 'ALWAYS_DENY', 'ASK_MODERATOR', 'ALWAYS_ACCEPT_AUTH'];
 
-// Named as in meetingLockSettingsSetProps; every one is sent.
+// Named as in meetingLockSettingsSetProps.
 const LOCK_SETTINGS_BOOLEANS = [
   'disableCam',
   'disableMic',
@@ -50,15 +50,16 @@ const validLockSettings = (lockSettings: unknown) => {
       throw new ValidationError(`Invalid settings: unknown lock setting ${key}.`, 400);
     }
   });
-  LOCK_SETTINGS_BOOLEANS.forEach((key) => {
-    if (typeof lockSettings[key] !== 'boolean') {
-      throw new ValidationError(`Invalid settings: lock setting ${key} must be true or false.`, 400);
-    }
-  });
-  if (!PRESENTER_POLICIES.includes(lockSettings.presenterPolicy as string)) {
-    throw new ValidationError(`Invalid settings: unknown presenterPolicy ${lockSettings.presenterPolicy}.`, 400);
+  const presenterPolicy = lockSettings.presenterPolicy ?? null;
+  if (presenterPolicy !== null && !PRESENTER_POLICIES.includes(presenterPolicy as string)) {
+    throw new ValidationError(`Invalid settings: unknown presenterPolicy ${presenterPolicy}.`, 400);
   }
-  return lockSettings;
+  // As in the body: null for a lock left as the room has it.
+  const locks: Record<string, unknown> = { presenterPolicy };
+  LOCK_SETTINGS_BOOLEANS.forEach((key) => {
+    locks[key] = optionalBoolean(lockSettings, key);
+  });
+  return locks;
 };
 
 const validRoomConfig = (roomConfig: unknown) => {

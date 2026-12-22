@@ -3,8 +3,8 @@ package org.bigbluebutton.common2.msgs
 import org.bigbluebutton.common2.domain.{ DefaultProps, LockSettingsProps }
 
 /**
- * Message from a moderator to set what the room is set up as (e.g. "class").
- * An empty roomMode means the room is not configured.
+ * Sets what the room is set up as (e.g. "class"). An empty roomMode means the room is not
+ * configured. Clients send ApplyRoomModeCmdMsg, whose handler goes through this one.
  */
 object SetRoomModeCmdMsg { val NAME = "SetRoomModeCmdMsg" }
 case class SetRoomModeCmdMsg(
@@ -44,19 +44,20 @@ case class ApplyRoomModeCmdMsgBody(
     roomConfig:              Option[Map[String, Boolean]],
     setBy:                   String
 )
-// Named as in ChangeLockSettingsInMeetingCmdMsgBody, which they are applied through.
+// Named as in ChangeLockSettingsInMeetingCmdMsgBody, which they are applied through. A lock
+// sent as null stays as the room has it.
 case class ApplyRoomModeLockSettings(
-    disableCam:             Boolean,
-    disableMic:             Boolean,
-    disablePrivChat:        Boolean,
-    disablePubChat:         Boolean,
-    disableNotes:           Boolean,
-    hideUserList:           Boolean,
-    lockOnJoin:             Boolean,
-    lockOnJoinConfigurable: Boolean,
-    hideViewersCursor:      Boolean,
-    hideViewersAnnotation:  Boolean,
-    presenterPolicy:        String
+    disableCam:             Option[Boolean],
+    disableMic:             Option[Boolean],
+    disablePrivChat:        Option[Boolean],
+    disablePubChat:         Option[Boolean],
+    disableNotes:           Option[Boolean],
+    hideUserList:           Option[Boolean],
+    lockOnJoin:             Option[Boolean],
+    lockOnJoinConfigurable: Option[Boolean],
+    hideViewersCursor:      Option[Boolean],
+    hideViewersAnnotation:  Option[Boolean],
+    presenterPolicy:        Option[String]
 )
 
 /**

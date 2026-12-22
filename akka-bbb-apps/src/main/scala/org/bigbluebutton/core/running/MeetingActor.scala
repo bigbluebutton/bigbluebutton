@@ -631,9 +631,6 @@ class MeetingActor(
       case m: MuteMeetingCmdMsg =>
         handleMuteMeetingCmdMsg(m)
         updateUserLastActivity(m.body.mutedBy)
-      case m: SetRoomModeCmdMsg =>
-        handleSetRoomModeCmdMsg(m)
-        updateUserLastActivity(m.body.setBy)
       case m: ApplyRoomModeCmdMsg =>
         handleApplyRoomModeCmdMsg(m)
         updateUserLastActivity(m.body.setBy)

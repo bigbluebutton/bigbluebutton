@@ -61,10 +61,21 @@ trait ApplyRoomModeCmdMsgHdlr extends RightsManagementTrait {
 
       // The mode goes last, so its RoomConfiguredEvtMsg reports every setting in place.
       body.lockSettings.foreach { lock =>
+        // The sender's copy of the other locks can be behind: they come from the room.
+        val current = MeetingStatus2x.getPermissions(liveMeeting.status)
         val lockBody = ChangeLockSettingsInMeetingCmdMsgBody(
-          lock.disableCam, lock.disableMic, lock.disablePrivChat, lock.disablePubChat, lock.disableNotes,
-          lock.hideUserList, lock.lockOnJoin, lock.lockOnJoinConfigurable, lock.hideViewersCursor,
-          lock.hideViewersAnnotation, lock.presenterPolicy, body.setBy
+          disableCam = lock.disableCam.getOrElse(current.disableCam),
+          disableMic = lock.disableMic.getOrElse(current.disableMic),
+          disablePrivChat = lock.disablePrivChat.getOrElse(current.disablePrivChat),
+          disablePubChat = lock.disablePubChat.getOrElse(current.disablePubChat),
+          disableNotes = lock.disableNotes.getOrElse(current.disableNotes),
+          hideUserList = lock.hideUserList.getOrElse(current.hideUserList),
+          lockOnJoin = lock.lockOnJoin.getOrElse(current.lockOnJoin),
+          lockOnJoinConfigurable = lock.lockOnJoinConfigurable.getOrElse(current.lockOnJoinConfigurable),
+          hideViewersCursor = lock.hideViewersCursor.getOrElse(current.hideViewersCursor),
+          hideViewersAnnotation = lock.hideViewersAnnotation.getOrElse(current.hideViewersAnnotation),
+          presenterPolicy = lock.presenterPolicy.getOrElse(current.presenterPolicy),
+          setBy = body.setBy
         )
         handleSetLockSettings(ChangeLockSettingsInMeetingCmdMsg(header(ChangeLockSettingsInMeetingCmdMsg.NAME), lockBody), notify = false)
       }
