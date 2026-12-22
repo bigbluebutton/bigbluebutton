@@ -40,6 +40,11 @@ test.describe.parallel('Room mode change during the session: nothing applied aga
     await roomMode.escapeReachesWindowAfterFailedChange(page, { testInfo });
   });
 
+  test('A lock changed while the switch is on its way is kept', async ({ browser, context, page }, testInfo) => {
+    const roomMode = new RoomModeSwitch(browser, context);
+    await roomMode.keepsLockChangedDuringSwitch(page, { testInfo });
+  });
+
   test('A reload after the switch applies nothing again', async ({ browser, context, page }, testInfo) => {
     const roomMode = new RoomModeSwitch(browser, context);
     await roomMode.reloadChangesNothing(page, { testInfo });

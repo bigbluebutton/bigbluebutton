@@ -57,7 +57,8 @@ const POLL_KINDS = 'subscription { poll { questionText quiz } }';
 const POLL_RESPONSES = 'subscription { poll_user { responded } }';
 const CANCEL_POLL = 'mutation CancelPoll { pollCancel }';
 const BREAKOUT_ROOMS = 'subscription { breakoutRoom { breakoutRoomMeetingId } }';
-const SET_ROOM_MODE = 'mutation SetRoomMode($roomMode: String!) { meetingSetRoomMode(roomMode: $roomMode) }';
+const APPLY_ROOM_MODE =
+  'mutation ApplyRoomMode($roomMode: String!) { meetingApplyRoomMode(roomMode: $roomMode, settings: {}) }';
 
 interface MeetingRow {
   meetingId: string;
@@ -526,7 +527,7 @@ export class RoomConfigSwitch extends PreFlight {
 
     await setRoomConfig(this.modPage, { breakoutRooms: false });
     await expectRoomConfig(this.modPage, { ...ALL_ALLOWED, breakoutRooms: false }, 'should turn breakout rooms off');
-    await sendMutation(this.modPage, SET_ROOM_MODE, 'meetingSetRoomMode', { roomMode: 'class' });
+    await sendMutation(this.modPage, APPLY_ROOM_MODE, 'meetingApplyRoomMode', { roomMode: 'class' });
 
     await expect
       .poll(

@@ -62,6 +62,15 @@ test.describe.parallel('Room mode applied after the join: faults and races', { t
     });
   });
 
+  test('An apply answered with an error still lands and is not logged as failed', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    const apply = new RoomModeApply(browser, context);
+    await apply.landsWhenAnsweredWithError(page, { testInfo });
+  });
+
   test('A moderator who closed the tab does not keep the pick out', async ({ browser, context, page }, testInfo) => {
     const apply = new RoomModeApply(browser, context);
     await apply.appliesAfterModeratorClosedTab(page, { testInfo });

@@ -20,12 +20,14 @@ import {
 import {
   APPLY_ROOM_MODE_OPERATION,
   applyRoomMode,
+  applyVariablesOf,
   CLASS_APPLIED,
   expectOneRoomModeNotice,
   MEETING_APPLIED,
   readWhiteboardWriteAccess,
   recordToasts,
   ROOM_MODE_NOTICE,
+  RoutedOperation,
   routeOperation,
   setMuted,
 } from './roomModeApply';
@@ -342,6 +344,41 @@ export class RoomModeSwitch extends RoomModePanel {
     await this.modPage.waitAndClick(e.unsavedChangesIgnore);
     await this.modPage.wasRemoved(e.settingsRoomModePanel, 'should close the settings');
     await expectRoomMode(this.modPage, 'class', 'should keep the class mode');
+  }
+
+  // A lock changed while the switch is on its way, which this client's copy did not have when
+  // it was sent: the switch carries only its own lock, and the server keeps the other one.
+  async keepsLockChangedDuringSwitch(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
+    // Set before the join, as in escapeReachesWindowAfterFailedChange.
+    let holding = false;
+    const held: RoutedOperation[] = [];
+    await routeOperation(page, APPLY_ROOM_MODE_OPERATION, (operation) => {
+      if (holding) held.push(operation);
+      else operation.server.send(operation.message);
+    });
+    await this.startsClass(page, options);
+    await openRoomModeTab(this.modPage);
+    await this.modPage.waitAndClick(e.settingsRoomModeMeeting);
+    holding = true;
+    await this.modPage.waitAndClick(e.settingsRoomModeChangeButton);
+    await expect
+      .poll(() => held.length, { message: 'should hold the switch back', timeout: ELEMENT_WAIT_LONGER_TIME })
+      .toBe(1);
+    expect(applyVariablesOf(held[0].message).settings.lockSettings, 'should send only the lock it changes').toEqual({
+      presenterPolicy: 'freeForAll',
+    });
+
+    expect((await lockPrivateChat(this.modPage)).errors, 'should accept the private chat lock').toEqual([]);
+    await expect(async () => {
+      expect((await readLockSettings(this.modPage)).disablePrivateChat, 'should lock the private chat').toBe(true);
+    }).toPass({ timeout: ELEMENT_WAIT_LONGER_TIME });
+
+    held.forEach(({ server, message }) => server.send(message));
+    await expectRoomSettings(this.modPage, MEETING_APPLIED, 'should apply the meeting preset once released');
+    expect(
+      (await readLockSettings(this.modPage)).disablePrivateChat,
+      'should keep the private chat locked while the switch was on its way',
+    ).toBe(true);
   }
 
   // A reload after the switch applies nothing again.

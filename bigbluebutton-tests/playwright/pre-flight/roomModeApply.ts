@@ -1,6 +1,6 @@
 import { expect, Page as PlaywrightPage, test, WebSocketRoute } from '@playwright/test';
 
-import { field, queryDocument, runMutation, runQuery, stringVarMutation, typedVarMutation } from '../core/apolloProbe';
+import { field, queryDocument, runMutation, runQuery, typedVarMutation } from '../core/apolloProbe';
 import { ELEMENT_WAIT_EXTRA_LONG_TIME, ELEMENT_WAIT_LONGER_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
 import { Page } from '../core/page';
@@ -14,6 +14,7 @@ import {
   openRoomModeTab,
   readRoomSettings,
   type RoomSettings,
+  setRoomMode,
   switchToMeeting,
 } from './roomMode';
 import { hasPanel, pickOption, reloadsIntoRoom, RoomModePanel, startsRoom } from './roomModePanel';
@@ -94,10 +95,6 @@ export const setMuted = (page: Page, muted: boolean) =>
       exceptPresenter: { type: 'Boolean!', value: false },
     }),
   );
-
-// A room mode set by a moderator who is not the one under test.
-const setRoomMode = (page: Page, roomMode: string) =>
-  runMutation(page.page, stringVarMutation('meetingSetRoomMode', { roomMode }));
 
 // The applier sends a mode and every setting it changes in this one request.
 export const APPLY_ROOM_MODE_OPERATION = 'ApplyRoomMode';
@@ -186,7 +183,7 @@ export const expectOneRoomModeNotice = async (page: Page, modeName: string, mess
     .toEqual({ roomMode: 1, settings: [] });
 };
 
-interface RoutedOperation {
+export interface RoutedOperation {
   id: string;
   client: WebSocketRoute;
   server: WebSocketRoute;
@@ -212,6 +209,32 @@ export const routeOperation = async (
     });
     server.onMessage((message) => client.send(message));
   });
+};
+
+// The server takes the request, but the client reads an error as its answer. The server's own
+// answer comes for a request the client already closed, and is ignored.
+const answerWithErrorAfterSending = ({ id, client, server, message }: RoutedOperation) => {
+  server.send(message);
+  client.send(JSON.stringify({ id, type: 'next', payload: { errors: [{ message: 'forced' }] } }));
+  client.send(JSON.stringify({ id, type: 'complete' }));
+};
+
+// The client's log in the console, which carries the messages and not their log codes.
+const recordConsole = (page: PlaywrightPage): string[] => {
+  const logs: string[] = [];
+  page.on('console', (message) => logs.push(message.text()));
+  return logs;
+};
+
+const expectUnconfirmed = async (logs: string[], unconfirmed: string, failed: string) => {
+  const logged = (text: string) => logs.filter((log) => log.includes(text)).length;
+  await expect
+    .poll(() => logged(unconfirmed), {
+      message: 'should log the change as sent but not confirmed',
+      timeout: ELEMENT_WAIT_LONGER_TIME,
+    })
+    .toBe(1);
+  expect(logged(failed), 'should not log the change as failed').toBe(0);
 };
 
 // The room opens anyway once ROOM_MODE_APPLY_TIMEOUT (15 s) passes after the join:
@@ -462,6 +485,32 @@ export class RoomModeApply extends RoomModePanel {
     );
   }
 
+  // The apply reaches the server, but its answer comes back as an error: the room opens, the
+  // mode lands whole, and the log does not call it a failure.
+  async landsWhenAnsweredWithError(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
+    await routeOperation(page, APPLY_ROOM_MODE_OPERATION, answerWithErrorAfterSending);
+    const logs = recordConsole(page);
+
+    await this.picksMode(page, 'class', CLASS_CREATE_PARAMETER, options);
+    await this.modPage.waitAndClick(e.preFlightJoinButton);
+    await this.modPage.waitForSelector(e.layoutContainer, ELEMENT_WAIT_EXTRA_LONG_TIME);
+    await ensureProbe(this.modPage);
+    await expectRoomMode(this.modPage, 'class', 'should record the class mode the server took');
+    expect(await readRoomSettings(this.modPage), 'should apply the class preset').toEqual(CLASS_APPLIED);
+    await expectUnconfirmed(
+      logs,
+      'Room mode sent after the join but not confirmed',
+      'Room mode not applied after the join',
+    );
+
+    logs.length = 0;
+    await openRoomModeTab(this.modPage);
+    await this.modPage.waitAndClick(e.settingsRoomModeMeeting);
+    await this.modPage.waitAndClick(e.settingsRoomModeChangeButton);
+    await expectRoomMode(this.modPage, 'meeting', 'should record the meeting mode changed from the tab');
+    await expectUnconfirmed(logs, 'Room mode sent from the settings but not confirmed', 'Room mode not changed');
+  }
+
   // The apply is never answered: the room opens with no mode once the apply's deadline
   // passes, after the join.
   async opensRoomWhenApplyHangs(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
@@ -529,9 +578,13 @@ export class RoomModeApply extends RoomModePanel {
     await this.modPage2.waitForSelector(e.layoutContainer, ELEMENT_WAIT_EXTRA_LONG_TIME);
     await ensureProbe(this.modPage2);
 
-    const result = await setRoomMode(this.modPage2, 'meeting');
-    expect(result.errors, 'should accept the room mode from the second moderator').toEqual([]);
-    expect(result.data?.meetingSetRoomMode, 'should accept the room mode from the second moderator').toBe(true);
+    expect(
+      await setRoomMode(this.modPage2, 'meeting'),
+      'should accept the room mode from the second moderator',
+    ).toEqual({
+      accepted: true,
+      errors: [],
+    });
     await this.modPage.wasRemoved(
       e.preFlightRoomModePanel,
       'should remove the room mode panel once the room has a mode',
@@ -645,9 +698,13 @@ export class RoomModeApply extends RoomModePanel {
     await this.initModPage2(this.context, NO_PRE_FLIGHT_INIT_OPTIONS);
     await this.modPage2.waitForSelector(e.layoutContainer, ELEMENT_WAIT_EXTRA_LONG_TIME);
     await ensureProbe(this.modPage2);
-    const result = await setRoomMode(this.modPage2, otherMode);
-    expect(result.errors, 'should accept the room mode from the second moderator').toEqual([]);
-    expect(result.data?.meetingSetRoomMode, 'should accept the room mode from the second moderator').toBe(true);
+    expect(
+      await setRoomMode(this.modPage2, otherMode),
+      'should accept the room mode from the second moderator',
+    ).toEqual({
+      accepted: true,
+      errors: [],
+    });
 
     held.splice(0).forEach(({ server, message }) => server.send(message));
     await this.modPage.waitForSelector(e.layoutContainer, ELEMENT_WAIT_EXTRA_LONG_TIME);
