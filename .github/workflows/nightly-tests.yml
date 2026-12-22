@@ -406,6 +406,7 @@ jobs:
       # server's /etc/hosts, and comes from the CA install-bbb made, which
       # the server's JVM trusts. Each service gets a token of its own.
       - name: Start the tap, the sink and the media service
+        id: services
         run: |
           set -euo pipefail
           for name in TAP SINK MEDIA; do
@@ -457,9 +458,11 @@ jobs:
             --exclude-tags slow --junit ../out/junit.xml --json ../out/results.json
       # A manual run can record what this server answers to the full-stack
       # cases, which Tier 1 can't record: review the recordings, then commit
-      # them (README, "Recording what a server answers").
+      # them (README, "Recording what a server answers"). It records whether
+      # or not the suite passed, but only once the tap, the sink and the
+      # media service answer: without them there is nothing to record.
       - name: Record the full-stack cases
-        if: ${{ !cancelled() && inputs.record-full-stack }}
+        if: ${{ !cancelled() && inputs.record-full-stack && steps.services.outcome == 'success' }}
         run: |
           cd runner
           go run ./cmd/bbb-conform record --target ../targets/bbb-web.yaml --cases ../cases --out ../out/golden/bbb-web \
