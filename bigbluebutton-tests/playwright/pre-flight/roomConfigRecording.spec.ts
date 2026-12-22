@@ -33,7 +33,25 @@ test.describe.parallel('Recording availability at runtime: limits and side effec
     await recording.keepsLockedAutoStartedRecording(page, { testInfo });
   });
 
-  test('Breakout rooms created afterwards cannot start or stop the recording', async ({
+  test('Turned off, a room that records on its own does not start again', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    const recording = new RoomConfigRecording(browser, context);
+    await recording.autoStartStaysOff(page, { testInfo });
+  });
+
+  test('Turned off with the confirmation open, the confirmation does not come back', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    const recording = new RoomConfigRecording(browser, context);
+    await recording.closesRecordingConfirmation(page, { testInfo });
+  });
+
+  test('Breakout rooms created afterwards neither record on their own nor can be recorded', async ({
     browser,
     context,
     page,

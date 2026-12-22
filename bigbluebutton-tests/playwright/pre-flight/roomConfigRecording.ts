@@ -2,9 +2,10 @@ import { expect, test } from '@playwright/test';
 
 import { breakoutRoomCreateVariables, sendBreakoutRoomCreate } from '../api/breakout';
 import { Create } from '../breakout/create';
-import { ELEMENT_WAIT_LONGER_TIME, ELEMENT_WAIT_TIME } from '../core/constants';
+import { ELEMENT_WAIT_EXTRA_LONG_TIME, ELEMENT_WAIT_LONGER_TIME, ELEMENT_WAIT_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
 import { readRows, sendMutation, waitForServerToCatchUp } from '../core/graphql';
+import { getApiCallUrl, requestApiCall } from '../core/helpers';
 import { Page } from '../core/page';
 import { getDefaultLocaleValue } from '../core/util';
 import { hasHiddenRecordingControl, RECORDING_CONTROL } from '../parameters/recordingParameters';
@@ -22,7 +23,9 @@ const RECORDED_CREATE_PARAMETER = `${PRE_FLIGHT_CREATE_PARAMETER}&record=true`;
 const SET_RECORDING =
   'mutation SetRecording($recording: Boolean!) { meetingRecordingSetStatus(recording: $recording) }';
 const RECORDING = 'subscription { meeting_recording { isRecording } }';
-const RECORDING_POLICIES = 'subscription { meeting_recordingPolicies { record allowStartStopRecording } }';
+const RECORDING_POLICIES =
+  'subscription { meeting_recordingPolicies { record autoStartRecording allowStartStopRecording } }';
+const LEAVE_MEETING = 'mutation { userLeaveMeeting }';
 
 const RECORDING_OFF = { ...ALL_ALLOWED, allowStartStopRecording: false };
 
@@ -156,13 +159,67 @@ export class RoomConfigRecording extends PreFlight {
     await expectRecordingStable(this.modPage, true, 'should keep the recording the create started and locked');
   }
 
-  // @nightly: a breakout room created while it is off is recorded, but its moderators
-  // cannot start or stop the recording.
-  async breakoutRoomsInherit(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
+  // The last user leaves. akka keeps who left in the room for a while in case they come back,
+  // and the recording starts on its own only for the first user of an empty room.
+  private async emptiesRoom(lastUser: Page) {
+    await sendMutation(lastUser, LEAVE_MEETING, 'userLeaveMeeting');
+    const url = getApiCallUrl('getMeetingInfo', { meetingID: this.modPage.meetingId });
+    await expect
+      .poll(async () => (await requestApiCall(this.modPage.page.request, url)).response.participantCount?.[0], {
+        timeout: ELEMENT_WAIT_EXTRA_LONG_TIME,
+        message: 'should empty the room',
+      })
+      .toBe('0');
+  }
+
+  // @nightly: with recording off, a room that records on its own does not start again when it
+  // empties and someone comes back.
+  async autoStartStaysOff(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
     await this.initModPage(page, {
-      createParameter: `${RECORDED_CREATE_PARAMETER}&breakoutRoomsRecord=true`,
+      createParameter: `${RECORDED_CREATE_PARAMETER}&autoStartRecording=true&meetingExpireWhenLastUserLeftInMinutes=10`,
       ...options,
     });
+    await expectRecording(this.modPage, true, 'should start recording on join (positive control)');
+
+    await test.step('Recording on, the recording starts again with the room (positive control)', async () => {
+      await this.emptiesRoom(this.modPage);
+      await this.initModPage2(this.context, NO_PRE_FLIGHT_INIT_OPTIONS);
+      await expectRecording(this.modPage2, true, 'should record again once someone comes back');
+    });
+
+    await test.step('Recording off, it does not', async () => {
+      await setRoomConfig(this.modPage2, { allowStartStopRecording: false });
+      await expectRecording(this.modPage2, false, 'should stop the recording once recording is turned off');
+      await this.emptiesRoom(this.modPage2);
+      await this.initModPage2(this.context, NO_PRE_FLIGHT_INIT_OPTIONS);
+      await expectRoomConfig(this.modPage2, RECORDING_OFF, 'should keep recording off in the same room');
+      await expectRecordingStable(this.modPage2, false, 'should not record on its own with recording off');
+    });
+  }
+
+  // @nightly: the confirmation open when recording goes off does not come back with it.
+  async closesRecordingConfirmation(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
+    await this.initModPage(page, { createParameter: RECORDED_CREATE_PARAMETER, ...options });
+    await this.modPage.waitAndClick(RECORDING_CONTROL);
+    await this.modPage.hasElement(e.confirmRecordingButton, 'should ask to confirm (positive control)');
+
+    await setRoomConfig(this.modPage, { allowStartStopRecording: false });
+    await hasHiddenRecordingControl(this.modPage, 'should take the recording control from the moderator');
+    await this.modPage.wasRemoved(e.confirmRecordingButton, 'should close the confirmation with it');
+
+    await setRoomConfig(this.modPage, { allowStartStopRecording: true });
+    await expectStartControl(this.modPage, 'should give the control back');
+    await this.modPage.wasRemoved(e.confirmRecordingButton, 'should not ask to confirm again on its own');
+  }
+
+  // @nightly: a breakout room created while it is off is recorded, but it does not start on
+  // its own, as the parent would, and its moderators cannot start or stop the recording.
+  async breakoutRoomsInherit(page: PlaywrightPage, options: InitExtraPageOptionsProps = {}) {
+    await this.initModPage(page, {
+      createParameter: `${RECORDED_CREATE_PARAMETER}&autoStartRecording=true&breakoutRoomsRecord=true`,
+      ...options,
+    });
+    await expectRecording(this.modPage, true, 'should start recording on join (positive control)');
     await setRoomConfig(this.modPage, { allowStartStopRecording: false });
     await expectRoomConfig(this.modPage, RECORDING_OFF, 'should turn recording availability off');
 
@@ -173,16 +230,18 @@ export class RoomConfigRecording extends PreFlight {
     breakout.modPage = this.modPage;
     const breakoutPage = new Page(this.browser, await breakout.joinFirstBreakoutRoomAsModerator());
 
-    const [policies] = await readRows<{ record: boolean; allowStartStopRecording: boolean }>(
-      breakoutPage,
-      RECORDING_POLICIES,
-      'meeting_recordingPolicies',
-    );
+    const [policies] = await readRows<{
+      record: boolean;
+      autoStartRecording: boolean;
+      allowStartStopRecording: boolean;
+    }>(breakoutPage, RECORDING_POLICIES, 'meeting_recordingPolicies');
     expect(policies.record, 'should create a recorded breakout room (positive control)').toBe(true);
     expect(
       policies.allowStartStopRecording,
       'should create the breakout room without start and stop, as the parent had it',
     ).toBe(false);
+    expect(policies.autoStartRecording, 'should not create a breakout room that records on its own').toBe(false);
+    await expectRecordingStable(breakoutPage, false, 'should not record the breakout room on its own');
     await hasHiddenRecordingControl(breakoutPage, 'should not offer recording in the breakout room');
   }
 }
