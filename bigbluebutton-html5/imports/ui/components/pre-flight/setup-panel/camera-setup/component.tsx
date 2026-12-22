@@ -126,6 +126,7 @@ const CameraSetup: React.FC<CameraSetupProps> = ({ micControl, children }) => {
     isCameraShared: false,
     forceOpen: true,
     deferInitialization: !camerasInitialized.current,
+    isVirtualBackgroundsEnabled,
   });
 
   const [virtualBackgroundChecked, setVirtualBackgroundChecked] = useState(() => {
