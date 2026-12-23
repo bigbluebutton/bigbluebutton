@@ -137,17 +137,30 @@ async function leaveAudio(page, deadline) {
     // LiveKit's client joins the audio, muted, in the handler that closes
     // its modal, so the render that takes the modal away disables its join
     // button, until the connection is up; a join that's done shows the
-    // in-audio controls instead. Those come once the server reports the
-    // voice user, which can be later still: wait for them, and leave.
-    await waitFor(page, sel.audioModal, deadline, 'the audio modal did not close', 'detached');
-    if ((await page.locator(`${sel.joinAudio}[aria-disabled="true"], ${inAudio}`).count()) > 0) {
+    // in-audio controls instead. Once connected, the join button is back
+    // until the server reports the voice user, so the page itself reads the
+    // join's state in the first frame without the modal: a selector wait
+    // polls from here, and can see the modal go half a second late. If a
+    // join started, wait for the in-audio controls, and leave.
+    const closed = await page
+      .waitForFunction(
+        ([modal, started]) => !document.querySelector(modal) && (document.querySelector(started) ? 'joining' : 'out'),
+        [sel.audioModal, `${sel.joinAudio}[aria-disabled="true"], ${inAudio}`],
+        { timeout: remaining(deadline) },
+      )
+      .then((h) => h.jsonValue())
+      .catch(timedOut('the audio modal did not close'));
+    if (closed === 'joining') {
       await waitFor(page, inAudio, deadline, 'the client did not end the join it starts as its modal closes');
       await leaveAudio(page, deadline);
     }
   }
 }
 
-async function joinAudio(page, audio, deadline) {
+// joinAudio marks s.joining once a click starts the join: from then on,
+// the client can get into the audio after the step has its answer.
+async function joinAudio(s, audio, deadline) {
+  const { page } = s;
   if (!(await page.$(sel.audioModal))) {
     await click(page, sel.joinAudio, deadline, 'the client did not let the user join the audio');
     await waitFor(page, sel.audioModal, deadline, 'the audio modal did not open');
@@ -169,6 +182,7 @@ async function joinAudio(page, audio, deadline) {
     }
     await click(page, sel.joinEchoTestButton, deadline, 'the audio check did not offer to join');
   }
+  s.joining = true;
   await waitFor(page, inAudio, deadline, `the client did not join ${audio} audio`);
 }
 
@@ -179,16 +193,17 @@ async function setAudio(s, audio, deadline) {
   const was = s.audio;
   const joinLeft = was === 'unknown' && s.joining;
   s.audio = 'unknown';
-  s.joining = audio !== 'none';
+  s.joining = false;
   // A join that ran out of time once the client took its modal away can
   // still be on its way: until the server reports the voice user, the
   // client looks as if it weren't in the audio. Leaving waits for it,
-  // within the step's time; after a refusal, the next step doesn't.
+  // within the step's time; after a refusal, the next step doesn't, or a
+  // join that failed outright would refuse every one.
   if (joinLeft && audio === 'none' && !(await s.page.$(`${inAudio}, ${sel.audioModal}`))) {
     await waitFor(s.page, inAudio, deadline, 'the client did not end the join an earlier step left unfinished');
   }
   if (was !== 'none' || audio === 'none') await leaveAudio(s.page, deadline);
-  if (audio !== 'none') await joinAudio(s.page, audio, deadline);
+  if (audio !== 'none') await joinAudio(s, audio, deadline);
   s.audio = audio;
 }
 
@@ -220,7 +235,7 @@ async function open(url, audio, deadline) {
     });
     await loaded(page, deadline);
     if (audio === 'none') await leaveAudio(page, deadline);
-    else await joinAudio(page, audio, deadline);
+    else await joinAudio(s, audio, deadline);
   } catch (e) {
     // The runner gets no id for a join that failed, so it can't close it.
     await close(id);
