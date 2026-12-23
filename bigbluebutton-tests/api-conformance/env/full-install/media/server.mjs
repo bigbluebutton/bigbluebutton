@@ -84,7 +84,7 @@ function getBrowser() {
   return launch;
 }
 
-const sessions = new Map(); // id -> {context, page, audio, opened}
+const sessions = new Map(); // id -> {context, page, audio, joining, opened}
 
 // remaining is the step's time that's left, as a Playwright timeout.
 const remaining = (deadline) => Math.max(deadline - Date.now(), 1);
@@ -96,6 +96,16 @@ function timedOut(what) {
     if (e instanceof errors.TimeoutError) throw new Refused(`${what} within the step's time`);
     throw e;
   };
+}
+
+// inTime settles as promise does, or fails once the step's time is up:
+// the service's own failure (500), since the server has no part in it.
+function inTime(promise, deadline, what) {
+  let timer;
+  const late = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${what} within the step's time`)), remaining(deadline));
+  });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
 }
 
 async function waitFor(page, selector, deadline, what, state = 'visible') {
@@ -167,19 +177,36 @@ async function setAudio(s, audio, deadline) {
   // Unknown until the client gets there: a move that fails can leave it
   // anywhere, even after its answer. leaveAudio looks before it acts.
   const was = s.audio;
+  const joinLeft = was === 'unknown' && s.joining;
   s.audio = 'unknown';
+  s.joining = audio !== 'none';
+  // A join that ran out of time once the client took its modal away can
+  // still be on its way: until the server reports the voice user, the
+  // client looks as if it weren't in the audio. Leaving waits for it,
+  // within the step's time; after a refusal, the next step doesn't.
+  if (joinLeft && audio === 'none' && !(await s.page.$(`${inAudio}, ${sel.audioModal}`))) {
+    await waitFor(s.page, inAudio, deadline, 'the client did not end the join an earlier step left unfinished');
+  }
   if (was !== 'none' || audio === 'none') await leaveAudio(s.page, deadline);
   if (audio !== 'none') await joinAudio(s.page, audio, deadline);
   s.audio = audio;
 }
 
 async function open(url, audio, deadline) {
-  const context = await (await getBrowser()).newContext({ ignoreHTTPSErrors: true, permissions: ['microphone'] });
-  const page = await context.newPage().catch(async (e) => {
-    await context.close().catch(() => {});
+  // The browser has the step's time to start and to make the context and
+  // its page; a context that comes too late, or whose page fails, is closed
+  // without holding the answer up.
+  const browser = await inTime(getBrowser(), deadline, 'the browser did not start');
+  const making = browser.newContext({ ignoreHTTPSErrors: true, permissions: ['microphone'] });
+  const context = await inTime(making, deadline, 'the browser did not make a context').catch((e) => {
+    making.then((c) => c.close()).catch(() => {});
     throw e;
   });
-  const s = { context, page, audio: 'none', opened: Date.now() };
+  const page = await inTime(context.newPage(), deadline, 'the browser did not open a page').catch((e) => {
+    context.close().catch(() => {});
+    throw e;
+  });
+  const s = { context, page, audio: 'none', joining: false, opened: Date.now() };
   const id = randomUUID();
   sessions.set(id, s);
   try {
