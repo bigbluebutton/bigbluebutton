@@ -30,15 +30,21 @@ steps:
         /response/listenerCount: "0"
         "/response/attendees/attendee[userID='vic']/hasJoinedVoice": "true"
         "/response/attendees/attendee[userID='vic']/isListeningOnly": "false"
-  # LiveKit takes a while to see that a closed browser is gone.
+  # LiveKit takes a while to see that a closed browser is gone. Until the
+  # user is out of the meeting as well as the audio: which goes first is
+  # the server's timing.
   - media: {action: leave, as: vic}
     golden: off
   - call: getMeetingInfo
     params: {meetingID: "${uid}"}
-    eventually: {within: 60s, every: 1s, until: {xpath: {/response/voiceParticipantCount: "0"}}}
+    eventually:
+      within: 60s
+      every: 1s
+      until: {xpath: {/response/voiceParticipantCount: "0", /response/participantCount: "0"}}
     expect:
       xpath:
         /response/voiceParticipantCount: "0"
+        /response/participantCount: "0"
 teardown:
   # Again until bbb-web no longer knows the meeting: an end that reaches
   # akka-apps before the create does is lost.
