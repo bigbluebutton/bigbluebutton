@@ -123,7 +123,10 @@ async function loaded(page, deadline) {
   await waitFor(page, `${sel.audioModal}, ${sel.joinAudio}`, deadline, 'the client did not load');
 }
 
-async function leaveAudio(page, deadline) {
+// leaveAudio takes the client out of the audio. A join it sets off, by
+// closing LiveKit's modal, is marked in s.joining as joinAudio's are.
+async function leaveAudio(s, deadline) {
+  const { page } = s;
   if (await page.$(sel.leaveListenOnly)) {
     await click(page, sel.leaveListenOnly, deadline, 'the client did not let the user leave the audio');
     await waitFor(page, sel.joinAudio, deadline, 'the client did not leave the audio');
@@ -151,14 +154,17 @@ async function leaveAudio(page, deadline) {
       .then((h) => h.jsonValue())
       .catch(timedOut('the audio modal did not close'));
     if (closed === 'joining') {
+      s.joining = true;
       await waitFor(page, inAudio, deadline, 'the client did not end the join it starts as its modal closes');
-      await leaveAudio(page, deadline);
+      s.joining = false;
+      await leaveAudio(s, deadline);
     }
   }
 }
 
-// joinAudio marks s.joining once a click starts the join: from then on,
-// the client can get into the audio after the step has its answer.
+// joinAudio marks s.joining from the click that starts the join until the
+// client is in the audio: in between, it can get there after the step has
+// its answer.
 async function joinAudio(s, audio, deadline) {
   const { page } = s;
   if (!(await page.$(sel.audioModal))) {
@@ -184,6 +190,7 @@ async function joinAudio(s, audio, deadline) {
   }
   s.joining = true;
   await waitFor(page, inAudio, deadline, `the client did not join ${audio} audio`);
+  s.joining = false;
 }
 
 async function setAudio(s, audio, deadline) {
@@ -198,11 +205,12 @@ async function setAudio(s, audio, deadline) {
   // still be on its way: until the server reports the voice user, the
   // client looks as if it weren't in the audio. Leaving waits for it,
   // within the step's time; after a refusal, the next step doesn't, or a
-  // join that failed outright would refuse every one.
+  // join that failed outright would refuse every one. So a join that lands
+  // later still, after two steps have failed, goes unseen: a known limit.
   if (joinLeft && audio === 'none' && !(await s.page.$(`${inAudio}, ${sel.audioModal}`))) {
     await waitFor(s.page, inAudio, deadline, 'the client did not end the join an earlier step left unfinished');
   }
-  if (was !== 'none' || audio === 'none') await leaveAudio(s.page, deadline);
+  if (was !== 'none' || audio === 'none') await leaveAudio(s, deadline);
   if (audio !== 'none') await joinAudio(s, audio, deadline);
   s.audio = audio;
 }
@@ -234,7 +242,7 @@ async function open(url, audio, deadline) {
       throw e;
     });
     await loaded(page, deadline);
-    if (audio === 'none') await leaveAudio(page, deadline);
+    if (audio === 'none') await leaveAudio(s, deadline);
     else await joinAudio(s, audio, deadline);
   } catch (e) {
     // The runner gets no id for a join that failed, so it can't close it.
