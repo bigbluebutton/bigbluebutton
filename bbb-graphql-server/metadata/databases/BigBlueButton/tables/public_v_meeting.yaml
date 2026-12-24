@@ -187,6 +187,7 @@ select_permissions:
         - presentationUploadExternalDescription
         - presentationUploadExternalUrl
         - roomBaseSettings
+        - roomConfig
         - roomMode
         - roomModeOnCreate
       filter:
@@ -224,6 +225,7 @@ select_permissions:
         - notifyRecordingIsOn
         - presentationUploadExternalDescription
         - presentationUploadExternalUrl
+        - roomConfig
         - roomMode
         - roomModeOnCreate
         - screenShareBridge

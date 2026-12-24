@@ -54,7 +54,11 @@ create unlogged table "meeting" (
 	-- The pre-flight pre-selects this mode before the join. Nothing applies it, so
 	-- roomMode stays empty until a mode is applied.
 	-- A column of its own: it is readable before the join, roomBaseSettings is not.
-	"roomModeOnCreate" varchar(32) default ''
+	"roomModeOnCreate" varchar(32) default '',
+	-- What a moderator turned off or back on during the session, all keys always
+	-- present: one per disabledFeatures value, plus allowStartStopRecording. Only
+	-- restricts what the create allowed. Readable before the join.
+	"roomConfig" jsonb
 );
 ALTER TABLE "meeting" ADD COLUMN "createdAt" timestamp with time zone GENERATED ALWAYS AS (to_timestamp("createdTime"::double precision / 1000)) STORED;
 ALTER TABLE "meeting" ADD COLUMN "ended" boolean GENERATED ALWAYS AS ("endedAt" is not null) STORED;
