@@ -42,6 +42,7 @@ import useRoomModePanelGate from '/imports/ui/components/pre-flight/room-mode/us
 import useRoomModeGuestPolicy from '/imports/ui/components/pre-flight/room-mode/guestPolicy';
 import RoomModeApplyOnJoin, {
   notifyRoomModeNotApplied,
+  roomModeHandoff,
 } from '/imports/ui/components/pre-flight/room-mode/apply-on-join';
 import { getRoomMode } from '/imports/ui/components/pre-flight/room-mode/modes';
 import { RoomModeChoice } from '/imports/ui/components/pre-flight/room-mode/settings';
@@ -255,11 +256,15 @@ const PresenceManager: React.FC<PresenceManagerProps> = ({
         setApplyingRoomMode(true);
       } else {
         if (roomModeChoice && roomMode) {
+          const inUse = roomMode === roomModeChoice.modeId;
           logger.info({
             logCode: 'pre_flight_room_mode_apply_skipped',
-            extraInfo: { modeId: roomModeChoice.modeId, reason: 'room mode already set' },
+            extraInfo: {
+              modeId: roomModeChoice.modeId,
+              reason: inUse ? 'same room mode already set' : 'room mode already set',
+            },
           }, 'Room mode not applied: another moderator set one first');
-          notifyRoomModeNotApplied(intl, 'modeSet');
+          notifyRoomModeNotApplied(intl, inUse ? 'modeInUse' : 'modeSet', roomModeHandoff(roomModeChoice, inUse));
         }
         if (roomModeChoice) roomModeChoiceRef.current = null;
         setAllowToRender(true);
