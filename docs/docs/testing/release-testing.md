@@ -714,8 +714,8 @@ The pre-flight (setup) screen is disabled by default. Enable it with `public.app
 
 1. Join a session and, in the pre-flight screen, click "Run Test"
 
-    - The button should be disabled while the test runs, with its progress above it
-    - Within 30 seconds, the firewall, stability and bandwidth should be listed with an overall result
+    - The firewall, stability and bandwidth checks should be listed right away, each filled in as it finishes, with the button disabled meanwhile
+    - Within 30 seconds, all three should have a result, with an overall one above them
 
 2. Block outgoing UDP on your computer, reload and click "Run Test"
 

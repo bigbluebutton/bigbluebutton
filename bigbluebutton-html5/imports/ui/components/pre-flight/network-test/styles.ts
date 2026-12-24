@@ -18,10 +18,13 @@ import {
 } from '/imports/ui/stylesheets/styled-components/typography';
 import { Verdict } from './verdict';
 
-const VERDICT_COLORS: Record<Verdict, string> = {
+const STATE_COLORS: Record<Verdict | 'waiting' | 'checking' | 'skipped', string> = {
   good: colorSuccess,
   limited: colorWarning,
   bad: colorDanger,
+  waiting: colorText,
+  checking: colorText,
+  skipped: colorText,
 };
 
 const NetworkTest = styled.section`
@@ -64,10 +67,10 @@ const Check = styled.li`
   line-height: 1.375rem;
 `;
 
-const VerdictIcon = styled.span<{ $verdict: Verdict }>`
+const StateIcon = styled.span<{ $state: keyof typeof STATE_COLORS }>`
   display: flex;
   flex: 0 0 auto;
-  color: ${({ $verdict }) => VERDICT_COLORS[$verdict]};
+  color: ${({ $state }) => STATE_COLORS[$state]};
 `;
 
 const CheckLabel = styled.span`
@@ -80,6 +83,6 @@ export default {
   Message,
   Checks,
   Check,
-  VerdictIcon,
+  StateIcon,
   CheckLabel,
 };

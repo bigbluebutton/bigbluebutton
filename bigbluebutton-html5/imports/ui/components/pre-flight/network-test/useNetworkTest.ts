@@ -22,7 +22,8 @@ export type NetworkTestStep = 'connection' | 'quality' | 'bandwidth';
 
 export type NetworkTestState =
   | { status: 'idle' }
-  | { status: 'running'; step: NetworkTestStep }
+  // The result holds what the steps before this one found.
+  | { status: 'running'; step: NetworkTestStep; result: NetworkTestResult | null }
   | { status: 'done'; result: NetworkTestResult }
   // The server has no relay to test against.
   | { status: 'unavailable' }
@@ -61,7 +62,7 @@ const runNetworkTest = async (
   turnServers: RTCIceServer[],
   fetchDuration: number,
   signal: AbortSignal,
-  onStep: (step: NetworkTestStep) => void,
+  onStep: (step: NetworkTestStep, result: NetworkTestResult) => void,
 ): Promise<NetworkTestResult> => {
   const udpServers = turnServers.filter(isUdp);
   const tcpServers = turnServers.filter((server) => !isUdp(server));
@@ -92,7 +93,6 @@ const runNetworkTest = async (
 
   // Side by side, so a network that drops UDP costs one timeout and not two.
   // UDP is what a session prefers, and the TCP loop only matters without it.
-  onStep('connection');
   const tcpOpening = open('tcp', tcpServers);
   const udpLoop = await open('udp', udpServers);
   if (udpLoop) tcpOpening.then((loop) => loop?.close());
@@ -114,9 +114,9 @@ const runNetworkTest = async (
     result.path = udpLoop ? 'udp' : 'tcp';
     try {
       // One after the other: the bandwidth measure fills the link on purpose.
-      onStep('quality');
+      onStep('quality', { ...result });
       result.quality = await loop.measureQuality();
-      onStep('bandwidth');
+      onStep('bandwidth', { ...result });
       result.bandwidthMbps = await loop.measureBandwidth();
     } catch (error) {
       errors.measure = (error as Error)?.message ?? 'unknown error';
@@ -154,7 +154,7 @@ const useNetworkTest = (): NetworkTest => {
       if (!controller.signal.aborted) setState(next);
     };
 
-    update({ status: 'running', step: 'connection' });
+    update({ status: 'running', step: 'connection', result: null });
     try {
       const fetchedFrom = performance.now();
       const turnServers = await fetchTurnServers();
@@ -168,7 +168,7 @@ const useNetworkTest = (): NetworkTest => {
         turnServers,
         fetchDuration,
         controller.signal,
-        (step) => update({ status: 'running', step }),
+        (step, result) => update({ status: 'running', step, result }),
       );
       update({ status: 'done', result });
     } catch (error) {

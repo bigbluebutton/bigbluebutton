@@ -4,6 +4,9 @@ import { BBButton } from '@bigbluebutton/bbb-ui-components-react';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import WarningIcon from '@mui/icons-material/Warning';
 import ErrorIcon from '@mui/icons-material/Error';
+import PendingIcon from '@mui/icons-material/RadioButtonUnchecked';
+import SkippedIcon from '@mui/icons-material/RemoveCircleOutline';
+import CircularProgress from '@mui/material/CircularProgress';
 import Styled from './styles';
 import { usePreFlight } from '../context';
 import { BANDWIDTH_MAX_MBPS } from './relay-loop';
@@ -118,6 +121,18 @@ const intlMessages = defineMessages({
     id: 'app.preFlight.networkTest.notMeasured',
     description: 'A check of the network test that got no measurement',
   },
+  checking: {
+    id: 'app.preFlight.networkTest.checking',
+    description: 'The check of the network test that is underway',
+  },
+  waiting: {
+    id: 'app.preFlight.networkTest.waiting',
+    description: 'A check of the network test whose turn is yet to come',
+  },
+  skipped: {
+    id: 'app.preFlight.networkTest.skipped',
+    description: 'A check left out because the server could not be reached',
+  },
   verdictGood: {
     id: 'app.preFlight.networkTest.verdict.good',
     description: 'Read out for the icon of a passed check',
@@ -155,24 +170,33 @@ const getSummary = (result: NetworkTestResult): MessageDescriptor => {
     : intlMessages.summaryLimited;
 };
 
+type Progress = 'waiting' | 'checking' | 'skipped';
+
 interface CheckProps {
-  verdict: Verdict;
+  // The verdict once there is one, and how far the check is until then.
+  state: Verdict | Progress;
   label: string;
   dataTest: string;
   children: React.ReactNode;
 }
 
 const Check: React.FC<CheckProps> = ({
-  verdict, label, dataTest, children,
+  state, label, dataTest, children,
 }) => {
   const intl = useIntl();
-  const { icon: Icon, label: verdictLabel } = VERDICTS[verdict];
+  let icon: React.ReactNode;
+  // The text beside these three already says what they stand for.
+  if (state === 'checking') icon = <CircularProgress size="1.25rem" aria-hidden />;
+  else if (state === 'waiting') icon = <PendingIcon fontSize="small" />;
+  else if (state === 'skipped') icon = <SkippedIcon fontSize="small" />;
+  else {
+    const { icon: Icon, label: verdictLabel } = VERDICTS[state];
+    icon = <Icon fontSize="small" titleAccess={intl.formatMessage(verdictLabel)} />;
+  }
 
   return (
-    <Styled.Check data-test={dataTest} data-verdict={verdict}>
-      <Styled.VerdictIcon $verdict={verdict}>
-        <Icon fontSize="small" titleAccess={intl.formatMessage(verdictLabel)} />
-      </Styled.VerdictIcon>
+    <Styled.Check data-test={dataTest} data-state={state}>
+      <Styled.StateIcon $state={state}>{icon}</Styled.StateIcon>
       <div>
         <Styled.CheckLabel>{label}</Styled.CheckLabel>
         {children}
@@ -181,57 +205,89 @@ const Check: React.FC<CheckProps> = ({
   );
 };
 
-const NetworkTestChecks: React.FC<{ result: NetworkTestResult }> = ({ result }) => {
+const STEP_ORDER: NetworkTestStep[] = ['connection', 'quality', 'bandwidth'];
+
+const PROGRESS_TEXT: Record<Progress, MessageDescriptor> = {
+  waiting: intlMessages.waiting,
+  checking: intlMessages.checking,
+  skipped: intlMessages.skipped,
+};
+
+interface NetworkTestChecksProps {
+  // Null once the test has finished.
+  step: NetworkTestStep | null;
+  result: NetworkTestResult | null;
+}
+
+/**
+ * Every check from the start, each filled in as it finishes: the user sees what
+ * is tested, and what is left.
+ */
+const NetworkTestChecks: React.FC<NetworkTestChecksProps> = ({ step, result }) => {
   const intl = useIntl();
-  const { path, quality, bandwidthMbps } = result;
-  const connection = pathVerdict(result);
 
-  let connectionText: MessageDescriptor = intlMessages.connectionOpen;
-  if (connection === 'limited') connectionText = intlMessages.connectionRestricted;
-  if (path === 'blocked') connectionText = intlMessages.connectionBlocked;
-  if (path === 'unknown') connectionText = intlMessages.connectionUnknown;
-  const notMeasured = intl.formatMessage(intlMessages.notMeasured);
+  const getProgress = (check: NetworkTestStep): Progress | null => {
+    if (step) {
+      const distance = STEP_ORDER.indexOf(check) - STEP_ORDER.indexOf(step);
+      if (distance > 0) return 'waiting';
+      if (distance === 0) return 'checking';
+      return null;
+    }
+    const reached = result?.path === 'udp' || result?.path === 'tcp';
+    return check !== 'connection' && !reached ? 'skipped' : null;
+  };
 
-  let bandwidthText = notMeasured;
-  if (bandwidthMbps !== null) {
-    bandwidthText = bandwidthMbps >= BANDWIDTH_MAX_MBPS
+  const getConnectionText = ({ path }: NetworkTestResult): string => {
+    if (path === 'blocked') return intl.formatMessage(intlMessages.connectionBlocked);
+    if (path === 'unknown') return intl.formatMessage(intlMessages.connectionUnknown);
+    return intl.formatMessage(result && pathVerdict(result) === 'limited'
+      ? intlMessages.connectionRestricted
+      : intlMessages.connectionOpen);
+  };
+
+  const getQualityText = ({ quality }: NetworkTestResult): string => (quality
+    ? intl.formatMessage(intlMessages.qualityValue, {
+      rtt: Math.round(quality.rttMs),
+      jitter: Math.round(quality.jitterMs),
+      loss: intl.formatNumber(quality.lossPct, { maximumFractionDigits: 1 }),
+    })
+    : intl.formatMessage(intlMessages.notMeasured));
+
+  const getBandwidthText = ({ bandwidthMbps }: NetworkTestResult): string => {
+    if (bandwidthMbps === null) return intl.formatMessage(intlMessages.notMeasured);
+    return bandwidthMbps >= BANDWIDTH_MAX_MBPS
       ? intl.formatMessage(intlMessages.bandwidthOver, { mbps: BANDWIDTH_MAX_MBPS })
       : intl.formatMessage(intlMessages.bandwidthValue, {
         mbps: intl.formatNumber(bandwidthMbps, { maximumFractionDigits: 1 }),
       });
-  }
+  };
+
+  const renderCheck = (
+    check: NetworkTestStep,
+    label: MessageDescriptor,
+    dataTest: string,
+    getVerdict: (value: NetworkTestResult) => Verdict,
+    getText: (value: NetworkTestResult) => string,
+  ) => {
+    const progress = getProgress(check) ?? (result ? null : 'waiting');
+    return (
+      <Check
+        state={progress ?? getVerdict(result as NetworkTestResult)}
+        label={intl.formatMessage(label)}
+        dataTest={dataTest}
+      >
+        {progress
+          ? intl.formatMessage(PROGRESS_TEXT[progress])
+          : getText(result as NetworkTestResult)}
+      </Check>
+    );
+  };
 
   return (
     <Styled.Checks>
-      <Check
-        verdict={connection}
-        label={intl.formatMessage(intlMessages.connectionLabel)}
-        dataTest="preFlightNetworkTestConnection"
-      >
-        {intl.formatMessage(connectionText)}
-      </Check>
-      {(path === 'udp' || path === 'tcp') && (
-        <>
-          <Check
-            verdict={qualityVerdict(result)}
-            label={intl.formatMessage(intlMessages.qualityLabel)}
-            dataTest="preFlightNetworkTestQuality"
-          >
-            {quality ? intl.formatMessage(intlMessages.qualityValue, {
-              rtt: Math.round(quality.rttMs),
-              jitter: Math.round(quality.jitterMs),
-              loss: intl.formatNumber(quality.lossPct, { maximumFractionDigits: 1 }),
-            }) : notMeasured}
-          </Check>
-          <Check
-            verdict={bandwidthVerdict(result)}
-            label={intl.formatMessage(intlMessages.bandwidthLabel)}
-            dataTest="preFlightNetworkTestBandwidth"
-          >
-            {bandwidthText}
-          </Check>
-        </>
-      )}
+      {renderCheck('connection', intlMessages.connectionLabel, 'preFlightNetworkTestConnection', pathVerdict, getConnectionText)}
+      {renderCheck('quality', intlMessages.qualityLabel, 'preFlightNetworkTestQuality', qualityVerdict, getQualityText)}
+      {renderCheck('bandwidth', intlMessages.bandwidthLabel, 'preFlightNetworkTestBandwidth', bandwidthVerdict, getBandwidthText)}
     </Styled.Checks>
   );
 };
@@ -260,7 +316,12 @@ const NetworkTest: React.FC = () => {
       <Styled.Message aria-live="polite" $strong={state.status === 'done'} data-test="preFlightNetworkTestMessage">
         {intl.formatMessage(message)}
       </Styled.Message>
-      {state.status === 'done' && <NetworkTestChecks result={state.result} />}
+      {(state.status === 'running' || state.status === 'done') && (
+        <NetworkTestChecks
+          step={state.status === 'running' ? state.step : null}
+          result={state.result}
+        />
+      )}
       <BBButton
         variant="secondary"
         disabled={isRunning}

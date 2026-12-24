@@ -171,18 +171,23 @@ export class PreFlight extends MultiUsers {
     );
   }
 
+  private async hasNetworkTestChecks(connection: string, others: string, description: string) {
+    const { page } = this.userPage;
+    await expect(page.locator(e.preFlightNetworkTestConnection), description).toHaveAttribute('data-state', connection);
+    await expect(page.locator(e.preFlightNetworkTestQuality), description).toHaveAttribute('data-state', others);
+    await expect(page.locator(e.preFlightNetworkTestBandwidth), description).toHaveAttribute('data-state', others);
+  }
+
   async tellsBlockedNetwork() {
     await this.initUserPageWithTurnServers(UNREACHABLE_TURN_URLS);
     await this.hasNetworkTestStatus('running', 'should test the network once asked to');
+    await this.hasNetworkTestChecks('checking', 'waiting', 'should list every check as soon as the test starts');
     await this.userPage.hasElementDisabled(
       e.preFlightNetworkTestButton,
       'should not start a second test over a running one',
     );
     await this.hasNetworkTestStatus('done', 'should finish the test on a network that never answers');
-    await expect(
-      this.userPage.page.locator(e.preFlightNetworkTestConnection),
-      'should report that audio and video are blocked',
-    ).toHaveAttribute('data-verdict', 'bad');
+    await this.hasNetworkTestChecks('bad', 'skipped', 'should report that audio and video are blocked');
     await this.confirmJoin();
   }
 
