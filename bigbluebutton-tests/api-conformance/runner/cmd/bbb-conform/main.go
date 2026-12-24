@@ -1,15 +1,15 @@
 // Command bbb-conform runs the BigBlueButton API conformance cases.
 //
 //	bbb-conform run --target FILE [--cases DIR] [--fixtures DIR] [--tags T,..]
-//	                [--exclude-tags T,..] [--id GLOB,..] [--parallel N]
+//	                [--exclude-tags T,..] [--requires C,..] [--id GLOB,..] [--parallel N]
 //	                [--expect FILE] [--golden DIR] [--masks FILE] [--junit FILE]
-//	                [--json FILE] [-v]
+//	                [--json FILE] [--fail-on-skip] [-v]
 //	bbb-conform diff --a TARGET --b TARGET [--cases DIR] [--fixtures DIR] [--tags T,..]
-//	                 [--exclude-tags T,..] [--id GLOB,..] [--parallel N] [--masks FILE]
-//	                 [--md FILE] [--json FILE] [--fail-on-diff]
+//	                 [--exclude-tags T,..] [--requires C,..] [--id GLOB,..] [--parallel N]
+//	                 [--masks FILE] [--md FILE] [--json FILE] [--fail-on-diff]
 //	bbb-conform record --target FILE [--cases DIR] [--fixtures DIR] [--tags T,..]
-//	                   [--exclude-tags T,..] [--id GLOB,..] [--parallel N] [--masks FILE]
-//	                   [--out DIR] [--passes N]
+//	                   [--exclude-tags T,..] [--requires C,..] [--id GLOB,..] [--parallel N]
+//	                   [--masks FILE] [--out DIR] [--passes N]
 //	bbb-conform review --golden DIR [--cases DIR] [--id GLOB,..] [--since REV] [--html FILE]
 //	bbb-conform gap --results FILE [--results FILE ...] [--md FILE] [--html FILE]
 //	bbb-conform validate [--cases DIR] [--fixtures DIR] [--golden DIR]
@@ -34,6 +34,7 @@ import (
 	"os/signal"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/bigbluebutton/bigbluebutton/bigbluebutton-tests/api-conformance/runner/internal/convfix"
@@ -298,6 +299,7 @@ func cmdRun(args []string, stdout, stderr io.Writer) int {
 	fixtures := fl.String("fixtures", "", "fixtures directory (default: fixtures next to the cases directory)")
 	tags := fl.String("tags", "", "run only cases with one of these comma-separated tags")
 	exclude := fl.String("exclude-tags", "", "skip cases with any of these comma-separated tags")
+	requires := fl.String("requires", "", "run only cases that require one of these comma-separated capabilities")
 	ids := fl.String("id", "", "run only cases whose ID matches one of these comma-separated globs")
 	parallel := fl.Int("parallel", 4, "cases to run at once (cases tagged serial always run alone)")
 	junitFile := fl.String("junit", "", "write a JUnit XML report here")
@@ -358,7 +360,7 @@ func cmdRun(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "bbb-conform: %d problem(s) in the cases; run validate for details\n", len(res.Problems))
 		return exitUsage
 	}
-	selected := filterCases(res.Cases, splitList(*tags), splitList(*exclude), splitList(*ids))
+	selected := filterCases(res.Cases, splitList(*tags), splitList(*exclude), splitList(*requires), splitList(*ids))
 	if len(selected) == 0 {
 		return noneSelected("run", stderr)
 	}
@@ -466,29 +468,32 @@ func splitList(s string) []string {
 // noneSelected reports that the filters left no case to run: a misspelt
 // --id or tag would otherwise make an empty run that passes.
 func noneSelected(cmd string, stderr io.Writer) int {
-	fmt.Fprintf(stderr, "bbb-conform %s: no case matches --tags, --exclude-tags and --id\n", cmd)
+	fmt.Fprintf(stderr, "bbb-conform %s: no case matches --tags, --exclude-tags, --requires and --id\n", cmd)
 	return exitUsage
 }
 
 // filterCases keeps cases with any of tags (all cases when tags is empty),
-// none of exclude, and an ID matching one of ids (any when empty).
-func filterCases(cases []*spec.Case, tags, exclude, ids []string) []*spec.Case {
-	has := func(c *spec.Case, want []string) bool {
-		for _, t := range c.Tags {
-			for _, w := range want {
-				if t == w {
-					return true
-				}
+// none of exclude, a requirement among requires (any when empty), and an
+// ID matching one of ids (any when empty). A case's requirements include
+// those its step types add.
+func filterCases(cases []*spec.Case, tags, exclude, requires, ids []string) []*spec.Case {
+	has := func(got, want []string) bool {
+		for _, g := range got {
+			if slices.Contains(want, g) {
+				return true
 			}
 		}
 		return false
 	}
 	var out []*spec.Case
 	for _, c := range cases {
-		if len(tags) > 0 && !has(c, tags) {
+		if len(tags) > 0 && !has(c.Tags, tags) {
 			continue
 		}
-		if has(c, exclude) {
+		if has(c.Tags, exclude) {
+			continue
+		}
+		if len(requires) > 0 && !has(c.Requires, requires) {
 			continue
 		}
 		if len(ids) > 0 {
@@ -547,6 +552,7 @@ func cmdDiff(args []string, stdout, stderr io.Writer) int {
 	fixtures := fl.String("fixtures", "", "fixtures directory (default: fixtures next to the cases directory)")
 	tags := fl.String("tags", "", "only cases with one of these comma-separated tags")
 	exclude := fl.String("exclude-tags", "", "skip cases with any of these comma-separated tags")
+	requires := fl.String("requires", "", "only cases that require one of these comma-separated capabilities")
 	ids := fl.String("id", "", "only cases whose ID matches one of these comma-separated globs")
 	parallel := fl.Int("parallel", 4, "cases to run at once on each target")
 	masksFile := fl.String("masks", "", "extra normalization rules (default: masks.d/*.yaml and masks.yaml next to the cases directory)")
@@ -588,7 +594,7 @@ func cmdDiff(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "bbb-conform: masks: %v\n", err)
 		return exitUsage
 	}
-	selected := filterCases(res.Cases, splitList(*tags), splitList(*exclude), splitList(*ids))
+	selected := filterCases(res.Cases, splitList(*tags), splitList(*exclude), splitList(*requires), splitList(*ids))
 	if len(selected) == 0 {
 		return noneSelected("diff", stderr)
 	}

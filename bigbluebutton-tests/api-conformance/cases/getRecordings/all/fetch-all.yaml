@@ -2,13 +2,15 @@
 # With no meetingID or recordID, getRecordings lists every published and
 # unpublished recording (allowFetchAllRecordings, on by default). Serial:
 # the cases that publish, unpublish and delete recordings run alone and put
-# them back afterwards, so the list is the fixture tree's.
+# them back afterwards, so the list is the fixture tree's. Only where
+# nothing processes recordings (recordings-unprocessed): on a full install,
+# record-and-playback publishes what other cases record, and the list grows.
 id: getRecordings.all.fetch-all
 title: getRecordings with no filter lists every published and unpublished recording
 endpoint: getRecordings
 class: contract
 tags: [ci, serial]
-requires: [recordings-fs]
+requires: [recordings-fs, recordings-unprocessed]
 steps:
   - call: getRecordings
     expect:

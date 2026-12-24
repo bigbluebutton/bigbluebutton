@@ -422,6 +422,10 @@ func goodInputs(t *testing.T) Inputs {
 			{ID: "keys.regex", Steps: []spec.Step{regex}},
 			{ID: "join.url", Steps: []spec.Step{joinURL, graphql}},
 			{ID: "join.fragment", Steps: []spec.Step{{Kind: spec.KindCall, Call: &spec.CallStep{URL: "${baseUrl}/bigbluebutton/api/join#note?fullName=A"}}}},
+			{ID: "join.media-url", Steps: []spec.Step{
+				{Kind: spec.KindMedia, Media: &spec.MediaStep{Action: "join", JoinURL: "${baseUrl}/bigbluebutton/api/join?fullName=A"}},
+				{Kind: spec.KindPresence, Presence: &spec.PresenceStep{Action: "join", JoinURL: "${joinUrl}&avatarURL=x"}},
+			}},
 			{ID: "enter.removed", File: filepath.Join(casesDir, "common", "removed", "enter.yaml"), Steps: []spec.Step{call("enter")}},
 		},
 		CasesDir: casesDir,
@@ -462,6 +466,9 @@ func TestScan(t *testing.T) {
 		{"create", "create.multipart", []string{"f1", "f2"}},
 		{"join", "join.presence", []string{"fullName", "userdata-color"}},
 		{"join", "join.form", []string{"avatarURL"}},
+		// A browser's join URL sends its query too, when it is the
+		// target's join; a captured one says nothing.
+		{"join", "join.media-url", []string{"fullName"}},
 	} {
 		if got := x.params[tt.call][tt.caseID]; !reflect.DeepEqual(got, tt.want) {
 			t.Errorf("%s sends %v to %s, want %v", tt.caseID, got, tt.call, tt.want)

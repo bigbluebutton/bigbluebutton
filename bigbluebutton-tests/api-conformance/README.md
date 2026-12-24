@@ -45,6 +45,7 @@ go run ./cmd/bbb-conform run --target my-server.yaml --cases ../cases \
 | `--target FILE` | The server to test (required). |
 | `--cases DIR` | Default `cases`. `--fixtures DIR` defaults to `fixtures` next to it. |
 | `--tags a,b` | Only cases with one of these tags. `--exclude-tags` drops cases with any of them. |
+| `--requires a,b` | Only cases that need one of these [capabilities](#a-case), counting those their steps add, e.g. `--requires clamav`. |
 | `--id glob,...` | Only cases whose ID matches, e.g. `--id 'create.*'`. |
 | `--parallel N` | Cases at once (default 4). Cases tagged `serial` run alone afterwards. |
 | `--golden DIR` | Compare each step with the reviewed recordings in DIR, e.g. `golden/bbb-web` (see [record](#recording-what-a-server-answers-record)). `--masks FILE` as for `diff`. |
@@ -93,17 +94,20 @@ sinkLocalUrl: https://127.0.0.1:8444  # the sink at a local IP address the serve
 fixtureUrl: https://sink.test:8444/fixtures   # for ${fixtureUrl}
 graphqlUrl: wss://bbb.example.com/graphql  # the default: baseUrl's host at /graphql; keep that host, for the join's cookie
 tapUrl: http://10.0.0.5:8099         # the server's tap, for bus, fs and redis steps
+mediaUrl: http://127.0.0.1:8098      # the media service, for media steps
 vars:
   turnSecret: {env: TURN_SECRET, secret: true, capability: turn}   # ${target.turnSecret}
 ```
 
 Blank fields fall back to the variables the Playwright suite uses: `BBB_URL`
 (e.g. `https://bbb-ci.test/bigbluebutton/`) and `BBB_SECRET`; to
-`BBB_TAP_URL` for `tapUrl`; and to `BBB_SINK_URL`, `BBB_SINK_READ_URL`,
-`BBB_SINK_HTTP_URL`, `BBB_SINK_LOCAL_URL` and `BBB_FIXTURE_URL` for the sink's. `targets/bbb-web.yaml` and
-`targets/bbb-api.yaml` are set up that way. The tap's and the sink's tokens
-come only from `BBB_TAP_TOKEN` and `BBB_SINK_TOKEN`, never a target file;
-like the salt, they are redacted from what the runner writes.
+`BBB_TAP_URL` for `tapUrl`; to `BBB_MEDIA_URL` for `mediaUrl`; and to
+`BBB_SINK_URL`, `BBB_SINK_READ_URL`, `BBB_SINK_HTTP_URL`,
+`BBB_SINK_LOCAL_URL` and `BBB_FIXTURE_URL` for the sink's.
+`targets/bbb-web.yaml` and `targets/bbb-api.yaml` are set up that way. The
+tokens of the tap, the sink and the media service come only from
+`BBB_TAP_TOKEN`, `BBB_SINK_TOKEN` and `BBB_MEDIA_TOKEN`, never a target
+file; like the salt, they are redacted from what the runner writes.
 
 A var's `capability` is a capability the target has while the var has a
 value, so the cases that need the value are skipped, not failed, on a
@@ -352,10 +356,11 @@ access for the first build.
 - **ClamAV.** `make up CLAMAV=1` runs the daemon where bbb-web looks for
   it; the `clamav-scan` profile turns scanning on. While the daemon runs,
   `make env` also sets `BBB_CLAMAV`, which gives the target the `clamav`
-  capability the scanning cases need (they are `full-stack`, so CI skips
-  them), and unsets it once the daemon stops. `clamav-scan-unreachable`
-  turns scanning on with no daemon, so every scan fails; it won't switch
-  while the daemon runs.
+  capability the scanning cases need (they are `full-stack`, so the PR job
+  skips them; the nightly `api-conformance-slow` job runs them, with the
+  daemon, as `--requires clamav`), and unsets it once the daemon stops.
+  `clamav-scan-unreachable` turns scanning on with no daemon, so every
+  scan fails; it won't switch while the daemon runs.
 - **In CI.** The `api-conformance` job of `.github/workflows/automated-tests.yml`
   starts the stack, without ClamAV, from the debs that workflow's
   `build-package` job made for the same change, so nothing is built twice.
@@ -373,11 +378,22 @@ access for the first build.
   cases, about 85 minutes (one waits an hour for a text-track token to
   expire), run every night instead: the
   `api-conformance-slow` job of `.github/workflows/nightly-tests.yml`
-  starts the stack from the packages of the newest Automated tests build of
-  v4.0.x-develop, at the commit that build is of, and uploads
+  starts the stack, with ClamAV, from the packages of the newest Automated
+  tests build of v4.0.x-develop, at the commit that build is of, runs them
+  and then the cases that need ClamAV, and uploads
   `api-conformance-bbb-web-slow`. A manual run of that workflow can name
-  another branch or build. `build-debs.sh --key`, a hash of what the debs
-  are built from, is for local caches.
+  another branch or build. The same workflow's
+  `api-conformance-full-install` job runs everything else but `slow`,
+  `full-stack` included, against a server `.github/actions/install-bbb`
+  installs from the same packages, with the tap, the sink and the
+  [media service](#browser-users-media) on the runner next to it and
+  profiles switched by `env/full-install/profile.sh`. The cases that need
+  what only Tier 1 has are skipped there. It uploads
+  `api-conformance-full-install`; a manual run with `record-full-stack`
+  also records the `full-stack` cases there, which Tier 1 can't. Both
+  jobs measure bbb-web's coverage, and `api-conformance-coverage` merges
+  the two ([Coverage](#coverage-coverage)). `build-debs.sh --key`, a hash
+  of what the debs are built from, is for local caches.
 
 ## The tap: `tap`
 
@@ -931,7 +947,7 @@ after 2s with a warning.
 | `endpoint` | The endpoint the case is about. |
 | `class` | `contract` (documented or relied-on behaviour), `compat` (a bbb-web quirk clients may depend on) or `defect` (asserts the *correct* behaviour that bbb-web gets wrong). |
 | `tags` | Any of `ci`, `slow`, `disruptive`, `full-stack`, `presence`, `conversion`, `serial`, `triage`. `triage` marks behaviour still to be classified as contract, compat or defect: until then each of its steps (outside teardown) must say `golden: document` or `off`, which `validate` checks. |
-| `requires` | Capabilities the target must declare, or the case is skipped: `akka`, `presence`, `recordings-fs`, `callbacks`, `presentation-conversion`, `bus`, `fs`, `redis`, `clamav`, `full-stack`, `turn`, `shipped-settings`, `recordings-unprocessed`, `own-plugin-manifest`. A target var can grant one while it has a value, as `turnSecret` grants `turn`, `clamav` (`BBB_CLAMAV`) grants `clamav`, `shippedSettings` (`BBB_SHIPPED_SETTINGS`) grants `shipped-settings`, `recordingsUnprocessed` (`BBB_RECORDINGS_UNPROCESSED`) grants `recordings-unprocessed` and `ownPluginManifest` (`BBB_OWN_PLUGIN_MANIFEST`) grants `own-plugin-manifest`. Step types add their own: `presence` and `graphql` add `presence`; `bus`, `fs` and `redis` add themselves; `sink` adds `callbacks`; `restore` adds `recordings-fs`, which a target also has when its tap has [fixture recordings](#fixture-recordings). |
+| `requires` | Capabilities the target must declare, or the case is skipped: `akka`, `presence`, `recordings-fs`, `callbacks`, `presentation-conversion`, `bus`, `fs`, `redis`, `clamav`, `full-stack`, `turn`, `shipped-settings`, `recordings-unprocessed`, `own-plugin-manifest`, `media`. A target var can grant one while it has a value, as `turnSecret` grants `turn`, `clamav` (`BBB_CLAMAV`) grants `clamav`, `shippedSettings` (`BBB_SHIPPED_SETTINGS`) grants `shipped-settings`, `recordingsUnprocessed` (`BBB_RECORDINGS_UNPROCESSED`) grants `recordings-unprocessed` and `ownPluginManifest` (`BBB_OWN_PLUGIN_MANIFEST`) grants `own-plugin-manifest`. Step types add their own: `presence` and `graphql` add `presence`; `bus`, `fs` and `redis` add themselves; `sink` adds `callbacks`; `restore` adds `recordings-fs`, which a target also has when its tap has [fixture recordings](#fixture-recordings). |
 | `profile` | A named config overlay the target must run with, e.g. one with short timeouts. |
 | `variants` | See below. |
 | `defs` | Ignored. A place to define YAML anchors. |
@@ -997,6 +1013,7 @@ Each step has exactly one step-type key.
 | `wait` | A duration: `wait: 500ms`. | yes |
 | `presence` | `{action: join\|leave\|disconnect\|reconnect, as: <user>, args\|joinUrl\|sessionToken, timeout}`: a headless user; see [Users](#users-presence-and-graphql). `expect: {jsonpath}`. | yes |
 | `graphql` | `{as: <user>, query, variables, timeout}`, run as a user `presence` joined. `expect: {jsonpath, errors}`, `eventually`. | yes |
+| `media` | `{action: join\|audio\|leave, as: <user>, args\|joinUrl, audio, timeout}`: a user in a browser, with a fake microphone, for state only real media sets; see [Browser users](#browser-users-media). `expect: {jsonpath}`. | yes |
 | `bus` | `{name, channel, meetingId, within}`: a message on the redis bus. `expect: {jsonpath, absent, count}`; `select` limits what is recorded. See [Side effects](#side-effects-bus-fs-and-redis). | yes |
 | `fs` | `{path, within}`: a file under the server's data directory; `path` may be a glob. `expect: {exists, absent, contents, jsonpath}`. | yes |
 | `redis` | `{key, within}`: a redis key. `expect: {exists, absent, hash, members, ttl}`. | yes |
@@ -1144,6 +1161,69 @@ serves by ID (`${sinkUrl}/${uid}/conversion/<id>`). Then:
   `golden: off` for SVGs, thumbnails and page text, whose content is the
   conversion suite's to compare (a blank page's SVG, which is the point of
   `blank-page`, is recorded).
+
+#### Browser users: `media`
+
+Some state only real media sets: a user's `hasJoinedVoice` and
+`isListeningOnly` in getMeetingInfo and getMeetings, and the meeting's
+`voiceParticipantCount` and `listenerCount`. bbb-web learns of a voice
+user from akka-apps, which learns of it from the media server, so a
+headless user can't make one. A `media` step has a browser join through
+the HTML5 client instead, with a fake microphone, through the target's
+media service (`mediaUrl` or `BBB_MEDIA_URL`, and `BBB_MEDIA_TOKEN`),
+which gives it the `media` capability:
+
+```yaml
+  - media: {action: join, as: vic, args: {meetingID: "${uid}", fullName: Vic, role: viewer, userID: vic}, audio: microphone}
+  - media: {action: audio, as: vic, audio: none}       # leaves the audio, in the client
+  - media: {action: leave, as: vic}                    # closes the browser
+```
+
+- **`join`** opens a join URL, from `args` (signed like a call step's) or
+  `joinUrl`; the browser sends the join, so the session's cookies are its
+  own. `audio` says how it joins the audio: `microphone`, `listen-only` or
+  `none`.
+- **`audio`** moves a user who joined to `microphone`, `listen-only` or
+  `none`. On LiveKit, leaving the audio deafens the user's voice user,
+  which lasts until they leave the meeting: a case that checks a voice
+  user going closes the browser
+  (`cases/getMeetingInfo/users/voice-microphone.yaml`).
+- **`leave`** closes the browser. The runner closes those still open
+  after the teardown, a browser whose `leave` failed among them.
+- The step's document is the audio the user is in, `{"audio": "microphone"}`.
+  A client that doesn't get there within the step's `timeout` (90s by
+  default) fails the step; a media service that can't be reached errors it.
+- A media user's handle is their own: a `presence` or `graphql` step can't
+  use it, nor a `media` step a presence user's.
+- LiveKit, the default media bridge, has no listen-only audio: a case
+  that listens only creates its meeting with `audioBridge: bbb-webrtc-sfu`.
+  To be counted as a listener (`listenerCount`, `isListeningOnly`), the
+  user also joins with `userdata-bbb_transparent_listen_only: "false"`:
+  transparent listen-only, 4.0's default, joins as a voice user, which
+  bbb-web doesn't count as one
+  (`cases/getMeetingInfo/users/voice-listen-only.yaml`).
+- Camera state needs no media: akka-apps takes a camera's start from the
+  client (`cameraBroadcastStart`), so `cases/getMeetingInfo/users/camera.yaml`
+  starts one with a `graphql` step, and runs on Tier 1.
+
+**The media service** is `env/full-install/media`, a Node service that
+drives Chromium with Playwright, run next to the server under test:
+
+```sh
+cd env/full-install/media
+npm ci && npx playwright install --with-deps chromium
+BBB_MEDIA_TOKEN=... node server.mjs --listen 127.0.0.1:8098
+```
+
+The runner needs the same `BBB_MEDIA_TOKEN` in its environment, however
+it gets the service's URL: a target file never holds it.
+
+Its API is in `server.mjs` and `runner/internal/media`. Each session is a
+browser context of its own; one left open longer than `--max-age` (15
+minutes) is closed. Tier 1 runs no media server, so the cases with
+`media` steps are tagged `full-stack` and run on a full install, as the
+nightly `api-conformance-full-install` job does (**In CI** under
+[Tier 1](#tier-1-a-stack-to-run-against)).
 
 #### Side effects: `bus`, `fs` and `redis`
 
@@ -1469,7 +1549,7 @@ coverage can't show either.
 make -C env up COVERAGE=1     # bbb-web with the agent
 cd runner
 go run ./cmd/bbb-conform run --target ../targets/bbb-web.yaml --cases ../cases ...
-make -C ../env coverage       # ../out/coverage/: jacoco.xml, jacoco.csv, html/index.html
+make -C ../env coverage       # ../out/coverage/: jacoco.xml, jacoco.csv, html/index.html, bbb-web.exec
 w=../../../bigbluebutton-web
 go run ./cmd/bbb-conform coverage --report ../out/coverage/jacoco.xml \
     --triage ../coverage/triage.yaml --md ../out/coverage/summary.md \
@@ -1532,6 +1612,22 @@ go run ./cmd/bbb-conform coverage --report ../out/coverage/jacoco.xml \
   by chance. A change that reaches more needs nothing: the baseline is a
   floor, and moving it up is for whoever wants to (the artifact has a
   baseline to take).
+- **On a full install, and every night.** `env/full-install/coverage.sh`
+  does the same on a packaged server, as root: `fetch /opt/jacoco` gets
+  JaCoCo, at the version and sums Tier 1's image uses; `enable` restarts
+  bbb-web with the agent through a systemd drop-in, which profile switches
+  keep; `save DIR` stops bbb-web so the agent writes, and copies the data
+  to `DIR/bbb-web.exec`; `disable` takes the drop-in away. `report DIR WEB
+  EXEC...` merges data files and reports on them, from the class files
+  under `WEB`, a `/usr/share/bbb-web` of the build that ran. `make
+  coverage` puts Tier 1's data in `bbb-web.exec` too. The nightly
+  `api-conformance-coverage` job merges Tier 1's (the slow and ClamAV
+  cases) with the full install's (all the others it can run), using the
+  build's bbb-web package for the class files, and puts the table and the
+  untriaged methods in its summary and its artifact. It compares nothing:
+  the PR job's baseline is for the PR job's selection. Triage entries whose
+  `case` outcome is a slow or `full-stack` case are warnings there, as
+  claiming no unreached method: those cases reached them.
 - **Methods, branches and lines.** The triage file and the baseline
   comparison work on methods. Methods and branches leave out the methods an
   ignore rule names (a branch belongs to one method). Lines are JaCoCo's
