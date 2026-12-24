@@ -215,6 +215,7 @@ const Whiteboard = React.memo((props) => {
     presentationWidth,
     presentationHeight,
     skipToSlide,
+    liveStrokes,
     intl,
     maxNumberOfAnnotations,
     notifyNotAllowedChange,
@@ -572,12 +573,13 @@ const Whiteboard = React.memo((props) => {
   React.useEffect(() => {
     debouncedUpdateShapes(
       shapes, tlEditorRef, presentationIdRef, pageChanged, assets, bgShape,
-      currentUser?.userId,
+      currentUser?.userId, liveStrokes,
     );
   }, [shapes, currentUser?.userId]);
 
   React.useEffect(() => {
     if (removedShapes && removedShapes.length > 0) {
+      liveStrokes?.viewer.removed(removedShapes);
       tlEditorRef.current?.store.mergeRemoteChanges(() => {
         tlEditorRef.current?.store.remove([...removedShapes]);
       });
@@ -1526,6 +1528,22 @@ const Whiteboard = React.memo((props) => {
           shapeBatchRef.current[updatedRecord.id] = updatedRecord;
         });
 
+        if (liveStrokes && ['draw.drawing', 'highlight.drawing'].includes(editor.getPath())) {
+          [...Object.values(updated).map(([, record]) => record), ...Object.values(added)]
+            .filter(({ id, type }) => ['draw', 'highlight'].includes(type) && editor.getShape(id))
+            .forEach((record) => liveStrokes.sender.update(record));
+
+          // A long stroke goes on in a new shape. The full one is saved without waiting for the
+          // pen to be lifted.
+          Object.values(shapeBatchRef.current)
+            .filter(({ id, props: { isComplete } }) => (
+              isComplete && !liveStrokes.sender.isDrawing(id)))
+            .forEach((shape) => {
+              persistShapeWrapper(shape, whiteboardIdRef.current, isModeratorRef.current);
+              delete shapeBatchRef.current[shape.id];
+            });
+        }
+
         // Handle removed shapes immediately (not batched)
         const idsToRemove = Object.keys(removed);
         if (idsToRemove.length > 0) {
@@ -1533,6 +1551,7 @@ const Whiteboard = React.memo((props) => {
           // must not be sent afterwards.
           idsToRemove.forEach((id) => {
             delete shapeBatchRef.current[id];
+            liveStrokes?.sender.removed(id);
           });
           removeShapes(idsToRemove);
         }
@@ -1638,6 +1657,7 @@ const Whiteboard = React.memo((props) => {
           || path === 'highlight.idle'
           || path === 'eraser.idle'
         ) {
+          liveStrokes?.sender.finish('ended');
           if (Object.keys(shapeBatchRef.current).length > 0) {
             const shapesToPersist = Object.values(shapeBatchRef.current);
             shapesToPersist.forEach((shape) => {

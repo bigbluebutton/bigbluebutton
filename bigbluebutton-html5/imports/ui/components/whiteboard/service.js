@@ -345,9 +345,16 @@ const sanitizeShape = (shape) => {
 };
 
 const debouncedUpdateShapes = debounce((
-  shapes, tlEditorRef, presentationIdRef, pageChanged, assets, bgShape, currentUserId,
+  allShapes, tlEditorRef, presentationIdRef, pageChanged, assets, bgShape, currentUserId,
+  liveStrokes,
 ) => {
-  if (shapes && Object.keys(shapes).length > 0) {
+  if (allShapes && Object.keys(allShapes).length > 0) {
+    // store.put replaces the whole record: the server's version of a stroke must not undo what
+    // has been drawn since, here or by others.
+    const shapes = liveStrokes
+      ? liveStrokes.viewer.reconcile(Object.values(allShapes))
+        .filter(({ id }) => !liveStrokes.sender.isDrawing(id))
+      : allShapes;
     tlEditorRef.current?.store.mergeRemoteChanges(() => {
       const editingShape = tlEditorRef.current?.getEditingShape();
       const remoteShapesArray = Object.values(shapes).reduce((acc, shape) => {

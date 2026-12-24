@@ -316,6 +316,11 @@ class WhiteboardModel extends SystemConfiguration {
     updatedProps ++ newHandles.map("handles" -> _)
   }
 
+  // The rule addAnnotations applies to a change, for a user who has write access to the page.
+  def canChangeAnnotation(wbId: String, annotationId: String, userId: String, isPresenter: Boolean, isModerator: Boolean): Boolean =
+    _whiteboards.get(wbId).flatMap(_.annotationsMap.get(annotationId))
+      .forall(annotation => isPresenter || isModerator || annotation.userId == userId)
+
   def getHistory(wbId: String): Array[AnnotationVO] = {
     val wb = getWhiteboard(wbId)
     wb.annotationsMap.values.toArray
