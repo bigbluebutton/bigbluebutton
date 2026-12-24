@@ -545,6 +545,8 @@ For test and staging environments you can additionally enable **strict validatio
 
 Keep it `false` in production unless you specifically want such overrides to be rejected.
 
+Strict or not, the keys inside two subtrees are not checked, because `settings.yml` cannot list them. In `public.plugins`, each plugin defines its settings; in `public.app.preFlight.roomModes.modes`, a deployment adds room modes of its own. `modes` itself must still be a section: a plain value there is a `shape-mismatch`. The client checks each room mode and leaves out one it cannot read, with a `room_mode_invalid` warning in the client log.
+
 #### Disable webcams
 
 You can disable webcams by setting `enableVideo` to `false` in the `/etc/bigbluebutton/bbb-html5.yml` file for the HTML5 client.

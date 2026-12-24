@@ -25,25 +25,38 @@ object YamlUtil {
     case _                    => "Other"
   }
 
+  // Subtrees whose keys settings.yml cannot list: the plugins, and the room modes. The room modes
+  // are a map keyed by mode id, where a deployment adds its own modes; the client checks each
+  // one. What is inside is not checked, but a subtree settings.yml declares as a section must
+  // stay one.
+  val DynamicSubtrees: Set[String] = Set("public.plugins", "public.app.preFlight.roomModes.modes")
+
   /**
    * Walks `overrides` against `base`, treating `base` (the catalog from settings.yml) as the
    * schema, and reports keys/shapes in the override that don't line up: unknown keys (likely
    * typos), and shape/type mismatches. Behavior is purely diagnostic - the caller decides how to
-   * surface the returned issues. `ignoredPrefixes` skips dynamic subtrees (e.g. "public.plugins",
-   * whose contents are plugin-defined and not present in settings.yml).
+   * surface the returned issues. `ignoredPrefixes` skips what is inside dynamic subtrees; a
+   * section there replaced by a value is still a shape mismatch.
    */
   def diffOverrideAgainstBase(
       base:            Map[String, Object],
       overrides:       Map[String, Object],
       pathPrefix:      String              = "",
-      ignoredPrefixes: Set[String]         = Set("public.plugins")
+      ignoredPrefixes: Set[String]         = DynamicSubtrees
   ): List[ConfigOverrideIssue] = {
     // Sort keys at each level so the reported issues (and the WARN log lines) are deterministic,
     // independent of Map iteration order.
     overrides.toList.sortBy(_._1).flatMap {
       case (key, overrideValue) =>
         val path = if (pathPrefix.isEmpty) key else s"$pathPrefix.$key"
-        if (ignoredPrefixes.exists(p => path == p || path.startsWith(p + "."))) {
+        if (ignoredPrefixes.contains(path)) {
+          (base.get(key), overrideValue) match {
+            case (Some(_: Map[_, _]), _: Map[_, _]) => List.empty
+            case (Some(_: Map[_, _]), _) =>
+              List(ConfigOverrideIssue(path, "shape-mismatch", "expected an object/section, got a value"))
+            case _ => List.empty
+          }
+        } else if (ignoredPrefixes.exists(p => path.startsWith(p + "."))) {
           List.empty
         } else {
           base.get(key) match {

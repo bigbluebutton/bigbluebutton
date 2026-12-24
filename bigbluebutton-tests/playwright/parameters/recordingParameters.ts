@@ -11,7 +11,7 @@ export const OFFER_BREAKOUT_RECORDING_SETTINGS: ClientSettingsOverrides = {
   public: { app: { breakouts: { offerRecordingForBreakouts: true } } },
 };
 
-const RECORDING_CONTROL = `${e.recordingIndicator} button`;
+export const RECORDING_CONTROL = `${e.recordingIndicator} button`;
 // Recorded time the moderator's stop attempt is followed for: long enough for a stop to reach the server and back.
 const STILL_RECORDING_SECONDS = 2;
 
@@ -23,7 +23,7 @@ async function recordedSeconds(button: Locator): Promise<number | null> {
 
 // A recorded meeting renders the indicator for everyone, but hides it from a user who cannot record until
 // a recording exists. It is found in the page first, so that the hidden check cannot pass before it renders.
-async function hasHiddenRecordingControl(testPage: Page, description: string) {
+export async function hasHiddenRecordingControl(testPage: Page, description: string) {
   await expect(
     testPage.page.locator(RECORDING_CONTROL),
     'should render the recording indicator of a recorded meeting',
