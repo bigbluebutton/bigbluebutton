@@ -116,6 +116,7 @@ public class MeetingService implements MessageListener {
   private IBbbWebApiGWApp gw;
 
   private final ConcurrentMap<String, PresentationUploadToken> uploadAuthzTokens;
+  private final ConcurrentMap<String, FileUploadToken> fileUploadTokens;
   private long presentationUploadStartTimeout = 300000;
   private RejectedPresentationRegistry rejectedPresentations;
   private InsertPagesDeliveryService insertPagesDeliveryService;
@@ -128,6 +129,7 @@ public class MeetingService implements MessageListener {
     sessions = new ConcurrentHashMap<String, UserSession>(8, 0.9f, 1);
     removedSessions = new ConcurrentHashMap<String, UserSessionBasicData>(8, 0.9f, 1);
     uploadAuthzTokens = new ConcurrentHashMap<String, PresentationUploadToken>(8, 0.9f, 1);
+    fileUploadTokens = new ConcurrentHashMap<String, FileUploadToken>(8, 0.9f, 1);
   }
 
   public void addUserSession(String token, UserSession user) {
@@ -189,6 +191,68 @@ public class MeetingService implements MessageListener {
     }
 
     return null;
+  }
+
+  public Map<String, UserSession> getUserSessionsWithUserId(String meetingId, String userId) {
+    Map<String, UserSession> matching = new HashMap<>();
+    sessions.forEach((sessionToken, userSession) -> {
+      if (meetingId.equals(userSession.meetingID) && userId.equals(userSession.internalUserId)) {
+        matching.put(sessionToken, userSession);
+      }
+    });
+    return matching;
+  }
+
+  public String getSessionToken(UserSession session) {
+    return sessions.entrySet().stream()
+        .filter(entry -> entry.getValue() == session)
+        .map(Map.Entry::getKey)
+        .findFirst()
+        .orElse(null);
+  }
+
+  public Map<String, String> fileUploadQuotaHeaders(Meeting meeting, UserSession session) {
+    String externalUserId = session.externUserID;
+    if (meeting.isBreakout() && externalUserId != null) {
+      String parentInternalUserId = externalUserId.replaceFirst("-[0-9]+$", "");
+      Map<String, UserSession> parentSessions = getUserSessionsWithUserId(meeting.getParentMeetingId(), parentInternalUserId);
+      if (!parentSessions.isEmpty()) {
+        externalUserId = parentSessions.values().iterator().next().externUserID;
+      }
+      else {
+        log.warn(
+            "Unable to resolve parent session for breakout file upload quota meetingId={} userId={}",
+            meeting.getInternalId(), session.internalUserId
+        );
+      }
+    }
+    Map<String, String> headers = new HashMap<>();
+    headers.put("Meeting-Quota-Mb", meeting.getFileUploadMeetingQuotaMb().toString());
+    headers.put("User-Quota-Mb", meeting.getFileUploadUserQuotaMb().toString());
+    headers.put("Quota-User-Id", DigestUtils.sha256Hex(externalUserId));
+    return headers;
+  }
+
+  public FileUploadToken getFileUploadToken(String token) {
+    return token == null
+        ? null
+        : fileUploadTokens.get(token);
+  }
+
+  public FileUploadToken consumeFileUploadToken(String token, FileUploadToken expected) {
+    return token != null && expected != null && fileUploadTokens.remove(token, expected)
+        ? expected
+        : null;
+  }
+
+  void processFileUploadToken(FileUploadToken token) {
+    long cutoff = System.currentTimeMillis() - 60_000;
+    fileUploadTokens.values().removeIf(existing -> existing.createdAt < cutoff);
+    fileUploadTokens.put(token.token, token);
+  }
+
+  void removeFileUploadTokensForMeeting(String meetingId) {
+    fileUploadTokens.values().removeIf(token -> meetingId.equals(token.meetingId));
   }
 
   public UserSession getUserSessionWithSessionToken(String token) {
@@ -714,7 +778,7 @@ public class MeetingService implements MessageListener {
             m.getAllowModsToRequestCameraShare(), m.getMeetingKeepEvents(),
             m.breakoutRoomsParams, m.lockSettingsParams, m.getLoginUrl(), m.getLogoutUrl(), m.getCustomLogoURL(), m.getCustomDarkLogoURL(),
             m.getBannerText(), m.getBannerColor(), m.getGroups(), m.getDisabledFeatures(), m.getNotifyRecordingIsOn(),
-            m.getNotifyRecordingAppend(), m.getPresentationUploadExternalDescription(), m.getPresentationUploadExternalUrl(), m.getPlugins(),
+            m.getNotifyRecordingAppend(), m.getPresentationUploadExternalDescription(), m.getPresentationUploadExternalUrl(), m.getRoomMode(), m.getPlugins(),
             m.getHtml5PluginSdkVersion(), m.getOverrideClientSettings());
   }
 
@@ -841,6 +905,12 @@ public class MeetingService implements MessageListener {
     return m.getDisabledFeatures().contains("presentation");
   }
 
+  public boolean isMeetingWithDisabledFeature(String meetingId, String feature) {
+    // A feature counts as disabled unless the exact meeting is known and allows it.
+    Meeting m = meetingId == null ? null : meetings.get(meetingId);
+    return m == null || m.getDisabledFeatures().contains(feature);
+  }
+
   public String getRecordings2x(List<String> idList, List<String> states, Map<String, String> metadataFilters, String offset, String limit) {
     Pageable pageable = null;
     int o = -1;
@@ -953,8 +1023,11 @@ public class MeetingService implements MessageListener {
       params.put(ApiParams.SCREEN_SHARE_BRIDGE, message.screenShareBridge);
       params.put(ApiParams.NOTIFY_RECORDING_IS_ON,parentMeeting.getNotifyRecordingIsOn().toString());
       params.put(ApiParams.NOTIFY_RECORDING_APPEND, parentMeeting.getNotifyRecordingAppend());
+      params.put(ApiParams.EXTRACT_PRESENTATION_SPEAKER_NOTES, Boolean.toString(parentMeeting.getExtractPresentationSpeakerNotes()));
       params.put(ApiParams.DISABLED_FEATURES,String.join(",", message.disabledFeatures));
       params.put(ApiParams.GUEST_POLICY, GuestPolicy.ALWAYS_ACCEPT);
+      params.put(ApiParams.FILE_UPLOAD_MEETING_QUOTA_MB, parentMeeting.getFileUploadMeetingQuotaMb().toString());
+      params.put(ApiParams.FILE_UPLOAD_USER_QUOTA_MB, parentMeeting.getFileUploadUserQuotaMb().toString());
 
       // Apply lock settings from parent meeting to breakout room
       params.put(ApiParams.LOCK_SETTINGS_DISABLE_PRIVATE_CHAT, message.disablePrivChat.toString());
@@ -1031,6 +1104,7 @@ public class MeetingService implements MessageListener {
       }
       destroyMeeting(m.getInternalId());
       meetings.remove(m.getInternalId());
+      removeFileUploadTokensForMeeting(m.getInternalId());
       removeUserSessionsFromMeeting(m.getInternalId());
 
       Map<String, Object> logData = new HashMap<>();
@@ -1578,6 +1652,8 @@ public class MeetingService implements MessageListener {
           processCreateBreakoutRoom((CreateBreakoutRoom) message);
         } else if (message instanceof PresentationUploadToken) {
           processPresentationUploadToken((PresentationUploadToken) message);
+        } else if (message instanceof FileUploadToken) {
+          processFileUploadToken((FileUploadToken) message);
         } else if (message instanceof PresentationConversionRejected) {
           processPresentationConversionRejected((PresentationConversionRejected) message);
         } else if (message instanceof InsertBlankPage) {
@@ -1593,8 +1669,6 @@ public class MeetingService implements MessageListener {
           processGuestPolicyChanged((GuestPolicyChanged) message);
         } else if (message instanceof LockSettingsChanged) {
           processLockSettingsChanged((LockSettingsChanged) message);
-        } else if (message instanceof WebcamsOnlyForModeratorChanged) {
-          processWebcamsOnlyForModeratorChanged((WebcamsOnlyForModeratorChanged) message);
         } else if (message instanceof RecordChapterBreak) {
           processRecordingChapterBreak((RecordChapterBreak) message);
         } else if (message instanceof MakePresentationDownloadableMsg) {
@@ -1640,13 +1714,6 @@ public class MeetingService implements MessageListener {
                 msg.hideViewersAnnotation,
                 msg.presenterPolicy)
       );
-    }
-  }
-
-  public void processWebcamsOnlyForModeratorChanged(WebcamsOnlyForModeratorChanged msg) {
-    Meeting m = getMeeting(msg.meetingId);
-    if (m != null) {
-      m.setWebcamsOnlyForModerator(msg.webcamsOnlyForModerator);
     }
   }
 

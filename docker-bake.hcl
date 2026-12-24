@@ -28,7 +28,7 @@ group "default" {
   targets = [
     "apps-akka", "web", "html5-client", "learning-dashboard",
     "graphql-actions", "graphql-middleware", "graphql-server",
-    "export-annotations", "shared-notes-server", "record-and-playback", "nginx",
+    "export-annotations", "shared-notes-server", "file-upload", "record-and-playback", "nginx",
     "webrtc-sfu", "webrtc-recorder", "webhooks", "playback", "init",
   ]
 }
@@ -126,6 +126,12 @@ target "shared-notes-server" {
   inherits = ["_image"]
   tags     = tags("shared-notes-server")
   context  = "./bbb-shared-notes-server"
+}
+
+target "file-upload" {
+  inherits = ["_image"]
+  tags     = tags("file-upload")
+  context  = "./bbb-file-upload"
 }
 
 target "record-and-playback" {

@@ -26,6 +26,7 @@ import useSettings from '/imports/ui/services/settings/hooks/useSettings';
 import { SETTINGS } from '/imports/ui/services/settings/enums';
 import Auth from '/imports/ui/services/auth';
 import { addUnreadMentionChat } from '/imports/ui/components/chat/hooks/useHasUnreadChatMessages';
+import { attachmentSummary, parseAttachments } from '../chat-message-list/page/chat-message/message-content/attachments/service';
 
 const intlMessages = defineMessages({
   appToastChatPublic: {
@@ -154,7 +155,8 @@ const ChatAlertGraphql: React.FC<ChatAlertGraphqlProps> = (props) => {
       return intl.formatMessage(intlMessages.publicChatClear);
     }
 
-    return unescapeHtml(stripTags(msg.messageAsHtml));
+    const text = unescapeHtml(stripTags(msg.messageAsHtml));
+    return text || attachmentSummary(intl, parseAttachments(msg.messageMetadata));
   };
 
   const createMessage = (msg: Message) => (

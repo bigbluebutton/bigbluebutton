@@ -3,6 +3,7 @@ package websrv
 // Test for the idle sweep. It uses the harness of preinit_test.go.
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"testing"
@@ -40,6 +41,44 @@ func TestChildIdleSweep(t *testing.T) {
 func TestIdleSweepIsNotSerializedBySilentPeers(t *testing.T) {
 	cmd := exec.Command(os.Args[0], "-test.run=^TestChildIdleSweep$", "-test.count=1", "-test.v")
 	cmd.Env = append(os.Environ(), "IDLE_SWEEP_CHILD=1")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+}
+
+// Child process: one idle peer whose reader is blocked sending to a paused channel, and the real
+// idle sweep. Closing the websocket does not end that send.
+func TestChildIdleSweepPausedChannel(t *testing.T) {
+	if os.Getenv("IDLE_SWEEP_PAUSED_CHILD") != "1" {
+		t.Skip("child only")
+	}
+	config.GetConfig().Server.WebsocketIdleTimeoutSeconds = 0 // idle on the first sweep
+	connectionInitTimeout = time.Hour                         // the init timeout does not end it first
+	h := newPreauthHarness(t)
+
+	c, bc := h.dial(t)
+	defer c.CloseNow()
+	go func() { // answers the close handshake
+		for {
+			if _, _, err := c.Read(context.Background()); err != nil {
+				return
+			}
+		}
+	}()
+	bc.FromBrowserToHasuraChannel.FreezeChannel()
+	write(t, c, `{"type":"ping"}`) // the reader blocks passing it on
+
+	go InvalidateIdleBrowserConnectionsRoutine() // first sweep after 15s
+	if !waitFor(22*time.Second, func() bool { return h.returned.Load() == 1 }) {
+		t.Fatal("the idle connection blocked on a paused channel was still open 7s after the sweep")
+	}
+}
+
+// The idle sweep releases a connection whose reader is blocked sending to a paused channel.
+func TestIdleSweepReleasesAConnectionBlockedOnAPausedChannel(t *testing.T) {
+	cmd := exec.Command(os.Args[0], "-test.run=^TestChildIdleSweepPausedChannel$", "-test.count=1", "-test.v")
+	cmd.Env = append(os.Environ(), "IDLE_SWEEP_PAUSED_CHILD=1")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)

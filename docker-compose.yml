@@ -19,6 +19,7 @@ x-recording: &recording
   environment: &recording-env
     REDIS_HOST: redis
     BN_NOTES_ENDPOINT: http://shared-notes-server:8787/loopback/api/documents
+    FILE_UPLOAD_ENDPOINT: http://file-upload:8094/files
     PLAYBACK_HOST: ${BBB_DOMAIN}
     # signs the recording-ready and analytics callbacks
     SHARED_SECRET: ${BBB_SHARED_SECRET}
@@ -101,6 +102,7 @@ services:
       - livekit
       - webrtc-sfu
       - shared-notes-server
+      - file-upload
       - html5-client
       - learning-dashboard
 
@@ -264,6 +266,15 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_BLOCKNOTE_PASSWORD}
     volumes:
       - shared-notes-conversion:/run
+    depends_on:
+      init:
+        condition: service_completed_successfully
+
+  file-upload:
+    <<: *bbb
+    image: ${BBB_FILE_UPLOAD_IMAGE:-${BBB_IMAGE_REGISTRY:-ghcr.io/bigbluebutton/bigbluebutton}/bbb-file-upload:${BBB_IMAGE_TAG}}
+    volumes:
+      - ./data/bigbluebutton:/var/bigbluebutton:z
     depends_on:
       init:
         condition: service_completed_successfully

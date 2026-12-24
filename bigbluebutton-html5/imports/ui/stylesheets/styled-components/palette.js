@@ -237,7 +237,7 @@ const toastWarningColor = 'var(--toast-warning-color, #393C48)';
 const toastWarningBg = `var(--toast-warning-bg, ${colorWarning})`;
 const defaultBorder = 'var(--default-border, #B0BDC9)';
 
-// Dark theme values live in public/stylesheets/theme-dark.css. Nothing is declared here:
+// Dark theme values live in client/stylesheets/theme-dark.css. Nothing is declared here:
 // every token below is read with its light value as the fallback, so the dark sheet only
 // has to redefine the custom property.
 

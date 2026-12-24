@@ -14,12 +14,15 @@ require 'redis'
 # secret from SHARED_SECRET over bbb-web's properties.
 class TestEnvProps < Minitest::Test
   OVERRIDE = '/etc/bigbluebutton/recording/recording.yml'
-  VARIABLES = %w[REDIS_HOST REDIS_PORT REDIS_PASSWORD PLAYBACK_HOST BN_NOTES_ENDPOINT SHARED_SECRET].freeze
+  VARIABLES = %w[
+    REDIS_HOST REDIS_PORT REDIS_PASSWORD PLAYBACK_HOST BN_NOTES_ENDPOINT FILE_UPLOAD_ENDPOINT SHARED_SECRET
+  ].freeze
   DEFAULTS = {
     'redis_host' => '127.0.0.1',
     'redis_port' => 6379,
     'playback_host' => 'default.example',
     'bn_notes_endpoint' => 'http://127.0.0.1:8787/notes',
+    'file_upload_endpoint' => 'http://127.0.0.1:8094/files'
   }.freeze
 
   def setup
@@ -61,12 +64,13 @@ class TestEnvProps < Minitest::Test
 
   def test_environment_wins_over_override
     p = props(override: { 'redis_host' => '10.0.0.1', 'playback_host' => 'file.example',
-                          'bn_notes_endpoint' => 'http://file/notes' },
+                          'bn_notes_endpoint' => 'http://file/notes', 'file_upload_endpoint' => 'http://file/files' },
               env: { 'REDIS_HOST' => '10.0.0.2', 'PLAYBACK_HOST' => 'env.example',
-                     'BN_NOTES_ENDPOINT' => 'http://env/notes' })
+                     'BN_NOTES_ENDPOINT' => 'http://env/notes', 'FILE_UPLOAD_ENDPOINT' => 'http://env/files' })
     assert_equal '10.0.0.2', p['redis_host']
     assert_equal 'env.example', p['playback_host']
     assert_equal 'http://env/notes', p['bn_notes_endpoint']
+    assert_equal 'http://env/files', p['file_upload_endpoint']
   end
 
   def test_empty_variable_is_ignored

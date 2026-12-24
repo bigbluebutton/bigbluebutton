@@ -3,7 +3,9 @@ package org.bigbluebutton.endpoint.redis
 import scala.collection.JavaConverters._
 import org.bigbluebutton.common2.msgs._
 import org.bigbluebutton.common2.redis.{ RedisConfig, RedisStorageProvider }
-import org.bigbluebutton.core.apps.groupchats.GroupChatApp
+import org.bigbluebutton.common2.util.JsonUtil
+import org.bigbluebutton.core.apps.groupchats.{ ChatAttachment, GroupChatApp }
+import org.bigbluebutton.core.db.CaptionTypes
 import org.bigbluebutton.core.record.events._
 import org.apache.pekko.actor.Actor
 import org.apache.pekko.actor.ActorLogging
@@ -110,19 +112,18 @@ class RedisRecorderActor(
       case m: MediaGroupDestroyedEvtMsg             => handleMediaGroupDestroyedEvtMsg(m)
       case m: MediaGroupUpdatedEvtMsg               => handleMediaGroupUpdatedEvtMsg(m)
 
-      // Caption
-      case m: EditCaptionHistoryEvtMsg              => handleEditCaptionHistoryEvtMsg(m)
+      // Captions: audio transcription and typed captions, one segment per captionId
+      case m: TranscriptUpdatedEvtMsg               => handleTranscriptUpdatedEvtMsg(m)
+      case m: CaptionSubmitTranscriptEvtMsg         => handleCaptionSubmitTranscriptEvtMsg(m)
 
       // Pads
       case m: PadCreatedRespMsg                     => handlePadCreatedRespMsg(m)
-
-      // AudioCaptions
-      //case m: TranscriptUpdatedEvtMsg               => handleTranscriptUpdatedEvtMsg(m) // temporarily disabling due to issue https://github.com/bigbluebutton/bigbluebutton/issues/19701
 
       // Meeting
       case m: RecordingStatusChangedEvtMsg          => handleRecordingStatusChangedEvtMsg(m)
       case m: RecordStatusResetSysMsg               => handleRecordStatusResetSysMsg(m)
       case m: WebcamsOnlyForModeratorChangedEvtMsg  => handleWebcamsOnlyForModeratorChangedEvtMsg(m)
+      case m: RoomConfiguredEvtMsg                  => handleRoomConfiguredEvtMsg(m)
       case m: MeetingEndingEvtMsg                   => handleMeetingEndingEvtMsg(m)
       case m: MeetingCreatedEvtMsg                  => handleStarterConfigurations(m)
       case m: BroadcastLayoutEvtMsg                 => handleBroadcastLayoutEvtMsg(m)
@@ -169,6 +170,16 @@ class RedisRecorderActor(
       ev.setMessageId(msg.body.msg.id)
       ev.setSenderId(msg.body.msg.sender.id)
       ev.setMessage(msg.body.msg.messageAsHtml)
+      msg.body.msg.metadata.get("attachments").collect { case attachments: Seq[_] => attachments }.foreach { attachments =>
+        val validatedAttachments = attachments.flatMap {
+          case attachment: scala.collection.Map[_, _] =>
+            Some(attachment.asInstanceOf[scala.collection.Map[String, Any]].toMap)
+          case _ => None
+        }
+        if (validatedAttachments.nonEmpty) {
+          ev.setAttachments(ChatAttachment.recordingJson(validatedAttachments))
+        }
+      }
       ev.setSenderRole(msg.body.msg.sender.role)
       ev.setReplyToMessageId(msg.body.msg.replyToMessageId)
 
@@ -554,16 +565,28 @@ class RedisRecorderActor(
     record(msg.header.meetingId, ev.toMap.asJava)
   }
 
-  private def handleEditCaptionHistoryEvtMsg(msg: EditCaptionHistoryEvtMsg) {
-    val ev = new EditCaptionHistoryRecordEvent()
-    ev.setMeetingId(msg.header.meetingId)
-    ev.setStartIndex(msg.body.startIndex)
-    ev.setEndIndex(msg.body.endIndex)
-    ev.setName(msg.body.name)
-    ev.setLocale(msg.body.locale)
-    ev.setText(msg.body.text)
+  private def handleTranscriptUpdatedEvtMsg(msg: TranscriptUpdatedEvtMsg) {
+    recordCaptionUpdated(msg.header.meetingId, msg.body.transcriptId, msg.header.userId, msg.body.locale,
+      CaptionTypes.AUDIO_TRANSCRIPTION, msg.body.transcript, msg.body.result)
+  }
 
-    record(msg.header.meetingId, ev.toMap.asJava)
+  private def handleCaptionSubmitTranscriptEvtMsg(msg: CaptionSubmitTranscriptEvtMsg) {
+    recordCaptionUpdated(msg.header.meetingId, msg.body.transcriptId, msg.header.userId, msg.body.locale,
+      msg.body.captionType, msg.body.transcript, isFinal = true)
+  }
+
+  private def recordCaptionUpdated(meetingId: String, captionId: String, userId: String, locale: String,
+                                   captionType: String, text: String, isFinal: Boolean) {
+    val ev = new CaptionUpdatedRecordEvent()
+    ev.setMeetingId(meetingId)
+    ev.setCaptionId(captionId)
+    ev.setUserId(userId)
+    ev.setLocale(locale)
+    ev.setCaptionType(captionType)
+    ev.setText(text)
+    ev.setIsFinal(isFinal)
+
+    record(meetingId, ev.toMap.asJava)
   }
 
   private def handlePadCreatedRespMsg(msg: PadCreatedRespMsg) {
@@ -574,17 +597,6 @@ class RedisRecorderActor(
 
     record(msg.header.meetingId, ev.toMap.asJava)
   }
-
-  /* temporarily disabling due to issue https://github.com/bigbluebutton/bigbluebutton/issues/19701
-  private def handleTranscriptUpdatedEvtMsg(msg: TranscriptUpdatedEvtMsg) {
-    val ev = new TranscriptUpdatedRecordEvent()
-    ev.setMeetingId(msg.header.meetingId)
-    ev.setLocale(msg.body.locale)
-    ev.setTranscript(msg.body.transcript)
-
-    record(msg.header.meetingId, ev.toMap.asJava)
-  }
-  */
 
   private def handleStartExternalVideoEvtMsg(msg: StartExternalVideoEvtMsg) {
     val ev = new StartExternalVideoRecordEvent()
@@ -707,6 +719,17 @@ class RedisRecorderActor(
     ev.setMeetingId(msg.header.meetingId)
     ev.setUserId(msg.body.setBy)
     ev.setWebcamsOnlyForModerator(msg.body.webcamsOnlyForModerator)
+
+    record(msg.header.meetingId, ev.toMap.asJava)
+  }
+
+  private def handleRoomConfiguredEvtMsg(msg: RoomConfiguredEvtMsg): Unit = {
+    val ev = new RoomConfiguredRecordEvent()
+    ev.setMeetingId(msg.header.meetingId)
+    ev.timestampUTC(msg.body.setOn)
+    ev.setUserId(msg.body.setBy)
+    ev.setRoomMode(msg.body.roomMode)
+    ev.setSettings(JsonUtil.toJson(msg.body.settings))
 
     record(msg.header.meetingId, ev.toMap.asJava)
   }

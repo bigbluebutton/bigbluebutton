@@ -2,19 +2,31 @@ import { ClientSettingsOverrides, InitOptionsProps } from '../core/page';
 
 // Pinned in both directions so the suite doesn't depend on the deployment's own
 // value: with the setting on, a page expecting the regular flow never reaches it.
-const preFlightSettings = (enabled: boolean): ClientSettingsOverrides => ({
+const preFlightSettings = (enabled: boolean, roomModes?: boolean): ClientSettingsOverrides => ({
   public: {
     app: {
       preFlight: {
         enabled,
+        ...(roomModes !== undefined && { roomModes: { enabled: roomModes } }),
       },
     },
   },
 });
 
-export const PRE_FLIGHT_SETTINGS_OVERRIDE = preFlightSettings(true);
+// The room mode panel pinned off too: on a deployment with it on, the
+// moderator cases of the participant pre-flight would get the panel instead of
+// the join button.
+export const PRE_FLIGHT_SETTINGS_OVERRIDE = preFlightSettings(true, false);
 
 export const PRE_FLIGHT_DISABLED_SETTINGS_OVERRIDE = preFlightSettings(false);
+
+export const ROOM_MODE_PANEL_SETTINGS_OVERRIDE = preFlightSettings(true, true);
+
+export const ROOM_MODE_PANEL_DISABLED_SETTINGS_OVERRIDE = preFlightSettings(true, false);
+
+// Pins the pre-flight on and leaves the panel to the server: the switch cases set
+// it on create or on join.
+export const PRE_FLIGHT_ONLY_SETTINGS_OVERRIDE = preFlightSettings(true);
 
 // None of init()'s post-join steps (layout wait, audio modal) exist yet: they are
 // asserted by the page object once the join is confirmed.
@@ -28,9 +40,29 @@ export const PRE_FLIGHT_INIT_OPTIONS: InitOptionsProps = {
 // would decide whether "joins unmuted" and "joins muted" hold.
 export const PRE_FLIGHT_CREATE_PARAMETER = 'muteOnStart=false';
 
+// The guest lobby cases: the policy comes with the room, already on the server
+// when the guest joins.
+export const GUEST_LOBBY_CREATE_PARAMETER = `${PRE_FLIGHT_CREATE_PARAMETER}&guestPolicy=ASK_MODERATOR`;
+
 export const NO_PRE_FLIGHT_INIT_OPTIONS: InitOptionsProps = {
   clientSettingsOverrides: PRE_FLIGHT_DISABLED_SETTINGS_OVERRIDE,
 };
+
+// The moderator's room mode panel sits behind its own setting, pinned like the
+// pre-flight's.
+export const ROOM_MODE_PANEL_INIT_OPTIONS: InitOptionsProps = {
+  ...PRE_FLIGHT_INIT_OPTIONS,
+  clientSettingsOverrides: ROOM_MODE_PANEL_SETTINGS_OVERRIDE,
+};
+
+export const NO_ROOM_MODE_PANEL_INIT_OPTIONS: InitOptionsProps = {
+  ...PRE_FLIGHT_INIT_OPTIONS,
+  clientSettingsOverrides: ROOM_MODE_PANEL_DISABLED_SETTINGS_OVERRIDE,
+};
+
+// A phone in portrait: below the 40em breakpoint, where the pre-flight always
+// lays out as on a phone.
+export const PHONE_VIEWPORT = { width: 390, height: 844 };
 
 // Listen only is off on LiveKit and on by default elsewhere: pinned off, the
 // denied microphone's way past is "Continue without microphone" on any bridge.
@@ -55,6 +87,39 @@ declare global {
     preFlightPermissions: DevicePermissionControl;
   }
 }
+
+export const SECOND_CAMERA_LABEL = 'Second camera';
+export const SECOND_CAMERA_ID = 'pre-flight-second-camera';
+
+// Lists a second camera beside the fake one, which is the only camera the fake capture
+// has: picking the camera already picked changes nothing. Never opened, so only for a
+// pick made while the camera is off.
+export const offerSecondCamera = ({ deviceId, label }: { deviceId: string; label: string }) => {
+  const enumerate = navigator.mediaDevices.enumerateDevices.bind(navigator.mediaDevices);
+  navigator.mediaDevices.enumerateDevices = async () => {
+    const devices = await enumerate();
+    const camera = devices.find(({ kind }) => kind === 'videoinput');
+    if (!camera) return devices;
+    const second = {
+      deviceId,
+      groupId: camera.groupId,
+      kind: 'videoinput' as MediaDeviceKind,
+      label,
+    };
+    return [...devices, { ...second, toJSON: () => second } as MediaDeviceInfo];
+  };
+};
+
+export const UNPLUGGED_CAMERA_ID = 'pre-flight-unplugged-camera';
+
+// Init script: a camera saved in an earlier session, before the client loads, in the
+// sessionStorage of the default userSettingsStorage. Only an empty key is written, so
+// whatever the client saves later stays.
+export const saveCamera = (deviceId: string) => {
+  if (sessionStorage.getItem('BBB_WebcamDeviceId') === null) {
+    sessionStorage.setItem('BBB_WebcamDeviceId', deviceId);
+  }
+};
 
 // Init script: the browser refuses the given devices. Only the microphone and
 // camera permission queries and the getUserMedia calls asking for a refused
