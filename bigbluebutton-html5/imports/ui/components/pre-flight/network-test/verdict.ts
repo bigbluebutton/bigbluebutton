@@ -69,8 +69,9 @@ export const qualityVerdict = ({ quality }: NetworkTestResult): Verdict => (qual
   ])
   : 'bad');
 
+// Without a figure the link is unproven, not weak: the quality has its own say.
 export const bandwidthVerdict = ({ bandwidthMbps }: NetworkTestResult): Verdict => (
-  bandwidthMbps === null ? 'bad' : below(bandwidthMbps, BANDWIDTH_MBPS)
+  bandwidthMbps === null ? 'limited' : below(bandwidthMbps, BANDWIDTH_MBPS)
 );
 
 export const overallVerdict = (result: NetworkTestResult): Verdict => (

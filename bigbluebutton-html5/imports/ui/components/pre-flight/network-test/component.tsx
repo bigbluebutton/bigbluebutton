@@ -6,6 +6,7 @@ import WarningIcon from '@mui/icons-material/Warning';
 import ErrorIcon from '@mui/icons-material/Error';
 import Styled from './styles';
 import { usePreFlight } from '../context';
+import { BANDWIDTH_MAX_MBPS } from './relay-loop';
 import { NetworkTestStep } from './useNetworkTest';
 import {
   bandwidthVerdict,
@@ -127,9 +128,6 @@ const intlMessages = defineMessages({
   },
 });
 
-// Well past what a session needs: the exact figure would only be noise.
-const BANDWIDTH_SHOWN_MAX = 10;
-
 const STEPS: Record<NetworkTestStep, MessageDescriptor> = {
   connection: intlMessages.stepConnection,
   quality: intlMessages.stepQuality,
@@ -193,8 +191,8 @@ const NetworkTestChecks: React.FC<{ result: NetworkTestResult }> = ({ result }) 
 
   let bandwidthText = notMeasured;
   if (bandwidthMbps !== null) {
-    bandwidthText = bandwidthMbps >= BANDWIDTH_SHOWN_MAX
-      ? intl.formatMessage(intlMessages.bandwidthOver, { mbps: BANDWIDTH_SHOWN_MAX })
+    bandwidthText = bandwidthMbps >= BANDWIDTH_MAX_MBPS
+      ? intl.formatMessage(intlMessages.bandwidthOver, { mbps: BANDWIDTH_MAX_MBPS })
       : intl.formatMessage(intlMessages.bandwidthValue, {
         mbps: intl.formatNumber(bandwidthMbps, { maximumFractionDigits: 1 }),
       });

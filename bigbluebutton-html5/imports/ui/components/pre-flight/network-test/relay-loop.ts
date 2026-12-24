@@ -9,7 +9,8 @@ import { getProbeStats, ProbeStats } from './verdict';
  */
 export interface RelayLoop {
   measureQuality: () => Promise<ProbeStats | null>;
-  measureBandwidth: () => Promise<number>;
+  // Null when the browser reported no video at all.
+  measureBandwidth: () => Promise<number | null>;
   close: () => void;
 }
 
@@ -23,14 +24,31 @@ const PROBE_MAX_DURATION = 7000;
 // For the last packets, on a link just short of the worst verdict and beyond.
 const PROBE_GRACE = 1500;
 
-const BULK_DURATION = 4000;
-// Left out of the measure, for the congestion control to open up.
-const BULK_RAMP = 1000;
-// Ends the measure early on a fast link: past this the answer is known, and the
-// server relays every byte twice.
-const BULK_MAX_BYTES = 8 * 1024 * 1024;
-const BULK_CHUNK_BYTES = 16 * 1024;
-const BULK_BUFFER_BYTES = 512 * 1024;
+const VIDEO_DURATION = 6000;
+const VIDEO_SAMPLE_INTERVAL = 250;
+// The figure is the best stretch of this length: the congestion control starts
+// low and backs off at times, and a link never delivers more than it can.
+const VIDEO_WINDOW = 1500;
+// Past this the answer is known, and the test ends early.
+export const BANDWIDTH_MAX_MBPS = 4;
+const VIDEO_MAX_BITRATE = 5_000_000;
+// Chromium would otherwise start at 300 kbps and spend the test ramping up.
+const VIDEO_START_KBPS = 2000;
+const VIDEO_WIDTH = 640;
+const VIDEO_HEIGHT = 360;
+const VIDEO_FPS = 30;
+const VIDEO_NOISE_FRAMES = 6;
+
+export class RelayLoopError extends Error {
+  // Whether the relay answered. When it did the network lets the transport
+  // through, however slow or lossy it is.
+  readonly relayReached: boolean;
+
+  constructor(relayReached: boolean) {
+    super(relayReached ? 'relay reached but not connected in time' : 'relay not reached');
+    this.relayReached = relayReached;
+  }
+}
 
 const wait = (ms: number, signal: AbortSignal): Promise<void> => new Promise((resolve, reject) => {
   if (signal.aborted) {
@@ -91,67 +109,90 @@ const probeQuality = async (
   return getProbeStats(sentAt.length, rtts);
 };
 
-// The loop goes both ways, so the slower direction sets the figure.
-const probeBandwidth = async (
-  sender: RTCDataChannel,
-  receiver: RTCDataChannel,
-  signal: AbortSignal,
-): Promise<number> => {
-  const chunk = new ArrayBuffer(BULK_CHUNK_BYTES);
-  const startedAt = performance.now();
-  let stopped = false;
-  let sentBytes = 0;
-  let receivedBytes = 0;
-  let lastAt = startedAt;
-  let rampAt = 0;
-  let rampBytes = 0;
-  let onAllReceived = () => {};
-  const allReceived = new Promise<void>((resolve) => { onAllReceived = resolve; });
-
-  const onMessage = ({ data }: MessageEvent<ArrayBuffer>) => {
-    if (stopped) return;
-    receivedBytes += data.byteLength;
-    lastAt = performance.now();
-    if (!rampAt && lastAt - startedAt >= BULK_RAMP) {
-      rampAt = lastAt;
-      rampBytes = receivedBytes;
+// Noise does not compress: the encoder fills whatever bitrate it is given.
+const createNoiseTrack = (): { track: MediaStreamTrack; stop: () => void } => {
+  const canvas = document.createElement('canvas');
+  canvas.width = VIDEO_WIDTH;
+  canvas.height = VIDEO_HEIGHT;
+  const context = canvas.getContext('2d') as CanvasRenderingContext2D;
+  const frames = Array.from({ length: VIDEO_NOISE_FRAMES }, () => {
+    const frame = context.createImageData(VIDEO_WIDTH, VIDEO_HEIGHT);
+    for (let i = 0; i < frame.data.length; i += 4) {
+      frame.data.fill(Math.random() * 255, i, i + 3);
+      frame.data[i + 3] = 255;
     }
-    if (receivedBytes >= BULK_MAX_BYTES) onAllReceived();
+    return frame;
+  });
+  let count = 0;
+  const draw = () => {
+    context.putImageData(frames[count % frames.length], 0, 0);
+    count += 1;
   };
-  const fill = () => {
-    while (
-      !stopped
-      && sender.readyState === 'open'
-      && sentBytes < BULK_MAX_BYTES
-      && sender.bufferedAmount < BULK_BUFFER_BYTES
-    ) {
-      sender.send(chunk);
-      sentBytes += chunk.byteLength;
-    }
+  draw();
+  const timer = setInterval(draw, 1000 / VIDEO_FPS);
+  const [track] = canvas.captureStream(VIDEO_FPS).getVideoTracks();
+
+  return {
+    track,
+    stop: () => {
+      clearInterval(timer);
+      track.stop();
+    },
   };
-
-  receiver.addEventListener('message', onMessage);
-  // eslint-disable-next-line no-param-reassign
-  sender.bufferedAmountLowThreshold = BULK_BUFFER_BYTES / 2;
-  sender.addEventListener('bufferedamountlow', fill);
-
-  try {
-    fill();
-    await Promise.race([allReceived, wait(BULK_DURATION, signal)]);
-  } finally {
-    stopped = true;
-    receiver.removeEventListener('message', onMessage);
-    sender.removeEventListener('bufferedamountlow', fill);
-  }
-
-  const complete = receivedBytes >= BULK_MAX_BYTES;
-  // Without the ramp, unless the transfer was over within it. An unfinished one
-  // is timed to now rather than to its last chunk: a stall counts.
-  const skipRamp = rampAt > 0 && (!complete || lastAt - rampAt >= BULK_RAMP);
-  const elapsed = (complete ? lastAt : performance.now()) - (skipRamp ? rampAt : startedAt);
-  const measuredBytes = receivedBytes - (skipRamp ? rampBytes : 0);
-  return (measuredBytes * 8) / 1000 / Math.max(elapsed, 1);
 };
+
+const getVideoBytesReceived = async (pc: RTCPeerConnection): Promise<number> => {
+  let bytes = 0;
+  (await pc.getStats()).forEach((report) => {
+    if (report.type === 'inbound-rtp' && report.kind === 'video') {
+      bytes += (report.bytesReceived ?? 0) + (report.headerBytesReceived ?? 0);
+    }
+  });
+  return bytes;
+};
+
+/**
+ * Sends video, as a camera would: a data channel's congestion control gives up
+ * most of the link on a little loss or jitter, which video does not. The loop
+ * goes both ways, so the slower direction sets the figure.
+ */
+const probeBandwidth = async (
+  sender: RTCRtpSender,
+  receiver: RTCPeerConnection,
+  signal: AbortSignal,
+): Promise<number | null> => {
+  const noise = createNoiseTrack();
+  try {
+    await sender.replaceTrack(noise.track);
+    const startedAt = performance.now();
+    const samples = [{ at: startedAt, bytes: await getVideoBytesReceived(receiver) }];
+    let best = 0;
+
+    while (performance.now() - startedAt < VIDEO_DURATION && best < BANDWIDTH_MAX_MBPS) {
+      // eslint-disable-next-line no-await-in-loop
+      await wait(VIDEO_SAMPLE_INTERVAL, signal);
+      // eslint-disable-next-line no-await-in-loop
+      const sample = { at: performance.now(), bytes: await getVideoBytesReceived(receiver) };
+      samples.push(sample);
+      const from = samples.filter(({ at }) => sample.at - at >= VIDEO_WINDOW).pop();
+      if (from) {
+        best = Math.max(best, ((sample.bytes - from.bytes) * 8) / 1000 / (sample.at - from.at));
+      }
+    }
+
+    return best > 0 ? best : null;
+  } finally {
+    noise.stop();
+  }
+};
+
+const withVideoStartBitrate = ({ type, sdp }: RTCSessionDescription): RTCSessionDescriptionInit => ({
+  type,
+  sdp: sdp.replace(
+    /^(a=rtpmap:(\d+) VP8\/90000)(\r?\n)/gm,
+    `$1$3a=fmtp:$2 x-google-start-bitrate=${VIDEO_START_KBPS}$3`,
+  ),
+});
 
 const whenOpen = (channel: RTCDataChannel): Promise<void> => new Promise((resolve) => {
   if (channel.readyState === 'open') resolve();
@@ -159,19 +200,21 @@ const whenOpen = (channel: RTCDataChannel): Promise<void> => new Promise((resolv
 });
 
 /**
- * Opens the loop through the given relay servers. Rejects when it is not up
- * within the timeout, which on a filtered network is the usual outcome: the
- * packets are dropped, nothing reports back.
+ * Opens the loop through the given relay servers. Rejects with a RelayLoopError
+ * when the relay has not answered within reachTimeout, the usual outcome on a
+ * filtered network, where packets are dropped and nothing reports back; or when
+ * it did answer but the loop is not up by connectTimeout.
  */
 const openRelayLoop = async (
   iceServers: RTCIceServer[],
-  timeout: number,
+  reachTimeout: number,
+  connectTimeout: number,
   signal: AbortSignal,
 ): Promise<RelayLoop> => {
   const configuration: RTCConfiguration = { iceServers, iceTransportPolicy: 'relay' };
   const near = new RTCPeerConnection(configuration);
   const far = new RTCPeerConnection(configuration);
-  let relayCandidates = 0;
+  let relayReached = false;
 
   const close = () => {
     near.close();
@@ -182,7 +225,7 @@ const openRelayLoop = async (
   const forwardCandidates = (from: RTCPeerConnection, to: RTCPeerConnection) => {
     from.addEventListener('icecandidate', ({ candidate }) => {
       if (!candidate?.candidate) return;
-      relayCandidates += 1;
+      relayReached = true;
       // Fails once the loop is closed; a candidate that is no use times out.
       to.addIceCandidate(candidate).catch(() => {});
     });
@@ -191,24 +234,29 @@ const openRelayLoop = async (
   forwardCandidates(far, near);
 
   // Negotiated: both ends exist up front, so nothing sent early is missed.
-  const openChannels = (pc: RTCPeerConnection) => {
-    const probe = pc.createDataChannel('probe', {
+  const openChannel = (pc: RTCPeerConnection) => {
+    const channel = pc.createDataChannel('probe', {
       negotiated: true, id: 0, ordered: false, maxRetransmits: 0,
     });
-    const bulk = pc.createDataChannel('bulk', { negotiated: true, id: 1 });
-    probe.binaryType = 'arraybuffer';
-    bulk.binaryType = 'arraybuffer';
-    return { probe, bulk };
+    channel.binaryType = 'arraybuffer';
+    return channel;
   };
-  const nearEnd = openChannels(near);
-  const farEnd = openChannels(far);
+  const nearChannel = openChannel(near);
+  const farChannel = openChannel(far);
+  // Idle until the bandwidth is measured, so it does not disturb the quality.
+  const { sender: videoSender } = near.addTransceiver('video', {
+    direction: 'sendonly',
+    sendEncodings: [{ maxBitrate: VIDEO_MAX_BITRATE }],
+  });
 
   const connect = async () => {
     await near.setLocalDescription(await near.createOffer());
     await far.setRemoteDescription(near.localDescription as RTCSessionDescription);
     await far.setLocalDescription(await far.createAnswer());
-    await near.setRemoteDescription(far.localDescription as RTCSessionDescription);
-    await Promise.all([nearEnd.probe, nearEnd.bulk, farEnd.probe, farEnd.bulk].map(whenOpen));
+    await near.setRemoteDescription(
+      withVideoStartBitrate(far.localDescription as RTCSessionDescription),
+    );
+    await Promise.all([nearChannel, farChannel].map(whenOpen));
   };
 
   const timer = new AbortController();
@@ -217,11 +265,11 @@ const openRelayLoop = async (
   try {
     await Promise.race([
       connect(),
-      wait(timeout, timer.signal).then(() => {
-        throw new Error(relayCandidates > 0
-          ? 'relay allocated but not connected'
-          : 'no relay allocated');
-      }),
+      wait(reachTimeout, timer.signal)
+        .then(() => (relayReached
+          ? wait(connectTimeout - reachTimeout, timer.signal)
+          : undefined))
+        .then(() => { throw new RelayLoopError(relayReached); }),
     ]);
     if (signal.aborted) throw new Error('aborted');
   } catch (error) {
@@ -233,8 +281,8 @@ const openRelayLoop = async (
   }
 
   return {
-    measureQuality: () => probeQuality(nearEnd.probe, farEnd.probe, signal),
-    measureBandwidth: () => probeBandwidth(nearEnd.bulk, farEnd.bulk, signal),
+    measureQuality: () => probeQuality(nearChannel, farChannel, signal),
+    measureBandwidth: () => probeBandwidth(videoSender, far, signal),
     close,
   };
 };

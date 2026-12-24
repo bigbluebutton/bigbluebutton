@@ -21,7 +21,7 @@ public:
       enabled: false
       # "Run Test" button that checks, before the join, whether the network lets
       # audio and video through to the TURN server and how good the connection is.
-      # Each run relays up to about 8 MB through the TURN server.
+      # Each run relays up to about 4 MB through the TURN server.
       # Per session: userdata-bbb_pre_flight_network_test.
       networkTest:
         enabled: true

@@ -4,11 +4,13 @@ import {
 import logger from '/imports/startup/client/logger';
 import Auth from '/imports/ui/services/auth';
 import { fetchWebRTCMappedStunTurnServers } from '/imports/utils/fetchStunTurnServers';
-import openRelayLoop, { RelayLoop } from './relay-loop';
+import openRelayLoop, { RelayLoop, RelayLoopError } from './relay-loop';
 import { NetworkTestResult, overallVerdict } from './verdict';
 
-// A dropped connection reports nothing, so a filtered network takes this long to tell.
-const CONNECT_TIMEOUT = 10000;
+// A filtered network reports nothing, so it takes this long to tell.
+const REACH_TIMEOUT = 10000;
+// A slow or busy link that does reach the relay gets longer to connect.
+const CONNECT_TIMEOUT = 25000;
 const FETCH_TIMEOUT = 10000;
 
 export type NetworkTestStep = 'connection' | 'quality' | 'bandwidth';
@@ -58,12 +60,19 @@ const runNetworkTest = async (
   const udpServers = turnServers.filter(isUdp);
   const tcpServers = turnServers.filter((server) => !isUdp(server));
   const errors: Record<string, string> = {};
+  const reached = { udp: false, tcp: false };
 
-  const open = async (transport: string, servers: RTCIceServer[]): Promise<RelayLoop | null> => {
+  const open = async (
+    transport: 'udp' | 'tcp',
+    servers: RTCIceServer[],
+  ): Promise<RelayLoop | null> => {
     if (servers.length === 0) return null;
     try {
-      return await openRelayLoop(servers, CONNECT_TIMEOUT, signal);
+      const opened = await openRelayLoop(servers, REACH_TIMEOUT, CONNECT_TIMEOUT, signal);
+      reached[transport] = true;
+      return opened;
     } catch (error) {
+      reached[transport] = error instanceof RelayLoopError && error.relayReached;
       errors[transport] = (error as Error)?.message ?? 'unknown error';
       return null;
     }
@@ -83,6 +92,11 @@ const runNetworkTest = async (
     quality: null,
     bandwidthMbps: null,
   };
+
+  // Reached but never connected still passes the firewall: what is left out is
+  // the measurements, which counts as a poor connection.
+  if (reached.tcp) result.path = 'tcp';
+  if (reached.udp) result.path = 'udp';
 
   if (loop) {
     result.path = udpLoop ? 'udp' : 'tcp';
