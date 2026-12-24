@@ -24,6 +24,7 @@ import KEYS from '/imports/utils/keys';
 import Spinner from '/imports/ui/components/common/spinner/component';
 import Separator from '/imports/ui/components/common/separator/component';
 import InsertPagesButton from './insert-pages/component';
+import CameraController from '/imports/ui/components/whiteboard/camera/controller';
 
 const FIT_TOLERANCE_PX = 1;
 
@@ -215,12 +216,11 @@ class PresentationToolbar extends PureComponent {
 
   disableInfiniteWhiteboard() {
     const {
-      tldrawAPI, resetSlide, zoomChanger, setPresentationPageInfiniteWhiteboard,
+      tldrawAPI, resetSlide, setPresentationPageInfiniteWhiteboard,
     } = this.props;
 
-    tldrawAPI?.setCamera({ x: 0, y: 0 });
+    CameraController.of(tldrawAPI)?.dispatch({ type: 'home' });
     resetSlide();
-    zoomChanger(100);
     setPresentationPageInfiniteWhiteboard(false);
   }
 

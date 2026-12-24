@@ -590,6 +590,29 @@ def clean_arrow_end_or_start_props(props)
   props
 end
 
+# Returns a copy: unchanged parts of a merged shape are shared with its previous version.
+def remove_tldraw_shape_key(data, path)
+  key, *rest = path
+  return data unless data.is_a?(Hash) && data.key?(key)
+  return data.except(key) if rest.empty?
+
+  data.merge(key => remove_tldraw_shape_key(data[key], rest))
+end
+
+# Applies an update to a shape: hashes merge key by key, anything else is replaced, then the keys
+# listed as paths in 'removedKeys' are deleted. Recordings made before that list existed have none.
+# akka-bbb-apps does the same to the live shape (WhiteboardModel.mergeUpdate).
+def merge_tldraw_shape_data(previous, update)
+  merged = previous.deep_merge(update.except('removedKeys'))
+  merged = (update['removedKeys'] || []).reduce(merged) { |data, path| remove_tldraw_shape_key(data, path) }
+  # special handling to remove unwanted merged arrow props in tldraw v2
+  if merged['type'] == 'arrow' && merged.key?('props')
+    merged['props']['start'] = clean_arrow_end_or_start_props(merged['props']['start'])
+    merged['props']['end'] = clean_arrow_end_or_start_props(merged['props']['end'])
+  end
+  merged
+end
+
 def events_parse_tldraw_shape(shapes, event, current_presentation, current_slide, timestamp)
   presentation = event.at_xpath('presentation')
 
@@ -628,15 +651,11 @@ def events_parse_tldraw_shape(shapes, event, current_presentation, current_slide
   if prev_shape
     prev_shape[:out] = timestamp
     shape[:shape_unique_id] = prev_shape[:shape_unique_id]
-    shape[:shape_data] = prev_shape[:shape_data].deep_merge(shape[:shape_data])
-    # special handling to remove unwanted merged arrow props in tldraw v2
-    if shape[:shape_data]['type'] == 'arrow' && shape[:shape_data].key?('props')
-      shape[:shape_data]['props']['start'] = clean_arrow_end_or_start_props(shape[:shape_data]['props']['start'])
-      shape[:shape_data]['props']['end'] = clean_arrow_end_or_start_props(shape[:shape_data]['props']['end'])
-    end
+    shape[:shape_data] = merge_tldraw_shape_data(prev_shape[:shape_data], shape_data)
   else
     shape[:shape_unique_id] = @svg_shape_unique_id
     @svg_shape_unique_id += 1
+    shape_data.delete('removedKeys')
   end
 
   shapes << shape
