@@ -9,6 +9,8 @@ import SetupPanel from './setup-panel/component';
 import { PreFlightErrorDialog } from './error-screen/component';
 import PreFlightSettings from './settings/component';
 import PanelTabs from './panel-tabs/component';
+import NetworkTest from './network-test/component';
+import useNetworkTest from './network-test/useNetworkTest';
 import {
   DevicePermissionActions,
   DevicePermissionHeader,
@@ -20,7 +22,12 @@ import {
   RoomModeEditableValues,
   RoomModeEdits,
 } from './room-mode/settings';
-import { getRoomModeOnCreate, setPreFlightCompleted, setPreFlightShareCamera } from './service';
+import {
+  getRoomModeOnCreate,
+  isNetworkTestEnabled,
+  setPreFlightCompleted,
+  setPreFlightShareCamera,
+} from './service';
 import { getAudioModeAvailability } from './audio-options';
 import { LoadingContext } from '/imports/ui/components/common/loading-screen/loading-screen-HOC/component';
 import { getStoredAudioInputDeviceId } from '/imports/api/audio/client/bridge/service';
@@ -171,6 +178,7 @@ const PreFlight: React.FC<PreFlightProps> = ({
     () => (getStoredAudioInputDeviceId() as string) || '',
   );
   const [microphoneReady, setMicrophoneReady] = useState(false);
+  const networkTest = useNetworkTest();
   const commitCameraRef = useRef<(() => void) | null>(null);
   const audioModeTouched = useRef(false);
 
@@ -321,6 +329,7 @@ const PreFlight: React.FC<PreFlightProps> = ({
     setMicrophoneReady,
     commitCameraRef,
     commit,
+    networkTest,
   }), [
     audioMode,
     setAudioMode,
@@ -341,6 +350,7 @@ const PreFlight: React.FC<PreFlightProps> = ({
     inputDeviceId,
     microphoneReady,
     commit,
+    networkTest,
   ]);
 
   let activeError = error;
@@ -373,6 +383,9 @@ const PreFlight: React.FC<PreFlightProps> = ({
     };
   }
 
+  // Only for someone who may still join: not beside a denial.
+  const networkTestPanel = showSetupPanel && isNetworkTestEnabled() ? <NetworkTest /> : null;
+
   const setupColumn = showSetupPanel ? (
     <Styled.SetupColumn>
       <Styled.PanelTitle>{intl.formatMessage(intlMessages.title)}</Styled.PanelTitle>
@@ -395,6 +408,7 @@ const PreFlight: React.FC<PreFlightProps> = ({
             <Styled.HeaderColumn>
               {activeError && !headerNamesSession && topInfo}
               {header}
+              {networkTestPanel}
             </Styled.HeaderColumn>
           )}
           {setupColumn && (
@@ -428,6 +442,9 @@ const PreFlight: React.FC<PreFlightProps> = ({
                   technology. */}
               <Styled.HiddenHeader>{header}</Styled.HiddenHeader>
               {panel}
+              {networkTestPanel && (
+                <Styled.PanelNetworkTest>{networkTestPanel}</Styled.PanelNetworkTest>
+              )}
               {actions && <Styled.PanelFooter>{actions}</Styled.PanelFooter>}
             </Styled.PanelColumn>
           ) : (
@@ -442,6 +459,7 @@ const PreFlight: React.FC<PreFlightProps> = ({
                 <Styled.CenterStack>
                   {!phoneLayout && header}
                   {actions && <Styled.ActionBar>{actions}</Styled.ActionBar>}
+                  {!phoneLayout && networkTestPanel}
                 </Styled.CenterStack>
               )}
             </Styled.ContentColumn>

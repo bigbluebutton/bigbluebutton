@@ -1,4 +1,5 @@
 import React from 'react';
+import type { NetworkTest } from './network-test/useNetworkTest';
 import { RoomModeEditableId, RoomModeEditableValues, RoomModeEdits } from './room-mode/settings';
 
 export const AUDIO_MODES = {
@@ -59,6 +60,8 @@ export interface PreFlightContextValue {
   // (device, profile, virtual background) right before joining.
   commitCameraRef: React.MutableRefObject<(() => void) | null>;
   commit: () => void;
+  // The test of the network against the server, run on demand.
+  networkTest: NetworkTest;
 }
 
 const PreFlightContext = React.createContext<PreFlightContextValue | null>(null);

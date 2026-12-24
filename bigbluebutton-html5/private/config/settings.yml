@@ -19,6 +19,12 @@ public:
     # Per session: userdata-bbb_pre_flight.
     preFlight:
       enabled: false
+      # "Run Test" button that checks, before the join, whether the network lets
+      # audio and video through to the TURN server and how good the connection is.
+      # Each run relays up to about 8 MB through the TURN server.
+      # Per session: userdata-bbb_pre_flight_network_test.
+      networkTest:
+        enabled: true
       # Room mode panel beside the setup panel, for a moderator entering a room
       # nobody has configured yet, and the "Room modes" tab of the settings
       # window, where moderators change the mode during the session.
