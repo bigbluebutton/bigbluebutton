@@ -15,6 +15,8 @@ import {
   AUTOMATIC_SETTINGS,
   EDITABLE_SETTINGS,
   isHiddenWithoutLockSettings,
+  isLeftOutOfMode,
+  isTurnedOffAtCreate,
   RoomModeEditableId,
   RoomModeEditableValues,
   RoomModeEdits,
@@ -161,6 +163,8 @@ export const RoomModeSummaryView: React.FC<RoomModeSummaryViewProps> = ({
             // chat to lock.
             if (setting.id === 'publicChat' && !isChatAvailable()) return null;
             if (isHiddenWithoutLockSettings(setting)) return null;
+            if (isTurnedOffAtCreate(setting)) return null;
+            if (isLeftOutOfMode(setting, mode.preset)) return null;
             return setting.kind === 'switch'
               ? renderSwitch(setting)
               : renderSelect(setting, String(value));

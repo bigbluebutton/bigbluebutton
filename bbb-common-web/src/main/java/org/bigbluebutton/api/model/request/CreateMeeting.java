@@ -59,7 +59,7 @@ public class CreateMeeting extends RequestWithChecksum<CreateMeeting.Params> {
     @UrlConstraint
     private String presentationUploadExternalUrl;
 
-    // The shape a room mode has everywhere else (meetingSetRoomMode, akka), with the empty value allowed.
+    // The shape a room mode has everywhere else (meetingApplyRoomMode, akka), with the empty value allowed.
     public static final String ROOM_MODE_PATTERN = "^([a-z][a-z0-9-]{0,31})?$";
 
     @Pattern(regexp = ROOM_MODE_PATTERN, message = "Room mode must be lowercase letters, digits and dashes, starting with a letter, up to 32 characters")

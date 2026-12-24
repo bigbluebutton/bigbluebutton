@@ -1,6 +1,7 @@
 package org.bigbluebutton.core2
 
 import java.util.concurrent.TimeUnit
+import org.bigbluebutton.common2.msgs.RoomConfig
 import org.bigbluebutton.core.util.TimeUtil
 
 case class Permissions(
@@ -96,6 +97,8 @@ object MeetingStatus2x {
   def webcamsOnlyForModeratorEnabled(status: MeetingStatus2x): Boolean = status.webcamsOnlyForModerator
   def setRoomMode(status: MeetingStatus2x, value: String) = status.roomMode = value
   def roomMode(status: MeetingStatus2x): String = status.roomMode
+  def setRoomConfig(status: MeetingStatus2x, value: RoomConfig) = status.roomConfig = value
+  def roomConfig(status: MeetingStatus2x): RoomConfig = status.roomConfig
   def setMultiUserWhiteboardEnabled(status: MeetingStatus2x, value: Boolean) = status.multiUserWhiteboardEnabled = value
   def multiUserWhiteboardEnabled(status: MeetingStatus2x): Boolean = status.multiUserWhiteboardEnabled
   def permisionsInitialized(status: MeetingStatus2x): Boolean = status.permissionsInited
@@ -134,6 +137,7 @@ class MeetingStatus2x {
 
   private var webcamsOnlyForModerator = false
   private var roomMode = ""
+  private var roomConfig = RoomConfig()
   private var multiUserWhiteboardEnabled = false
 
   private var authedUserHasJoined = false

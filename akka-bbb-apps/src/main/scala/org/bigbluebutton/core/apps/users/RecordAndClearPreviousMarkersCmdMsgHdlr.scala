@@ -1,6 +1,7 @@
 package org.bigbluebutton.core.apps.users
 
 import org.bigbluebutton.common2.msgs._
+import org.bigbluebutton.core.apps.FeatureCheck
 import org.bigbluebutton.core.db.MeetingRecordingDAO
 import org.bigbluebutton.core.domain.MeetingState2x
 import org.bigbluebutton.core.running.{ LiveMeeting, OutMsgRouter }
@@ -28,7 +29,7 @@ trait RecordAndClearPreviousMarkersCmdMsgHdlr {
     }
 
     // Do not allow stop recording and clear previous markers
-    if (liveMeeting.props.recordProp.allowStartStopRecording &&
+    if (FeatureCheck.canStartStopRecording(liveMeeting) &&
       MeetingStatus2x.isRecording(liveMeeting.status) != msg.body.recording) {
 
       MeetingStatus2x.recordingStarted(liveMeeting.status)
