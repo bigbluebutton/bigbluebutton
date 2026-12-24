@@ -4,6 +4,7 @@ import {
 import logger from '/imports/startup/client/logger';
 import Auth from '/imports/ui/services/auth';
 import { fetchWebRTCMappedStunTurnServers } from '/imports/utils/fetchStunTurnServers';
+import { hasPendingDownloads, whenDownloadsSettle } from '/imports/utils/pendingDownloads';
 import openRelayLoop, { RelayLoop, RelayLoopError } from './relay-loop';
 import { NetworkTestResult, overallVerdict } from './verdict';
 
@@ -17,8 +18,12 @@ const SLOW_FETCH = 3000;
 // Added once the relay has answered, for the rest of the connection.
 const CONNECT_EXTRA_TIMEOUT = 15000;
 const FETCH_TIMEOUT = 20000;
+// The client's own downloads, some 3 MB for the noise suppression alone, would
+// be measured as a weak network. That is about 80 seconds at 0.3 Mbps; past
+// this the test goes on with whatever is left of the link.
+const DOWNLOADS_TIMEOUT = 120000;
 
-export type NetworkTestStep = 'connection' | 'quality' | 'bandwidth';
+export type NetworkTestStep = 'downloads' | 'connection' | 'quality' | 'bandwidth';
 
 export type NetworkTestState =
   | { status: 'idle' }
@@ -61,6 +66,7 @@ const fetchTurnServers = async (): Promise<RTCIceServer[]> => {
 const runNetworkTest = async (
   turnServers: RTCIceServer[],
   fetchDuration: number,
+  settleDownloads: () => Promise<void>,
   signal: AbortSignal,
   onStep: (step: NetworkTestStep, result: NetworkTestResult) => void,
 ): Promise<NetworkTestResult> => {
@@ -110,14 +116,24 @@ const runNetworkTest = async (
   if (reached.tcp) result.path = 'tcp';
   if (reached.udp) result.path = 'udp';
 
+  // A download can still start during the test, as when the user only then allows
+  // the microphone. One that outlasts the measure spoiled it: take it once more.
+  const measureUndisturbed = async <T>(measure: () => Promise<T>): Promise<T> => {
+    await settleDownloads();
+    const measured = await measure();
+    if (!hasPendingDownloads()) return measured;
+    await settleDownloads();
+    return measure();
+  };
+
   if (loop) {
     result.path = udpLoop ? 'udp' : 'tcp';
     try {
       // One after the other: the bandwidth measure fills the link on purpose.
       onStep('quality', { ...result });
-      result.quality = await loop.measureQuality();
+      result.quality = await measureUndisturbed(loop.measureQuality);
       onStep('bandwidth', { ...result });
-      result.bandwidthMbps = await loop.measureBandwidth();
+      result.bandwidthMbps = await measureUndisturbed(loop.measureBandwidth);
     } catch (error) {
       errors.measure = (error as Error)?.message ?? 'unknown error';
     } finally {
@@ -154,8 +170,21 @@ const useNetworkTest = (): NetworkTest => {
       if (!controller.signal.aborted) setState(next);
     };
 
-    update({ status: 'running', step: 'connection', result: null });
+    const downloadsDeadline = performance.now() + DOWNLOADS_TIMEOUT;
+    const settleDownloads = () => whenDownloadsSettle(
+      Math.max(0, downloadsDeadline - performance.now()),
+      controller.signal,
+    );
+
+    update({
+      status: 'running',
+      step: hasPendingDownloads() ? 'downloads' : 'connection',
+      result: null,
+    });
     try {
+      await settleDownloads();
+      if (controller.signal.aborted) return;
+      update({ status: 'running', step: 'connection', result: null });
       const fetchedFrom = performance.now();
       const turnServers = await fetchTurnServers();
       const fetchDuration = performance.now() - fetchedFrom;
@@ -167,6 +196,7 @@ const useNetworkTest = (): NetworkTest => {
       const result = await runNetworkTest(
         turnServers,
         fetchDuration,
+        settleDownloads,
         controller.signal,
         (step, result) => update({ status: 'running', step, result }),
       );

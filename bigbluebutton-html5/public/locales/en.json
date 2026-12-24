@@ -284,6 +284,7 @@
     "app.preFlight.networkTest.runAgainLabel": "Run test again",
     "app.preFlight.networkTest.runningLabel": "Testing...",
     "app.preFlight.networkTest.description": "Check that your network can carry audio and video before you join. It can take up to 30 seconds.",
+    "app.preFlight.networkTest.step.downloads": "Waiting for the page to finish loading, so that it does not affect the test. This can take a minute or two on a slow connection...",
     "app.preFlight.networkTest.step.connection": "Connecting to the server...",
     "app.preFlight.networkTest.step.quality": "Measuring the stability of the connection...",
     "app.preFlight.networkTest.step.bandwidth": "Measuring the bandwidth...",

@@ -149,9 +149,15 @@ export class PreFlight extends MultiUsers {
 
   // Answers the STUN/TURN request with the given relays. The outcome then does not
   // depend on the server under test having one, nor on the network in between.
-  private async initUserPageWithTurnServers(turnUrls: string[]) {
-    await this.initUserPageWithPreFlight((page) =>
-      page.route('**/bigbluebutton/api/stuns?**', (route) =>
+  private async initUserPageWithTurnServers(
+    turnUrls: string[],
+    // Returns what to wait for before the test is started.
+    setup?: (page: PlaywrightPage) => Promise<() => Promise<void>>,
+  ) {
+    let ready = async () => {};
+    await this.initUserPageWithPreFlight(async (page) => {
+      if (setup) ready = await setup(page);
+      await page.route('**/bigbluebutton/api/stuns?**', (route) =>
         route.fulfill({
           json: {
             stunServers: [],
@@ -163,8 +169,9 @@ export class PreFlight extends MultiUsers {
             })),
           },
         }),
-      ),
-    );
+      );
+    });
+    await ready();
     await this.userPage.waitAndClick(e.preFlightNetworkTestButton);
   }
 
@@ -194,6 +201,30 @@ export class PreFlight extends MultiUsers {
     await this.hasNetworkTestStatus('done', 'should finish the test on a network that never answers');
     await this.hasNetworkTestChecks('bad', 'skipped', 'should report that audio and video are blocked');
     await this.confirmJoin();
+  }
+
+  // The noise suppression starts to download with the microphone, on its own.
+  async waitsForDownloadsBeforeTestingNetwork() {
+    let release = () => {};
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let requested = () => {};
+    const request = new Promise<void>((resolve) => {
+      requested = resolve;
+    });
+    await this.initUserPageWithTurnServers(UNREACHABLE_TURN_URLS, async (page) => {
+      await page.route('**/BBBA*.wasm', async (route) => {
+        requested();
+        await released;
+        await route.continue();
+      });
+      return () => request;
+    });
+    await this.hasNetworkTestStatus('running', 'should start the test once asked to');
+    await this.hasNetworkTestChecks('waiting', 'waiting', 'should hold every check while the client still downloads');
+    release();
+    await this.hasNetworkTestChecks('checking', 'waiting', 'should start the checks once the download is over');
   }
 
   async tellsNetworkTestUnavailable() {

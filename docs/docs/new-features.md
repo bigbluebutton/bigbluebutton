@@ -31,6 +31,8 @@ A **Run Test** button in the right column checks the network before the user joi
 - **Stability** - the round trip, its variation and the packets lost.
 - **Bandwidth** - the slower of the upload and the download, up to 4 Mbps. The result tells the user what to expect: below 2.5 Mbps, that audio and their camera should work but screen sharing and other webcams may be slow; below 0.5 Mbps, that only audio should work.
 
+The test first waits, for up to two minutes, until the client has downloaded its own files (the noise suppression alone is about 3 MB), which would otherwise pass for a weak network on a slow connection.
+
 The result informs the user and never holds the join. It is also logged with the code `pre_flight_network_test`. The test uses the relay path, so it does not try the media server's own UDP ports; a user on a network that blocks those goes through the relay. Each run relays a few megabytes through the TURN server. Remove the button with `public.app.preFlight.networkTest.enabled: false`, or `userdata-bbb_pre_flight_network_test=false` for one user.
 
 The screen is off by default. Turn it on for every user with `public.app.preFlight.enabled: true` in `/etc/bigbluebutton/bbb-html5.yml`, or for one user with the join parameter `userdata-bbb_pre_flight=true`. While it is on, `skipCheck`, `skipCheckOnJoin` and `autoJoin` no longer apply, and neither do their join parameters `userdata-bbb_skip_check_audio`, `userdata-bbb_skip_check_audio_on_first_join` and `userdata-bbb_auto_join_audio`. `autoShareWebcam` still sets the camera toggle's initial state. Bots join directly, as before.

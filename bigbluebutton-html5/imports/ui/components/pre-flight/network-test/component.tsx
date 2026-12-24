@@ -37,6 +37,10 @@ const intlMessages = defineMessages({
     id: 'app.preFlight.networkTest.description',
     description: 'What the network test does, beside its button',
   },
+  stepDownloads: {
+    id: 'app.preFlight.networkTest.step.downloads',
+    description: 'Progress of the network test: waiting for the files the page still downloads',
+  },
   stepConnection: {
     id: 'app.preFlight.networkTest.step.connection',
     description: 'Progress of the network test: reaching the server',
@@ -156,6 +160,7 @@ const intlMessages = defineMessages({
 });
 
 const STEPS: Record<NetworkTestStep, MessageDescriptor> = {
+  downloads: intlMessages.stepDownloads,
   connection: intlMessages.stepConnection,
   quality: intlMessages.stepQuality,
   bandwidth: intlMessages.stepBandwidth,
@@ -218,7 +223,7 @@ const Check: React.FC<CheckProps> = ({
   );
 };
 
-const STEP_ORDER: NetworkTestStep[] = ['connection', 'quality', 'bandwidth'];
+const STEP_ORDER: NetworkTestStep[] = ['downloads', 'connection', 'quality', 'bandwidth'];
 
 const PROGRESS_TEXT: Record<Progress, MessageDescriptor> = {
   waiting: intlMessages.waiting,

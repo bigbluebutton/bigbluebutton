@@ -1,5 +1,6 @@
 import bbbaProvider from './providers/bbba';
 import workadventureDtlnProvider from './providers/workadventureDtln';
+import { trackDownload } from '/imports/utils/pendingDownloads';
 
 const PROVIDERS = {
   bbba: bbbaProvider,
@@ -29,7 +30,7 @@ const processorRegistry = new Map();
 
 const isWasmProcessorSupported = () => getActiveProvider().isSupported();
 
-const loadWasmProcessorFiles = () => getActiveProvider().loadFiles();
+const loadWasmProcessorFiles = () => trackDownload(getActiveProvider().loadFiles());
 
 // The provider seeds its own defaults as the plugin loads, so an admin's
 // configured intensity has to be re-applied to every processor that gets

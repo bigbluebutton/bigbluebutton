@@ -6,6 +6,7 @@ import bbbaNosimdJs from '/client/wasm/BBBA-nosimd-mapi.js?url';
 import mapiProc from '/client/wasm/mapi-proc.js?url';
 /* eslint-enable import/extensions */
 import { isGenericWasmProcessingSupported } from '../wasmCapability';
+import { trackDownload } from '/imports/utils/pendingDownloads';
 
 // mapi_set_parameter addresses parameters by INDEX, not by name. The order is
 // fixed by the Faust dsp and is exported in plugin/pregen/FaustPluginInfo.h of
@@ -136,8 +137,9 @@ const createWasmProcessor = (audioContext, stream) => new Promise((resolve, reje
             reject(new Error(String(event.data.error)));
             break;
           case 'need-bytes':
-            // this browser cannot pass a compiled module to the worklet
-            fetchBytes(loadedFiles.wasmURL).then((bytes) => {
+            // this browser cannot pass a compiled module to the worklet; usually
+            // cached by now, else a second download
+            trackDownload(fetchBytes(loadedFiles.wasmURL)).then((bytes) => {
               processor.port.postMessage({ type: 'init', wasm: bytes }, [bytes]);
             }).catch(reject);
             break;

@@ -58,6 +58,10 @@ test.describe.parallel('Pre-flight', { tag: '@ci' }, () => {
       await preFlight.tellsBlockedNetwork();
     });
     await preFlight.closeAttendee();
+    await test.step('Waits for the client to finish downloading', async () => {
+      await preFlight.waitsForDownloadsBeforeTestingNetwork();
+    });
+    await preFlight.closeAttendee();
     await test.step('Tells a server with nothing to test against', async () => {
       await preFlight.tellsNetworkTestUnavailable();
     });
