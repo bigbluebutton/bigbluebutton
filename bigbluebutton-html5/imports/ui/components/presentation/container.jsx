@@ -27,6 +27,7 @@ import {
   ANNOTATION_HISTORY_STREAM,
   CURRENT_PAGE_ANNOTATIONS_QUERY,
 } from '/imports/ui/components/whiteboard/queries';
+import { confirmAnnotations } from '/imports/ui/components/whiteboard/service';
 import useMeeting from '/imports/ui/core/hooks/useMeeting';
 import useCurrentUser from '/imports/ui/core/hooks/useCurrentUser';
 import { USER_SET_WHITEBOARD_WRITE_ACCESS } from './mutations';
@@ -128,6 +129,7 @@ const PresentationContainer = ({
       if (restoreOnUpdate && !presentationIsOpen && hasNewEvent) {
         MediaService.reopenPresentation(layoutContextDispatch);
       }
+      confirmAnnotations(annotationStream);
       setAnnotationStreamData(annotationStream);
     },
   });

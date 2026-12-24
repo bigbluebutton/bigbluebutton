@@ -17,7 +17,10 @@ import {
 } from './queries';
 import {
   initDefaultPages,
+  confirmAnnotations,
+  discardAnnotations,
   persistShape,
+  shapeSync,
   notifyNotAllowedChange,
   notifyShapeNumberExceeded,
   toggleToolsAnimations,
@@ -246,6 +249,7 @@ const WhiteboardContainer = (props) => {
   };
 
   const removeShapes = (shapeIds) => {
+    discardAnnotations(shapeIds);
     presentationDeleteAnnotations({
       variables: {
         pageId: curPageIdRef.current,
@@ -440,7 +444,12 @@ const WhiteboardContainer = (props) => {
     }, VISIBILITY_REFETCH_DELAY_MS);
   }, [isTabVisible, connectedStatus, fitToWidth]);
 
+  useEffect(() => {
+    shapeSync.keepOnlyUnconfirmed();
+  }, [curPageId]);
+
   const processAnnotations = (data) => {
+    confirmAnnotations(data);
     let annotationsToBeRemoved = [];
     const newAnnotations = [];
     const updatedAnnotations = [];

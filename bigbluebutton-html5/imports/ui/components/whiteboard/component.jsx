@@ -33,7 +33,6 @@ import {
   mapLanguage,
   isValidShapeType,
   usePrevious,
-  getDifferences,
 } from './utils';
 import { useMouseEvents, useCursor } from './hooks';
 import {
@@ -257,7 +256,6 @@ const Whiteboard = React.memo((props) => {
 
   const whiteboardRef = React.useRef(null);
   const zoomValueRef = React.useRef(null);
-  const prevShapesRef = React.useRef(shapes);
   const tlEditorRef = React.useRef(null);
 
   React.useEffect(() => {
@@ -572,9 +570,6 @@ const Whiteboard = React.memo((props) => {
   }, [fitToWidth]);
 
   React.useEffect(() => {
-    if (shapes && Object.keys(shapes).length > 0) {
-      prevShapesRef.current = shapes;
-    }
     debouncedUpdateShapes(
       shapes, tlEditorRef, presentationIdRef, pageChanged, assets, bgShape,
       currentUser?.userId,
@@ -1528,13 +1523,7 @@ const Whiteboard = React.memo((props) => {
             },
           };
 
-          const diff = getDifferences(prevShapesRef.current[record?.id], updatedRecord);
-          if (diff) {
-            diff.id = record.id;
-            shapeBatchRef.current[updatedRecord.id] = diff;
-          } else {
-            shapeBatchRef.current[updatedRecord.id] = updatedRecord;
-          }
+          shapeBatchRef.current[updatedRecord.id] = updatedRecord;
         });
 
         // Handle removed shapes immediately (not batched)
