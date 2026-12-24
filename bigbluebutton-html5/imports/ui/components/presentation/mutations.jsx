@@ -93,6 +93,12 @@ export const PRES_ANNOTATION_DELETE = gql`
   }
 `;
 
+export const PRES_STROKE_SUBMIT = gql`
+  mutation PresStrokeSubmit($pageId: String!, $stroke: json!) {
+    presStrokeSubmit(pageId: $pageId, stroke: $stroke)
+  }
+`;
+
 export const PRES_ANNOTATION_SUBMIT = gql`
   mutation PresAnnotationSubmit($pageId: String!, $annotations: json!) {
     presAnnotationSubmit(
@@ -163,6 +169,7 @@ export default {
   PRESENTATION_REMOVE,
   PRES_ANNOTATION_DELETE,
   PRES_ANNOTATION_SUBMIT,
+  PRES_STROKE_SUBMIT,
   PRESENTATION_PUBLISH_CURSOR,
   PRESENTATION_SET_PAGE_INFINITE_WHITEBOARD,
   PRESENTATION_SET_FIT_TO_WIDTH,

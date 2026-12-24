@@ -3,6 +3,7 @@ package org.bigbluebutton.core.apps
 import java.io.File
 
 import com.typesafe.config.{ Config, ConfigFactory }
+import org.bigbluebutton.common2.util.JsonUtil
 import org.scalatest.flatspec.AnyFlatSpec
 
 import scala.jdk.CollectionConverters._
@@ -24,7 +25,9 @@ class WhiteboardModelSpec extends AnyFlatSpec {
     effectiveAllowedTypes,
     hasSafeAnnotationUrl,
     isAllowedAnnotationType,
-    readConfiguredTypes
+    mergeUpdate,
+    readConfiguredTypes,
+    RemovedKeys
   }
 
   private val defaultTypes = effectiveAllowedTypes(Set.empty)
@@ -130,8 +133,8 @@ class WhiteboardModelSpec extends AnyFlatSpec {
       "java\r\nscript:alert(1)",
       s"javascript${0x7f.toChar}:alert(1)"
     ).foreach { url =>
-      assert(!hasSafeAnnotationUrl(geoWithUrl(url)), s"expected url '$url' to be rejected")
-    }
+        assert(!hasSafeAnnotationUrl(geoWithUrl(url)), s"expected url '$url' to be rejected")
+      }
   }
 
   it should "reject other non-http schemes and scheme-less urls" in {
@@ -145,8 +148,8 @@ class WhiteboardModelSpec extends AnyFlatSpec {
       "/relative/path",
       "example.com"
     ).foreach { url =>
-      assert(!hasSafeAnnotationUrl(geoWithUrl(url)), s"expected url '$url' to be rejected")
-    }
+        assert(!hasSafeAnnotationUrl(geoWithUrl(url)), s"expected url '$url' to be rejected")
+      }
   }
 
   it should "allow http and https urls" in {
@@ -157,8 +160,8 @@ class WhiteboardModelSpec extends AnyFlatSpec {
       "https://example.com/path?q=1#frag",
       "https://example.com/my file" // unencoded space: legitimate, must not fail closed
     ).foreach { url =>
-      assert(hasSafeAnnotationUrl(geoWithUrl(url)), s"expected url '$url' to be allowed")
-    }
+        assert(hasSafeAnnotationUrl(geoWithUrl(url)), s"expected url '$url' to be allowed")
+      }
   }
 
   it should "allow an empty or blank url, which is what an unlinked shape carries" in {
@@ -220,8 +223,8 @@ class WhiteboardModelSpec extends AnyFlatSpec {
       """whiteboard { allowedAnnotationTypes = { draw = true } }""",
       """whiteboard { allowedAnnotationTypes = [["draw"]] }"""
     ).foreach { hocon =>
-      assert(readConfiguredTypes(conf(hocon)) == Set.empty[String], s"expected fallback for: $hocon")
-    }
+        assert(readConfiguredTypes(conf(hocon)) == Set.empty[String], s"expected fallback for: $hocon")
+      }
   }
 
   it should "treat an explicitly empty list as no configuration" in {
@@ -237,12 +240,12 @@ class WhiteboardModelSpec extends AnyFlatSpec {
       """whiteboard { allowedAnnotationTypes = [null] }""",
       """whiteboard { allowedAnnotationTypes = [{ draw = true }] }"""
     ).foreach { hocon =>
-      assert(readConfiguredTypes(conf(hocon)) == Set.empty[String], s"expected fallback for: $hocon")
-      assert(
-        effectiveAllowedTypes(readConfiguredTypes(conf(hocon))) == DefaultAllowedAnnotationTypes,
-        s"expected the default allowlist for: $hocon"
-      )
-    }
+        assert(readConfiguredTypes(conf(hocon)) == Set.empty[String], s"expected fallback for: $hocon")
+        assert(
+          effectiveAllowedTypes(readConfiguredTypes(conf(hocon))) == DefaultAllowedAnnotationTypes,
+          s"expected the default allowlist for: $hocon"
+        )
+      }
   }
 
   it should "reject the whole list when only some entries are strings" in {
@@ -265,5 +268,65 @@ class WhiteboardModelSpec extends AnyFlatSpec {
       .getStringList("whiteboard.allowedAnnotationTypes").asScala.toSet
 
     assert(shipped == DefaultAllowedAnnotationTypes)
+  }
+
+  behavior of "mergeUpdate"
+
+  private def segment(x: Int): Map[String, Any] = Map("type" -> "free", "points" -> List(Map("x" -> x, "y" -> 0)))
+
+  private def shapeWith(shapeType: String, props: (String, Any)*): Map[String, Any] =
+    Map("id" -> "shape:1", "type" -> shapeType, "props" -> props.toMap)
+
+  private def props(info: Map[String, Any]): Map[String, Any] = info("props").asInstanceOf[Map[String, Any]]
+
+  it should "keep every segment when a stroke is extended with shift-click" in {
+    val stored = shapeWith("draw", "color" -> "red", "segments" -> List(segment(1)))
+    val merged = mergeUpdate(stored, Map("id" -> "shape:1", "props" -> Map("segments" -> List(segment(1), segment(2)))))
+    assert(merged == shapeWith("draw", "color" -> "red", "segments" -> List(segment(1), segment(2))))
+  }
+
+  it should "shrink an array" in {
+    val stored = shapeWith("draw", "segments" -> List(segment(1), segment(2)))
+    assert(props(mergeUpdate(stored, Map("props" -> Map("segments" -> List(segment(1))))))("segments") == List(segment(1)))
+    assert(props(mergeUpdate(stored, Map("props" -> Map("segments" -> Nil))))("segments") == Nil)
+  }
+
+  private val point = Map("type" -> "point", "x" -> 1, "y" -> 2)
+  private val binding = Map("type" -> "binding", "boundShapeId" -> "shape:2", "normalizedAnchor" -> Map("x" -> 0.5, "y" -> 0.5), "isExact" -> false)
+
+  it should "follow an arrow end from bound to unbound and back" in {
+    val bound = shapeWith("arrow", "start" -> binding, "end" -> point)
+    val unbind = Map(
+      "id" -> "shape:1", "props" -> Map("start" -> point),
+      RemovedKeys -> List(List("props", "start", "boundShapeId"), List("props", "start", "normalizedAnchor"), List("props", "start", "isExact"))
+    )
+    val unbound = mergeUpdate(bound, unbind)
+    assert(unbound == shapeWith("arrow", "start" -> point, "end" -> point))
+
+    val bindAgain = Map("props" -> Map("start" -> binding), RemovedKeys -> List(List("props", "start", "x"), List("props", "start", "y")))
+    assert(mergeUpdate(unbound, bindAgain) == bound)
+  }
+
+  it should "still clean the arrow ends sent whole by a client that lists no removed keys" in {
+    val bound = shapeWith("arrow", "start" -> binding, "end" -> point)
+    assert(mergeUpdate(bound, shapeWith("arrow", "start" -> point, "end" -> point)) == shapeWith("arrow", "start" -> point, "end" -> point))
+  }
+
+  it should "remove nothing outside props and meta, and never the creator" in {
+    val stored = shapeWith("geo", "w" -> 1) + ("meta" -> Map("createdBy" -> "w_a", "extra" -> 1))
+    val paths = List(List("type"), List("props"), List("meta"), List("id"), List("meta", "createdBy"), List("meta", "createdBy", "x"), Nil, "props", List("props", 1))
+    assert(mergeUpdate(stored, Map(RemovedKeys -> paths)) == stored)
+    assert(mergeUpdate(stored, Map(RemovedKeys -> List(List("meta", "extra"), List("props", "missing", "deep")))) ==
+      stored.updated("meta", Map("createdBy" -> "w_a")))
+  }
+
+  it should "produce the shape the client meant, for every shape type" in {
+    // written by bigbluebutton-html5 (shapeDiff.test.js); MERGE_CASES_FILE runs a larger set
+    val file = sys.env.get("MERGE_CASES_FILE").map(new File(_))
+      .getOrElse(new File("src/test/resources/whiteboard-merge-cases.json"))
+    val cases = JsonUtil.toMap[Any](s"""{"cases": ${scala.io.Source.fromFile(file, "UTF-8").mkString}}""")
+      .get("cases").asInstanceOf[Seq[Map[String, Map[String, Any]]]]
+    assert(cases.size > 50)
+    cases.foreach(c => assert(mergeUpdate(c("before"), c("update")) == c("after")))
   }
 }

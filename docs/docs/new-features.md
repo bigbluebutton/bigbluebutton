@@ -216,6 +216,7 @@ These changes apply to the client configuration file (`/etc/bigbluebutton/bbb-ht
 - `public.fileUpload.maxFileSizeKb` (default `5120`) - the maximum file size the client accepts before upload, in kilobytes.
 - `public.fileUpload.maxConcurrentUploads` (default `2`) - the maximum number of uploads the client starts at the same time.
 - `public.fileUpload.uploadTimeoutMs` (default `120000`) - the deadline in milliseconds for an active upload POST and its response body.
+- `public.whiteboard.liveStrokes` (default `enabled: true`, `userLimit: 50`, `presenterOnly: true`, `interval: 150`) - shows pencil and highlighter strokes to the other participants while they are being drawn, instead of only once the pen is lifted. `interval` is the time in milliseconds between two updates of a stroke: a longer one uses less bandwidth and shows the ink later. Every update goes to all participants, so strokes are only shown this way while fewer than `userLimit` users are in the meeting (`0` for any number) and, with `presenterOnly`, while nobody but the presenter can draw. Otherwise they are shown once finished; this changes by itself during the meeting. Recordings are not affected.
 
 ### Override file location changes
 
