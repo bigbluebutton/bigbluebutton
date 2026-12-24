@@ -95,6 +95,7 @@ class MeetingActor(
   with MuteAllExceptPresentersCmdMsgHdlr
   with MuteMeetingCmdMsgHdlr
   with SetRoomModeCmdMsgHdlr
+  with UpdateRoomConfigCmdMsgHdlr
   with IsMeetingMutedReqMsgHdlr
   with GetGlobalAudioPermissionReqMsgHdlr
   with GetMicrophonePermissionReqMsgHdlr
@@ -631,6 +632,9 @@ class MeetingActor(
         updateUserLastActivity(m.body.mutedBy)
       case m: SetRoomModeCmdMsg =>
         handleSetRoomModeCmdMsg(m)
+        updateUserLastActivity(m.body.setBy)
+      case m: UpdateRoomConfigCmdMsg =>
+        handleUpdateRoomConfigCmdMsg(m)
         updateUserLastActivity(m.body.setBy)
       case m: UserConnectedToGlobalAudioMsg      => handleUserConnectedToGlobalAudioMsg(m)
       case m: UserDisconnectedFromGlobalAudioMsg => handleUserDisconnectedFromGlobalAudioMsg(m)

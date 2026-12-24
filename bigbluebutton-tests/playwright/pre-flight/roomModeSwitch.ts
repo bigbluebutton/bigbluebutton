@@ -149,14 +149,19 @@ export class RoomModeSwitch extends RoomModePanel {
       await expect(change, 'should not offer a change once back on the current mode').toBeDisabled();
     });
 
-    // Back leaves the summary without keeping its edits; settings fixed for the session show disabled.
+    // Back leaves the summary without keeping its edits. Auto-start shows disabled, fixed for the
+    // session; the room's features are switches.
     await test.step('Settings fixed for the session show disabled', async () => {
       await this.modPage.waitAndClick(e.settingsRoomModeEditClass);
       await this.modPage.hasElement(e.settingsRoomModeSummary, "should open the class mode's summary");
       await expect(
-        this.modPage.page.locator(e.settingsRoomModeFixedBreakoutRooms),
-        'should show breakout rooms as fixed for the session',
+        this.modPage.page.locator(e.settingsRoomModeFixedAutoStartRecording),
+        'should show auto-start as fixed for the session',
       ).toBeDisabled();
+      await expect(
+        this.modPage.page.locator(e.settingsRoomModeBreakoutRooms),
+        'should offer breakout rooms as a switch',
+      ).toBeEnabled();
       await this.modPage.waitAndClick(e.settingsRoomModeBackButton);
       await this.modPage.wasRemoved(e.settingsRoomModeSummary, 'should go back to the modes');
       await this.modPage.hasElement(e.settingsRoomModeMeeting, 'should list the modes again');
