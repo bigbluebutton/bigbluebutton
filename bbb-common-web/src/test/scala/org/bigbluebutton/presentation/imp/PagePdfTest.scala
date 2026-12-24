@@ -57,8 +57,12 @@ class PagePdfTest extends AnyFlatSpec with Matchers with BeforeAndAfterEach {
     override def sendConversionCompletedMessage(pres: UploadedPresentation): Unit = ()
   }
 
+  // Makes the PDF of each page, as the conversion of the page does, but no slide.
   private class NoPdfSlides extends PdfSlidesGenerationService(1) {
-    override def process(page: PageToConvert): Future[_] = CompletableFuture.completedFuture(null)
+    override def process(page: PageToConvert): Future[_] = {
+      page.createPagePdf()
+      CompletableFuture.completedFuture(null)
+    }
     override def sendMessage(msg: PageConvertProgressMessage): Unit = ()
   }
 

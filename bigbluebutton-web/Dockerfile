@@ -25,7 +25,7 @@ FROM java-base
 # hadolint ignore=DL3008
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        imagemagick libmagickcore-6.q16-7-extra ghostscript poppler-utils potrace file \
+        imagemagick libmagickcore-6.q16-7-extra ghostscript poppler-utils potrace qpdf file \
         fonts-crosextra-carlito fonts-crosextra-caladea fonts-noto fonts-noto-cjk \
     && rm -rf /var/lib/apt/lists/*
 

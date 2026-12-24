@@ -55,6 +55,12 @@ public class PdfSlidesGenerationService {
           return;
         }
 
+        if (pageToConvert.isConversionStopped()) {
+          log.info("Skipping page {} of presentation [{}] in meeting [{}]: another page timed out",
+                  pageToConvert.getPageNumber(), pageToConvert.getPresId(), pageToConvert.getMeetingId());
+          return;
+        }
+
         log.info("Starting conversion for page {}", pageToConvert.getPageNumber());
         boolean success = pageToConvert.convert();
 

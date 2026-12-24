@@ -13,11 +13,13 @@ import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 // Presentation files are processed using two separate thread pools.
 // One thread pool handles the preparation of PDF and image documents
@@ -161,7 +163,7 @@ public class PresentationFileProcessor {
             sendDocPageConversionStartedProgress(pres);
             PresentationConvertMessage msg = new PresentationConvertMessage(pres);
             presentationConversionCompletionService.handle(msg);
-            executor.submit(() -> extractIntoPages(pres));
+            executor.submit(() -> convertPages(pres));
         } else if (SupportedFileTypes.isImageFile(pres.getFileType())) {
             sendDocPageConversionStartedProgress(pres);
             Future<?> future = executor.submit(() -> imageSlidesGenerationService.generateSlides(pres));
@@ -205,6 +207,8 @@ public class PresentationFileProcessor {
                 createBlanks = true;
             }
 
+            if (page != null && stopIfTimedOut(pres, page)) return;
+
             if (SupportedFileTypes.isPdfFile(pres.getFileType()) && page != null) {
                 if (createBlanks) page.createBlanks();
 
@@ -224,56 +228,49 @@ public class PresentationFileProcessor {
         };
     }
 
-    private void extractIntoPages(UploadedPresentation pres) {
-        String presDir = pres.getUploadedFile().getParent();
+    // A page that exhausted its attempts fails the whole presentation: report it once, skip the pages
+    // still queued, and stop tracking the presentation so that it is not reported as completed.
+    private boolean stopIfTimedOut(UploadedPresentation pres, PageToConvert page) {
+        if (page.getMessageErrorInConversion() != null && page.stopConversion()) {
+            log.error(page.getMessageErrorInConversion());
+            notifier.sendUploadFileTimedout(pres, page.getPageNumber());
+            presentationConversionCompletionService.handle(
+                    new PresentationConversionDiscardMessage(pres.getId(), pres.getMeetingId()));
+        }
+        return page.isConversionStopped();
+    }
 
-        List<PageToConvert> listOfPagesConverted = new ArrayList<>();
+    // Every page is rendered straight from the uploaded PDF, and its own PDF is made by the same task.
+    // Extracting the pages here, one after another, took longer than the conversion itself.
+    void convertPages(UploadedPresentation pres) {
+        // Shared by the pages of this presentation: set when one of them times out, to stop the others
+        AtomicBoolean conversionStopped = new AtomicBoolean(false);
+
         for (int page = 1; page <= pres.getNumberOfPages(); page++) {
             // bbb-apps-akka refused this presentation; schedule no more pages for it.
             if (rejectedPresentations != null && rejectedPresentations.isRejected(pres.getMeetingId(), pres.getId())) {
-                log.info("Stopping page extraction of rejected presentation [{}] in meeting [{}] at page {}",
+                log.info("Stopping conversion of rejected presentation [{}] in meeting [{}] at page {}",
                         pres.getId(), pres.getMeetingId(), page);
                 presentationConversionCompletionService.handle(
                         new PresentationConversionDiscardMessage(pres.getId(), pres.getMeetingId()));
                 break;
             }
 
-            File pageFile = PageArtifacts.Type.PDF.file(new File(presDir), pres.pageId(page));
-
-            boolean useBlanks = false;
-            if(!pageFile.exists()) {
-                File pagesDir = pageFile.getParentFile();
-                if (!pagesDir.isDirectory() && !pagesDir.mkdirs()) {
-                    log.error("Failed to create {}", pagesDir.getAbsolutePath());
-                }
-                File extractedPageFile = extractPage(pres, page);
-                if (extractedPageFile.length() > maxBigPdfPageSize) {
-                    File downscaledPageFile = downscalePage(pres, extractedPageFile, page);
-                    if (downscaledPageFile == null) {
-                        useBlanks = true;
-                        extractedPageFile.renameTo(pageFile);
-                    } else {
-                        downscaledPageFile.renameTo(pageFile);
-                        extractedPageFile.delete();
-                    }
-                } else {
-                    extractedPageFile.renameTo(pageFile);
-                }
-            }
-
             PageToConvert pageToConvert = new PageToConvert(
                     pres,
                     page,
-                    pageFile,
+                    pres.getUploadedFile(),
                     svgImagesRequired,
                     generatePngs,
-                    useBlanks,
+                    false,
                     textFileCreator,
                     svgImageCreator,
                     thumbnailCreator,
                     pngCreator,
                     notifier
             );
+            pageToConvert.setConversionStopped(conversionStopped);
+            pageToConvert.setPagePdfCreator(() -> createPagePdf(pres, pageToConvert.getPageNumber()));
 
             Future<?> future = pdfSlidesGenerationService.process(pageToConvert);
 
@@ -283,16 +280,30 @@ public class PresentationFileProcessor {
                     pageToConvert,
                     pres.getMaxPageConversionTime()
             ));
+        }
+    }
 
-            listOfPagesConverted.add(pageToConvert);
-            PageToConvert timeoutErrorMessage =
-            listOfPagesConverted.stream().filter(item -> item.getMessageErrorInConversion() != null).findAny().orElse(null);
+    // Keeps the PDF of a page as pages/page-<pageId>.pdf, downscaled when big. A page restored from the
+    // conversion cache already has it. The slide does not depend on it, so a failure here only logs.
+    private void createPagePdf(UploadedPresentation pres, int page) {
+        File pageFile = PageArtifacts.Type.PDF.file(pres.getUploadedFile().getParentFile(), pres.pageId(page));
+        if (pageFile.exists()) return;
 
-            if (timeoutErrorMessage != null) {
-                log.error(timeoutErrorMessage.getMessageErrorInConversion());
-                notifier.sendUploadFileTimedout(pres, timeoutErrorMessage.getPageNumber());
-                break;
-            }
+        File extractedPageFile = extractPage(pres, page);
+        File downscaledPageFile = null;
+        if (extractedPageFile.length() > maxBigPdfPageSize) {
+            downscaledPageFile = downscalePage(pres, extractedPageFile, page);
+        }
+
+        try {
+            // Pages run in parallel, so another one may be creating the directory
+            Files.createDirectories(pageFile.getParentFile().toPath());
+            File source = downscaledPageFile != null ? downscaledPageFile : extractedPageFile;
+            Files.move(source.toPath(), pageFile.toPath());
+            if (downscaledPageFile != null) Files.deleteIfExists(extractedPageFile.toPath());
+        } catch (IOException e) {
+            log.error("Failed to keep the PDF of page {} of presentation [{}] in meeting [{}]",
+                    page, pres.getId(), pres.getMeetingId(), e);
         }
     }
 
