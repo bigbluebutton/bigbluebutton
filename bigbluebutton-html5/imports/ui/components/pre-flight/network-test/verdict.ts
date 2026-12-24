@@ -32,12 +32,14 @@ interface Threshold {
 }
 
 // The self-test page's thresholds (browser-webrtc-tester). A value at the
-// threshold already counts as the worse verdict.
+// threshold already counts as the worse verdict, except for the bandwidth.
 const RTT_MS: Threshold = { limited: 300, bad: 600 };
 const JITTER_MS: Threshold = { limited: 30, bad: 100 };
 const LOSS_PCT: Threshold = { limited: 2, bad: 5 };
-// Here less is worse: 2.5 Mbps carries a 720p camera, 1 Mbps barely a 360p one.
-const BANDWIDTH_MBPS: Threshold = { limited: 2.5, bad: 1 };
+// Here less is worse. From the default bitrates in settings.yml: 2.5 Mbps
+// carries a page of five webcams (0.2 each) and a screen share (1.5), 0.5 Mbps
+// the audio, the user's own webcam and little else.
+const BANDWIDTH_MBPS: Threshold = { limited: 2.5, bad: 0.5 };
 
 const SEVERITY: Verdict[] = ['good', 'limited', 'bad'];
 
@@ -52,8 +54,8 @@ const above = (value: number, { limited, bad }: Threshold): Verdict => {
 };
 
 const below = (value: number, { limited, bad }: Threshold): Verdict => {
-  if (value <= bad) return 'bad';
-  return value <= limited ? 'limited' : 'good';
+  if (value < bad) return 'bad';
+  return value < limited ? 'limited' : 'good';
 };
 
 export const pathVerdict = ({ path, udpOffered }: NetworkTestResult): Verdict => {

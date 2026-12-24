@@ -29,7 +29,7 @@ A **Run Test** button in the right column checks the network before the user joi
 
 - **Firewall** - whether audio and video get through over UDP, only over TCP on port 443 (it works, with more delay on a poor connection), or not at all.
 - **Stability** - the round trip, its variation and the packets lost.
-- **Bandwidth** - the slower of the upload and the download, up to 4 Mbps. Below 2.5 Mbps the user gets a warning, below 1 Mbps a stronger one.
+- **Bandwidth** - the slower of the upload and the download, up to 4 Mbps. The result tells the user what to expect: below 2.5 Mbps, that audio and their camera should work but screen sharing and other webcams may be slow; below 0.5 Mbps, that only audio should work.
 
 The result informs the user and never holds the join. It is also logged with the code `pre_flight_network_test`. The test uses the relay path, so it does not try the media server's own UDP ports; a user on a network that blocks those goes through the relay. Each run relays a few megabytes through the TURN server. Remove the button with `public.app.preFlight.networkTest.enabled: false`, or `userdata-bbb_pre_flight_network_test=false` for one user.
 

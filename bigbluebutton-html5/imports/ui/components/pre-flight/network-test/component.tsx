@@ -73,6 +73,14 @@ const intlMessages = defineMessages({
     id: 'app.preFlight.networkTest.summary.bad',
     description: 'Outcome of the network test: the connection is too weak',
   },
+  summaryBandwidthLimited: {
+    id: 'app.preFlight.networkTest.summary.bandwidthLimited',
+    description: 'Outcome of the network test: stable, with bandwidth for audio and a webcam but not for everything',
+  },
+  summaryBandwidthBad: {
+    id: 'app.preFlight.networkTest.summary.bandwidthBad',
+    description: 'Outcome of the network test: stable, with bandwidth for little more than audio',
+  },
   summaryBlocked: {
     id: 'app.preFlight.networkTest.summary.blocked',
     description: 'Outcome of the network test: audio and video cannot reach the server',
@@ -162,12 +170,17 @@ const VERDICTS: Record<Verdict, { icon: React.ElementType; label: MessageDescrip
 const getSummary = (result: NetworkTestResult): MessageDescriptor => {
   if (result.path === 'blocked') return intlMessages.summaryBlocked;
   const verdict = overallVerdict(result);
-  if (verdict === 'bad') return intlMessages.summaryBad;
   if (verdict === 'good') return intlMessages.summaryGood;
-  // UDP being blocked has its own way out, so it is told apart when it is all there is.
-  return qualityVerdict(result) === 'good' && bandwidthVerdict(result) === 'good'
-    ? intlMessages.summaryRestricted
-    : intlMessages.summaryLimited;
+  // On a stable connection, a low bandwidth only rules out some of the media:
+  // tell the user what still works.
+  if (qualityVerdict(result) === 'good' && result.bandwidthMbps !== null) {
+    const bandwidth = bandwidthVerdict(result);
+    if (bandwidth === 'bad') return intlMessages.summaryBandwidthBad;
+    if (bandwidth === 'limited') return intlMessages.summaryBandwidthLimited;
+    // UDP being blocked is all there is.
+    return intlMessages.summaryRestricted;
+  }
+  return verdict === 'bad' ? intlMessages.summaryBad : intlMessages.summaryLimited;
 };
 
 type Progress = 'waiting' | 'checking' | 'skipped';

@@ -293,6 +293,8 @@
     "app.preFlight.networkTest.summary.restricted": "Your network restricts audio and video. You can join, but they may be delayed or choppy at times.",
     "app.preFlight.networkTest.summary.limited": "Your connection is a little weak. You can join, but audio and video may be choppy.",
     "app.preFlight.networkTest.summary.bad": "Your connection is weak. Expect problems with audio and video. If you can, move closer to your Wi-Fi or switch to another network.",
+    "app.preFlight.networkTest.summary.bandwidthLimited": "Your bandwidth is limited. Audio and your camera should work, but screen sharing and other webcams may be slow.",
+    "app.preFlight.networkTest.summary.bandwidthBad": "Your bandwidth is low. Audio should work, but your camera, other webcams and screen sharing may not.",
     "app.preFlight.networkTest.summary.blocked": "Your network seems to block audio and video. Try another network, such as a mobile hotspot, turn off your VPN, or ask your network administrator for help.",
     "app.preFlight.networkTest.connection.label": "Firewall:",
     "app.preFlight.networkTest.connection.open": "audio and video can get through",
