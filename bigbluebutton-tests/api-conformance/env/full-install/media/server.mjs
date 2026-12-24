@@ -169,7 +169,19 @@ async function joinAudio(s, audio, deadline) {
   const { page } = s;
   if (!(await page.$(sel.audioModal))) {
     await click(page, sel.joinAudio, deadline, 'the client did not let the user join the audio');
-    await waitFor(page, sel.audioModal, deadline, 'the audio modal did not open');
+    // A client that's still connected, whose voice user the server hasn't
+    // reported yet say, joins again as it was, without its modal.
+    s.joining = true;
+    await waitFor(page, `${sel.audioModal}, ${inAudio}`, deadline, 'the client neither opened its audio modal nor joined');
+    s.joining = false;
+    if (!(await page.$(sel.audioModal))) {
+      // Its listen-only button tells receive-only listen-only. The legacy
+      // bridge's other listen-only shows a microphone's mute toggle, so it
+      // passes for one here: a known limit.
+      const got = (await page.$(sel.leaveListenOnly)) ? 'listen-only' : 'microphone';
+      if (got !== audio) throw new Refused(`the client joined again with ${got} audio, not ${audio}`);
+      return;
+    }
   }
   // The modal's first phase, microphone or listen only, is the legacy
   // bridge's: LiveKit's modal starts at the device check.
@@ -215,7 +227,9 @@ async function setAudio(s, audio, deadline) {
   s.audio = audio;
 }
 
-async function open(url, audio, deadline) {
+// open makes a session. gone aborts when the caller goes away: it never gets
+// the session's id then, so the session is closed.
+async function open(url, audio, deadline, gone) {
   // The browser has the step's time to start and to make the context and
   // its page; a context that comes too late, or whose page fails, is closed
   // without holding the answer up.
@@ -232,7 +246,10 @@ async function open(url, audio, deadline) {
   const s = { context, page, audio: 'none', joining: false, opened: Date.now() };
   const id = randomUUID();
   sessions.set(id, s);
+  // Closing the context ends the wait that's under way.
+  gone.addEventListener('abort', () => close(id));
   try {
+    if (gone.aborted) throw new Error('the caller went away');
     await page.goto(url, { timeout: remaining(deadline) }).catch((e) => {
       // A server that doesn't answer, or not with a page, refuses; a
       // browser that crashed is the service's.
@@ -247,6 +264,7 @@ async function open(url, audio, deadline) {
   } catch (e) {
     // The runner gets no id for a join that failed, so it can't close it.
     await close(id);
+    if (gone.aborted) throw new Refused('the caller went away');
     throw e;
   }
   s.audio = audio;
@@ -305,7 +323,14 @@ const server = createServer(async (req, res) => {
       if (typeof body.url !== 'string' || !/^https?:\/\//.test(body.url)) return answer(400, { error: 'url must be an http(s) URL' });
       if (!modes.includes(body.audio)) return answer(400, { error: `audio must be one of ${modes.join(', ')}` });
       log('open', body.audio);
-      return answer(200, await open(body.url, body.audio, deadlineOf(body)));
+      // A response that closes before it's all sent has lost its caller.
+      const gone = new AbortController();
+      res.once('close', () => {
+        if (res.writableFinished) return;
+        log('the caller went away');
+        gone.abort();
+      });
+      return answer(200, await open(body.url, body.audio, deadlineOf(body), gone.signal));
     }
     const m = path.match(/^\/sessions\/([^/]+)(\/audio)?$/);
     const s = m && sessions.get(decodeURIComponent(m[1]));
