@@ -230,7 +230,8 @@ const Whiteboard = React.memo((props) => {
     pointerDiameter = 5,
   } = props;
 
-  const allowInfiniteWhiteboardPanForViewers = window.meetingClientSettings?.public?.whiteboard?.allowInfiniteWhiteboardPanForViewers;
+  const allowInfiniteWhiteboardPanForViewers = window.meetingClientSettings?.public
+    ?.whiteboard?.allowInfiniteWhiteboardPanForViewers;
 
   const viewerCanPan = allowInfiniteWhiteboardPanForViewers
     && isInfiniteWhiteboard
@@ -242,7 +243,7 @@ const Whiteboard = React.memo((props) => {
 
   const [isMounting, setIsMounting] = React.useState(true);
   const [cursorType, setCursorType] = React.useState('');
-  const [cursorZoom, setCursorZoom] = React.useState({ slideZoom: 1, containerZoom: 1 });
+  const [, setCursorZoom] = React.useState({ slideZoom: 1, containerZoom: 1 });
   // Re-surfaces a deferred slide-swap failure into render so ErrorBoundaryWithReload can
   // catch it (see the decode-gate effect). Setting state with a function that throws makes
   // the throw happen during render, where the boundary sees it - a bare .catch could not.
@@ -388,8 +389,8 @@ const Whiteboard = React.memo((props) => {
     // this way is adding support to regional and non regional languages
     // "en" is a fallback for not supported languages
     // TLdraw is only supporting 35 while bbb supports 63
-    translations: ['en', intl.locale, intl.locale.split('-')[0]].reduce((acc, locale) => {
-      acc[locale] = {
+    translations: ['en', intl.locale, intl.locale.split('-')[0]].reduce((acc, language) => {
+      acc[language] = {
         'app.poll.t': intl.formatMessage(intlMessages.true),
         'app.poll.f': intl.formatMessage(intlMessages.false),
         'app.poll.y': intl.formatMessage(intlMessages.yes),
@@ -865,7 +866,8 @@ const Whiteboard = React.memo((props) => {
             baseZoomToFitIn = presentationHeight / selectionBounds.h;
           }
 
-          const adjustedBaseZoomToFitIn = (Math.max(baseZoomToFitIn, initialZoomRef.current)) / initialZoomRef.current;
+          const adjustedBaseZoomToFitIn = (Math.max(baseZoomToFitIn, initialZoomRef.current))
+            / initialZoomRef.current;
           const zoomPercentage = adjustedBaseZoomToFitIn * 100;
           zoomChanger(zoomPercentage);
 
@@ -1046,7 +1048,8 @@ const Whiteboard = React.memo((props) => {
       : calcedZoom;
   };
 
-  // Ref keeps store listeners and RAF callbacks pointing at the latest closure (avoids stale presentationAreaWidth/Height).
+  // Ref keeps store listeners and RAF callbacks pointing at the latest closure
+  // (avoids stale presentationAreaWidth/Height).
   calculateZoomValueRef.current = calculateZoomValue;
 
   const getContainerDimensions = () => {
@@ -1128,11 +1131,10 @@ const Whiteboard = React.memo((props) => {
 
     if (!Number.isFinite(newSlideZoom) || !Number.isFinite(newContainerZoom)) return;
 
-    setCursorZoom((prev) =>
-      prev.slideZoom === newSlideZoom && prev.containerZoom === newContainerZoom
-        ? prev
-        : { slideZoom: newSlideZoom, containerZoom: newContainerZoom },
-    );
+    setCursorZoom((prev) => {
+      if (prev.slideZoom === newSlideZoom && prev.containerZoom === newContainerZoom) return prev;
+      return { slideZoom: newSlideZoom, containerZoom: newContainerZoom };
+    });
   };
   updateCursorZoomRef.current = updateCursorZoom;
 
@@ -1225,7 +1227,9 @@ const Whiteboard = React.memo((props) => {
           const { widthGap } = getContainerDimensions();
 
           if (widthGap > 0) {
-            const zoomWithGap = calculateZoomWithGapValueRef.current(scaledWidth, scaledHeight, widthGap);
+            const zoomWithGap = calculateZoomWithGapValueRef.current(
+              scaledWidth, scaledHeight, widthGap,
+            );
             throwIfInvalid(zoomWithGap, 'zoomWithGap');
             baseZoom = zoomWithGap;
           }
@@ -1376,7 +1380,9 @@ const Whiteboard = React.memo((props) => {
 
   const handleTldrawMount = (editor) => {
     if (typeof editor.history.setMaxStackSize === 'function') {
-      editor.history.setMaxStackSize(window.meetingClientSettings.public.whiteboard.maxHistoryStackSize);
+      editor.history.setMaxStackSize(
+        window.meetingClientSettings.public.whiteboard.maxHistoryStackSize,
+      );
     } else {
       logger.warn({ logCode: 'SetMaxStackSize' }, 'Failed to set max history stack size - feature not available');
     }
@@ -1460,9 +1466,9 @@ const Whiteboard = React.memo((props) => {
     });
 
     editor.sideEffects.registerBeforeDeleteHandler('shape', (shape, source) => {
-      const { presenter, isModerator, userId } = currentUserRef.current;
+      const { presenter, isModerator: amIModerator, userId } = currentUserRef.current;
       const isOwn = userId && shape.meta?.createdBy === userId;
-      const hasPermission = isOwn || presenter || isModerator;
+      const hasPermission = isOwn || presenter || amIModerator;
       return source === 'user' ? hasPermission : true;
     });
 
@@ -2351,7 +2357,10 @@ const Whiteboard = React.memo((props) => {
         );
       }, isMountedPollingFrameRef);
     });
-  }, [presentationHeight, presentationWidth, presentationAreaHeight, presentationAreaWidth, curPageId, presentationId]);
+  }, [
+    presentationHeight, presentationWidth, presentationAreaHeight, presentationAreaWidth,
+    curPageId, presentationId,
+  ]);
 
   React.useEffect(() => {
     if (!isPresenter
@@ -2405,7 +2414,7 @@ const Whiteboard = React.memo((props) => {
 
       const updatedPresences = otherCursors
         .map(({
-          userId, xPercent, yPercent, presenter, name, isModerator,
+          userId, xPercent, yPercent, presenter, name, isModerator: isCursorModerator,
         }) => {
           const id = InstancePresenceRecordType.createId(userId);
           const active = xPercent !== -1 && yPercent !== -1;
@@ -2413,7 +2422,7 @@ const Whiteboard = React.memo((props) => {
           if (
             !active
             || (hideViewersCursor
-              && !isModerator
+              && !isCursorModerator
               && !currentUser?.presenter)
             || (!presenter && !isMultiUserActive)
           ) {
