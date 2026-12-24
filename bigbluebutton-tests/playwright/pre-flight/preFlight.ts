@@ -17,9 +17,14 @@ import {
   DeviceKind,
   NO_LISTEN_ONLY_JOIN_PARAMETER,
   NO_PRE_FLIGHT_INIT_OPTIONS,
+  offerSecondCamera,
   PRE_FLIGHT_CREATE_PARAMETER,
   PRE_FLIGHT_INIT_OPTIONS,
   refuseDevices,
+  saveCamera,
+  SECOND_CAMERA_ID,
+  SECOND_CAMERA_LABEL,
+  UNPLUGGED_CAMERA_ID,
 } from './util';
 
 const GUEST_DENY_REDIRECT_TIMEOUT = 15000;
@@ -200,7 +205,7 @@ export class PreFlight extends MultiUsers {
 
   async joinsAudioWithoutModal() {
     await this.initUserPageWithPreFlight();
-    if (this.modPage.testInfo?.project.name === 'Chromium') {
+    if (this.attendeeTestInfo?.project.name === 'Chromium') {
       await this.userPage.hasElement(
         `${e.preFlightMuteToggle}[data-talking="true"]`,
         'should pulse the pre-flight microphone button on speech activity',
@@ -224,7 +229,7 @@ export class PreFlight extends MultiUsers {
 
   async joinsMutedWhenMicToggledOff() {
     await this.initUserPageWithPreFlight();
-    if (this.modPage.testInfo?.project.name === 'Chromium') {
+    if (this.attendeeTestInfo?.project.name === 'Chromium') {
       await this.userPage.hasElement(
         `${e.preFlightMuteToggle}[data-talking="true"]`,
         'should pulse the pre-flight microphone button before muting',
@@ -289,6 +294,60 @@ export class PreFlight extends MultiUsers {
       await this.userPage.checkElement(e.webcamMirroredVideoContainer),
       'should not display the own camera when it is toggled off in the pre-flight',
     ).toBeFalsy();
+  }
+
+  // The client keeps the camera pick in sessionStorage or localStorage,
+  // following userSettingsStorage.
+  async storedWebcamDeviceId() {
+    return this.userPage.page.evaluate(
+      () => sessionStorage.getItem('BBB_WebcamDeviceId') ?? localStorage.getItem('BBBWebcamDeviceId'),
+    );
+  }
+
+  // A camera picked while the camera is off is saved with the rest of the setup on the
+  // join, not as soon as it is picked: a pre-flight left without joining keeps the
+  // camera the user had. Joining with the camera still off saves it, for when it is
+  // shared later.
+  async savesCameraPickedWhileOffOnJoin() {
+    await this.initUserPageWithPreFlight((page) =>
+      page.addInitScript(offerSecondCamera, { deviceId: SECOND_CAMERA_ID, label: SECOND_CAMERA_LABEL }),
+    );
+    await this.userPage.waitAndClick(e.preFlightCameraDevice);
+    await this.userPage.page.locator(e.selectMenuItem, { hasText: SECOND_CAMERA_LABEL }).click();
+    await this.userPage.wasRemoved(`${e.selectMenuItem} >> nth=0`, 'should close the camera dropdown');
+    await expect(
+      this.userPage.page.locator(e.preFlightCameraDevice),
+      'should show the camera picked while the camera is off',
+    ).toContainText(SECOND_CAMERA_LABEL);
+    expect(
+      await this.storedWebcamDeviceId(),
+      'should not save a camera picked while the camera is off before the join',
+    ).toBeNull();
+
+    await this.confirmJoin();
+    await this.userPage.hasElement(e.joinVideo, 'should join with the camera off', ELEMENT_WAIT_LONGER_TIME);
+    expect(await this.storedWebcamDeviceId(), 'should save the camera picked while the camera is off on the join').toBe(
+      SECOND_CAMERA_ID,
+    );
+  }
+
+  // With the camera off and no pick, the panel falls back to the first camera listed.
+  // That fallback is not a choice: the join keeps the saved camera, even one that is
+  // not plugged in.
+  async keepsSavedCameraWithoutPick() {
+    await this.initUserPageWithPreFlight((page) => page.addInitScript(saveCamera, UNPLUGGED_CAMERA_ID));
+    const cameraDevice = this.userPage.page.locator(e.preFlightCameraDevice);
+    await expect(cameraDevice, 'should list the cameras').toBeVisible({ timeout: ELEMENT_WAIT_LONGER_TIME });
+    await expect(cameraDevice, 'should finish listing the cameras').not.toContainText('Finding webcams', {
+      timeout: ELEMENT_WAIT_LONGER_TIME,
+    });
+
+    await this.confirmJoin();
+    await this.userPage.hasElement(e.joinVideo, 'should join with the camera off', ELEMENT_WAIT_LONGER_TIME);
+    expect(
+      await this.storedWebcamDeviceId(),
+      'should keep the saved camera on a join with the camera off and no pick',
+    ).toBe(UNPLUGGED_CAMERA_ID);
   }
 
   async picksDevicesInTheSetupPanel() {
