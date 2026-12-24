@@ -117,10 +117,11 @@ async function click(page, selector, deadline, what) {
   await page.click(selector, { timeout: remaining(deadline) }).catch(timedOut(what));
 }
 
-// The client is loaded once it shows the audio modal it opens on join, or
-// its join-audio button. Without audio, the modal is closed.
+// The client is loaded once it shows the audio modal it opens on join, its
+// join-audio button, or, if it joined the audio by itself, the in-audio
+// controls. Without audio, the modal is closed.
 async function loaded(page, deadline) {
-  await waitFor(page, `${sel.audioModal}, ${sel.joinAudio}`, deadline, 'the client did not load');
+  await waitFor(page, `${sel.audioModal}, ${sel.joinAudio}, ${inAudio}`, deadline, 'the client did not load');
 }
 
 // leaveAudio takes the client out of the audio. A join it sets off, by
@@ -162,43 +163,77 @@ async function leaveAudio(s, deadline) {
   }
 }
 
-// joinAudio marks s.joining from the click that starts the join until the
-// client is in the audio: in between, it can get there after the step has
-// its answer.
+// reach waits for the client to show an element of one of offers' selectors,
+// and answers with its name, or, once it's in the audio without them, with
+// 'joined'. The page decides in one look, as a modal can close between two.
+// The controls alone don't tell that it's in the audio: they can show behind
+// a modal that's still checking it.
+async function reach(page, offers, deadline, what) {
+  return page
+    .waitForFunction(
+      ([named, modal, controls]) => {
+        const offer = named.find(([, selector]) => document.querySelector(selector));
+        if (offer) return offer[0];
+        return !document.querySelector(modal) && document.querySelector(controls) && 'joined';
+      },
+      [Object.entries(offers), sel.audioModal, inAudio],
+      { timeout: remaining(deadline) },
+    )
+    .then((h) => h.jsonValue())
+    .catch(timedOut(what));
+}
+
+// joinAudio marks s.joining from what starts the join until the client is
+// in the audio: in between, it can get there after the step has its answer.
 async function joinAudio(s, audio, deadline) {
   const { page } = s;
-  if (!(await page.$(sel.audioModal))) {
+  let at = await reach(
+    page,
+    { modal: sel.audioModal, button: `${sel.joinAudio}:not([aria-disabled="true"])` },
+    deadline,
+    'the client did not let the user join the audio',
+  );
+  if (at === 'button') {
     await click(page, sel.joinAudio, deadline, 'the client did not let the user join the audio');
     // A client that's still connected, whose voice user the server hasn't
     // reported yet say, joins again as it was, without its modal.
     s.joining = true;
-    await waitFor(page, `${sel.audioModal}, ${inAudio}`, deadline, 'the client neither opened its audio modal nor joined');
-    s.joining = false;
-    if (!(await page.$(sel.audioModal))) {
-      // Its listen-only button tells receive-only listen-only. The legacy
-      // bridge's other listen-only shows a microphone's mute toggle, so it
-      // passes for one here: a known limit.
-      const got = (await page.$(sel.leaveListenOnly)) ? 'listen-only' : 'microphone';
-      if (got !== audio) throw new Refused(`the client joined again with ${got} audio, not ${audio}`);
-      return;
-    }
+    at = await reach(page, { modal: sel.audioModal }, deadline, 'the client neither opened its audio modal nor joined');
   }
-  // The modal's first phase, microphone or listen only, is the legacy
-  // bridge's: LiveKit's modal starts at the device check.
-  await waitFor(
-    page,
-    `${sel.microphoneButton}, ${sel.listenOnlyButton}, ${sel.joinEchoTestButton}`,
-    deadline,
-    'the audio modal offered no way in',
-  );
+  if (at === 'modal') {
+    // The modal's first phase, microphone or listen only, is the legacy
+    // bridge's: LiveKit's modal starts at the device check, or, with the
+    // check skipped, joins by itself.
+    s.joining = true;
+    at = await reach(
+      page,
+      { choice: `${sel.microphoneButton}, ${sel.listenOnlyButton}`, check: sel.joinEchoTestButton },
+      deadline,
+      'the audio modal offered no way in',
+    );
+  }
+  s.joining = false;
+  if (at === 'joined') {
+    // The client chose the audio. Only a microphone has the mute toggle; the
+    // button that leaves listen-only can show next to it. The legacy
+    // bridge's muted-microphone listen-only has the toggle too, so it passes
+    // for a microphone here: a known limit.
+    const got = (await page.$(`${sel.unmuteMicButton}, ${sel.muteMicButton}`)) ? 'microphone' : 'listen-only';
+    if (got !== audio) throw new Refused(`the client joined with ${got} audio by itself, not ${audio}`);
+    return;
+  }
   if (audio === 'listen-only') {
     if (!(await page.$(sel.listenOnlyButton))) throw new Refused('the client offers no listen-only audio (LiveKit has none)');
     await click(page, sel.listenOnlyButton, deadline, 'the client did not let the user listen only');
   } else {
     if (await page.$(sel.microphoneButton)) {
       await click(page, sel.microphoneButton, deadline, 'the client did not let the user join with a microphone');
+      // With the check skipped, that joined.
+      s.joining = true;
+      at = await reach(page, { check: sel.joinEchoTestButton }, deadline, 'the client neither offered its audio check nor joined');
+      s.joining = false;
     }
-    await click(page, sel.joinEchoTestButton, deadline, 'the audio check did not offer to join');
+    if (at !== 'joined') await click(page, sel.joinEchoTestButton, deadline, 'the audio check did not offer to join');
   }
   s.joining = true;
   await waitFor(page, inAudio, deadline, `the client did not join ${audio} audio`);
@@ -297,11 +332,14 @@ async function readJSON(req) {
   const chunks = [];
   for await (const c of req) chunks.push(c);
   const text = Buffer.concat(chunks).toString();
+  let v;
   try {
-    return text ? JSON.parse(text) : {};
+    v = text ? JSON.parse(text) : {};
   } catch {
     throw new BadRequest('the body is not JSON');
   }
+  if (v === null || typeof v !== 'object') throw new BadRequest('the body is not a JSON object');
+  return v;
 }
 
 function deadlineOf(body) {
