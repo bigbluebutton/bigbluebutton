@@ -45,6 +45,22 @@ test.describe.parallel('Pre-flight', { tag: '@ci' }, () => {
     await preFlight.changesSettingsBeforeJoining();
   });
 
+  test('Tests the network before joining', async ({ browser, context }, testInfo) => {
+    const preFlight = new PreFlight(browser, context);
+    await preFlight.createMeetingWithoutModerator({ testInfo });
+    await test.step('Tells a network that blocks audio and video, without holding the join', async () => {
+      await preFlight.tellsBlockedNetwork();
+    });
+    await preFlight.closeAttendee();
+    await test.step('Tells a server with nothing to test against', async () => {
+      await preFlight.tellsNetworkTestUnavailable();
+    });
+    await preFlight.closeAttendee();
+    await test.step('Joins with a test still running', async () => {
+      await preFlight.joinsWhileTestingNetwork();
+    });
+  });
+
   test('Keeps the focused control clear of the pinned bar on a phone', async ({ browser, context, page }, testInfo) => {
     const preFlight = new PreFlight(browser, context);
     await preFlight.initModPage(page, { testInfo });

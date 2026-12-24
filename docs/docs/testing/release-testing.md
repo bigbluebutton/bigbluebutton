@@ -710,6 +710,17 @@ The pre-flight (setup) screen is disabled by default. Enable it with `public.app
     - You should land in the meeting muted, with the "Unmute" button displayed
     - No camera should be shared and the "Share webcam" button should be displayed
 
+### Testing the network before joining [(Automated)](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/bigbluebutton-tests/playwright/pre-flight/preFlight.spec.ts)
+
+1. Join a session and, in the pre-flight screen, click "Run Test"
+
+    - The button should be disabled while the test runs, with its progress above it
+    - Within 30 seconds, the firewall, stability and bandwidth should be listed with an overall result
+
+2. Block outgoing UDP on your computer, reload and click "Run Test"
+
+    - The firewall line should warn that UDP is blocked, and "Join session" should still work, with audio
+
 ### Changing settings before joining [(Automated)](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/bigbluebutton-tests/playwright/pre-flight/preFlight.spec.ts)
 
 1. Join a session and, in the pre-flight screen, click "Settings" at the bottom of the setup panel

@@ -25,6 +25,14 @@ The screen also covers what can go wrong before the join:
 - A lost connection, or a join that takes too long, brings up a connection screen with *Try again*.
 - A microphone or camera the browser refuses holds the join. The user can continue in listen only (where the meeting offers it) or without the microphone, continue without the camera, or ask the browser again.
 
+A **Run Test** button in the right column checks the network before the user joins, so that a restrictive firewall or a weak connection shows up here and not in the session. It connects to the server's TURN server and back, with nothing to install, and reports three things:
+
+- **Firewall** - whether audio and video get through over UDP, only over TCP on port 443 (it works, with more delay on a poor connection), or not at all.
+- **Stability** - the round trip, its variation and the packets lost.
+- **Bandwidth** - the slower of the upload and the download, up to 4 Mbps. Below 2.5 Mbps the user gets a warning, below 1 Mbps a stronger one.
+
+The result informs the user and never holds the join. It is also logged with the code `pre_flight_network_test`. The test uses the relay path, so it does not try the media server's own UDP ports; a user on a network that blocks those goes through the relay. Each run relays a few megabytes through the TURN server. Remove the button with `public.app.preFlight.networkTest.enabled: false`, or `userdata-bbb_pre_flight_network_test=false` for one user.
+
 The screen is off by default. Turn it on for every user with `public.app.preFlight.enabled: true` in `/etc/bigbluebutton/bbb-html5.yml`, or for one user with the join parameter `userdata-bbb_pre_flight=true`. While it is on, `skipCheck`, `skipCheckOnJoin` and `autoJoin` no longer apply, and neither do their join parameters `userdata-bbb_skip_check_audio`, `userdata-bbb_skip_check_audio_on_first_join` and `userdata-bbb_auto_join_audio`. `autoShareWebcam` still sets the camera toggle's initial state. Bots join directly, as before.
 
 ![The pre-flight screen: device setup on the left, the Join session button on the right](/img/41/41-pre-flight-screen.png)
@@ -210,6 +218,7 @@ These changes apply to the client configuration file (`/etc/bigbluebutton/bbb-ht
 #### Added
 
 - `public.app.preFlight.enabled` (default `false`) - shows the pre-flight screen, where users set up their devices before they join. While enabled it supersedes `skipCheck`, `skipCheckOnJoin` and `autoJoin`. Per user: `userdata-bbb_pre_flight`. See [Set up devices before joining](#set-up-devices-before-joining).
+- `public.app.preFlight.networkTest.enabled` (default `true`) - shows the *Run Test* button in the pre-flight screen, which checks the network before the user joins. Needs `public.app.preFlight.enabled`. Per user: `userdata-bbb_pre_flight_network_test`.
 - `public.chat.mentions.pickerLimit` (default `5`), `public.chat.mentions.pickerDebounceMs` (default `500`) and `public.chat.mentions.maxWords` (default `3`) - the mention list in the chat: how many participants it shows, the delay before a refined name is looked up, and how many words after the `@` still count as a name. See [Mention participants in the chat](#mention-participants-in-the-chat).
 - `public.layout.layoutViewEnabled` (default `true`) - whether moderators and the presenter get the Layout view button to hide participants without camera. Per meeting: `disabledFeatures=layoutView`. See [Hide participants without camera](#hide-participants-without-camera).
 - `public.presentation.insertPagesEnabled` (default `true`; absent counts as `false`) - allows the presenter to insert pages into the open presentation; bbb-apps-akka checks it on every request. See [Insert pages into a presentation](#insert-pages-into-a-presentation).
