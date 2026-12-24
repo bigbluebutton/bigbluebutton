@@ -80,9 +80,9 @@ export class Frame extends Shape {
     const children = this.children || [];
 
     // Add the children to the clipGroup so they will be clipped
-    children.forEach((child) => {
-      overlayAnnotation(clipGroup, child);
-    });
+    for (const child of children) {
+      await overlayAnnotation(clipGroup, child);
+    }
 
     // Apply clipping to the clipGroup only
     clipGroup.clipWith(clipPath);
