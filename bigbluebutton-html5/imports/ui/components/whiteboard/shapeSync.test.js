@@ -52,6 +52,42 @@ describe('ShapeSync', () => {
 });
 
 describe('AnnotationsQueue', () => {
+  // The first request fails after 100 ms; `during` runs while it is under way.
+  const sendAndFail = async (during) => {
+    vi.useFakeTimers();
+    const sync = new ShapeSync();
+    const queue = new AnnotationsQueue(sync);
+    const sent = [];
+    const submit = async (updates) => {
+      sent.push(updates.map(({ annotationInfo }) => annotationInfo));
+      await new Promise((resolve) => { setTimeout(resolve, 100); });
+      return sent.length > 1;
+    };
+    const add = (record) => queue.add({ id: record.id, annotationInfo: record }, submit);
+    const remove = (id) => { queue.remove(id); sync.deleted(id); };
+    add(shape(1));
+    add({ ...shape(1), id: 'shape:b' });
+    await vi.advanceTimersByTimeAsync(70);
+    expect(sent).toHaveLength(1);
+    during({ add, remove });
+    await vi.advanceTimersByTimeAsync(5000);
+    vi.useRealTimers();
+    return sent.slice(1).flat();
+  };
+
+  it('does not bring back a shape deleted while its request was failing', async () => {
+    const retried = await sendAndFail(({ remove }) => remove('shape:a'));
+    expect(retried).toEqual([{ ...shape(1), id: 'shape:b' }]);
+  });
+
+  it('sends a shape whose deletion was undone while its request was failing', async () => {
+    const retried = await sendAndFail(({ add, remove }) => {
+      remove('shape:a');
+      add(shape(2));
+    });
+    expect(retried).toContainEqual(shape(2));
+  });
+
   it('leaves the server with the last version, whatever fails or is delayed', async () => {
     vi.useFakeTimers();
     const step = fc.record({

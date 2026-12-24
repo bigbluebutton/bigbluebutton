@@ -13,6 +13,8 @@ class AnnotationsQueue {
   constructor(shapeSync) {
     this.shapeSync = shapeSync;
     this.annotations = new Map();
+    // Removed while a request is under way: if it fails, they must not be sent again.
+    this.removedIds = new Set();
     this.isRunning = false;
   }
 
@@ -26,6 +28,7 @@ class AnnotationsQueue {
 
   remove(id) {
     this.annotations.delete(id);
+    this.removedIds.add(id);
   }
 
   schedule(submit, delay) {
@@ -41,6 +44,7 @@ class AnnotationsQueue {
 
     const batch = [...this.annotations.values()];
     this.annotations.clear();
+    this.removedIds.clear();
     const updates = batch
       .map((annotation) => ({
         ...annotation, annotationInfo: this.shapeSync.prepare(annotation.annotationInfo),
@@ -57,7 +61,10 @@ class AnnotationsQueue {
     if (!isSent) {
       // A shape changed in the meantime is already queued in its newer version.
       batch.forEach((annotation) => {
-        if (!this.annotations.has(annotation.id)) this.annotations.set(annotation.id, annotation);
+        const { id } = annotation;
+        if (!this.annotations.has(id) && !this.removedIds.has(id)) {
+          this.annotations.set(id, annotation);
+        }
       });
       this.schedule(submit, RETRY_DELAY);
       return;
