@@ -1,6 +1,6 @@
 import * as React from 'react';
 import PropTypes from 'prop-types';
-import { useRef, useCallback, useState } from 'react';
+import { useRef, useCallback } from 'react';
 import { defineMessages } from 'react-intl';
 import { isEqual } from 'radash';
 import {
@@ -26,7 +26,8 @@ import { compressToBase64, decompressFromBase64 } from 'lz-string';
 import SlideCalcUtil, { HUNDRED_PERCENT } from '/imports/utils/slideCalcUtils';
 import getFromUserSettings from '/imports/ui/services/users-settings';
 import KEYS from '/imports/utils/keys';
-import { debounce } from '/imports/utils/debounce';
+import CameraController from './camera/controller';
+import { ROLES } from './camera/machine';
 import logger from '/imports/startup/client/logger';
 import Styled from './styles';
 import {
@@ -46,7 +47,6 @@ import SessionStorage from '/imports/ui/services/storage/session';
 
 setupColorThemePaletteOverrides();
 
-const CAMERA_TYPE = 'camera';
 // Fallback upper bound (ms) for waiting on the new slide's background image to decode
 // before swapping the visible page, used when meetingClientSettings does not provide
 // public.whiteboard.slideSwapDecodeTimeoutMs. Kept short: a warm/near cache decodes in
@@ -86,15 +86,6 @@ const clearTldrawCache = () => {
   deleteLocalStorageItemsWithPrefix('TLDRAW');
 };
 
-const createCamera = (pageId, zoomLevel) => ({
-  id: `camera:page:${pageId}`,
-  meta: {},
-  typeName: CAMERA_TYPE,
-  x: 0,
-  y: 0,
-  z: zoomLevel,
-});
-
 const createLookup = (arr) => arr.reduce((acc, entry) => {
   acc[entry.id] = entry;
   return acc;
@@ -132,7 +123,7 @@ const intlMessages = defineMessages({
 // Persists the presenter's actual zoom ratio across React unmount/remount cycles
 // (e.g. minimize → restore presentation). A plain module-level object outlives
 // any individual component instance without serialization overhead.
-const _pageZoomRatioCache = {};
+let _rememberedZooms = {};
 
 // tldraw portals its menus and pickers inside #whiteboard-element, so the capture-phase
 // key handlers of the whiteboard also receive the keys typed while one of them has focus.
@@ -212,7 +203,6 @@ const Whiteboard = React.memo((props) => {
     publishCursorUpdate,
     otherCursors,
     hideViewersCursor,
-    presentationWidth,
     presentationHeight,
     skipToSlide,
     intl,
@@ -225,7 +215,6 @@ const Whiteboard = React.memo((props) => {
     setEditor,
     lockToolbarTools,
     darkTheme,
-    layoutChanged,
     pointerDiameter = 5,
   } = props;
 
@@ -242,12 +231,10 @@ const Whiteboard = React.memo((props) => {
 
   const [isMounting, setIsMounting] = React.useState(true);
   const [cursorType, setCursorType] = React.useState('');
-  const [, setCursorZoom] = React.useState({ slideZoom: 1, containerZoom: 1 });
   // Re-surfaces a deferred slide-swap failure into render so ErrorBoundaryWithReload can
   // catch it (see the decode-gate effect). Setting state with a function that throws makes
   // the throw happen during render, where the boundary sees it - a bare .catch could not.
   const [, setSwapError] = React.useState();
-  const updateCursorZoomRef = React.useRef(null);
 
   if (isMounting) {
     setDefaultEditorAssetUrls(getCustomEditorAssetUrls());
@@ -255,7 +242,6 @@ const Whiteboard = React.memo((props) => {
   }
 
   const whiteboardRef = React.useRef(null);
-  const zoomValueRef = React.useRef(null);
   const tlEditorRef = React.useRef(null);
 
   React.useEffect(() => {
@@ -263,51 +249,64 @@ const Whiteboard = React.memo((props) => {
   }, [darkTheme]);
   const slideChanged = React.useRef(false);
   const slideNext = React.useRef(null);
-  const prevZoomValueRef = React.useRef(null);
-  const initialZoomRef = useRef(null);
   const isMouseDownRef = useRef(false);
   const shapeBatchRef = useRef({});
-  const isMountedRef = useRef(false);
-  const isWheelZoomRef = useRef(false);
   const isTouchZoomRef = useRef(false);
-  const pageJustChangedRef = useRef(false);
-  const incomingPageZoomRef = useRef(null);
-  const suppressNextZoomSyncRef = useRef(false);
-  const pendingPageRestoreRef = useRef(null);
   const isPresenterRef = useRef(isPresenter);
   const viewerCanPanRef = useRef(viewerCanPan);
-  const pageActualZoomRatioRef = useRef(_pageZoomRatioCache);
-  const calculateZoomValueRef = useRef(null);
-  const calculateZoomWithGapValueRef = useRef(null);
-  const fitToWidthRef = useRef(fitToWidth);
   const whiteboardIdRef = React.useRef(whiteboardId);
   const curPageIdRef = React.useRef(curPageId);
   const hasWBAccessRef = React.useRef(hasWBAccess);
   const isModeratorRef = React.useRef(isModerator);
   const currentPresentationPageRef = React.useRef(currentPresentationPage);
-  const initialViewBoxWidthRef = React.useRef(null);
-  const initialViewBoxHeightRef = React.useRef(null);
   const previousTool = React.useRef(null);
   const bgSelectedRef = React.useRef(false);
   const lastVisibilityStateRef = React.useRef('');
   const mountedTimeoutIdRef = useRef(null);
   const presentationIdRef = React.useRef(presentationId);
   const innerWrapperPollingFrameRef = React.useRef(null);
-  const isMountedPollingFrameRef = React.useRef(null);
-  const hasZoomSyncedRef = useRef(false);
-  const lastForcedViewRef = useRef(null);
   const currentUserRef = useRef(currentUser);
 
   currentUserRef.current = currentUser;
 
-  const [pageZoomMap, setPageZoomMap] = useState(() => {
-    try {
-      const saved = localStorage.getItem('pageZoomMap');
-      return saved ? JSON.parse(saved) : {};
-    } catch {
-      return {};
-    }
-  });
+  const pageKey = `${presentationId}_${curPageId}`;
+  let cameraRole = ROLES.PRESENTER;
+  if (!isPresenter) cameraRole = viewerCanPan ? ROLES.FREE_VIEWER : ROLES.VIEWER;
+  // The page the camera is on. After a change of page that is the old one until the swap.
+  const cameraPageRef = useRef(null);
+  const cameraCallbacksRef = useRef({});
+  cameraCallbacksRef.current = { zoomSlide, zoomChanger };
+  const cameraRef = useRef(null);
+  if (!cameraRef.current) {
+    cameraRef.current = new CameraController({
+      role: cameraRole,
+      remembered: _rememberedZooms,
+      publish: (view) => cameraCallbacksRef.current.zoomSlide(
+        SlideCalcUtil.calcViewedRegionWidth(view.w, HUNDRED_PERCENT),
+        SlideCalcUtil.calcViewedRegionHeight(view.h, HUNDRED_PERCENT),
+        view.x,
+        view.y,
+        cameraPageRef.current,
+      ),
+      setToolbarZoom: (percent) => cameraCallbacksRef.current.zoomChanger(percent),
+    });
+  }
+
+  const showPageRef = useRef(null);
+  showPageRef.current = () => {
+    const page = currentPresentationPage;
+    if (!page) return;
+    cameraPageRef.current = page;
+    cameraRef.current.dispatch({
+      type: 'page',
+      key: pageKey,
+      slide: { w: page.scaledWidth, h: page.scaledHeight },
+      isInfinite: Boolean(page.infiniteWhiteboard),
+      view: {
+        x: page.xOffset, y: page.yOffset, w: page.scaledViewBoxWidth, h: page.scaledViewBoxHeight,
+      },
+    });
+  };
 
   const customUiOverrides = React.useMemo(() => ({
     tools: (editor, tools) => {
@@ -399,7 +398,6 @@ const Whiteboard = React.memo((props) => {
     }, {}),
   }), [intl, currentUser?.presenter, currentUser?.userId, isModerator, viewerCanPan]);
 
-  const presenterChanged = usePrevious(isPresenter) !== isPresenter;
   const prevCurPageId = usePrevious(curPageId);
   const pageChanged = prevCurPageId !== curPageId;
 
@@ -409,16 +407,6 @@ const Whiteboard = React.memo((props) => {
 
   const setIsMouseDown = (val) => {
     isMouseDownRef.current = val;
-  };
-
-  const setIsWheelZoom = (val) => {
-    isWheelZoomRef.current = val;
-  };
-
-  const setWheelZoomTimeout = () => {
-    isWheelZoomRef.currentTimeout = setTimeout(() => {
-      setIsWheelZoom(false);
-    }, 300);
   };
 
   const cleanupStore = (cpid) => {
@@ -436,50 +424,9 @@ const Whiteboard = React.memo((props) => {
     }
   };
 
-  const debouncedSetInitialZoom = debounce(() => {
-    if (
-      currentPresentationPageRef.current
-      && currentPresentationPageRef.current.scaledWidth > 0
-      && currentPresentationPageRef.current.scaledHeight > 0
-      && presentationAreaWidth > 0
-      && presentationAreaHeight > 0
-    ) {
-      const slideAspectRatio = currentPresentationPageRef.current.scaledWidth
-        / currentPresentationPageRef.current.scaledHeight;
-
-      const presentationAreaAspectRatio = presentationAreaWidth / presentationAreaHeight;
-
-      let initialZoom;
-
-      if (
-        slideAspectRatio > presentationAreaAspectRatio
-        || (fitToWidthRef.current && isPresenterRef.current)
-      ) {
-        initialZoom = presentationAreaWidth
-          / currentPresentationPageRef.current.scaledWidth;
-      } else {
-        initialZoom = presentationAreaHeight
-          / currentPresentationPageRef.current.scaledHeight;
-      }
-
-      initialZoomRef.current = initialZoom;
-      // Read the ref: this debounced closure can hold a zoomValue older than the one the
-      // zoom effect has already handled.
-      prevZoomValueRef.current = zoomValueRef.current;
-    }
-  }, 200);
-
-  React.useEffect(() => {
-    localStorage.setItem('pageZoomMap', JSON.stringify(pageZoomMap));
-  }, [pageZoomMap]);
-
   React.useEffect(() => {
     currentPresentationPageRef.current = currentPresentationPage;
   }, [currentPresentationPage]);
-
-  React.useEffect(() => {
-    updateCursorZoomRef.current?.();
-  }, [currentPresentationPage, presentationAreaWidth, presentationAreaHeight]);
 
   React.useEffect(() => {
     curPageIdRef.current = curPageId;
@@ -566,10 +513,6 @@ const Whiteboard = React.memo((props) => {
   }, [isInfiniteWhiteboard]);
 
   React.useEffect(() => {
-    fitToWidthRef.current = fitToWidth;
-  }, [fitToWidth]);
-
-  React.useEffect(() => {
     debouncedUpdateShapes(
       shapes, tlEditorRef, presentationIdRef, pageChanged, assets, bgShape,
       currentUser?.userId,
@@ -627,53 +570,9 @@ const Whiteboard = React.memo((props) => {
     }
   }, [tlEditorRef]);
 
-  const handleKeybindZoom = useCallback((operation) => {
-    if (
-      !tlEditorRef.current
-      || !initialZoomRef.current
-      || !whiteboardRef.current
-    ) {
-      return;
-    }
-
-    const MAX_ZOOM_FACTOR = 4; // Represents 400%
-    const MIN_ZOOM_FACTOR = isInfiniteWhiteboard ? 0.25 : 1;
-    const ZOOM_IN_FACTOR = 0.25;
-    const ZOOM_OUT_FACTOR = 0.25;
-
-    // Get the current camera position and zoom level
-    const { x: cx, y: cy, z: cz } = tlEditorRef.current.getCamera();
-
-    let currentZoomLevel = cz / initialZoomRef.current;
-    if (operation === 'zoomIn') {
-      currentZoomLevel = Math.min(currentZoomLevel + ZOOM_IN_FACTOR, MAX_ZOOM_FACTOR);
-    } else {
-      currentZoomLevel = Math.max(currentZoomLevel - ZOOM_OUT_FACTOR, MIN_ZOOM_FACTOR);
-    }
-
-    // Convert zoom level to a percentage for backend
-    const zoomPercentage = currentZoomLevel * 100;
-    zoomChanger(zoomPercentage);
-
-    // Calculate the new camera zoom factor
-    const newCameraZoomFactor = currentZoomLevel * initialZoomRef.current;
-
-    // Calculate the mouse position in canvas space using whiteboardRef
-    const rect = whiteboardRef.current?.getBoundingClientRect();
-    const centerX = (rect?.width || 0) / 2;
-    const centerY = (rect?.height || 0) / 2;
-    const canvasMouseX = centerX / cz + cx;
-    const canvasMouseY = centerY / cz + cy;
-
-    // Calculate the new camera position to keep the mouse position under the cursor
-    const nextCamera = {
-      x: cx + (canvasMouseX - cx) * (cz / newCameraZoomFactor - 1),
-      y: cy + (canvasMouseY - cy) * (cz / newCameraZoomFactor - 1),
-      z: newCameraZoomFactor,
-    };
-
-    tlEditorRef.current.setCamera(nextCamera, { duration: 175 });
-  }, [isInfiniteWhiteboard, zoomChanger]);
+  const handleKeybindZoom = useCallback((direction) => {
+    cameraRef.current.dispatch({ type: 'step', direction });
+  }, []);
 
   const handleCut = useCallback((shouldCopy) => {
     const selectedShapes = tlEditorRef.current?.getSelectedShapes();
@@ -846,33 +745,8 @@ const Whiteboard = React.memo((props) => {
           zoomChanger(HUNDRED_PERCENT);
         },
         '@': () => {
-          const selectionBounds = tlEditorRef.current?.getSelectionPageBounds();
-          const selectionAspectRatio = selectionBounds.w / selectionBounds.h;
-          const presentationAreaAspectRatio = presentationWidth / presentationHeight;
-
-          let baseZoomToFitIn;
-
-          if (
-            selectionAspectRatio > presentationAreaAspectRatio
-            || (fitToWidthRef.current && isPresenterRef.current)
-          ) {
-            baseZoomToFitIn = presentationWidth / selectionBounds.w;
-          } else {
-            baseZoomToFitIn = presentationHeight / selectionBounds.h;
-          }
-
-          const adjustedBaseZoomToFitIn = (Math.max(baseZoomToFitIn, initialZoomRef.current))
-            / initialZoomRef.current;
-          const zoomPercentage = adjustedBaseZoomToFitIn * 100;
-          zoomChanger(zoomPercentage);
-
-          const nextCamera = {
-            x: selectionBounds.x,
-            y: selectionBounds.y,
-            z: adjustedBaseZoomToFitIn,
-          };
-
-          tlEditorRef.current.setCamera(nextCamera, { duration: 175 });
+          const bounds = tlEditorRef.current?.getSelectionPageBounds();
+          if (bounds) cameraRef.current.dispatch({ type: 'region', bounds });
         },
       };
 
@@ -925,11 +799,11 @@ const Whiteboard = React.memo((props) => {
             handlePaste();
           }
         },
-        '+': handleKeybindZoom.bind(null, 'zoomIn'),
-        '-': handleKeybindZoom.bind(null, 'zoomOut'),
-        '=': handleKeybindZoom.bind(null, 'zoomIn'),
-        add: handleKeybindZoom.bind(null, 'zoomIn'),
-        subtract: handleKeybindZoom.bind(null, 'zoomOut'),
+        '+': () => handleKeybindZoom(1),
+        '-': () => handleKeybindZoom(-1),
+        '=': () => handleKeybindZoom(1),
+        add: () => handleKeybindZoom(1),
+        subtract: () => handleKeybindZoom(-1),
       };
 
       if (ctrlKeyMap[key]) {
@@ -970,7 +844,7 @@ const Whiteboard = React.memo((props) => {
     }
   }, [
     tlEditorRef, isPresenterRef, hasWBAccessRef, previousTool, handleCut, handleCopy, handlePaste,
-    isInfiniteWhiteboard, zoomChanger, presentationHeight, presentationWidth,
+    zoomChanger,
   ]);
 
   const createPage = (currentPageId) => [
@@ -1003,286 +877,6 @@ const Whiteboard = React.memo((props) => {
     publishCursorUpdate,
     whiteboardIdRef.current,
   );
-
-  const setCamera = (zoom, x = 0, y = 0) => {
-    if (tlEditorRef.current) {
-      tlEditorRef.current.setCamera({ x, y, z: zoom }, { duration: 175 });
-    }
-  };
-
-  const setPageCamera = (pageId, camera) => {
-    const editor = tlEditorRef.current;
-    const cameraId = `camera:${pageId}`;
-    const currentCamera = editor?.store.get(cameraId);
-    if (!editor || !currentCamera) return;
-
-    editor.store.mergeRemoteChanges(() => {
-      // Apply the target zoom before the offsets. The pan-bound hook calculates
-      // its limits from the current zoom, so a single write can clamp valid
-      // offsets using the previous page's viewport.
-      editor.store.put([{ ...currentCamera, z: camera.z }]);
-      editor.store.put([{ ...currentCamera, ...camera }]);
-    });
-  };
-
-  const getPendingPageRestore = () => {
-    const pending = pendingPageRestoreRef.current;
-    return pending && pending.pageId === String(curPageIdRef.current) ? pending : null;
-  };
-
-  const calculateZoomValue = (localWidth, localHeight) => {
-    const calcedZoom = fitToWidth
-      ? presentationAreaWidth / localWidth
-      : Math.min(
-        presentationAreaWidth / localWidth,
-        presentationAreaHeight / localHeight,
-      );
-
-    return calcedZoom === 0 || calcedZoom === Infinity || Number.isNaN(calcedZoom)
-      ? HUNDRED_PERCENT
-      : calcedZoom;
-  };
-
-  // Ref keeps store listeners and RAF callbacks pointing at the latest closure
-  // (avoids stale presentationAreaWidth/Height).
-  calculateZoomValueRef.current = calculateZoomValue;
-
-  const getContainerDimensions = () => {
-    const container = document.querySelector('[data-test="presentationContainer"]');
-    const innerWrapper = document.getElementById('presentationInnerWrapper');
-    const containerWidth = container ? container.offsetWidth : 0;
-    const innerWrapperWidth = innerWrapper ? innerWrapper.offsetWidth : 0;
-    const widthGap = Math.max(containerWidth - innerWrapperWidth, 0);
-    return { containerWidth, innerWrapperWidth, widthGap };
-  };
-
-  const coreCameraLogic = ({
-    baseZoom,
-    xOffset,
-    yOffset,
-    description,
-  }) => {
-    const throwIfInvalid = (value, desc) => {
-      if (!Number.isFinite(value)) {
-        throw new Error(`Invalid ${desc}: ${value}`);
-      }
-    };
-
-    throwIfInvalid(baseZoom, `baseZoom ${description}`);
-    throwIfInvalid(xOffset, `camera.x ${description}`);
-    throwIfInvalid(yOffset, `camera.y ${description}`);
-
-    const camera = tlEditorRef.current.getCamera();
-    if (!curPageIdRef.current) {
-      throw new Error(`No current page ${description}`);
-    }
-
-    const updatedCurrentCam = {
-      ...camera,
-      x: xOffset,
-      y: yOffset,
-      z: baseZoom,
-    };
-
-    tlEditorRef.current.store.put([updatedCurrentCam]);
-  };
-
-  const calculateZoomWithGapValue = (
-    localWidth,
-    localHeight,
-    widthAdjustment = 0,
-  ) => {
-    const presentationWidthLocal = Math.max(presentationAreaWidth - widthAdjustment, 0);
-    const calcedZoom = (fitToWidth
-      ? presentationWidthLocal / localWidth
-      : Math.min(
-        presentationWidthLocal / localWidth,
-        presentationAreaHeight / localHeight,
-      ));
-    return calcedZoom === 0 || calcedZoom === Infinity || Number.isNaN(calcedZoom)
-      ? calculateZoomValue(localWidth, localHeight) // Fallback to no gap base zoom
-      : calcedZoom;
-  };
-
-  calculateZoomWithGapValueRef.current = calculateZoomWithGapValue;
-
-  // updateCursorZoom is a plain function (not useCallback) so it always closes
-  // over fresh presentationAreaWidth/presentationAreaHeight/fitToWidth each render.
-  // updateCursorZoomRef.current keeps the store.listen closure pointed at the latest version.
-  const updateCursorZoom = () => {
-    const page = currentPresentationPageRef.current;
-    const editor = tlEditorRef.current;
-
-    if (!page || !(page.scaledWidth > 0) || !(page.scaledHeight > 0)) return;
-
-    const rawInitialZoom = initialZoomRef.current;
-    if (!(rawInitialZoom > 0)) return;
-
-    const rawCameraZ = editor?.getCamera()?.z;
-    if (!Number.isFinite(rawCameraZ) || rawCameraZ <= 0) return;
-
-    const newSlideZoom = rawCameraZ / rawInitialZoom;
-    const newContainerZoom = calculateZoomValue(page.scaledWidth, page.scaledHeight);
-
-    if (!Number.isFinite(newSlideZoom) || !Number.isFinite(newContainerZoom)) return;
-
-    setCursorZoom((prev) => {
-      if (prev.slideZoom === newSlideZoom && prev.containerZoom === newContainerZoom) return prev;
-      return { slideZoom: newSlideZoom, containerZoom: newContainerZoom };
-    });
-  };
-  updateCursorZoomRef.current = updateCursorZoom;
-
-  const adjustCameraOnMount = (includeViewerLogic = true) => {
-    try {
-      if (presenterChanged) {
-        localStorage.removeItem('initialViewBoxWidth');
-        localStorage.removeItem('initialViewBoxHeight');
-      }
-
-      const storedWidth = localStorage.getItem('initialViewBoxWidth');
-      const storedHeight = localStorage.getItem('initialViewBoxHeight');
-
-      const throwIfInvalid = (val, desc) => {
-        if (!Number.isFinite(val)) {
-          throw new Error(`Invalid ${desc}: ${val}`);
-        }
-      };
-
-      if (storedWidth && storedHeight) {
-        const parsedWidth = parseFloat(storedWidth);
-        const parsedHeight = parseFloat(storedHeight);
-        throwIfInvalid(parsedWidth, 'stored initialViewBoxWidth');
-        throwIfInvalid(parsedHeight, 'stored initialViewBoxHeight');
-
-        initialViewBoxWidthRef.current = parsedWidth;
-        initialViewBoxHeightRef.current = parsedHeight;
-      } else {
-        const currentPage = currentPresentationPageRef.current || {};
-        const {
-          scaledWidth, scaledHeight, scaledViewBoxWidth, scaledViewBoxHeight,
-        } = currentPage;
-
-        if (scaledViewBoxWidth === 0 || scaledViewBoxHeight === 0) {
-          throw new Error(
-            `scaledViewBoxWidth or scaledViewBoxHeight is zero:
-            ${scaledViewBoxWidth}, ${scaledViewBoxHeight}`,
-          );
-        }
-
-        const currentZoomLevel = scaledWidth / scaledViewBoxWidth;
-        throwIfInvalid(currentZoomLevel, 'currentZoomLevel');
-
-        const calculatedWidth = currentZoomLevel !== 1
-          ? scaledWidth / currentZoomLevel
-          : scaledWidth;
-        const calculatedHeight = currentZoomLevel !== 1
-          ? scaledHeight / currentZoomLevel
-          : scaledHeight;
-
-        throwIfInvalid(calculatedWidth, 'calculatedWidth');
-        throwIfInvalid(calculatedHeight, 'calculatedHeight');
-
-        initialViewBoxWidthRef.current = calculatedWidth;
-        initialViewBoxHeightRef.current = calculatedHeight;
-
-        try {
-          localStorage.setItem('initialViewBoxWidth', calculatedWidth.toString());
-          localStorage.setItem('initialViewBoxHeight', calculatedHeight.toString());
-        } catch (error) {
-          logger.warn(
-            { logCode: 'InitialViewBoxStorage' },
-            `Failed to store viewbox dimensions: ${error}`,
-          );
-        }
-      }
-
-      const {
-        scaledWidth,
-        scaledHeight,
-        scaledViewBoxWidth,
-        scaledViewBoxHeight,
-        xOffset,
-        yOffset,
-      } = currentPresentationPageRef.current || {};
-
-      if (
-        presentationAreaHeight > 0
-        && presentationAreaWidth > 0
-        && scaledWidth > 0
-        && scaledHeight > 0
-        && tlEditorRef.current
-      ) {
-        // A wheel pan still animating would overwrite the camera written below.
-        tlEditorRef.current.stopCameraAnimation();
-        let baseZoom = calculateZoomValueRef.current(scaledWidth, scaledHeight);
-        throwIfInvalid(baseZoom, 'baseZoom');
-
-        if (isPresenterRef.current) {
-          const { widthGap } = getContainerDimensions();
-
-          if (widthGap > 0) {
-            const zoomWithGap = calculateZoomWithGapValueRef.current(
-              scaledWidth, scaledHeight, widthGap,
-            );
-            throwIfInvalid(zoomWithGap, 'zoomWithGap');
-            baseZoom = zoomWithGap;
-          }
-
-          // The server offsets belong to the page's zoomed view, so pair them with its
-          // toolbar zoom. A mount can run more than once for the same editor; every run
-          // must write the same camera.
-          const pendingRestore = getPendingPageRestore();
-          const pageZoom = pendingRestore?.zoom ?? (zoomValueRef.current || HUNDRED_PERCENT);
-          // At 100% keep baseZoom as is: the multiplication can move it by one ulp, which
-          // is enough to fire a camera change the mount never used to produce.
-          const presenterZoom = pageZoom === HUNDRED_PERCENT
-            ? baseZoom
-            : (baseZoom * pageZoom) / HUNDRED_PERCENT;
-          if (pendingRestore) {
-            setPageCamera(`page:${curPageIdRef.current}`, {
-              x: pendingRestore.x,
-              y: pendingRestore.y,
-              z: presenterZoom,
-            });
-          } else {
-            coreCameraLogic({
-              baseZoom: presenterZoom,
-              xOffset,
-              yOffset,
-              description: '(presenter)',
-            });
-          }
-        } else if (includeViewerLogic) {
-          // Viewer logic
-          baseZoom = calculateZoomValueRef.current(scaledViewBoxWidth, scaledViewBoxHeight);
-          coreCameraLogic({
-            baseZoom,
-            xOffset,
-            yOffset,
-            description: '(viewer)',
-          });
-        }
-
-        // coreCameraLogic calls store.put which schedules _flushHistory via
-        // throttledRaf — the user-source listener fires ASYNCHRONOUSLY in the
-        // next animation frame, AFTER this function returns. If we set
-        // isMountedRef.current = true here, the async listener sees it as true
-        // and overwrites the stored zoom ratio with fit-zoom (ratio=1.0).
-        // Double-rAF guarantees we only become "mounted" after that flush fires.
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            isMountedRef.current = true;
-          });
-        });
-      }
-    } catch (error) {
-      logger.error({ logCode: 'AdjustCameraOnMount' }, `Failed to store viewbox: ${error}`);
-      throw error;
-    } finally {
-      pendingPageRestoreRef.current = null;
-    }
-  };
 
   const pollInnerWrapperDimensionsUntilStable = (
     onReady,
@@ -1351,28 +945,6 @@ const Whiteboard = React.memo((props) => {
     }
   };
 
-  const pollUntilMounted = (
-    onReady,
-    onFail,
-    ref = null,
-    options = { maxTries: 240 },
-    currentTry = 0,
-  ) => {
-    const _ref = ref;
-    if (isMountedRef.current) {
-      onReady();
-    } else if (currentTry <= options.maxTries) {
-      const frameId = requestAnimationFrame(() => {
-        pollUntilMounted(onReady, onFail, ref, options, currentTry + 1);
-      });
-      if (_ref) {
-        _ref.current = frameId;
-      }
-    } else {
-      onFail();
-    }
-  };
-
   const handleTldrawMount = (editor) => {
     if (typeof editor.history.setMaxStackSize === 'function') {
       editor.history.setMaxStackSize(
@@ -1383,6 +955,7 @@ const Whiteboard = React.memo((props) => {
     }
 
     tlEditorRef.current = editor;
+    cameraRef.current.attach(editor);
     setTldrawAPI(editor);
     setEditor(editor);
 
@@ -1558,73 +1131,6 @@ const Whiteboard = React.memo((props) => {
           updateCursorPosition(nextPointer?.x, nextPointer?.y);
         }
 
-        const camKey = `camera:page:${curPageIdRef.current}`;
-        const { [camKey]: cameras } = updated;
-
-        if (cameras) {
-          const [prevCam, nextCam] = cameras;
-          const panned = prevCam.x !== nextCam.x || prevCam.y !== nextCam.y;
-
-          const zoomed = prevCam.z !== nextCam.z;
-          if (isPresenterRef.current && (panned || zoomed) && isMountedRef.current) {
-            let baseZ = calculateZoomValueRef.current?.(
-              currentPresentationPageRef.current?.scaledWidth,
-              currentPresentationPageRef.current?.scaledHeight,
-            );
-            // nextCam belongs to tldraw's canvas, which follows a layout change later than these
-            // props: while the two are more than a pixel apart, use that canvas's fit zoom.
-            const slideWidth = currentPresentationPageRef.current?.scaledWidth;
-            const canvasWidth = editor.getViewportScreenBounds().width;
-            if (slideWidth > 0 && Math.abs(canvasWidth - baseZ * slideWidth) > 1) {
-              baseZ = canvasWidth / slideWidth;
-            }
-            if (baseZ > 0) {
-              const pageKey = `${presentationIdRef.current}_${curPageIdRef.current}`;
-              pageActualZoomRatioRef.current[pageKey] = nextCam.z / baseZ;
-            }
-          }
-
-          if ((panned || (zoomed || fitToWidthRef.current)) && isPresenterRef.current) {
-            const viewedRegionW = SlideCalcUtil.calcViewedRegionWidth(
-              editor?.getViewportPageBounds()?.w,
-              currentPresentationPageRef.current?.scaledWidth,
-            );
-            const viewedRegionH = SlideCalcUtil.calcViewedRegionHeight(
-              editor?.getViewportPageBounds()?.h,
-              currentPresentationPageRef.current?.scaledHeight,
-            );
-            const tlCamPercent = Math.round(
-              (nextCam.z / (initialZoomRef.current || 1)) * 100,
-            );
-
-            if (tlCamPercent !== zoomValueRef.current) {
-              hasZoomSyncedRef.current = false;
-            }
-
-            // Wheel and touch gestures move the camera directly; zoomChanger follows it.
-            if (isWheelZoomRef.current || isTouchZoomRef.current) {
-              zoomSlide(
-                viewedRegionW, viewedRegionH, nextCam.x, nextCam.y,
-                currentPresentationPageRef.current,
-              );
-              return;
-            }
-
-            if (
-              tlCamPercent === zoomValueRef.current
-              && (!hasZoomSyncedRef.current || (hasZoomSyncedRef.current && panned))
-              && isMountedRef.current
-            ) {
-              hasZoomSyncedRef.current = true;
-
-              zoomSlide(
-                viewedRegionW, viewedRegionH, nextCam.x, nextCam.y,
-                currentPresentationPageRef.current,
-              );
-            }
-          }
-        }
-
         // Check for idle states and persist the batch if there are shapes
         if (
           path === 'note.idle'
@@ -1655,29 +1161,13 @@ const Whiteboard = React.memo((props) => {
       { source: 'user' },
     );
 
-    // Capture camera changes from ALL sources (incl. 'api' from setCamera calls
-    // that sync the viewer's camera to the presenter's zoom level).
-    // No scope filter: camera records may not be in the 'document' scope in this
-    // tldraw version, so omitting scope ensures the listener always fires.
-    editor.store.listen(
-      ({ changes, source }) => {
-        const camKey = `camera:page:${curPageIdRef.current}`;
-        if (changes?.updated?.[camKey]) {
-          if (source === 'api' && isPresenterRef.current && isMountedRef.current) {
-            const [, nextCam] = changes.updated[camKey];
-            const baseZ = calculateZoomValueRef.current?.(
-              currentPresentationPageRef.current?.scaledWidth,
-              currentPresentationPageRef.current?.scaledHeight,
-            );
-            if (baseZ > 0) {
-              const pKey = `${presentationIdRef.current}_${curPageIdRef.current}`;
-              pageActualZoomRatioRef.current[pKey] = nextCam.z / baseZ;
-            }
-          }
-          updateCursorZoomRef.current?.();
-        }
-      },
-    );
+    // From all sources: the hand tool, dragging to an edge, and tldraw's canvas changing size.
+    editor.store.listen(({ changes: { updated } }) => {
+      if (tlEditorRef.current !== editor) return;
+      const [before, after] = updated['instance:instance'] ?? [];
+      if (before?.screenBounds !== after?.screenBounds) cameraRef.current.layout();
+      if (updated[`camera:${editor.getCurrentPageId()}`]) cameraRef.current.cameraChanged();
+    });
 
     if (editor && curPageIdRef.current) {
       const page = [];
@@ -1716,7 +1206,7 @@ const Whiteboard = React.memo((props) => {
       });
 
       // eslint-disable-next-line no-param-reassign
-      editor.store.onBeforeChange = (prev, next, source) => {
+      editor.store.onBeforeChange = (prev, next) => {
         if (isPhone) {
           const path = editor.getPath();
           const activePaths = [
@@ -1802,91 +1292,7 @@ const Whiteboard = React.memo((props) => {
           };
         }
 
-        // Get viewport dimensions and bounds
-        let viewportWidth;
-        let viewportHeight;
-
-        if (isPresenterRef.current) {
-          // The viewport of the camera being written, not of the current one: with the
-          // current zoom, a zoom step that starts at 100% would be pushed back to (0, 0).
-          const { w, h } = editor.getViewportScreenBounds();
-          const zoom = next?.typeName === CAMERA_TYPE && next.z > 0 ? next.z : editor.getCamera().z;
-          viewportWidth = w / zoom;
-          viewportHeight = h / zoom;
-        } else {
-          viewportWidth = currentPresentationPageRef.current?.scaledViewBoxWidth;
-          viewportHeight = currentPresentationPageRef.current?.scaledViewBoxHeight;
-        }
-
-        const zoomed = next?.id?.includes('camera') && prev.z !== next.z;
-        const currentPage = currentPresentationPageRef.current;
-
-        // Prevent pinch zoom outside allowed range
-        if (
-          zoomed
-          && source === 'user'
-          && isPresenterRef.current
-          && isTouchZoomRef.current
-          && currentPage
-          && Number.isFinite(currentPage.scaledWidth)
-          && currentPage.scaledWidth > 0
-          && Number.isFinite(currentPage.scaledHeight)
-          && currentPage.scaledHeight > 0
-        ) {
-          // The same 100 % as the touch handler and the wheel, or the gate would reject
-          // their writes at the bounds.
-          let baseZoom = initialZoomRef.current;
-
-          if (!(baseZoom > 0)) {
-            const { widthGap } = getContainerDimensions();
-
-            baseZoom = calculateZoomValueRef.current(
-              currentPage.scaledWidth,
-              currentPage.scaledHeight,
-            );
-
-            if (widthGap > 0) {
-              baseZoom = calculateZoomWithGapValueRef.current(
-                currentPage.scaledWidth,
-                currentPage.scaledHeight,
-                widthGap,
-              );
-            }
-          }
-
-          if (Number.isFinite(baseZoom) && baseZoom > 0) {
-            const minimumZoom = currentPage.infiniteWhiteboard
-              ? baseZoom * 0.25
-              : baseZoom;
-
-            const maximumZoom = baseZoom * 4;
-
-            if (next.z < minimumZoom || next.z > maximumZoom) {
-              return prev;
-            }
-          }
-        }
-
-        const presentationWidthLocal = currentPresentationPageRef.current?.scaledWidth || 0;
-        const presentationHeightLocal = currentPresentationPageRef.current?.scaledHeight || 0;
-
-        // Adjust camera position to ensure it stays within bounds
-        const panned = next?.id?.includes('camera') && (prev.x !== next.x || prev.y !== next.y);
-        if (panned && !currentPresentationPageRef.current?.infiniteWhiteboard) {
-          // Horizontal bounds check
-          if (next.x > 0) {
-            newNext.x = 0;
-          } else if (next.x < -(presentationWidthLocal - viewportWidth)) {
-            newNext.x = -(presentationWidthLocal - viewportWidth);
-          }
-
-          // Vertical bounds check
-          if (next.y > 0) {
-            newNext.y = 0;
-          } else if (next.y < -(presentationHeightLocal - viewportHeight)) {
-            newNext.y = -(presentationHeightLocal - viewportHeight);
-          }
-        }
+        if (next?.id === `camera:${editor.getCurrentPageId()}`) return cameraRef.current.limit(next);
 
         return newNext;
       };
@@ -1903,9 +1309,13 @@ const Whiteboard = React.memo((props) => {
       setInitialWhiteboardTool(editor, toolbarSavedState);
     }
 
+    showPageRef.current();
+    if (innerWrapperPollingFrameRef.current) {
+      cancelAnimationFrame(innerWrapperPollingFrameRef.current);
+    }
     pollInnerWrapperDimensionsUntilStable(() => {
-      adjustCameraOnMount(!isPresenterRef.current);
-    });
+      if (tlEditorRef.current === editor) cameraRef.current.ready();
+    }, undefined, innerWrapperPollingFrameRef);
 
     // New cursor hint shape: circle scaled by pointerDiameter, centered at (0,0)
     // so that useTransform's translate(x,y) places the circle center exactly on
@@ -1919,219 +1329,9 @@ const Whiteboard = React.memo((props) => {
     }
   };
 
-  const syncCameraOnPresenterZoom = (pageZoom = zoomValueRef.current) => {
-    if (
-      !tlEditorRef.current
-      || !curPageIdRef.current
-      || !currentPresentationPageRef.current
-    ) {
-      return;
-    }
-
-    let zoomLevelForReset;
-    if (fitToWidthRef.current || !initialZoomRef.current) {
-      zoomLevelForReset = calculateZoomValue(
-        currentPresentationPageRef.current.scaledWidth,
-        currentPresentationPageRef.current.scaledHeight,
-      );
-    } else {
-      zoomLevelForReset = initialZoomRef.current;
-    }
-
-    const { widthGap } = getContainerDimensions();
-
-    if (widthGap > 0) {
-      zoomLevelForReset = calculateZoomWithGapValue(
-        currentPresentationPageRef.current.scaledWidth,
-        currentPresentationPageRef.current.scaledHeight,
-        widthGap,
-      );
-    }
-
-    const zoomCamera = (zoomLevelForReset * pageZoom) / HUNDRED_PERCENT;
-    const slideShape = tlEditorRef.current.getShape(`shape:BG-${curPageIdRef.current}`);
-    const camera = tlEditorRef.current.getCamera();
-    const viewportScreenBounds = tlEditorRef.current.getViewportScreenBounds();
-    const viewportWidth = viewportScreenBounds.width;
-    const viewportHeight = viewportScreenBounds.height;
-    let newCamera;
-    const pageJustChanged = pageJustChangedRef.current;
-    if (pageJustChanged) pageJustChangedRef.current = false;
-
-    if (slideShape) {
-      const prevZoomCamera = camera.z;
-      const prevCenteredCameraX = -slideShape.x
-        + (viewportWidth - slideShape.props.w * prevZoomCamera) / (2 * prevZoomCamera);
-      const prevCenteredCameraY = -slideShape.y
-        + (viewportHeight - slideShape.props.h * prevZoomCamera) / (2 * prevZoomCamera);
-
-      const panningOffsetX = pageJustChanged ? 0 : (camera.x - prevCenteredCameraX);
-      const panningOffsetY = pageJustChanged ? 0 : (camera.y - prevCenteredCameraY);
-
-      const centeredCameraX = -slideShape.x
-        + (viewportWidth - slideShape.props.w * zoomCamera) / (2 * zoomCamera);
-      const centeredCameraY = -slideShape.y
-        + (viewportHeight - slideShape.props.h * zoomCamera) / (2 * zoomCamera);
-
-      // A page change always restores that page's server-backed position. This
-      // includes fit-to-width, whose toolbar zoom is intentionally 100%.
-      if (pageJustChanged) {
-        newCamera = {
-          x: currentPresentationPageRef.current.xOffset,
-          y: currentPresentationPageRef.current.yOffset,
-          z: zoomCamera,
-        };
-      } else {
-        newCamera = {
-          x: centeredCameraX + panningOffsetX,
-          y: centeredCameraY + panningOffsetY,
-          z: zoomCamera,
-        };
-      }
-    } else {
-      newCamera = {
-        x: camera.x + ((viewportWidth / 2) / camera.z - (viewportWidth / 2) / zoomCamera),
-        y: camera.y + ((viewportHeight / 2) / camera.z - (viewportHeight / 2) / zoomCamera),
-        z: zoomCamera,
-      };
-    }
-
-    if (newCamera) {
-      if (pageJustChanged) {
-        setPageCamera(`page:${curPageIdRef.current}`, newCamera);
-      } else {
-        tlEditorRef.current.setCamera(newCamera, { duration: 175 });
-      }
-    }
-  };
-
-  const syncCameraWithPresentationArea = () => {
-    if (
-      !tlEditorRef.current
-      || !currentPresentationPageRef.current
-      || presentationAreaWidth <= 0
-      || presentationAreaHeight <= 0
-      // The remounted editor's mount restores this page; a sync now would write and
-      // publish a camera that the restore replaces.
-      || getPendingPageRestore()
-    ) {
-      return;
-    }
-
-    const currentZoom = zoomValueRef.current || HUNDRED_PERCENT;
-    const {
-      scaledWidth,
-      scaledHeight,
-      scaledViewBoxWidth,
-      scaledViewBoxHeight,
-    } = currentPresentationPageRef.current || {};
-
-    if (scaledWidth <= 0 || scaledHeight <= 0) {
-      return;
-    }
-
-    const baseZoom = calculateZoomValue(scaledWidth, scaledHeight);
-
-    // Use the actual stored zoom ratio for this page if available (preserves wheel zoom
-    // across slide switches). The ratio is zoom-level-independent so it scales correctly
-    // on resize. Fall back to toolbar zoom for first-visit or untracked pages.
-    const pageKey = `${presentationIdRef.current}_${curPageIdRef.current}`;
-    const storedZoomRatio = pageActualZoomRatioRef.current[pageKey];
-    let adjustedZoom = storedZoomRatio !== undefined
-      ? storedZoomRatio * baseZoom
-      : (baseZoom * currentZoom) / HUNDRED_PERCENT;
-
-    if (isPresenter) {
-      const {
-        widthGap,
-      } = getContainerDimensions();
-
-      if (widthGap > 0 && storedZoomRatio === undefined) {
-        const gapZoom = (
-          calculateZoomWithGapValue(
-            scaledWidth,
-            scaledHeight,
-            widthGap,
-          ) || HUNDRED_PERCENT
-        );
-        adjustedZoom = (gapZoom * currentZoom) / HUNDRED_PERCENT;
-      }
-
-      const camera = tlEditorRef.current.getCamera();
-      const newZ = adjustedZoom;
-
-      const updatedCurrentCam = {
-        ...camera,
-        z: newZ,
-      };
-      tlEditorRef.current.store.mergeRemoteChanges(() => {
-        tlEditorRef.current.store.put([updatedCurrentCam]);
-      });
-
-      // Remote camera updates do not trigger the user-source listener,
-      // so publish the final settled presenter view explicitly.
-      if (fitToWidthRef.current) {
-        requestAnimationFrame(() => {
-          const viewportPageBounds = tlEditorRef.current?.getViewportPageBounds();
-          if (!viewportPageBounds?.w || !viewportPageBounds?.h) {
-            return;
-          }
-
-          const settledCamera = tlEditorRef.current?.getCamera();
-          if (!settledCamera) {
-            return;
-          }
-          const settledX = settledCamera.x;
-          const settledY = settledCamera.y;
-
-          const viewedRegionW = SlideCalcUtil.calcViewedRegionWidth(
-            viewportPageBounds.w,
-            currentPresentationPageRef.current?.scaledWidth,
-          );
-          const viewedRegionH = SlideCalcUtil.calcViewedRegionHeight(
-            viewportPageBounds.h,
-            currentPresentationPageRef.current?.scaledHeight,
-          );
-
-          const forcedView = {
-            pageId: curPageIdRef.current,
-            w: Number(viewedRegionW.toFixed(6)),
-            h: Number(viewedRegionH.toFixed(6)),
-            x: Number(settledX.toFixed(6)),
-            y: Number(settledY.toFixed(6)),
-          };
-
-          if (isEqual(lastForcedViewRef.current, forcedView)) {
-            return;
-          }
-
-          lastForcedViewRef.current = forcedView;
-          zoomSlide(
-            viewedRegionW,
-            viewedRegionH,
-            settledX,
-            settledY,
-            currentPresentationPageRef.current,
-          );
-        });
-      }
-    } else {
-      const newZoom = calculateZoomValue(
-        scaledViewBoxWidth,
-        scaledViewBoxHeight,
-      );
-      const camera = tlEditorRef.current.getCamera();
-      const updatedCurrentCam = {
-        ...camera,
-        z: newZoom,
-      };
-      tlEditorRef.current.store.put([updatedCurrentCam]);
-    }
-  };
-
   useMouseEvents(
     {
-      whiteboardRef, tlEditorRef, isWheelZoomRef, isTouchZoomRef, initialZoomRef, isPresenterRef,
+      whiteboardRef, tlEditorRef, cameraRef, isTouchZoomRef, isPresenterRef,
     },
     {
       hasWBAccess: hasWBAccessRef.current,
@@ -2140,11 +1340,7 @@ const Whiteboard = React.memo((props) => {
       updateCursorPosition,
       toggleToolsAnimations,
       currentPresentationPage,
-      zoomChanger,
       setIsMouseDown,
-      setIsWheelZoom,
-      setWheelZoomTimeout,
-      isInfiniteWhiteboard,
     },
   );
 
@@ -2163,7 +1359,7 @@ const Whiteboard = React.memo((props) => {
         if (outOfBounds) return;
 
         skipToSlide(newSlideNum);
-        zoomChanger(HUNDRED_PERCENT);
+        cameraRef.current.dispatch({ type: 'forget' });
         zoomSlide(HUNDRED_PERCENT, HUNDRED_PERCENT, 0, 0);
       };
 
@@ -2227,154 +1423,31 @@ const Whiteboard = React.memo((props) => {
 
   const prevFitToWidth = usePrevious(fitToWidth);
 
+  // The order matters: who has the camera, then the room for it, then what it shows.
   React.useEffect(() => {
-    pendingPageRestoreRef.current = null;
-  }, [isPresenter]);
-
-  React.useEffect(() => {
-    zoomValueRef.current = zoomValue;
-    setPageZoomMap((prev) => ({
-      ...prev,
-      [`${presentationIdRef.current}_${curPageIdRef.current}`]: zoomValue,
-    }));
-
-    if (pageChanged) {
-      // On first mount, usePrevious returns undefined, causing a false-positive
-      // pageChanged that would call zoomChanger(100) from an empty pageZoomMap
-      // (cleared on unmount). Guard against it to preserve the toolbar zoom value
-      // after a minimize → restore cycle.
-      if (prevCurPageId === undefined) {
-        pendingPageRestoreRef.current = null;
-        prevZoomValueRef.current = zoomValue;
-        return;
-      }
-      const storedZoom = pageZoomMap[`${presentationIdRef.current}_${curPageIdRef.current}`] || HUNDRED_PERCENT;
-      incomingPageZoomRef.current = storedZoom;
-      // The editor is keyed by fitToWidth, so a page change that flips it mounts a new
-      // editor and the restore in applyPageSwap lands on the discarded one. The new
-      // editor's mount (adjustCameraOnMount) restores the page instead.
-      const remountsEditor = isPresenter
-        && prevFitToWidth !== undefined
-        && prevFitToWidth !== fitToWidth;
-      pendingPageRestoreRef.current = remountsEditor
-        ? {
-          pageId: String(curPageId),
-          zoom: storedZoom,
-          x: currentPresentationPage?.xOffset ?? 0,
-          y: currentPresentationPage?.yOffset ?? 0,
-        }
-        : null;
-      zoomChanger(storedZoom);
-      pageJustChangedRef.current = true;
-      // Keep the outgoing page's value: the incoming zoom arrives through zoomChanger and
-      // must still count as a change.
-      prevZoomValueRef.current = zoomValue;
-      return;
-    }
-
-    if (
-      tlEditorRef.current
-      && curPageIdRef.current
-      && currentPresentationPage
-      && isPresenter
-      && !isWheelZoomRef.current
-      && !isTouchZoomRef.current
-    ) {
-      if (!isMounting && prevZoomValueRef.current !== zoomValue) {
-        // The presenter zoomed before the remounted editor restored the page: that zoom
-        // wins, so the regular sync and mount take over from the restore.
-        if (getPendingPageRestore() && getPendingPageRestore().zoom !== zoomValue) {
-          pendingPageRestoreRef.current = null;
-        }
-        // A page restore owns this zoom change: either the swap already applied it, or a
-        // remounted editor will apply it on mount.
-        if (suppressNextZoomSyncRef.current || getPendingPageRestore()) {
-          suppressNextZoomSyncRef.current = false;
-        } else {
-          syncCameraOnPresenterZoom();
-        }
-      }
-    }
-    prevZoomValueRef.current = zoomValue;
-  }, [zoomValue, pageChanged, tlEditorRef.current]);
+    cameraRef.current.dispatch({ type: 'role', role: cameraRole });
+  }, [cameraRole]);
 
   React.useEffect(() => {
+    cameraRef.current.layout({
+      area: { w: presentationAreaWidth, h: presentationAreaHeight }, isFitToWidth: fitToWidth,
+    });
     if (prevFitToWidth !== undefined
       && prevFitToWidth !== fitToWidth
       && isPresenter
       && !pageChanged) {
-      zoomChanger(HUNDRED_PERCENT);
-      zoomSlide(HUNDRED_PERCENT, HUNDRED_PERCENT, 0, 0);
+      cameraRef.current.dispatch({ type: 'home' });
     }
-  }, [fitToWidth, prevFitToWidth, isPresenter, zoomChanger, zoomSlide]);
+  }, [presentationAreaWidth, presentationAreaHeight, fitToWidth]);
 
   React.useEffect(() => {
-    debouncedSetInitialZoom();
-  }, [
-    presentationAreaWidth,
-    presentationAreaHeight,
-    presentationWidth,
-    presentationHeight,
-    isPresenter,
-    presentationId,
-    fitToWidth,
-    layoutChanged,
-    pageChanged,
-  ]);
+    // Another page is shown when the swap below is done, or tldraw is mounted anew.
+    if (cameraRef.current.state.key === pageKey) showPageRef.current();
+  }, [currentPresentationPage, cameraRole, pageKey]);
 
   React.useEffect(() => {
-    if (isMountedPollingFrameRef.current !== null) {
-      cancelAnimationFrame(isMountedPollingFrameRef.current);
-    }
-    isMountedPollingFrameRef.current = requestAnimationFrame(() => {
-      pollUntilMounted(() => {
-        if (innerWrapperPollingFrameRef.current !== null) {
-          cancelAnimationFrame(innerWrapperPollingFrameRef.current);
-        }
-        innerWrapperPollingFrameRef.current = requestAnimationFrame(() => {
-          pollInnerWrapperDimensionsUntilStable(() => {
-            syncCameraWithPresentationArea();
-          }, {
-            maxTries: 120,
-            stabilityFrames: 35,
-          }, innerWrapperPollingFrameRef);
-        });
-      }, () => {
-        logger.warn(
-          { logCode: 'pollUntilMounted' },
-          'Failed to wait for component to be mounted',
-        );
-      }, isMountedPollingFrameRef);
-    });
-  }, [
-    presentationHeight, presentationWidth, presentationAreaHeight, presentationAreaWidth,
-    curPageId, presentationId,
-  ]);
-
-  React.useEffect(() => {
-    if (!isPresenter
-      && !viewerCanPan
-      && tlEditorRef.current
-      && initialViewBoxWidthRef.current
-      && initialViewBoxHeightRef.current
-      && currentPresentationPage
-      && !pageChanged
-    ) {
-      const newZoom = calculateZoomValue(
-        currentPresentationPage.scaledViewBoxWidth,
-        currentPresentationPage.scaledViewBoxHeight,
-      );
-
-      const adjustedXPos = currentPresentationPage.xOffset;
-      const adjustedYPos = currentPresentationPage.yOffset;
-
-      setCamera(
-        newZoom,
-        adjustedXPos,
-        adjustedYPos,
-      );
-    }
-  }, [currentPresentationPage, isPresenter, viewerCanPan]);
+    if (isPresenter) cameraRef.current.toolbarZoom(zoomValue);
+  }, [zoomValue, isPresenter]);
 
   React.useEffect(() => {
     if (tlEditorRef.current) {
@@ -2496,22 +1569,15 @@ const Whiteboard = React.memo((props) => {
     // ensureStoreIsUsable (inside a debounce callback, no error boundary). Creating the page
     // up front keeps the parent present regardless of gate timing.
     const ensurePageAndCamera = () => {
-      tlEditorRef.current.stopCameraAnimation();
+      cameraRef.current.stopAnimation();
       tlEditorRef.current.store.mergeRemoteChanges(() => {
         tlEditorRef.current.batch(() => {
           const pages = [];
-          const cameras = [];
           if (!tlEditorRef.current.getPage(currentPageId)) {
             pages.push(...createPage(currentPageId));
           }
-          const cameraExists = tlEditorRef.current.store.allRecords().some(
-            (record) => record.typeName === 'camera' && record.id === `camera:${currentPageId}`,
-          );
-          if (!cameraExists) {
-            cameras.push(createCamera(swapPageId, tlEditorRef.current.getCamera()?.z));
-          }
           if (pages.length) tlEditorRef.current.store.put(pages);
-          if (cameras.length) tlEditorRef.current.store.put(cameras);
+          cameraRef.current.addPage(currentPageId);
         });
       });
     };
@@ -2549,17 +1615,7 @@ const Whiteboard = React.memo((props) => {
       toggleToolbarIfNeeded();
       resetSlideState();
 
-      if (isPresenterRef.current) {
-        const incomingPageZoom = incomingPageZoomRef.current ?? zoomValueRef.current;
-        suppressNextZoomSyncRef.current = incomingPageZoom !== zoomValueRef.current;
-        pageJustChangedRef.current = true;
-        syncCameraOnPresenterZoom(incomingPageZoom);
-        incomingPageZoomRef.current = null;
-      } else {
-        pollInnerWrapperDimensionsUntilStable(() => {
-          adjustCameraOnMount(true);
-        });
-      }
+      showPageRef.current();
     };
 
     ensurePageAndCamera();
@@ -2621,11 +1677,8 @@ const Whiteboard = React.memo((props) => {
   React.useEffect(() => {
     setTldrawIsMounting(true);
     return () => {
-      isMountedRef.current = false;
-      localStorage.removeItem('initialViewBoxWidth');
-      localStorage.removeItem('initialViewBoxHeight');
-      localStorage.removeItem('pageZoomMap');
-      localStorage.removeItem('pageActualZoomRatioMap');
+      _rememberedZooms = isPresenterRef.current ? cameraRef.current.state.remembered : {};
+      cameraRef.current.detach();
       if (mountedTimeoutIdRef.current) {
         clearTimeout(mountedTimeoutIdRef.current);
       }
@@ -2773,7 +1826,6 @@ Whiteboard.propTypes = {
   whiteboardId: PropTypes.string,
   zoomSlide: PropTypes.func.isRequired,
   curPageId: PropTypes.string.isRequired,
-  presentationWidth: PropTypes.number.isRequired,
   presentationHeight: PropTypes.number.isRequired,
   zoomChanger: PropTypes.func.isRequired,
   isRTL: PropTypes.bool.isRequired,
