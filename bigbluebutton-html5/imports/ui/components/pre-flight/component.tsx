@@ -179,7 +179,7 @@ const PreFlight: React.FC<PreFlightProps> = ({
   );
   const [microphoneReady, setMicrophoneReady] = useState(false);
   const networkTest = useNetworkTest();
-  const commitCameraRef = useRef<(() => void) | null>(null);
+  const commitCameraRef = useRef<((sharing: boolean) => void) | null>(null);
   const audioModeTouched = useRef(false);
 
   useEffect(() => {
@@ -262,7 +262,7 @@ const PreFlight: React.FC<PreFlightProps> = ({
     const willShareCamera = shareCamera && !cameraFailed;
 
     setPreFlightShareCamera(willShareCamera);
-    if (willShareCamera) commitCameraRef.current?.();
+    if (!cameraFailed) commitCameraRef.current?.(willShareCamera);
 
     if (roomModeChoiceRef) {
       // A pick whose panel went away (another moderator set the mode) is not applied.

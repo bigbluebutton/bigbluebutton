@@ -39,6 +39,12 @@ test.describe.parallel('Pre-flight', { tag: '@ci' }, () => {
     await preFlight.picksDevicesInTheSetupPanel();
   });
 
+  test('Saves a camera picked while off only on the join', async ({ browser, context }, testInfo) => {
+    const preFlight = new PreFlight(browser, context);
+    await preFlight.createMeetingWithoutModerator({ testInfo });
+    await preFlight.savesCameraPickedWhileOffOnJoin();
+  });
+
   test('Changes settings before joining', async ({ browser, context }, testInfo) => {
     const preFlight = new PreFlight(browser, context);
     await preFlight.createMeetingWithoutModerator({ testInfo });
@@ -128,6 +134,12 @@ test.describe.parallel('Pre-flight: faults and denials', { tag: '@nightly' }, ()
     const preFlight = new PreFlight(browser, context);
     await preFlight.createMeetingWithoutModerator({ testInfo });
     await preFlight.recommitsSetupOnStalledJoinRetry();
+  });
+
+  test('Keeps the saved camera on a join with the camera off and no pick', async ({ browser, context }, testInfo) => {
+    const preFlight = new PreFlight(browser, context);
+    await preFlight.createMeetingWithoutModerator({ testInfo });
+    await preFlight.keepsSavedCameraWithoutPick();
   });
 
   test('Guest denial within the pre-flight', async ({ browser, context, page }, testInfo) => {
