@@ -369,7 +369,7 @@ settings:
   - key: maxBigPdfPageSize
     default: "2000000"
     reader: presentationFileProcessor.maxBigPdfPageSize
-    effect: the size over which a page cut out of a PDF is rewritten with Ghostscript before its slide is made
+    effect: "the size over which the PDF kept for a page (pages/page-<pageId>.pdf) is rewritten with Ghostscript; the slide is made from the uploaded PDF"
     outcome: gap
     ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
     note: presentation.conversion.big-page, under tight-limits (50000), shows such a page still converts, with its text, but not that it was rewritten

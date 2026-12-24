@@ -64,7 +64,7 @@ FROM base AS bbb-web
 # that its image installs.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends openjdk-21-jre-headless zip unzip imagemagick \
-      libmagickcore-6.q16-7-extra poppler-utils ghostscript psmisc fonts-crosextra-carlito \
+      libmagickcore-6.q16-7-extra poppler-utils ghostscript qpdf psmisc fonts-crosextra-carlito \
       fonts-crosextra-caladea fonts-noto file potrace \
       fonts-arkpandora fonts-noto-cjk fonts-liberation \
       libcairo2 libx11-xcb1 libxinerama1 libxslt1.1 libxt6 \
