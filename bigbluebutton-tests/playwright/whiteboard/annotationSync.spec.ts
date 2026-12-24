@@ -20,6 +20,7 @@ type ShapeEditor = {
   updateShapes: (shapes: unknown[]) => void;
   deleteShapes: (ids: string[]) => void;
   mark: (id: string) => void;
+  setCurrentTool: (id: string) => void;
   undo: () => void;
 };
 
@@ -184,6 +185,60 @@ test.describe.parallel('Annotation sync', { tag: '@ci' }, () => {
     const shapes = await expectEveryoneHasShapesOfPresenter(context);
     expect(shapes).toHaveLength(1);
     expect(shapes[0].props.text).toBe('one');
+  });
+
+  test("Moving a shape keeps another user's change that arrived while the browser was busy", async () => {
+    const { modPage, userPage } = users;
+    await modPage.waitAndClick(e.multiUsersWhiteboardOn);
+    await userPage.waitForSelector(e.wbSelectTool, ELEMENT_WAIT_LONGER_TIME);
+    // Not by clicking: the notifications cover the button.
+    for (const testPage of [userPage, modPage]) {
+      await onEditor(testPage, ({ editor }) => editor.setCurrentTool('select'), null);
+    }
+    await onEditor(
+      userPage,
+      ({ editor }) =>
+        editor.createShapes([
+          { id: 'shape:sync-moved', type: 'geo', x: 200, y: 200, props: { w: 100, h: 100, color: 'black' } },
+          { id: 'shape:sync-other', type: 'geo', x: 500, y: 200, props: { w: 100, h: 100, color: 'black' } },
+        ]),
+      null,
+    );
+    await letChangesOut(userPage);
+    await expectSameShapes(userPage, [modPage]);
+
+    // Both changes reach the presenter, in separate messages, before their client can render.
+    const busy = modPage.page.evaluate(() => {
+      const end = performance.now() + 6000;
+      while (performance.now() < end);
+    });
+    for (const id of ['shape:sync-moved', 'shape:sync-other']) {
+      await onEditor(
+        userPage,
+        ({ editor, arg }) => editor.updateShapes([{ id: arg, type: 'geo', props: { color: 'red' } }]),
+        id,
+      );
+      await letChangesOut(userPage);
+      await userPage.page.waitForTimeout(1500);
+    }
+    await busy;
+    const colorOn = async (testPage: Page, id: string) =>
+      (await shapesOn(testPage)).find((shape) => shape.id === id)?.props.color;
+    await expect.poll(() => colorOn(modPage, 'shape:sync-other'), { timeout: ELEMENT_WAIT_LONGER_TIME }).toBe('red');
+
+    await onEditor(
+      modPage,
+      ({ editor }) => editor.updateShapes([{ id: 'shape:sync-moved', type: 'geo', x: 240 }]),
+      null,
+    );
+    await letChangesOut(modPage);
+    await expect
+      .poll(async () => (await shapesOn(userPage)).find(({ id }) => id === 'shape:sync-moved')?.x, {
+        timeout: ELEMENT_WAIT_LONGER_TIME,
+      })
+      .toBe(240);
+    expect(await colorOn(userPage, 'shape:sync-moved'), 'should keep the colour the attendee chose').toBe('red');
+    await expectSameShapes(userPage, [modPage]);
   });
 
   test('Moving a stroke does not send its points again', async () => {
