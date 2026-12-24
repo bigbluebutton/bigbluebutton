@@ -8,7 +8,6 @@ import {
   queryDocument,
   runMutation,
   runQuery,
-  stringVarMutation,
   typedVarMutation,
 } from '../core/apolloProbe';
 import { ELEMENT_WAIT_EXTRA_LONG_TIME, ELEMENT_WAIT_LONGER_TIME, ELEMENT_WAIT_TIME } from '../core/constants';
@@ -80,10 +79,17 @@ interface SetRoomModeOutcome {
   errors: string[];
 }
 
-// The action answers true once it has queued the change.
-const setRoomMode = async (page: Page, roomMode: string): Promise<SetRoomModeOutcome> => {
-  const result: MutationResult = await runMutation(page.page, stringVarMutation('meetingSetRoomMode', { roomMode }));
-  return { accepted: result.data?.meetingSetRoomMode === true, errors: result.errors };
+// A mode applied over whatever the room has, with no setting changed. The action answers
+// true once it has queued the change.
+export const setRoomMode = async (page: Page, roomMode: string): Promise<SetRoomModeOutcome> => {
+  const result: MutationResult = await runMutation(
+    page.page,
+    typedVarMutation('meetingApplyRoomMode', {
+      roomMode: { type: 'String!', value: roomMode },
+      settings: { type: 'json!', value: {} },
+    }),
+  );
+  return { accepted: result.data?.meetingApplyRoomMode === true, errors: result.errors };
 };
 
 export const expectRoomMode = async (page: Page, expected: string, message: string): Promise<void> => {
@@ -121,6 +127,16 @@ export const expectRoomModeStable = async (page: Page, expected: string, message
     // eslint-disable-next-line no-await-in-loop
     await page.page.waitForTimeout(ROOM_MODE_SAMPLE_INTERVAL);
   }
+};
+
+// The action cannot read the room's disabled features, so it answers true and akka
+// refuses the mode in a room created with disabledFeatures=roomModes or preFlight.
+export const expectRoomModeRefusedWhenDisabled = async (page: Page, disabled: string): Promise<void> => {
+  expect(await setRoomMode(page, 'class'), 'should hand the room mode over to the server').toEqual({
+    accepted: true,
+    errors: [],
+  });
+  await expectRoomModeStable(page, '', `should keep the room unconfigured with ${disabled} disabled`);
 };
 
 const APOLLO_EXPOSURE_SKIP_REASON =

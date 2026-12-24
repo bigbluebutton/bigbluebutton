@@ -44,6 +44,14 @@ export const PRE_FLIGHT_CREATE_PARAMETER = 'muteOnStart=false';
 // when the guest joins.
 export const GUEST_LOBBY_CREATE_PARAMETER = `${PRE_FLIGHT_CREATE_PARAMETER}&guestPolicy=ASK_MODERATOR`;
 
+// Create parameters that turn the pre-flight or the room modes off for the room.
+export const PRE_FLIGHT_DISABLED_CREATE_PARAMETER = `${PRE_FLIGHT_CREATE_PARAMETER}&disabledFeatures=preFlight`;
+export const ROOM_MODES_DISABLED_CREATE_PARAMETER = `${PRE_FLIGHT_CREATE_PARAMETER}&disabledFeatures=roomModes`;
+
+export const PRE_FLIGHT_ON_JOIN_PARAMETER = 'userdata-bbb_pre_flight=true';
+
+export const ROOM_MODES_ON_JOIN_PARAMETER = `${PRE_FLIGHT_ON_JOIN_PARAMETER}&userdata-bbb_pre_flight_room_modes=true`;
+
 export const NO_PRE_FLIGHT_INIT_OPTIONS: InitOptionsProps = {
   clientSettingsOverrides: PRE_FLIGHT_DISABLED_SETTINGS_OVERRIDE,
 };

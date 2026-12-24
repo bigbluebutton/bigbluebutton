@@ -161,6 +161,11 @@ const RecordingIndicator: React.FC<RecordingIndicatorProps> = ({
   // clicked; the button stays expanded for that whole time.
   const [isRecordingModalOpen, setIsRecordingModalOpen] = useState(false);
 
+  // Without the button, the confirmation must not come back by itself with it.
+  useEffect(() => {
+    if (!showButton) setIsRecordingModalOpen(false);
+  }, [showButton]);
+
   const closeRecordingConfirmation = useCallback(() => {
     setIsRecordingModalOpen(false);
   }, [setIsRecordingModalOpen]);
@@ -452,6 +457,7 @@ const RecordingIndicatorContainer: React.FC = () => {
     notifyRecordingIsOn: meeting.notifyRecordingIsOn,
     notifyRecordingAppend: meeting.notifyRecordingAppend,
     recordingPolicies: meeting.recordingPolicies,
+    roomConfig: meeting.roomConfig,
   }));
 
   const [timeSync] = useTimeSync();
@@ -498,7 +504,10 @@ const RecordingIndicatorContainer: React.FC = () => {
 
   return (
     <RecordingIndicator
-      allowStartStopRecording={currentMeeting?.recordingPolicies?.allowStartStopRecording ?? false}
+      allowStartStopRecording={Service.isStartStopRecordingAllowed(
+        currentMeeting?.recordingPolicies,
+        currentMeeting?.roomConfig,
+      )}
       autoStartRecording={currentMeeting?.recordingPolicies?.autoStartRecording ?? false}
       record={currentMeeting?.recordingPolicies?.record ?? false}
       recording={meetingRecording?.isRecording ?? false}

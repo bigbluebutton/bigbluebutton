@@ -16,7 +16,12 @@ trait ChangeLockSettingsInMeetingCmdMsgHdlr extends RightsManagementTrait {
 
   val outGW: OutMsgRouter
 
-  def handleSetLockSettings(msg: ChangeLockSettingsInMeetingCmdMsg): Unit = {
+  // notify = false: see ApplyRoomModeCmdMsgHdlr.
+  def handleSetLockSettings(msg: ChangeLockSettingsInMeetingCmdMsg, notify: Boolean = true): Unit = {
+    def sendNotice(notifyEvent: BbbCommonEnvCoreMsg): Unit = if (notify) {
+      outGW.send(notifyEvent)
+      NotificationDAO.insert(notifyEvent)
+    }
 
     if (permissionFailed(PermissionCheck.MOD_LEVEL, PermissionCheck.VIEWER_LEVEL, liveMeeting.users2x, msg.header.userId)) {
       val meetingId = liveMeeting.props.meetingProp.intId
@@ -77,8 +82,7 @@ trait ChangeLockSettingsInMeetingCmdMsgHdlr extends RightsManagementTrait {
               "Label to disable cam notification",
               Map()
             )
-            outGW.send(notifyEvent)
-            NotificationDAO.insert(notifyEvent)
+            sendNotice(notifyEvent)
 
             LockSettingsUtil.enforceCamLockSettingsForAllUsers(liveMeeting, outGW)
           } else {
@@ -90,8 +94,7 @@ trait ChangeLockSettingsInMeetingCmdMsgHdlr extends RightsManagementTrait {
               "Label to enable cam notification",
               Map()
             )
-            outGW.send(notifyEvent)
-            NotificationDAO.insert(notifyEvent)
+            sendNotice(notifyEvent)
           }
         }
 
@@ -105,8 +108,7 @@ trait ChangeLockSettingsInMeetingCmdMsgHdlr extends RightsManagementTrait {
               "Label to disable mic notification",
               Map()
             )
-            outGW.send(notifyEvent)
-            NotificationDAO.insert(notifyEvent)
+            sendNotice(notifyEvent)
             VoiceUsers.findAll(liveMeeting.voiceUsers) foreach { vu =>
               if (vu.intId.startsWith(IntIdPrefixType.DIAL_IN)) { // only Dial-in users need this
                 val eventExplicitLock = buildLockMessage(liveMeeting.props.meetingProp.intId, vu.intId, msg.body.setBy, settings.disableMic)
@@ -123,8 +125,7 @@ trait ChangeLockSettingsInMeetingCmdMsgHdlr extends RightsManagementTrait {
               "Label to enable mic notification",
               Map()
             )
-            outGW.send(notifyEvent)
-            NotificationDAO.insert(notifyEvent)
+            sendNotice(notifyEvent)
           }
         }
 
@@ -138,8 +139,7 @@ trait ChangeLockSettingsInMeetingCmdMsgHdlr extends RightsManagementTrait {
               "Label to disable private chat notification",
               Map()
             )
-            outGW.send(notifyEvent)
-            NotificationDAO.insert(notifyEvent)
+            sendNotice(notifyEvent)
           } else {
             val notifyEvent = MsgBuilder.buildNotifyAllInMeetingEvtMsg(
               liveMeeting.props.meetingProp.intId,
@@ -149,8 +149,7 @@ trait ChangeLockSettingsInMeetingCmdMsgHdlr extends RightsManagementTrait {
               "Label to enable private chat notification",
               Map()
             )
-            outGW.send(notifyEvent)
-            NotificationDAO.insert(notifyEvent)
+            sendNotice(notifyEvent)
           }
         }
 
@@ -164,8 +163,7 @@ trait ChangeLockSettingsInMeetingCmdMsgHdlr extends RightsManagementTrait {
               "Label to disable public chat notification",
               Map()
             )
-            outGW.send(notifyEvent)
-            NotificationDAO.insert(notifyEvent)
+            sendNotice(notifyEvent)
           } else {
             val notifyEvent = MsgBuilder.buildNotifyAllInMeetingEvtMsg(
               liveMeeting.props.meetingProp.intId,
@@ -175,8 +173,7 @@ trait ChangeLockSettingsInMeetingCmdMsgHdlr extends RightsManagementTrait {
               "Label to enable public chat notification",
               Map()
             )
-            outGW.send(notifyEvent)
-            NotificationDAO.insert(notifyEvent)
+            sendNotice(notifyEvent)
           }
         }
 
@@ -190,8 +187,7 @@ trait ChangeLockSettingsInMeetingCmdMsgHdlr extends RightsManagementTrait {
               "Label to disable shared notes notification",
               Map()
             )
-            outGW.send(notifyEvent)
-            NotificationDAO.insert(notifyEvent)
+            sendNotice(notifyEvent)
           } else {
             val notifyEvent = MsgBuilder.buildNotifyAllInMeetingEvtMsg(
               liveMeeting.props.meetingProp.intId,
@@ -201,8 +197,7 @@ trait ChangeLockSettingsInMeetingCmdMsgHdlr extends RightsManagementTrait {
               "Label to enable shared notes notification",
               Map()
             )
-            outGW.send(notifyEvent)
-            NotificationDAO.insert(notifyEvent)
+            sendNotice(notifyEvent)
           }
         }
 
@@ -216,8 +211,7 @@ trait ChangeLockSettingsInMeetingCmdMsgHdlr extends RightsManagementTrait {
               "Label to disable user list notification",
               Map()
             )
-            outGW.send(notifyEvent)
-            NotificationDAO.insert(notifyEvent)
+            sendNotice(notifyEvent)
           } else {
             val notifyEvent = MsgBuilder.buildNotifyAllInMeetingEvtMsg(
               liveMeeting.props.meetingProp.intId,
@@ -227,8 +221,7 @@ trait ChangeLockSettingsInMeetingCmdMsgHdlr extends RightsManagementTrait {
               "Label to enable user list notification",
               Map()
             )
-            outGW.send(notifyEvent)
-            NotificationDAO.insert(notifyEvent)
+            sendNotice(notifyEvent)
           }
         }
 
@@ -250,8 +243,7 @@ trait ChangeLockSettingsInMeetingCmdMsgHdlr extends RightsManagementTrait {
             messageDescription,
             Map()
           )
-          outGW.send(notifyEvent)
-          NotificationDAO.insert(notifyEvent)
+          sendNotice(notifyEvent)
         }
 
         val routing = Routing.addMsgToClientRouting(
