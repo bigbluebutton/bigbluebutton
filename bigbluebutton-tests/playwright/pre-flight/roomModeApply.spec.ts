@@ -24,9 +24,14 @@ test.describe.parallel('Room mode applied after the join', { tag: '@ci' }, () =>
     });
   });
 
-  test('The room opens once the mode is recorded, settings first', async ({ browser, context, page }, testInfo) => {
+  test('The room opens once the mode is applied, all at once', async ({ browser, context, page }, testInfo) => {
     const apply = new RoomModeApply(browser, context);
-    await apply.holdsRoomUntilModeRecorded(page, { testInfo });
+    await apply.holdsRoomUntilModeApplied(page, { testInfo });
+  });
+
+  test('A viewer in the room gets one notice for the mode', async ({ browser, context, page }, testInfo) => {
+    const apply = new RoomModeApply(browser, context);
+    await apply.noticesApplyOnce(page, { testInfo });
   });
 
   test('A mode set by another moderator is not overwritten', async ({ browser, context, page }, testInfo) => {
@@ -42,9 +47,9 @@ test.describe.parallel('Room mode applied after the join', { tag: '@ci' }, () =>
 
 // Fault injection, races and edge cases: out of the per-PR gates, run by `npm run test-nightly`.
 test.describe.parallel('Room mode applied after the join: faults and races', { tag: '@nightly' }, () => {
-  test('Nothing more is sent once the deadline passes', async ({ browser, context, page }, testInfo) => {
+  test('An apply released after the deadline lands whole', async ({ browser, context, page }, testInfo) => {
     const apply = new RoomModeApply(browser, context);
-    await apply.sendsNothingAfterDeadline(page, { testInfo });
+    await apply.landsWholeAfterDeadline(page, { testInfo });
   });
 
   test('The room opens with no mode when applying fails or hangs', async ({ browser, context, page }, testInfo) => {
@@ -57,8 +62,45 @@ test.describe.parallel('Room mode applied after the join: faults and races', { t
     });
   });
 
+  test('An apply answered with an error still lands and is not logged as failed', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    const apply = new RoomModeApply(browser, context);
+    await apply.landsWhenAnsweredWithError(page, { testInfo });
+  });
+
+  test('A moderator who closed the tab does not keep the pick out', async ({ browser, context, page }, testInfo) => {
+    const apply = new RoomModeApply(browser, context);
+    await apply.appliesAfterModeratorClosedTab(page, { testInfo });
+  });
+
   test('A mode set during the join is not overwritten', async ({ browser, context, page }, testInfo) => {
     const apply = new RoomModeApply(browser, context);
     await apply.keepsModeSetDuringJoin(page, { testInfo });
+  });
+
+  test('A mode set during the join to the one picked is said to be in use', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    const apply = new RoomModeApply(browser, context);
+    await apply.keepsModeSetDuringJoin(page, { testInfo }, 'class');
+  });
+
+  test('A pick with edits for the mode in use is handed to the tab', async ({ browser, context, page }, testInfo) => {
+    const apply = new RoomModeApply(browser, context);
+    await apply.keepsModeSetDuringJoin(page, { testInfo }, 'class', true);
+  });
+
+  test('A claim that loses changes nothing and hands the pick to the tab', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    const apply = new RoomModeApply(browser, context);
+    await apply.refusesLosingClaim(page, { testInfo });
   });
 });

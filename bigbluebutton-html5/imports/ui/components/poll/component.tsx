@@ -32,7 +32,7 @@ import SessionStorage from '/imports/ui/services/storage/session';
 import { useStorageKey } from '../../services/storage/hooks';
 import QuizAndPollTabSelector from './components/QuizAndPollTabSelector';
 import InfoBox from './components/InfoBox';
-import { useIsQuizEnabled } from '../../services/features';
+import { useIsPollingEnabled, useIsQuizEnabled } from '../../services/features';
 
 const intlMessages = defineMessages({
   pollPaneTitle: {
@@ -229,6 +229,7 @@ const PollCreationPanel: React.FC<PollCreationPanelProps> = ({
   hasPoll,
 }) => {
   const POLL_SETTINGS = window.meetingClientSettings.public.poll;
+  const isPollingEnabled = useIsPollingEnabled();
   const isQuizEnabled = useIsQuizEnabled();
   const ALLOW_CUSTOM_INPUT = POLL_SETTINGS.allowCustomResponseInput;
   const MAX_CUSTOM_FIELDS = POLL_SETTINGS.maxCustom;
@@ -236,7 +237,9 @@ const PollCreationPanel: React.FC<PollCreationPanelProps> = ({
   const intl = useIntl();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [customInput, setCustomInput] = React.useState(false);
-  const [isQuiz, setIsQuiz] = React.useState(false);
+  const [isQuizDraft, setIsQuizDraft] = React.useState(false);
+  // Quizzes can be turned off with a draft open, which then goes on as a poll.
+  const isQuiz = isQuizEnabled && isQuizDraft;
   const [question, setQuestion] = useState<string[] | string>('');
   const [questionAndOptions, setQuestionAndOptions] = useState<string[] | string>('');
   const [optList, setOptList] = useState<Array<{key: string, val: string}>>([]);
@@ -252,6 +255,10 @@ const PollCreationPanel: React.FC<PollCreationPanelProps> = ({
   }>({ text: '', index: -1 });
 
   const { closePanel } = usePanelClose(PANELS.POLL);
+  // With polls turned off, the panel only stays to end a running poll.
+  useEffect(() => {
+    if (!isPollingEnabled && !hasPoll) closePanel();
+  }, [isPollingEnabled, hasPoll]);
   // Set by the Cancel action so the unmount effect below knows not to persist the draft.
   const discardedRef = useRef(false);
 
@@ -271,7 +278,7 @@ const PollCreationPanel: React.FC<PollCreationPanelProps> = ({
     setQuestion('');
     setQuestionAndOptions('');
     setCorrectAnswer({ text: '', index: -1 });
-    setIsQuiz(false);
+    setIsQuizDraft(false);
     setCustomInput(false);
     setSecretPoll(false);
     setMultipleResponse(false);
@@ -316,7 +323,7 @@ const PollCreationPanel: React.FC<PollCreationPanelProps> = ({
           ? pollTypes.Letter
           : pollType,
       );
-      setIsQuiz(isQuiz);
+      setIsQuizDraft(isQuiz);
       if (answers.length) {
         // @ts-ignore
         setOptList(answers.map((answer) => ({ key: pollTypesKeys[answer] ?? answer, val: answer })));
@@ -477,7 +484,7 @@ const PollCreationPanel: React.FC<PollCreationPanelProps> = ({
       setSecretPoll(secretPoll);
       setType(type);
       setWarning(warning);
-      setIsQuiz(isQuiz);
+      setIsQuizDraft(isQuiz);
       setCorrectAnswer({
         text: correctAnswer.text,
         index: correctAnswer.index === -1
@@ -667,7 +674,7 @@ const PollCreationPanel: React.FC<PollCreationPanelProps> = ({
             <QuizAndPollTabSelector
               isQuiz={isQuiz}
               onTabChange={(isQuiz: boolean) => {
-                setIsQuiz(isQuiz);
+                setIsQuizDraft(isQuiz);
                 if (isQuiz) {
                   setMultipleResponse(false);
                   setSecretPoll(false);

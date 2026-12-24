@@ -33,11 +33,15 @@ const RecordingContainer: React.FC<RecordingContainerProps> = (props) => {
     data: currentMeetingData,
   } = useMeeting((m) => ({
     recordingPolicies: m.recordingPolicies,
+    roomConfig: m.roomConfig,
   }));
 
   const recording = recordingData?.meeting_recording[0]?.isRecording ?? false;
   const time = recordingData?.meeting_recording[0]?.previousRecordedTimeInSeconds ?? 0;
-  const allowStartStopRecording = currentMeetingData?.recordingPolicies?.allowStartStopRecording ?? false;
+  const allowStartStopRecording = Service.isStartStopRecordingAllowed(
+    currentMeetingData?.recordingPolicies,
+    currentMeetingData?.roomConfig,
+  );
 
   const toggleRecording = React.useCallback(() => {
     setRecordingStatus({
