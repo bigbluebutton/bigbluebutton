@@ -9,7 +9,7 @@ import { getProbeStats, ProbeStats } from './verdict';
  */
 export interface RelayLoop {
   measureQuality: () => Promise<ProbeStats | null>;
-  // Null when the browser reported no video at all.
+  // Null when nothing at all was measured.
   measureBandwidth: () => Promise<number | null>;
   close: () => void;
 }
@@ -25,10 +25,13 @@ const PROBE_MAX_DURATION = 7000;
 const PROBE_GRACE = 1500;
 
 const VIDEO_DURATION = 6000;
-const VIDEO_SAMPLE_INTERVAL = 250;
+const DATA_DURATION = 3000;
+const DATA_CHUNK_BYTES = 16 * 1024;
+const DATA_BUFFER_BYTES = 256 * 1024;
+const SAMPLE_INTERVAL = 250;
 // The figure is the best stretch of this length: the congestion control starts
 // low and backs off at times, and a link never delivers more than it can.
-const VIDEO_WINDOW = 1500;
+const RATE_WINDOW = 1500;
 // Past this the answer is known, and the test ends early.
 export const BANDWIDTH_MAX_MBPS = 4;
 const VIDEO_MAX_BITRATE = 5_000_000;
@@ -151,38 +154,71 @@ const getVideoBytesReceived = async (pc: RTCPeerConnection): Promise<number> => 
   return bytes;
 };
 
-/**
- * Sends video, as a camera would: a data channel's congestion control gives up
- * most of the link on a little loss or jitter, which video does not. The loop
- * goes both ways, so the slower direction sets the figure.
- */
-const probeBandwidth = async (
+// The best rate, in Mbps, that a growing byte count reaches over RATE_WINDOW.
+const measureRate = async (
+  getBytes: () => number | Promise<number>,
+  duration: number,
+  signal: AbortSignal,
+): Promise<number> => {
+  const startedAt = performance.now();
+  const samples = [{ at: startedAt, bytes: await getBytes() }];
+  let best = 0;
+
+  while (performance.now() - startedAt < duration && best < BANDWIDTH_MAX_MBPS) {
+    // eslint-disable-next-line no-await-in-loop
+    await wait(SAMPLE_INTERVAL, signal);
+    // eslint-disable-next-line no-await-in-loop
+    const sample = { at: performance.now(), bytes: await getBytes() };
+    samples.push(sample);
+    const from = samples.filter(({ at }) => sample.at - at >= RATE_WINDOW).pop();
+    if (from) {
+      best = Math.max(best, ((sample.bytes - from.bytes) * 8) / 1000 / (sample.at - from.at));
+    }
+  }
+
+  return best;
+};
+
+// Sends video, as a camera would.
+const probeVideoRate = async (
   sender: RTCRtpSender,
   receiver: RTCPeerConnection,
   signal: AbortSignal,
-): Promise<number | null> => {
+): Promise<number> => {
   const noise = createNoiseTrack();
   try {
     await sender.replaceTrack(noise.track);
-    const startedAt = performance.now();
-    const samples = [{ at: startedAt, bytes: await getVideoBytesReceived(receiver) }];
-    let best = 0;
-
-    while (performance.now() - startedAt < VIDEO_DURATION && best < BANDWIDTH_MAX_MBPS) {
-      // eslint-disable-next-line no-await-in-loop
-      await wait(VIDEO_SAMPLE_INTERVAL, signal);
-      // eslint-disable-next-line no-await-in-loop
-      const sample = { at: performance.now(), bytes: await getVideoBytesReceived(receiver) };
-      samples.push(sample);
-      const from = samples.filter(({ at }) => sample.at - at >= VIDEO_WINDOW).pop();
-      if (from) {
-        best = Math.max(best, ((sample.bytes - from.bytes) * 8) / 1000 / (sample.at - from.at));
-      }
-    }
-
-    return best > 0 ? best : null;
+    return await measureRate(() => getVideoBytesReceived(receiver), VIDEO_DURATION, signal);
   } finally {
     noise.stop();
+    sender.replaceTrack(null).catch(() => {});
+  }
+};
+
+const probeDataRate = async (
+  sender: RTCDataChannel,
+  receiver: RTCDataChannel,
+  signal: AbortSignal,
+): Promise<number> => {
+  const chunk = new ArrayBuffer(DATA_CHUNK_BYTES);
+  let receivedBytes = 0;
+  const onMessage = ({ data }: MessageEvent<ArrayBuffer>) => { receivedBytes += data.byteLength; };
+  const fill = () => {
+    while (sender.readyState === 'open' && sender.bufferedAmount < DATA_BUFFER_BYTES) {
+      sender.send(chunk);
+    }
+  };
+  receiver.addEventListener('message', onMessage);
+  // eslint-disable-next-line no-param-reassign
+  sender.bufferedAmountLowThreshold = DATA_BUFFER_BYTES / 2;
+  sender.addEventListener('bufferedamountlow', fill);
+
+  try {
+    fill();
+    return await measureRate(() => receivedBytes, DATA_DURATION, signal);
+  } finally {
+    receiver.removeEventListener('message', onMessage);
+    sender.removeEventListener('bufferedamountlow', fill);
   }
 };
 
@@ -234,15 +270,16 @@ const openRelayLoop = async (
   forwardCandidates(far, near);
 
   // Negotiated: both ends exist up front, so nothing sent early is missed.
-  const openChannel = (pc: RTCPeerConnection) => {
-    const channel = pc.createDataChannel('probe', {
-      negotiated: true, id: 0, ordered: false, maxRetransmits: 0,
-    });
+  const openChannel = (pc: RTCPeerConnection, label: string, init: RTCDataChannelInit) => {
+    const channel = pc.createDataChannel(label, { negotiated: true, ...init });
     channel.binaryType = 'arraybuffer';
     return channel;
   };
-  const nearChannel = openChannel(near);
-  const farChannel = openChannel(far);
+  const probeInit = { id: 0, ordered: false, maxRetransmits: 0 };
+  const nearProbe = openChannel(near, 'probe', probeInit);
+  const farProbe = openChannel(far, 'probe', probeInit);
+  const nearBulk = openChannel(near, 'bulk', { id: 1 });
+  const farBulk = openChannel(far, 'bulk', { id: 1 });
   // Idle until the bandwidth is measured, so it does not disturb the quality.
   const { sender: videoSender } = near.addTransceiver('video', {
     direction: 'sendonly',
@@ -256,7 +293,7 @@ const openRelayLoop = async (
     await near.setRemoteDescription(
       withVideoStartBitrate(far.localDescription as RTCSessionDescription),
     );
-    await Promise.all([nearChannel, farChannel].map(whenOpen));
+    await Promise.all([nearProbe, farProbe, nearBulk, farBulk].map(whenOpen));
   };
 
   const timer = new AbortController();
@@ -281,8 +318,18 @@ const openRelayLoop = async (
   }
 
   return {
-    measureQuality: () => probeQuality(nearChannel, farChannel, signal),
-    measureBandwidth: () => probeBandwidth(videoSender, far, signal),
+    measureQuality: () => probeQuality(nearProbe, farProbe, signal),
+    // Both only ever understate the link, so the higher one stands. A data
+    // channel gives up most of it on a little loss or jitter, where video does
+    // not; but Firefox takes longer than this to bring video up to speed. The
+    // loop goes both ways, so the slower direction sets the figure.
+    measureBandwidth: async () => {
+      const videoRate = await probeVideoRate(videoSender, far, signal);
+      const rate = videoRate >= BANDWIDTH_MAX_MBPS
+        ? videoRate
+        : Math.max(videoRate, await probeDataRate(nearBulk, farBulk, signal));
+      return rate > 0 ? rate : null;
+    },
     close,
   };
 };

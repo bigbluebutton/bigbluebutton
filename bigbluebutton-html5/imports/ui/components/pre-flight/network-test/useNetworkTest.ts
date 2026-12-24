@@ -11,7 +11,7 @@ import { NetworkTestResult, overallVerdict } from './verdict';
 const REACH_TIMEOUT = 10000;
 // A slow or busy link that does reach the relay gets longer to connect.
 const CONNECT_TIMEOUT = 25000;
-const FETCH_TIMEOUT = 10000;
+const FETCH_TIMEOUT = 20000;
 
 export type NetworkTestStep = 'connection' | 'quality' | 'bandwidth';
 
