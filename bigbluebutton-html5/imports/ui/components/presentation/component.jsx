@@ -85,7 +85,9 @@ class Presentation extends PureComponent {
     };
 
     this.getSvgRef = this.getSvgRef.bind(this);
-    this.zoomChanger = debounce(this.zoomChanger.bind(this), 200);
+    this.setZoom = this.setZoom.bind(this);
+    this.zoomChanger = debounce(this.setZoom, 200);
+    this.showZoom = this.showZoom.bind(this);
     this.updateLocalPosition = this.updateLocalPosition.bind(this);
     this.fitToWidthHandler = this.fitToWidthHandler.bind(this);
     this.onFullscreenChange = this.onFullscreenChange.bind(this);
@@ -462,7 +464,7 @@ class Presentation extends PureComponent {
     }
   }
 
-  zoomChanger(zoom) {
+  setZoom(zoom) {
     const { currentSlide } = this.props;
     let boundZoom = Math.round(zoom);
     const min = currentSlide?.infiniteWhiteboard ? MIN_PERCENT : HUNDRED_PERCENT;
@@ -472,6 +474,12 @@ class Presentation extends PureComponent {
       boundZoom = MAX_PERCENT;
     }
     this.setState({ zoom: boundZoom });
+  }
+
+  /** The zoom of the whiteboard, for the toolbar. It replaces a zoom still on its way there. */
+  showZoom(zoom) {
+    this.zoomChanger.cancel();
+    this.setZoom(zoom);
   }
 
   fitToWidthHandler() {
@@ -819,6 +827,7 @@ class Presentation extends PureComponent {
                     presentationAreaWidth={presentationBounds.width}
                     isPanning={isPanning}
                     zoomChanger={this.zoomChanger}
+                    showZoom={this.showZoom}
                     fitToWidth={fitToWidth}
                     zoomValue={zoom}
                     setTldrawIsMounting={this.setTldrawIsMounting}

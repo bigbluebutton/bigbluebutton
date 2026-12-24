@@ -119,6 +119,7 @@ const throttleWithTrailing = (func, interval) => {
 const WhiteboardContainer = (props) => {
   const {
     zoomChanger,
+    showZoom,
     fitToWidth,
     initialPageAnnotations,
     refetchInitialPageAnnotations,
@@ -617,6 +618,7 @@ const WhiteboardContainer = (props) => {
           hasWBAccess,
           whiteboardWriters,
           zoomChanger,
+          showZoom,
           skipToSlide,
           locale: Settings?.application?.locale,
           darkTheme: Settings?.application?.darkTheme,
@@ -641,6 +643,7 @@ WhiteboardContainer.propTypes = {
     formatMessage: PropTypes.func.isRequired,
   }).isRequired,
   zoomChanger: PropTypes.func.isRequired,
+  showZoom: PropTypes.func.isRequired,
   fitToWidth: PropTypes.bool.isRequired,
 };
 
