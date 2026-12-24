@@ -10,7 +10,7 @@ import { LoadingContext } from '/imports/ui/components/common/loading-screen/loa
 import { JoinErrorCodeTable, appendLogoutReason } from '/imports/ui/components/meeting-ended/service';
 import Auth from '/imports/ui/services/auth';
 
-const REDIRECT_TIMEOUT = 15000;
+export const REDIRECT_TIMEOUT = 15000;
 
 export const GUEST_STATUSES = {
   ALLOW: 'ALLOW',
@@ -64,6 +64,26 @@ export const intlMessages = defineMessages({
     id: 'app.guest.waitingForApproval',
     description: 'Waiting status text',
     defaultMessage: 'Waiting for approval',
+  },
+  redirectCountdownSingular: {
+    id: 'app.guest.redirectCountdownSingular',
+    description: 'countdown before a denied guest is taken to the home screen, one second left',
+  },
+  redirectCountdownPlural: {
+    id: 'app.guest.redirectCountdownPlural',
+    description: 'countdown before a denied guest is taken to the home screen',
+  },
+  stayOnPage: {
+    id: 'app.guest.stayOnPage',
+    description: 'label of the button that stops the automatic redirect of a denied guest',
+  },
+  leave: {
+    id: 'app.guest.leave',
+    description: 'label of the button that takes a denied guest to the home screen',
+  },
+  countdownStopped: {
+    id: 'app.guest.countdownStopped',
+    description: 'announced to screen readers after a denied guest stops the automatic redirect',
   },
 });
 

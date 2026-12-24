@@ -16,12 +16,4 @@ public class PluginMalformedParametersException extends MalformedParametersExcep
     public String getPluginName() {
         return pluginName;
     }
-
-    public String getErrorMessage() {
-        return errorMessage;
-    }
-
-    public String getRawParameter() {
-        return rawParameter;
-    }
 }

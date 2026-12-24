@@ -1,7 +1,4 @@
 import styled from 'styled-components';
-import {
-  smPaddingX,
-} from '/imports/ui/stylesheets/styled-components/general';
 import { smallOnly } from '/imports/ui/stylesheets/styled-components/breakpoints';
 import {
   colorBorder,
@@ -21,14 +18,6 @@ import {
 } from 'react-tabs';
 import Icon from '/imports/ui/components/common/icon/component';
 import { ScrollboxVertical } from '/imports/ui/stylesheets/styled-components/scrollable';
-
-const ToggleLabel = styled.span`
-  margin-right: ${smPaddingX};
-
-  [dir="rtl"] & {
-    margin: 0 0 0 ${smPaddingX};
-  }
-`;
 
 const SettingsTabs = styled(Tabs)`
   display: flex;
@@ -105,7 +94,6 @@ const SettingsTabSelector = styled(Tab)`
     min-height: 3rem;
     border-radius: 8px;
     background: ${colorWhiteSurface};
-    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
     transition: all 0.2s ease;
     margin: 0 2px;
     text-overflow: ellipsis;
@@ -137,7 +125,6 @@ const SettingsTabSelector = styled(Tab)`
     color: ${colorText};
     background-color: ${settingsModalTabSelected};
     font-weight: bold;
-    box-shadow: 0px 2px 4px rgba(0, 0, 0, 0.1);
   }
 `;
 
@@ -181,7 +168,6 @@ const SettingsTabPanel = styled(ScrollboxVertical.withComponent(TabPanel))`
 `;
 
 export default {
-  ToggleLabel,
   SettingsTabs,
   SettingsTabList,
   SettingsTabSelector,

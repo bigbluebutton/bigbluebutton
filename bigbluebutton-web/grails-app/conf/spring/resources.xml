@@ -111,8 +111,7 @@ with BigBlueButton; if not, see <http://www.gnu.org/licenses/>.
         <constructor-arg index="1" value="${redisHost}"/>
         <constructor-arg index="2" value="${redisPort}"/>
         <constructor-arg index="3" value="${redisPassword}"/>
-        <constructor-arg index="4" value="${redisKeyExpiry}"/>
-        <constructor-arg index="5" ref="pageTokenKey"/>
+        <constructor-arg index="4" ref="pageTokenKey"/>
         <property name="insertPagesDeliveryService" ref="insertPagesDeliveryService"/>
     </bean>
 
@@ -200,7 +199,6 @@ with BigBlueButton; if not, see <http://www.gnu.org/licenses/>.
     <bean id="validationService" class="org.bigbluebutton.api.service.ValidationService">
         <property name="securitySalt" value="${securitySalt}"/>
         <property name="supportedChecksumAlgorithms" value="${supportedChecksumAlgorithms}"/>
-        <property name="allowRequestsWithoutSession" value="${allowRequestsWithoutSession}"/>
     </bean>
 
     <bean id="serviceUtils" class="org.bigbluebutton.api.service.ServiceUtils">
@@ -216,8 +214,6 @@ with BigBlueButton; if not, see <http://www.gnu.org/licenses/>.
         <property name="defaultWelcomeMessage" value="${defaultWelcomeMessage}"/>
         <property name="defaultWelcomeMessageFooter" value="${defaultWelcomeMessageFooter}"/>
         <property name="defaultDialAccessNumber" value="${defaultDialAccessNumber}"/>
-        <property name="testVoiceBridge" value="${testVoiceBridge}"/>
-        <property name="testConferenceMock" value="${testConferenceMock}"/>
         <property name="defaultLogoutUrl" value="${bigbluebutton.web.logoutURL}"/>
         <property name="defaultServerUrl" value="${bigbluebutton.web.serverURL}"/>
         <property name="defaultNumDigitsForTelVoice" value="${defaultNumDigitsForTelVoice}"/>
@@ -323,10 +319,6 @@ with BigBlueButton; if not, see <http://www.gnu.org/licenses/>.
         <property name="numDownloadThreads" value="${numPresentationDownloadThreads}"/>
         <property name="insertPagesDeliveryService" ref="insertPagesDeliveryService"/>
         <property name="bbbWebApiGWApp" ref="bbbWebApiGWApp"/>
-    </bean>
-
-    <bean id="pdfPageDownscaler" class="org.bigbluebutton.presentation.imp.PdfPageDownscaler">
-        <property name="execTimeout" value="${pdfPageDownscaleExecTimeoutInMs}"/>
     </bean>
 
     <import resource="doc-conversion.xml"/>

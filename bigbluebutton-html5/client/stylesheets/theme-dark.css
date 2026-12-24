@@ -218,6 +218,12 @@
   --apps-gallery-outline-surface: var(--apps-gallery-outline-surface-dark-theme, #303334);
   --color-blue-lighter: var(--color-blue-lighter-dark-theme, #20456e);
   --color-blue-lighter-border: var(--color-blue-lighter-border-dark-theme, #214a77);
+  /* Dark blue text on the raised blue and grey surfaces (poll info box, shortcut rows, selected
+     audio device, breakout panel button, link in a chat bubble). --color-blue-dark itself stays
+     unset: it is also a button background under white text. #6FA8EB is 4.79 to 5.84:1 on #343741
+     (chat bubble, 4.79), #272a2a, #2c2f31 and #2a2c2e (--color-info-banner-bg, the breakout banner
+     under the "Got it" button, 5.66). */
+  --color-blue-dark-text: var(--color-blue-dark-text-dark-theme, #6FA8EB);
   /* Text on the warning yellow, which --color-warning, a brand token, keeps at
      #FFC845 here too. White on it is 1.54:1, so the light theme draws it
      #393C48 (7.11:1); DarkReader parity gave #FFFFFF from the old white. */
@@ -255,6 +261,7 @@
   --color-gray-lighter-surface: var(--color-gray-lighter-surface-dark-theme, #444e57);
   --color-gray-lighter-text: var(--color-gray-lighter-text-dark-theme, #b1aca4);
   --color-gray-light: var(--color-gray-light-dark-theme, #FFFFFF);
+  --color-gray-light-text: var(--color-gray-light-text-dark-theme, #b1aca4);
   --color-gray-light-border: var(--color-gray-light-border-dark-theme, #52575a);
   --color-gray-light-surface: var(--color-gray-light-surface-dark-theme, #4f5b66);
   --color-gray: var(--color-gray-dark-theme, #FFFFFF);
@@ -420,4 +427,20 @@
 
 :root[data-theme='dark'] .MuiMenu-list[role='listbox'] .MuiMenuItem-root:hover {
   background-color: var(--list-item-bg-hover, #393C48);
+}
+
+/* Focus rings (WCAG 2.4.7). The ring and the inner separator ring are white on the dark
+   surfaces, as #27117 set them for the previous dark theme engine; overridable like any token. */
+:root[data-theme='dark'] {
+  --focus-ring-color: var(--focus-ring-color-dark-theme, #FFFFFF);
+  --active-focus-ring-color: var(--active-focus-ring-color-dark-theme, #FFFFFF);
+}
+
+/* These three controls draw their own ring on the dark navigation bar; the brand blue
+   would not reach 3:1 there. */
+:root[data-theme='dark'] [data-test="recordingIndicator"] button:focus-visible,
+:root[data-theme='dark'] [data-test="leaveMeetingDropdown"]:focus-visible,
+:root[data-theme='dark'] [data-test="optionsButton"]:focus-visible {
+  outline: 0.125rem solid var(--color-primary-text-dark-theme, #6FA8EB);
+  outline-offset: 0.125rem;
 }

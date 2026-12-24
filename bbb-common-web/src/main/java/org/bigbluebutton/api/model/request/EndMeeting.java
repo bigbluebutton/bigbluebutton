@@ -11,7 +11,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
 
 @ContentTypeConstraint
-public class EndMeeting extends RequestWithChecksum<EndMeeting.Params> {
+public class EndMeeting extends RequestWithChecksum {
 
     public enum Params implements RequestParameters {
         MEETING_ID("meetingID"),
@@ -39,16 +39,8 @@ public class EndMeeting extends RequestWithChecksum<EndMeeting.Params> {
         moderatorPassword = new ModeratorPassword();
     }
 
-    public String getMeetingID() {
-        return meetingID;
-    }
-
     public void setMeetingID(String meetingID) {
         this.meetingID = meetingID;
-    }
-
-    public String getPassword() {
-        return password;
     }
 
     public void setPassword(String password) {

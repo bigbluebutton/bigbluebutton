@@ -17,6 +17,25 @@ const formatCombo = (modifier: string, key: string): string => {
 };
 
 /**
+ * The shortcut as shown in tooltips, e.g. "Alt + M" (or "⌃ ⌥ M" on macOS), or an
+ * empty string when there is no access key or the browser modifier is unknown.
+ */
+export const formatShortcut = (accessKey?: string, modifier = getAccessKeyModifier()): string => (
+  accessKey && modifier ? formatCombo(modifier, accessKey.toUpperCase()) : ''
+);
+
+/**
+ * The shortcut in the aria-keyshortcuts syntax, e.g. "Alt+M" or "Control+Alt+M"
+ * (macOS' Option key is Alt), or undefined when it can't be determined.
+ */
+export const getAriaKeyShortcuts = (accessKey?: string): string | undefined => {
+  const modifier = getAccessKeyModifier();
+  if (!accessKey || !modifier) return undefined;
+  const modifiers = modifier.split(' + ').map((m) => (m === 'Option' ? 'Alt' : m));
+  return [...modifiers, accessKey.toUpperCase()].join('+');
+};
+
+/**
  * Returns a function that appends a button's keyboard shortcut to its tooltip
  * label, e.g. "Mute (Alt + M)", using the access key modifier of the user's
  * browser/OS. The label is returned untouched when the feature is disabled
@@ -38,7 +57,7 @@ const useShortcutTooltip = () => {
 
   return useCallback((label: string, accessKey?: string, extraHint?: string): string => {
     if (!enabled) return label;
-    const combo = accessKey && modifier ? formatCombo(modifier, accessKey.toUpperCase()) : '';
+    const combo = formatShortcut(accessKey, modifier);
     const firstLine = combo ? `${label} (${combo})` : label;
     return extraHint ? `${firstLine}\n${extraHint}` : firstLine;
   }, [enabled, modifier]);

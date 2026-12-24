@@ -77,15 +77,11 @@ export const GRID_USERS_COUNT_SUBSCRIPTION = gql`
 // moderators (their cameras reach everyone); non-moderator visibility is handled by role.
 // The current user is intentionally NOT special-cased here (no per-user variable, so
 // Hasura can still multiplex this subscription); self is re-added client-side instead.
+// No cameras_aggregate filter: isSharingCamera already implies it, at a fraction of the cost.
 export const GRID_USERS_SUBSCRIPTION = gql`
   subscription GridUsers($limit: Int!, $moderatorValues: [Boolean!]) {
     user(
       where: {
-        cameras_aggregate: {
-          count: {
-            predicate: { _eq: 0 },
-          },
-        },
         bot:{ _eq: false },
         isSharingCamera: { _eq: false },
         isModerator: { _in: $moderatorValues },

@@ -1,6 +1,7 @@
 import React, {
   useEffect, useMemo, useRef, useState,
 } from 'react';
+import { BBBTypography } from '@bigbluebutton/bbb-ui-components-react/Typography';
 import { defineMessages, useIntl } from 'react-intl';
 import SettingsIcon from '@mui/icons-material/Settings';
 import LockIcon from '@mui/icons-material/Lock';
@@ -28,7 +29,6 @@ import {
   settingsToApply,
 } from '/imports/ui/components/pre-flight/room-mode/settings';
 import RoomModeStyled from '/imports/ui/components/pre-flight/room-mode/styles';
-import SubMenuStyled from '../styles';
 import Styled from './styles';
 
 const intlMessages = defineMessages({
@@ -180,7 +180,7 @@ const RoomModeTab: React.FC<RoomModeTabProps> = ({
   const [draft, setDraft] = useState<RoomModeEdits>({});
   // Focus follows the step: the summary's title once a mode's settings open,
   // the gear they were opened from once they close.
-  const summaryTitleRef = useRef<HTMLHeadingElement>(null);
+  const summaryTitleRef = useRef<HTMLDivElement>(null);
   const lastEditedRef = useRef<RoomModeDefinition | null>(null);
 
   const recordingPolicies = meetingStaticData.getMeetingData()?.recordingPolicies;
@@ -260,8 +260,8 @@ const RoomModeTab: React.FC<RoomModeTabProps> = ({
 
   const heading = (
     <>
-      <SubMenuStyled.Title id={HEADING_ID}>{intl.formatMessage(intlMessages.title)}</SubMenuStyled.Title>
-      <SubMenuStyled.SubTitle>{intl.formatMessage(intlMessages.description)}</SubMenuStyled.SubTitle>
+      <BBBTypography variant="selected" as="h3" id={HEADING_ID}>{intl.formatMessage(intlMessages.title)}</BBBTypography>
+      <BBBTypography as="h4">{intl.formatMessage(intlMessages.description)}</BBBTypography>
     </>
   );
 
@@ -284,10 +284,12 @@ const RoomModeTab: React.FC<RoomModeTabProps> = ({
       <Styled.Tab data-test={`${PREFIX}Panel`}>
         {heading}
         <Styled.SummaryCard>
-          <SubMenuStyled.Title as="h4" ref={summaryTitleRef} tabIndex={-1}>
-            {intl.formatMessage(intlMessages.summaryTitle)}
-          </SubMenuStyled.Title>
-          <SubMenuStyled.SubTitle as="p">{intl.formatMessage(intlMessages.summaryDescription)}</SubMenuStyled.SubTitle>
+          <Styled.SummaryTitle ref={summaryTitleRef} tabIndex={-1}>
+            <BBBTypography variant="selected" as="h4">
+              {intl.formatMessage(intlMessages.summaryTitle)}
+            </BBBTypography>
+          </Styled.SummaryTitle>
+          <BBBTypography as="p">{intl.formatMessage(intlMessages.summaryDescription)}</BBBTypography>
           <RoomModeStyled.Selected>
             <RoomModeStyled.CardIcon aria-hidden $selected>
               <editingMode.icon />

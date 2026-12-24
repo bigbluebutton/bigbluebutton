@@ -124,6 +124,7 @@ const LayoutViewButton: React.FC = () => {
         customIcon={<MdAutoAwesomeMosaic size="1.5rem" />}
         label={buttonLabel}
         tooltipLabel={buttonLabel}
+        avoidAdjacentControls={!deviceInfo.isMobile}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         onClick={() => setIsOpen(!isOpen)}

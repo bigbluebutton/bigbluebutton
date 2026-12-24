@@ -1,8 +1,14 @@
 import styled from 'styled-components';
 import ReactPlayer from 'react-player';
 import React from 'react';
-import { lgBorderRadius } from '/imports/ui/stylesheets/styled-components/general';
-import { colorBlackSurface } from '/imports/ui/stylesheets/styled-components/palette';
+import {
+  borderSize,
+  lgBorderRadius,
+} from '/imports/ui/stylesheets/styled-components/general';
+import {
+  colorBlackSurface,
+  focusRingColor,
+} from '/imports/ui/stylesheets/styled-components/palette';
 import Button from '/imports/ui/components/common/button/component';
 
 type VideoPlayerWrapperProps = {
@@ -22,6 +28,11 @@ export const Container = styled.span<ContainerProps>`
   overflow: hidden;
   border-radius: ${lgBorderRadius};
 
+  &:has(.bbb-external-video-player--iframe-focused) {
+    outline: ${borderSize} solid ${focusRingColor};
+    outline-offset: ${borderSize};
+  }
+
   ${({ preventInteraction }) => preventInteraction && `
     pointer-events: none;
   `}
@@ -34,6 +45,18 @@ export const VideoPlayerWrapper = styled.div<VideoPlayerWrapperProps>`
   position: relative;
   width: 100%;
   height: 100%;
+
+  &.bbb-external-video-player--iframe-focused {
+    border-radius: ${lgBorderRadius};
+  }
+
+  &:fullscreen.bbb-external-video-player--iframe-focused {
+    outline: none;
+    box-sizing: border-box;
+    border: ${borderSize} solid ${focusRingColor};
+    padding: ${borderSize};
+    background: ${colorBlackSurface};
+  }
 
   ${({ fullscreen }) => fullscreen && `
     position: fixed;

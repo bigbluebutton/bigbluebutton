@@ -1,3 +1,4 @@
+import { devices } from '@playwright/test';
 import path from 'path';
 
 import { linkIssue } from '../core/helpers';
@@ -113,6 +114,22 @@ test.describe.parallel('Presentation', { tag: '@ci' }, () => {
     await presentation.zoom();
   });
 
+  test('Zoom with single taps from the compact options menu', async ({ browser }, testInfo) => {
+    for (const deviceName of ['Pixel 7', 'Galaxy Tab S4']) {
+      await test.step(deviceName, async () => {
+        const context = await browser.newContext({ ...devices[deviceName] });
+        try {
+          const page = await context.newPage();
+          const presentation = new Presentation(browser, context);
+          await presentation.initModPage(page, { testInfo });
+          await presentation.compactToolbarZoom();
+        } finally {
+          await context.close();
+        }
+      });
+    }
+  });
+
   // fails deterministically on 4.0: the slide-thumbnail canvas screenshot no longer
   // matches its baseline on any server - needs a baseline/approach refresh
   test('Select Slide', { tag: '@need-update' }, async ({ browser, context, page }, testInfo) => {
@@ -128,6 +145,18 @@ test.describe.parallel('Presentation', { tag: '@ci' }, () => {
       const presentation = new Presentation(browser, context);
       await presentation.initPages(page, testInfo);
       await presentation.startExternalVideo();
+    });
+
+    test('Attendee reaches the external video volume controls by keyboard', async ({
+      browser,
+      context,
+      page,
+    }, testInfo) => {
+      linkIssue(26704);
+      const presentation = new Presentation(browser, context);
+      await presentation.initPages(page, testInfo);
+      await presentation.startExternalVideo();
+      await presentation.externalVideoVolumeByKeyboard();
     });
 
     test(
