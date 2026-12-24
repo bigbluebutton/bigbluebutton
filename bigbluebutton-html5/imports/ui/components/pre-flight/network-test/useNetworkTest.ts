@@ -7,10 +7,15 @@ import { fetchWebRTCMappedStunTurnServers } from '/imports/utils/fetchStunTurnSe
 import openRelayLoop, { RelayLoop, RelayLoopError } from './relay-loop';
 import { NetworkTestResult, overallVerdict } from './verdict';
 
-// A filtered network reports nothing, so it takes this long to tell.
+// A filtered network reports nothing, so it takes this long to tell. The relay
+// takes two round trips to answer: a link so slow or busy that the request for
+// its credentials crawled gets twice that request's time on top.
 const REACH_TIMEOUT = 10000;
-// A slow or busy link that does reach the relay gets longer to connect.
-const CONNECT_TIMEOUT = 25000;
+const REACH_TIMEOUT_MAX = 40000;
+// Past this, a relay that did not answer does not prove a firewall.
+const SLOW_FETCH = 3000;
+// Added once the relay has answered, for the rest of the connection.
+const CONNECT_EXTRA_TIMEOUT = 15000;
 const FETCH_TIMEOUT = 20000;
 
 export type NetworkTestStep = 'connection' | 'quality' | 'bandwidth';
@@ -54,11 +59,13 @@ const fetchTurnServers = async (): Promise<RTCIceServer[]> => {
 
 const runNetworkTest = async (
   turnServers: RTCIceServer[],
+  fetchDuration: number,
   signal: AbortSignal,
   onStep: (step: NetworkTestStep) => void,
 ): Promise<NetworkTestResult> => {
   const udpServers = turnServers.filter(isUdp);
   const tcpServers = turnServers.filter((server) => !isUdp(server));
+  const reachTimeout = Math.min(REACH_TIMEOUT + 2 * fetchDuration, REACH_TIMEOUT_MAX);
   const errors: Record<string, string> = {};
   const reached = { udp: false, tcp: false };
 
@@ -68,7 +75,12 @@ const runNetworkTest = async (
   ): Promise<RelayLoop | null> => {
     if (servers.length === 0) return null;
     try {
-      const opened = await openRelayLoop(servers, REACH_TIMEOUT, CONNECT_TIMEOUT, signal);
+      const opened = await openRelayLoop(
+        servers,
+        reachTimeout,
+        reachTimeout + CONNECT_EXTRA_TIMEOUT,
+        signal,
+      );
       reached[transport] = true;
       return opened;
     } catch (error) {
@@ -87,7 +99,7 @@ const runNetworkTest = async (
   const loop = udpLoop ?? await tcpOpening;
 
   const result: NetworkTestResult = {
-    path: 'blocked',
+    path: fetchDuration < SLOW_FETCH ? 'blocked' : 'unknown',
     udpOffered: udpServers.length > 0,
     quality: null,
     bandwidthMbps: null,
@@ -144,7 +156,9 @@ const useNetworkTest = (): NetworkTest => {
 
     update({ status: 'running', step: 'connection' });
     try {
+      const fetchedFrom = performance.now();
       const turnServers = await fetchTurnServers();
+      const fetchDuration = performance.now() - fetchedFrom;
       if (controller.signal.aborted) return;
       if (turnServers.length === 0) {
         update({ status: 'unavailable' });
@@ -152,6 +166,7 @@ const useNetworkTest = (): NetworkTest => {
       }
       const result = await runNetworkTest(
         turnServers,
+        fetchDuration,
         controller.signal,
         (step) => update({ status: 'running', step }),
       );

@@ -6,8 +6,9 @@
 export type Verdict = 'good' | 'limited' | 'bad';
 
 // How the browser reached the server's media relay: over UDP, over TCP or TLS
-// only, or not at all.
-export type NetworkPath = 'udp' | 'tcp' | 'blocked';
+// only, or not at all. Unknown: not at all either, but on a link too slow to
+// tell a firewall from packets lost in a full queue.
+export type NetworkPath = 'udp' | 'tcp' | 'blocked' | 'unknown';
 
 export interface ProbeStats {
   rttMs: number;
@@ -56,7 +57,7 @@ const below = (value: number, { limited, bad }: Threshold): Verdict => {
 };
 
 export const pathVerdict = ({ path, udpOffered }: NetworkTestResult): Verdict => {
-  if (path === 'blocked') return 'bad';
+  if (path === 'blocked' || path === 'unknown') return 'bad';
   return path === 'tcp' && udpOffered ? 'limited' : 'good';
 };
 
@@ -75,9 +76,7 @@ export const bandwidthVerdict = ({ bandwidthMbps }: NetworkTestResult): Verdict 
 );
 
 export const overallVerdict = (result: NetworkTestResult): Verdict => (
-  result.path === 'blocked'
-    ? 'bad'
-    : worst([pathVerdict(result), qualityVerdict(result), bandwidthVerdict(result)])
+  worst([pathVerdict(result), qualityVerdict(result), bandwidthVerdict(result)])
 );
 
 /**

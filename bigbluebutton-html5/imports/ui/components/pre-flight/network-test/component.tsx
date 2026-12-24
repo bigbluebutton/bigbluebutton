@@ -86,6 +86,10 @@ const intlMessages = defineMessages({
     id: 'app.preFlight.networkTest.connection.restricted',
     description: 'Firewall check: UDP is blocked, a secure web connection is used instead',
   },
+  connectionUnknown: {
+    id: 'app.preFlight.networkTest.connection.unknown',
+    description: 'Firewall check: the connection is too slow to tell whether one is in the way',
+  },
   connectionBlocked: {
     id: 'app.preFlight.networkTest.connection.blocked',
     description: 'Firewall check: audio and video are blocked',
@@ -182,11 +186,10 @@ const NetworkTestChecks: React.FC<{ result: NetworkTestResult }> = ({ result }) 
   const { path, quality, bandwidthMbps } = result;
   const connection = pathVerdict(result);
 
-  const connectionText: Record<Verdict, MessageDescriptor> = {
-    good: intlMessages.connectionOpen,
-    limited: intlMessages.connectionRestricted,
-    bad: intlMessages.connectionBlocked,
-  };
+  let connectionText: MessageDescriptor = intlMessages.connectionOpen;
+  if (connection === 'limited') connectionText = intlMessages.connectionRestricted;
+  if (path === 'blocked') connectionText = intlMessages.connectionBlocked;
+  if (path === 'unknown') connectionText = intlMessages.connectionUnknown;
   const notMeasured = intl.formatMessage(intlMessages.notMeasured);
 
   let bandwidthText = notMeasured;
@@ -205,9 +208,9 @@ const NetworkTestChecks: React.FC<{ result: NetworkTestResult }> = ({ result }) 
         label={intl.formatMessage(intlMessages.connectionLabel)}
         dataTest="preFlightNetworkTestConnection"
       >
-        {intl.formatMessage(connectionText[connection])}
+        {intl.formatMessage(connectionText)}
       </Check>
-      {path !== 'blocked' && (
+      {(path === 'udp' || path === 'tcp') && (
         <>
           <Check
             verdict={qualityVerdict(result)}

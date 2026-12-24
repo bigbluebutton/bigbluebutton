@@ -297,6 +297,7 @@
     "app.preFlight.networkTest.connection.label": "Firewall:",
     "app.preFlight.networkTest.connection.open": "audio and video can get through",
     "app.preFlight.networkTest.connection.restricted": "UDP is blocked, a slower secure connection (TCP) will be used",
+    "app.preFlight.networkTest.connection.unknown": "could not be checked, the connection is too slow",
     "app.preFlight.networkTest.connection.blocked": "audio and video cannot reach the server",
     "app.preFlight.networkTest.quality.label": "Stability:",
     "app.preFlight.networkTest.quality.value": "{rtt} ms delay, {jitter} ms variation, {loss}% packets lost",
