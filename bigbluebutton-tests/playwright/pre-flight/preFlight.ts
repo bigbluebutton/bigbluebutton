@@ -36,6 +36,12 @@ const GUEST_DENIED_LOGOUT_URL = /reasonCode=guest_deny_reason/;
 const GRAPHQL_RETRY_WAIT = 10000 + ELEMENT_WAIT_LONGER_TIME;
 const JOIN_RETRY_TIMEOUT = 20000 + ELEMENT_WAIT_LONGER_TIME;
 
+// The network test's own REACH_TIMEOUT, plus the usual budget.
+const NETWORK_TEST_BLOCKED_TIMEOUT = 10000 + ELEMENT_WAIT_LONGER_TIME;
+
+// Reserved for documentation (RFC 5737): nothing answers there.
+const UNREACHABLE_TURN_URLS = ['turn:192.0.2.1:3478', 'turns:192.0.2.1:443?transport=tcp'];
+
 export const USER_JOIN_OPERATION = '"operationName":"UserJoin"';
 
 const KEEP_EMPTY_ROOM_CREATE_PARAMETER = 'meetingExpireWhenLastUserLeftInMinutes=10';
@@ -139,6 +145,97 @@ export class PreFlight extends MultiUsers {
     await this.userPage.waitAndClick(e.preFlightJoinButton);
     await this.userPage.waitForSelector(e.layoutContainer, ELEMENT_WAIT_EXTRA_LONG_TIME);
     await this.userPage.wasRemoved(e.preFlight, 'should remove the pre-flight screen after joining');
+  }
+
+  // Answers the STUN/TURN request with the given relays. The outcome then does not
+  // depend on the server under test having one, nor on the network in between.
+  private async initUserPageWithTurnServers(
+    turnUrls: string[],
+    // Returns what to wait for before the test is started.
+    setup?: (page: PlaywrightPage) => Promise<() => Promise<void>>,
+  ) {
+    let ready = async () => {};
+    await this.initUserPageWithPreFlight(async (page) => {
+      if (setup) ready = await setup(page);
+      await page.route('**/bigbluebutton/api/stuns?**', (route) =>
+        route.fulfill({
+          json: {
+            stunServers: [],
+            turnServers: turnUrls.map((url) => ({
+              url,
+              username: `${Math.floor(Date.now() / 1000) + 3600}:test`,
+              password: 'test',
+              ttl: 3600,
+            })),
+          },
+        }),
+      );
+    });
+    await ready();
+    await this.userPage.waitAndClick(e.preFlightNetworkTestButton);
+  }
+
+  private async hasNetworkTestStatus(status: string, description: string) {
+    await expect(this.userPage.page.locator(e.preFlightNetworkTest), description).toHaveAttribute(
+      'data-status',
+      status,
+      { timeout: NETWORK_TEST_BLOCKED_TIMEOUT },
+    );
+  }
+
+  private async hasNetworkTestChecks(connection: string, others: string, description: string) {
+    const { page } = this.userPage;
+    await expect(page.locator(e.preFlightNetworkTestConnection), description).toHaveAttribute('data-state', connection);
+    await expect(page.locator(e.preFlightNetworkTestQuality), description).toHaveAttribute('data-state', others);
+    await expect(page.locator(e.preFlightNetworkTestBandwidth), description).toHaveAttribute('data-state', others);
+  }
+
+  async tellsBlockedNetwork() {
+    await this.initUserPageWithTurnServers(UNREACHABLE_TURN_URLS);
+    await this.hasNetworkTestStatus('running', 'should test the network once asked to');
+    await this.hasNetworkTestChecks('checking', 'waiting', 'should list every check as soon as the test starts');
+    await this.userPage.hasElementDisabled(
+      e.preFlightNetworkTestButton,
+      'should not start a second test over a running one',
+    );
+    await this.hasNetworkTestStatus('done', 'should finish the test on a network that never answers');
+    await this.hasNetworkTestChecks('bad', 'skipped', 'should report that audio and video are blocked');
+    await this.confirmJoin();
+  }
+
+  // The noise suppression starts to download with the microphone, on its own.
+  async waitsForDownloadsBeforeTestingNetwork() {
+    let release = () => {};
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let requested = () => {};
+    const request = new Promise<void>((resolve) => {
+      requested = resolve;
+    });
+    await this.initUserPageWithTurnServers(UNREACHABLE_TURN_URLS, async (page) => {
+      await page.route('**/BBBA*.wasm', async (route) => {
+        requested();
+        await released;
+        await route.continue();
+      });
+      return () => request;
+    });
+    await this.hasNetworkTestStatus('running', 'should start the test once asked to');
+    await this.hasNetworkTestChecks('waiting', 'waiting', 'should hold every check while the client still downloads');
+    release();
+    await this.hasNetworkTestChecks('checking', 'waiting', 'should start the checks once the download is over');
+  }
+
+  async tellsNetworkTestUnavailable() {
+    await this.initUserPageWithTurnServers([]);
+    await this.hasNetworkTestStatus('unavailable', 'should say the server has no relay to test against');
+  }
+
+  async joinsWhileTestingNetwork() {
+    await this.initUserPageWithTurnServers(UNREACHABLE_TURN_URLS);
+    await this.hasNetworkTestStatus('running', 'should be testing the network when the user joins');
+    await this.confirmJoin();
   }
 
   // Moving through the setup with Tab must never leave the focused control

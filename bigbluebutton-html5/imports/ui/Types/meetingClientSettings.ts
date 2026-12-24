@@ -45,8 +45,13 @@ export interface Locales {
 export interface PreFlightRoomModes {
   enabled: boolean
 }
+export interface PreFlightNetworkTest {
+  enabled: boolean
+}
 export interface PreFlight {
   enabled: boolean
+  // Absent on a server whose settings predate it.
+  networkTest?: PreFlightNetworkTest
   roomModes: PreFlightRoomModes
 }
 export interface App {

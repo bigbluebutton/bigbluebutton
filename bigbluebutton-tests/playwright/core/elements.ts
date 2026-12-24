@@ -306,6 +306,11 @@ export const elements = {
   // Pre-flight (setup screen shown before joining)
   preFlight: 'div[data-test="preFlight"]',
   preFlightJoinButton: 'button[data-test="preFlightJoinButton"]',
+  preFlightNetworkTest: '[data-test="preFlightNetworkTest"]',
+  preFlightNetworkTestButton: 'button[data-test="preFlightNetworkTestButton"]',
+  preFlightNetworkTestQuality: '[data-test="preFlightNetworkTestQuality"]',
+  preFlightNetworkTestBandwidth: '[data-test="preFlightNetworkTestBandwidth"]',
+  preFlightNetworkTestConnection: '[data-test="preFlightNetworkTestConnection"]',
   preFlightSettingsButton: 'button[data-test="preFlightSettingsButton"]',
   preFlightSessionInfo: '[data-test="preFlightSessionInfo"]',
   preFlightSessionAge: '[data-test="preFlightSessionAge"]',
