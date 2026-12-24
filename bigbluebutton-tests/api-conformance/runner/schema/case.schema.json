@@ -58,7 +58,7 @@
       "type": "object",
       "oneOf": [
         {"required": ["call"]}, {"required": ["route"]}, {"required": ["url"]},
-        {"required": ["wait"]}, {"required": ["presence"]}, {"required": ["graphql"]},
+        {"required": ["wait"]}, {"required": ["presence"]}, {"required": ["graphql"]}, {"required": ["media"]},
         {"required": ["bus"]}, {"required": ["fs"]}, {"required": ["redis"]},
         {"required": ["sink"]}, {"required": ["env"]}, {"required": ["restore"]},
         {"required": ["check"]}
@@ -68,6 +68,7 @@
         {"if": {"required": ["wait"]}, "then": {"$ref": "#/$defs/waitStep"}},
         {"if": {"required": ["presence"]}, "then": {"$ref": "#/$defs/presenceStep"}},
         {"if": {"required": ["graphql"]}, "then": {"$ref": "#/$defs/graphqlStep"}},
+        {"if": {"required": ["media"]}, "then": {"$ref": "#/$defs/mediaStep"}},
         {"if": {"required": ["bus"]}, "then": {"$ref": "#/$defs/busStep"}},
         {"if": {"required": ["fs"]}, "then": {"$ref": "#/$defs/fsStep"}},
         {"if": {"required": ["redis"]}, "then": {"$ref": "#/$defs/redisStep"}},
@@ -263,6 +264,32 @@
             "joinUrl": {"description": "join: an API join URL to open.", "type": "string", "minLength": 1},
             "args": {"description": "join: join params, signed like a call step's.", "$ref": "#/$defs/scalarTable"},
             "sessionToken": {"description": "join: the session a call step with client: <as> started.", "type": "string", "minLength": 1},
+            "timeout": {"$ref": "#/$defs/duration"}
+          }
+        },
+        "expect": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {"jsonpath": {"$ref": "#/$defs/matcherTable"}}
+        },
+        "capture": {"$ref": "#/$defs/capture"},
+        "golden": {"$ref": "#/$defs/golden"}
+      }
+    },
+    "mediaStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "media": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["action", "as"],
+          "properties": {
+            "action": {"description": "join (open the client and join audio), audio (move the user's audio) or leave (close the browser).", "enum": ["join", "audio", "leave"]},
+            "as": {"description": "Handle of the browser user; not one a presence step uses.", "$ref": "#/$defs/name"},
+            "joinUrl": {"description": "join: an API join URL to open.", "type": "string", "minLength": 1},
+            "args": {"description": "join: join params, signed like a call step's.", "$ref": "#/$defs/scalarTable"},
+            "audio": {"description": "join, audio: microphone, listen-only, or none (leave the audio, or don't join it).", "enum": ["microphone", "listen-only", "none"]},
             "timeout": {"$ref": "#/$defs/duration"}
           }
         },

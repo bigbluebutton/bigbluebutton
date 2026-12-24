@@ -1,0 +1,7 @@
+# want: 7: steps[0]: join needs audio: microphone, listen-only, none
+id: create.x.y
+title: t
+endpoint: create
+class: contract
+steps:
+  - media: {action: join, as: vic, args: {meetingID: m}}
