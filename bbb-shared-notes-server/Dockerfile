@@ -1,4 +1,4 @@
-FROM node:24.22.3@sha256:49f7adaf9f1574bc45c20ea317139b39a59d7e758d0e93745e112fd85cb42623 AS build
+FROM node:24.24.0@sha256:2eff7bfe375e165896a9398f15ec98647a1882909c9fb31fca16dd3e1dfe3624 AS build
 
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -8,7 +8,7 @@ RUN npm ci --no-progress
 COPY . .
 RUN npm run build && mv dist/index.js dist/bbb-shared-notes-server.js && npm prune --omit=dev
 
-FROM node:24.22.3-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530
+FROM node:24.24.0-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
 
 # wkhtmltopdf is the PDF converter of the package (not available on Alpine). The Noto fonts are
 # the ones a package install has through bbb-web (fonts-noto) and bbb-libreoffice-docker
