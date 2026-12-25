@@ -525,6 +525,12 @@ export const elements = {
     '#bn-notes-scroll-container [data-inline-content-type="math"] .bn-preview-with-source-popup[data-open="true"]',
   blockNoteDiagram: '#bn-notes-scroll-container [data-content-type="diagram"]',
   blockNoteSelectedPreview: '#bn-notes-scroll-container .bn-preview-with-source-popup.ProseMirror-selectednode',
+  blockNoteImage: '#bn-notes-scroll-container [data-content-type="image"] img',
+  blockNoteImageBlock: '#bn-notes-scroll-container [data-content-type="image"]',
+  blockNoteInsertImage: 'button[data-test="sharedNotesInsertImage"]',
+  blockNoteFilePanel: '.bn-panel',
+  blockNoteFileInput: '.bn-panel input[type="file"]',
+  sharedNotesUploadError: '[data-test="sharedNotesUploadError"]',
   notesConnectionError: '[data-test="notesError"]',
   notesRetryButton: 'button[data-test="notesRetryButton"]',
 

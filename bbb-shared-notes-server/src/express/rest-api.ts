@@ -5,7 +5,7 @@ import * as Y from "yjs";
 import { Logger } from "../common/logger";
 import { exportDocumentToHtml } from "./handlers/exportDocumentToHtml";
 import { exportDocumentToMarkdown } from "./handlers/exportDocumentToMarkdown";
-import { exportHtmlToPdf } from "./handlers/exportDocumentToPdf";
+import { ConversionLimitExceededError, exportHtmlToPdf } from "./handlers/exportDocumentToPdf";
 import { exportDocumentToJson } from "./handlers/exportDocumentToJson";
 import { exportDocumentToYjs } from "./handlers/exportDocumentToYjs";
 import { mathToLatexText } from "../common/math";
@@ -160,7 +160,7 @@ const documentApi: DocumentApi = {
           break;
         }
         case 'pdf': {
-          const fullHtmlToBeConvertedToHtml = await exportDocumentToHtml(documentName);
+          const fullHtmlToBeConvertedToHtml = await exportDocumentToHtml(documentName, 'pdf');
           const pdfBuffer = await exportHtmlToPdf(fullHtmlToBeConvertedToHtml, {
             format: 'A4',
             printBackground: true,
@@ -184,7 +184,7 @@ const documentApi: DocumentApi = {
           break;
         }
         case 'txt': {
-          const fullHtmlToBeConvertedToPlainText = await exportDocumentToHtml(documentName);
+          const fullHtmlToBeConvertedToPlainText = await exportDocumentToHtml(documentName, 'txt');
           // Strip HTML tags to get plain text (emojis are preserved as Unicode characters)
           // Math keeps its LaTeX source instead of the MathML layout text
           const plainText = mathToLatexText(fullHtmlToBeConvertedToPlainText)
@@ -256,6 +256,17 @@ const documentApi: DocumentApi = {
           return sendExportError(response, 400, `Requested format ${format} not supported`);
       }
     } catch (error) {
+      if (error instanceof ConversionLimitExceededError) {
+        logger.error('PDF conversion limit exceeded', {
+          error: error.message,
+          documentName,
+        });
+        return sendExportError(
+          response,
+          500,
+          'The document exceeds the memory or time limit of the PDF converter',
+        );
+      }
       if (error && typeof error === 'object' && 'message' in error) {
         if (error.message  === 'document_not_found') {
           return sendExportError(response, 404, 'Document not found');

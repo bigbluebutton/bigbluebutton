@@ -39,4 +39,8 @@ const publish = (message: string) => {
   logger.debug('published', { message });
 };
 
-export { publish };
+const closePublisher = async () => {
+  if (publisher.isOpen) await publisher.quit();
+};
+
+export { closePublisher, publish };
