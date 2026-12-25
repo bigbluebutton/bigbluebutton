@@ -134,6 +134,12 @@ const TldrawV2GlobalStyle = createGlobalStyle`
       }
   `}
 
+  ${({ imageSelected }) => imageSelected && `
+    [data-testid="menu-item.edit-link"] {
+      display: none !important;
+    }
+  `}
+
   [data-testid="menu-item.bring-to-front"],
   [data-testid="menu-item.bring-forward"],
   [data-testid="menu-item.send-backward"],

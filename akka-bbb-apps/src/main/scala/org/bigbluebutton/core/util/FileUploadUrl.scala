@@ -11,4 +11,9 @@ object FileUploadUrl {
       case _ => false
     }
   }
+
+  def fileId(url: String): Option[String] = Option(url).flatMap {
+    case Pattern(_, id, _) => Some(id)
+    case _                 => None
+  }
 }

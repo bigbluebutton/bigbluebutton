@@ -828,6 +828,7 @@ export interface Label {
 }
 
 export interface Whiteboard {
+  insertImagesEnabled: boolean
   annotationsQueueProcessInterval: number
   cursorInterval: number
   pointerDiameter: number

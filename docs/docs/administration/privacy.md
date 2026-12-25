@@ -67,6 +67,8 @@ Participants in the same meeting read files through a URL signed for that path a
 
 Read authorization checks the signed address and the session cookie, not current meeting membership. bbb-web keeps that session until the participant signs out or the meeting ends, so a participant who leaves or is removed, or a guest who was not admitted, can still read a file whose signed address they know until the meeting ends, as already happens with presentation slides.
 
+A whiteboard image upload outlives the image figure: deleting the figure does not delete its stored file, and a recording keeps the file when the recorded whiteboard references it. Copying an image figure puts its signed address on the clipboard. When `allowRequestsWithoutSession` is enabled, that address alone opens the file until the meeting ends. Copy as SVG instead puts the image data itself on the clipboard.
+
 With Docker Compose, the cleanup job runs only with the `recording` profile. Without that profile, neither uploaded files nor presentations in the meeting directory are removed automatically.
 
 ##### Resolution
@@ -91,15 +93,18 @@ Independent of recording, a running meeting is stored in several places, each wi
 
 #### BigBlueButton stores full raw recording data
 
-The raw data of a recorded meeting (audio, webcam and screen sharing files, events, presentations, shared notes, Learning Dashboard data) stays in `/var/bigbluebutton/recording/raw/<meetingId>/` after the recording was processed. The events cover the parts of the session before the presenter clicked the recording button; the media does too if `recordFullDurationMedia` is set. The daily cleanup job deletes the raw directory `published_days` (default 14) after the meeting was archived (it looks at the modification time of the raw `events.xml`), provided every enabled recording format was published successfully. Unpublishing a recording through the API does not change that, since it only moves the processed files. If any format failed, the raw directory is kept until it is deleted by hand (`bbb-record --delete`).
+The raw data of a recorded meeting (audio, webcam and screen sharing files, events, presentations, shared notes, uploaded files referenced by recorded content, Learning Dashboard data) stays in `/var/bigbluebutton/recording/raw/<meetingId>/` after the recording was processed. The events cover the parts of the session before the presenter clicked the recording button; the media does too if `recordFullDurationMedia` is set. The daily cleanup job deletes the raw directory `published_days` (default 14) after the meeting was archived (it looks at the modification time of the raw `events.xml`), provided every enabled recording format was published successfully. Unpublishing a recording through the API does not change that, since it only moves the processed files. If any format failed, the raw directory is kept until it is deleted by hand (`bbb-record --delete`).
 
 The raw recording also keeps an uploaded file when its URL appears anywhere in the meeting events,
 including outside recording marks and in a public chat message that was later deleted. A file referenced
-only by private chat is not included. Published presentation and video recordings include only uploads referenced by public chat messages
-that remain in playback. Those files remain in the published package until the recording is deleted.
-The daily recording cleanup removes raw recordings only. Uploaded files
-in raw recordings follow the raw cleanup described above, including the cleanup of meetings without
-recording marks.
+only by private chat is not included. Published packages include only uploaded files referenced by
+their published content. The presentation format includes uploads referenced by published whiteboard
+image shapes and by public chat messages that remain in playback. The video format includes only uploads
+referenced by public chat messages that remain in playback. An upload referenced by neither stays only in
+the raw recording. By default, the public `/presentation` and `/playback/video` routes serve the published
+copies without authentication. The daily cleanup job removes raw recordings only and skips the published
+copies, which are retained until the recording is deleted. Uploaded files in raw recordings follow the raw
+cleanup described above, including the cleanup of meetings without recording marks.
 
 ##### Resolution
 
