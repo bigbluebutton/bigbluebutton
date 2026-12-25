@@ -31,8 +31,8 @@ class RunningMeeting(val props: DefaultProps, outGW: OutMessageGateway,
   private val liveKitMemberships = new LiveKitMemberships(props.meetingProp.intId)
   private val users2x = new Users2x
   private val polls2x = new Polls
-  private val presUploadRateLimiter = new PresentationUploadTokenRateLimiter
-  private val fileUploadRateLimiter = new PresentationUploadTokenRateLimiter
+  private val presUploadRateLimiter = new UploadTokenRateLimiter
+  private val fileUploadRateLimiter = new UploadTokenRateLimiter
   private val droppedPresentations = new DroppedPresentations
   private val guestsWaiting = new GuestsWaiting
   private val deskshareModel = new ScreenshareModel

@@ -1165,7 +1165,7 @@ def process_chat_messages(events, bbb_props, package_dir)
     chats = BigBlueButton::Events.get_chat_events(events, @meeting_start.to_i, @meeting_end.to_i, bbb_props)
     referenced = chats.flat_map { |chat| chat[:attachments].map { |attachment| attachment['url'] } }
     names = referenced.filter_map { |url| BigBlueButton::FileUploads.published_path(url, '') }
-    BigBlueButton::FileUploads.copy_referenced(
+    copied_uploads = BigBlueButton::FileUploads.copy_referenced(
       "#{@process_dir}/file-uploads",
       "#{package_dir}/file-uploads",
       names
@@ -1181,7 +1181,8 @@ def process_chat_messages(events, bbb_props, package_dir)
         message: BigBlueButton::FileUploads.chat_message_html(
           chat[:attachments],
           chat[:message],
-          "/presentation/#{@meeting_id}/file-uploads/"
+          "/presentation/#{@meeting_id}/file-uploads/",
+          copied_uploads
         ),
         replyToMessageId: chat[:replyToMessageId],
         lastEditedTimestamp: chat[:lastEditedTimestamp],

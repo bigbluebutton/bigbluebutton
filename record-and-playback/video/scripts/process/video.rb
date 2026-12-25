@@ -249,7 +249,7 @@ begin
   have_chat = true unless chats.empty?
   referenced = chats.flat_map { |chat| chat[:attachments].map { |attachment| attachment['url'] } }
   names = referenced.filter_map { |url| BigBlueButton::FileUploads.published_path(url, '') }
-  BigBlueButton::FileUploads.copy_referenced(
+  copied_uploads = BigBlueButton::FileUploads.copy_referenced(
     "#{raw_archive_dir}/file-uploads",
     "#{process_dir}/file-uploads",
     names
@@ -267,7 +267,7 @@ begin
           senderId: chat[:sender_id],
           chatEmphasizedText: chat[:chatEmphasizedText],
           senderRole: chat[:senderRole],
-          message: BigBlueButton::FileUploads.chat_message_html(chat[:attachments], chat[:message], 'file-uploads/'),
+          message: BigBlueButton::FileUploads.chat_message_html(chat[:attachments], chat[:message], 'file-uploads/', copied_uploads),
           replyToMessageId: chat[:replyToMessageId],
           lastEditedTimestamp: chat[:lastEditedTimestamp],
           target: 'chat',

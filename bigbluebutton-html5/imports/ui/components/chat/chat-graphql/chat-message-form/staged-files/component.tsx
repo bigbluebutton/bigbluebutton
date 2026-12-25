@@ -15,6 +15,7 @@ const messages = defineMessages({
   remove: { id: 'app.chat.attachments.remove' },
   summary: { id: 'app.chat.attachments.stagedSummary' },
   uploading: { id: 'app.chat.attachments.uploading' },
+  cancel: { id: 'app.chat.attachments.cancel' },
 });
 
 export const formatFileSize = (size: number): string => (
@@ -28,10 +29,11 @@ interface Props {
   maxFiles: number;
   uploading: boolean;
   onRemove: (id: string) => void;
+  onCancel?: () => void;
 }
 
 const StagedFiles: React.FC<Props> = ({
-  files, maxFiles, uploading, onRemove,
+  files, maxFiles, uploading, onRemove, onCancel,
 }) => {
   const intl = useIntl();
   const totalSize = files.reduce((total, item) => total + (item.file?.size ?? item.result?.size ?? 0), 0);
@@ -74,6 +76,18 @@ const StagedFiles: React.FC<Props> = ({
       {uploading ? (
         <Styled.Progress className="bbb-chat-form__staged-progress" role="status">
           {intl.formatMessage(messages.uploading)}
+          {onCancel ? (
+            <Styled.Cancel
+              type="button"
+              size="small"
+              className="bbb-chat-form__staged-cancel"
+              data-test="chatAttachmentsCancel"
+              aria-label={intl.formatMessage(messages.cancel)}
+              onClick={onCancel}
+            >
+              {intl.formatMessage(messages.cancel)}
+            </Styled.Cancel>
+          ) : null}
         </Styled.Progress>
       ) : null}
     </Styled.Container>

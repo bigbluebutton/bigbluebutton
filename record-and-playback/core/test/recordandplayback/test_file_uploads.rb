@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'minitest/autorun'
+require 'minitest/mock'
 require 'logger'
 require 'socket'
 require 'stringio'
@@ -134,6 +135,57 @@ class TestFileUploads < Minitest::Test
       refute_path_exists destination
       assert_match(/#{MEETING_ID}/, @log.string)
     end
+  end
+
+  def test_download_cited_keeps_a_file_that_is_already_present
+    with_http_server({}) do |endpoint|
+      Dir.mktmpdir do |dir|
+        File.binwrite(File.join(dir, NAME), 'archived earlier')
+
+        assert_equal [NAME], BigBlueButton::FileUploads.download_cited(endpoint, MEETING_ID, [NAME], dir)
+        assert_equal 'archived earlier', File.binread(File.join(dir, NAME))
+        assert_empty @log.string.scan('Downloaded cited file upload')
+      end
+    end
+  end
+
+  def test_download_cited_leaves_nothing_under_the_final_name_when_the_write_fails
+    with_http_server(NAME => 'image bytes') do |endpoint|
+      Dir.mktmpdir do |dir|
+        partial_write = lambda do |path, _content|
+          File.write(path, 'image')
+          raise Errno::ENOSPC
+        end
+
+        result = File.stub(:binwrite, partial_write) do
+          BigBlueButton::FileUploads.download_cited(endpoint, MEETING_ID, [NAME], dir)
+        end
+
+        assert_empty result
+        assert_empty Dir.children(dir)
+        assert_match(/Failed to download.*#{NAME}/, @log.string)
+
+        assert_equal [NAME], BigBlueButton::FileUploads.download_cited(endpoint, MEETING_ID, [NAME], dir)
+        assert_equal 'image bytes', File.binread(File.join(dir, NAME))
+        assert_equal [NAME], Dir.children(dir)
+      end
+    end
+  end
+
+  def test_download_cited_gives_up_on_a_service_that_does_not_answer
+    server = TCPServer.new('127.0.0.1', 0)
+    Dir.mktmpdir do |dir|
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      result = BigBlueButton::FileUploads.download_cited(
+        "http://127.0.0.1:#{server.addr[1]}", MEETING_ID, [NAME], dir, open_timeout: 0.2, read_timeout: 0.2
+      )
+
+      assert_empty result
+      assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 5
+      assert_match(/Failed to download/, @log.string)
+    end
+  ensure
+    server&.close
   end
 
   def test_copy_referenced_copies_only_valid_existing_names

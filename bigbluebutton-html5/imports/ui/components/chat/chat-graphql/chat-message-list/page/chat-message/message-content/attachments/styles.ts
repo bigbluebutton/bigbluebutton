@@ -62,10 +62,30 @@ export const Image = styled.img<{ $card: boolean }>`
   width: 100%;
 `;
 
+// Takes the place of an image while its address is signed, and stays as its name if that fails.
+export const ImagePlaceholder = styled.div<{ $card: boolean }>`
+  align-items: center;
+  aspect-ratio: ${({ $card }) => ($card ? '16 / 9' : '1')};
+  background-color: ${colorGrayLightest};
+  border: 1px solid ${colorBorderSurface};
+  border-radius: 0.375rem;
+  box-sizing: border-box;
+  display: flex;
+  font-size: 0.75rem;
+  justify-content: center;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  padding: 0.25rem;
+  text-align: center;
+  width: 100%;
+`;
+
 export default {
   MessageWithAttachments,
   Attachments,
   Gallery,
   ImageButton,
   Image,
+  ImagePlaceholder,
 };

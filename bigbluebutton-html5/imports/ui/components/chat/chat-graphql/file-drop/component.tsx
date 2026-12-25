@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 import { FILE_TYPES } from '/imports/ui/services/file-upload';
+import { maxAttachmentsPerMessage } from '../chat-message-form/staged-uploads';
 import Styled from './styles';
 
 export const CHAT_FILES_DROPPED = 'bbb-chat-files-dropped';
@@ -24,7 +25,7 @@ const ChatFileDrop: React.FC<React.PropsWithChildren<Props>> = ({ enabledGroups,
     .filter(Boolean)
     .join(', ');
   const maxSizeMb = window.meetingClientSettings.public.fileUpload.maxFileSizeKb / 1024;
-  const maxFiles = window.meetingClientSettings.public.chat.maxAttachmentsPerMessage;
+  const maxFiles = maxAttachmentsPerMessage();
 
   return (
     <div

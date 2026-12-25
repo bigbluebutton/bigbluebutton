@@ -22,7 +22,7 @@ class TestEnvProps < Minitest::Test
     'redis_port' => 6379,
     'playback_host' => 'default.example',
     'bn_notes_endpoint' => 'http://127.0.0.1:8787/notes',
-    'file_upload_endpoint' => 'http://127.0.0.1:8094/files'
+    'file_upload_endpoint' => 'http://127.0.0.1:8095/files'
   }.freeze
 
   def setup

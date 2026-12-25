@@ -117,6 +117,8 @@ public class MeetingService implements MessageListener {
 
   private final ConcurrentMap<String, PresentationUploadToken> uploadAuthzTokens;
   private final ConcurrentMap<String, FileUploadToken> fileUploadTokens;
+  /** How long an issued file upload token stays valid, shared with ConnectionController. */
+  public static final long FILE_UPLOAD_TOKEN_TTL_MS = 60_000;
   private long presentationUploadStartTimeout = 300000;
   private RejectedPresentationRegistry rejectedPresentations;
   private InsertPagesDeliveryService insertPagesDeliveryService;
@@ -193,6 +195,7 @@ public class MeetingService implements MessageListener {
     return null;
   }
 
+  /** Every session of the user in the meeting, found by scanning all sessions on the server. */
   public Map<String, UserSession> getUserSessionsWithUserId(String meetingId, String userId) {
     Map<String, UserSession> matching = new HashMap<>();
     sessions.forEach((sessionToken, userSession) -> {
@@ -203,19 +206,30 @@ public class MeetingService implements MessageListener {
     return matching;
   }
 
-  public String getSessionToken(UserSession session) {
-    return sessions.entrySet().stream()
-        .filter(entry -> entry.getValue() == session)
-        .map(Map.Entry::getKey)
-        .findFirst()
-        .orElse(null);
+  /** The sessions among the given tokens (the ones of the request's HTTP session) that belong to the user in the meeting. */
+  public Map<String, UserSession> getUserSessionsFromTokens(String meetingId, String userId, Collection<String> tokens) {
+    Map<String, UserSession> matching = new HashMap<>();
+    if (tokens == null) return matching;
+    for (String sessionToken : tokens) {
+      if (sessionToken == null) continue;
+      UserSession userSession = sessions.get(sessionToken);
+      if (userSession != null && meetingId.equals(userSession.meetingID) && userId.equals(userSession.internalUserId)) {
+        matching.put(sessionToken, userSession);
+      }
+    }
+    return matching;
   }
 
-  public Map<String, String> fileUploadQuotaHeaders(Meeting meeting, UserSession session) {
+  public Map<String, String> fileUploadQuotaHeaders(Meeting meeting, UserSession session, Collection<String> httpSessionTokens) {
     String externalUserId = session.externUserID;
     if (meeting.isBreakout() && externalUserId != null) {
       String parentInternalUserId = externalUserId.replaceFirst("-[0-9]+$", "");
-      Map<String, UserSession> parentSessions = getUserSessionsWithUserId(meeting.getParentMeetingId(), parentInternalUserId);
+      String parentMeetingId = meeting.getParentMeetingId();
+      Map<String, UserSession> parentSessions = getUserSessionsFromTokens(parentMeetingId, parentInternalUserId, httpSessionTokens);
+      if (parentSessions.isEmpty()) {
+        // The parent session is not in this HTTP session (another browser or device); any session of that user gives the same key.
+        parentSessions = getUserSessionsWithUserId(parentMeetingId, parentInternalUserId);
+      }
       if (!parentSessions.isEmpty()) {
         externalUserId = parentSessions.values().iterator().next().externUserID;
       }
@@ -246,7 +260,7 @@ public class MeetingService implements MessageListener {
   }
 
   void processFileUploadToken(FileUploadToken token) {
-    long cutoff = System.currentTimeMillis() - 60_000;
+    long cutoff = System.currentTimeMillis() - FILE_UPLOAD_TOKEN_TTL_MS;
     fileUploadTokens.values().removeIf(existing -> existing.createdAt < cutoff);
     fileUploadTokens.put(token.token, token);
   }
@@ -268,10 +282,15 @@ public class MeetingService implements MessageListener {
     if (us == null) {
       return false;
     } else {
-      Meeting meeting = getMeeting(us.meetingID);
-      if (meeting == null || meeting.isForciblyEnded()) return false;
-      return meeting.getAllowRequestsWithoutSession();
+      return allowsRequestsWithoutSession(us.meetingID);
     }
+  }
+
+  /** Whether the meeting exists, has not been ended, and accepts requests that carry no HTTP session. */
+  public boolean allowsRequestsWithoutSession(String meetingId) {
+    Meeting meeting = getMeeting(meetingId);
+    if (meeting == null || meeting.isForciblyEnded()) return false;
+    return Boolean.TRUE.equals(meeting.getAllowRequestsWithoutSession());
   }
 
   public void removeUserSessionWithSessionToken(String token) {

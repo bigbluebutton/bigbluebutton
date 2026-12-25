@@ -224,6 +224,8 @@ webrtc_recorder_audio_dir = props['webrtc_recorder_audio_src']
 log_dir = props['log_dir']
 bn_notes_endpoint = props['bn_notes_endpoint']
 file_upload_endpoint = props['file_upload_endpoint']
+file_upload_open_timeout = props['file_upload_open_timeout'] || BigBlueButton::FileUploads::DEFAULT_OPEN_TIMEOUT
+file_upload_read_timeout = props['file_upload_read_timeout'] || BigBlueButton::FileUploads::DEFAULT_READ_TIMEOUT
 notes_formats = props['notes_formats']
 
 # Determine the filenames for the done and fail files
@@ -244,7 +246,9 @@ events_file = "#{target_dir}/events.xml"
 if File.file?(events_file)
   cited_uploads = BigBlueButton::FileUploads.cited_names(File.read(events_file), meeting_id)
   BigBlueButton::FileUploads.download_cited(file_upload_endpoint, meeting_id, cited_uploads,
-                                            "#{target_dir}/#{BigBlueButton::FILE_UPLOADS_DIR_NAME}")
+                                            "#{target_dir}/#{BigBlueButton::FILE_UPLOADS_DIR_NAME}",
+                                            open_timeout: file_upload_open_timeout,
+                                            read_timeout: file_upload_read_timeout)
 end
 # FreeSWITCH Audio files
 archive_audio(meeting_id, audio_dir, raw_archive_dir)

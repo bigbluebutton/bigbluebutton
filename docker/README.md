@@ -48,7 +48,7 @@ commit and the dated version, `org.opencontainers.image.title` its name.
 | bbb-graphql-server | `bbb-graphql-server/` | 8085 | environment (`HASURA_GRAPHQL_*`) |
 | bbb-export-annotations | `bbb-export-annotations/` | none | environment (`REDIS_*`, `BBB_WEB_URL`, `BBB_EXPORT_ANNOTATIONS_*`), `/etc/bigbluebutton/bbb-export-annotations/production.json` |
 | bbb-shared-notes-server | `bbb-shared-notes-server/` | 8787 | environment (`SERVER_HOST`, `BBB_WEB_URL`, `REDIS_*`, `POSTGRES_*`), `/etc/bigbluebutton/bbb-shared-notes-server.yml` |
-| bbb-file-upload | `bbb-file-upload/` | 8094 | environment (`SERVER_HOST`), `/etc/bigbluebutton/bbb-file-upload.yml` |
+| bbb-file-upload | `bbb-file-upload/` | 8095 | environment (`SERVER_HOST`), `/etc/bigbluebutton/bbb-file-upload.yml` |
 | bbb-record-and-playback | `record-and-playback/` | none | environment (`REDIS_*`, `PLAYBACK_HOST`, `BN_NOTES_ENDPOINT`, `FILE_UPLOAD_ENDPOINT`, `SHARED_SECRET`), `/etc/bigbluebutton/recording/recording.yml`, `presentation.yml`, `/etc/bigbluebutton/bbb-web.properties` |
 | bbb-nginx | `docker/nginx/` | 8080, 8185 | `/etc/nginx/sites-available/`, `/usr/share/bigbluebutton/nginx/` |
 | bbb-webrtc-sfu | `docker/bbb-webrtc-sfu/` | 3008 | `/etc/bigbluebutton/bbb-webrtc-sfu/production.yml` |
@@ -60,7 +60,7 @@ commit and the dated version, `org.opencontainers.image.title` its name.
 Third-party services (Redis, PostgreSQL, LiveKit, TURN, document conversion) are not built here;
 deployments use their official images.
 
-Port 8094 of `bbb-file-upload` is an internal service port. Requests sent directly to it can read or write files for any meeting when the caller supplies the internal headers, so only nginx and trusted server-side consumers may reach it. Do not publish this port outside the deployment network.
+Port 8095 of `bbb-file-upload` is an internal service port. Requests sent directly to it can read or write files for any meeting when the caller supplies the internal headers, so only nginx and trusted server-side consumers may reach it. Do not publish this port outside the deployment network.
 
 ## Image contract
 
@@ -112,9 +112,11 @@ volumes (slides, recordings, captions, learning-dashboard reports) it serves its
   and answers `/bigbluebutton/api/hooks` with 502.
 
 A deployment uses these names or mounts its own files. Its own `bbb-upstreams.conf` must define
-all eight upstreams: the image's `bbb-html5.nginx` and `learning-dashboard.nginx` proxy to
-`bbb-html5-client` and `bbb-learning-dashboard`, and without them nginx does not start (`host not
-found in upstream "bbb-html5-client"`).
+all eight upstreams, and the file upload one is named `bbb-file-upload-service` (alpha builds of 4.1
+called it `bbb-file-upload`, so a mounted copy from one of them needs the rename). The image's
+`bbb-html5.nginx`, `learning-dashboard.nginx` and `bbb-file-upload.nginx` proxy to `bbb-html5-client`,
+`bbb-learning-dashboard` and `bbb-file-upload-service`, and without them nginx does not start (`host
+not found in upstream "bbb-html5-client"`).
 
 Except `livekit`, which has a fixed address in the compose network, the upstreams resolve their
 names at run time through the container's DNS server, every 30 s: a service recreated alone with

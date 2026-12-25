@@ -19,14 +19,16 @@ location = /bigbluebutton/fileUpload/upload {
   proxy_set_header User-Quota-Mb $bbb_fu_uquota;
   proxy_set_header Quota-User-Id $bbb_fu_quser;
   rewrite ^ /upload? break;
-  proxy_pass http://bbb-file-upload;
+  proxy_pass http://bbb-file-upload-service;
 }
 
+# Deliberately looser than the URL a message may cite (FileUploadUrl.scala): this only routes, and
+# the authorization check plus the service reject anything that is not a stored file.
 location ~ "^/bigbluebutton/fileUpload/(?<fu_mid>[A-Za-z0-9-]+)/(?<fu_file>[a-f0-9-]{36}\.[a-z0-9]{2,5})$" {
   auth_request /bigbluebutton/connection/checkFileUploadAuthorization;
   add_header Access-Control-Allow-Origin $bbb_cors_origin always;
   add_header Access-Control-Allow-Credentials true always;
-  proxy_pass http://bbb-file-upload/files/$fu_mid/$fu_file;
+  proxy_pass http://bbb-file-upload-service/files/$fu_mid/$fu_file;
 }
 
 location = /bigbluebutton/connection/checkFileUploadPostAuthorization {

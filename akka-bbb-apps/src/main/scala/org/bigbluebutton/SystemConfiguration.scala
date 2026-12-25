@@ -73,9 +73,11 @@ trait SystemConfiguration {
 
   lazy val reduceDuplicatedPick = Try(config.getBoolean("apps.reduceDuplicatedPick")).getOrElse(false)
   // Keep these fallbacks non-zero: 0 disables the limit at the use sites.
-  lazy val presUploadTokenMaxRequests = Try(config.getInt("apps.presentationUploadTokenMaxRequests")).getOrElse(20)
+  val presUploadTokenDefaultMaxRequests = 20
+  val fileUploadTokenDefaultMaxRequests = 60
+  lazy val presUploadTokenMaxRequests = Try(config.getInt("apps.presentationUploadTokenMaxRequests")).getOrElse(presUploadTokenDefaultMaxRequests)
   lazy val presUploadTokenWindowSec = Try(config.getInt("apps.presentationUploadTokenWindowSec")).getOrElse(60)
-  lazy val fileUploadTokenMaxRequests = Try(config.getInt("apps.fileUploadTokenMaxRequests")).getOrElse(60)
+  lazy val fileUploadTokenMaxRequests = Try(config.getInt("apps.fileUploadTokenMaxRequests")).getOrElse(fileUploadTokenDefaultMaxRequests)
   lazy val fileUploadTokenWindowSec = Try(config.getInt("apps.fileUploadTokenWindowSec")).getOrElse(60)
   lazy val presMaxPerPod = Try(config.getInt("apps.presentationMaxPerPod")).getOrElse(50)
   // Deadlines of an insert of pages, per stage (see application.conf).

@@ -56,10 +56,10 @@ The client reads the shared upload limits from `public.fileUpload` in
 `/etc/bigbluebutton/bbb-html5.yml`. Its `maxFileSizeKb` and `maxConcurrentUploads` values are client-side
 copies of `limits.maxFileSizeKb` and `limits.maxConcurrentUploadsPerUser` in
 `/etc/bigbluebutton/bbb-file-upload.yml`. Change each pair together so the client and service enforce
-the same limits. Raising the file-size limit also requires raising `client_max_body_size` in both
+the same limits. The client applies `maxConcurrentUploads` to each browser tab, while the service applies its limit to the participant, so a participant with two tabs open can ask for twice as many uploads at once. Raising the file-size limit also requires raising `client_max_body_size` in both
 file-upload nginx locations. See [Configure the file upload service](#configure-the-file-upload-service).
 
-`public.fileUpload.uploadTimeoutMs` sets the browser deadline for an active upload POST and its response body. The default is `120000` (120 seconds). The value must be a positive integer of at most `2147483647` milliseconds. Invalid values, including `0`, use the default of `120000`. The deadline is always enabled. Time spent waiting in the queue or requesting an upload token does not count toward this deadline.
+`public.fileUpload.uploadTimeoutMs` sets the browser deadline for an active upload POST and its response body. The default is `120000` (120 seconds). The value must be a positive integer of at most `2147483647` milliseconds. Invalid values, including `0`, use the default of `120000`. The deadline is always enabled. Time spent waiting in the queue or requesting an upload token does not count toward this deadline. `public.fileUpload.tokenTimeoutMs` (default `10000`) is the browser deadline for getting the upload token; when it passes, the upload fails and the next one can start. If the server refuses an upload with 403 right after it issued the token, the browser sends it once more after `public.fileUpload.tokenRetryDelayMs` (default `500`). Both follow the same rules as `uploadTimeoutMs`: positive integers of at most `2147483647`, with other values using the default.
 
 #### Chat image attachments
 
@@ -2349,7 +2349,9 @@ Override its packaged configuration in `/etc/bigbluebutton/bbb-file-upload.yml`.
 
 The meeting quota defaults to 100 MB and the participant quota defaults to 25 MB. Set the server defaults with `fileUploadMeetingQuotaMb` and `fileUploadUserQuotaMb` in `/etc/bigbluebutton/bbb-web.properties`, or pass the parameters with the same names to `create`. Both values must be positive integers. Invalid values use the server default. Participant usage is held in the service memory, so restarting the service resets that part of the quota.
 
-The `bbb-file-upload` package is upgraded through the `bigbluebutton` meta-package. If you edited `/etc/nginx/conf.d/bbb-upstreams.conf`, the package keeps your file on upgrade. Before upgrading, add `upstream bbb-file-upload { server 127.0.0.1:8094; }` to it.
+The `bbb-file-upload` package is upgraded through the `bigbluebutton` meta-package. It listens on port 8095 and ships its own nginx upstream, `bbb-file-upload-service`, in `/etc/nginx/conf.d/bbb-file-upload-upstream.conf`, so a customized `/etc/nginx/conf.d/bbb-upstreams.conf` does not need an entry for it. If you change `expressServer.port` in `/etc/bigbluebutton/bbb-file-upload.yml`, change the port in that nginx file too. The package reinstalls the file on every upgrade, so repeat that edit after upgrading.
+
+The recording archive downloads the files that chat messages cite from the service address in `file_upload_endpoint`, and a file that does not arrive is left out of the recording. Set `file_upload_open_timeout` (default 5 seconds) and `file_upload_read_timeout` (default 30 seconds) in `/etc/bigbluebutton/recording/recording.yml` to change how long a download waits for the connection and for each read.
 
 The token request limit is configured separately with `apps.fileUploadTokenMaxRequests` and `apps.fileUploadTokenWindowSec` in `/etc/bigbluebutton/bbb-apps-akka.conf`. Keep it aligned with the service rate limit. If a server quota default is `0` or less and a meeting has no valid value for the matching create parameter, that meeting refuses every upload. The accepted image types are:
 

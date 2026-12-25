@@ -57,4 +57,25 @@ class TestFileUploadsChat < Minitest::Test
 
     refute html.end_with?('<br />')
   end
+
+  def test_chat_attachment_html_shows_only_the_name_when_the_file_was_not_copied
+    html = BigBlueButton::FileUploads.chat_attachment_html(
+      { 'url' => IMAGE_URL, 'name' => 'photo <one>.png' },
+      'file-uploads/',
+      []
+    )
+
+    assert_equal 'photo &lt;one&gt;.png', html
+  end
+
+  def test_chat_message_html_renders_copied_attachments_and_names_the_rest
+    attachments = [
+      { 'url' => IMAGE_URL, 'name' => 'one.png' },
+      { 'url' => FILE_URL, 'name' => 'report.pdf' },
+    ]
+
+    html = BigBlueButton::FileUploads.chat_message_html(attachments, 'text', 'file-uploads/', [FILE_NAME])
+
+    assert_equal "one.png<br /><a href=\"file-uploads/#{FILE_NAME}\" download=\"report.pdf\" target=\"_blank\" rel=\"noopener\">report.pdf</a><br />text", html
+  end
 end
