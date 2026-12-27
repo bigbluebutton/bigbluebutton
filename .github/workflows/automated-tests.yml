@@ -40,8 +40,25 @@ concurrency:
 # to one runner label. CI_HEAVY_RUNNER is for jobs that build packages,
 # pull the LibreOffice image or install BBB. CI_LIGHT_RUNNER is for the
 # rest.
+# Two more repository variables choose the events that run the jobs: a
+# private copy of this repository can, for example, test only its pull
+# requests and still save the caches they read. Each one is a JSON list of
+# GitHub event names, and [] means never.
+# - CI_AUTOMATED_TESTS_RUN_ON: the test jobs, the jobs that decide what they
+#   run, their report and push-debs-to-package-repo.
+#   Default: ["push","pull_request","workflow_dispatch"]
+# - CI_AUTOMATED_TESTS_CACHE_SAVE_ON: the caches this workflow saves, such as
+#   the built packages, the LibreOffice image and the ones of the test jobs,
+#   which save-test-caches creates and the test jobs only read. Only the npm
+#   and Go downloads are apart: the test jobs save them, with setup-node and
+#   setup-go.
+#   Default: ["push","workflow_dispatch"]
+# The packages are built on the events of either list.
 jobs:
   build-package:
+    if: >-
+      contains(fromJSON(vars.CI_AUTOMATED_TESTS_RUN_ON || '["push","pull_request","workflow_dispatch"]'), github.event_name) ||
+      contains(fromJSON(vars.CI_AUTOMATED_TESTS_CACHE_SAVE_ON || '["push","workflow_dispatch"]'), github.event_name)
     runs-on: ${{ vars.CI_HEAVY_RUNNER || 'ubuntu-24.04' }}
     strategy:
       fail-fast: false
@@ -175,15 +192,21 @@ jobs:
         with:
           name: artifacts_${{ matrix.package }}
           path: artifacts/
-      # Pull requests only read the cache: entries written under refs/pull/N/merge
+      # By default pull requests only read the cache: entries written under refs/pull/N/merge
       # can only be reused by that same PR and push the branch entries out of the quota.
-      - name: Save cache (not on pull requests)
-        if: success() && github.event_name != 'pull_request' && matrix.cache-files-list != '' && steps.cache-action.outputs.cache-hit != 'true'
+      - name: Save cache (by default not on pull requests)
+        if: >-
+          success() &&
+          contains(fromJSON(vars.CI_AUTOMATED_TESTS_CACHE_SAVE_ON || '["push","workflow_dispatch"]'), github.event_name) &&
+          matrix.cache-files-list != '' && steps.cache-action.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
         with:
           path: artifacts/
           key: ${{ steps.cache-action.outputs.cache-primary-key }}
   bbb-libreoffice-image:
+    if: >-
+      contains(fromJSON(vars.CI_AUTOMATED_TESTS_RUN_ON || '["push","pull_request","workflow_dispatch"]'), github.event_name) ||
+      contains(fromJSON(vars.CI_AUTOMATED_TESTS_CACHE_SAVE_ON || '["push","workflow_dispatch"]'), github.event_name)
     runs-on: ${{ vars.CI_HEAVY_RUNNER || 'ubuntu-24.04' }}
     steps:
       - name: Checkout PR's source merged into its target branch
@@ -210,8 +233,11 @@ jobs:
         run: |
           docker pull docker.io/${{ env.BBB_LIBREOFFICE_IMAGE_NAME }}
           docker save docker.io/${{ env.BBB_LIBREOFFICE_IMAGE_NAME }} -o bbb-libreoffice.tar
-      - name: LIBREOFFICE CACHE - Save docker image (not on pull requests)
-        if: success() && github.event_name != 'pull_request' && steps.libreoffice-cache.outputs.cache-hit != 'true'
+      - name: LIBREOFFICE CACHE - Save docker image (by default not on pull requests)
+        if: >-
+          success() &&
+          contains(fromJSON(vars.CI_AUTOMATED_TESTS_CACHE_SAVE_ON || '["push","workflow_dispatch"]'), github.event_name) &&
+          steps.libreoffice-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
         with:
           path: bbb-libreoffice.tar
@@ -222,7 +248,9 @@ jobs:
   # the package files it mirrors (env/tier1/copies.sha256), its
   # configuration, and the suite itself.
   api-conformance-changes:
-    if: github.event_name != 'workflow_dispatch' || inputs.jobs == 'all'
+    if: >-
+      contains(fromJSON(vars.CI_AUTOMATED_TESTS_RUN_ON || '["push","pull_request","workflow_dispatch"]'), github.event_name) &&
+      (github.event_name != 'workflow_dispatch' || inputs.jobs == 'all')
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
     outputs:
       run: ${{ steps.changes.outputs.run }}
@@ -406,14 +434,16 @@ jobs:
   # package-lock.json; and the browsers of the plugin tests, once per version of
   # the SDK and list of official plugins. When one is missing, this job alone
   # downloads it, instead of every test job; when none is, the job ends after
-  # looking them up. Pull requests skip it and read what the branches saved.
-  # Best-effort: if it fails, the test jobs download what they don't find in the
-  # cache.
+  # looking them up. By default pull requests skip it and read what the branches
+  # saved. Best-effort: if it fails, the test jobs download what they don't find
+  # in the cache.
   save-test-caches:
     needs:
       - unify-artifacts
       - bbb-libreoffice-image
-    if: github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.jobs == 'all')
+    if: >-
+      contains(fromJSON(vars.CI_AUTOMATED_TESTS_CACHE_SAVE_ON || '["push","workflow_dispatch"]'), github.event_name) &&
+      (github.event_name != 'workflow_dispatch' || inputs.jobs == 'all')
     runs-on: ${{ vars.CI_HEAVY_RUNNER || 'ubuntu-24.04' }}
     continue-on-error: true
     env:
@@ -605,7 +635,9 @@ jobs:
   # updates cannot split shards across two plans. Best-effort: on any failure,
   # `install-and-run-bbb-tests` still runs using native `--shard=i/8`.
   plan-playwright-shards:
-    if: github.event_name != 'workflow_dispatch' || inputs.jobs == 'all'
+    if: >-
+      contains(fromJSON(vars.CI_AUTOMATED_TESTS_RUN_ON || '["push","pull_request","workflow_dispatch"]'), github.event_name) &&
+      (github.event_name != 'workflow_dispatch' || inputs.jobs == 'all')
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
     continue-on-error: true
     outputs:
@@ -653,6 +685,7 @@ jobs:
       !cancelled() &&
       needs.unify-artifacts.result == 'success' &&
       needs.bbb-libreoffice-image.result == 'success' &&
+      contains(fromJSON(vars.CI_AUTOMATED_TESTS_RUN_ON || '["push","pull_request","workflow_dispatch"]'), github.event_name) &&
       (github.event_name != 'workflow_dispatch' || inputs.jobs == 'all')
     runs-on: ${{ vars.CI_HEAVY_RUNNER || 'ubuntu-24.04' }}
     strategy:
@@ -794,10 +827,12 @@ jobs:
           name: bbb-logs-${{ env.MATRIX_SHARD_UNDERSCORED }}
           path: ./bbb-logs.tar.gz
   # Merges per-spec passing runtimes from all 8 shards into the rolling cache for future runs.
-  # Skipped on pull requests (repo cache policy) and best-effort so failures never break pushes.
+  # By default skipped on pull requests (repo cache policy) and best-effort so failures never break pushes.
   update-playwright-shard-timings:
     needs: install-and-run-bbb-tests
-    if: needs.install-and-run-bbb-tests.result == 'success' && github.event_name != 'pull_request'
+    if: >-
+      needs.install-and-run-bbb-tests.result == 'success' &&
+      contains(fromJSON(vars.CI_AUTOMATED_TESTS_CACHE_SAVE_ON || '["push","workflow_dispatch"]'), github.event_name)
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
     continue-on-error: true
     steps:
@@ -837,7 +872,9 @@ jobs:
         run: node bigbluebutton-tests/playwright/core/scripts/balancePlaywrightShards.js merge bigbluebutton-tests/playwright/.shard-timings.json downloaded-shard-logs
   push-debs-to-package-repo:
     needs: unify-artifacts
-    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish)
+    if: >-
+      contains(fromJSON(vars.CI_AUTOMATED_TESTS_RUN_ON || '["push","pull_request","workflow_dispatch"]'), github.event_name) &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish))
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
     environment: apt-repo
     steps:
@@ -888,6 +925,7 @@ jobs:
       !cancelled() &&
       needs.unify-artifacts.result == 'success' &&
       needs.bbb-libreoffice-image.result == 'success' &&
+      contains(fromJSON(vars.CI_AUTOMATED_TESTS_RUN_ON || '["push","pull_request","workflow_dispatch"]'), github.event_name) &&
       (github.event_name != 'workflow_dispatch' || inputs.jobs == 'all')
     runs-on: ${{ vars.CI_HEAVY_RUNNER || 'ubuntu-24.04' }}
     strategy:
@@ -1304,6 +1342,7 @@ jobs:
           name: bbb-logs-plugins
           path: ./bbb-logs.tar.gz
   detect-presentation-conversion-changes:
+    if: ${{ contains(fromJSON(vars.CI_AUTOMATED_TESTS_RUN_ON || '["push","pull_request","workflow_dispatch"]'), github.event_name) }}
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
     outputs:
       run: ${{ steps.gate.outputs.presentation_conversion }}
@@ -1446,7 +1485,10 @@ jobs:
           name: bbb-logs-presentation-conversion
           path: ./bbb-logs.tar.gz
   publish-report:
-    if: always() && !contains(github.event.head_commit.message, 'Merge pull request')
+    if: >-
+      always() &&
+      contains(fromJSON(vars.CI_AUTOMATED_TESTS_RUN_ON || '["push","pull_request","workflow_dispatch"]'), github.event_name) &&
+      !contains(github.event.head_commit.message, 'Merge pull request')
     needs:
       - install-and-run-bbb-tests
       - install-and-run-plugin-tests
