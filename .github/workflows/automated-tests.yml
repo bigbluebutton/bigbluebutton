@@ -400,6 +400,104 @@ jobs:
       - name: Take Tier 1 down
         if: always()
         run: make -C env down
+  # Saves the caches of the test jobs before those jobs start; they only read
+  # them. There are three: the Ubuntu packages an install downloads, once a week
+  # per release; the browsers of the Playwright tests, once per
+  # package-lock.json; and the browsers of the plugin tests, once per version of
+  # the SDK and list of official plugins. When one is missing, this job alone
+  # downloads it, instead of every test job; when none is, the job ends after
+  # looking them up. Pull requests skip it and read what the branches saved.
+  # Best-effort: if it fails, the test jobs download what they don't find in the
+  # cache.
+  save-test-caches:
+    needs:
+      - unify-artifacts
+      - bbb-libreoffice-image
+    if: github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.jobs == 'all')
+    runs-on: ${{ vars.CI_HEAVY_RUNNER || 'ubuntu-24.04' }}
+    continue-on-error: true
+    env:
+      # As owner/name, lets a fork use its own SDK copy.
+      PLUGIN_SDK_REPOSITORY: ${{ vars.PLUGIN_SDK_REPOSITORY }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: APT CACHE - Set cache-key vars
+        run: echo "APT_CACHE_WEEK=$(date -u +%G-W%V)" >> "$GITHUB_ENV"
+      # The install-bbb action restores the newest entry of the release, whatever its week.
+      - name: APT CACHE - Look up this week's packages
+        id: apt-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: /var/cache/apt/archives
+          key: ${{ runner.os }}-apt-${{ hashFiles('bigbluebutton-config/bigbluebutton-release') }}-${{ env.APT_CACHE_WEEK }}
+          lookup-only: true
+      - name: PLAYWRIGHT CACHE - Look up Playwright binaries
+        id: playwright-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/.cache/ms-playwright/
+          key: ${{ runner.os }}-playwright-chromium-bins-${{ hashFiles('bigbluebutton-tests/playwright/package-lock.json') }}
+          lookup-only: true
+      - name: PLUGIN BROWSERS CACHE - Set the cache key
+        run: .github/scripts/plugin-browsers.sh vars >> "$GITHUB_ENV"
+      - name: PLUGIN BROWSERS CACHE - Look up
+        id: plugin-browsers-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/.cache/ms-playwright-plugins/
+          key: ${{ runner.os }}-plugin-browsers-${{ env.PLUGIN_BROWSERS_KEY }}
+          lookup-only: true
+      # Without the npm cache, which the test jobs save: this job does not always run the
+      # npm ci of the tests, and could save an almost empty entry under their key.
+      - uses: actions/setup-node@v5
+        if: >-
+          steps.apt-cache.outputs.cache-hit != 'true' ||
+          steps.playwright-cache.outputs.cache-hit != 'true' ||
+          steps.plugin-browsers-cache.outputs.cache-hit != 'true'
+        with:
+          node-version: 24
+      - name: Install BBB
+        if: steps.apt-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 60
+        uses: ./.github/actions/install-bbb
+      - name: Install the Ubuntu packages of Playwright
+        if: steps.apt-cache.outputs.cache-hit != 'true'
+        working-directory: ./bigbluebutton-tests/playwright
+        timeout-minutes: 25
+        run: |
+          npm ci
+          npx playwright install-deps chromium
+          sudo chown -R "$USER:$USER" /var/cache/apt/archives || true
+          sudo chmod 755 /var/cache/apt/archives /var/cache/apt/archives/partial 2>/dev/null || true
+      - name: APT CACHE - Save packages
+        if: steps.apt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: /var/cache/apt/archives
+          key: ${{ steps.apt-cache.outputs.cache-primary-key }}
+      - name: Install the browsers of the Playwright tests
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        working-directory: ./bigbluebutton-tests/playwright
+        timeout-minutes: 25
+        run: |
+          npm ci
+          npx playwright install chromium
+      - name: PLAYWRIGHT CACHE - Save Playwright binaries
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ~/.cache/ms-playwright/
+          key: ${{ steps.playwright-cache.outputs.cache-primary-key }}
+      - name: Install the browsers of the SDK and of the official plugins
+        if: steps.plugin-browsers-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 25
+        run: .github/scripts/plugin-browsers.sh install
+      - name: PLUGIN BROWSERS CACHE - Save
+        if: steps.plugin-browsers-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ~/.cache/ms-playwright-plugins/
+          key: ${{ steps.plugin-browsers-cache.outputs.cache-primary-key }}
   unify-artifacts:
     needs: build-package
     runs-on: ${{ vars.CI_HEAVY_RUNNER || 'ubuntu-24.04' }}
@@ -546,10 +644,16 @@ jobs:
           printf 'plan=%s\n' "$plan" >> "$GITHUB_OUTPUT"
   install-and-run-bbb-tests:
     needs:
+      - save-test-caches
       - unify-artifacts
-      - bbb-libreoffice-image
       - plan-playwright-shards
-    if: github.event_name != 'workflow_dispatch' || inputs.jobs == 'all'
+      - bbb-libreoffice-image
+    # These two have to succeed; save-test-caches may be skipped, as on pull requests, or fail.
+    if: >-
+      !cancelled() &&
+      needs.unify-artifacts.result == 'success' &&
+      needs.bbb-libreoffice-image.result == 'success' &&
+      (github.event_name != 'workflow_dispatch' || inputs.jobs == 'all')
     runs-on: ${{ vars.CI_HEAVY_RUNNER || 'ubuntu-24.04' }}
     strategy:
       fail-fast: false
@@ -582,7 +686,6 @@ jobs:
           cache: "npm"
           cache-dependency-path: bigbluebutton-tests/playwright/package-lock.json
       - name: PLAYWRIGHT CACHE - Restore Playwright binaries from cache
-        id: cache
         uses: actions/cache/restore@v5
         with:
           path: ~/.cache/ms-playwright/
@@ -690,30 +793,6 @@ jobs:
         with:
           name: bbb-logs-${{ env.MATRIX_SHARD_UNDERSCORED }}
           path: ./bbb-logs.tar.gz
-      - name: APT CACHE - Check for changes using packages hash
-        if: success() && matrix.shard == 1 && github.event_name != 'pull_request'
-        id: apt-manifest
-        shell: bash
-        run: |
-          sudo chown -R "$USER:$USER" /var/cache/apt/archives || true
-          sudo chmod 755 /var/cache/apt/archives /var/cache/apt/archives/partial 2>/dev/null || true
-          hash=$(find /var/cache/apt/archives -type f -name '*.deb' \
-                   | sort \
-                   | sha256sum \
-                   | cut -d' ' -f1)
-          echo "hash=$hash" >> $GITHUB_OUTPUT
-      - name: APT CACHE - Upload new packages (if changed)
-        if: success() && matrix.shard == 1 && github.event_name != 'pull_request'
-        uses: actions/cache/save@v5
-        with:
-          path: /var/cache/apt/archives
-          key: ${{ runner.os }}-apt-${{ hashFiles('bigbluebutton-config/bigbluebutton-release') }}-${{ steps.apt-manifest.outputs.hash }}
-      - name: PLAYWRIGHT CACHE - Save Playwright binaries (not on pull requests)
-        if: success() && github.event_name != 'pull_request' && steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
-        with:
-          path: ~/.cache/ms-playwright/
-          key: ${{ steps.cache.outputs.cache-primary-key }}
   # Merges per-spec passing runtimes from all 8 shards into the rolling cache for future runs.
   # Skipped on pull requests (repo cache policy) and best-effort so failures never break pushes.
   update-playwright-shard-timings:
@@ -801,9 +880,15 @@ jobs:
             "sudo -u aptrepo /usr/local/bin/repo-process-incoming $CODENAME"
   install-and-run-plugin-tests:
     needs:
+      - save-test-caches
       - unify-artifacts
       - bbb-libreoffice-image
-    if: github.event_name != 'workflow_dispatch' || inputs.jobs == 'all'
+    # These two have to succeed; save-test-caches may be skipped, as on pull requests, or fail.
+    if: >-
+      !cancelled() &&
+      needs.unify-artifacts.result == 'success' &&
+      needs.bbb-libreoffice-image.result == 'success' &&
+      (github.event_name != 'workflow_dispatch' || inputs.jobs == 'all')
     runs-on: ${{ vars.CI_HEAVY_RUNNER || 'ubuntu-24.04' }}
     strategy:
       fail-fast: false
@@ -867,7 +952,6 @@ jobs:
             bigbluebutton-tests/bigbluebutton-html-plugin-sdk/package-lock.json
             bigbluebutton-tests/bigbluebutton-html-plugin-sdk/samples/**/package-lock.json
       - name: PLUGIN BROWSERS CACHE - Restore from cache
-        id: cache
         uses: actions/cache/restore@v5
         with:
           path: ~/.cache/ms-playwright-plugins/
@@ -1219,12 +1303,6 @@ jobs:
         with:
           name: bbb-logs-plugins
           path: ./bbb-logs.tar.gz
-      - name: PLUGIN BROWSERS CACHE - Save (not on pull requests)
-        if: success() && github.event_name != 'pull_request' && steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
-        with:
-          path: ~/.cache/ms-playwright-plugins/
-          key: ${{ steps.cache.outputs.cache-primary-key }}
   detect-presentation-conversion-changes:
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
     outputs:
@@ -1253,10 +1331,16 @@ jobs:
         run: .github/scripts/presentation-conversion-gate.sh
   install-and-run-presentation-conversion-tests:
     needs:
+      - save-test-caches
       - detect-presentation-conversion-changes
       - unify-artifacts
       - bbb-libreoffice-image
-    if: needs.detect-presentation-conversion-changes.outputs.run == 'true'
+    # These two have to succeed; save-test-caches may be skipped, as on pull requests, or fail.
+    if: >-
+      !cancelled() &&
+      needs.unify-artifacts.result == 'success' &&
+      needs.bbb-libreoffice-image.result == 'success' &&
+      needs.detect-presentation-conversion-changes.outputs.run == 'true'
     runs-on: ${{ vars.CI_HEAVY_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 180
     defaults:
