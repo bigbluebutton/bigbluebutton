@@ -1504,6 +1504,10 @@ jobs:
       - install-and-run-bbb-tests
       - install-and-run-plugin-tests
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
+    # In a private repository, listing the artifacts of the run needs actions: read.
+    permissions:
+      contents: read
+      actions: read
     env:
       hasFailure: ${{ needs.install-and-run-bbb-tests.result == 'failure' || needs.install-and-run-plugin-tests.result == 'failure' }}
     steps:
