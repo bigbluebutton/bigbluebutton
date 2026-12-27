@@ -54,11 +54,16 @@ concurrency:
 #   setup-go.
 #   Default: ["push","workflow_dispatch"]
 # The packages are built on the events of either list.
+# CI_SKIP_BRANCHES is a repository variable with a JSON list of branches: no job
+# runs on one of them or on a pull request into one. Default: [].
+# Here the jobs that need no other job and publish-report check it; the rest
+# are skipped with the packages.
 jobs:
   build-package:
     if: >-
-      contains(fromJSON(vars.CI_AUTOMATED_TESTS_RUN_ON || '["push","pull_request","workflow_dispatch"]'), github.event_name) ||
-      contains(fromJSON(vars.CI_AUTOMATED_TESTS_CACHE_SAVE_ON || '["push","workflow_dispatch"]'), github.event_name)
+      !contains(fromJSON(vars.CI_SKIP_BRANCHES || '[]'), github.base_ref || github.ref_name) &&
+      (contains(fromJSON(vars.CI_AUTOMATED_TESTS_RUN_ON || '["push","pull_request","workflow_dispatch"]'), github.event_name) ||
+      contains(fromJSON(vars.CI_AUTOMATED_TESTS_CACHE_SAVE_ON || '["push","workflow_dispatch"]'), github.event_name))
     runs-on: ${{ vars.CI_HEAVY_RUNNER || 'ubuntu-24.04' }}
     strategy:
       fail-fast: false
@@ -205,8 +210,9 @@ jobs:
           key: ${{ steps.cache-action.outputs.cache-primary-key }}
   bbb-libreoffice-image:
     if: >-
-      contains(fromJSON(vars.CI_AUTOMATED_TESTS_RUN_ON || '["push","pull_request","workflow_dispatch"]'), github.event_name) ||
-      contains(fromJSON(vars.CI_AUTOMATED_TESTS_CACHE_SAVE_ON || '["push","workflow_dispatch"]'), github.event_name)
+      !contains(fromJSON(vars.CI_SKIP_BRANCHES || '[]'), github.base_ref || github.ref_name) &&
+      (contains(fromJSON(vars.CI_AUTOMATED_TESTS_RUN_ON || '["push","pull_request","workflow_dispatch"]'), github.event_name) ||
+      contains(fromJSON(vars.CI_AUTOMATED_TESTS_CACHE_SAVE_ON || '["push","workflow_dispatch"]'), github.event_name))
     runs-on: ${{ vars.CI_HEAVY_RUNNER || 'ubuntu-24.04' }}
     steps:
       - name: Checkout PR's source merged into its target branch
@@ -249,6 +255,7 @@ jobs:
   # configuration, and the suite itself.
   api-conformance-changes:
     if: >-
+      !contains(fromJSON(vars.CI_SKIP_BRANCHES || '[]'), github.base_ref || github.ref_name) &&
       contains(fromJSON(vars.CI_AUTOMATED_TESTS_RUN_ON || '["push","pull_request","workflow_dispatch"]'), github.event_name) &&
       (github.event_name != 'workflow_dispatch' || inputs.jobs == 'all')
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
@@ -636,6 +643,7 @@ jobs:
   # `install-and-run-bbb-tests` still runs using native `--shard=i/8`.
   plan-playwright-shards:
     if: >-
+      !contains(fromJSON(vars.CI_SKIP_BRANCHES || '[]'), github.base_ref || github.ref_name) &&
       contains(fromJSON(vars.CI_AUTOMATED_TESTS_RUN_ON || '["push","pull_request","workflow_dispatch"]'), github.event_name) &&
       (github.event_name != 'workflow_dispatch' || inputs.jobs == 'all')
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
@@ -1342,7 +1350,9 @@ jobs:
           name: bbb-logs-plugins
           path: ./bbb-logs.tar.gz
   detect-presentation-conversion-changes:
-    if: ${{ contains(fromJSON(vars.CI_AUTOMATED_TESTS_RUN_ON || '["push","pull_request","workflow_dispatch"]'), github.event_name) }}
+    if: >-
+      !contains(fromJSON(vars.CI_SKIP_BRANCHES || '[]'), github.base_ref || github.ref_name) &&
+      contains(fromJSON(vars.CI_AUTOMATED_TESTS_RUN_ON || '["push","pull_request","workflow_dispatch"]'), github.event_name)
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
     outputs:
       run: ${{ steps.gate.outputs.presentation_conversion }}
@@ -1487,6 +1497,7 @@ jobs:
   publish-report:
     if: >-
       always() &&
+      !contains(fromJSON(vars.CI_SKIP_BRANCHES || '[]'), github.base_ref || github.ref_name) &&
       contains(fromJSON(vars.CI_AUTOMATED_TESTS_RUN_ON || '["push","pull_request","workflow_dispatch"]'), github.event_name) &&
       !contains(github.event.head_commit.message, 'Merge pull request')
     needs:
