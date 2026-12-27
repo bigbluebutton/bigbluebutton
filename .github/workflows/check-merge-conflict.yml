@@ -8,8 +8,11 @@ on:
 permissions:
   contents: read
 
+# CI_SKIP_BRANCHES is a repository variable with a JSON list of branches: no job
+# runs on one of them or on a pull request into one. Default: [].
 jobs:
   main:
+    if: ${{ !contains(fromJSON(vars.CI_SKIP_BRANCHES || '[]'), github.base_ref || github.ref_name) }}
     permissions:
       pull-requests: write # for eps1lon/actions-label-merge-conflict to label PRs
     runs-on: ubuntu-latest
