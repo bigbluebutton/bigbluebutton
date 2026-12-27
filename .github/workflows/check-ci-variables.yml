@@ -1,0 +1,37 @@
+name: Check the CI variables
+
+# The repository variable CI_SKIP_BRANCHES holds a JSON list that decides on which branches
+# the other workflows run. GitHub does not complain when it can't use the value, so a typo
+# could turn the tests off in silence. This workflow fails then, and says what to fix.
+# It has the push branches of automated-tests.yml and no paths, so it starts on every push
+# and pull request on which a workflow that reads the variable does, and it also runs on the
+# branches of CI_SKIP_BRANCHES. A pull request with conflicts gets it, like the tests, when
+# they are solved.
+on:
+  push:
+    branches:
+      - "develop"
+      - "v2.[5-9].x-release"
+      - "v[3-9].*.x-release"
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions: {}
+jobs:
+  check-ci-variables:
+    # Skipped when it is not set. No fromJSON here: it can't read the values this job looks for.
+    if: vars.CI_SKIP_BRANCHES != ''
+    # A repository that skips this line may have no runner with the fixed name of its other
+    # jobs, so this one takes the label the newer lines use for their light jobs.
+    runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    steps:
+      - name: Check that it is a list of branch names
+        env:
+          CI_SKIP_BRANCHES: ${{ vars.CI_SKIP_BRANCHES }}
+        run: |
+          if ! jq -en 'env.CI_SKIP_BRANCHES | fromjson | type == "array" and all(.[]; type == "string")' > /dev/null; then
+            # An annotation is one line, with these characters escaped.
+            value=${CI_SKIP_BRANCHES//'%'/%25} value=${value//$'\r'/%0D} value=${value//$'\n'/%0A}
+            echo "::error title=Invalid repository variable::CI_SKIP_BRANCHES is $value, but it has to be a JSON list of branch names, such as [\"v3.0.x-release\"]"
+            exit 1
+          fi
