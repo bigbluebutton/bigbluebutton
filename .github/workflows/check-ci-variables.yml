@@ -1,0 +1,53 @@
+name: Check the CI variables
+
+# Some repository variables hold a JSON list that decides which jobs the other workflows
+# run. GitHub does not complain when it can't use the value, so a typo could turn the tests
+# off in silence. This workflow fails then, and says which variable to fix.
+# It has the push branches of automated-tests.yml and no paths, so it starts on every push
+# and pull request on which a workflow that reads those variables does, and it also runs on
+# the branches of CI_SKIP_BRANCHES. A pull request with conflicts gets it, like the tests,
+# when they are solved.
+on:
+  push:
+    branches:
+      - "develop"
+      - "v2.[5-9].x-release"
+      - "v[3-9].*.x-release"
+      - "v[3-9].*.x-develop"
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions: {}
+jobs:
+  check-ci-variables:
+    # Skipped when none is set. No fromJSON here: it can't read the values this job looks for.
+    if: >-
+      vars.CI_SKIP_BRANCHES != '' ||
+      vars.CI_AUTOMATED_TESTS_RUN_ON != '' ||
+      vars.CI_AUTOMATED_TESTS_CACHE_SAVE_ON != ''
+    runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    steps:
+      - name: Check that each one is a list its workflows can use
+        env:
+          CI_SKIP_BRANCHES: ${{ vars.CI_SKIP_BRANCHES }}
+          CI_AUTOMATED_TESTS_RUN_ON: ${{ vars.CI_AUTOMATED_TESTS_RUN_ON }}
+          CI_AUTOMATED_TESTS_CACHE_SAVE_ON: ${{ vars.CI_AUTOMATED_TESTS_CACHE_SAVE_ON }}
+        run: |
+          failed=0
+          # check <variable> <what it lists> [<JSON list of the only items it can have, in any case>]
+          check() {
+            local value=${!1}
+            if [ -n "$value" ] && ! jq -en --arg value "$value" --argjson items "${3:-null}" '
+              $value | fromjson | type == "array" and all(.[];
+                type == "string" and ($items == null or (ascii_downcase | IN($items[]))))' > /dev/null; then
+              # An annotation is one line, with these characters escaped.
+              value=${value//'%'/%25} value=${value//$'\r'/%0D} value=${value//$'\n'/%0A}
+              echo "::error title=Invalid repository variable::$1 is $value, but it has to be a JSON list of $2"
+              failed=1
+            fi
+          }
+          events='["push","pull_request","workflow_dispatch"]'
+          check CI_SKIP_BRANCHES 'branch names, such as ["v4.0.x-release"]'
+          check CI_AUTOMATED_TESTS_RUN_ON "events from $events" "$events"
+          check CI_AUTOMATED_TESTS_CACHE_SAVE_ON "events from $events" "$events"
+          exit "$failed"

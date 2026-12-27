@@ -58,6 +58,8 @@ concurrency:
 # runs on one of them or on a pull request into one. Default: [].
 # Here the jobs that need no other job and publish-report check it; the rest
 # are skipped with the packages.
+# check-ci-variables.yml fails when one of these three values is not valid, also
+# on the branches of CI_SKIP_BRANCHES.
 jobs:
   build-package:
     if: >-
