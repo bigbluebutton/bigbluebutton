@@ -29,7 +29,9 @@ jobs:
         env:
           CI_SKIP_BRANCHES: ${{ vars.CI_SKIP_BRANCHES }}
         run: |
-          if ! jq -en 'env.CI_SKIP_BRANCHES | fromjson | type == "array" and all(.[]; type == "string")' > /dev/null; then
+          # jq skips a byte order mark at the start, but it is not JSON.
+          if ! jq -en 'env.CI_SKIP_BRANCHES | (startswith("\ufeff") | not) and
+            (fromjson | type == "array" and all(.[]; type == "string"))' > /dev/null; then
             # An annotation is one line, with these characters escaped.
             value=${CI_SKIP_BRANCHES//'%'/%25} value=${value//$'\r'/%0D} value=${value//$'\n'/%0A}
             echo "::error title=Invalid repository variable::CI_SKIP_BRANCHES is $value, but it has to be a JSON list of branch names, such as [\"v3.0.x-release\"]"
