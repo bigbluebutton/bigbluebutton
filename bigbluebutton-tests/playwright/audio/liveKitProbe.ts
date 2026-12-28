@@ -46,7 +46,7 @@ export type TestWindow = Window & {
 
 // Sets the opt-in room expose flag, then wraps Room.connect to capture the (url, token) the
 // client connects with. To be used for reconnect tests (see reconnectWithExistingToken).
-export const exposeLiveKitRoom = (page: PlaywrightPage): Promise<void> =>
+export const exposeLiveKitRoom = (page: PlaywrightPage): Promise<unknown> =>
   page.addInitScript(() => {
     const w = window as TestWindow & { bbbLkConnectWrapped?: boolean };
 
@@ -71,7 +71,7 @@ export const exposeLiveKitRoom = (page: PlaywrightPage): Promise<void> =>
   });
 
 // Sets the opt-in room expose flag for every page the context opens.
-export const exposeLiveKitRoomInContext = (context: BrowserContext): Promise<void> =>
+export const exposeLiveKitRoomInContext = (context: BrowserContext): Promise<unknown> =>
   context.addInitScript(() => {
     (window as TestWindow).BBB_EXPOSE_LIVEKIT_ROOM = true;
   });

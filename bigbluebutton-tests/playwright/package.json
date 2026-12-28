@@ -33,11 +33,11 @@
     "window": true
   },
   "dependencies": {
-    "@playwright/test": "^1.56.0",
+    "@playwright/test": "^1.66.1",
     "axios": "^1.20.0",
     "chalk": "^4.1.2",
     "dotenv": "^16.4.5",
-    "playwright": "^1.56.0",
+    "playwright": "^1.66.1",
     "sha.js": "^2.4.12",
     "xml2js": "^0.6.2",
     "@swc/core": "^1.13.5"
