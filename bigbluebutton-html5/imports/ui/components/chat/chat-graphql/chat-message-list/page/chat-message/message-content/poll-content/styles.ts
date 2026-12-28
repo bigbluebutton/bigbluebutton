@@ -1,5 +1,5 @@
 import styled from 'styled-components';
-import { colorText, colorPrimary } from '/imports/ui/stylesheets/styled-components/palette';
+import { colorText, colorPrimaryText } from '/imports/ui/stylesheets/styled-components/palette';
 
 export const PollText = styled.div<{ $collapsed: boolean }>`
   margin-top: 0.5rem;
@@ -23,7 +23,7 @@ export const ExpandButton = styled.button`
   background: none;
   padding: 0;
   margin-left: 0.5rem;
-  color: ${colorPrimary};
+  color: ${colorPrimaryText};
   cursor: pointer;
   text-decoration: underline;
 `;

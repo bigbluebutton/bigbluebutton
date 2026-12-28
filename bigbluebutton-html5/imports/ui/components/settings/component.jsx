@@ -678,7 +678,7 @@ class Settings extends Component {
         allowScroll={false}
         footerContent={(
           <>
-            <BBButton
+            <Styled.CancelButton
               variant="secondary"
               className="bbb-action-button bbb-action-button--secondary"
               label={intl.formatMessage(intlMessages.CancelLabel)}

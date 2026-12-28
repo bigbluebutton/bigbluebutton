@@ -1,9 +1,11 @@
 import styled from 'styled-components';
+import { BBButton } from '@bigbluebutton/bbb-ui-components-react';
 import { smallOnly } from '/imports/ui/stylesheets/styled-components/breakpoints';
 import {
   colorBorder,
   colorGrayDark,
   colorPrimary,
+  colorPrimaryText,
   colorText,
   colorWhite,
   colorWhiteSurface,
@@ -167,10 +169,23 @@ const SettingsTabPanel = styled(ScrollboxVertical.withComponent(TabPanel))`
   }
 `;
 
+const CancelButton = styled(BBButton)`
+  &&:not(:disabled):not([aria-disabled='true']) {
+    & > span {
+      color: ${colorPrimaryText};
+    }
+
+    &:not(:hover):not(:active) {
+      color: ${colorPrimaryText};
+    }
+  }
+`;
+
 export default {
   SettingsTabs,
   SettingsTabList,
   SettingsTabSelector,
   SettingsIcon,
   SettingsTabPanel,
+  CancelButton,
 };

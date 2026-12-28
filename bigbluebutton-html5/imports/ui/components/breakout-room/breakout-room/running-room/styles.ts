@@ -8,6 +8,7 @@ import {
   colorGrayLighter,
   colorGrayUserListToolbar,
   colorPrimary,
+  colorPrimaryText,
   colorText,
   colorWhite,
   colorWhiteSurface,
@@ -447,14 +448,14 @@ export const UserRemoveBtn = styled.button`
 `;
 
 export const MoveUserBtn = styled(UserRemoveBtn)`
-  color: ${colorPrimary};
+  color: ${colorPrimaryText};
 
   &::before {
     content: '↪';
   }
 
   &:hover {
-    color: ${colorPrimary};
+    color: ${colorPrimaryText};
   }
 `;
 

@@ -2273,7 +2273,7 @@ The client's colors are CSS custom properties. The dark theme is a stylesheet, `
 }
 ```
 
-Brand colors (the primary, danger, success and warning colors, the user role colors, badges and links) have no dark value of their own, so the value a custom stylesheet gives them applies in both themes. The full list of the colors that have a dark value is in [theme-dark.css](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-release/bigbluebutton-html5/public/stylesheets/theme-dark.css).
+Brand colors (the primary, danger, success and warning colors, the user role colors, badges and links) have no dark value of their own, so the value a custom stylesheet gives them applies in both themes. Set `--color-primary-text-dark-theme` to customize the text of the Settings Cancel button, the breakout room move arrow and the poll result's Show more control in dark mode. These controls use the primary brand color in light mode. The full list of the colors that have a dark value is in [theme-dark.css](https://github.com/bigbluebutton/bigbluebutton/blob/v4.1.x-develop/bigbluebutton-html5/client/stylesheets/theme-dark.css).
 
 #### Send client logs to the server
 

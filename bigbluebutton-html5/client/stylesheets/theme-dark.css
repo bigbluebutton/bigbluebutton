@@ -224,6 +224,7 @@
      (chat bubble, 4.79), #272a2a, #2c2f31 and #2a2c2e (--color-info-banner-bg, the breakout banner
      under the "Got it" button, 5.66). */
   --color-blue-dark-text: var(--color-blue-dark-text-dark-theme, #6FA8EB);
+  --color-primary-text: var(--color-primary-text-dark-theme, #6FA8EB);
   /* Text on the warning yellow, which --color-warning, a brand token, keeps at
      #FFC845 here too. White on it is 1.54:1, so the light theme draws it
      #393C48 (7.11:1); DarkReader parity gave #FFFFFF from the old white. */

@@ -55,6 +55,7 @@ const colorUserYou = 'var(--color-user-you, #19237C)';
 const colorUserViewer = 'var(--color-user-viewer, #1A7AA6)';
 
 const colorPrimary = 'var(--color-primary, #0F70D7)';
+const colorPrimaryText = `var(--color-primary-text, ${colorPrimary})`;
 const colorStandout = 'var(--color-standout, #A16207)';
 const colorDanger = 'var(--color-danger, #DF2721)';
 const colorDangerDark = 'var(--color-danger-dark, #AE1010)';
@@ -334,6 +335,7 @@ export {
   colorBlueDark,
   colorBlueDarkText,
   colorPrimary,
+  colorPrimaryText,
   colorStandout,
   colorDanger,
   colorDangerDark,
