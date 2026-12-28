@@ -11,6 +11,7 @@ import {
   colorGrayUserListToolbar,
   colorInfoBannerBg,
   colorPrimary,
+  colorPrimaryText,
   colorText,
   colorWhite,
 } from '/imports/ui/stylesheets/styled-components/palette';
@@ -588,14 +589,14 @@ export const UserRemoveBtn = styled.button`
 `;
 
 export const MoveUserBtn = styled(UserRemoveBtn)`
-  color: ${colorPrimary};
+  color: ${colorPrimaryText};
 
   &::before {
     content: '↪';
   }
 
   &:hover {
-    color: ${colorPrimary};
+    color: ${colorPrimaryText};
   }
 `;
 
