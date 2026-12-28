@@ -45,6 +45,8 @@ A mismatch used to be invisible: the shared fixture calls `testInfo.skip()` when
 
 Plugins are independent of one another - each suite injects only its own manifest URL and creates meetings with random IDs - so each one's full pipeline (download → `npm ci` → `build-bundle` → deploy → Playwright run) is treated as a single unit, and several units run concurrently in one job. Adding a plugin to the JSON is therefore the only thing needed; nothing else has to be touched.
 
+The browsers come from `scripts/plugin-browsers.sh`, before the plugins run: it reads the version of Playwright each plugin pins in its `package-lock.json` and installs the browser of that version, along with the one of the plugins SDK. The `save-test-caches` job saves them in the cache before the tests, under a key that changes with this list, its refs and the version of the SDK.
+
 The behaviour is tuned through job-level env vars in `workflows/automated-tests.yml`:
 
 | Variable | Default | Effect |

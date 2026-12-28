@@ -40,8 +40,32 @@ concurrency:
 # to one runner label. CI_HEAVY_RUNNER is for jobs that build packages,
 # pull the LibreOffice image or install BBB. CI_LIGHT_RUNNER is for the
 # rest.
+# Two more repository variables choose the events that run the jobs: a
+# private copy of this repository can, for example, test only its pull
+# requests and still save the caches they read. Each one is a JSON list of
+# GitHub event names, and [] means never.
+# - CI_AUTOMATED_TESTS_RUN_ON: the test jobs, the jobs that decide what they
+#   run, their report and push-debs-to-package-repo.
+#   Default: ["push","pull_request","workflow_dispatch"]
+# - CI_AUTOMATED_TESTS_CACHE_SAVE_ON: the caches this workflow saves, such as
+#   the built packages, the LibreOffice image and the ones of the test jobs,
+#   which save-test-caches creates and the test jobs only read. Only the npm
+#   and Go downloads are apart: the test jobs save them, with setup-node and
+#   setup-go.
+#   Default: ["push","workflow_dispatch"]
+# The packages are built on the events of either list.
+# CI_SKIP_BRANCHES is a repository variable with a JSON list of branches: no job
+# runs on one of them or on a pull request into one. Default: [].
+# Here the jobs that need no other job and publish-report check it; the rest
+# are skipped with the packages.
+# check-ci-variables.yml fails when one of these three values is not valid, also
+# on the branches of CI_SKIP_BRANCHES.
 jobs:
   build-package:
+    if: >-
+      !contains(fromJSON(vars.CI_SKIP_BRANCHES || '[]'), github.base_ref || github.ref_name) &&
+      (contains(fromJSON(vars.CI_AUTOMATED_TESTS_RUN_ON || '["push","pull_request","workflow_dispatch"]'), github.event_name) ||
+      contains(fromJSON(vars.CI_AUTOMATED_TESTS_CACHE_SAVE_ON || '["push","workflow_dispatch"]'), github.event_name))
     runs-on: ${{ vars.CI_HEAVY_RUNNER || 'ubuntu-24.04' }}
     strategy:
       fail-fast: false
@@ -175,15 +199,22 @@ jobs:
         with:
           name: artifacts_${{ matrix.package }}
           path: artifacts/
-      # Pull requests only read the cache: entries written under refs/pull/N/merge
+      # By default pull requests only read the cache: entries written under refs/pull/N/merge
       # can only be reused by that same PR and push the branch entries out of the quota.
-      - name: Save cache (not on pull requests)
-        if: success() && github.event_name != 'pull_request' && matrix.cache-files-list != '' && steps.cache-action.outputs.cache-hit != 'true'
+      - name: Save cache (by default not on pull requests)
+        if: >-
+          success() &&
+          contains(fromJSON(vars.CI_AUTOMATED_TESTS_CACHE_SAVE_ON || '["push","workflow_dispatch"]'), github.event_name) &&
+          matrix.cache-files-list != '' && steps.cache-action.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
         with:
           path: artifacts/
           key: ${{ steps.cache-action.outputs.cache-primary-key }}
   bbb-libreoffice-image:
+    if: >-
+      !contains(fromJSON(vars.CI_SKIP_BRANCHES || '[]'), github.base_ref || github.ref_name) &&
+      (contains(fromJSON(vars.CI_AUTOMATED_TESTS_RUN_ON || '["push","pull_request","workflow_dispatch"]'), github.event_name) ||
+      contains(fromJSON(vars.CI_AUTOMATED_TESTS_CACHE_SAVE_ON || '["push","workflow_dispatch"]'), github.event_name))
     runs-on: ${{ vars.CI_HEAVY_RUNNER || 'ubuntu-24.04' }}
     steps:
       - name: Checkout PR's source merged into its target branch
@@ -210,8 +241,11 @@ jobs:
         run: |
           docker pull docker.io/${{ env.BBB_LIBREOFFICE_IMAGE_NAME }}
           docker save docker.io/${{ env.BBB_LIBREOFFICE_IMAGE_NAME }} -o bbb-libreoffice.tar
-      - name: LIBREOFFICE CACHE - Save docker image (not on pull requests)
-        if: success() && github.event_name != 'pull_request' && steps.libreoffice-cache.outputs.cache-hit != 'true'
+      - name: LIBREOFFICE CACHE - Save docker image (by default not on pull requests)
+        if: >-
+          success() &&
+          contains(fromJSON(vars.CI_AUTOMATED_TESTS_CACHE_SAVE_ON || '["push","workflow_dispatch"]'), github.event_name) &&
+          steps.libreoffice-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
         with:
           path: bbb-libreoffice.tar
@@ -222,7 +256,10 @@ jobs:
   # the package files it mirrors (env/tier1/copies.sha256), its
   # configuration, and the suite itself.
   api-conformance-changes:
-    if: github.event_name != 'workflow_dispatch' || inputs.jobs == 'all'
+    if: >-
+      !contains(fromJSON(vars.CI_SKIP_BRANCHES || '[]'), github.base_ref || github.ref_name) &&
+      contains(fromJSON(vars.CI_AUTOMATED_TESTS_RUN_ON || '["push","pull_request","workflow_dispatch"]'), github.event_name) &&
+      (github.event_name != 'workflow_dispatch' || inputs.jobs == 'all')
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
     outputs:
       run: ${{ steps.changes.outputs.run }}
@@ -400,6 +437,106 @@ jobs:
       - name: Take Tier 1 down
         if: always()
         run: make -C env down
+  # Saves the caches of the test jobs before those jobs start; they only read
+  # them. There are three: the Ubuntu packages an install downloads, once a week
+  # per release; the browsers of the Playwright tests, once per
+  # package-lock.json; and the browsers of the plugin tests, once per version of
+  # the SDK and list of official plugins. When one is missing, this job alone
+  # downloads it, instead of every test job; when none is, the job ends after
+  # looking them up. By default pull requests skip it and read what the branches
+  # saved. Best-effort: if it fails, the test jobs download what they don't find
+  # in the cache.
+  save-test-caches:
+    needs:
+      - unify-artifacts
+      - bbb-libreoffice-image
+    if: >-
+      contains(fromJSON(vars.CI_AUTOMATED_TESTS_CACHE_SAVE_ON || '["push","workflow_dispatch"]'), github.event_name) &&
+      (github.event_name != 'workflow_dispatch' || inputs.jobs == 'all')
+    runs-on: ${{ vars.CI_HEAVY_RUNNER || 'ubuntu-24.04' }}
+    continue-on-error: true
+    env:
+      # As owner/name, lets a fork use its own SDK copy.
+      PLUGIN_SDK_REPOSITORY: ${{ vars.PLUGIN_SDK_REPOSITORY }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: APT CACHE - Set cache-key vars
+        run: echo "APT_CACHE_WEEK=$(date -u +%G-W%V)" >> "$GITHUB_ENV"
+      # The install-bbb action restores the newest entry of the release, whatever its week.
+      - name: APT CACHE - Look up this week's packages
+        id: apt-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: /var/cache/apt/archives
+          key: ${{ runner.os }}-apt-${{ hashFiles('bigbluebutton-config/bigbluebutton-release') }}-${{ env.APT_CACHE_WEEK }}
+          lookup-only: true
+      - name: PLAYWRIGHT CACHE - Look up Playwright binaries
+        id: playwright-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/.cache/ms-playwright/
+          key: ${{ runner.os }}-playwright-chromium-bins-${{ hashFiles('bigbluebutton-tests/playwright/package-lock.json') }}
+          lookup-only: true
+      - name: PLUGIN BROWSERS CACHE - Set the cache key
+        run: .github/scripts/plugin-browsers.sh vars >> "$GITHUB_ENV"
+      - name: PLUGIN BROWSERS CACHE - Look up
+        id: plugin-browsers-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/.cache/ms-playwright-plugins/
+          key: ${{ runner.os }}-plugin-browsers-${{ env.PLUGIN_BROWSERS_KEY }}
+          lookup-only: true
+      # Without the npm cache, which the test jobs save: this job does not always run the
+      # npm ci of the tests, and could save an almost empty entry under their key.
+      - uses: actions/setup-node@v5
+        if: >-
+          steps.apt-cache.outputs.cache-hit != 'true' ||
+          steps.playwright-cache.outputs.cache-hit != 'true' ||
+          steps.plugin-browsers-cache.outputs.cache-hit != 'true'
+        with:
+          node-version: 24
+      - name: Install BBB
+        if: steps.apt-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 60
+        uses: ./.github/actions/install-bbb
+      - name: Install the Ubuntu packages of Playwright
+        if: steps.apt-cache.outputs.cache-hit != 'true'
+        working-directory: ./bigbluebutton-tests/playwright
+        timeout-minutes: 25
+        run: |
+          npm ci
+          npx playwright install-deps chromium
+          sudo chown -R "$USER:$USER" /var/cache/apt/archives || true
+          sudo chmod 755 /var/cache/apt/archives /var/cache/apt/archives/partial 2>/dev/null || true
+      - name: APT CACHE - Save packages
+        if: steps.apt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: /var/cache/apt/archives
+          key: ${{ steps.apt-cache.outputs.cache-primary-key }}
+      - name: Install the browsers of the Playwright tests
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        working-directory: ./bigbluebutton-tests/playwright
+        timeout-minutes: 25
+        run: |
+          npm ci
+          npx playwright install chromium
+      - name: PLAYWRIGHT CACHE - Save Playwright binaries
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ~/.cache/ms-playwright/
+          key: ${{ steps.playwright-cache.outputs.cache-primary-key }}
+      - name: Install the browsers of the SDK and of the official plugins
+        if: steps.plugin-browsers-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 25
+        run: .github/scripts/plugin-browsers.sh install
+      - name: PLUGIN BROWSERS CACHE - Save
+        if: steps.plugin-browsers-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ~/.cache/ms-playwright-plugins/
+          key: ${{ steps.plugin-browsers-cache.outputs.cache-primary-key }}
   unify-artifacts:
     needs: build-package
     runs-on: ${{ vars.CI_HEAVY_RUNNER || 'ubuntu-24.04' }}
@@ -507,7 +644,10 @@ jobs:
   # updates cannot split shards across two plans. Best-effort: on any failure,
   # `install-and-run-bbb-tests` still runs using native `--shard=i/8`.
   plan-playwright-shards:
-    if: github.event_name != 'workflow_dispatch' || inputs.jobs == 'all'
+    if: >-
+      !contains(fromJSON(vars.CI_SKIP_BRANCHES || '[]'), github.base_ref || github.ref_name) &&
+      contains(fromJSON(vars.CI_AUTOMATED_TESTS_RUN_ON || '["push","pull_request","workflow_dispatch"]'), github.event_name) &&
+      (github.event_name != 'workflow_dispatch' || inputs.jobs == 'all')
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
     continue-on-error: true
     outputs:
@@ -546,10 +686,17 @@ jobs:
           printf 'plan=%s\n' "$plan" >> "$GITHUB_OUTPUT"
   install-and-run-bbb-tests:
     needs:
+      - save-test-caches
       - unify-artifacts
-      - bbb-libreoffice-image
       - plan-playwright-shards
-    if: github.event_name != 'workflow_dispatch' || inputs.jobs == 'all'
+      - bbb-libreoffice-image
+    # These two have to succeed; save-test-caches may be skipped, as on pull requests, or fail.
+    if: >-
+      !cancelled() &&
+      needs.unify-artifacts.result == 'success' &&
+      needs.bbb-libreoffice-image.result == 'success' &&
+      contains(fromJSON(vars.CI_AUTOMATED_TESTS_RUN_ON || '["push","pull_request","workflow_dispatch"]'), github.event_name) &&
+      (github.event_name != 'workflow_dispatch' || inputs.jobs == 'all')
     runs-on: ${{ vars.CI_HEAVY_RUNNER || 'ubuntu-24.04' }}
     strategy:
       fail-fast: false
@@ -582,7 +729,6 @@ jobs:
           cache: "npm"
           cache-dependency-path: bigbluebutton-tests/playwright/package-lock.json
       - name: PLAYWRIGHT CACHE - Restore Playwright binaries from cache
-        id: cache
         uses: actions/cache/restore@v5
         with:
           path: ~/.cache/ms-playwright/
@@ -690,35 +836,13 @@ jobs:
         with:
           name: bbb-logs-${{ env.MATRIX_SHARD_UNDERSCORED }}
           path: ./bbb-logs.tar.gz
-      - name: APT CACHE - Check for changes using packages hash
-        if: success() && matrix.shard == 1 && github.event_name != 'pull_request'
-        id: apt-manifest
-        shell: bash
-        run: |
-          sudo chown -R "$USER:$USER" /var/cache/apt/archives || true
-          sudo chmod 755 /var/cache/apt/archives /var/cache/apt/archives/partial 2>/dev/null || true
-          hash=$(find /var/cache/apt/archives -type f -name '*.deb' \
-                   | sort \
-                   | sha256sum \
-                   | cut -d' ' -f1)
-          echo "hash=$hash" >> $GITHUB_OUTPUT
-      - name: APT CACHE - Upload new packages (if changed)
-        if: success() && matrix.shard == 1 && github.event_name != 'pull_request'
-        uses: actions/cache/save@v5
-        with:
-          path: /var/cache/apt/archives
-          key: ${{ runner.os }}-apt-${{ hashFiles('bigbluebutton-config/bigbluebutton-release') }}-${{ steps.apt-manifest.outputs.hash }}
-      - name: PLAYWRIGHT CACHE - Save Playwright binaries (not on pull requests)
-        if: success() && github.event_name != 'pull_request' && steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
-        with:
-          path: ~/.cache/ms-playwright/
-          key: ${{ steps.cache.outputs.cache-primary-key }}
   # Merges per-spec passing runtimes from all 8 shards into the rolling cache for future runs.
-  # Skipped on pull requests (repo cache policy) and best-effort so failures never break pushes.
+  # By default skipped on pull requests (repo cache policy) and best-effort so failures never break pushes.
   update-playwright-shard-timings:
     needs: install-and-run-bbb-tests
-    if: needs.install-and-run-bbb-tests.result == 'success' && github.event_name != 'pull_request'
+    if: >-
+      needs.install-and-run-bbb-tests.result == 'success' &&
+      contains(fromJSON(vars.CI_AUTOMATED_TESTS_CACHE_SAVE_ON || '["push","workflow_dispatch"]'), github.event_name)
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
     continue-on-error: true
     steps:
@@ -758,7 +882,9 @@ jobs:
         run: node bigbluebutton-tests/playwright/core/scripts/balancePlaywrightShards.js merge bigbluebutton-tests/playwright/.shard-timings.json downloaded-shard-logs
   push-debs-to-package-repo:
     needs: unify-artifacts
-    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish)
+    if: >-
+      contains(fromJSON(vars.CI_AUTOMATED_TESTS_RUN_ON || '["push","pull_request","workflow_dispatch"]'), github.event_name) &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish))
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
     environment: apt-repo
     steps:
@@ -801,9 +927,16 @@ jobs:
             "sudo -u aptrepo /usr/local/bin/repo-process-incoming $CODENAME"
   install-and-run-plugin-tests:
     needs:
+      - save-test-caches
       - unify-artifacts
       - bbb-libreoffice-image
-    if: github.event_name != 'workflow_dispatch' || inputs.jobs == 'all'
+    # These two have to succeed; save-test-caches may be skipped, as on pull requests, or fail.
+    if: >-
+      !cancelled() &&
+      needs.unify-artifacts.result == 'success' &&
+      needs.bbb-libreoffice-image.result == 'success' &&
+      contains(fromJSON(vars.CI_AUTOMATED_TESTS_RUN_ON || '["push","pull_request","workflow_dispatch"]'), github.event_name) &&
+      (github.event_name != 'workflow_dispatch' || inputs.jobs == 'all')
     runs-on: ${{ vars.CI_HEAVY_RUNNER || 'ubuntu-24.04' }}
     strategy:
       fail-fast: false
@@ -821,6 +954,8 @@ jobs:
       # Fixed slack added on top of the computed per-wave budget, covering the step's
       # own setup and the report handling around it.
       PLUGIN_BUDGET_BASE_MINUTES: 10
+      # As owner/name, lets a fork use its own SDK copy.
+      PLUGIN_SDK_REPOSITORY: ${{ vars.PLUGIN_SDK_REPOSITORY }}
     steps:
       - name: Checkout PR's source merged into its target branch
         if: github.event_name == 'pull_request'
@@ -835,17 +970,12 @@ jobs:
       - name: Install BBB
         timeout-minutes: 60
         uses: ./.github/actions/install-bbb
-      # PLUGIN_SDK_REPOSITORY, as owner/name, lets a fork use its own SDK copy.
-      - name: Extract download URL of the SDK version information from bigbluebutton-html5/package.json
-        working-directory: ./bigbluebutton-html5
+      - name: PLUGIN BROWSERS CACHE - Set the SDK URL and the cache key
         run: |
-          SDK_DEP=$(jq -r '.dependencies["bigbluebutton-html-plugin-sdk"]' package.json)
-          if echo "$SDK_DEP" | grep -q "codeload.github.com"; then
-            echo "SDK_URL=$SDK_DEP" >> $GITHUB_ENV
-          else
-            SDK_VERSION=$(jq -r '.packages["node_modules/bigbluebutton-html-plugin-sdk"]["version"]' package-lock.json)
-            echo "SDK_URL=https://github.com/${{ vars.PLUGIN_SDK_REPOSITORY || 'bigbluebutton/bigbluebutton-html-plugin-sdk' }}/archive/refs/tags/v${SDK_VERSION}.tar.gz" >> $GITHUB_ENV
-          fi
+          .github/scripts/plugin-browsers.sh vars >> "$GITHUB_ENV"
+          # The suites look for their browsers in the folder the cache holds. Without this,
+          # the SDK keeps its own inside its node_modules, out of the cache.
+          echo "PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright-plugins" >> "$GITHUB_ENV"
       - name: Plugins SDK - Download bigbluebutton-html-plugin-sdk.tar.gz
         working-directory: bigbluebutton-tests
         run: |
@@ -869,12 +999,11 @@ jobs:
           cache-dependency-path: |
             bigbluebutton-tests/bigbluebutton-html-plugin-sdk/package-lock.json
             bigbluebutton-tests/bigbluebutton-html-plugin-sdk/samples/**/package-lock.json
-      - name: PLAYWRIGHT CACHE - Restore Playwright binaries from cache
-        id: cache
+      - name: PLUGIN BROWSERS CACHE - Restore from cache
         uses: actions/cache/restore@v5
         with:
-          path: ~/.cache/ms-playwright/
-          key: ${{ runner.os }}-playwright-chromium-bins-${{ hashFiles('bigbluebutton-tests/bigbluebutton-html-plugin-sdk/package-lock.json') }}
+          path: ~/.cache/ms-playwright-plugins/
+          key: ${{ runner.os }}-plugin-browsers-${{ env.PLUGIN_BROWSERS_KEY }}
       - name: Plugins SDK - Install node dependencies
         working-directory: ./bigbluebutton-tests/bigbluebutton-html-plugin-sdk
         run: |
@@ -922,7 +1051,10 @@ jobs:
         run: |
           npm ci
           npx playwright install-deps chromium
-          npx playwright install chromium
+      # Downloads only what the cache didn't have.
+      - name: Install the browsers of the SDK and of the official plugins
+        timeout-minutes: 25
+        run: .github/scripts/plugin-browsers.sh install
       - name: Prepare flaky test exclusions
         working-directory: ./bigbluebutton-tests/bigbluebutton-html-plugin-sdk
         run: |
@@ -1060,11 +1192,6 @@ jobs:
                 "- check servePath for $NAME in .github/ci-tested-plugins.json"
               exit 1
             }
-
-            # Every plugin writes to the same ~/.cache/ms-playwright, so the browser
-            # installs are serialised to avoid concurrent writes to one cache entry.
-            echo "Installing Playwright browsers for $NAME"
-            flock /tmp/playwright-install.lock npx playwright install chromium
 
             FLAKY_PATTERN="$({
               if [ -f "flaky-tests.txt" ]; then
@@ -1224,13 +1351,10 @@ jobs:
         with:
           name: bbb-logs-plugins
           path: ./bbb-logs.tar.gz
-      - name: PLAYWRIGHT CACHE - Save Playwright binaries (not on pull requests)
-        if: success() && github.event_name != 'pull_request' && steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
-        with:
-          path: ~/.cache/ms-playwright/
-          key: ${{ steps.cache.outputs.cache-primary-key }}
   detect-presentation-conversion-changes:
+    if: >-
+      !contains(fromJSON(vars.CI_SKIP_BRANCHES || '[]'), github.base_ref || github.ref_name) &&
+      contains(fromJSON(vars.CI_AUTOMATED_TESTS_RUN_ON || '["push","pull_request","workflow_dispatch"]'), github.event_name)
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
     outputs:
       run: ${{ steps.gate.outputs.presentation_conversion }}
@@ -1258,10 +1382,16 @@ jobs:
         run: .github/scripts/presentation-conversion-gate.sh
   install-and-run-presentation-conversion-tests:
     needs:
+      - save-test-caches
       - detect-presentation-conversion-changes
       - unify-artifacts
       - bbb-libreoffice-image
-    if: needs.detect-presentation-conversion-changes.outputs.run == 'true'
+    # These two have to succeed; save-test-caches may be skipped, as on pull requests, or fail.
+    if: >-
+      !cancelled() &&
+      needs.unify-artifacts.result == 'success' &&
+      needs.bbb-libreoffice-image.result == 'success' &&
+      needs.detect-presentation-conversion-changes.outputs.run == 'true'
     runs-on: ${{ vars.CI_HEAVY_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 180
     defaults:
@@ -1367,11 +1497,19 @@ jobs:
           name: bbb-logs-presentation-conversion
           path: ./bbb-logs.tar.gz
   publish-report:
-    if: always() && !contains(github.event.head_commit.message, 'Merge pull request')
+    if: >-
+      always() &&
+      !contains(fromJSON(vars.CI_SKIP_BRANCHES || '[]'), github.base_ref || github.ref_name) &&
+      contains(fromJSON(vars.CI_AUTOMATED_TESTS_RUN_ON || '["push","pull_request","workflow_dispatch"]'), github.event_name) &&
+      !contains(github.event.head_commit.message, 'Merge pull request')
     needs:
       - install-and-run-bbb-tests
       - install-and-run-plugin-tests
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
+    # In a private repository, listing the artifacts of the run needs actions: read.
+    permissions:
+      contents: read
+      actions: read
     env:
       hasFailure: ${{ needs.install-and-run-bbb-tests.result == 'failure' || needs.install-and-run-plugin-tests.result == 'failure' }}
     steps:
