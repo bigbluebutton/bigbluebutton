@@ -60,57 +60,12 @@ class Tooltip extends Component {
   }
 
   componentDidMount() {
-    const {
-      position,
-      title,
-      delay,
-      placement,
-      trigger,
-    } = this.props;
-
-    const Settings = getSettingsSingletonInstance();
-    const { animations } = Settings.application;
-
-    const overridePlacement = placement ? placement : position;
-    let overrideDelay;
-    if (animations) {
-      overrideDelay = delay ? [delay, ANIMATION_DELAY[1]] : ANIMATION_DELAY;
-    } else {
-      overrideDelay = delay ? [delay, 0] : [ANIMATION_DELAY[0], 0];
-    }
-
-    const options = {
-      aria: null,
-      allowHTML: false,
-      animation: animations ? DEFAULT_ANIMATION : ANIMATION_NONE,
-      appendTo: document.body,
-      arrow: roundArrow,
-      popperOptions: {
-        modifiers: [
-          {
-            name: 'preventOverflow',
-            options: {
-              altAxis: true,
-              boundary: document.documentElement,
-            },
-          },
-        ],
-      },
-      content: title,
-      delay: overrideDelay,
-      duration: animations ? ANIMATION_DURATION : 0,
-      interactive: false,
-      interactiveBorder: 10,
-      onShow: this.onShow,
-      onHide: this.onHide,
-      offset: TIP_OFFSET,
-      placement: overridePlacement,
-      touch: ['hold', 1000],
-      trigger,
-      theme: 'bbbtip',
-      maxWidth: 300,
-    };
-    this.tooltip = Tippy(`#${this.tippySelectorId}`, options);
+    this.unmounted = false;
+    // Defer Tippy setup past commit so mounting panels avoid sync DOM queries/layout reads.
+    this.rafId = window.requestAnimationFrame(() => {
+      this.rafId = null;
+      this.initTooltip();
+    });
   }
 
   componentDidUpdate(prevProps) {
@@ -158,10 +113,71 @@ class Tooltip extends Component {
   }
 
   componentWillUnmount() {
+    this.unmounted = true;
+    if (this.rafId) {
+      window.cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
     setTimeout(() => {
-      const tooltip = this.tooltip[0];
+      const tooltip = this.tooltip?.[0];
       if (tooltip) tooltip.hide();
     }, 150);
+  }
+
+  initTooltip() {
+    if (this.unmounted || this.tooltip) return;
+
+    const {
+      position,
+      title,
+      delay,
+      placement,
+      trigger,
+    } = this.props;
+
+    const Settings = getSettingsSingletonInstance();
+    const { animations } = Settings.application;
+
+    const overridePlacement = placement || position;
+    let overrideDelay;
+    if (animations) {
+      overrideDelay = delay ? [delay, ANIMATION_DELAY[1]] : ANIMATION_DELAY;
+    } else {
+      overrideDelay = delay ? [delay, 0] : [ANIMATION_DELAY[0], 0];
+    }
+
+    const options = {
+      aria: null,
+      allowHTML: false,
+      animation: animations ? DEFAULT_ANIMATION : ANIMATION_NONE,
+      appendTo: document.body,
+      arrow: roundArrow,
+      popperOptions: {
+        modifiers: [
+          {
+            name: 'preventOverflow',
+            options: {
+              altAxis: true,
+              boundary: document.documentElement,
+            },
+          },
+        ],
+      },
+      content: title,
+      delay: overrideDelay,
+      duration: animations ? ANIMATION_DURATION : 0,
+      interactive: false,
+      interactiveBorder: 10,
+      onShow: this.onShow,
+      onHide: this.onHide,
+      offset: TIP_OFFSET,
+      placement: overridePlacement,
+      touch: ['hold', 1000],
+      trigger,
+      theme: 'bbbtip',
+      maxWidth: 300,
+    };
+    this.tooltip = Tippy(`#${this.tippySelectorId}`, options);
   }
 
   onShow() {

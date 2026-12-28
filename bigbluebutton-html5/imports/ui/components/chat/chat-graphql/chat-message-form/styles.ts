@@ -55,6 +55,7 @@ const Input = styled(TextareaAutosize)`
   transition: color 0.3s ease, margin-right 0.3s ease;
   font-size: ${fontSizeBase};
   line-height: 1;
+  max-height: 5em;
   overflow-y: auto;
   white-space: pre-wrap;
   border: ${colorBorder};
