@@ -143,6 +143,22 @@ test.describe.parallel('Accessible muted alert', { tag: ['@ci', '@media'] }, () 
   });
 });
 
+// The layout animates its changes: wait until the control is in the same place twice, half a second apart
+async function waitUntilStill(control: Locator) {
+  let previous = '';
+  await expect
+    .poll(
+      async () => {
+        const current = JSON.stringify(await box(control));
+        const still = current === previous;
+        previous = current;
+        return still;
+      },
+      { message: `${control} should stop moving`, intervals: [500] },
+    )
+    .toBe(true);
+}
+
 async function clickControlPoint(page: PlaywrightPage, control: Locator, verticalFraction: number) {
   const { x, y, width, height } = await box(control);
   const point = { x: x + width / 2, y: y + 2 + (height - 4) * verticalFraction };
@@ -219,6 +235,8 @@ for (const [width, height] of [
           await expect(page.locator(e.skipSlide)).toBeVisible();
           await page.locator(e.nextSlide).click();
           await expect(page.locator(e.prevSlide)).toBeEnabled();
+          // The notifications shown while joining stack up over the whiteboard toolbar
+          await session.modPage.closeAllToastNotifications();
           const tools = page.locator('#whiteboard-element button[data-testid^="tools."]:visible');
           await expect(tools.first()).toBeVisible();
           for (const tool of await tools.all()) {
@@ -287,6 +305,9 @@ for (const [width, height] of [
           await joinAudio.click();
           await session.modPage.joinMicrophone({ shouldUnmute: false });
           await session.modPage.shareWebcam();
+          // Joining audio shows more notifications, and the presentation moves to make room for the camera
+          await session.modPage.closeAllToastNotifications();
+          await waitUntilStill(tools.first());
           targets.push(microphone, camera);
 
           const requiredAdditionalTriggers = [e.startScreenSharing, e.reactionsButton, e.raiseHandBtn];
@@ -358,9 +379,11 @@ for (const [width, height] of [
           if (width === 800) {
             await clickControlPoint(page, page.locator(e.minimizePresentation), 0.5);
             await expect(slideSelector).toBeHidden();
+            // The camera takes the place of the presentation
+            const cameraMenu = page.locator(e.dropdownWebcamButton);
+            await waitUntilStill(cameraMenu);
             await videoArrow.focus();
             await expect(tooltip).toBeVisible();
-            const cameraMenu = page.locator(e.dropdownWebcamButton);
             await clickControlPoint(page, cameraMenu, 0.5);
             await expect(cameraMenu).toHaveAttribute('aria-expanded', 'true');
             const menuId = await cameraMenu.getAttribute('aria-controls');
