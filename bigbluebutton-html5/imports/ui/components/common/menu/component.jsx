@@ -370,6 +370,8 @@ class BBBMenu extends React.Component {
           onKeyPress={(e) => {
             e.persist();
             if (e.key !== KEYS.ENTER) return null;
+            // Since Chrome 159 no click follows when opening the menu moves the focus
+            this.optsToMerge.autoFocus = true;
             return this.handleClick(e);
           }}
           accessKey={accessKey}

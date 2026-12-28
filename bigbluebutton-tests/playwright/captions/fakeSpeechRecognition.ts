@@ -21,7 +21,7 @@ type FakeSpeechWindow = Window & {
   };
 };
 
-export const installFakeSpeechRecognition = (context: BrowserContext): Promise<void> =>
+export const installFakeSpeechRecognition = (context: BrowserContext): Promise<unknown> =>
   context.addInitScript(() => {
     type Handler = ((event: object) => void) | null;
     class FakeSpeechRecognition {
