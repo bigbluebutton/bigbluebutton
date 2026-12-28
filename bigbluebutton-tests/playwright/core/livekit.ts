@@ -38,7 +38,7 @@ export interface RoomMicPlacement {
   mics: number;
 }
 
-export const exposeLiveKitRooms = async (page: PlaywrightPage): Promise<void> =>
+export const exposeLiveKitRooms = async (page: PlaywrightPage): Promise<unknown> =>
   page.addInitScript(() => {
     (window as unknown as { BBB_EXPOSE_LIVEKIT_ROOM: boolean }).BBB_EXPOSE_LIVEKIT_ROOM = true;
   });

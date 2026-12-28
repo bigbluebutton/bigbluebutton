@@ -30,12 +30,15 @@ on:
     types: [closed]
     branches: [v4.0.x-develop]
 permissions: {}
+# CI_SKIP_BRANCHES is a repository variable with a JSON list of branches: no job
+# runs on one of them or on a pull request into one. Default: [].
 jobs:
   sync:
     if: >-
       github.event.pull_request.merged == true &&
       github.event.pull_request.base.ref == 'v4.0.x-develop' &&
-      (github.repository == 'bigbluebutton/bigbluebutton' || vars.SYNC_V41_ENABLED == 'true')
+      (github.repository == 'bigbluebutton/bigbluebutton' || vars.SYNC_V41_ENABLED == 'true') &&
+      !contains(fromJSON(vars.CI_SKIP_BRANCHES || '[]'), github.base_ref || github.ref_name)
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     permissions:
