@@ -25,7 +25,7 @@ type TrackedWindow = Window & {
 
 // Must run before navigation. Applies to every page of the context, which covers
 // the users the MultiUsers helpers open in it later.
-export const trackPeerConnections = (context: BrowserContext): Promise<void> =>
+export const trackPeerConnections = (context: BrowserContext): Promise<unknown> =>
   context.addInitScript(() => {
     const w = window as TrackedWindow;
     const NativePeerConnection = w.RTCPeerConnection;

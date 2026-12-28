@@ -111,7 +111,7 @@ const readSubscriptionLog = (page: PlaywrightPage): Promise<SubscriptionChange[]
 
 // The fake capture device never pauses, so speech could not start or stop.
 // This microphone is a WebAudio buzz that sounds only after bbbTestTalk(true).
-const installSwitchableMicrophones = (context: BrowserContext): Promise<void> =>
+const installSwitchableMicrophones = (context: BrowserContext): Promise<unknown> =>
   context.addInitScript(() => {
     let audioContext: AudioContext | undefined;
     let gain: GainNode | undefined;
