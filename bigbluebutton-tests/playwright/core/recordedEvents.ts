@@ -1,5 +1,5 @@
 import { execFileSync } from 'child_process';
-import { readFileSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 
 // One event as the server records it for the meeting's events.xml: flat string fields
 // (eventName, module, timestamp, meetingId, plus the event's own).
@@ -22,11 +22,29 @@ return cjson.encode(events)
 `;
 
 /**
+ * Whether the server's Redis answers through redis-cli: the tests run on the BBB host
+ * itself, as in CI. Without it, readRecordedEvents cannot tell a meeting apart from one
+ * whose events were never kept.
+ */
+export const canReadRecordedEvents = (): boolean => {
+  try {
+    const output = execFileSync('redis-cli', ['PING'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    return output.trim() === 'PONG';
+  } catch {
+    return false;
+  }
+};
+
+/**
  * The meeting's recorded events, read from the server's Redis with redis-cli, by the
- * internal meeting id. Only works where the tests run on the BBB host itself, as in CI.
- * Undefined when this Redis holds nothing of the meeting: no redis-cli, another server's
- * Redis, a meeting created without `record` or `meetingKeepEvents`, or events already
- * archived to events.xml (readArchivedEvents), which removes them from Redis.
+ * internal meeting id. Only works where the tests run on the BBB host itself, as in CI
+ * (canReadRecordedEvents). Undefined when this Redis holds nothing of the meeting: no
+ * redis-cli, another server's Redis, a meeting created without `record` or
+ * `meetingKeepEvents`, or events already archived to events.xml (readArchivedEvents),
+ * which removes them from Redis.
  */
 export const readRecordedEvents = (meetingId: string): RecordedEvent[] | undefined => {
   try {
@@ -42,7 +60,14 @@ export const readRecordedEvents = (meetingId: string): RecordedEvent[] | undefin
   }
 };
 
-const RAW_ARCHIVE_DIR = '/var/bigbluebutton/recording/raw';
+// A recorded meeting is archived to the raw recording; one that only keeps its
+// events (meetingKeepEvents=true) has them written to the events directory.
+const ARCHIVE_DIRS = ['/var/bigbluebutton/recording/raw', '/var/bigbluebutton/events'];
+
+const readArchivedXml = (meetingId: string): string | undefined => {
+  const path = ARCHIVE_DIRS.map((dir) => `${dir}/${meetingId}/events.xml`).find((file) => existsSync(file));
+  return path ? readFileSync(path, 'utf8') : undefined;
+};
 
 const XML_ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 
@@ -53,12 +78,8 @@ const unescapeXml = (text: string) => text.replace(/&(amp|lt|gt|quot|apos);/g, (
  * fields as written there; undefined while there is no archive to read.
  */
 export const readArchivedEvents = (meetingId: string): RecordedEvent[] | undefined => {
-  let xml: string;
-  try {
-    xml = readFileSync(`${RAW_ARCHIVE_DIR}/${meetingId}/events.xml`, 'utf8');
-  } catch {
-    return undefined;
-  }
+  const xml = readArchivedXml(meetingId);
+  if (xml === undefined) return undefined;
   return [...xml.matchAll(/<event ([^>]*)>([\s\S]*?)<\/event>/g)].map(([, attributes, body]) => {
     const event: RecordedEvent = {};
     [...attributes.matchAll(/(\w+)="([^"]*)"/g)].forEach(([, name, value]) => {

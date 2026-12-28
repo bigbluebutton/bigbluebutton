@@ -84,6 +84,10 @@ const CameraSetup: React.FC<CameraSetupProps> = ({ micControl, children }) => {
   // Enumerating on mount would light up the camera behind a toggle reading "off".
   const camerasInitialized = useRef(shareCamera);
   const [hasEnumeratedWebcams, setHasEnumeratedWebcams] = useState(shareCamera);
+  // The camera picked in this panel, if any. With the camera off,
+  // webcamDeviceId may be enumerateWebcams' fallback, the first camera
+  // listed, which is not a choice: the join saves it only when it is the pick.
+  const pickedWebcamDeviceId = useRef<string | null>(null);
 
   const {
     webcamDeviceId,
@@ -135,9 +139,11 @@ const CameraSetup: React.FC<CameraSetupProps> = ({ micControl, children }) => {
   }, [virtualBackgroundActive]);
 
   useEffect(() => {
-    commitCameraRef.current = () => {
+    commitCameraRef.current = (sharing) => {
       if (!webcamDeviceId) return;
+      if (!sharing && webcamDeviceId !== pickedWebcamDeviceId.current) return;
       PreviewService.changeWebcam(webcamDeviceId);
+      if (!sharing) return;
       if (selectedProfile) PreviewService.changeProfile(selectedProfile);
       updateVirtualBackgroundInfo();
       updateCameraBrightnessInfo();
@@ -286,6 +292,7 @@ const CameraSetup: React.FC<CameraSetupProps> = ({ micControl, children }) => {
 
   const handleSelectCameraDevice = useCallback((deviceId: string) => {
     if (!deviceId) return;
+    pickedWebcamDeviceId.current = deviceId;
 
     if (shareCamera) {
       handleSelectWebcam({
@@ -294,8 +301,8 @@ const CameraSetup: React.FC<CameraSetupProps> = ({ micControl, children }) => {
       return;
     }
 
+    // Saved on join through commitCameraRef, like the rest of the setup.
     selectWebcamDevice(deviceId);
-    PreviewService.changeWebcam(deviceId);
   }, [shareCamera, handleSelectWebcam, selectWebcamDevice]);
 
   const showPermissionError = shareCamera && permissionDenied;
