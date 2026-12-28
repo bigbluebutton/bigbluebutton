@@ -16,6 +16,9 @@ const ToolbarContainer = styled.div`
 
 const buttonReset = `
   appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: none;
   border: none;
   margin: 0;
@@ -50,6 +53,9 @@ const MoreItems = styled.button`
 `;
 
 const Pipe = styled.span`
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
   color: ${colorGrayIcons};
 `;
 
