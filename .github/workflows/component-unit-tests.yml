@@ -20,8 +20,11 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
+# CI_SKIP_BRANCHES is a repository variable with a JSON list of branches: no job
+# runs on one of them or on a pull request into one. Default: [].
 jobs:
   graphql-middleware:
+    if: ${{ !contains(fromJSON(vars.CI_SKIP_BRANCHES || '[]'), github.base_ref || github.ref_name) }}
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
@@ -35,6 +38,7 @@ jobs:
         run: go test ./...
 
   record-and-playback:
+    if: ${{ !contains(fromJSON(vars.CI_SKIP_BRANCHES || '[]'), github.base_ref || github.ref_name) }}
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 15
     env:
@@ -65,6 +69,7 @@ jobs:
         run: bundle exec ruby -Itest -Ilib test/recordandplayback/generators/test_captions.rb
 
   shared-notes-server:
+    if: ${{ !contains(fromJSON(vars.CI_SKIP_BRANCHES || '[]'), github.base_ref || github.ref_name) }}
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
@@ -79,6 +84,7 @@ jobs:
         run: npm ci && npm test
 
   bbb-file-upload:
+    if: ${{ !contains(fromJSON(vars.CI_SKIP_BRANCHES || '[]'), github.base_ref || github.ref_name) }}
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
@@ -93,6 +99,7 @@ jobs:
         run: npm ci && npm run lint && npm run typecheck && npm test
 
   export-annotations:
+    if: ${{ !contains(fromJSON(vars.CI_SKIP_BRANCHES || '[]'), github.base_ref || github.ref_name) }}
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
@@ -109,6 +116,7 @@ jobs:
   # install.sh downloads a fixed list of files: it has to match what docker-compose.yml mounts
   # from docker/compose/, and every file in it has to exist
   compose-install-files:
+    if: ${{ !contains(fromJSON(vars.CI_SKIP_BRANCHES || '[]'), github.base_ref || github.ref_name) }}
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 5
     steps:
