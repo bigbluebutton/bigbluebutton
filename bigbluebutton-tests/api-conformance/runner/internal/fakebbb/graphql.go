@@ -22,6 +22,9 @@ import (
 //     answered; the rest are held, and answered once the user joins, as
 //     the middleware's retransmission does. Mutations go to the actions
 //     service, which has no allowlist;
+//   - with DropQueries, in-meeting queries dropped unanswered, as the
+//     middleware drops one that reaches it before it has heard of the
+//     join;
 //   - user_current, as a query or a subscription that pushes changes;
 //   - user, the in-meeting role's view, which fails once right after a
 //     join, as it does until the session variables are refreshed;
@@ -234,6 +237,8 @@ func (c *gqlConn) subscribe(f gqlFrame) {
 		out = c.mutation(f.ID, req) // the actions service, which has no allowlist
 	case !c.sess.inMeeting() && !preJoinOps[req.OperationName]:
 		c.held = append(c.held, f) // silently, like the middleware
+	case s.dropQueries > 0 && !preJoinOps[req.OperationName]:
+		s.dropQueries-- // silently too, and for good
 	default:
 		out = c.query(f.ID, req)
 	}

@@ -59,6 +59,7 @@ type Server struct {
 	rejects     []string              // messageIds for the next connection_inits to be rejected with
 	stateErrors string                // what user_current changes answer instead, when set
 	loseEnds    int                   // how many ends to acknowledge and drop
+	dropQueries int                   // how many in-meeting queries to drop unanswered
 	seq         int
 	// Requests records every request's method, path and raw query, and
 	// whether it was chunked, for tests that check what the runner sent.
@@ -124,6 +125,16 @@ func (s *Server) LoseEnds(n int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.loseEnds = n
+}
+
+// DropQueries makes the next n queries that joined users send, other
+// than the allowlisted ones, go unanswered: the middleware drops such a
+// query when it reaches it before the middleware has heard of the join,
+// and doesn't send it on afterwards.
+func (s *Server) DropQueries(n int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.dropQueries = n
 }
 
 // FailUserState makes later changes to users' user_current

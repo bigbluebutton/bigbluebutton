@@ -352,3 +352,37 @@ func TestJoinNeedsAConnection(t *testing.T) {
 		t.Errorf("a join after a disconnect: %v", err)
 	}
 }
+
+// shortProbeWait makes a dropped readiness probe cost the test little.
+func shortProbeWait(t *testing.T) {
+	was := probeWait
+	probeWait = 200 * time.Millisecond
+	t.Cleanup(func() { probeWait = was })
+}
+
+func TestJoinProbesAgainWhenAProbeIsDropped(t *testing.T) {
+	shortProbeWait(t)
+	w := newWorld(t, "")
+	ann, _ := w.join("Ann", "&role=MODERATOR")
+	w.fake.DropQueries(2)
+	if err := ann.Join(ctx(t), false); err != nil {
+		t.Fatal(err)
+	}
+	res, err := ann.Query(ctx(t), Request{Query: "query Users { user { userId } }", OperationName: "Users"}, "query")
+	if err != nil || len(res.Errors) > 0 {
+		t.Errorf("a query after the join: %v %v", res, err)
+	}
+}
+
+func TestJoinReportsProbesThatGoUnanswered(t *testing.T) {
+	shortProbeWait(t)
+	w := newWorld(t, "")
+	ann, _ := w.join("Ann", "&role=MODERATOR")
+	w.fake.DropQueries(1000)
+	c, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	err := ann.Join(c, false)
+	if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "no answer to a probe in 200ms") {
+		t.Errorf("a join whose probes all go unanswered: %v", err)
+	}
+}
