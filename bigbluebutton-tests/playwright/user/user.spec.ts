@@ -1,13 +1,14 @@
 import { devices } from '@playwright/test';
 
 import { test } from '../core/setup/fixtures';
+import { LOGOUT_URL_CREATE_PARAMETER, routeLogoutUrl } from '../meetingEnded/meetingEnded';
 import { GuestPolicy } from './guestPolicy';
 import { LockViewers } from './lockViewers';
 import { MobileDevices } from './mobileDevices';
 import { MultiUsers } from './multiusers';
 import { PresenterRequest } from './presenterRequest';
 import { RaisedHands } from './raisedHands';
-import { Timer } from './timer';
+import { Timer, TIMER_MUSIC_CLIENT_SETTINGS_OVERRIDE } from './timer';
 import { RTL_LOCALE_PARAMETER, SECOND_ATTENDEE_JOIN_PARAMETER, UserListKeyboard } from './userListKeyboard';
 import { UserListSearch } from './userListSearch';
 import {
@@ -219,6 +220,16 @@ test.describe.parallel('User', { tag: '@ci' }, () => {
       await userListKeyboard.focusGoesToTheNextFilteredRowWhenLoweredBySomeoneElse();
     });
 
+    test('The focus returns to the participant list when the last raised hand leaves', async ({
+      browser,
+      context,
+      page,
+    }, testInfo) => {
+      const userListKeyboard = new UserListKeyboard(browser, context);
+      await userListKeyboard.initPages(page, testInfo);
+      await userListKeyboard.focusReturnsToTheParticipantListWhenTheLastRaisedHandLeaves();
+    });
+
     test('User list arrows follow the text direction', async ({ browser, context, page }, testInfo) => {
       const userListKeyboard = new UserListKeyboard(browser, context);
       await userListKeyboard.initModPage(page, { joinParameter: RTL_LOCALE_PARAMETER, testInfo });
@@ -272,6 +283,13 @@ test.describe.parallel('User', { tag: '@ci' }, () => {
       const timer = new Timer(browser, context);
       await timer.initPages(page, testInfo);
       await timer.timerCountdownForAttendeeTest();
+    });
+
+    test('Timer music can be muted by each participant', async ({ browser, context, page }, testInfo) => {
+      const timer = new Timer(browser, context);
+      await timer.initModPage(page, { testInfo, createClientSettingsOverride: TIMER_MUSIC_CLIENT_SETTINGS_OVERRIDE });
+      await timer.initUserPage(context, { testInfo });
+      await timer.timerMusicMuteTest();
     });
 
     test('Closes timer panel on demotion', async ({ browser, context, page }, testInfo) => {
@@ -333,7 +351,11 @@ test.describe.parallel('User', { tag: '@ci' }, () => {
   test.describe.parallel('List', () => {
     test('User presence check (multiple users)', async ({ browser, context, page }, testInfo) => {
       const multiusers = new MultiUsers(browser, context);
-      await multiusers.initPages(page, testInfo);
+      await multiusers.initModPage(page, {
+        testInfo,
+        clientSettingsOverrides: { public: { layout: { usersPerUserListPage: 1 } } },
+      });
+      await multiusers.initUserPage(context, { testInfo });
       await multiusers.userPresence();
     });
 
@@ -497,6 +519,26 @@ test.describe.parallel('User', { tag: '@ci' }, () => {
             const guestPolicy = new GuestPolicy(browser, context);
             await guestPolicy.initModPage(page, { testInfo });
             await guestPolicy.denySpecificUser();
+          });
+
+          test('Denied guest can stop the redirect and leave later', async ({ browser, context, page }, testInfo) => {
+            await routeLogoutUrl(context);
+            const guestPolicy = new GuestPolicy(browser, context);
+            await guestPolicy.initModPage(page, {
+              createParameter: `guestPolicy=ASK_MODERATOR&${LOGOUT_URL_CREATE_PARAMETER}`,
+              testInfo,
+            });
+            await guestPolicy.deniedGuestCanStay();
+          });
+
+          test('Denied guest is redirected after the countdown', async ({ browser, context, page }, testInfo) => {
+            await routeLogoutUrl(context);
+            const guestPolicy = new GuestPolicy(browser, context);
+            await guestPolicy.initModPage(page, {
+              createParameter: `guestPolicy=ASK_MODERATOR&${LOGOUT_URL_CREATE_PARAMETER}`,
+              testInfo,
+            });
+            await guestPolicy.deniedGuestIsRedirectedAfterTheCountdown();
           });
         });
       });

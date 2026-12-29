@@ -21,6 +21,7 @@ import ZoomTool from './zoom-tool/component';
 import SmartMediaShareContainer from './smart-video-share/container';
 import TooltipContainer from '/imports/ui/components/common/tooltip/container';
 import KEYS from '/imports/utils/keys';
+import deviceInfo from '/imports/utils/deviceInfo';
 import Spinner from '/imports/ui/components/common/spinner/component';
 import Separator from '/imports/ui/components/common/separator/component';
 
@@ -150,9 +151,12 @@ class PresentationToolbar extends PureComponent {
   }
 
   componentWillUnmount() {
+    const { onCompactChange } = this.props;
+
     document.removeEventListener('keydown', this.switchSlide);
     this.resizeObserver?.disconnect();
     if (this.toolbarFitFrame) window.cancelAnimationFrame(this.toolbarFitFrame);
+    onCompactChange(false);
   }
 
   handleSkipToSlideChange(event) {
@@ -161,7 +165,6 @@ class PresentationToolbar extends PureComponent {
 
     if (currentSlide?.infiniteWhiteboard) this.disableInfiniteWhiteboard();
 
-    if (event) event.currentTarget.blur();
     skipToSlide(requestedSlideNum);
   }
 
@@ -188,6 +191,7 @@ class PresentationToolbar extends PureComponent {
 
   updateToolbarFit() {
     const { wrapper } = this;
+    const { onCompactChange } = this.props;
 
     if (!wrapper) return;
 
@@ -199,6 +203,10 @@ class PresentationToolbar extends PureComponent {
 
     if (isCompact) this.keepFocusOutOfZoomTool();
     wrapper.setAttribute(COMPACT_ATTRIBUTE, isCompact.toString());
+    if (this.lastReportedCompact !== isCompact) {
+      this.lastReportedCompact = isCompact;
+      onCompactChange(isCompact);
+    }
 
     wrapper.setAttribute(OVERFLOWING_ATTRIBUTE, exceedsAvailableWidth(wrapper).toString());
     wrapper.setAttribute(OUT_OF_ROOM_ATTRIBUTE, exceedsAvailableWidth(wrapper).toString());
@@ -245,21 +253,19 @@ class PresentationToolbar extends PureComponent {
     });
   }
 
-  nextSlideHandler(event) {
+  nextSlideHandler() {
     const { nextSlide, currentSlide } = this.props;
 
     if (currentSlide?.infiniteWhiteboard) this.disableInfiniteWhiteboard();
 
-    if (event) event.currentTarget.blur();
     nextSlide();
   }
 
-  previousSlideHandler(event) {
+  previousSlideHandler() {
     const { previousSlide, currentSlide } = this.props;
 
     if (currentSlide?.infiniteWhiteboard) this.disableInfiniteWhiteboard();
 
-    if (event) event.currentTarget.blur();
     previousSlide();
   }
 
@@ -273,7 +279,7 @@ class PresentationToolbar extends PureComponent {
       return;
     }
 
-    if (isBody) {
+    if (isBody || target.closest?.('[data-test="prevSlide"], [data-test="nextSlide"]')) {
       switch (key) {
         case KEYS.ARROW_LEFT:
         case KEYS.PAGE_UP:
@@ -410,7 +416,6 @@ class PresentationToolbar extends PureComponent {
       infiniteWhiteboardIcon,
       maxNumberOfActiveUsers,
       numberOfJoinedUsers,
-      isMobile,
       toolbarWidth,
     } = this.props;
 
@@ -486,10 +491,12 @@ class PresentationToolbar extends PureComponent {
             label={intl.formatMessage(intlMessages.previousSlideLabel)}
             hideLabel
             data-test="prevSlide"
+            avoidAdjacentControls={!deviceInfo.isMobile}
           />
 
           <TooltipContainer
             title={intl.formatMessage(intlMessages.selectLabel)}
+            avoidAdjacentControls={!deviceInfo.isMobile}
           >
             <Styled.SkipSlideSelect
               className="bbb-presentation-toolbar__slide-select"
@@ -522,6 +529,7 @@ class PresentationToolbar extends PureComponent {
             label={intl.formatMessage(intlMessages.nextSlideLabel)}
             hideLabel
             data-test="nextSlide"
+            avoidAdjacentControls={!deviceInfo.isMobile}
           />
         </Styled.PresentationSlideControls>
         <Styled.PresentationZoomControls className="bbb-presentation-toolbar__zoom-controls">
@@ -558,6 +566,7 @@ class PresentationToolbar extends PureComponent {
           <Styled.WBAccessButton
             className="bbb-presentation-toolbar__multi-user"
             data-test={multiUser ? 'turnMultiUsersWhiteboardOff' : 'turnMultiUsersWhiteboardOn'}
+            avoidAdjacentControls={!deviceInfo.isMobile}
             role="button"
             aria-label={multiUserLabel}
             color="light"
@@ -579,30 +588,29 @@ class PresentationToolbar extends PureComponent {
           ) : (
             <Styled.MUTPlaceholder />
           )}
-          {!isMobile ? (
-            <Styled.ZoomToolWrapper
-              ref={(ref) => { this.zoomToolWrapper = ref; }}
-            >
-              <TooltipContainer>
-                <ZoomTool
-                  slidePosition={slidePosition}
-                  zoomValue={zoom}
-                  currentSlideNum={currentSlideNum}
-                  change={this.change}
-                  minBound={isInfiniteWhiteboard ? MIN_PERCENT : HUNDRED_PERCENT}
-                  maxBound={MAX_PERCENT}
-                  step={STEP}
-                  isInfiniteWhiteboard={isInfiniteWhiteboard}
-                  isConnected={isConnected}
-                />
-              </TooltipContainer>
-            </Styled.ZoomToolWrapper>
-          ) : null}
+          <Styled.ZoomToolWrapper
+            ref={(ref) => { this.zoomToolWrapper = ref; }}
+          >
+            <TooltipContainer>
+              <ZoomTool
+                slidePosition={slidePosition}
+                zoomValue={zoom}
+                currentSlideNum={currentSlideNum}
+                change={this.change}
+                minBound={isInfiniteWhiteboard ? MIN_PERCENT : HUNDRED_PERCENT}
+                maxBound={MAX_PERCENT}
+                step={STEP}
+                isInfiniteWhiteboard={isInfiniteWhiteboard}
+                isConnected={isConnected}
+              />
+            </TooltipContainer>
+          </Styled.ZoomToolWrapper>
           <Styled.FitToWidthButton
             className="bbb-presentation-toolbar__fit-to-width"
             setRef={(ref) => { this.fitToWidthButton = ref; }}
             role="button"
             data-test="fitToWidthButton"
+            avoidAdjacentControls={!deviceInfo.isMobile}
             aria-describedby={fitToWidth ? 'fitPageDesc' : 'fitWidthDesc'}
             aria-label={
               fitToWidth
@@ -665,7 +673,7 @@ PresentationToolbar.propTypes = {
   multiUserSize: PropTypes.number.isRequired,
   maxNumberOfActiveUsers: PropTypes.number.isRequired,
   numberOfJoinedUsers: PropTypes.number.isRequired,
-  isMobile: PropTypes.bool.isRequired,
+  onCompactChange: PropTypes.func.isRequired,
   toolbarWidth: PropTypes.number,
 };
 

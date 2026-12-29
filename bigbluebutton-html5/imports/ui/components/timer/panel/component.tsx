@@ -8,6 +8,7 @@ import { defineMessages, useIntl } from 'react-intl';
 import {
   useMutation,
 } from '@apollo/client';
+import { BBBToggle } from '@bigbluebutton/bbb-ui-components-react/Toggle';
 import Styled from './styles';
 import { layoutDispatch } from '../../layout/context';
 import { ACTIONS, PANELS } from '../../layout/enums';
@@ -174,14 +175,10 @@ const TimerPanelComponent: React.FC<TimerPanelProps> = ({
 
     return (
       <Styled.TimerSongsWrapper>
-        <Styled.MusicSwitchLabel
-          control={(
-            <Styled.MaterialSwitch
-              checked={(songTrack !== 'noTrack') && !stopwatch}
-              onChange={handleMusicSwitchChange}
-              disabled={running || stopwatch}
-            />
-          )}
+        <BBBToggle
+          checked={(songTrack !== 'noTrack') && !stopwatch}
+          onChange={handleMusicSwitchChange}
+          disabled={stopwatch}
           label={intl.formatMessage(intlMessages.songs)}
         />
         {(songTrack !== 'noTrack' && !stopwatch) && (
@@ -198,7 +195,7 @@ const TimerPanelComponent: React.FC<TimerPanelProps> = ({
                       value={track}
                       checked={songTrack === track}
                       onChange={(event) => setTrack(event.target.value)}
-                      disabled={running || stopwatch}
+                      disabled={stopwatch}
                     />
                     {intl.formatMessage(intlMessages[track as keyof typeof intlMessages])}
                   </label>
@@ -209,7 +206,7 @@ const TimerPanelComponent: React.FC<TimerPanelProps> = ({
         )}
       </Styled.TimerSongsWrapper>
     );
-  }, [songTrack, stopwatch, running, handleMusicSwitchChange, intl]);
+  }, [songTrack, stopwatch, handleMusicSwitchChange, intl]);
 
   const deactivateButton = (
     <Styled.ActionButton

@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# join takes its parameters in the query only: a request with a body is
+# refused with unsupportedContentType, even a form. Like join's other
+# validation errors, the refusal redirects with the error in the errors
+# param.
+id: join.request.body
+title: join refuses a ${type} body
+endpoint: join
+class: contract
+tags: [ci]
+requires: [akka]
+variants:
+  - {id: form, vars: {type: application/x-www-form-urlencoded, content: conform=1}}
+  - {id: json, vars: {type: application/json, content: "{}"}}
+steps:
+  - call: create
+    params: {meetingID: "${uid}", name: Body}
+    golden: off
+    expect: {returncode: SUCCESS}
+  - call: join
+    method: GET
+    params: {meetingID: "${uid}", fullName: Ann, role: viewer}
+    body: {raw: "${content}", contentType: "${type}"}
+    expect: {status: 302, redirect: {query: {errors: {contains: '"key":"unsupportedContentType"'}}}}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

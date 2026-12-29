@@ -429,12 +429,15 @@ export interface Poll {
   enabled: boolean
   allowCustomResponseInput: boolean
   maxCustom: number
+  maxQuestionLength: number
+  maxOptionLength: number
   maxTypedAnswerLength: number
   chatMessage: boolean
   quickPollConfirmationStep: boolean
   quiz: {
     enabled: boolean
     quickPollCorrectAnswerSuffix: string
+    answerConfirmationStep: boolean
   }
 }
 
@@ -477,6 +480,7 @@ export interface Chat {
   enabled: boolean
   itemsPerPage: number
   enableSaveAndCopyPublicChat: boolean
+  clearPublicChatConfirmationStep: boolean
   startClosed: boolean
   min_message_length: number
   max_message_length: number

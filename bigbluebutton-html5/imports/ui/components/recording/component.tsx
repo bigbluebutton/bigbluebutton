@@ -77,15 +77,23 @@ const RecordingComponent: React.FC<RecordingComponentProps> = ({
     toast.dismiss(recordingToastId);
   }, [recordingToastId]);
 
+  const focusRecordingButton = React.useCallback(() => {
+    requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>('[data-test="recordingIndicator"] button')?.focus();
+    });
+  }, []);
+
   const handleCancel = React.useCallback(() => {
     dismissRecordingToast();
     onRequestClose();
-  }, [dismissRecordingToast, onRequestClose]);
+    focusRecordingButton();
+  }, [dismissRecordingToast, focusRecordingButton, onRequestClose]);
 
   const handleConfirm = React.useCallback(() => {
     dismissRecordingToast();
     toggleRecording();
-  }, [dismissRecordingToast, toggleRecording]);
+    focusRecordingButton();
+  }, [dismissRecordingToast, focusRecordingButton, toggleRecording]);
 
   React.useEffect(() => {
     notify(
@@ -106,7 +114,11 @@ const RecordingComponent: React.FC<RecordingComponentProps> = ({
         toastId: recordingToastId,
       },
       (
-        <Styled.NotificationContent>
+        <Styled.NotificationContent
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') handleCancel();
+          }}
+        >
           <Styled.NotificationActions>
             <Styled.CancelButton
               data-test="cancelRecordingButton"
@@ -143,6 +155,25 @@ const RecordingComponent: React.FC<RecordingComponentProps> = ({
     recordingStatus,
     recordingToastId,
   ]);
+
+  React.useEffect(() => {
+    const focusCancelButton = () => {
+      const cancelButton = document
+        .getElementById(recordingToastId)
+        ?.querySelector<HTMLElement>('[data-test="cancelRecordingButton"]');
+      cancelButton?.focus();
+      return Boolean(cancelButton);
+    };
+
+    if (focusCancelButton()) return undefined;
+
+    const observer = new MutationObserver(() => {
+      if (focusCancelButton()) observer.disconnect();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+
+    return () => observer.disconnect();
+  }, [recordingToastId]);
 
   React.useEffect(() => {
     return () => {

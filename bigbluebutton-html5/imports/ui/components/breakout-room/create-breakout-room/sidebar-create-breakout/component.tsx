@@ -6,6 +6,7 @@ import { useMutation } from '@apollo/client';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import TooltipContainer from '/imports/ui/components/common/tooltip/container';
 import { BBButton } from '@bigbluebutton/bbb-ui-components-react';
+import { BBBToggle } from '@bigbluebutton/bbb-ui-components-react/Toggle';
 import Styled from './styles';
 import {
   Rooms,
@@ -37,6 +38,10 @@ const CURRENT_SLIDE_PREFIX = 'current-';
 const SERVER_DEFAULT_CAPTURE_FILENAME = '%%CONFNAME%%';
 
 const intlMessages = defineMessages({
+  numberOfRooms: {
+    id: 'app.createBreakoutRoom.numberOfRooms',
+    description: 'Number of breakout rooms label',
+  },
   breakoutTitle: {
     id: 'app.createBreakoutRoom.title',
     description: 'breakout title',
@@ -645,7 +650,12 @@ const SidebarCreateBreakout: React.FC<SidebarCreateBreakoutProps> = ({
       <Styled.Separator />
 
       <Styled.ControlsRow>
-        <Styled.RoomCountControl className="bbb-breakout-room-count">
+        <Styled.RoomCountControl
+          className="bbb-breakout-room-count"
+          role="group"
+          aria-labelledby="breakoutRoomCountLabel"
+        >
+          <span id="breakoutRoomCountLabel">{intl.formatMessage(intlMessages.numberOfRooms)}</span>
           <TooltipContainer title={intl.formatMessage(intlMessages.decreaseRooms)}>
             <Styled.RoomCountArrow
               onClick={decreaseRooms}
@@ -656,7 +666,7 @@ const SidebarCreateBreakout: React.FC<SidebarCreateBreakoutProps> = ({
               ‹
             </Styled.RoomCountArrow>
           </TooltipContainer>
-          <Styled.RoomCountValue>
+          <Styled.RoomCountValue role="status">
             {roomPadNum(numberOfRooms)}
           </Styled.RoomCountValue>
           <TooltipContainer title={intl.formatMessage(intlMessages.increaseRooms)}>
@@ -698,15 +708,14 @@ const SidebarCreateBreakout: React.FC<SidebarCreateBreakoutProps> = ({
         {optionsConfig.filter((o) => o.allowed).map((opt) => {
           const switchId = (opt as { inputId?: string }).inputId ?? `opt-${opt.key}`;
           return (
-            <Styled.OptionRow key={opt.key} htmlFor={switchId}>
-              <Styled.MaterialSwitch
+            <Styled.OptionRow key={opt.key}>
+              <BBBToggle
                 id={switchId}
                 checked={opt.checked}
                 onChange={opt.onChange}
                 disabled={(opt as { disabled?: boolean }).disabled}
-                size="small"
+                label={opt.label}
               />
-              {opt.label}
             </Styled.OptionRow>
           );
         })}

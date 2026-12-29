@@ -1,5 +1,6 @@
 import React, {
   useEffect,
+  useRef,
 } from 'react';
 import {
   GetBreakoutDataResponse,
@@ -42,9 +43,14 @@ const BreakoutRoomContainer: React.FC = () => {
 
   const hasBreakoutRoom = meetingData?.componentsFlags?.hasBreakoutRoom ?? false;
   const prevHasBreakoutRoom = usePreviousValue(hasBreakoutRoom);
+  const pendingFocus = useRef<{ origin: Element | null } | null>(null);
 
   useEffect(() => {
+    if (hasBreakoutRoom && !prevHasBreakoutRoom) {
+      pendingFocus.current = { origin: document.activeElement };
+    }
     if (prevHasBreakoutRoom && !hasBreakoutRoom) {
+      pendingFocus.current = null;
       closePanel();
     }
   }, [hasBreakoutRoom, prevHasBreakoutRoom, closePanel]);
@@ -54,6 +60,20 @@ const BreakoutRoomContainer: React.FC = () => {
     loading: breakoutLoading,
     error: breakoutError,
   } = useDeduplicatedSubscription<GetBreakoutDataResponse>(getBreakoutData);
+
+  useEffect(() => {
+    const focusRequest = pendingFocus.current;
+    if (!focusRequest || breakoutLoading || currentUserLoading
+      || breakoutError || !currentUserData || !breakoutData || !meetingData) return;
+
+    pendingFocus.current = null;
+    const { activeElement } = document;
+    if (activeElement && activeElement !== document.body && activeElement !== focusRequest.origin) return;
+
+    const heading = document.querySelector<HTMLElement>('[data-test="breakoutRoomManagerHeader"]');
+    heading?.setAttribute('tabindex', '-1');
+    heading?.focus();
+  });
 
   if (
     breakoutLoading

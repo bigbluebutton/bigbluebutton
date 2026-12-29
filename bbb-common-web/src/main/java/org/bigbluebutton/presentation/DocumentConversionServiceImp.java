@@ -247,10 +247,6 @@ public class DocumentConversionServiceImp implements DocumentConversionService {
       this.conversionRateLimiter = conversionRateLimiter;
   }
 
-  public long getMaxPageConversionTime() {
-    return maxPageConversionTime;
-  }
-
   public void setMaxPageConversionTime(long maxPageConversionTime) {
     this.maxPageConversionTime = maxPageConversionTime;
   }

@@ -207,6 +207,10 @@ runs:
         cd /root/
         wget -nv https://raw.githubusercontent.com/bigbluebutton/bbb-install/v4.0.x-release/bbb-install.sh -O bbb-install.sh
         sed -i "s|> /etc/apt/sources.list.d/bigbluebutton.list||g" bbb-install.sh
+        # bbb-ci.test already resolves to the runner IP via /etc/hosts.
+        # Avoid the GitHub outbound-proxy listener on 127.0.0.2:443.
+        sed -i 's|bind \*:443,:::443 |bind bbb-ci.test:443 |' bbb-install.sh
+        grep -Fq 'bind bbb-ci.test:443 ' bbb-install.sh || { echo "::error::bbb-install.sh HTTPS bind changed; CI address patch was not applied"; exit 1; }
         # Retry the meta-package install and stop if it is still missing, instead of hanging
         # on the bigbluebutton.properties wait loop until the step times out (see above).
         # Calls apt-get directly: need_pkg exits on the first failure once bbb-install#869 is in,
