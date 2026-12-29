@@ -732,8 +732,8 @@ def pdf_image_slide_300k(ctx):
         pages=1, expect="converted", expectByProfile={"tight-limits": "measure"}, kind="vector",
         marker=False, aspect="auto", profiles=prof,
         notes="Seeded gradients, blobs and grain so the JPEG stays between 250 and 350 KB. "
-              "Under tight-limits the page exceeds maxBigPdfPageSize (50000), so bbb-web first downscales "
-              "it, and its SVG exceeds maxBigSvgSize (200000) and becomes the blank slide (observed on 4.0.0-rc.5).")
+              "Under tight-limits the page exceeds maxBigPdfPageSize (50000), so bbb-web downscales "
+              "the PDF it keeps for it, and its SVG exceeds maxBigSvgSize (200000) and becomes the blank slide (observed on 4.0.0-rc.5).")
 
 
 ALL = [

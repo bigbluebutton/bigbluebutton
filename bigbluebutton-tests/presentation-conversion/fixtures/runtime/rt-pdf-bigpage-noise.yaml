@@ -11,4 +11,4 @@ expectByProfile: { tight-limits: "rejected:FILE_TOO_LARGE" }
 kind: any
 checks: [outcome, pages, kind, aspect, exif, text]
 profiles: [defaults, tight-limits]
-notes: The page is split out with pdfseparate and downscaled with Ghostscript, which only affects thumbnails and PNGs.
+notes: The PDF kept for the page is downscaled with Ghostscript; the slide, thumbnail and PNG are made from the uploaded PDF.

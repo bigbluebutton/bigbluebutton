@@ -1,13 +1,13 @@
 # yaml-language-server: $schema=../../../runner/schema/case.schema.json
 # A PDF page larger than maxBigPdfPageSize once split out (50000 bytes in
-# the tight-limits profile, the conversion suite's) is rewritten with
-# Ghostscript before its slide is made, and the conversion still completes
-# with the page's own slide. Had the rewrite failed, bbb-web would have
-# made a blank slide instead, with no text; the page's text in its text
-# file shows it didn't. The page is the old bbb-web test resources' big.pdf
-# (the conversion suite's repo-big): one page of about 200 KB, with text.
+# the tight-limits profile, the conversion suite's) has its own PDF
+# rewritten with Ghostscript, and the conversion still completes with the
+# page's own slide, which is made from the uploaded PDF. The page's text in
+# its text file shows the slide isn't blank. The page is the old bbb-web
+# test resources' big.pdf (the conversion suite's repo-big): one page of
+# about 200 KB, with text.
 id: presentation.conversion.big-page
-title: A PDF page over maxBigPdfPageSize is rewritten, and the conversion completes
+title: The conversion of a PDF page over maxBigPdfPageSize completes, with its text
 endpoint: presentation
 class: contract
 tags: [ci, conversion, disruptive]

@@ -3,6 +3,7 @@ package org.bigbluebutton.presentation.imp;
 
 import org.bigbluebutton.presentation.*;
 import java.io.File;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -23,7 +24,9 @@ public class PageToConvert {
   private PngCreator pngCreator;
   private SlidesGenerationProgressNotifier notifier;
   private File pageFile;
-  private String messageErrorInConversion;
+  private volatile String messageErrorInConversion;
+  private Runnable pagePdfCreator;
+  private AtomicBoolean conversionStopped = new AtomicBoolean(false);
 
   public PageToConvert(UploadedPresentation pres,
                        int page,
@@ -75,7 +78,34 @@ public class PageToConvert {
     this.messageErrorInConversion = messageErrorInConversion;
   }
 
+  // Makes the PDF of this page, which insert, export and breakout rooms read; the slide is not made from it.
+  public void setPagePdfCreator(Runnable pagePdfCreator) {
+    this.pagePdfCreator = pagePdfCreator;
+  }
+
+  public void createPagePdf() {
+    if (pagePdfCreator != null) pagePdfCreator.run();
+  }
+
+  // Shared by all pages of a presentation, so that one of them can stop the others
+  public void setConversionStopped(AtomicBoolean conversionStopped) {
+    this.conversionStopped = conversionStopped;
+  }
+
+  // Returns true only for the call that stopped it, so that a timeout is reported once.
+  public boolean stopConversion() {
+    return conversionStopped.compareAndSet(false, true);
+  }
+
+  public boolean isConversionStopped() {
+    return conversionStopped.get();
+  }
+
   public boolean convert() {
+    // Made alongside the slide, which does not need it
+    CompletableFuture<Void> pagePdf = CompletableFuture.runAsync(this::createPagePdf,
+            task -> new Thread(task, "page-pdf-" + page).start());
+
     /* adding accessibility */
     createThumbnails(pres, page, pageFile, useBlanks);
 
@@ -94,6 +124,9 @@ public class PageToConvert {
     if (generatePngs) {
       createPngImages(pres, page, pageFile, useBlanks);
     }
+
+    // Wait before the page is reported as converted: an insert moves this file as soon as all pages are
+    pagePdf.join();
 
     return true;
   }

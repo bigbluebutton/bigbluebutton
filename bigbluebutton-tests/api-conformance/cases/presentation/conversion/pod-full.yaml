@@ -29,7 +29,7 @@ steps:
   - presence: {action: join, as: ann, args: {meetingID: "${uid}", fullName: Ann, role: MODERATOR}}
     golden: off
   # 101 pages (the conversion suite's repo-101-pages), so the refusal comes
-  # while bbb-web is still splitting them, and it splits no more.
+  # while bbb-web is still converting them, and it converts no more.
   - call: insertDocument
     method: POST
     params: {meetingID: "${uid}"}
