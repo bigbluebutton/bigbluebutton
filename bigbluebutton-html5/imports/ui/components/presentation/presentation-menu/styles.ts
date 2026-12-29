@@ -88,7 +88,7 @@ const rotate = keyframes`
   100% { transform: rotate(360deg); }
 `;
 
-const ToastIcon = styled(Icon)`
+const ToastIcon = styled(Icon)<{ done?: boolean; error?: boolean; loading?: boolean }>`
   position: relative;
   width: ${statusIconSize};
   height: ${statusIconSize};
