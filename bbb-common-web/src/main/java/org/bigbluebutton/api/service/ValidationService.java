@@ -20,6 +20,7 @@ import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.regex.Pattern;
 import jakarta.servlet.http.HttpServletRequest;
 
 public class ValidationService {
@@ -57,6 +58,20 @@ public class ValidationService {
         public String getName() { return this.name; }
     }
 
+    // The calls whose params bbb-web reads as one value each, so a param given more than once is
+    // refused, once the checksum has been checked. getMeetingInfo takes the first meetingID, and
+    // getMeetings and getSessions read no param, so they still take a repeated one.
+    private static final Set<ApiCall> CALLS_WITH_SINGLE_PARAMS = EnumSet.of(ApiCall.CREATE, ApiCall.JOIN,
+            ApiCall.MEETING_RUNNING, ApiCall.END, ApiCall.INSERT_DOCUMENT, ApiCall.SEND_CHAT_MESSAGE);
+
+    // The params of those calls that may be repeated: create takes the first value of each.
+    private static final Map<ApiCall, Set<String>> REPEATABLE_PARAMS = Map.of(ApiCall.CREATE,
+            Set.of("preUploadedPresentation", "preUploadedPresentationName", "preUploadedPresentationOverrideDefault"));
+
+    // The refusal names the repeated param only when its name is plain, since the message can be
+    // carried in a redirect URL's query.
+    private static final Pattern PLAIN_PARAM_NAME = Pattern.compile("[A-Za-z0-9_.-]{1,128}");
+
     private String securitySalt;
     private String supportedChecksumAlgorithms;
 
@@ -90,7 +105,31 @@ public class ValidationService {
             violations = performValidation(request);
         }
 
+        if (!violations.containsKey("checksumError")) {
+            String repeatedParam = findRepeatedParam(apiCall, servletRequest.getParameterMap());
+            if (repeatedParam != null) {
+                violations = new HashMap<>();
+                violations.put("validationError", PLAIN_PARAM_NAME.matcher(repeatedParam).matches()
+                        ? "Param " + repeatedParam + " must not be repeated"
+                        : "A parameter must not be repeated");
+            }
+        }
+
+        // After the repeat check, which a value that doesn't convert must not get past
+        if (request != null && violations.isEmpty()) {
+            request.convertParamsFromString();
+        }
+
         return violations;
+    }
+
+    private String findRepeatedParam(ApiCall apiCall, Map<String, String[]> params) {
+        if (!CALLS_WITH_SINGLE_PARAMS.contains(apiCall)) return null;
+        Set<String> repeatable = REPEATABLE_PARAMS.getOrDefault(apiCall, Collections.emptySet());
+        for (Map.Entry<String, String[]> param : params.entrySet()) {
+            if (param.getValue().length > 1 && !repeatable.contains(param.getKey())) return param.getKey();
+        }
+        return null;
     }
 
     public boolean isValidURL(String url) {
@@ -168,10 +207,6 @@ public class ValidationService {
             }
 
             violationMap.put(key, message);
-        }
-
-        if(violationMap.isEmpty()) {
-            classToValidate.convertParamsFromString();
         }
 
         return violationMap;

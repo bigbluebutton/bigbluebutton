@@ -351,11 +351,9 @@ test.describe.parallel('API', () => {
     });
   });
 
-  // bbb-web reads each create parameter as one string; a repeated parameter arrives as an array and
-  // the cast in ParamsProcessorUtil.processCreateParams throws, so create answers HTTP 500.
-  test('repeatedCreateParameterRefused', { tag: '@known-issue' }, async ({ request }) => {
+  test('repeatedParameterRefused', { tag: '@ci' }, async ({ request }) => {
     linkIssue(26359);
-    await APIParameters.testRepeatedCreateParameterRefused(request);
+    await APIParameters.testRepeatedParameterRefused(request);
   });
 
   test.describe('Create and join parameters', { tag: '@nightly' }, () => {
