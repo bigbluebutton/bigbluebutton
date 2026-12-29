@@ -93,7 +93,7 @@ case "$1" in
 
     # Apply BBB metadata in Hasura
     cd /usr/share/bbb-graphql-server
-    timeout 15s /usr/bin/hasura metadata apply --skip-update-check
+    HOME="${HOME:-/root}" timeout 15s /usr/bin/hasura metadata apply --skip-update-check
     cd ..
   fi
 
