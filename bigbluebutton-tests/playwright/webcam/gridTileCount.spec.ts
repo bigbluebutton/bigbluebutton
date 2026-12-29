@@ -1,13 +1,18 @@
 import { test } from '../core/setup/fixtures';
 import {
   BOT_LABEL_SETTINGS,
+  FOUR_SLOT_GRID_CLIENT_SETTINGS_OVERRIDE,
   GEOMETRY_CLIENT_SETTINGS_OVERRIDE,
   GridTileCount,
   LOCKED_VIEWER_CLIENT_SETTINGS_OVERRIDE,
   LOCKED_VIEWER_CREATE_PARAMETER,
   MAX_GRID_SIZE,
   PAGINATION_CLIENT_SETTINGS_OVERRIDE,
+  ROOMY_GRID_CLIENT_SETTINGS_OVERRIDE,
   SMALL_GRID_SETTINGS,
+  THREE_SLOT_GRID_CLIENT_SETTINGS_OVERRIDE,
+  USER_LIST_LOCK_CREATE_PARAMETER,
+  WEBCAMS_OFF_CLIENT_SETTINGS_OVERRIDE,
 } from './gridTileCount';
 
 // Regression test for issue 25073 (backport of PR 25103):
@@ -168,5 +173,91 @@ test.describe('Grid layout with locked viewers', { tag: '@ci' }, () => {
       createClientSettingsOverride: LOCKED_VIEWER_CLIENT_SETTINGS_OVERRIDE,
     });
     await grid.checkLockedViewerGrid();
+  });
+});
+
+// The overflow tile must not take the viewer's own avatar while the grid has room, nor
+// leave the viewer out when a lock drops them from the users query.
+test.describe("Grid layout keeps the viewer's own avatar", { tag: '@ci' }, () => {
+  test("with other participants' webcams off, the overflow tile takes a free slot", async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    test.setTimeout(3 * 60_000);
+    const grid = new GridTileCount(browser, context);
+    await grid.initModPage(page, { testInfo, createClientSettingsOverride: WEBCAMS_OFF_CLIENT_SETTINGS_OVERRIDE });
+    await grid.checkOwnAvatarWithWebcamsOff();
+  });
+
+  test("a speaker's audio-only tile counts once with other participants' webcams off", async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    test.setTimeout(3 * 60_000);
+    const grid = new GridTileCount(browser, context);
+    await grid.initModPage(page, { testInfo, createClientSettingsOverride: WEBCAMS_OFF_CLIENT_SETTINGS_OVERRIDE });
+    await grid.checkOverflowCountWithSpeakerAndWebcamsOff();
+  });
+
+  test("a viewer who can't see other viewers' webcams keeps their avatar beside the overflow tile", async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    test.setTimeout(3 * 60_000);
+    const grid = new GridTileCount(browser, context);
+    await grid.initModPage(page, {
+      testInfo,
+      createParameter: LOCKED_VIEWER_CREATE_PARAMETER,
+      createClientSettingsOverride: ROOMY_GRID_CLIENT_SETTINGS_OVERRIDE,
+    });
+    await grid.checkOwnAvatarUnderWebcamLock();
+  });
+
+  test("a viewer who can't see other participants in the user list keeps their avatar", async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    test.setTimeout(3 * 60_000);
+    const grid = new GridTileCount(browser, context);
+    await grid.initModPage(page, {
+      testInfo,
+      createParameter: USER_LIST_LOCK_CREATE_PARAMETER,
+      createClientSettingsOverride: THREE_SLOT_GRID_CLIENT_SETTINGS_OVERRIDE,
+    });
+    await grid.checkOwnAvatarUnderUserListLock();
+  });
+
+  test("a viewer who can't see other viewers' webcams sees a moderator's audio-only tile", async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    test.setTimeout(3 * 60_000);
+    const grid = new GridTileCount(browser, context);
+    await grid.initModPage(page, {
+      testInfo,
+      createParameter: LOCKED_VIEWER_CREATE_PARAMETER,
+      createClientSettingsOverride: ROOMY_GRID_CLIENT_SETTINGS_OVERRIDE,
+    });
+    await grid.checkModeratorSpeakerUnderWebcamLock();
+  });
+
+  test("other viewers' webcams count in the overflow tile under the user-list lock", async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    test.setTimeout(3 * 60_000);
+    const grid = new GridTileCount(browser, context);
+    await grid.initModPage(page, {
+      testInfo,
+      createParameter: USER_LIST_LOCK_CREATE_PARAMETER,
+      createClientSettingsOverride: FOUR_SLOT_GRID_CLIENT_SETTINGS_OVERRIDE,
+    });
+    await grid.checkOverflowUnderUserListLockWithViewerWebcams();
   });
 });

@@ -10,6 +10,7 @@ import {
 import Auth from '/imports/ui/services/auth';
 import useCurrentUser from '/imports/ui/core/hooks/useCurrentUser';
 import useMeeting from '/imports/ui/core/hooks/useMeeting';
+import useHideUserList from '/imports/ui/core/hooks/useHideUserList';
 import { partition } from '/imports/utils/array-utils';
 import { USER_AGGREGATE_COUNT_SUBSCRIPTION, UsersCountSubscriptionResponse } from '/imports/ui/core/graphql/queries/users';
 import {
@@ -364,15 +365,21 @@ export const useIsPaginationEnabled = () => {
 
 const OVERFLOW_TILE_PREVIEW_LIMIT = 3;
 
-export const useGridUsers = (visibleStreamCount: number, visibleUserCount: number) => {
+export const useGridUsers = (
+  visibleStreamCount: number,
+  visibleUserCount: number,
+  streamUserIds: Set<string>,
+  viewerCameraUserCount: number,
+) => {
   const gridSize = useGridSize();
   const isGridEnabled = useIsGridEnabled();
   const { data: countData } = useDeduplicatedSubscription<UsersCountSubscriptionResponse>(
     GRID_USERS_COUNT_SUBSCRIPTION,
     { skip: !isGridEnabled },
   );
-  const userCount = countData?.user_aggregate?.aggregate?.count ?? 0;
+  const countedUsers = countData?.user_aggregate?.aggregate?.count ?? 0;
   const canOnlySeeModeratorCameras = useCanOnlySeeModeratorCameras();
+  const isUserListHidden = useHideUserList();
   const gridItems = useRef<GridItem[]>([]);
   const overflowCount = useRef<number>(0);
   const overflowUsers = useRef<GridItem[]>([]);
@@ -381,8 +388,8 @@ export const useGridUsers = (visibleStreamCount: number, visibleUserCount: numbe
     meetingId: m.meetingId,
   }));
 
-  // Used to re-inject the current user into the grid when the moderator-only filter drops
-  // them (see below). Their own record is already subscribed, so this is free.
+  // Used to re-add the current user to the grid, and to the count, when a lock drops them
+  // from the users query (see below). Their own record is already subscribed, so this is free.
   const { data: currentUser } = useCurrentUser((u) => ({
     userId: u.userId,
     name: u.name,
@@ -401,6 +408,17 @@ export const useGridUsers = (visibleStreamCount: number, visibleUserCount: numbe
     voice: u.voice,
     bot: u.bot,
   }));
+
+  // Under the user-list lock, v_user hides every viewer from a locked viewer, the current
+  // user included, so the count misses them. The grid still shows the current user (their
+  // camera or the avatar re-added below) and other viewers' webcams, so count them back in.
+  const isSelfMissingFromCount = isUserListHidden
+    && !!currentUser
+    && !currentUser.isModerator
+    && (!currentUser.bot || (currentUser.cameras?.length ?? 0) > 0);
+  const userCount = countedUsers
+    + (isSelfMissingFromCount ? 1 : 0)
+    + (isUserListHidden ? viewerCameraUserCount : 0);
 
   const baseGridUserLimit = Math.max(gridSize - visibleStreamCount, 0);
   const hasOverflow = userCount > gridSize;
@@ -465,10 +483,11 @@ export const useGridUsers = (visibleStreamCount: number, visibleUserCount: numbe
       type: VIDEO_TYPES.GRID,
     }));
 
-    // The moderator-only grid filter (webcamsOnlyForModerator + locked) drops the current
-    // user too, since they're a non-moderator. We will re-add current user.
+    // The moderator-only grid filter (webcamsOnlyForModerator + locked) and the user-list
+    // lock (Hasura's v_user permission) drop the current user too, since they're a
+    // non-moderator. We will re-add current user.
     if (
-      canOnlySeeModeratorCameras
+      (canOnlySeeModeratorCameras || isUserListHidden)
       && currentUser?.userId
       && !currentUser.bot
       && !currentUser.isModerator
@@ -517,17 +536,24 @@ export const useGridUsers = (visibleStreamCount: number, visibleUserCount: numbe
     // overflow we over-fetch a few extra users (OVERFLOW_TILE_PREVIEW_LIMIT) purely
     // to preview their avatars inside the overflow tile — those extras must not
     // land in the grid itself, so keep the grid slice and the preview slice apart.
-    gridItems.current = newGridUsers.slice(0, baseGridUserLimit);
-    // The tile replaces the last grid avatar, so preview that user too
-    overflowUsers.current = newGridUsers.slice(Math.max(gridItems.current.length - 1, 0));
+    // Users already shown as a stream (an audio-only tile) are not avatars.
+    const avatarUsers = newGridUsers.filter((u) => !streamUserIds.has(u.userId));
+    gridItems.current = avatarUsers.slice(0, baseGridUserLimit);
+    // The overflow tile takes the last avatar's slot only when the avatars fill the grid
+    // (VideoList makes the same check: tiles >= grid size). That user is previewed too.
+    const replacesAvatar = gridItems.current.length > 0
+      && gridItems.current.length >= baseGridUserLimit;
+    overflowUsers.current = avatarUsers.slice(
+      replacesAvatar ? gridItems.current.length - 1 : gridItems.current.length,
+    );
 
     // Hidden users = grid participants not visible on this page. Count in USERS, not
-    // stream tiles as a user with several cameras holds several tiles. The
-    // overflow tile replaces the last avatar when avatars exist (+1: the
-    // replaced user joins the count); on a full-camera page it takes a new
-    // slot instead and replaces no one.
+    // stream tiles as a user with several cameras holds several tiles. On a full grid
+    // the overflow tile replaces the last avatar (+1: the replaced user joins the
+    // count); with room left, as on a full-camera page, it takes a new slot instead
+    // and replaces no one.
     const hidden = Math.max(userCount - visibleUserCount - gridItems.current.length, 0);
-    const replacedAvatar = gridItems.current.length > 0 ? 1 : 0;
+    const replacedAvatar = replacesAvatar ? 1 : 0;
     overflowCount.current = hidden > 0 ? hidden + replacedAvatar : 0;
   } else {
     gridItems.current = [];
@@ -918,9 +944,19 @@ export const useVideoStreams = () => {
   // hidden math is per-user (distinct userIds).
   const renderedStreams = streams.filter((s) => !('render' in s) || s.render !== false);
   const renderedUserIds = new Set(renderedStreams.map((s) => s.userId));
+  // Other viewers with a webcam this user may see, on any page.
+  const viewerCameraUserIds = new Set(
+    allowedStreams
+      .filter((s) => s.type === VIDEO_TYPES.STREAM
+        && !s.user?.isModerator
+        && !videoService.isLocalStream(s.stream))
+      .map((s) => s.userId),
+  );
   const { gridUsers, overflowCount, overflowUsers } = useGridUsers(
     renderedStreams.length,
     renderedUserIds.size,
+    new Set(streams.map((s) => s.userId)),
+    viewerCameraUserIds.size,
   );
 
   // GRID_USERS_SUBSCRIPTION excludes camera-sharers, so hidden webcam users never reach
