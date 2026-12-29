@@ -23,9 +23,15 @@ trait BroadcastLayoutMsgHdlr extends RightsManagementTrait {
         val newlayout = LayoutsType.layoutsType.getOrElse(msg.body.layout, "")
         val isInitialSetup = Layouts.getCurrentLayout(liveMeeting.layouts).isEmpty
         val pushLayoutJustEnabled = msg.body.pushLayout && !Layouts.getPushLayout(liveMeeting.layouts)
+        if (msg.body.isResizing && !Layouts.getCameraDockIsResizing(liveMeeting.layouts)) {
+          Layouts.setPresentationVideoRateAtResizeStart(liveMeeting.layouts, Layouts.getPresentationVideoRate(liveMeeting.layouts))
+        }
+        val cameraDockResized = Layouts.getCameraDockIsResizing(liveMeeting.layouts) && !msg.body.isResizing &&
+          LayoutHdlrHelpers.clampPresentationVideoRate(msg.body.presentationVideoRate) != Layouts.getPresentationVideoRateAtResizeStart(liveMeeting.layouts)
 
         val significantChange = !isInitialSetup && (
           pushLayoutJustEnabled ||
+          cameraDockResized ||
           Layouts.getCurrentLayout(liveMeeting.layouts) != newlayout ||
           Layouts.getPresentationIsOpen(liveMeeting.layouts) != msg.body.presentationIsOpen ||
           Layouts.getCameraPosition(liveMeeting.layouts) != msg.body.cameraPosition ||
