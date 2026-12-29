@@ -63,7 +63,7 @@ export default class ObservableStorage {
     return value;
   }
 
-  public setItem(key: string, value: NonNullable<StorageData>) {
+  public setItem(key: string, value: StorageData) {
     const prefixedKey = this.prefixedKey(key);
     this.ensureDeps(prefixedKey);
 
