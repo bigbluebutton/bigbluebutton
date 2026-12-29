@@ -37,7 +37,12 @@ export const MediaButton: FunctionComponent<MediaButtonProps> = ({
       className={`bbb-media-sharing__option bbb-media-sharing__option--${color}`}
       data-test={dataTest}
     >
-      <Styled.ButtonFrame className="bbb-media-sharing__option-button" color={color} onClick={onClick}>
+      <Styled.ButtonFrame
+        aria-label={text}
+        className="bbb-media-sharing__option-button"
+        color={color}
+        onClick={onClick}
+      >
         {showSettingsIcon && (
           <Styled.SettingsContainer>
             <IconButton

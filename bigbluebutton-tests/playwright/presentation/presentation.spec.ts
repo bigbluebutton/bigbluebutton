@@ -172,6 +172,12 @@ test.describe.parallel('Presentation', { tag: '@ci' }, () => {
       await presentation.pauseExternalVideo();
     });
 
+    test('PeerTube external video has a title', async ({ browser, context, page }, testInfo) => {
+      const presentation = new Presentation(browser, context);
+      await presentation.initPages(page, testInfo);
+      await presentation.checkPeerTubeTitle();
+    });
+
     test('Change presenter while playing external video', async ({ browser, context, page }, testInfo) => {
       const presentation = new Presentation(browser, context);
       await presentation.initPages(page, testInfo);
