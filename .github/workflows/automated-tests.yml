@@ -20,8 +20,11 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
+# CI_SKIP_BRANCHES is a repository variable with a JSON list of branches: no job
+# runs on one of them or on a pull request into one. Default: [].
 jobs:
   build-package:
+    if: ${{ !contains(fromJSON(vars.CI_SKIP_BRANCHES || '[]'), github.base_ref || github.ref_name) }}
     runs-on: ubuntu-22.04
     strategy:
       fail-fast: false
@@ -137,6 +140,7 @@ jobs:
           name: artifacts_${{ matrix.package }}
           path: artifacts/
   bbb-libreoffice-image:
+    if: ${{ !contains(fromJSON(vars.CI_SKIP_BRANCHES || '[]'), github.base_ref || github.ref_name) }}
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout PR's source merged into its target branch
@@ -164,6 +168,7 @@ jobs:
           docker pull docker.io/${{ env.BBB_LIBREOFFICE_IMAGE_NAME }}
           docker save docker.io/${{ env.BBB_LIBREOFFICE_IMAGE_NAME }} -o bbb-libreoffice.tar
   unify-artifacts:
+    if: ${{ !contains(fromJSON(vars.CI_SKIP_BRANCHES || '[]'), github.base_ref || github.ref_name) }}
     needs: build-package
     runs-on: ubuntu-22.04
     steps:
@@ -268,6 +273,7 @@ jobs:
             artifacts_others
           failOnError: false
   install-and-run-bbb-tests:
+    if: ${{ !contains(fromJSON(vars.CI_SKIP_BRANCHES || '[]'), github.base_ref || github.ref_name) }}
     needs:
       - unify-artifacts
       - bbb-libreoffice-image
@@ -397,6 +403,7 @@ jobs:
           path: /var/cache/apt/archives
           key: ${{ runner.os }}-apt-${{ hashFiles('bigbluebutton-config/bigbluebutton-release') }}-${{ steps.apt-manifest.outputs.hash }}
   install-and-run-plugin-tests:
+    if: ${{ !contains(fromJSON(vars.CI_SKIP_BRANCHES || '[]'), github.base_ref || github.ref_name) }}
     needs:
       - unify-artifacts
       - bbb-libreoffice-image
@@ -786,7 +793,7 @@ jobs:
           name: bbb-logs-plugins
           path: ./bbb-logs.tar.gz
   publish-report:
-    if: always() && !contains(github.event.head_commit.message, 'Merge pull request')
+    if: ${{ always() && !contains(github.event.head_commit.message, 'Merge pull request') && !contains(fromJSON(vars.CI_SKIP_BRANCHES || '[]'), github.base_ref || github.ref_name) }}
     needs:
       - install-and-run-bbb-tests
       - install-and-run-plugin-tests

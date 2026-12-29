@@ -2,9 +2,11 @@ name: cleanup caches after PR merge
 on:
   pull_request:
     types: [closed]
+# CI_SKIP_BRANCHES is a repository variable with a JSON list of branches: no job
+# runs on one of them or on a pull request into one. Default: [].
 jobs:
   cleanup:
-    if: github.event.pull_request.merged == true
+    if: ${{ github.event.pull_request.merged == true && !contains(fromJSON(vars.CI_SKIP_BRANCHES || '[]'), github.base_ref || github.ref_name) }}
     runs-on: ubuntu-latest
     permissions:
       actions: write   # required to delete caches
