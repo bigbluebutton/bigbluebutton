@@ -57,11 +57,11 @@ The presentation and video formats publish the files referenced by retained publ
 under `file-uploads/` in their playback packages.
 
 Public chat messages record their attachment list with each attachment's meeting-scoped URL and display
-name. The presentation and video workflows render image attachments before the message text. Attachments
-from private chat are not recorded. An attachment from a deleted public message can remain in the raw
-archive because the archive scans the complete event stream. Each presentation and video package copies
-only the archived files referenced by the public chat messages that remain in its playback, so the deleted
-message's attachment is not published.
+name. The presentation and video workflows render image attachments and provide download links for
+other attached files before the message text. Attachments from private chat are not recorded. An attachment
+from a deleted public message can remain in the raw archive because the archive scans the complete event
+stream. Each presentation and video package copies only the archived files referenced by the public chat
+messages that remain in its playback, so the deleted message's attachment is not published.
 
 ![Record and Playback - Archive](/img/diagrams/record-and-playback-service-diagram-rap-archive.png)
 

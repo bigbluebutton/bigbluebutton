@@ -1,14 +1,15 @@
 import React from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 import CloseIcon from '@mui/icons-material/Close';
-import { fileTypeLabel, UploadedFile } from '/imports/ui/services/file-upload';
+import InsertDriveFileIcon from '@mui/icons-material/InsertDriveFile';
+import { fileTypeLabelFromName, UploadedFile } from '/imports/ui/services/file-upload';
 import Styled from './styles';
 
 export interface StagedFile {
   id: string;
   file?: File;
   result?: UploadedFile;
-  previewUrl: string;
+  previewUrl?: string;
 }
 
 const messages = defineMessages({
@@ -40,15 +41,20 @@ const StagedFiles: React.FC<Props> = ({
       <Styled.List className="bbb-chat-form__staged-list">
         {files.map((item) => {
           const name = item.file?.name ?? item.result?.name ?? '';
-          const mime = item.file?.type ?? item.result?.mime ?? '';
           const size = item.file?.size ?? item.result?.size ?? 0;
           return (
             <Styled.File className="bbb-chat-form__staged-file" data-test="chatStagedFile" key={item.id}>
-              <Styled.Thumbnail className="bbb-chat-form__staged-thumb" src={item.previewUrl} alt="" />
+              {item.previewUrl ? (
+                <Styled.Thumbnail className="bbb-chat-form__staged-thumb" src={item.previewUrl} alt="" />
+              ) : (
+                <Styled.FileIcon className="bbb-chat-form__staged-file-icon" aria-hidden="true">
+                  <InsertDriveFileIcon fontSize="inherit" />
+                </Styled.FileIcon>
+              )}
               <Styled.Details>
                 <Styled.Name title={name}>{name}</Styled.Name>
                 <Styled.Metadata>
-                  {fileTypeLabel(name, mime)}
+                  {fileTypeLabelFromName(name)}
                   {' · '}
                   {formatFileSize(size)}
                 </Styled.Metadata>

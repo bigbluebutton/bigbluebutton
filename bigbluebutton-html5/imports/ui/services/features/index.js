@@ -41,6 +41,11 @@ export function useIsChatImageAttachmentsEnabled() {
     && window.meetingClientSettings.public.chat.imageAttachments.enabled;
 }
 
+export function useIsChatFileAttachmentsEnabled() {
+  return useDisabledFeatures().indexOf('chatFileAttachments') === -1
+    && window.meetingClientSettings.public.chat.fileAttachments.enabled;
+}
+
 export function useIsMultiFunctionalModeEnabled() {
   return useDisabledFeatures().indexOf('multiFunctionalMode') === -1 && window.meetingClientSettings.public.multiFunctionalMode.enabled;
 }

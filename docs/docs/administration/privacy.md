@@ -54,9 +54,15 @@ when the meeting is recorded, in the recorded chat event. Saved-chat exports inc
 not the file URL. Deleting a chat message removes its attachment list from the live message, but does not
 immediately delete the uploaded file or remove it from the meeting's quota.
 
-Recorded meetings keep files referenced by public chat events in the raw archive. Presentation and video recordings publish only the files referenced by the public chat messages that
-remain in their playback, so an attachment from a deleted public message is not included in either
-package. Private-chat
+Chat file attachments use the same storage, signed URLs, quotas, retention, and recording rules as chat
+image attachments. Enabling `public.chat.fileAttachments.enabled` expands the accepted content types but
+does not change how long files remain on the server. The setting is independent of
+`public.chat.imageAttachments.enabled`, so deployments can enable either separately.
+
+Recorded meetings keep attachments referenced by public chat events in the raw archive. Published
+presentation and video recordings include only images and files referenced by public chat messages
+that remain in playback. Images render in the chat and other files are available for download.
+Attachments from deleted public messages are excluded from both published packages. Private-chat
 attachments are not recorded.
 
 Clearing the public chat hides earlier messages from that point onward in playback, but does not remove
