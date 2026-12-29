@@ -23,6 +23,12 @@ export class LearningDashboard extends MultiUsers {
 
     await expect(dashboardPage).toHaveTitle(/Dashboard/);
     this.dashboardPage = new Page(this.modPage.browser, dashboardPage, this.modPage?.testInfo);
+    // The first data can take 5s to exist, and a dashboard opened before that only retries after 10s
+    await this.dashboardPage.hasElement(
+      e.meetingStatusActiveDashboard,
+      'should display the session data',
+      ELEMENT_WAIT_EXTRA_LONG_TIME,
+    );
   }
 
   async writeOnPublicChat() {
