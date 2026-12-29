@@ -923,7 +923,7 @@ export const { logger: pluginLogger } = BbbPluginSdk.getPluginApi(uuid);
 
 - `useCurrentPresentation` hook: provides information regarding the current presentation;
 - `useLoadedUserList` hook: provides information regarding the loaded user list (displayed in the screen);
-- `useCurrentUser` hook: provides information regarding the current user;
+- `useCurrentUser` hook: provides information regarding the current user: the same fields as `useUsersBasicInfo`, plus `locked`, `raiseHand`, `reactionEmoji` and `cameras`;
 - `useUsersBasicInfo` hook: provides information regarding all users (only crucial information: userId, name and role);
 - `useLoadedChatMessages` hook: provides information regarding the loaded chat messages. Each message carries `senderUserId` and, since BigBlueButton 3.0.33, `senderRole` — the role the sender had when the message was sent (it stays as it was, even if the user's role changes later in the meeting). Since BigBlueButton 4.0.8 (plugin SDK `1.0.0-beta.4`) each message also carries `deletedAt` and `deletedBy`, both `null` until the message is deleted; a deleted message has a `null` `message` and keeps its `messageMetadata`;
 - `useCustomSubscription` hook: with this hook, the developer can query pretty much anything graphql can provide. Note: Make sure that, on BBB version change, the custom subscriptions you make will work as expected.

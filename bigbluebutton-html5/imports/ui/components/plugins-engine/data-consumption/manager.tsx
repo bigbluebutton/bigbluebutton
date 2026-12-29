@@ -158,6 +158,14 @@ const PluginDataConsumptionManager: React.FC = () => {
       presenter: currentUser.presenter,
       cameras: currentUser.cameras,
       extId: currentUser.extId,
+      nameSortable: currentUser.nameSortable,
+      bot: currentUser.bot,
+      avatar: currentUser.avatar,
+      color: currentUser.color,
+      isModerator: currentUser.isModerator,
+      locked: currentUser.locked,
+      raiseHand: currentUser.raiseHand,
+      reactionEmoji: currentUser.reactionEmoji,
     }),
   );
   const meetingInformation = useMeeting((meeting) => ({
