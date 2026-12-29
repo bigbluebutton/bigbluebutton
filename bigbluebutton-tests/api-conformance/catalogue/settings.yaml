@@ -37,6 +37,12 @@ settings:
     effect: whether a meeting's PowerPoint and OpenDocument decks have their speaker notes extracted when create has no extractPresentationSpeakerNotes (PresentationPageConvertedSysMsg page.speakerNotes)
     shipped: [presentation.conversion.speaker-notes-shipped]
     noOther: "Tier 1's convert.sh saves no notes; presentation/speakerNotes.spec.ts checks extraction through the create param on a full install"
+  - key: allowPptxAnimationExpansion
+    default: "false"
+    reader: paramsProcessorUtil.allowPptxAnimationExpansion
+    effect: whether presenters can request expansion of PowerPoint animations into static slides during presentation upload
+    outcome: gap
+    ref: https://github.com/bigbluebutton/bigbluebutton/issues/26139
   - key: presOfficeConversionExec
     default: "/usr/share/bbb-libreoffice-conversion/convert.sh"
     reader: officeToPdfConversionService.presOfficeConversionExec

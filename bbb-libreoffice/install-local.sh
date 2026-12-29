@@ -6,6 +6,12 @@ fi;
 
 cd "$(dirname "$0")"
 
+if ! /usr/bin/python3 -c 'import lxml.etree' >/dev/null 2>&1; then
+	echo "Installing python3-lxml for PPTX animation expansion"
+	apt-get update || exit 1
+	apt-get install -y --no-install-recommends python3-lxml || exit 1
+fi
+
 DOCKER_CHECK=`docker --version &> /dev/null && echo 1 || echo 0`
 
 if [ "$DOCKER_CHECK"  = "0" ]; then
@@ -47,6 +53,9 @@ if [ "$FOLDER_CHECK" = "0" ]; then
 else
 	echo "Install folder already exists"
 fi;
+
+# Refresh the helper on upgrades without replacing a custom convert.sh.
+install -Dm644 assets/expand_pptx_animations.py /usr/share/bbb-libreoffice-conversion/expand_pptx_animations.py || exit 1
 
 FILE_SUDOERS_CHECK=`[ -f /etc/sudoers.d/zzz-bbb-docker-libreoffice ] && echo 1 || echo 0`
 if [ "$FILE_SUDOERS_CHECK" = "0" ]; then

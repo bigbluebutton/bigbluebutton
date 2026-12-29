@@ -55,7 +55,47 @@ fi
 #If the speaker notes directory is missing, do not save notes
 speakerNotesDest="${5:-}"
 
-cp "${source}" "$tempDir/file"
+animationExpander="/usr/share/bbb-libreoffice-conversion/expand_pptx_animations.py"
+animationMarker="${source}.expand-animations"
+inputForConversion="${source}"
+
+if [[ "${source,,}" == *.pptx && -f "${animationMarker}" ]]; then
+  expandedPresentation="${source%.*}.expanded.pptx"
+  temporaryExpandedPresentation="${expandedPresentation}.tmp.$$.pptx"
+
+  echo "Expanding PowerPoint animations before LibreOffice conversion: ${source}"
+
+  if [[ ! -r "${animationExpander}" ]]; then
+    echo "PowerPoint animation expander is not readable: ${animationExpander}" >&2
+    exit 1
+  fi
+
+  rm -f "${temporaryExpandedPresentation}"
+
+  expansionStatus=0
+  /usr/bin/timeout "${timeoutSecs}s" \
+      /usr/bin/python3 \
+      "${animationExpander}" \
+      "${source}" \
+      "${temporaryExpandedPresentation}" || expansionStatus=$?
+
+  if (( expansionStatus != 0 )); then
+    echo "PowerPoint animation expansion failed: ${source}" >&2
+    rm -f "${temporaryExpandedPresentation}"
+    exit "${expansionStatus}"
+  fi
+
+  if [[ ! -s "${temporaryExpandedPresentation}" ]]; then
+    echo "Expanded PowerPoint file was not created: ${temporaryExpandedPresentation}" >&2
+    rm -f "${temporaryExpandedPresentation}"
+    exit 1
+  fi
+
+  mv -f "${temporaryExpandedPresentation}" "${expandedPresentation}"
+  inputForConversion="${expandedPresentation}"
+fi
+
+cp "${inputForConversion}" "$tempDir/file"
 plainTimeoutSecs=$timeoutSecs
 notesRun=0
 if [ -n "$speakerNotesDest" ] && [ "$convertTo" == "pdf" ]

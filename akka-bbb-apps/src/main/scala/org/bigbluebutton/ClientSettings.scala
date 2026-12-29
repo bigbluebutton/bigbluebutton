@@ -88,7 +88,7 @@ object ClientSettings extends SystemConfiguration {
   }
 
   def getClientSettingsWithOverride(clientSettingsOverrideJson: String, meetingId: String = ""): Map[String, Object] = {
-    if (clientSettingsOverrideJson.nonEmpty) {
+    val settings = if (clientSettingsOverrideJson.nonEmpty) {
       val scalaMapClientOverride = common2.util.JsonUtil.toMap[Object](clientSettingsOverrideJson)
       scalaMapClientOverride match {
         case Success(clientSettingsOverrideAsMap) =>
@@ -106,6 +106,11 @@ object ClientSettings extends SystemConfiguration {
           clientSettingsFromFile
       }
     } else clientSettingsFromFile
+
+    // Apply server policy last so a meeting override cannot advertise a disabled option.
+    YamlUtil.mergeImmutableMaps(settings, Map("public" -> Map("presentation" -> Map(
+      "mirroredFromBBBCore" -> Map("allowPptxAnimationExpansion" -> Boolean.box(allowPptxAnimationExpansion))
+    ))))
   }
 
   def getConfigPropertyValueByPathAsIntOrElse(map: Map[String, Any], path: String, alternativeValue: Int): Int = {
