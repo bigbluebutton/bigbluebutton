@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.Set;
 
 @ContentTypeConstraint
-public class CreateMeeting extends RequestWithChecksum<CreateMeeting.Params> {
+public class CreateMeeting extends RequestWithChecksum {
 
     public enum Params implements RequestParameters {
         NAME("name"),
@@ -37,7 +37,6 @@ public class CreateMeeting extends RequestWithChecksum<CreateMeeting.Params> {
 
     @IsIntegralConstraint(message = "Voice bridge must be an integral value")
     private String voiceBridgeString;
-    private Integer voiceBridge;
 
     @PasswordConstraint
     private String attendeePW;
@@ -62,44 +61,20 @@ public class CreateMeeting extends RequestWithChecksum<CreateMeeting.Params> {
         super(checksum, servletRequest);
     }
 
-    public String getName() {
-        return name;
-    }
-
     public void setName(String name) {
         this.name = name;
-    }
-
-    public String getMeetingID() {
-        return meetingID;
     }
 
     public void setMeetingID(String meetingID) {
         this.meetingID = meetingID;
     }
 
-    public String getVoiceBridgeString() {
-        return voiceBridgeString;
-    }
-
     public void setVoiceBridgeString(String voiceBridgeString) {
         this.voiceBridgeString = voiceBridgeString;
     }
 
-    public Integer getVoiceBridge() { return voiceBridge; }
-
-    public void setVoiceBridge(Integer voiceBridge) { this.voiceBridge = voiceBridge; }
-
-    public String getAttendeePW() {
-        return attendeePW;
-    }
-
     public void setAttendeePW(String attendeePW) {
         this.attendeePW = attendeePW;
-    }
-
-    public String getModeratorPW() {
-        return moderatorPW;
     }
 
     public void setModeratorPW(String moderatorPW) {
@@ -108,27 +83,7 @@ public class CreateMeeting extends RequestWithChecksum<CreateMeeting.Params> {
 
     public void setBreakoutRoomString(String breakoutRoomString) { isBreakoutRoomString = breakoutRoomString; }
 
-    public Boolean isBreakoutRoom() {
-        return isBreakoutRoom;
-    }
-
-    public void setBreakoutRoom(boolean breakoutRoom) {
-        isBreakoutRoom = breakoutRoom;
-    }
-
     public void setRecordString(String recordString) { this.recordString = recordString; }
-
-    public Boolean isRecord() {
-        return record;
-    }
-
-    public void setRecord(boolean record) {
-        this.record = record;
-    }
-
-    public String getPresentationUploadExternalUrl() {
-        return presentationUploadExternalUrl;
-    }
 
     public void setPresentationUploadExternalUrl(String presentationUploadExternalUrl) {
         this.presentationUploadExternalUrl = presentationUploadExternalUrl;
@@ -148,9 +103,6 @@ public class CreateMeeting extends RequestWithChecksum<CreateMeeting.Params> {
 
     @Override
     public void convertParamsFromString() {
-        if (voiceBridge != null) {
-            voiceBridge = Integer.parseInt(voiceBridgeString);
-        }
         isBreakoutRoom = Boolean.parseBoolean(isBreakoutRoomString);
         record = Boolean.parseBoolean(recordString);
     }

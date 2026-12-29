@@ -46,7 +46,6 @@ import org.bigbluebutton.web.services.turn.StunTurnService
 import org.bigbluebutton.web.services.turn.TurnEntry
 import org.json.JSONArray
 
-import jakarta.servlet.ServletRequest
 import jakarta.servlet.http.HttpServletRequest
 
 class ApiController {
@@ -302,14 +301,7 @@ class ApiController {
           //uploadDocuments(existing);
           respondWithConference(existing, "duplicateWarning", "This conference was already in existence and may currently be in progress.");
         } else {
-          // BEGIN - backward compatibility
           invalid("idNotUnique", "A meeting already exists with that meeting ID.  Please use a different meeting ID.");
-          return
-          // END - backward compatibility
-
-          // enforce meetingID unique-ness
-          errors.nonUniqueMeetingIdError()
-          respondWithErrors(errors)
         }
 
         return
@@ -411,13 +403,7 @@ class ApiController {
         createTime = -1;
       }
       if (createTime != meeting.getCreateTime()) {
-        // BEGIN - backward compatibility
         invalid("mismatchCreateTimeParam", "The createTime parameter submitted mismatches with the current meeting.", redirectClient, errorRedirectUrl);
-        return
-        // END - backward compatibility
-
-        errors.mismatchCreateTimeParam();
-        respondWithErrors(errors, REDIRECT_RESPONSE);
         return
       }
     }
@@ -431,41 +417,22 @@ class ApiController {
 
     // Second case: role is not present or valid BUT there is password
     } else if (attPW != null && !attPW.isEmpty()){
-      // Check if the meeting has passwords
-      if ((meeting.getModeratorPassword() != null && !meeting.getModeratorPassword().isEmpty())
-              && (meeting.getViewerPassword() != null && !meeting.getViewerPassword().isEmpty())){
-        // Check which role does the user belong
-        if (meeting.getModeratorPassword().equals(attPW)) {
-          role = Meeting.ROLE_MODERATOR
-        } else if (meeting.getViewerPassword().equals(attPW)) {
-          role = Meeting.ROLE_ATTENDEE
-        } else {
-          log.debug("Password does not match any of the registered ones");
-          response.addHeader("Cache-Control", "no-cache")
-          withFormat {
-            xml {
-              render(text: responseBuilder.buildError("Params required", "You must enter a valid password",
-                      RESP_CODE_FAILED), contentType: "text/xml")
-            }
-            '*' {
-              render(text: responseBuilder.buildError("Params required", "You must enter a valid password",
-                      RESP_CODE_FAILED), contentType: "text/xml")
-            }
-          }
-          return
-        }
-      // In this case, the meeting doesn't have any password registered and there is no role param
+      // Check which role does the user belong (create gives every meeting both passwords)
+      if (attPW.equals(meeting.getModeratorPassword())) {
+        role = Meeting.ROLE_MODERATOR
+      } else if (attPW.equals(meeting.getViewerPassword())) {
+        role = Meeting.ROLE_ATTENDEE
       } else {
-        log.debug("This meeting doesn't have any password");
+        log.debug("Password does not match any of the registered ones");
         response.addHeader("Cache-Control", "no-cache")
         withFormat {
           xml {
-            render(text: responseBuilder.buildError("Params required", "You must send the 'role' parameter, since " +
-                    "this meeting doesn't have any password.", RESP_CODE_FAILED), contentType: "text/xml")
+            render(text: responseBuilder.buildError("Params required", "You must enter a valid password",
+                    RESP_CODE_FAILED), contentType: "text/xml")
           }
-         '*' {
-            render(text: responseBuilder.buildError("Params required", "You must send the 'role' parameter, since " +
-                    "this meeting doesn't have any password.", RESP_CODE_FAILED), contentType: "text/xml")
+          '*' {
+            render(text: responseBuilder.buildError("Params required", "You must enter a valid password",
+                    RESP_CODE_FAILED), contentType: "text/xml")
           }
         }
         return
@@ -565,11 +532,6 @@ class ApiController {
     us.authed = authenticated
     us.guestStatus = guestStatusVal
     us.logoutUrl = logoutUrl
-    us.defaultLayout = meeting.getMeetingLayout()
-
-    if (!StringUtils.isEmpty(params.defaultLayout)) {
-      us.defaultLayout = params.defaultLayout;
-    }
 
     if (!StringUtils.isEmpty(params.enforceLayout)) {
       us.enforceLayout = params.enforceLayout;
@@ -608,14 +570,8 @@ class ApiController {
     String meetingId = meeting.getInternalId()
 
     if (hasReachedMaxParticipants(meeting, us)) {
-      // BEGIN - backward compatibility
       invalid("maxParticipantsReached", "The number of participants allowed for this meeting has been reached.", redirectClient, errorRedirectUrl)
       return
-      // END - backward compatibility
-
-      errors.maxParticipantsReached();
-      respondWithErrors(errors, REDIRECT_RESPONSE);
-      return;
     }
 
     // Register user into the meeting.
@@ -744,13 +700,8 @@ class ApiController {
     us.authed = existingUserSession.authed
     us.guestStatus = existingUserSession.guestStatus
     us.logoutUrl = meeting.getLogoutUrl()
-    us.defaultLayout = meeting.getMeetingLayout()
     us.avatarURL = existingUserSession.avatarURL
     us.excludeFromDashboard = existingUserSession.excludeFromDashboard
-
-    if (!StringUtils.isEmpty(params.defaultLayout)) {
-      us.defaultLayout = params.defaultLayout;
-    }
 
     if (!StringUtils.isEmpty(params.enforceLayout)) {
       us.enforceLayout = params.enforceLayout;
@@ -1048,21 +999,6 @@ class ApiController {
     }
   }
 
-
-  private static Map<String, String[]> getParameters(ServletRequest request) {
-    // Copy the parameters into our own Map as we can't pass the paramMap
-    // from the request as it's an unmodifiable map.
-    Map<String, String[]> reqParams = new HashMap<String, String[]>();
-    Map<String, String[]> unModReqParams = request.getParameterMap();
-
-    SortedSet<String> keys = new TreeSet<String>(unModReqParams.keySet());
-
-    for(String key : keys) {
-      reqParams.put(key, unModReqParams.get(key));
-    }
-
-    return reqParams;
-  }
 
   /***********************************************
    * STUN/TURN API
@@ -1892,20 +1828,6 @@ class ApiController {
     return false
   }
 
-  private String decodePresentationUrlFilename(String address) {
-    try {
-      def urlParts = address.tokenize("/")
-      if (urlParts.isEmpty()) return ""
-      return URLDecoder.decode(urlParts[-1], URL_ENCODING)
-    } catch (IllegalArgumentException e) {
-      log.warn("Could not decode presentation file name from URL [{}]: {}", address, e.getMessage())
-    } catch (UnsupportedEncodingException e) {
-      log.error("Couldn't decode the uploaded file name.", e)
-    }
-
-    return null
-  }
-
   private processDocumentFromRawBytes(bytes, presOrigFilename, meetingId, current, isDownloadable, isRemovable,
                                   isDefaultPresentation) {
     def uploadFailed = false
@@ -2256,25 +2178,6 @@ class ApiController {
     return true
   }
 
-  private void logSession() {
-    Enumeration<String> e = session.getAttributeNames()
-    log.info("---------- Session attributes ----------")
-    while(e.hasMoreElements()) {
-      String attribute = (String) e.nextElement()
-      log.info("${attribute}: ${session[attribute]}")
-    }
-    log.info("--------------------------------------")
-  }
-
-  private void logSessionInfo() {
-    log.info("***** Session Info ****")
-    log.info("ID - ${session.getId()}")
-    log.info("Creation Time - ${session.getCreationTime()}")
-    log.info("Last Accessed Time - ${session.getLastAccessedTime()}")
-    log.info("Max Inactive Interval - ${session.getMaxInactiveInterval}")
-    log.info("***********************")
-  }
-
   // Validate maxParticipants constraint
   private Boolean hasReachedMaxParticipants(meeting, us) {
     // Meeting object calls it maxUsers to build up the drama
@@ -2301,56 +2204,25 @@ class ApiController {
     return false;
   }
 
-  private void respondWithJSONError(msgKey, msgValue, destUrl) {
+  private void respondWithErrors(errorList) {
+    log.debug CONTROLLER_NAME + "#invalid"
     response.addHeader("Cache-Control", "no-cache")
     withFormat {
+      xml {
+        render(text: responseBuilder.buildErrors(errorList.getErrors(), RESP_CODE_FAILED), contentType: "text/xml")
+      }
       json {
+        log.debug "Rendering as json"
         def builder = new JsonBuilder()
         builder.response {
           returncode RESP_CODE_FAILED
-          messageKey msgKey
-          message msgValue
-          url destUrl
+          messageKey key
+          message msg
         }
         render(contentType: "application/json", text: builder.toPrettyString())
       }
-    }
-  }
-
-  private void respondWithErrors(errorList, redirectResponse = false) {
-    log.debug CONTROLLER_NAME + "#invalid"
-    if (redirectResponse) {
-      ArrayList<Object> errors = new ArrayList<Object>();
-      errorList.getErrors().each { error ->
-        Map<String, String> errorMap = new LinkedHashMap<String, String>()
-        errorMap.put("key", error[0])
-        errorMap.put("message", error[1])
-        errors.add(errorMap)
-      }
-
-      JSONArray errorsJSONArray = new JSONArray(errors);
-      log.debug errorsJSONArray
-
-      respondWithRedirect(errorsJSONArray)
-    } else {
-      response.addHeader("Cache-Control", "no-cache")
-      withFormat {
-        xml {
+      '*' {
           render(text: responseBuilder.buildErrors(errorList.getErrors(), RESP_CODE_FAILED), contentType: "text/xml")
-        }
-        json {
-          log.debug "Rendering as json"
-          def builder = new JsonBuilder()
-          builder.response {
-            returncode RESP_CODE_FAILED
-            messageKey key
-            message msg
-          }
-          render(contentType: "application/json", text: builder.toPrettyString())
-        }
-        '*' {
-            render(text: responseBuilder.buildErrors(errorList.getErrors(), RESP_CODE_FAILED), contentType: "text/xml")
-        }
       }
     }
   }

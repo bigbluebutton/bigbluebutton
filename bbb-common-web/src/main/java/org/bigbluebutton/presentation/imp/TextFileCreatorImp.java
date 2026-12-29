@@ -170,13 +170,6 @@ public class TextFileCreatorImp implements TextFileCreator {
     }
   }
 
-  private void cleanDirectory(File directory) {
-    File[] files = directory.listFiles();
-    for (File file : files) {
-      file.delete();
-    }
-  }
-
   public void setExecTimeout(long execTimeout) {
     this.execTimeout = execTimeout;
   }

@@ -31,8 +31,4 @@ public class UserSessionBasicData {
   public Boolean isModerator() {
     return "MODERATOR".equalsIgnoreCase(this.role);
   }
-
-  public String toString() {
-    return meetingId + " " + userId + " " + sessionToken;
-  }
 }

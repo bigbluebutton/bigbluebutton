@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.Set;
 
 @ContentTypeConstraint
-public class InsertDocument extends RequestWithChecksum<InsertDocument.Params> {
+public class InsertDocument extends RequestWithChecksum {
 
     public enum Params implements RequestParameters {
         MEETING_ID("meetingID");
@@ -26,10 +26,6 @@ public class InsertDocument extends RequestWithChecksum<InsertDocument.Params> {
 
     public InsertDocument(Checksum checksum, HttpServletRequest servletRequest) {
         super(checksum, servletRequest);
-    }
-
-    public String getMeetingID() {
-        return meetingID;
     }
 
     public void setMeetingID(String meetingID) {

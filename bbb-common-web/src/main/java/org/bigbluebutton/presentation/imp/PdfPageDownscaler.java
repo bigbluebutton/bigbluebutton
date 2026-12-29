@@ -15,8 +15,4 @@ public class PdfPageDownscaler {
 
         return new ExternalProcessExecutor().exec(COMMAND, execTimeout);
     }
-
-    public void setExecTimeout(long execTimeout) {
-        this.execTimeout = execTimeout;
-    }
 }

@@ -340,10 +340,7 @@
               "type": "string"
             },
             "message": {
-              "type": "string",
-              "enum": [
-                "<missing-checksum message>"
-              ]
+              "type": "string"
             }
           },
           "required": [

@@ -8,6 +8,7 @@ import {
 import Icon from '/imports/ui/components/common/icon/component';
 import { smPaddingX } from '/imports/ui/stylesheets/styled-components/general';
 import {
+  colorBlueDark,
   colorGrayDark,
   colorOffWhite,
   colorPrimary,
@@ -42,7 +43,7 @@ const ShortcutTable = styled.table`
 
   > tbody > tr:nth-child(even) {
     background-color: ${colorOffWhite};
-    color: ${colorPrimary};
+    color: ${colorBlueDark};
   }
 `;
 

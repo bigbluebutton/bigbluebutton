@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# end refuses a body that isn't a form with unsupportedContentType, as
+# getMeetingInfo does (getMeetingInfo.request.body-refused), and the
+# meeting keeps running. end waits until akka-apps has created the
+# meeting, as end.request.body-accepted does, so that no end is lost.
+id: end.request.body-refused
+title: end refuses a JSON body
+endpoint: end
+class: contract
+tags: [ci]
+requires: [akka, bus]
+steps:
+  - call: create
+    params: {meetingID: "${uid}", name: Body}
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  - bus: {name: MeetingCreatedEvtMsg, meetingId: "${intId}", within: 5s}
+    golden: off
+  - call: end
+    method: POST
+    params: {meetingID: "${uid}"}
+    body: {raw: "{}", contentType: application/json}
+    expect: {returncode: FAILED, messageKey: unsupportedContentType}
+  - bus: {name: MeetingEndingEvtMsg, meetingId: "${intId}", within: 5s}
+    expect: {absent: true}
+  - call: getMeetingInfo
+    params: {meetingID: "${uid}"}
+    golden: off
+    expect: {returncode: SUCCESS}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

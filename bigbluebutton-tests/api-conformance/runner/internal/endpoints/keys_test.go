@@ -265,11 +265,34 @@ location ${baseUrl}?errors=notAList
 		{ID: "create.stale", Endpoint: "create", Steps: steps},
 		{ID: "create.none", Endpoint: "create", Steps: steps},
 	}
+	// A teardown step and one with ignoreResult, recorded with
+	// golden: compare: a difference there only makes a warning, so their
+	// keys don't count.
+	ignored := call("end", "compare")
+	ignored.Call.IgnoreResult = true
+	cases = append(cases, &spec.Case{ID: "create.ignored", Endpoint: "create",
+		Steps: []spec.Step{call("create", ""), ignored}, Teardown: []spec.Step{call("end", "compare")}})
+	if err := os.WriteFile(filepath.Join(dir, "create", "create.ignored.txt"), []byte(`# Recorded by bbb-conform record.
+case create.ignored
+target bbb-web
+
+== step 1: call create
+/response/messageKey "counted"
+
+== step 2: call end
+/response/messageKey "ignoredStep"
+
+== teardown 1: call end
+/response/messageKey "teardownStep"
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	got, err := RecordedKeys(dir, cases)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string][]string{"create.keys": {"checksumError", "noRecordings", "nonUniqueVoiceBridge", "missingParamFullName", "fullNameTooLong"}}
+	want := map[string][]string{"create.keys": {"checksumError", "noRecordings", "nonUniqueVoiceBridge", "missingParamFullName", "fullNameTooLong"},
+		"create.ignored": {"counted"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}

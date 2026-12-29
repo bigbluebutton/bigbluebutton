@@ -46,10 +46,6 @@ public class UserCleanupTimerTask {
         scheduledThreadPool.shutdownNow();
     }
 
-    public void setRunEvery(long v) {
-        runEvery = v;
-    }
-
     private class CleanupTask implements Runnable {
         @Override
         public void run() {

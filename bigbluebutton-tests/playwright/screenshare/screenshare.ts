@@ -53,6 +53,91 @@ export class ScreenShare extends MultiUsers {
     await expectVideoReceived(this.userPage.page, e.screenShareVideo, 'the late joiner should decode the screenshare');
   }
 
+  // https://github.com/bigbluebutton/bigbluebutton/issues/26704
+  // The attendee's screen share volume control used to appear only on mouse movement. Drives it with
+  // the keyboard only. The control renders only when the stream carries audio (the fake capture does).
+  async attendeeVolumeByKeyboard() {
+    test.skip(!this.modPage.settings?.screensharingEnabled, 'Screen sharing is disabled');
+    await startScreenshare(this.modPage);
+    const { userPage } = this;
+    await userPage.hasElement(
+      e.screenShareVideo,
+      'should display the screenshare to the attendee',
+      ELEMENT_WAIT_EXTRA_LONG_TIME,
+    );
+    await userPage.hasElement(
+      e.screenshareFullscreenButton,
+      'should display the screenshare fullscreen button to the attendee',
+      ELEMENT_WAIT_LONGER_TIME,
+    );
+    await showVolumeToolbar(userPage);
+    await userPage.page.mouse.move(0, 0);
+    const fullscreenButton = userPage.page.locator(e.screenshareFullscreenButton);
+    await fullscreenButton.focus();
+    // Keep the pointer parked until the five-second hover timer has fired.
+    await userPage.page.waitForTimeout(5100);
+    await expect(fullscreenButton, 'the fullscreen button should keep focus after the hover timeout').toBeFocused();
+    await userPage.press('Tab');
+    const muteButton = userPage.page.locator(e.screenshareMuteButton);
+    await expect(muteButton, 'Tab from the fullscreen button should focus the mute button').toBeFocused();
+    await expect(muteButton, 'the mute button should be visible while it has focus').toBeVisible();
+    await expect(muteButton, 'the mute button should have its own accessible name').toHaveAttribute(
+      'aria-label',
+      'Mute screen share',
+    );
+
+    await userPage.press('Tab');
+    const volumeSlider = userPage.page.locator(e.screenshareVolumeSlider);
+    await expect(volumeSlider, 'Tab from the mute button should focus the volume slider').toBeFocused();
+    await expect(volumeSlider, 'the volume slider should be visible while it has focus').toBeVisible();
+  }
+
+  // https://github.com/bigbluebutton/bigbluebutton/issues/26704
+  // With fullscreen disabled (public.app.allowFullscreen: false) and no plugin buttons, the screenshare
+  // has no other Tab stop, so the container itself takes focus and reveals the volume control.
+  async attendeeVolumeByKeyboardWithoutFullscreen() {
+    test.skip(!this.modPage.settings?.screensharingEnabled, 'Screen sharing is disabled');
+    await startScreenshare(this.modPage);
+    const { userPage } = this;
+    await userPage.hasElement(
+      e.screenShareVideo,
+      'should display the screenshare to the attendee',
+      ELEMENT_WAIT_EXTRA_LONG_TIME,
+    );
+    await userPage.wasRemoved(
+      e.screenshareFullscreenButton,
+      'should not display the fullscreen button when fullscreen is disabled',
+    );
+    await userPage.page.mouse.move(0, 0);
+    const volumeSlider = userPage.page.locator(e.screenshareVolumeSlider);
+    await expect(volumeSlider, 'the volume slider should stay hidden without mouse movement or focus').toBeHidden({
+      timeout: ELEMENT_WAIT_LONGER_TIME,
+    });
+
+    const container = userPage.page.locator(e.screenshareContainer);
+    await expect(container, 'the screenshare should be a keyboard Tab stop').toHaveAttribute('tabindex', '0');
+    await expect(container, 'the screenshare Tab stop should be exposed as a group').toHaveRole('group');
+    await expect(container, 'the screenshare Tab stop should have an accessible name').toHaveAccessibleName(
+      'Screen share',
+    );
+
+    await container.focus();
+    await userPage.press('Tab');
+    const muteButton = userPage.page.locator(e.screenshareMuteButton);
+    await expect(muteButton, 'Tab from the screenshare should focus the mute button').toBeFocused();
+    await expect(muteButton, 'the mute button should be visible while it has focus').toBeVisible();
+    await userPage.press('Tab');
+    await expect(volumeSlider, 'Tab from the mute button should focus the volume slider').toBeFocused();
+    await expect(volumeSlider, 'the volume slider should be visible while it has focus').toBeVisible();
+  }
+
+  async attendeeScreenshareHasNoExtraTabStop() {
+    await expect(
+      this.userPage.page.locator(e.screenshareContainer),
+      'the screenshare should not add a Tab stop while the fullscreen button provides one',
+    ).not.toHaveAttribute('tabindex', /.*/);
+  }
+
   async refusedScreenCapture() {
     await this.modPage.waitAndClick(e.startScreenSharing);
     await this.modPage.hasText(
@@ -328,8 +413,9 @@ export class ScreenShare extends MultiUsers {
     await showVolumeToolbar(viewer);
     await viewer.waitAndClick(e.volumeSliderToggle);
     await expectViewerVolume(viewer, bridge, 0, 'after muting with the icon');
-    // The toolbar hides itself after a while and shows again on a mouse move:
-    // both are renders of the screenshare component.
+    // The mute button keeps the toolbar open while it has keyboard focus.
+    // Release focus so the hover timeout can exercise hiding and showing the toolbar.
+    await viewer.page.locator(e.volumeSliderToggle).blur();
     await viewer.wasRemoved(volumeToolbarSlider, 'should hide the volume toolbar', ELEMENT_WAIT_LONGER_TIME);
     await showVolumeToolbar(viewer);
     await viewer.waitAndClick(e.volumeSliderToggle);

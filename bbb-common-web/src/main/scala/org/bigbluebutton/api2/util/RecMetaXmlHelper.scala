@@ -144,7 +144,6 @@ class RecMetaXmlHelper(gw: BbbWebApiGWApp) extends RecordingServiceGW with LogHe
         recMeta.participants,
         recMeta.rawSize,
         recMeta.isBreakout,
-        recMeta.meeting,
         recMeta.meta,
         recMeta.playback match {
           case Some(p) => ListBuffer(p)
@@ -278,26 +277,6 @@ class RecMetaXmlHelper(gw: BbbWebApiGWApp) extends RecordingServiceGW with LogHe
     }
 
     returnResponse
-  }
-
-  def saveCaptionsFile(captionsDir: String, captionsTracks: String): Boolean = {
-    val path = captionsDir + File.separatorChar + CAPTIONS_FILE
-    val fileWriter = new FileWriter(path)
-    try {
-      fileWriter.write(captionsTracks)
-      true
-    } catch {
-      case ioe: IOException =>
-        logger.info("Failed to write caption.json {}", path)
-        false
-      case ex: Exception =>
-        logger.info("Exception while writing {}", path)
-        logger.info("Exception details: {}", ex.getMessage)
-        false
-    } finally {
-      fileWriter.flush()
-      fileWriter.close()
-    }
   }
 
   def mv(oldName: String, newName: String) =

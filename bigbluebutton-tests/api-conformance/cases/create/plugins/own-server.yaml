@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# A plugin manifest URL under bbb-web's own serverURL's /plugins/, with
+# the same scheme, host and port (a URL without a port has its scheme's),
+# skips the checks that drop a manifest at a local address
+# (create.plugins.dropped-local): a plugin the server itself serves
+# loads. The target's ownPluginManifest var is the
+# URL of a manifest the server serves there; a target without it skips
+# the case. On Tier 1, nginx serves one at
+# https://localhost:8443/plugins/conform/manifest.json, a local address
+# fetchUrlAllowedLocalHosts doesn't list.
+id: create.plugins.own-server
+title: create takes a plugin manifest from its own server's /plugins/
+endpoint: create
+class: contract
+tags: [ci]
+requires: [akka, bus, own-plugin-manifest]
+steps:
+  - call: create
+    params:
+      meetingID: "${uid}"
+      name: Plugins
+      pluginManifests: '[{"url":"${target.ownPluginManifest}"}]'
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  - bus: {name: MeetingCreatedEvtMsg, meetingId: "${intId}", within: 10s}
+    select: [$.core.body.props.pluginProp]
+    expect:
+      jsonpath:
+        $.core.body.props.pluginProp.ConformOwnServer.manifest.url: "${target.ownPluginManifest}"
+        $.core.body.props.pluginProp.ConformOwnServer.manifest.content.javascriptEntrypointUrl: ConformOwnServer.js
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

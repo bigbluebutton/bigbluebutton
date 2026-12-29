@@ -60,6 +60,8 @@ test.describe('Touch drawing with browser zoom enabled', { tag: '@ci' }, () => {
   }, testInfo) => {
     const session = new MultiUsers(browser, context);
     await session.initModPage(page, { testInfo });
+    // The notifications shown while joining stack up over the whiteboard and take the touch
+    await session.modPage.closeAllToastNotifications();
 
     const cdp = await context.newCDPSession(page);
     const whiteboard = page.locator(e.whiteboard);
