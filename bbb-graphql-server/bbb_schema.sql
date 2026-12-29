@@ -312,6 +312,7 @@ CREATE UNLOGGED TABLE "user" (
 	"inactivityWarningDisplay" bool default FALSE,
 	"inactivityWarningTimeoutSecs" numeric,
     "requestedUnmuteByMod" bool default FALSE,
+    "unmuteRequestId" uuid,
 	"hasDrawPermissionOnCurrentPage" bool default FALSE,
 	"whiteboardWriteAccess" bool default FALSE,
 	"echoTestRunningAt" timestamp with time zone,
@@ -323,6 +324,24 @@ CREATE UNLOGGED TABLE "user" (
 );
 CREATE INDEX "idx_user_pk_reverse" on "user"("userId", "meetingId");
 CREATE INDEX "idx_user_meetingId_extId" ON "user"("meetingId", "extId");
+
+-- A request can be cleared and set again between two user_current polls.
+-- Keep the same ID for unrelated writes while a request is pending.
+CREATE OR REPLACE FUNCTION set_unmute_request_id() RETURNS TRIGGER AS $$
+BEGIN
+    IF NEW."requestedUnmuteByMod" THEN
+        IF TG_OP = 'INSERT' OR OLD."requestedUnmuteByMod" IS NOT TRUE THEN
+            NEW."unmuteRequestId" := gen_random_uuid();
+        END IF;
+    ELSE
+        NEW."unmuteRequestId" := NULL;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER set_unmute_request_id BEFORE INSERT OR UPDATE OF "requestedUnmuteByMod" ON "user"
+    FOR EACH ROW EXECUTE FUNCTION set_unmute_request_id();
 
 -- user (on update raiseHand, away or pinned: set new time)
 CREATE OR REPLACE FUNCTION update_user_raiseHand_away_pinned_time_trigger_func()
@@ -555,6 +574,7 @@ SELECT
     "user"."inactivityWarningDisplay",
     "user"."inactivityWarningTimeoutSecs",
     "user"."requestedUnmuteByMod",
+    "user"."unmuteRequestId",
     "user"."requestedPresenter",
     "user"."bot"
 FROM "user";
