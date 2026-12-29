@@ -33,6 +33,7 @@ func TestMetricsRegisterOnce(t *testing.T) {
 		"GqlReceivedDataCounter":                 common.GqlReceivedDataCounter,
 		"GqlMutationsCounter":                    common.GqlMutationsCounter,
 		"GqlMutationRateLimitExceededCounter":    common.GqlMutationRateLimitExceededCounter,
+		"GqlMutationDuration":                    common.GqlMutationDuration,
 		"AuthHookRequestDuration":                common.AuthHookRequestDuration,
 		"AuthHookRequestCounter":                 common.AuthHookRequestCounter,
 		"SessionVarsHookRequestDuration":         common.SessionVarsHookRequestDuration,

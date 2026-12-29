@@ -105,7 +105,10 @@ RangeLoop:
 
 					if funcName, inputs, err := parseGraphQLMutation(browserMessage.Payload.Query, browserMessage.Payload.Variables); err == nil {
 						mutationFuncName = funcName
-						if err = SendGqlActionsRequest(funcName, inputs, browserConnection.BBBWebSessionVariables, browserConnection.Logger); err == nil {
+						startedAt := time.Now()
+						err = SendGqlActionsRequest(funcName, inputs, browserConnection.BBBWebSessionVariables, browserConnection.Logger)
+						recordMutationDuration(operationName, startedAt, err)
+						if err == nil {
 							// Add Prometheus Metrics
 							common.GqlMutationsCounter.With(prometheus.Labels{"operationName": common.MetricOperationName(operationName)}).Inc()
 						} else {
@@ -316,4 +319,16 @@ func mutationAllowed(limiter *rate.Limiter) bool {
 	}
 	common.GqlMutationRateLimitExceededCounter.Inc()
 	return false
+}
+
+// recordMutationDuration observes how long bbb-graphql-actions took to answer a mutation, under
+// the capped label of its operationName and whether the request succeeded.
+func recordMutationDuration(operationName string, startedAt time.Time, err error) {
+	result := common.HookRequestOk
+	if err != nil {
+		result = common.HookRequestError
+	}
+	common.GqlMutationDuration.
+		WithLabelValues(common.MetricOperationName(operationName), result).
+		Observe(time.Since(startedAt).Seconds())
 }
