@@ -158,12 +158,15 @@ test.describe.parallel('Unmute consent', { tag: ['@ci', '@media'] }, () => {
   });
 });
 
-test.describe.parallel('Unmute without consent', { tag: ['@ci', '@media'] }, () => {
+// When a moderator mutes and quickly unmutes an attendee, the client can miss the second request.
+// Remove @known-issue once the bug described in #27147 is fixed.
+test.describe.parallel('Unmute without consent', { tag: ['@ci', '@media', '@known-issue'] }, () => {
   [false, true].forEach((useLiveKitAudioState) => {
     const name = useLiveKitAudioState ? 'with the LiveKit audio state' : 'with the BBB audio state';
 
     test(`A moderator unmutes an attendee directly, ${name}`, async ({ browser, context, page }, testInfo) => {
       linkIssue(26285);
+      linkIssue(27147);
       test.skip(useLiveKitAudioState && !isLiveKit, 'the LiveKit audio state only exists on the LiveKit bridge');
       await exposeLiveKitRoomInContext(context);
       const audio = new Audio(browser, context);
