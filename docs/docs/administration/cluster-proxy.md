@@ -76,13 +76,15 @@ location /bbb-01/html5client/ {
   proxy_set_header Connection "Upgrade";
 }
 
-location /bbb-01/bigbluebutton/api {
+location = /bbb-01/bigbluebutton/api {
   proxy_pass https://bbb-01.example.com/bigbluebutton/api;
   proxy_http_version 1.1;
   proxy_set_header Upgrade $http_upgrade;
   proxy_set_header Connection "Upgrade";
 }
 ```
+
+The second `location` is an exact match (`=`): the client fetches only the API index through the proxy, as `/bbb-01/bigbluebutton/api`, and talks to the node directly for everything else, so the rest of the API need not be reachable through the proxy.
 
 Repeat this `location` directive for every BigBlueButton server.
 
@@ -105,7 +107,7 @@ graphqlWebsocketUrl=wss://bbb-01.example.com/graphql
 graphqlApiUrl=https://bbb-01.example.com/api/rest
 ```
 
-Earlier versions of this guide also set `accessControlAllowOrigin` here. bbb-web does not read that property; remove it if you have it (`bbb-conf --check` lists it). The `bbb-web.service` override with the `grails.cors.*` options, further down, is what allows the proxy's origin.
+Earlier versions of this guide also set `accessControlAllowOrigin` here. bbb-web does not read that property; remove it if you have it (`bbb-conf --check` lists it). The `JDK_JAVA_OPTIONS` line in `/etc/bigbluebutton/bbb-web.env` with the `grails.cors.*` options, further down, is what allows the proxy's origin.
 
 ---
 
