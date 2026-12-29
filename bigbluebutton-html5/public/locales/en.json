@@ -160,6 +160,8 @@
     "app.timer.aria.minutesPlural": "{count} minutes",
     "app.timer.aria.secondsSingular": "1 second",
     "app.timer.aria.secondsPlural": "{count} seconds",
+    "app.timer.aria.timeRemaining": "Time remaining: {time}",
+    "app.timer.aria.timeElapsed": "Time elapsed: {time}",
     "app.timer.aria.hours": "Hours",
     "app.timer.aria.minutes": "Minutes",
     "app.timer.aria.seconds": "Seconds",
