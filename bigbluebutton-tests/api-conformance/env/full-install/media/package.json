@@ -1,0 +1,12 @@
+{
+  "name": "bbb-conform-media",
+  "private": true,
+  "description": "bbb-conform's media service: a headless Chromium that joins users to a meeting's audio for the runner's media steps",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.56.0"
+  }
+}

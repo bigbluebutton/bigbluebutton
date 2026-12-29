@@ -1,0 +1,7 @@
+# want: 7: steps[0]: join needs exactly one of joinUrl and args; found joinUrl and args
+id: create.x.y
+title: t
+endpoint: create
+class: contract
+steps:
+  - media: {action: join, as: vic, joinUrl: "https://x/join", args: {meetingID: m}, audio: microphone}

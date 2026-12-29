@@ -1,0 +1,76 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# A camera a user shares shows in getMeetingInfo: the user's hasVideo turns
+# true and the meeting's videoCount counts the stream, and both go back
+# once the camera stops. bbb-web learns of a camera from akka-apps'
+# UserBroadcastCamStartedEvtMsg, which akka-apps sends when the client says
+# it started one (GraphQL cameraBroadcastStart, as the HTML5 client sends
+# it once its media is up), so no media is needed. A stream's ID starts
+# with its user's internal ID, or akka-apps refuses it.
+id: getMeetingInfo.users.camera
+title: getMeetingInfo shows a user's camera while it is shared
+endpoint: getMeetingInfo
+class: contract
+tags: [ci, presence]
+requires: [akka, presence, bus]
+steps:
+  - call: create
+    params: {meetingID: "${uid}", name: Users}
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  - bus: {name: MeetingCreatedEvtMsg, meetingId: "${intId}", within: 5s}
+    golden: off
+  - presence: {action: join, as: ann, args: {meetingID: "${uid}", fullName: Ann, role: moderator, userID: ann}}
+    golden: off
+    capture: {annId: $.userId}
+  - presence: {action: join, as: vic, args: {meetingID: "${uid}", fullName: Vic, role: viewer, userID: vic}}
+    golden: off
+    capture: {vicId: $.userId}
+  # bbb-web learns of the joins from akka-apps a moment later.
+  - call: getMeetingInfo
+    params: {meetingID: "${uid}"}
+    golden: off
+    eventually: {within: 10s, every: 200ms, until: {xpath: {/response/participantCount: "2"}}}
+    expect:
+      xpath:
+        /response/participantCount: "2"
+        /response/videoCount: "0"
+        "/response/attendees/attendee[userID='vic']/hasVideo": "false"
+  - graphql:
+      as: vic
+      query: "mutation CameraStart($stream: String!, $contentType: String!) { cameraBroadcastStart(stream: $stream, contentType: $contentType) }"
+      variables: {stream: "${vicId}_conform-camera", contentType: camera}
+    golden: off
+  - bus: {name: UserBroadcastCamStartedEvtMsg, meetingId: "${intId}", within: 5s}
+    golden: off
+    expect: {jsonpath: {$.core.body.stream: "${vicId}_conform-camera"}}
+  - call: getMeetingInfo
+    params: {meetingID: "${uid}"}
+    eventually: {within: 5s, every: 200ms, until: {xpath: {/response/videoCount: "1"}}}
+    expect:
+      xpath:
+        /response/videoCount: "1"
+        "/response/attendees/attendee[userID='vic']/hasVideo": "true"
+        "/response/attendees/attendee[userID='ann']/hasVideo": "false"
+  - graphql:
+      as: vic
+      query: "mutation CameraStop($stream: String!) { cameraBroadcastStop(stream: $stream) }"
+      variables: {stream: "${vicId}_conform-camera"}
+    golden: off
+  - bus: {name: UserBroadcastCamStoppedEvtMsg, meetingId: "${intId}", within: 5s}
+    golden: off
+    expect: {jsonpath: {$.core.body.stream: "${vicId}_conform-camera"}}
+  - call: getMeetingInfo
+    params: {meetingID: "${uid}"}
+    eventually: {within: 5s, every: 200ms, until: {xpath: {/response/videoCount: "0"}}}
+    expect:
+      xpath:
+        /response/videoCount: "0"
+        "/response/attendees/attendee[userID='vic']/hasVideo": "false"
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

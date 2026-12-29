@@ -1,0 +1,8 @@
+# want: 8: steps[1]: vic is a presence user; a media user needs a handle of their own
+id: create.x.y
+title: t
+endpoint: create
+class: contract
+steps:
+  - presence: {action: join, as: vic, args: {meetingID: m}}
+  - media: {action: join, as: vic, args: {meetingID: m}, audio: microphone}
