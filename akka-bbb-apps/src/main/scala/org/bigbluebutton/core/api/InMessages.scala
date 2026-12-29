@@ -2,6 +2,7 @@ package org.bigbluebutton.core.api
 
 import org.bigbluebutton.core.apps.users.UserEstablishedGraphqlConnectionInternalMsgHdlr
 import org.bigbluebutton.core.domain.{ BreakoutUser, BreakoutVoiceUser }
+import org.bigbluebutton.core.models.EjectReasonCode
 import spray.json.JsObject
 case class InMessageHeader(name: String)
 case class InHeaderAndJsonPayload(header: InMessageHeader, payload: JsObject)
@@ -102,8 +103,9 @@ case class EjectUserFromBreakoutInternalMsg(parentId: String, breakoutId: String
  * @param breakoutId
  * @param extUserId
  * @param revoked
+ * @param reasonCode end reason for the sessions a revocation ejects from the room
  */
-case class UpdateBreakoutUserAccessInternalMsg(parentId: String, breakoutId: String, extUserId: String, revoked: Boolean) extends InMessage
+case class UpdateBreakoutUserAccessInternalMsg(parentId: String, breakoutId: String, extUserId: String, revoked: Boolean, reasonCode: String = EjectReasonCode.PERMISSION_FAILED) extends InMessage
 
 /**
  * Sent by parent meeting to breakout room to import annotated slides.

@@ -1,7 +1,7 @@
 package org.bigbluebutton.core.apps.breakout
 
 import org.bigbluebutton.core.api.{ EjectUserFromBreakoutInternalMsg, UpdateBreakoutUserAccessInternalMsg }
-import org.bigbluebutton.core.models.{ EjectReasonCode, RegisteredUsers, SystemUser, Users2x }
+import org.bigbluebutton.core.models.{ RegisteredUsers, SystemUser, Users2x }
 import org.bigbluebutton.core.running.{ LiveMeeting, MeetingActor }
 
 trait UpdateBreakoutUserAccessInternalMsgHdlr {
@@ -23,7 +23,7 @@ trait UpdateBreakoutUserAccessInternalMsgHdlr {
           msg.extUserId,
           SystemUser.ID,
           "Breakout room access revoked",
-          EjectReasonCode.PERMISSION_FAILED,
+          msg.reasonCode,
           ban = false
         ))
       }

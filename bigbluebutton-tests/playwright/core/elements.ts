@@ -239,6 +239,8 @@ export const elements = {
   breakoutEndedByModeratorLabel: 'The breakout has ended - terminated by Moderator',
   breakoutEndedCloseTabMessage: 'Press the button to close this tab.',
   breakoutEndedAfterDurationLabel: 'The breakout has ended due to exceeding the maximum duration',
+  breakoutUserUnassignedLabel: 'You have been removed from this breakout room',
+  breakoutUserMovedLabel: 'You have been moved to another breakout room',
 
   // Chat
   chatBox: 'textarea[id="message-input"]',
