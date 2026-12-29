@@ -30,6 +30,39 @@ allow_meta_preset: true
 # presets, your preset will *replace* the preset from this file.
 presets:
   # Each preset is identified by name
+  # The layout of the redesigned playback (bbb-playback): the presentation or
+  # the screen sharing on the left, a fixed column of webcams on the right, the
+  # same all through the recording (no alternative layouts), so a player can
+  # draw over it with layout.json. The presentation is drawn at a lower rate
+  # (presentation_framerate), its pictures change seldom
+  playback-1080p:
+    # The playback's background (bbb-playback studio/index.scss, --studio-player),
+    # so the video blends into the player: change them together
+    background_color: '#102133'
+    layout:
+      width: 1920
+      height: 1080
+      framerate: 15
+      presentation_framerate: 5
+      areas:
+        - { name: presentation, x: 24, y: 144, width: 1392, height: 783 }
+        - { name: webcam, x: 1440, y: 24, width: 456, height: 1032 }
+        - { name: deskshare, x: 24, y: 144, width: 1392, height: 783 }
+    formats:
+      - mimetype: 'video/mp4'
+        extension: m4v
+        parameters:
+          - [ '-c:v', 'copy',
+              '-c:a', 'aac', '-b:a', '128K',
+              '-f', 'mp4', '-movflags', 'faststart' ]
+        postprocess: []
+      - mimetype: 'video/mp4'
+        extension: mp4
+        parameters:
+          - [ '-c:v', 'copy',
+              '-c:a', 'aac', '-b:a', '128K',
+              '-f', 'mp4', '-movflags', 'faststart' ]
+        postprocess: []
   1080p:
     # The top level 'layout' key is required.
     # It specifies the width, height, and framerate of the output video, and also the default

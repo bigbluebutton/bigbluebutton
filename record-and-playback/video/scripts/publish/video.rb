@@ -108,6 +108,9 @@ FileUtils.cp("#{process_dir}/index.html", "#{publish_dir}/index.html")
 # The chat events file
 FileUtils.cp("#{process_dir}/video.xml", "#{publish_dir}/video.xml")
 
+# Where each webcam and the presentation are in the video (process/video.rb)
+FileUtils.cp("#{process_dir}/layout.json", "#{publish_dir}/layout.json") if File.exist?("#{process_dir}/layout.json")
+
 # Copy over generated video files
 preset['formats'].each_with_index do |format, i|
   FileUtils.cp("#{process_dir}/video-#{i}.#{format['extension']}",

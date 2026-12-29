@@ -39,8 +39,20 @@ module BigBlueButton
         # concatenating video. Use crf to balance the file size vs video quality tradeoff.
         '-preset', 'faster', '-tune', 'film', '-x264opts', 'subme=2:bframes=5:stitchable=1', '-crf', '23',
         '-force_key_frames', 'expr:gte(t,n_forced*10)', '-pix_fmt', 'yuv420p',
+        # Say which colour matrix the frames use (ffmpeg converts RGB with BT.601): untagged,
+        # browsers may read them as BT.709 and show the colours a little off
+        '-colorspace', 'smpte170m', '-color_primaries', 'smpte170m', '-color_trc', 'smpte170m',
       ]
       WF_EXT = 'mp4'
+
+      # Colour of the video's empty parts: around the areas, and the bars around a
+      # video that does not fill its tile. A preset sets it with `background_color`
+      # (video.yml)
+      @background_color = 'white'
+
+      class << self
+        attr_accessor :background_color
+      end
 
       def self.dump(edl)
         BigBlueButton.logger.debug "EDL Dump:"
@@ -365,6 +377,17 @@ module BigBlueButton
           raise
         end
 
+        # Where each video sat in each cut (composite_cut writes one file per cut):
+        # [{ start, end, tiles: [{ area, filename, x, y, width, height }] }], in
+        # milliseconds of the output
+        layout_cuts = concat.map do |segment|
+          cut_layout_file = "#{segment[:file]}.layout.json"
+          next nil unless File.exist?(cut_layout_file)
+
+          JSON.parse(File.read(cut_layout_file)).tap { File.delete(cut_layout_file) }
+        end
+        File.write("#{output_basename}.layout.json", JSON.generate(layout_cuts.compact))
+
         concat_file = "#{output_basename}.txt"
         File.open(concat_file, 'w') do |outio|
           outio.write("ffconcat version 1.0\n")
@@ -500,7 +523,9 @@ module BigBlueButton
         ffmpeg_inputs = []
         ffmpeg_input_pipes = {}
         ffmpeg_filter = String.new
-        ffmpeg_filter << "color=c=white:s=#{layout[:width]}x#{layout[:height]}:r=#{layout[:framerate]}"
+        ffmpeg_filter << "color=c=#{background_color}:s=#{layout[:width]}x#{layout[:height]}:r=#{layout[:framerate]}"
+        # Where each video lands in the frame, for the playback (layout.json)
+        cut_tiles = []
 
         # Check for obscured (completely hidden) video areas, and skip processing for those areas
         layout[:areas].each_with_index do |layout_area, i|
@@ -572,10 +597,30 @@ module BigBlueButton
           xstack_inputs = []
           xstack_layout = []
 
+          # The presentation can be drawn at a lower rate than the video's (its
+          # pictures change seldom): `presentation_framerate` in the layout
+          area_framerate = layout[:framerate]
+          if layout_area[:name] == :presentation && layout[:presentation_framerate]
+            area_framerate = layout[:presentation_framerate]
+          end
+
           area.each do |video|
             BigBlueButton.logger.debug "    tile location (#{tile_x}, #{tile_y})"
 
             video_source = video[:source]
+
+            # The picture inside its tile: fitted, centred (the pad below)
+            picture_width, picture_height = aspect_scale(
+              video_source.aspect_ratio&.numerator, video_source.aspect_ratio&.denominator, tile_width, tile_height
+            )
+            cut_tiles << {
+              area: layout_area[:name],
+              filename: video[:filename].is_a?(String) ? File.basename(video[:filename]) : nil,
+              height: picture_height,
+              width: picture_width,
+              x: layout_area[:x] + tile_offset_x + (tile_x * tile_width) + ((tile_width - picture_width) / 2),
+              y: layout_area[:y] + tile_offset_y + (tile_y * tile_height) + ((tile_height - picture_height) / 2),
+            }
 
             pad_name = "#{layout_area[:name]}_x#{tile_x}_y#{tile_y}"
 
@@ -593,7 +638,7 @@ module BigBlueButton
               tile_height,
               video[:timestamp],
               duration,
-              layout[:framerate],
+              area_framerate,
               "#{cut[:timestamp]}_#{pad_name}"
             )
 
@@ -611,7 +656,8 @@ module BigBlueButton
               # VideoSourceReader requires at least one of ffmpeg_input or ffmpeg_filter, so if ffmpeg_filter is nil,
               # ffmpeg_input must have been present. In that case, the video needs to be passed through to the correct pad name,
               # and the "null" ffmpeg filter handles that.
-              ffmpeg_filter << 'null'
+              # A lower drawing rate is brought back to the video's
+              ffmpeg_filter << (area_framerate == layout[:framerate] ? 'null' : "fps=#{layout[:framerate]}")
             else
               ffmpeg_filter << video_source_reader.ffmpeg_filter
             end
@@ -624,7 +670,7 @@ module BigBlueButton
           end
           ffmpeg_filter <<
             if xstack_inputs.length >= 2
-              "xstack=fill=white:inputs=#{xstack_inputs.length}:layout=#{xstack_layout.join('|')}"
+              "xstack=fill=#{background_color}:inputs=#{xstack_inputs.length}:layout=#{xstack_layout.join('|')}"
             else
               # xstack doesn't support 1 input; a kind of odd omission
               'null'
@@ -634,6 +680,11 @@ module BigBlueButton
           ffmpeg_filter << "[#{layout_area[:name]}];\n"
           ffmpeg_filter << "[#{layout_area[:name]}_in][#{layout_area[:name]}]overlay=x=#{layout_area[:x]}:y=#{layout_area[:y]}"
         end
+
+        File.write(
+          "#{output}.layout.json",
+          JSON.generate(start: cut[:timestamp], end: cut[:next_timestamp], tiles: cut_tiles)
+        )
 
         # As a safety measure, crop anything that might have made the frame too large.
         ffmpeg_filter << ",crop=w=#{layout[:width]}:h=#{layout[:height]}:x=0:y=0"
