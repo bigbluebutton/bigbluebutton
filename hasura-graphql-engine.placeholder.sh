@@ -19,8 +19,7 @@ RELEASE_URL="https://github.com/bigbluebutton/hasura-graphql-engine/releases/dow
 EXECUTABLES="hasura-graphql-engine-noble-$ARCH hasura-cli-linux-$ARCH docker-entrypoint.sh"
 FILES="$EXECUTABLES hasura-licenses.txt"
 
-# The output folder appears only once every check passed: build/get_external_dependencies.sh does
-# not see a placeholder's exit code, only whether its folder exists.
+# Publish the output directory only after every check has passed.
 OUT="$PWD/hasura-graphql-engine"
 TMP="$OUT.tmp"
 rm -rf "$OUT" "$TMP"
