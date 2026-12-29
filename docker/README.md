@@ -35,6 +35,11 @@ not), so `v4.1` always points to the latest `v4.1` release. The labels
 `org.opencontainers.image.revision` and `org.opencontainers.image.version` of each image hold the
 commit and the dated version, `org.opencontainers.image.title` its name.
 
+Two repository variables, each a JSON list of GitHub event names, change when it builds each
+platform: `CI_DOCKER_IMAGES_AMD64_BUILD_ON` (default `["push","pull_request"]`) and
+`CI_DOCKER_IMAGES_ARM64_BUILD_ON` (default `["push"]`). The images get the tags above only when
+it builds both.
+
 ## Images
 
 | Image | Source | Port | Configuration (bare-metal path) |
