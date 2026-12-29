@@ -42,6 +42,9 @@ ignore:
   - classes: "org.bigbluebutton.{api.MeetingService,api.messaging.ReceivedMessageHandler,api.util.PluginUtils,api.util.RequestRateLimiter,presentation.PresentationUrlDownloadService,presentation.RejectedPresentationRegistry,presentation.imp.PresentationConversionCompletionService,presentation.imp.PdfSlidesGenerationService,web.services.KeepAliveService,web.services.UserCleanupTimerTask,web.services.PresentationService,web.services.callback.CallbackUrlService}"
     methods: "stop|shutdownDownloadExecutor"
     reason: run as bbb-web stops, and the coverage agent writes its data as it stops too, so whether a run counts them is a race
+  - classes: "org.bigbluebutton.presentation.imp.{ThumbnailCreatorImp,SvgImageCreatorImp}"
+    methods: "copyBlankThumbnail|copyBlankSvg"
+    reason: copy the packaged blank when a page that ran out of time has no thumbnail yet, or its blank SVG can't be written at the page's size, which depends on how far the page's conversion got (presentation.conversion.page-time-out)
   - classes: "org.bigbluebutton.api2.**"
     methods: ".*\\$default\\$\\d+"
     reason: the Scala compiler's getters for default argument values, unreached when every caller passes the argument
@@ -145,11 +148,6 @@ methods:
     methods: "wipeCacheDirectory->|deleteSilently"
     outcome: excluded
     reason: runs when bbb-web starts with manifests an earlier run cached; Tier 1 starts with an empty cache
-  - classes: "org.bigbluebutton.api.util.PluginUtils"
-    methods: "refreshTrackedManifests|refreshSingleManifest|evictFromCache|revalidateAndFetchPluginManifestContent"
-    outcome: case
-    ref: "https://github.com/bigbluebutton/bigbluebutton/issues/26963"
-    note: the cache refresh runs every pluginManifestCacheRefreshIntervalMinutes (60); a case needs a profile with a short interval
   # --- presentation: document conversion ---
   - classes: "org.bigbluebutton.presentation.{ConversionMessageConstants,SupportedFileTypes,Util,imp.Office2PdfPageConverter,imp.SlideRenderComparator}"
     methods: "<init>"
@@ -159,25 +157,29 @@ methods:
     method: getUploadFailReason
     outcome: leftover
     ref: coverage/leftovers.md#unread-members
-  - classes: "org.bigbluebutton.presentation.{imp.PageToConvert,imp.ImageSlidesGenerationService,imp.ThumbnailCreatorImp,imp.PngCreatorImp,imp.TextFileCreatorImp,imp.SvgImageCreatorImp,handlers.PdfPageBoxHandler}"
-    methods: "createBlanks?|createBlank\\w+|copyBlank\\w+|readPdfPageBox|formatPoints|pageSize|getIdTag|<init>|<clinit>"
+  - class: org.bigbluebutton.presentation.imp.SvgImageCreatorImp
+    method: copyBlankSvgs
+    outcome: leftover
+    ref: coverage/leftovers.md#unread-members
+  - classes: "org.bigbluebutton.presentation.imp.{ImageSlidesGenerationService,PngCreatorImp}"
+    methods: "createBlanks?|copyBlankPng"
     outcome: case
     ref: "https://github.com/bigbluebutton/bigbluebutton/issues/26963"
-    note: the blank slides stand in for a page whose conversion fails or runs out of time; a case needs a profile with a tiny maxPageConversionTime, which makes it timing-dependent
+    note: the blank slide for an image upload that runs out of maxPageConversionTime, and the blank PNG when generatePngs is on; presentation.conversion.page-time-out shows a PDF page's
   - classes: "org.bigbluebutton.presentation.imp.{PresentationFileProcessor,SlidesGenerationProgressNotifier}"
     methods: "sendUploadFileTimedout"
     outcome: case
     ref: "https://github.com/bigbluebutton/bigbluebutton/issues/26963"
-    note: sent when a page's conversion runs out of time; see the blank slides above
+    note: "sent when a page's Type 3 font check (pdffonts) runs out of pdfFontsTimeout maxNumberOfAttemptsForPdfFonts times in a row; for a PDF, only if bbb-web is still splitting the document's later pages then. maxPageConversionTime doesn't send it: a page that runs out of that gets a blank slide (presentation.conversion.page-time-out)"
   - classes: "org.bigbluebutton.presentation.messages.UploadFileTimedoutMessage"
     outcome: case
     ref: "https://github.com/bigbluebutton/bigbluebutton/issues/26963"
-    note: sent when a page's conversion runs out of time; see the blank slides above
+    note: see sendUploadFileTimedout above
   - classes: "org.bigbluebutton.api2.MsgBuilder$"
     methods: "buildPresentationUploadedFileTimedoutErrorSysMsg"
     outcome: case
     ref: "https://github.com/bigbluebutton/bigbluebutton/issues/26963"
-    note: sent when a page's conversion runs out of time; see the blank slides above
+    note: see sendUploadFileTimedout above
   - classes: "org.bigbluebutton.presentation.imp.PresentationConversionCompletionService"
     methods: "new->"
     outcome: excluded
@@ -223,6 +225,11 @@ methods:
     outcome: case
     ref: cases/end/markers/chapter-break.yaml
     note: slow, under the chapter-breaks profile
+  - classes: "org.bigbluebutton.api.util.PluginUtils"
+    methods: "refreshTrackedManifests|refreshSingleManifest"
+    outcome: case
+    ref: cases/create/plugins/refresh.yaml
+    note: slow, under the plugin-manifest-refresh profile, which makes the hourly refresh a minute
   - classes: "org.bigbluebutton.api2.util.ClientSettingsValidator$"
     outcome: case
     ref: cases/create/client-settings/strict.yaml

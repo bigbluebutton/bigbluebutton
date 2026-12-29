@@ -1,0 +1,58 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# A breakout room created through the API takes freeJoin, whether its users
+# may choose their room. Only true, in any case, is true: 1 and yes read as
+# false, and so does an empty value, the default. bbb-web passes it to
+# akka-apps in the room's breakoutProps and, when the room keeps its
+# events, writes it to meeting:breakout:<internal ID> in redis, which the
+# recording scripts copy into the recording's breakout metadata. The room
+# names its parent by internal ID, as akka-apps does when it asks for its
+# rooms. getMeetingInfo shows a breakout room's freeJoin too
+# (getMeetingInfo.breakout-rooms.room). bbb-web reads freeJoin only for a
+# breakout room (create.breakouts.free-join-ignored).
+id: create.breakouts.free-join
+title: create a breakout room with freeJoin=${value}
+endpoint: create
+class: compat
+tags: [ci]
+requires: [akka, bus, redis]
+variants:
+  - {id: "true", vars: {value: "true", expected: "true"}, class: contract}
+  - {id: "false", vars: {value: "false", expected: "false"}, class: contract}
+  - {id: upper-case, vars: {value: "TRUE", expected: "true"}}
+  - {id: one, vars: {value: "1", expected: "false"}}
+  - {id: "yes", vars: {value: "yes", expected: "false"}}
+  - {id: empty, vars: {value: "", expected: "false"}}
+steps:
+  - call: create
+    params: {meetingID: "${uid}", name: Parent}
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  - bus: {name: MeetingCreatedEvtMsg, meetingId: "${intId}", within: 5s}
+    golden: off
+  - call: create
+    params: {meetingID: "${uid}-room", name: Room, isBreakout: "true", parentMeetingID: "${intId}", sequence: "1", freeJoin: "${value}", record: "true"}
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {roomInt: /response/internalMeetingID}
+  - bus: {name: MeetingCreatedEvtMsg, meetingId: "${roomInt}", within: 5s}
+    select: [$.core.body.props.breakoutProps]
+    expect:
+      jsonpath:
+        $.core.body.props.breakoutProps.freeJoin: "${expected}"
+        $.core.body.props.breakoutProps.parentId: "${intId}"
+  # Not recorded: the hash also holds the room's external ID, which bbb-web
+  # builds from the parent's internal ID, so it changes from run to run.
+  - redis: {key: "meeting:breakout:${roomInt}", within: 5s}
+    golden: off
+    expect:
+      hash: {freeJoin: "${expected}", sequence: "1", parentMeetingId: "${intId}"}
+      ttl: -1
+teardown:
+  # Ending the parent ends the room. Again until bbb-web no longer knows
+  # the meeting: an end that reaches akka-apps before the create does is
+  # lost.
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

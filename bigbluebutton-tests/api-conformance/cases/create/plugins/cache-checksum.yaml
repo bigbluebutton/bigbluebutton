@@ -1,0 +1,104 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# With the cache on (the plugin-manifest-cache profile), a create that gives
+# a manifest's checksum is served from the cached copy when the copy
+# matches it (create.plugins.cache). When the copy doesn't, bbb-web drops
+# it and checks and fetches the manifest again; a manifest that doesn't
+# match either is a load failure (create.plugins.load-failure), and isn't
+# cached, so the next create fetches it again. Four meetings ask for one
+# URL, under the case's sink key: the requests the sink gets, which count
+# bbb-web's two for each fetch (create.fetch.two-requests), show which
+# creates fetched it: compat.
+id: create.plugins.cache-checksum
+title: create checks a cached plugin manifest against the checksum it is given
+endpoint: create
+class: compat
+tags: [ci, disruptive]
+profile: plugin-manifest-cache
+requires: [akka, bus, callbacks]
+steps:
+  # No checksum: fetched, and cached.
+  - call: create
+    params:
+      meetingID: "${uid}-1"
+      name: Plugins
+      pluginManifests: '[{"url":"${sinkUrl}/${uid}/fixtures/plugins/basic.json"}]'
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId1: /response/internalMeetingID}
+  - bus: {name: MeetingCreatedEvtMsg, meetingId: "${intId1}", within: 5s}
+    golden: off
+    expect:
+      jsonpath: {$.core.body.props.pluginProp.ConformBasic.manifest.content.name: ConformBasic}
+  - sink: {key: "${uid}", within: 2s}
+    golden: off
+    expect: {path: "/${uid}/fixtures/plugins/basic.json", count: 2}
+  # The copy's checksum: served from the cache.
+  - call: create
+    params:
+      meetingID: "${uid}-2"
+      name: Plugins
+      pluginManifests: '[{"url":"${sinkUrl}/${uid}/fixtures/plugins/basic.json","checksum":"ac8e79924eb80f5b109940fcc40e42044a94dc2335e90e0fcb99bbe8bd71dc78"}]'
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId2: /response/internalMeetingID}
+  - bus: {name: MeetingCreatedEvtMsg, meetingId: "${intId2}", within: 5s}
+    golden: off
+    expect:
+      jsonpath: {$.core.body.props.pluginProp.ConformBasic.manifest.content.name: ConformBasic}
+  - sink: {key: "${uid}", within: 2s}
+    golden: off
+    expect: {path: "/${uid}/fixtures/plugins/basic.json", count: 2}
+  # Another checksum: the copy is dropped, and the manifest checked and
+  # fetched again, which doesn't match either.
+  - call: create
+    params:
+      meetingID: "${uid}-3"
+      name: Plugins
+      pluginManifests: '[{"url":"${sinkUrl}/${uid}/fixtures/plugins/basic.json","checksum":"0000000000000000000000000000000000000000000000000000000000000000"}]'
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId3: /response/internalMeetingID}
+  - bus: {name: MeetingCreatedEvtMsg, meetingId: "${intId3}", within: 5s}
+    select: [$.core.body.props.pluginProp]
+    expect:
+      jsonpath:
+        $.core.body.props.pluginProp.*.loadFailureReason: {regex: "checksum mismatch"}
+        $.core.body.props.pluginProp.*.loadFailureSource: bbb-web
+  - sink: {key: "${uid}", within: 2s}
+    golden: off
+    expect: {path: "/${uid}/fixtures/plugins/basic.json", count: 4}
+  # No checksum: nothing is cached any more, so it is fetched again.
+  - call: create
+    params:
+      meetingID: "${uid}-4"
+      name: Plugins
+      pluginManifests: '[{"url":"${sinkUrl}/${uid}/fixtures/plugins/basic.json"}]'
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId4: /response/internalMeetingID}
+  - bus: {name: MeetingCreatedEvtMsg, meetingId: "${intId4}", within: 5s}
+    golden: off
+    expect:
+      jsonpath: {$.core.body.props.pluginProp.ConformBasic.manifest.content.name: ConformBasic}
+  - sink: {key: "${uid}", within: 2s}
+    golden: off
+    expect: {path: "/${uid}/fixtures/plugins/basic.json", count: 6}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    params: {meetingID: "${uid}-1"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}
+  - call: end
+    params: {meetingID: "${uid}-2"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}
+  - call: end
+    params: {meetingID: "${uid}-3"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}
+  - call: end
+    params: {meetingID: "${uid}-4"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

@@ -106,4 +106,6 @@ profiles:
   short-sessions-cleanup: {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" short-sessions-cleanup'}
   plugin-manifest-refresh: {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" plugin-manifest-refresh'}
   server-documents:      {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" server-documents'}
+  missing-record-status-dir: {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" missing-record-status-dir'}
+  short-page-conversion-time: {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" short-page-conversion-time'}
   default:               {command: '"${BBB_PROFILE_CMD:-../env/full-install/profile.sh}" default'}

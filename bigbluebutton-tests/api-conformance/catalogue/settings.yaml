@@ -65,9 +65,9 @@ settings:
   - key: maxPageConversionTime
     default: "60"
     reader: rejectedPresentationRegistry.maxPageConversionTime, documentConversionService.maxPageConversionTime
-    effect: "the most time a page's conversion may take: the conversion's maxDuration (60 s a page), and when a refused document's files go"
+    effect: "the most time a page's conversion may take, after which the page gets a blank slide: the conversion's maxDuration (60 s a page), the most each converter command may take, and when a refused document's files go"
     shipped: [presentation.conversion.sequence]
-    other: [presentation.conversion.pod-full]
+    other: [presentation.conversion.pod-full, presentation.conversion.page-time-out]
   - key: maxNumPages
     default: "200"
     reader: paramsProcessorUtil.maxNumPages
@@ -699,9 +699,9 @@ settings:
   - key: recordStatusDir
     default: "/var/bigbluebutton/recording/status/recorded"
     reader: recordingService.recordingStatusDir, learningDashboardService.recordStatusDir
-    effect: where bbb-web leaves a recorded meeting's marker when it ends
-    shipped: [end.markers.recorded]
-    noOther: "a directory: another one only moves the markers"
+    effect: "where bbb-web leaves a recorded meeting's marker when it ends, and reads the recording processing state from: without it, getRecordingProcessingInfo fails"
+    shipped: [end.markers.recorded, getRecordingProcessingInfo.response.queued]
+    other: [getRecordingProcessingInfo.errors.status-unavailable]
   - key: redisHost
     default: "127.0.0.1"
     reader: redisStorageService.host, bbbWebApiGWApp (constructor)
@@ -985,7 +985,7 @@ settings:
     reader: pluginUtils.pluginManifestCacheEnabled
     effect: whether bbb-web keeps a manifest it fetched and serves the next create from it
     shipped: [create.plugins.cache-off]
-    other: [create.plugins.cache-on]
+    other: [create.plugins.cache-on, create.plugins.cache-checksum]
   - key: pluginManifestCacheDirectory
     default: "/var/bigbluebutton/plugin-manifests-cache/"
     reader: pluginUtils.pluginManifestCacheDirectory

@@ -1,0 +1,14 @@
+# Recorded by bbb-conform record. Review it with bbb-conform review before committing.
+case create.redis.recording-options
+target bbb-web
+
+== step 2: redis meeting:info:${intId}
+$.key "meeting:info:<sha1(meetingID)>-<time>"
+$.ttl -1
+$.type "hash"
+$.value.bbb-anonymize-chat "TRUE"
+$.value.bbb-anonymize-chat-moderators "false"
+$.value.bbb-disable-recording-formats "presentation, Video"
+$.value.isBreakout "false"
+$.value.meetingId "${uid}"
+$.value.meetingName "Recording options"

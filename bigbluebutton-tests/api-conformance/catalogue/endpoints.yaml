@@ -245,9 +245,8 @@ params:
     cases: [create.breakouts.sequence]
   - call: create
     name: "freeJoin"
-    outcome: gap
-    effect: "a breakout room's free-join flag, which reaches akka-apps and the recording's breakout metadata"
-    ref: "https://github.com/bigbluebutton/bigbluebutton/issues/27012"
+    effect: "a breakout room's free-join flag, in akka-apps' breakout props and the breakout info the recording scripts read: only true, in any case, is true; ignored for a meeting that isn't a breakout room"
+    cases: [create.breakouts.free-join, create.breakouts.free-join-ignored]
   - call: create
     name: "breakoutRoomsPrivateChatEnabled"
     effect: "a breakout-room prop: only true, in any case, is true; empty keeps the default"
@@ -279,19 +278,16 @@ params:
     cases: [create.metadata.keys, create.metadata.values]
   - call: create
     name: "meta_bbb-disable-recording-formats"
-    outcome: gap
-    effect: "the recording formats record-and-playback leaves out when it processes the recording"
-    ref: "https://github.com/bigbluebutton/bigbluebutton/issues/27012"
+    effect: "the recording formats record-and-playback leaves out when it processes the recording: bbb-web keeps the value as sent in the meeting's metadata in redis, which the recording scripts read"
+    cases: [create.redis.recording-options]
   - call: create
     name: "meta_bbb-anonymize-chat"
-    outcome: gap
-    effect: "whether the processed recording's chat hides viewers' names"
-    ref: "https://github.com/bigbluebutton/bigbluebutton/issues/27012"
+    effect: "whether the processed recording's chat hides viewers' names: bbb-web keeps the value as sent in the meeting's metadata in redis, which the recording scripts read"
+    cases: [create.redis.recording-options]
   - call: create
     name: "meta_bbb-anonymize-chat-moderators"
-    outcome: gap
-    effect: "whether the processed recording's chat hides moderators' names"
-    ref: "https://github.com/bigbluebutton/bigbluebutton/issues/27012"
+    effect: "whether the processed recording's chat hides moderators' names: bbb-web keeps the value as sent in the meeting's metadata in redis, which the recording scripts read"
+    cases: [create.redis.recording-options]
   - call: create
     name: "moderatorOnlyMessage"
     effect: "the message only moderators see, in akka-apps' welcome props"
@@ -884,9 +880,8 @@ keys:
     about: "insertDocument was called more than insertDocumentMaxRequests times for the meeting in insertDocumentRateWindowSec"
     cases: [insertDocument.errors.rate-limit]
   - key: "recordingStatusUnavailable"
-    outcome: gap
     about: "getRecordingProcessingInfo couldn't read the recording processing state"
-    ref: "https://github.com/bigbluebutton/bigbluebutton/issues/27014"
+    cases: [getRecordingProcessingInfo.errors.status-unavailable]
   - key: "sentEndMeetingRequest"
     about: "end was accepted: the meeting ends (SUCCESS)"
     cases: [end.lifecycle.ends]
@@ -897,16 +892,14 @@ keys:
     about: "join answered instead of redirecting (redirect=false): SUCCESS, with the session"
     cases: [join.response.xml]
   - key: "unexpectedError"
-    outcome: gap
-    about: "getRecordings, with pagination, couldn't build its response"
-    ref: "https://github.com/bigbluebutton/bigbluebutton/issues/27014"
+    outcome: unreachable
+    note: "XmlServiceImpl.constructPaginatedResponse's answer when it has no page or no response, or can't parse the response getRecordings built to add totalElements. getRecordings always gives it both, and writes its XML from metadata it parsed, escaping every value, so the parse doesn't fail"
   - key: "unsupportedContentType"
     about: "the call refuses the request's body: end, getMeetingInfo, isMeetingRunning, getMeetings and getSessions take a form only, and join and sendChatMessage take their params in the query only"
     cases: [sendChatMessage.request.body, getMeetingInfo.request.body-refused, getMeetingInfo.request.body-untyped, end.request.body-refused, isMeetingRunning.request.body, getMeetings.request.body, getSessions.request.body, join.request.body]
   - key: "upload_text_track_failed"
-    outcome: gap
-    about: "putRecordingTextTrack couldn't save the track"
-    ref: "https://github.com/bigbluebutton/bigbluebutton/issues/27014"
+    outcome: unreachable
+    note: "RecMetaXmlHelper.putRecordingTextTrack's answer when renaming the track's info file into the captions inbox fails: a rename replaces a file, so only when a directory is at its name, and no request makes one in the inbox. An inbox bbb-web can't write to fails before that, as the uploaded track is saved there, with a server error"
   - key: "upload_text_track_success"
     about: "putRecordingTextTrack took the track (SUCCESS)"
     cases: [putRecordingTextTrack.upload.success]
