@@ -4,7 +4,11 @@ import logger from '/imports/startup/client/logger';
 const SLOW_NEGOTIATION_ANSWER_MS = 3000;
 
 type SignalClient = Room['engine']['client'];
-type OfferHandler = NonNullable<SignalClient['onOffer']>;
+type OfferHandler = (
+  sd: RTCSessionDescriptionInit,
+  offerId: number,
+  midToTrackId: { [key: string]: string },
+) => void | Promise<void>;
 
 const probed = new WeakSet<SignalClient>();
 
@@ -73,16 +77,17 @@ export const probeSubscriberNegotiation = (room: Room, label: string): void => {
     }
   };
 
-  let handler: OfferHandler | undefined = client.onOffer ? wrap(client.onOffer) : undefined;
+  // The engine replaces its offer listener on every join and resume, so wrap the
+  // ones it adds later as well as the current ones.
+  const on = client.on.bind(client);
+  const current = client.listeners('offer') as OfferHandler[];
 
-  Object.defineProperty(client, 'onOffer', {
-    configurable: true,
-    enumerable: true,
-    get: () => handler,
-    set: (fn: OfferHandler | undefined) => {
-      handler = fn ? wrap(fn) : undefined;
-    },
-  });
+  client.removeAllListeners('offer');
+  current.forEach((handler) => on('offer', wrap(handler)));
+  client.on = ((event, listener) => on(
+    event,
+    event === 'offer' ? wrap(listener as OfferHandler) as typeof listener : listener,
+  )) as SignalClient['on'];
 };
 
 export default probeSubscriberNegotiation;

@@ -23,7 +23,7 @@ index 2a75c21..44de245 100644
  		// and also for at least one track subscription. In the meantime we keep ringing.
 -		if ok, err := c.waitSubscribe(ctx, disp.RingingTimeout, timeoutStatus); !ok {
 -			return err // already sent a response. Could be success if caller hung up
-+		if c.s.conf.NoPinWaitForSubscribe {
++		if c.cm.conf.NoPinWaitForSubscribe {
 +			c.log().Infow("Waiting for track subscription(s)")
 +			if ok, err := c.waitSubscribe(ctx, disp.RingingTimeout, timeoutStatus); !ok {
 +				return err // already sent a response. Could be success if caller hung up
