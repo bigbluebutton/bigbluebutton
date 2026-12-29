@@ -1135,16 +1135,16 @@
     },
     "org.bigbluebutton.api.util": {
       "methods": {
-        "covered": 97,
-        "missed": 17
+        "covered": 95,
+        "missed": 19
       },
       "lines": {
-        "covered": 434,
-        "missed": 149
+        "covered": 424,
+        "missed": 159
       },
       "branches": {
-        "covered": 114,
-        "missed": 62
+        "covered": 113,
+        "missed": 63
       },
       "reached": [
         "MeetingResponseDetail#<init>",
@@ -1161,7 +1161,6 @@
         "PluginUtils#<init>",
         "PluginUtils#createEmptyPluginObjectWithError",
         "PluginUtils#createPluginManifestFromJson",
-        "PluginUtils#deleteSilently",
         "PluginUtils#downloadValidatedManifest",
         "PluginUtils#extractFinalPluginManifestUrl",
         "PluginUtils#getCachedPluginManifestPath",
@@ -1197,7 +1196,6 @@
         "PluginUtils#urlContainsMeetingIdPlaceholder",
         "PluginUtils#validateAndReplaceMetadataParameters",
         "PluginUtils#wipeCacheDirectory",
-        "PluginUtils#wipeCacheDirectory->",
         "PluginUtils#writeCacheFile",
         "PluginUtils#writeToCache",
         "PluginUtils$CachedManifestEntry#<init>",
@@ -2716,16 +2714,16 @@
   },
   "total": {
     "methods": {
-      "covered": 2242,
-      "missed": 250
+      "covered": 2240,
+      "missed": 252
     },
     "lines": {
-      "covered": 9874,
-      "missed": 2138
+      "covered": 9864,
+      "missed": 2148
     },
     "branches": {
-      "covered": 3163,
-      "missed": 2599
+      "covered": 3162,
+      "missed": 2600
     }
   }
 }
