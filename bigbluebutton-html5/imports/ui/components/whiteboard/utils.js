@@ -8,8 +8,9 @@ const usePrevious = (value) => {
   return ref.current;
 };
 
-const isValidShapeType = (shape) => {
-  const invalidTypes = ['image', 'embed', 'bookmark'];
+const isValidShapeType = (shape, insertImagesEnabled = false) => {
+  const invalidTypes = insertImagesEnabled
+    ? ['embed', 'bookmark'] : ['image', 'embed', 'bookmark'];
   return !invalidTypes.includes(shape?.type);
 };
 

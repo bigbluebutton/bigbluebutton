@@ -3,6 +3,7 @@ package org.bigbluebutton.core.apps.whiteboard
 import org.apache.pekko.actor.ActorContext
 import org.apache.pekko.event.Logging
 import org.bigbluebutton.core.apps.presentationpod.PresentationPodsApp
+import org.bigbluebutton.core.apps.fileupload.FileUploadSurfaces
 import org.bigbluebutton.core.domain.MeetingState2x
 import org.bigbluebutton.core.running.LiveMeeting
 import org.bigbluebutton.common2.msgs.AnnotationVO
@@ -38,6 +39,7 @@ class WhiteboardApp2x(implicit val context: ActorContext)
       )
       Array.empty[AnnotationVO]
     } else {
+      val insertImagesEnabled = FileUploadSurfaces.isGroupEnabled("whiteboard", "image", liveMeeting)
       val ownedAnnotations = annotations.filter { annotation =>
         annotation.wbId == whiteboardId || PresentationPodsApp.pageBelongsToMeeting(state, annotation.wbId)
       }
@@ -51,7 +53,8 @@ class WhiteboardApp2x(implicit val context: ActorContext)
 
       ownedAnnotations.map(_.wbId).distinct.flatMap { pageId =>
         liveMeeting.wbModel.addAnnotations(
-          pageId, meetingId, requesterId, ownedAnnotations.filter(_.wbId == pageId), isPresenter, isModerator
+          pageId, meetingId, requesterId, ownedAnnotations.filter(_.wbId == pageId), isPresenter, isModerator,
+          insertImagesEnabled
         )
       }
     }

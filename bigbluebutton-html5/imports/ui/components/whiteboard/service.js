@@ -6,6 +6,7 @@ import { notify } from '/imports/ui/services/notification';
 import caseInsensitiveReducer from '/imports/utils/caseInsensitiveReducer';
 import { debounce } from '/imports/utils/debounce';
 import { isValidShapeType } from './utils';
+import { isValidImageShape } from './image-utils';
 
 const intlMessages = defineMessages({
   notifyNotAllowedChange: {
@@ -386,6 +387,7 @@ const sanitizeShape = (shape) => {
 
 const debouncedUpdateShapes = debounce((
   shapes, tlEditorRef, presentationIdRef, pageChanged, assets, bgShape, currentUserId,
+  insertImagesEnabled,
 ) => {
   if (shapes && Object.keys(shapes).length > 0) {
     tlEditorRef.current?.store.mergeRemoteChanges(() => {
@@ -426,7 +428,8 @@ const debouncedUpdateShapes = debounce((
         // server on poll results. Page ids carry no presentation id.
         if (
           shape.meta?.presentationId === presentationIdRef.current
-          && isValidShapeType(shape)
+          && isValidShapeType(shape, insertImagesEnabled)
+          && (shape.type !== 'image' || isValidImageShape(shape))
         ) {
           acc.push(sanitizeShape(shapeToMerge));
         }

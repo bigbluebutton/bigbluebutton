@@ -160,6 +160,74 @@ class TestFileUploads < Minitest::Test
     end
   end
 
+  def test_tldraw_image_names_reads_shapes_grouped_by_page
+    visible_image = {
+      timestamp: 10,
+      undo: -1,
+      shape_data: {
+        'type' => 'image',
+        'meta' => {'bbbImageSrc' => "/presentation/id/file-uploads/#{NAME}"}
+      }
+    }
+    visible_then_undone_image = {
+      timestamp: 20,
+      undo: 30,
+      shape_data: {
+        'type' => 'image',
+        'meta' => {'bbbImageSrc' => '/presentation/id/file-uploads/1f8fad5b-d9cb-469f-a165-70867728950e.png'}
+      }
+    }
+    immediately_undone_image = {
+      timestamp: 40,
+      undo: 40,
+      shape_data: {
+        'type' => 'image',
+        'meta' => {'bbbImageSrc' => '/presentation/id/file-uploads/2f8fad5b-d9cb-469f-a165-70867728950e.png'}
+      }
+    }
+    hidden_before_page_image = {
+      timestamp: 50,
+      undo: 60,
+      shape_data: {
+        'type' => 'image',
+        'meta' => {'bbbImageSrc' => '/presentation/id/file-uploads/3f8fad5b-d9cb-469f-a165-70867728950e.png'}
+      }
+    }
+    text = {timestamp: 10, undo: -1, shape_data: {'type' => 'text', 'meta' => {}}}
+    tldraw = {
+      bbb_version: '4.1.0',
+      5 => {shapes: [text, immediately_undone_image, visible_image]},
+      6 => {shapes: [visible_then_undone_image, visible_image]},
+      7 => {timestamp: 70, shapes: [hidden_before_page_image]}
+    }
+
+    assert_equal [NAME, '1f8fad5b-d9cb-469f-a165-70867728950e.png'],
+                 BigBlueButton::FileUploads.tldraw_image_names(tldraw)
+
+    before_recording_end = {
+      timestamp: 79.9,
+      undo: -1,
+      shape_data: {
+        'type' => 'image',
+        'meta' => {'bbbImageSrc' => '/presentation/id/file-uploads/4f8fad5b-d9cb-469f-a165-70867728950e.png'}
+      }
+    }
+    at_recording_end = {
+      timestamp: 80,
+      undo: -1,
+      shape_data: {
+        'type' => 'image',
+        'meta' => {'bbbImageSrc' => '/presentation/id/file-uploads/5f8fad5b-d9cb-469f-a165-70867728950e.png'}
+      }
+    }
+
+    assert_equal ['4f8fad5b-d9cb-469f-a165-70867728950e.png'],
+                 BigBlueButton::FileUploads.tldraw_image_names(
+                   {8 => {shapes: [before_recording_end, at_recording_end]}},
+                   80
+                 )
+  end
+
   private
 
   def full_url_match?(value)

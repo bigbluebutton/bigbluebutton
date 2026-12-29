@@ -6,6 +6,7 @@ import { test } from '../core/setup/fixtures';
 import { ChangeStyles } from './changeStyles';
 import { DrawShape } from './drawShape';
 import { EditedShapeRemoved } from './editedShapeRemoved';
+import { WhiteboardImagePaste } from './imagePaste';
 import { MenuArrowKeys } from './menuArrowKeys';
 import { MultiUserWhiteboard } from './multiUserWhiteboard';
 import { PageIdentity } from './pageIdentity';
@@ -17,6 +18,10 @@ import { SlidePosition } from './slidePosition';
 import { TextShape } from './textShape';
 import { TouchPinchZoom } from './touchPinchZoom';
 import { WhiteboardResize } from './whiteboardResize';
+
+const IMAGE_PASTE_SETTINGS = {
+  public: { whiteboard: { insertImagesEnabled: true } },
+};
 
 async function runResizeTest(
   method: 'cameraResync' | 'cameraResyncVisual' | 'cameraResyncZoomedVisual' | 'cameraResyncAfterMinimizeRestore',
@@ -422,6 +427,66 @@ test.describe.parallel('Whiteboard tools', { tag: '@ci' }, () => {
       await touchPinchZoom.initTouchPages(testInfo, { touch: 'viewer' });
       await touchPinchZoom.viewerTouchGestures();
     });
+  });
+});
+
+test.describe('Image paste', { tag: '@ci' }, () => {
+  const init = async (browser: Browser, context: BrowserContext, page: Page, testInfo: TestInfo, enabled = true) => {
+    const imagePaste = new WhiteboardImagePaste(browser, context);
+    const options = enabled
+      ? {
+          testInfo,
+          createClientSettingsOverride: IMAGE_PASTE_SETTINGS,
+        }
+      : {
+          testInfo,
+          createClientSettingsOverride: { public: { whiteboard: { insertImagesEnabled: false } } },
+        };
+    await imagePaste.initModPage(page, options);
+    await imagePaste.initUserPage(context, { testInfo });
+    return imagePaste;
+  };
+
+  test('Paste, drop, late sync and reload', async ({ browser, context, page }, testInfo) => {
+    await (await init(browser, context, page, testInfo)).pasteDropAndSync();
+  });
+
+  test('Viewer access gates image insertion', async ({ browser, context, page }, testInfo) => {
+    await (await init(browser, context, page, testInfo)).viewerAccess();
+  });
+
+  test('Move and resize keep image behavior', async ({ browser, context, page }, testInfo) => {
+    await (await init(browser, context, page, testInfo)).transformationsKeepSource();
+  });
+
+  test('Unsupported and corrupt files are rejected', async ({ browser, context, page }, testInfo) => {
+    await (await init(browser, context, page, testInfo)).rejectsInvalidFiles();
+  });
+
+  test('Snapshot embeds the uploaded image', async ({ browser, context, page }, testInfo) => {
+    await (await init(browser, context, page, testInfo)).snapshotContainsImage();
+  });
+
+  test('Annotated PDF embeds the uploaded image', async ({ browser, context, page }, testInfo) => {
+    test.setTimeout(8 * 60 * 1000);
+    await (await init(browser, context, page, testInfo)).annotatedPdfContainsImage(testInfo);
+  });
+
+  test('Breakout capture embeds only breakout images', async ({ browser, context, page }, testInfo) => {
+    test.setTimeout(8 * 60 * 1000);
+    await (await init(browser, context, page, testInfo)).breakoutCaptureKeepsImages(testInfo);
+  });
+
+  test('Copy, cut and paste keep assets client-only', async ({ browser, context, page }, testInfo) => {
+    await (await init(browser, context, page, testInfo)).copyCutPasteAndFallback();
+  });
+
+  test('Defaults keep image insertion disabled', async ({ browser, context, page }, testInfo) => {
+    await (await init(browser, context, page, testInfo, false)).disabled();
+  });
+
+  test('Forged image annotations and source swaps are rejected', async ({ browser, context, page }, testInfo) => {
+    await (await init(browser, context, page, testInfo)).rejectsForgedImagePayloads();
   });
 });
 

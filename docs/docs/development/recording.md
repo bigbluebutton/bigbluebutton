@@ -53,8 +53,11 @@ The Archive phase involves placing the captured media and events into a **raw** 
 Meeting uploads are archived selectively. The archive scans the complete `events.xml` and copies into
 `file-uploads/` only files whose canonical upload URL appears there. The directory is part of the raw
 recording format. Presentation processing copies `file-uploads/` into its process directory.
-The presentation and video formats publish the files referenced by retained public chat messages
-under `file-uploads/` in their playback packages.
+The presentation format publishes, under `file-uploads/` in its playback package, the files referenced by
+its published whiteboard image shapes and by the public chat messages that remain in its playback. The
+video format publishes only the files referenced by public chat messages that remain in its playback; it
+publishes no uploads referenced only by whiteboard shapes. An upload referenced by neither is retained
+only in the raw recording.
 
 Public chat messages record their attachment list with each attachment's meeting-scoped URL and display
 name. The presentation and video workflows render image attachments before the message text. Attachments
@@ -139,6 +142,8 @@ The processed files can be found in `/var/bigbluebutton/recording/process/presen
 #### Published files
 
 The published files are in `/var/bigbluebutton/recording/publish/presentation/<internal-meeting-id>/`.
+
+Files referenced by recorded whiteboard image shapes are archived under `file-uploads/`. The presentation publisher copies only the files referenced by published whiteboard shapes into the playback package and rewrites each recorded image shape source to `/presentation/<recordingId>/file-uploads/<file>`. Other archived uploads, such as an attachment from a deleted chat message, remain only in the raw recording. Playback components that predate whiteboard image support ignore the shape without preventing the recording from playing.
 
 #### Playback files
 

@@ -50,6 +50,7 @@ import MediaService from '/imports/ui/components/media/service';
 import { debounce } from '/imports/utils/debounce';
 import useLockContext from '/imports/ui/components/lock-viewers/hooks/useLockContext';
 import connectionStatus from '/imports/ui/core/graphql/singletons/connectionStatus';
+import { useIsWhiteboardInsertImagesEnabled } from '/imports/ui/services/features';
 
 const RECONNECT_SYNC_DELAY_MS = 750;
 const VISIBILITY_REFETCH_DELAY_MS = 500;
@@ -114,6 +115,7 @@ const throttleWithTrailing = (func, interval) => {
 };
 
 const WhiteboardContainer = (props) => {
+  const insertImagesEnabled = useIsWhiteboardInsertImagesEnabled();
   const {
     zoomChanger,
     fitToWidth,
@@ -616,6 +618,7 @@ const WhiteboardContainer = (props) => {
           curPageId,
           setEditor,
           layoutChanged,
+          insertImagesEnabled,
         }}
         {...props}
         meetingId={Auth.meetingID}

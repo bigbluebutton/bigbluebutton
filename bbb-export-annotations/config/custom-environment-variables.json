@@ -16,6 +16,9 @@
     }
   },
   "bbbWebAPI": "BBB_WEB_URL",
+  "fileUpload": {
+    "endpoint": "BBB_EXPORT_ANNOTATIONS_FILE_UPLOAD_ENDPOINT"
+  },
   "redis": {
     "host": "REDIS_HOST",
     "port": {

@@ -1,6 +1,7 @@
 package org.bigbluebutton.core.apps
 
 import java.io.File
+import java.nio.charset.StandardCharsets
 
 import com.typesafe.config.{ Config, ConfigFactory }
 import org.scalatest.flatspec.AnyFlatSpec
@@ -17,6 +18,8 @@ import scala.jdk.CollectionConverters._
 // compile against the resolved ScalaTest 3.2.x (UnitSpec still imports the pre-3.2
 // org.scalatest.FlatSpec / Matchers packages).
 class WhiteboardModelSpec extends AnyFlatSpec {
+
+  import WhiteboardModel.{ MaxImageAnnotationSizeBytes, isAllowedAnnotation }
 
   import WhiteboardModel.{
     DefaultAllowedAnnotationTypes,
@@ -265,5 +268,126 @@ class WhiteboardModelSpec extends AnyFlatSpec {
       .getStringList("whiteboard.allowedAnnotationTypes").asScala.toSet
 
     assert(shipped == DefaultAllowedAnnotationTypes)
+  }
+
+  behavior of "image annotations"
+
+  private val meetingId = "meeting-abc"
+  private val validImageFileId = "0f8fad5b-d9cb-469f-a165-70867728950e"
+  private val validImageAssetId = s"asset:upload-$validImageFileId"
+  private val validImageUrl =
+    s"/bigbluebutton/fileUpload/$meetingId/$validImageFileId.png"
+
+  private def imageShape(
+      src:     Any = validImageUrl,
+      props:   Map[String, Any] = Map(
+        "assetId" -> validImageAssetId,
+        "w" -> 640,
+        "h" -> 480,
+        "crop" -> null
+      ),
+      metaExtra: Map[String, Any] = Map.empty
+  ): Map[String, Any] = Map(
+    "id" -> "shape:image_1",
+    "type" -> "image",
+    "props" -> props,
+    "meta" -> (Map("bbbImageSrc" -> src) ++ metaExtra)
+  )
+
+  private def imageAllowed(info: Map[String, Any], enabled: Boolean = true): Boolean =
+    isAllowedAnnotation(info, defaultTypes, meetingId, insertImagesEnabled = enabled)
+
+  it should "keep image outside the configurable allowlist and require the feature flag" in {
+    assert(ForbiddenAnnotationTypes.contains("image"))
+    assert(!effectiveAllowedTypes(Set("image")).contains("image"))
+    assert(!imageAllowed(imageShape(), enabled = false))
+    assert(imageAllowed(imageShape(), enabled = true))
+  }
+
+  it should "accept only uploaded image sources from the current meeting" in {
+    val validExtensions = List("png", "jpg", "jpeg", "gif", "webp")
+    validExtensions.foreach { extension =>
+      val src = s"/bigbluebutton/fileUpload/$meetingId/0f8fad5b-d9cb-469f-a165-70867728950e.$extension"
+      assert(imageAllowed(imageShape(src = src)), s"expected $extension to be accepted")
+    }
+
+    List(
+      "/bigbluebutton/fileUpload/other-meeting/0f8fad5b-d9cb-469f-a165-70867728950e.png",
+      "data:image/png;base64,AAAA",
+      "https://example.com/image.png",
+      "/bigbluebutton/fileUpload/meeting-abc/0F8FAD5B-D9CB-469F-A165-70867728950E.png",
+      "/bigbluebutton/fileUpload/meeting-abc/0f8fad5b-d9cb-469f-a165-70867728950e.svg",
+      "/bigbluebutton/fileUpload/meeting-abc/0f8fad5b-d9cb-469f-a165-70867728950e.png?u=user"
+    ).foreach { src =>
+      assert(!imageAllowed(imageShape(src = src)), s"expected $src to be rejected")
+    }
+    assert(!imageAllowed(imageShape(src = 123)))
+  }
+
+  it should "require a safe asset id, finite positive dimensions and no crop or external url" in {
+    val validProps = imageShape()("props").asInstanceOf[Map[String, Any]]
+
+    List(
+      validProps - "assetId",
+      validProps.updated("assetId", "asset:bad id"),
+      validProps.updated("assetId", "shape:not-an-asset"),
+      validProps.updated("w", 0),
+      validProps.updated("h", -1),
+      validProps.updated("w", 100001),
+      validProps.updated("h", Double.PositiveInfinity),
+      validProps.updated("w", Double.NaN),
+      validProps.updated("crop", Map("topLeft" -> Map("x" -> 0, "y" -> 0))),
+      validProps.updated("url", "https://example.com/image.png")
+    ).foreach { props =>
+      assert(!imageAllowed(imageShape(props = props)), s"expected props $props to be rejected")
+    }
+
+    assert(imageAllowed(imageShape(props = validProps - "crop")))
+    assert(imageAllowed(imageShape(props = validProps.updated("url", ""))))
+  }
+
+  it should "bind the asset id to the uploaded file id" in {
+    val validProps = imageShape()("props").asInstanceOf[Map[String, Any]]
+    val unprefixedValidAsset = s"asset:$validImageFileId"
+    val pageIdAsset = "asset:1f8fad5b-d9cb-469f-a165-70867728950e"
+    val anotherFileAsset = "asset:upload-2f8fad5b-d9cb-469f-a165-70867728950e"
+
+    assert(imageAllowed(imageShape(props = validProps.updated("assetId", validImageAssetId))))
+    assert(!imageAllowed(imageShape(props = validProps.updated("assetId", unprefixedValidAsset))))
+    assert(!imageAllowed(imageShape(props = validProps.updated("assetId", pageIdAsset))))
+    assert(!imageAllowed(imageShape(props = validProps.updated("assetId", anotherFileAsset))))
+  }
+
+  it should "measure the compact JSON in UTF-8 and reject escaped payloads above 256 KiB" in {
+    val escaped = "\\\"" * (MaxImageAnnotationSizeBytes / 2 - 32)
+    assert(escaped.getBytes(StandardCharsets.UTF_8).length < MaxImageAnnotationSizeBytes)
+    assert(!imageAllowed(imageShape(metaExtra = Map("padding" -> escaped))))
+  }
+
+  it should "apply the image rule after merging an update" in {
+    val stored = imageShape()
+    val moved = stored.updated("x", 80).updated("y", 60)
+    val resizedProps = stored("props").asInstanceOf[Map[String, Any]].updated("w", 320).updated("h", 240)
+    val resized = stored.updated("props", resizedProps)
+    val swappedSource = stored.updated(
+      "meta",
+      stored("meta").asInstanceOf[Map[String, Any]].updated("bbbImageSrc", "data:image/png;base64,AAAA")
+    )
+    val unprefixedAsset = stored.updated(
+      "props",
+      stored("props").asInstanceOf[Map[String, Any]]
+        .updated("assetId", s"asset:$validImageFileId")
+    )
+    val swappedAsset = stored.updated(
+      "props",
+      stored("props").asInstanceOf[Map[String, Any]]
+        .updated("assetId", "asset:upload-2f8fad5b-d9cb-469f-a165-70867728950e")
+    )
+
+    assert(imageAllowed(moved))
+    assert(imageAllowed(resized))
+    assert(!imageAllowed(swappedSource))
+    assert(!imageAllowed(unprefixedAsset))
+    assert(!imageAllowed(swappedAsset))
   }
 }

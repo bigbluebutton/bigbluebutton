@@ -19,6 +19,7 @@ import browserInfo from '/imports/utils/browserInfo';
 import { getSettingsSingletonInstance } from '/imports/ui/services/settings';
 import SvgIcon from '/imports/ui/components/common/icon-svg/component';
 import { useModalRegistration } from '/imports/ui/core/singletons/modalController';
+import { withEmbeddedImageAssets } from '/imports/ui/components/whiteboard/image-utils';
 
 const intlMessages = defineMessages({
   downloading: {
@@ -161,11 +162,12 @@ const PresentationMenu = (props) => {
     const backgroundShape = tldrawAPI.getCurrentPageShapes().find((s) => s.id === `shape:BG-${whiteboardId}`);
     const shapes = tldrawAPI.getCurrentPageShapes();
     const pollShape = shapes.find((shape) => shape.type === 'poll');
-    const svgElem = await tldrawAPI.getSvg(
-      shapes
-        .filter((shape) => shape.type !== 'poll')
-        .map((shape) => shape.id),
-    );
+    const exportedShapes = shapes.filter((shape) => shape.type !== 'poll');
+    const { insertImagesEnabled } = window.meetingClientSettings.public.whiteboard;
+    const renderSvg = () => tldrawAPI.getSvg(exportedShapes.map((shape) => shape.id));
+    const svgElem = insertImagesEnabled
+      ? await withEmbeddedImageAssets(tldrawAPI, exportedShapes, renderSvg)
+      : await renderSvg();
     svgElem.setAttribute('width', backgroundShape.props.w);
     svgElem.setAttribute('height', backgroundShape.props.h);
     svgElem.setAttribute('viewBox', `1 1 ${backgroundShape.props.w} ${backgroundShape.props.h}`);
@@ -207,9 +209,20 @@ const PresentationMenu = (props) => {
         });
         svgElem.querySelectorAll('image').forEach((imageEl) => {
           const href = imageEl.getAttribute('href') || imageEl.getAttribute('xlink:href');
+          if (!insertImagesEnabled) {
+            if (!href || !href.startsWith('data:image')) {
+              imageEl.removeAttribute('xlink:href');
+              imageEl.setAttribute('href', slideDataUrl);
+            }
+            return;
+          }
+          if (!href) {
+            imageEl.remove();
+            return;
+          }
           // Annotations and polls are already valid data:image URIs; only the
           // slide background fails to inline, so replace anything that is not.
-          if (!href || !href.startsWith('data:image')) {
+          if (href.startsWith('data:') && !href.startsWith('data:image')) {
             imageEl.removeAttribute('xlink:href');
             imageEl.setAttribute('href', slideDataUrl);
           }

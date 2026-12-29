@@ -88,6 +88,7 @@ export async function viewerDrawsTwoStrokesAndErasesOne(modPage: Page, userPage:
 }
 
 export async function openClearAnnotations(testPage: Page) {
+  await testPage.closeAllToastNotifications();
   await testPage.waitAndClick(e.whiteboardOptionsButton);
   await testPage.waitAndClick(e.clearAnnotations);
   await testPage.hasElement(e.simpleModal, 'should display the clear annotations confirmation modal');

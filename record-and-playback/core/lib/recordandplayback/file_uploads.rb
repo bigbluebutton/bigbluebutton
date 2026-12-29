@@ -74,6 +74,23 @@ module BigBlueButton
       end
     end
 
+    def self.tldraw_image_names(tldraw_pages, recording_end = nil)
+      tldraw_pages.values.flat_map do |page|
+        next [] unless page.is_a?(Hash)
+
+        page.fetch(:shapes, []).filter_map do |entry|
+          next if recording_end && entry[:timestamp] >= recording_end
+          next unless entry[:undo] == -1 || entry[:undo] > [entry[:timestamp], page.fetch(:timestamp, 0)].max
+
+          shape = entry[:shape_data]
+          next unless shape&.dig('type') == 'image'
+
+          name = File.basename(shape.dig('meta', 'bbbImageSrc').to_s)
+          name if FILE_NAME_REGEX.match?(name)
+        end
+      end.uniq
+    end
+
     def self.download_one(endpoint, meeting_id, name, to_dir)
       uri = URI.parse("#{endpoint.to_s.sub(%r{/$}, '')}/#{meeting_id}/#{name}")
       response = Net::HTTP.get_response(uri)
@@ -85,5 +102,15 @@ module BigBlueButton
       name
     end
     private_class_method :download_one
+
+    def self.publish_image_shape(shape, prefix)
+      published = Marshal.load(Marshal.dump(shape))
+      return published unless published['type'] == 'image'
+
+      source = published.dig('meta', 'bbbImageSrc')
+      rewritten = published_path(source, prefix)
+      published['meta']['bbbImageSrc'] = rewritten if rewritten
+      published
+    end
   end
 end

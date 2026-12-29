@@ -6,6 +6,7 @@ import WorkerStarter from '../lib/utils/worker-starter.js';
 import {PresAnnStatusMsg} from '../lib/utils/message-builder.js';
 import {workerData} from 'worker_threads';
 import config from '../lib/utils/config.js';
+import {collectUploadedImages} from '../lib/utils/image-collector.js';
 
 const jobId = workerData.jobId;
 const logger = new Logger('presAnn Collector');
@@ -35,9 +36,9 @@ async function collectAnnotationsFromRedis() {
   const client = redis.createClient({
     password: config.redis.password,
     socket: {
-        host: config.redis.host,
-        port: config.redis.port
-    }
+      host: config.redis.host,
+      port: config.redis.port,
+    },
   });
 
   client.on('error', (err) => logger.info('Redis Client Error', err));
@@ -54,11 +55,23 @@ async function collectAnnotationsFromRedis() {
   const whiteboard = JSON.parse(annotations);
   const pages = JSON.parse(whiteboard.pages);
 
-  fs.writeFile(path.join(dropbox, 'whiteboard'), annotations, function(err) {
-    if (err) {
-      return logger.error(err);
-    }
+  const meetingId = path.basename(path.dirname(exportJob.presLocation));
+  await collectUploadedImages({
+    pages,
+    meetingId,
+    endpoint: config.fileUpload.endpoint,
+    directory: path.join(dropbox, 'file-uploads'),
+    logger,
+    jobId,
   });
+  whiteboard.pages = JSON.stringify(pages);
+
+  fs.writeFile(
+      path.join(dropbox, 'whiteboard'),
+      JSON.stringify(whiteboard),
+      function(err) {
+        if (err) return logger.error(err);
+      });
 
   // Collect the presentation page files (PDF / PNG / JPEG)
   // from the presentation directory
@@ -74,7 +87,7 @@ async function collectAnnotationsFromRedis() {
     // If there are page PDFs, we leverage the existing converted SVG slides
     for (const p of pages) {
       const pageNumber = p.page;
-      // Converted slides are named by page id; the dropbox copy keeps the position.
+      // Converted slides are named by page id; the copy keeps the position.
       const convertedSVG = path.join(
           exportJob.presLocation,
           'svgs',

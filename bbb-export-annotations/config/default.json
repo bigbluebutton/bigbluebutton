@@ -24,6 +24,9 @@
     "msgName": "NewPresFileAvailableMsg"
   },
   "bbbWebAPI": "http://127.0.0.1:8090",
+  "fileUpload": {
+    "endpoint": "http://127.0.0.1:8094/files"
+  },
   "redis": {
     "host": "127.0.0.1",
     "port": 6379,
