@@ -22,6 +22,7 @@ import (
 	"github.com/bigbluebutton/bigbluebutton/bigbluebutton-tests/api-conformance/runner/internal/assert"
 	"github.com/bigbluebutton/bigbluebutton/bigbluebutton-tests/api-conformance/runner/internal/capture"
 	"github.com/bigbluebutton/bigbluebutton/bigbluebutton-tests/api-conformance/runner/internal/client"
+	"github.com/bigbluebutton/bigbluebutton/bigbluebutton-tests/api-conformance/runner/internal/media"
 	"github.com/bigbluebutton/bigbluebutton/bigbluebutton-tests/api-conformance/runner/internal/observe"
 	"github.com/bigbluebutton/bigbluebutton/bigbluebutton-tests/api-conformance/runner/internal/presence"
 	"github.com/bigbluebutton/bigbluebutton/bigbluebutton-tests/api-conformance/runner/internal/report"
@@ -41,7 +42,7 @@ const DefaultTimeout = 30 * time.Second
 const minAttempt = 250 * time.Millisecond
 
 // Implemented lists the step types this runner can execute.
-var Implemented = map[spec.StepKind]bool{spec.KindCall: true, spec.KindWait: true, spec.KindPresence: true, spec.KindGraphQL: true,
+var Implemented = map[spec.StepKind]bool{spec.KindCall: true, spec.KindWait: true, spec.KindPresence: true, spec.KindGraphQL: true, spec.KindMedia: true,
 	spec.KindBus: true, spec.KindFS: true, spec.KindRedis: true, spec.KindSink: true, spec.KindRestore: true, spec.KindCheck: true}
 
 // Runner runs cases against one target.
@@ -78,6 +79,9 @@ type Runner struct {
 	Tap *tap.Client
 	// Sink is the target's sink, for sink steps; nil without one.
 	Sink *sink.Client
+	// Media is the target's media service, for media steps; nil without
+	// one.
+	Media *media.Client
 	// Abort, when done, stops teardowns too, as a second Ctrl-C does.
 	// Restoring the default profile still finishes.
 	Abort context.Context
@@ -89,6 +93,7 @@ type Runner struct {
 	tapDown      error
 	sinkDown     error
 	sinkHTTPDown error
+	mediaDown    error
 	// noTapRecordings says the tap answered without fixture recordings
 	// (bbb-conform tap --recordings), so it gives no recordings-fs;
 	// fixturesDown is why it couldn't put them back before the run.
@@ -142,6 +147,9 @@ func NewRunner(t *target.Target, fixturesDir, version string) (*Runner, error) {
 	if t.SinkReadURL != "" {
 		r.Sink = sink.NewClient(t.SinkReadURL, tlsCfg, t.SinkToken)
 	}
+	if t.MediaURL != "" {
+		r.Media = media.NewClient(t.MediaURL, t.MediaToken)
+	}
 	return r, nil
 }
 
@@ -151,6 +159,7 @@ func AddSecrets(red *tmpl.Redactor, t *target.Target) {
 	red.Add("[salt]", t.Salt)
 	red.Add("[tap-token]", t.TapToken)
 	red.Add("[sink-token]", t.SinkToken)
+	red.Add("[media-token]", t.MediaToken)
 	for name, v := range t.Vars {
 		if v.Secret {
 			red.Add("[secret:"+name+"]", v.Value)
@@ -327,6 +336,14 @@ func (r *Runner) RunAll(ctx context.Context, cases []*spec.Case, parallel int) *
 		}
 		cancel()
 	}
+	r.mediaDown = nil
+	if r.Media != nil && slices.ContainsFunc(cases, func(c *spec.Case) bool { return usesMedia(c) && r.skipReason(c) == "" }) {
+		pctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		if err := r.Media.Health(pctx); err != nil {
+			r.mediaDown = fmt.Errorf("the media service at %s didn't answer before the run: %w", r.Target.MediaURL, err)
+		}
+		cancel()
+	}
 	results := make([]*report.CaseResult, len(cases))
 	uids := make([]string, len(cases))
 	var parallelIdx, serialIdx []int
@@ -471,6 +488,7 @@ type exec struct {
 	session  *client.Session
 	env      *tmpl.Env
 	users    map[string]*presence.User // presence users, by handle
+	browsers map[string]string         // media users' sessions, by handle
 	mark     tap.Mark                  // where the case's bus and fs steps look from
 	sinkMark sink.Info                 // where its sink steps look from
 }
@@ -509,9 +527,14 @@ func (r *Runner) RunCase(ctx context.Context, c *spec.Case, uid string) *report.
 		res.Status, res.Reason = report.Error, r.Redactor.Redact(r.sinkHTTPDown.Error())
 		return res
 	}
+	if r.mediaDown != nil && usesMedia(c) {
+		res.Status, res.Reason = report.Error, r.Redactor.Redact(r.mediaDown.Error())
+		return res
+	}
 
-	x := &exec{r: r, c: c, uid: uid, captured: map[string]string{}, session: client.NewSession(r.Transport), users: map[string]*presence.User{}}
-	defer x.closeUsers() // after teardown, on every path
+	x := &exec{r: r, c: c, uid: uid, captured: map[string]string{}, session: client.NewSession(r.Transport), users: map[string]*presence.User{}, browsers: map[string]string{}}
+	defer x.closeUsers()    // after teardown, on every path
+	defer x.closeBrowsers() // likewise
 	if needsMark(c) {
 		// Before anything is sent, so steps see what the first one causes.
 		m, err := r.Tap.Mark(ctx)
@@ -623,6 +646,8 @@ func (x *exec) step(ctx context.Context, phase string, i int, s spec.Step) repor
 		x.presence(ctx, phase, i, s, &sr)
 	case spec.KindGraphQL:
 		x.graphql(ctx, phase, i, s, &sr)
+	case spec.KindMedia:
+		x.media(ctx, phase, i, s, &sr)
 	case spec.KindBus:
 		x.bus(ctx, phase, i, s, &sr)
 	case spec.KindFS:

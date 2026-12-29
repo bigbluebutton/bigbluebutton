@@ -53,6 +53,7 @@ func cmdRecord(args []string, stdout, stderr io.Writer) int {
 	fixtures := fl.String("fixtures", "", "fixtures directory (default: fixtures next to the cases directory)")
 	tags := fl.String("tags", "", "only cases with one of these comma-separated tags")
 	exclude := fl.String("exclude-tags", "", "skip cases with any of these comma-separated tags")
+	requires := fl.String("requires", "", "only cases that require one of these comma-separated capabilities")
 	ids := fl.String("id", "", "only cases whose ID matches one of these comma-separated globs")
 	parallel := fl.Int("parallel", 4, "cases to run at once (cases tagged serial always run alone)")
 	masksFile := fl.String("masks", "", "extra normalization rules (default: masks.d/*.yaml and masks.yaml next to the cases directory)")
@@ -113,7 +114,7 @@ func cmdRecord(args []string, stdout, stderr io.Writer) int {
 			break
 		}
 	}
-	selected := filterCases(res.Cases, splitList(*tags), splitList(*exclude), splitList(*ids))
+	selected := filterCases(res.Cases, splitList(*tags), splitList(*exclude), splitList(*requires), splitList(*ids))
 	if len(selected) == 0 {
 		return noneSelected("record", stderr)
 	}

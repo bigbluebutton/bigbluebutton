@@ -6,8 +6,11 @@
 # sink steps (BBB_SINK_READ_URL when the runner reaches it otherwise), with
 # BBB_SINK_HTTP_URL for its plain-HTTP listener, BBB_SINK_LOCAL_URL for it
 # at a local IP address the server reaches it by, and BBB_FIXTURE_URL for
-# the fixtures it serves: without them, those cases are skipped. On the Tier 1
-# stack (make -C env up), eval "$(make -s -C env env)" sets all of them.
+# the fixtures it serves. BBB_MEDIA_URL (e.g. http://127.0.0.1:8098) names
+# the media service (env/full-install/media), for the media steps, which a
+# full install runs. Without them, those cases are skipped. On the Tier 1
+# stack (make -C env up), eval "$(make -s -C env env)" sets all of them but
+# BBB_MEDIA_URL: Tier 1 runs no media server.
 name: bbb-web
 capabilities: [akka, presence, presentation-conversion]
 vars:

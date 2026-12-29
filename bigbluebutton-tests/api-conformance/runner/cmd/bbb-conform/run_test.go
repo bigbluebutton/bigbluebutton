@@ -216,6 +216,10 @@ func TestRunFilters(t *testing.T) {
 	}{
 		{[]string{"--tags", "ci"}, "15 case(s)"},
 		{[]string{"--id", "getMeetings.checksum.*,version.*"}, "6 case(s)"},
+		// A sink step requires callbacks without the case listing it.
+		{[]string{"--requires", "callbacks"}, "2 case(s)"},
+		{[]string{"--requires", "turn,callbacks"}, "3 case(s)"},
+		{[]string{"--requires", "akka", "--exclude-tags", "ci"}, "3 case(s)"},
 	}
 	for _, tt := range tests {
 		var stdout, stderr bytes.Buffer
@@ -260,6 +264,7 @@ func TestRunUsage(t *testing.T) {
 		// Filters that leave nothing to run: a typo would otherwise pass.
 		{"run", "--target", tf, "--cases", "../../testdata/cases", "--tags", "ci", "--exclude-tags", "ci"},
 		{"run", "--target", tf, "--cases", "../../testdata/cases", "--id", "no.such.case*"},
+		{"run", "--target", tf, "--cases", "../../testdata/cases", "--requires", "media"},
 		{"run", "--target", tf, "--expect", "../../../expectations/bbb-web.yaml"}, // for another target
 		{"run", "--target", tf, "--expect", "missing.yaml"},
 	} {
