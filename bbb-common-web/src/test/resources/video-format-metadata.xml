@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<recording>
+    <id>b27af2f930d418879550e09c7548d1cdd0be25cf-1504122319984</id>
+    <state>available</state>
+    <published>true</published>
+    <start_time>1504122319984</start_time>
+    <end_time>1504122655395</end_time>
+    <participants>4</participants>
+    <playback>
+        <format>video</format>
+        <link>https://demo.bigbluebutton.org/playback/video/b27af2f930d418879550e09c7548d1cdd0be25cf-1504122319984/</link>
+        <duration>105862</duration>
+        <size>1048576</size>
+    </playback>
+    <meta>
+        <isBreakout>false</isBreakout>
+        <meetingName>Prueba 2</meetingName>
+        <meetingId>5bd0e35013bc9761d06f01d4bfd9b4ae1c8df289</meetingId>
+    </meta>
+    <raw_size>493084</raw_size>
+</recording>
