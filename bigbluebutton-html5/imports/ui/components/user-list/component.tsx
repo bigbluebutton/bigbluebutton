@@ -98,6 +98,11 @@ const UserList: React.FC<UserListComponentProps> = () => {
   const [getUsers, { data: usersData, error: usersError }] = useLazyQuery<GetUserNamesResponse>(GET_USER_NAMES, { fetchPolicy: 'no-cache' });
   const users = usersData?.user || [];
   const hideUserList = currentUserData?.locked && meetingInfo?.lockSettings?.hideUserList;
+
+  useEffect(() => {
+    if (hideUserList) setSearchQuery('');
+  }, [hideUserList]);
+
   const handleGetUsers = useCallback(() => {
     getUsers();
   }, [getUsers]);
@@ -186,10 +191,12 @@ const UserList: React.FC<UserListComponentProps> = () => {
         )}
       />
       <Styled.Separator />
-      <UserSearchContainer
-        onSearchChange={setSearchQuery}
-        isQueryLoading={searchCountLoading}
-      />
+      {!hideUserList && (
+        <UserSearchContainer
+          onSearchChange={setSearchQuery}
+          isQueryLoading={searchCountLoading}
+        />
+      )}
       {renderScrollableSection()}
       {renderCrowdActionButtons()}
     </Styled.PanelContent>
