@@ -1,9 +1,9 @@
 import React from 'react';
 import { Paper } from '@mui/material';
-import { injectIntl } from 'react-intl';
 import {
   ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts';
+import { useIntl } from 'react-intl';
 import { getActivityScore } from '../services/UserService';
 import UserAvatar from './UserAvatar';
 
@@ -12,8 +12,8 @@ const QuizzesChart = (props) => {
     allUsers,
     totalOfPolls,
     quizzes,
-    intl,
   } = props;
+  const intl = useIntl();
 
   if (!Object.keys(quizzes).length) return null;
 
@@ -199,4 +199,4 @@ const QuizzesChart = (props) => {
   );
 };
 
-export default injectIntl(QuizzesChart);
+export default QuizzesChart;

@@ -1,6 +1,6 @@
 import React, { useContext, useEffect, useRef } from 'react';
 import ReactDOM from 'react-dom';
-import { FormattedMessage, injectIntl } from 'react-intl';
+import { FormattedMessage, useIntl } from 'react-intl';
 import { UserDetailsContext } from './context';
 import UserAvatar from '../UserAvatar';
 import {
@@ -17,8 +17,9 @@ const NOT_AVAILABLE_MESSAGE = {
 
 const UserDatailsComponent = (props) => {
   const {
-    isOpen, dispatch, user, dataJson, intl,
+    isOpen, dispatch, user, dataJson,
   } = props;
+  const intl = useIntl();
 
   const modalRef = useRef();
   const closeButtonRef = useRef();
@@ -627,4 +628,4 @@ const UserDetailsContainer = (props) => {
   );
 };
 
-export default injectIntl(UserDetailsContainer);
+export default UserDetailsContainer;
