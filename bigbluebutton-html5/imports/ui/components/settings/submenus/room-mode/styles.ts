@@ -33,8 +33,11 @@ const SummaryCard = styled.div`
   padding: ${mdPaddingX};
   border: 1px solid ${colorBorder};
   border-radius: ${borderRadiusRounded};
+`;
 
-  & > h4:focus {
+// Receives the programmatic focus when the summary opens, which needs no ring.
+const SummaryTitle = styled.div`
+  &:focus {
     outline: none;
   }
 `;
@@ -58,6 +61,7 @@ const Actions = styled.div`
 export default {
   Tab,
   SummaryCard,
+  SummaryTitle,
   SelectedName,
   Actions,
 };

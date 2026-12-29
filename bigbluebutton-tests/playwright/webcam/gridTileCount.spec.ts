@@ -3,6 +3,8 @@ import {
   BOT_LABEL_SETTINGS,
   GEOMETRY_CLIENT_SETTINGS_OVERRIDE,
   GridTileCount,
+  LOCKED_VIEWER_CLIENT_SETTINGS_OVERRIDE,
+  LOCKED_VIEWER_CREATE_PARAMETER,
   MAX_GRID_SIZE,
   PAGINATION_CLIENT_SETTINGS_OVERRIDE,
   SMALL_GRID_SETTINGS,
@@ -147,5 +149,24 @@ test.describe('Grid layout with bots', { tag: '@ci' }, () => {
     const grid = new GridTileCount(browser, context);
     await grid.initModPage(page, { testInfo, clientSettingsOverrides: SMALL_GRID_SETTINGS });
     await grid.checkBotCameraAcrossPages();
+  });
+});
+
+// A locked viewer who can't see other viewers' webcams gets neither their cameras nor
+// their avatars in the grid.
+test.describe('Grid layout with locked viewers', { tag: '@ci' }, () => {
+  test("a viewer who can't see other viewers' webcams sees only moderators in the grid", async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    test.setTimeout(4 * 60_000);
+    const grid = new GridTileCount(browser, context);
+    await grid.initModPage(page, {
+      testInfo,
+      createParameter: LOCKED_VIEWER_CREATE_PARAMETER,
+      createClientSettingsOverride: LOCKED_VIEWER_CLIENT_SETTINGS_OVERRIDE,
+    });
+    await grid.checkLockedViewerGrid();
   });
 });

@@ -87,7 +87,6 @@ class PagePdfTest extends AnyFlatSpec with Matchers with BeforeAndAfterEach {
   }
 
   override def afterEach(): Unit = {
-    if (processor != null) processor.stop()
     new ServiceUtils().setMeetingService(null)
     FileUtils.deleteQuietly(presDir)
   }
@@ -197,7 +196,6 @@ class PagePdfTest extends AnyFlatSpec with Matchers with BeforeAndAfterEach {
     for ((id, cached) <- ids.zip(cachedIds)) {
       FileUtils.readFileToString(pagePdf(id), StandardCharsets.UTF_8) shouldBe s"cached $cached"
     }
-    processor.stop()
     processor = null
     extractor.extracted.isEmpty shouldBe true
   }

@@ -72,7 +72,6 @@ export const useSettingsProps = () => {
     isScreenSharingEnabled,
     showGuestNotification,
     isReactionsEnabled,
-    showToggleLabel: false,
     isVideoEnabled: window.meetingClientSettings.public.kurento.enableVideo,
     isGladiaEnabled,
     isChatEnabled,

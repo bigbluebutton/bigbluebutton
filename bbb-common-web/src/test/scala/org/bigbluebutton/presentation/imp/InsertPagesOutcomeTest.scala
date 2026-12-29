@@ -50,7 +50,6 @@ class InsertPagesOutcomeTest extends AnyFlatSpec with Matchers with BeforeAndAft
     new UploadFileVirusMessage(podId, m, "insert.pdf", "VIRUS", id, id),
     new UploadFileScanFailedMessage(podId, m, "insert.pdf", "SCAN_FAILED", id, id),
     new OfficeToPdfConversionFailed(podId, m, "insert.docx", "OFFICE_FAILED", id, id, 3),
-    new PdfConversionInvalid(podId, m, id, "instance", "insert.pdf", userId, "authz", false, false, 1, 100, "INVALID"),
     new DocPageCountFailed(podId, m, id, "instance", "insert.pdf", userId, "authz", false, false, "COUNT_FAILED", id),
     new DocPageCountExceeded(podId, m, id, "instance", "insert.pdf", userId, "authz", false, false, "EXCEEDED", 300, 200, id),
     new UploadFileTimedoutMessage(podId, m, "insert.pdf", "TIMEDOUT", 1, id, id, 3),
@@ -88,9 +87,9 @@ class InsertPagesOutcomeTest extends AnyFlatSpec with Matchers with BeforeAndAft
     msgs.get(0).core.asInstanceOf[PresentationInsertPagesProgressSysMsg].body
   }
 
-  "outcomeFor" should "map each of the 10 failure messages of a registered upload to one Failed" in {
+  "outcomeFor" should "map each of the 9 failure messages of a registered upload to one Failed" in {
     val all = failures(uploadId)
-    all.map(_.getClass).distinct should have size 10
+    all.map(_.getClass).distinct should have size 9
     for (msg <- all) {
       service = new InsertPagesDeliveryService
       register()

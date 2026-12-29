@@ -1,16 +1,17 @@
 import styled from 'styled-components';
 import {
   colorBorder,
-  colorBorderSurface,
   colorGray,
   colorPrimary,
   colorText,
   colorWhiteSurface,
+  focusRingColor,
 } from '/imports/ui/stylesheets/styled-components/palette';
 import {
   smPaddingX,
   lgPadding,
-  xsPadding,
+  borderSize,
+  borderSizeSmall,
   lgBorderRadius,
   smPaddingY,
 } from '/imports/ui/stylesheets/styled-components/general';
@@ -33,7 +34,8 @@ const SearchContainer = styled.div`
   cursor: text;
 
   &:focus-within {
-    box-shadow: 0 0 0 ${xsPadding} ${colorBorderSurface};
+    outline: ${borderSize} solid ${focusRingColor};
+    outline-offset: ${borderSizeSmall};
   }
 `;
 

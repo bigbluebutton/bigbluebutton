@@ -13,16 +13,13 @@ import { localUserSettings } from '/imports/ui/core/local-states/useUserSettings
 import { layoutDispatch } from '/imports/ui/components/layout/context';
 import { ACTIONS } from '/imports/ui/components/layout/enums';
 import { warnIgnored } from '/imports/ui/services/users-settings';
+import { applyDocumentLanguage, isRtlLocale } from '/imports/utils/document-language';
 
-const RTL_LANGUAGES = ['ar', 'dv', 'fa', 'he'];
 const LARGE_FONT_LANGUAGES = ['te', 'km'];
 
 export const applyLocaleToDocument = (locale: string) => {
-  const isRTL = RTL_LANGUAGES.includes(locale.substring(0, 2));
-  const { formattedLocale } = formatLocaleCode(locale);
-  document.documentElement.setAttribute('dir', isRTL ? 'rtl' : 'ltr');
-  document.documentElement.lang = formattedLocale;
-  return isRTL;
+  applyDocumentLanguage(locale);
+  return isRtlLocale(locale);
 };
 
 /**

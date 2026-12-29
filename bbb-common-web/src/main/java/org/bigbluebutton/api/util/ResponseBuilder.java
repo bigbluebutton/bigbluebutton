@@ -9,11 +9,9 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 import org.bigbluebutton.api.domain.Meeting;
-import org.bigbluebutton.api.domain.RecordingMetadata;
 import org.bigbluebutton.api.domain.RecordingProcessingInfo;
 import org.bigbluebutton.api.domain.UserSession;
 import org.slf4j.Logger;
@@ -223,18 +221,6 @@ public class ResponseBuilder {
         return xmlText.toString();
     }
 
-    public String buildGetRecordingsResponse(List<RecordingMetadata> recordings, String returnCode) {
-
-        StringWriter xmlText = new StringWriter();
-
-        Map<String, Object> data = new HashMap<String, Object>();
-        data.put("returnCode", returnCode);
-        data.put("recordings", recordings);
-
-        processData(getTemplate("get-recordings.ftlx"), data, xmlText);
-        return xmlText.toString();
-    }
-
     // msgKey may be null on a SUCCESS response that has nothing to warn about.
     public String buildInsertDocumentResponse(String msgKey, String message, String returnCode) {
 
@@ -279,7 +265,7 @@ public class ResponseBuilder {
         } catch (TemplateException e) {
             log.error("Template exception : ", e);
         } catch (IOException e) {
-            log.error("IO exception for get-recordings.ftlx : ", e);
+            log.error("IO exception for {} : ", template.getName(), e);
         }
     }
 }

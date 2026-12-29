@@ -13,8 +13,11 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
+# CI_SKIP_BRANCHES is a repository variable with a JSON list of branches: no job
+# runs on one of them or on a pull request into one. Default: [].
 jobs:
   scala-unit-tests:
+    if: ${{ !contains(fromJSON(vars.CI_SKIP_BRANCHES || '[]'), github.base_ref || github.ref_name) }}
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
     env:

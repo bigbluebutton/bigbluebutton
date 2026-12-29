@@ -4,6 +4,7 @@ import Icon from '/imports/ui/components/common/icon/component';
 import MenuItem from '@mui/material/MenuItem';
 import {
   colorPrimary,
+  colorWhite,
   colorWhiteBorder,
   colorWhiteSurface,
 } from '/imports/ui/stylesheets/styled-components/palette';
@@ -145,9 +146,9 @@ const BBBMenuItem = styled(MenuItem)`
   &:focus,
   &:hover {
     i { 
-      color: #FFF !important;
+      color: ${colorWhite} !important;
     }
-    color: #FFF !important;
+    color: ${colorWhite} !important;
     background-color: ${colorPrimary} !important;
   }
 
@@ -161,7 +162,7 @@ const BBBMenuItem = styled(MenuItem)`
     &:hover {
       div,
       i {
-        color: #FFF ;
+        color: ${colorWhite};
       }
     }
   `}

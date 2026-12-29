@@ -38,7 +38,6 @@ const RaiseHandButton = (props) => {
         raiseHand: !raiseHand,
       },
     });
-    document.activeElement.blur();
   };
 
   const label = raiseHand ? intlMessages.notRaiseHandLabel : intlMessages.raiseHandLabel;
@@ -46,6 +45,7 @@ const RaiseHandButton = (props) => {
   return (
     <Styled.RaiseHandButton
       data-test={raiseHand ? 'lowerHandBtn' : 'raiseHandBtn'}
+      avoidAdjacentControls={!deviceInfo.isMobile}
       icon="hand"
       label={intl.formatMessage(label)}
       tooltipLabel={withShortcut(intl.formatMessage(label), shortcuts.raisehand)}

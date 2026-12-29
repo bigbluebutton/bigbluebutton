@@ -10,6 +10,8 @@ const Header = ({
   rightButtonProps,
   customRightButton,
   title,
+  titleId,
+  titleIsHeading,
   className,
   'data-test': dataTest,
   ...rest
@@ -21,7 +23,13 @@ const Header = ({
       data-test={dataTest ? dataTest : ''}
       {...rest}
     >
-      <Styled.Title className="bbb-panel-header__title">{title}</Styled.Title>
+      <Styled.Title
+        as={titleIsHeading ? 'h2' : 'div'}
+        id={titleId}
+        className="bbb-panel-header__title"
+      >
+        {title}
+      </Styled.Title>
       {customRightButton && (
         <Styled.RightWrapper>
           {customRightButton}
@@ -42,6 +50,12 @@ Header.propTypes = {
   customRightButton: PropTypes.element,
   className: PropTypes.string,
   dataTest: PropTypes.string,
+  titleId: PropTypes.string,
+  titleIsHeading: PropTypes.bool,
+};
+
+Header.defaultProps = {
+  titleIsHeading: true,
 };
 
 export default Header;

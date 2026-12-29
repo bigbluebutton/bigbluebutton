@@ -1,5 +1,5 @@
 import styled from 'styled-components';
-import { mdPaddingX, borderRadius } from '/imports/ui/stylesheets/styled-components/general';
+import { mdPaddingX, smPaddingX, borderRadius } from '/imports/ui/stylesheets/styled-components/general';
 import {
   fontSizeXL,
   fontSizeMD,
@@ -18,8 +18,11 @@ const MuteWarning = styled.div`
   padding: ${mdPaddingX};
   border-radius: ${borderRadius};
   top: -100%;
+  margin-top: ${({ $raise }) => -($raise || 0)}px;
   z-index: 100;
   cursor: pointer;
+  display: flex;
+  align-items: center;
 
   > span {
     white-space: nowrap;
@@ -56,6 +59,25 @@ const MuteWarning = styled.div`
   `}
 `;
 
+const CloseButton = styled.button`
+  display: flex;
+  align-items: center;
+  margin-inline-start: ${smPaddingX};
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 70%;
+  line-height: 1;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid ${colorWhite};
+    outline-offset: 2px;
+  }
+`;
+
 export default {
   MuteWarning,
+  CloseButton,
 };

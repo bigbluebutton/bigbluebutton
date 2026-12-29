@@ -5,6 +5,8 @@ import { elements as e } from '../core/elements';
 import { getMeetingInfo } from '../core/endpoints';
 import { graphql, readRows } from '../core/graphql';
 import { Page } from '../core/page';
+import { prepareForScreenshot } from '../core/screenshots';
+import { getDefaultLocaleValue } from '../core/util';
 import {
   getCurrentSlideSrc,
   hasCurrentPresentationToastElement,
@@ -53,6 +55,13 @@ interface PresentationName {
 }
 // Converting the captured whiteboard and notes back in the parent meeting takes a while
 const CAPTURED_FILES_WAIT_TIME = 90000;
+// A short countdown before an ended room's tab closes, and the settings that keep the OK button
+// from relying on a logout URL: without the breakout fallback this tab would have no button at all
+const SHORT_TAB_CLOSE_DELAY = 5000;
+export const ENDED_ROOM_WITHOUT_LOGOUT_URL_OVERRIDE = {
+  public: { app: { timeoutBeforeRedirectOnMeetingEnd: SHORT_TAB_CLOSE_DELAY, allowDefaultLogoutUrl: false } },
+};
+const CLOSE_TAB_COUNTDOWN_MESSAGE = /This tab will close in (one second|[1-9]\d* seconds)\./;
 
 interface RoomPrivateChat {
   disabledFeatures: string[];
@@ -336,6 +345,40 @@ export class Join extends Create {
       expect(valueText).toBe(String(value));
     }
     const secondsInput = this.modPage.page.locator(e.breakoutRoomTimerSecondsInput);
+    const secondsDisplay = this.modPage.page.locator(e.breakoutRoomTimerSecondsDisplay);
+    await expect(secondsDisplay).toHaveText(/^(?:[1-4][0-9]|5[0-5])$/, { timeout: 15000 });
+    const initialSeconds = await secondsDisplay.textContent();
+    await expect(secondsDisplay).toHaveAttribute('aria-hidden', 'true');
+    const unfocusedWrites = await secondsInput.evaluate(async (node: HTMLInputElement) => {
+      const descriptor = Object.getOwnPropertyDescriptor(node, 'value');
+      if (!descriptor?.set) throw new Error('Expected a tracked timer value');
+      const writes: string[] = [];
+      Object.defineProperty(node, 'value', {
+        ...descriptor,
+        set(value: string) {
+          writes.push(value);
+          descriptor.set?.call(this, value);
+        },
+      });
+      try {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 3300);
+        });
+        return writes;
+      } finally {
+        Object.defineProperty(node, 'value', descriptor);
+      }
+    });
+    expect(unfocusedWrites).toEqual([]);
+    await expect(secondsDisplay).not.toHaveText(initialSeconds ?? '');
+    const minutesInput = this.modPage.page.locator(e.breakoutRoomTimerMinutesInput);
+    const minutesDisplay = this.modPage.page.locator(e.breakoutRoomTimerMinutesDisplay);
+    const initialMinutesDisplay = await minutesDisplay.textContent();
+    await expect(minutesDisplay).not.toHaveText(initialMinutesDisplay ?? '', { timeout: 65000 });
+    const currentMinutes = (await minutesDisplay.textContent())?.trim() ?? '';
+    await expect(minutesInput).toHaveValue(currentMinutes);
+    await expect(minutesInput).toHaveAttribute('aria-valuetext', String(Number(currentMinutes)));
+
     await secondsInput.focus();
     const focusedSeconds = await secondsInput.inputValue();
     const focusedValueText = await secondsInput.getAttribute('aria-valuetext');
@@ -348,7 +391,6 @@ export class Join extends Create {
     await expect(secondsInput).not.toHaveValue(focusedSeconds);
     await secondsInput.blur();
 
-    const minutesInput = this.modPage.page.locator(e.breakoutRoomTimerMinutesInput);
     await minutesInput.focus();
     const initialMinutes = Number(await minutesInput.inputValue());
     const typedMinutes = Math.max(0, initialMinutes - 2);
@@ -370,7 +412,7 @@ export class Join extends Create {
     await secondsInput.blur();
     await this.modPage.page.waitForTimeout(2200);
     await minutesInput.focus();
-    await expect.poll(async () => Number(await secondsInput.inputValue())).toBeGreaterThan(50);
+    await expect.poll(async () => Number(await secondsDisplay.textContent())).toBeGreaterThan(50);
     await minutesInput.press('ArrowUp');
     await minutesInput.press('ArrowUp');
     await expect(minutesInput).toHaveValue('15');
@@ -414,8 +456,8 @@ export class Join extends Create {
       .poll(
         async () => {
           const [minutesValue, secondsValue] = await Promise.all([
-            minutesInput.inputValue(),
-            secondsInput.inputValue(),
+            this.modPage.page.locator(e.breakoutRoomTimerMinutesDisplay).textContent(),
+            secondsDisplay.textContent(),
           ]);
           return Number(minutesValue) * 60 + Number(secondsValue);
         },
@@ -478,8 +520,8 @@ export class Join extends Create {
       await this.modPage.waitAndClick(e.decreaseBreakoutTimeButton);
     }
 
-    await this.modPage.hasValue(
-      e.breakoutRoomTimerMinutesInput,
+    await this.modPage.hasText(
+      e.breakoutRoomTimerMinutesDisplay,
       '04',
       'should have the breakout room time remaining counting down on the main meeting',
     );
@@ -510,6 +552,48 @@ export class Join extends Create {
     }, 'should display create breakout rooms button after ending all breakout rooms').toPass({
       timeout: ELEMENT_WAIT_EXTRA_LONG_TIME,
     });
+  }
+
+  // run with ENDED_ROOM_WITHOUT_LOGOUT_URL_OVERRIDE on the context
+  async stayInEndedRoom() {
+    const breakoutUserPage = await this.joinRoom();
+    await this.modPage.waitAndClick(e.finishBreakoutButton);
+    await breakoutUserPage.hasText(
+      e.meetingEndedModal,
+      e.breakoutEndedByModeratorLabel,
+      'should tell the attendee that the moderator ended the breakout room',
+      ELEMENT_WAIT_LONGER_TIME,
+    );
+    await breakoutUserPage.hasText(
+      e.meetingEndedCountdown,
+      CLOSE_TAB_COUNTDOWN_MESSAGE,
+      'should show the countdown to the tab closing',
+    );
+
+    await breakoutUserPage.waitAndClick(e.stayOnMeetingEndedPage);
+    await breakoutUserPage.wasRemoved(e.meetingEndedCountdown, 'should remove the countdown once stopped');
+    await expect(
+      breakoutUserPage.page.locator(e.redirectButton),
+      'should move the focus to the OK button, offered in a breakout even without a logout URL',
+    ).toBeFocused();
+    // longer than the countdown it stopped
+    await breakoutUserPage.page.waitForTimeout(SHORT_TAB_CLOSE_DELAY + 2000);
+    expect(breakoutUserPage.page.isClosed(), 'should keep the ended room tab open').toBe(false);
+    await breakoutUserPage.hasText(
+      e.meetingEndedModal,
+      e.breakoutEndedByModeratorLabel,
+      'should keep telling the attendee that the room ended',
+    );
+    await breakoutUserPage.hasText(
+      e.meetingEndedModal,
+      e.breakoutEndedCloseTabMessage,
+      'should tell the attendee that the button closes the tab',
+    );
+    await expect(
+      breakoutUserPage.page.locator(e.meetingEndedModal),
+      'should not send the attendee of an ended room to a home screen',
+    ).not.toContainText('continue to the home screen');
+    await confirmRedirectClosesBreakout(breakoutUserPage);
   }
 
   async endingRoomsReturnsAudioToMain() {
@@ -592,12 +676,12 @@ export class Join extends Create {
     );
 
     await this.modPage.dragDropSelector(e.moveUser, e.breakoutBox2);
-    await this.modPage.hasText(
-      e.smallToastMsg,
-      e.inviteSentRoom2,
-      `should appear the text "${e.inviteSentRoom2}" on the toast message after dropping the ` +
-        `attendee into the breakout room.`,
-    );
+    const roomLabel = getDefaultLocaleValue('app.createBreakoutRoom.room');
+    const transferToast = getDefaultLocaleValue('app.createBreakoutRoom.removedAndInvitedToast')
+      .replace('{userName}', 'Attendee')
+      .replace('{fromRoomName}', roomLabel.replace('{roomNumber}', '1'))
+      .replace('{toRoomName}', roomLabel.replace('{roomNumber}', '2'));
+    await this.modPage.hasText(e.smallToastMsg, transferToast, 'should report both rooms after moving the attendee');
 
     await this.userPage.hasElement(
       e.modalConfirmButton,
@@ -822,9 +906,12 @@ export class Join extends Create {
     await waitForSlideToSettle(this.modPage);
     // visual assertion
     const wbLocator = await this.modPage.page.locator(e.whiteboard);
+    // the pointer and the focused Media Area button leave a tooltip over the capture
+    const restoreFocus = await prepareForScreenshot(this.modPage);
     await expect(wbLocator).toHaveScreenshot('capture-breakout-whiteboard.png', {
       maxDiffPixels: 1500,
     });
+    await restoreFocus();
   }
 
   async userCanChooseRoom() {

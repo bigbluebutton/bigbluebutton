@@ -18,8 +18,6 @@ public class SessionService {
         getUserSessionWithToken();
     }
 
-    public String getSessionToken() { return sessionToken; }
-
     private void getUserSessionWithToken() {
         if(sessionToken != null) {
             userSession = meetingService.getUserSessionWithSessionToken(sessionToken);

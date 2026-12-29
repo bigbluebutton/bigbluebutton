@@ -76,6 +76,7 @@ import {
   colorWhite,
   colorWhiteBorder,
   listItemBgHover,
+  focusRingColor,
 } from '/imports/ui/stylesheets/styled-components/palette';
 import { smallOnly } from '/imports/ui/stylesheets/styled-components/breakpoints';
 import BaseButton from './base/component';
@@ -203,10 +204,26 @@ const ButtonWrapper = styled(BaseButton)`
   background: none;
   padding: 0 !important;
 
+  ${({ circle }) => circle && `
+    &:focus-visible {
+      border-radius: 50%;
+      outline: ${borderSize} solid ${focusRingColor};
+      outline-offset: ${borderSizeSmall};
+    }
+  `}
+
   &[aria-disabled="true"] > span {
     cursor: not-allowed;
     opacity: .65;
     box-shadow: none;
+  }
+
+  &[aria-disabled="true"]:focus-visible > span {
+    opacity: 1;
+
+    & > * {
+      opacity: .65;
+    }
   }
 
   & > span {
@@ -468,7 +485,7 @@ const ButtonSpan = styled.span`
     color: ${colorGray};
     
     &:focus,
-    .buttonWrapper:focus:not([aria-disabled="true"]) & {
+    .buttonWrapper:focus & {
       color: ${colorGray};
       box-shadow: 0 0 0 1px ${colorControlBorder} !important;
       background-color: ${appsGalleryOutlineColorSurface} !important;
@@ -502,7 +519,7 @@ const ButtonSpan = styled.span`
     background: none !important;
     
     &:focus,
-    .buttonWrapper:focus:not([aria-disabled="true"]) & {
+    .buttonWrapper:focus & {
       color: ${colorWhite};
       box-shadow: 0 0 0 1px ${btnDefaultGhostBorder} !important;
       background-color: ${btnDefaultGhostBg} !important;
@@ -886,6 +903,11 @@ const Button = styled(BaseButton)`
     outline-style: solid;
   }
 
+  &:focus-visible {
+    outline: ${borderSize} solid ${focusRingColor};
+    outline-offset: ${borderSizeSmall};
+  }
+
   &:active {
     background-image: none;
   }
@@ -894,6 +916,14 @@ const Button = styled(BaseButton)`
     cursor: not-allowed;
     opacity: .65;
     box-shadow: none;
+
+    &:focus-visible {
+      opacity: 1;
+
+      & > * {
+        opacity: .65;
+      }
+    }
   }
 
   &,

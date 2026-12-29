@@ -4,6 +4,7 @@ import React, {
 import { defineMessages, useIntl } from 'react-intl';
 import BBBMenu from '/imports/ui/components/common/menu/component';
 import Button from '/imports/ui/components/common/button/component';
+import deviceInfo from '/imports/utils/deviceInfo';
 import { insertBlankPage, insertPages, InsertRequest } from './service';
 import Styled from './styles';
 
@@ -90,6 +91,7 @@ const InsertPagesButton: React.FC<InsertPagesButtonProps> = ({
             aria-label={label}
             label={label}
             tooltipLabel={intl.formatMessage(intlMessages.insertPagesDesc)}
+            avoidAdjacentControls={!deviceInfo.isMobile}
             hideLabel
             color="light"
             circle

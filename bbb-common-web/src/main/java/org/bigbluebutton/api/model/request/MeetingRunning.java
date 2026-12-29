@@ -9,7 +9,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
 
 @ContentTypeConstraint
-public class MeetingRunning extends RequestWithChecksum<MeetingRunning.Params> {
+public class MeetingRunning extends RequestWithChecksum {
 
     public enum Params implements RequestParameters {
         MEETING_ID("meetingID");
@@ -27,10 +27,6 @@ public class MeetingRunning extends RequestWithChecksum<MeetingRunning.Params> {
 
     public MeetingRunning(Checksum checksum, HttpServletRequest servletRequest) {
         super(checksum, servletRequest);
-    }
-
-    public String getMeetingID() {
-        return meetingID;
     }
 
     public void setMeetingID(String meetingID) {

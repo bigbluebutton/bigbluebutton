@@ -6,6 +6,7 @@ import {
   navigationSidebarIconSizeSmallHeight,
 } from '/imports/ui/stylesheets/styled-components/general';
 import {
+  activeFocusRingColor,
   colorGrayIcons,
   colorGrayLightest,
   colorPrimary,
@@ -69,6 +70,12 @@ export const ListItem = styled.div<ListItemProps>`
     background-color: ${colorPrimary} !important;
     > i {
       color: ${colorWhite} !important;
+    }
+
+    &:focus {
+      box-shadow:
+        inset 0 0 0 ${borderSize} ${colorPrimary},
+        inset 0 0 0 calc(2 * ${borderSize}) ${activeFocusRingColor};
     }
   `}
 

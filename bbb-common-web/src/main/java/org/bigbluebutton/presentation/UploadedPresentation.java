@@ -215,10 +215,6 @@ public final class UploadedPresentation {
     return current;
   }
 
-  public void setCurrent(Boolean value) {
-    this.current = value;
-  }
-
   public String getAuthzToken() {
     return authzToken;
   }

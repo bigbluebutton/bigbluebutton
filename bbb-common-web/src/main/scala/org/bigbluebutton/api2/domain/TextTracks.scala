@@ -1,16 +1,13 @@
 package org.bigbluebutton.api2.domain
 
-import java.io.File
 import java.util
 
-case class CaptionsDirPaths(captionsDir: String, inboxDir: String, statusDir: String)
 case class UploadedTrack(
     recordId:     String,
     kind:         String,
     lang:         String,
     label:        String,
     origFilename: String,
-    track:        File,
     trackId:      String,
     inboxDir:     String,
     contentType:  String,

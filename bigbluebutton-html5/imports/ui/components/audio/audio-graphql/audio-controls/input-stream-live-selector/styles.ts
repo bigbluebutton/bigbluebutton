@@ -4,10 +4,10 @@ import { talkingPulse, TALKING_STATIC_RING } from '../talking-pulse';
 import ButtonEmoji from '/imports/ui/components/common/button/button-emoji/ButtonEmoji';
 import Button from '/imports/ui/components/common/button/component';
 import {
+  colorBlueDarkText,
   colorDanger,
   colorGrayDark,
   colorOffWhite,
-  colorPrimary,
   colorSuccess,
   colorWhiteBorder,
 } from '/imports/ui/stylesheets/styled-components/palette';
@@ -56,7 +56,7 @@ export const AudioSettingsOption = {
 };
 
 export const SelectedLabel = {
-  color: colorPrimary,
+  color: colorBlueDarkText,
   backgroundColor: colorOffWhite,
   fontWeight: 'bold',
   paddingLeft: '2.6rem',

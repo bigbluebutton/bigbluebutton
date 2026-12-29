@@ -1,11 +1,13 @@
 import styled from 'styled-components';
-import { colorGrayDark, colorGrayIcons } from '/imports/ui/stylesheets/styled-components/palette';
+import { colorGrayDark, colorGrayLightText } from '/imports/ui/stylesheets/styled-components/palette';
 import { smPaddingX } from '/imports/ui/stylesheets/styled-components/general';
 import { textFontWeight, titlesFontWeight } from '/imports/ui/stylesheets/styled-components/typography';
 import Icon from '/imports/ui/components/common/icon/icon-ts/component';
 import { PluginButtonIcon } from '/imports/ui/components/plugins/plugin-icon/styles';
+import VisuallyHidden from '/imports/ui/components/common/visually-hidden/styles';
 
 const UserNameContainer = styled.div`
+  position: relative;
   display: flex;
   flex-flow: column;
   min-width: 0;
@@ -44,7 +46,7 @@ const UserNameSub = styled.span`
   margin: 0;
   font-size: 0.75rem;
   font-weight: 400;
-  color: ${colorGrayIcons};
+  color: ${colorGrayLightText};
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -87,4 +89,5 @@ export default {
   UserAdditionalInformationIcon,
   SvgContentUserListIcon,
   SvgContentUserListIconMargin,
+  VisuallyHidden: VisuallyHidden.VisuallyHidden,
 };

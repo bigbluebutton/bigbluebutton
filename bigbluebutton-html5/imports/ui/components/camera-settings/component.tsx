@@ -3,6 +3,7 @@ import { defineMessages, useIntl } from 'react-intl';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import MenuItem from '@mui/material/MenuItem';
 import Styled from '/imports/ui/components/profile-settings/styles';
+import { BBBToggle } from '@bigbluebutton/bbb-ui-components-react/Toggle';
 import Tooltip from '/imports/ui/components/common/tooltip/component';
 import VirtualBgSelector from '/imports/ui/components/video-preview/virtual-background/component';
 import { CameraProfileProps, CustomBgParams, WebcamDevice } from '/imports/ui/components/video-preview/hooks/types';
@@ -240,31 +241,18 @@ export const CameraVirtualBackground: React.FC<CameraVirtualBackgroundProps> = (
   const showThumbnails = window.meetingClientSettings.public.virtualBackgrounds?.showThumbnails ?? true;
   const supported = isVirtualBackgroundSupported();
 
-  const switchTitle = (
-    <Styled.SwitchTitle
-      sx={{ margin: 0 }}
-      control={(
-        <Styled.MaterialSwitch
-          sx={{ marginRight: '1rem' }}
-          checked={checked}
-          onChange={(_, isChecked) => onCheckedChange(isChecked)}
-          disabled={disabled || !supported}
-          inputProps={{ 'data-test': 'virtualBackgroundToggle' } as React.InputHTMLAttributes<HTMLInputElement>}
-        />
-      )}
-      label={formatMessage(intlMessages.webcamVirtualBackgroundTitle)}
-    />
-  );
-
   return (
     <>
-      {supported
-        ? switchTitle
-        : (
-          <Tooltip title={formatMessage(intlMessages.webcamVirtualBackgroundDisabledLabel)}>
-            {switchTitle}
-          </Tooltip>
-        )}
+      <BBBToggle
+        checked={checked}
+        onChange={(_, isChecked) => onCheckedChange(isChecked)}
+        disabled={disabled || !supported}
+        slotProps={{ input: { 'data-test': 'virtualBackgroundToggle' } as React.InputHTMLAttributes<HTMLInputElement> }}
+        label={formatMessage(intlMessages.webcamVirtualBackgroundTitle)}
+        tooltipLabel={!supported
+          ? formatMessage(intlMessages.webcamVirtualBackgroundDisabledLabel)
+          : undefined}
+      />
       {checked && (
         <Styled.VirtualBgSelectorBorder>
           <VirtualBgSelector
