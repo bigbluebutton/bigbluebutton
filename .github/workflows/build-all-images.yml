@@ -33,6 +33,7 @@ env:
 # The images get their tags only when both platforms are built.
 # CI_SKIP_BRANCHES is a repository variable with a JSON list of branches: no job
 # runs on one of them or on a pull request into one. Default: [].
+# check-ci-variables.yml fails when one of these three values is not valid.
 jobs:
   targets:
     if: >-

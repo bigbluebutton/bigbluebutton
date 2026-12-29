@@ -3,10 +3,10 @@ name: Check the CI variables
 # Some repository variables hold a JSON list that decides which jobs the other workflows
 # run. GitHub does not complain when it can't use the value, so a typo could turn the tests
 # off in silence. This workflow fails then, and says which variable to fix.
-# It has the push branches of automated-tests.yml and no paths, so it starts on every push
-# and pull request on which a workflow that reads those variables does, and it also runs on
-# the branches of CI_SKIP_BRANCHES. A pull request with conflicts gets it, like the tests,
-# when they are solved.
+# It has the push branches of automated-tests.yml, the tags of build-all-images.yml and no
+# paths, so it starts on every push and pull request on which a workflow that reads those
+# variables does, and it also runs on the branches of CI_SKIP_BRANCHES. A pull request
+# with conflicts gets it, like the tests, when they are solved.
 on:
   push:
     branches:
@@ -14,6 +14,7 @@ on:
       - "v2.[5-9].x-release"
       - "v[3-9].*.x-release"
       - "v[3-9].*.x-develop"
+    tags: ["v*"]
   pull_request:
     types: [opened, synchronize, reopened]
 permissions: {}
@@ -23,7 +24,9 @@ jobs:
     if: >-
       vars.CI_SKIP_BRANCHES != '' ||
       vars.CI_AUTOMATED_TESTS_RUN_ON != '' ||
-      vars.CI_AUTOMATED_TESTS_CACHE_SAVE_ON != ''
+      vars.CI_AUTOMATED_TESTS_CACHE_SAVE_ON != '' ||
+      vars.CI_DOCKER_IMAGES_AMD64_BUILD_ON != '' ||
+      vars.CI_DOCKER_IMAGES_ARM64_BUILD_ON != ''
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
@@ -32,6 +35,8 @@ jobs:
           CI_SKIP_BRANCHES: ${{ vars.CI_SKIP_BRANCHES }}
           CI_AUTOMATED_TESTS_RUN_ON: ${{ vars.CI_AUTOMATED_TESTS_RUN_ON }}
           CI_AUTOMATED_TESTS_CACHE_SAVE_ON: ${{ vars.CI_AUTOMATED_TESTS_CACHE_SAVE_ON }}
+          CI_DOCKER_IMAGES_AMD64_BUILD_ON: ${{ vars.CI_DOCKER_IMAGES_AMD64_BUILD_ON }}
+          CI_DOCKER_IMAGES_ARM64_BUILD_ON: ${{ vars.CI_DOCKER_IMAGES_ARM64_BUILD_ON }}
         run: |
           failed=0
           # check <variable> <what it lists> [<JSON list of the only items it can have, in any case>]
@@ -51,4 +56,8 @@ jobs:
           check CI_SKIP_BRANCHES 'branch names, such as ["v4.0.x-release"]'
           check CI_AUTOMATED_TESTS_RUN_ON "events from $events" "$events"
           check CI_AUTOMATED_TESTS_CACHE_SAVE_ON "events from $events" "$events"
+          # build-all-images.yml has no manual run.
+          events='["push","pull_request"]'
+          check CI_DOCKER_IMAGES_AMD64_BUILD_ON "events from $events" "$events"
+          check CI_DOCKER_IMAGES_ARM64_BUILD_ON "events from $events" "$events"
           exit "$failed"
