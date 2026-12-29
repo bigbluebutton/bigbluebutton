@@ -233,6 +233,11 @@ const PresentationContainer = ({
         });
       Promise.all(promiseImageGet).then(() => {
         presentation.canFetch = true;
+      }).catch((error) => {
+        logger.warn({
+          logCode: 'presentation_slide_preload_failed',
+          extraInfo: { presentationId, errorMessage: error?.message },
+        }, 'failed to preload the next slides');
       });
     }
   }
