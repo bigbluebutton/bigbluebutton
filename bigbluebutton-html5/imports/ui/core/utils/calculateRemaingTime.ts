@@ -30,6 +30,19 @@ export function isNewTimeValid(remainingTime: number, newTimeInSeconds: number) 
   return true;
 }
 
+export type BreakoutDurationProblem = 'belowMinimum' | 'exceedsMeeting' | null;
+
+// Same rules as isNewTimeValid, but the panel needs to know which rule failed:
+// a room that runs past the meeting is a different message from one that is under 5 minutes.
+export function breakoutDurationProblem(
+  durationSeconds: number,
+  remainingSeconds: number,
+): BreakoutDurationProblem {
+  if (exceedsRemainingTime(remainingSeconds, durationSeconds)) return 'exceedsMeeting';
+  if (!isNewTimeValid(remainingSeconds, durationSeconds)) return 'belowMinimum';
+  return null;
+}
+
 export default {
   getRemainingMeetingTime,
   isNewTimeValid,
