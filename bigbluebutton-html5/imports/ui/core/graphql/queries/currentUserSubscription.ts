@@ -13,6 +13,7 @@ subscription userCurrentSubscription {
     ejectReasonCode
     ejected
     reactionEmoji
+    reactionEmojiTime
     extId
     guest
     guestStatus
@@ -67,6 +68,8 @@ subscription userCurrentSubscription {
       spoke
       listenOnly
       deafened
+      floor
+      lastFloorTime
       listenOnlyInputDevice
     }
     userLockSettings {

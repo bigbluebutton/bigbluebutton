@@ -228,6 +228,7 @@ select_permissions:
         - presenter
         - raiseHand
         - reactionEmoji
+        - reactionEmojiTime
         - registeredAt
         - registeredOn
         - role
@@ -287,6 +288,7 @@ select_permissions:
         - presenter
         - raiseHand
         - reactionEmoji
+        - reactionEmojiTime
         - registeredAt
         - registeredOn
         - requestedUnmuteByMod

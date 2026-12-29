@@ -33,8 +33,6 @@ select_permissions:
               - user:
                   isModerator:
                     _eq: true
-              - userId:
-                  _eq: X-Hasura-UserId
               - meetingId:
                   _eq: X-Hasura-NotLockedInMeeting
               - _exists:

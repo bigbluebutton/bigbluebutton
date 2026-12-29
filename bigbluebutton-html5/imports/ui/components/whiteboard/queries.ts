@@ -16,6 +16,7 @@ export interface UserWhiteboardWriteAccess {
   userId: string;
   name: string;
   presenter: boolean;
+  isModerator: boolean;
 }
 
 // Interface for the whiteboard writers subscription
@@ -179,6 +180,8 @@ export const CURRENT_PAGE_ANNOTATIONS_QUERY = gql`query CurrentPageAnnotationsQu
   }
 }`;
 
+// Answered once for the whole meeting: while hideViewersAnnotation is on, a locked viewer gets
+// only the annotations of the moderators from it (see OWN_AND_VISIBLE_ANNOTATIONS_STREAM).
 export const ANNOTATION_HISTORY_STREAM = gql`
   subscription annotationHistoryStream($updatedAt: timestamptz, $pageId: String!) {
     pres_annotation_history_curr_stream(
@@ -191,6 +194,26 @@ export const ANNOTATION_HISTORY_STREAM = gql`
       pageId
       presentationId
       updatedAt
+      userId
+    }
+  }
+`;
+
+// What ANNOTATION_HISTORY_STREAM returns plus the annotations of the current user, even when a lock
+// hides the viewers' annotations. Hasura runs it once per user on every poll, so it is only for
+// the locked viewers who can draw while that lock is on.
+export const OWN_AND_VISIBLE_ANNOTATIONS_STREAM = gql`
+  subscription ownAndVisibleAnnotationsStream($updatedAt: timestamptz, $pageId: String!) {
+    pres_annotation_curr_stream(
+      batch_size: 1000,
+      where: {pageId: {_eq: $pageId}},
+      cursor: {initial_value: {lastUpdatedAt: $updatedAt}, ordering: ASC}
+    ) {
+      annotationId
+      annotationInfo
+      pageId
+      presentationId
+      lastUpdatedAt
       userId
     }
   }

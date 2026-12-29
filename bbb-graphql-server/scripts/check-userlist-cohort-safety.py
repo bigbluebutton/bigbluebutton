@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Guard: the user list must be multiplexed per meeting, never per user.
+"""Guard: the subscriptions every client opens must be multiplexed per meeting, never per user.
 
 Hasura groups live-query subscribers into cohorts by the session variables that
 the permissions of every table touched by the query reference. If any of them
 references a per-user variable (X-Hasura-UserId, X-Hasura-LockedUserId, ...),
 each connected user becomes its own cohort and Hasura re-runs the whole query
-once per user on every poll: the user list cost becomes O(users) per poll,
-O(users^2) per meeting.
+once per user on every poll: the cost becomes O(users) per poll, O(users^2) per
+meeting.
 
-This script walks the `bbb_client` select permissions of `v_user` (the
-`user` root field used by Patched_UserListSubscription, RaisedHandUsers,
+This script walks the `bbb_client` select permissions of ROOT_TABLES (`v_user`
+is the `user` root field used by Patched_UserListSubscription, RaisedHandUsers,
 AudioOnlyUsers, GridUsers, ...), of every table that can be selected through
-its relationships at any depth (`user { cameras { voice } }`), and of every
+their relationships at any depth (`user { cameras { voice } }`), and of every
 table referenced inside those filters (relationship paths and `_exists`), and
 fails if any filter uses a session variable outside MEETING_SCOPED_VARS.
 
@@ -20,14 +20,23 @@ their names. A reachable table without metadata fails the check, because its
 permission cannot be read.
 
 Own-row data ("the current user can always see their own X") must be served
-through `user_current` and its dedicated `v_user_current_*` views instead.
+through `user_current` and its dedicated `v_user_current_*` views instead, or by a
+subscription that only the users who need it open.
 """
 import os
 import sys
 
 import yaml
 
-ROOT_TABLE = "v_user"
+# Tables whose root field every client of a meeting subscribes to
+ROOT_TABLES = [
+    "v_user",
+    "v_user_camera",  # VideoStreams
+    "v_user_reaction",  # getEmojisToRain
+    "v_user_whiteboardWriteAccess",  # whiteboardWriteAccessSubscription
+    "v_user_whiteboardCursorAccess",  # whiteboardCursorAccessSubscription
+    "v_pres_annotation_history_curr",  # annotationHistoryStream
+]
 ROLE = "bbb_client"
 # Variables whose value is the same for every subscriber of a meeting
 # (or depends only on role / lock state), so they never split cohorts per user.
@@ -152,14 +161,15 @@ def main():
     except MetadataError as e:
         print(f"ERROR: {e}")
         return 2
-    if ROOT_TABLE not in tables:
-        print(f"ERROR: {ROOT_TABLE} is not among the tables included by tables.yaml in {tables_dir}")
+    absent = [name for name in ROOT_TABLES if name not in tables]
+    if absent:
+        print(f"ERROR: {', '.join(absent)} not among the tables included by tables.yaml in {tables_dir}")
         return 2
 
-    # (table, follow): follow=True for tables that can be selected (v_user and everything
-    # below its relationships, at any depth), so their relationships are walked too.
+    # (table, follow): follow=True for tables that can be selected (the roots and everything
+    # below their relationships, at any depth), so their relationships are walked too.
     # Tables only referenced inside a filter are checked, but nothing is selected from them.
-    pending = [(ROOT_TABLE, True)]
+    pending = [(name, True) for name in ROOT_TABLES]
     seen, followed, violations, unresolved, missing = set(), set(), [], set(), set()
     while pending:
         name, follow = pending.pop()
@@ -193,34 +203,34 @@ def main():
         print(f"NOTE: {table}.{rel} is not checked ({why}); never select it in a user-root subscription.")
     for (table, rel), why in NOT_FOLLOWED_RELATIONSHIPS.items():
         print(f"NOTE: relationships below {table}.{rel} are not checked ({why}); never select them in a user-root subscription.")
-    print(f"Checked {len(seen)} tables reachable from {ROOT_TABLE} ({ROLE}): {', '.join(sorted(seen))}")
+    print(f"Checked {len(seen)} tables reachable from {', '.join(ROOT_TABLES)} ({ROLE}): {', '.join(sorted(seen))}")
     failed = False
     if missing:
         failed = True
         print()
-        print("ERROR: tables reachable from the user list have no metadata among the files included")
+        print("ERROR: tables reachable from these roots have no metadata among the files included")
         print("by tables.yaml, so their permission cannot be checked.")
         for name in sorted(missing):
             print(f"  - {name}")
     if unresolved:
         failed = True
         print()
-        print("ERROR: cannot resolve the target table of relationships reachable from the user list.")
+        print("ERROR: cannot resolve the target table of relationships reachable from these roots.")
         print("Declare them with manual_configuration so their permission can be checked.")
         for table, rel, fname in sorted(unresolved):
             print(f"  - {table}.{rel} ({fname})")
     if violations:
         failed = True
         print()
-        print("ERROR: per-user session variables found in permissions reachable from the user list.")
-        print("Every connected user becomes a separate Hasura cohort and the user list query is")
+        print("ERROR: per-user session variables found in permissions reachable from these roots.")
+        print("Every connected user becomes a separate Hasura cohort and the query is")
         print("re-executed once per user on every poll. Serve own-row data through user_current")
         print("(v_user_current_* views) instead.")
         for name, fname, bad in violations:
             print(f"  - {name} ({fname}): {', '.join(bad)}")
     if failed:
         return 1
-    print("OK: the user list stays multiplexed per meeting.")
+    print("OK: these subscriptions stay multiplexed per meeting.")
     return 0
 
 
