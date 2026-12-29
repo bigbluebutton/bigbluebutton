@@ -238,7 +238,6 @@ Permission: Restricted by Lock Settings
 - `userId`
 ### Relationships:
 - `cameras: Array` **Type user_list_camera** (same fields as [user_camera](#type-user_camera), meeting-scoped permission: never filtered by the current user)
-- `connectionStatus: Object` [Type user_connectionstatus](#type-user_connectionstatus)
 - `lastBreakoutRoom: Object` [Type breakoutRoom_user](#type-breakoutroom_user)
 - `lastBreakoutRoomAssigned: Object` [Type breakoutRoom_user](#type-breakoutroom_user)
 - `meeting: Object` [Type meeting](#type-meeting)
