@@ -30,7 +30,7 @@ test.describe.parallel('Audio', { tag: ['@ci', '@media'] }, () => {
   });
 
   // https://docs.bigbluebutton.org/3.0/testing/release-testing/#join-audio-automated
-  test('Join audio with Microphone', async () => {
+  test('Join audio with Microphone', { tag: '@cluster' }, async () => {
     await audio.joinMicrophone();
   });
 
@@ -95,7 +95,7 @@ test.describe.parallel('Audio', { tag: ['@ci', '@media'] }, () => {
   });
 });
 
-test.describe.parallel('Echo test through the server', { tag: '@ci' }, () => {
+test.describe.parallel('Echo test through the server', { tag: ['@ci', '@cluster'] }, () => {
   // joining audio crashes the client, as AudioManager.joinEchoTest() is called without the { muted } it destructures
   test(
     'Not hearing the echo leads to the audio settings and back',
@@ -113,7 +113,7 @@ test.describe.parallel('Echo test through the server', { tag: '@ci' }, () => {
   );
 });
 
-test.describe.parallel('Audio reception', { tag: ['@ci', '@media'] }, () => {
+test.describe.parallel('Audio reception', { tag: ['@ci', '@media', '@cluster'] }, () => {
   test('Listener receives the speaker audio', async ({ browser, context, page }, testInfo) => {
     await trackPeerConnections(context);
     const audio = new Audio(browser, context);

@@ -15,14 +15,14 @@ import {
 
 test.describe.parallel('Chat', { tag: '@ci' }, () => {
   // https://docs.bigbluebutton.org/3.0/testing/release-testing/#public-message-automated
-  test('Send public message', async ({ browser, context, page }, testInfo) => {
+  test('Send public message', { tag: '@cluster' }, async ({ browser, context, page }, testInfo) => {
     const chat = new Chat(browser, context);
     await chat.initPages(page, testInfo);
     await chat.sendPublicMessage();
   });
 
   // https://docs.bigbluebutton.org/3.0/testing/release-testing/#private-message-automated
-  test('Send private message', async ({ browser, context, page }, testInfo) => {
+  test('Send private message', { tag: '@cluster' }, async ({ browser, context, page }, testInfo) => {
     const chat = new Chat(browser, context);
     await chat.initPages(page, testInfo);
     await chat.sendPrivateMessage();
@@ -94,12 +94,16 @@ test.describe.parallel('Chat', { tag: '@ci' }, () => {
     await chat.lateJoinerLoadsOlderMessages();
   });
 
-  test('Late joiner loads messages in server sequence', async ({ browser, context, page }, testInfo) => {
-    linkIssue(26134);
-    const chat = new Chat(browser, context);
-    await chat.initModPage(page, { testInfo });
-    await chat.lateJoinerLoadsMessagesInSequence();
-  });
+  test(
+    'Late joiner loads messages in server sequence',
+    { tag: '@cluster' },
+    async ({ browser, context, page }, testInfo) => {
+      linkIssue(26134);
+      const chat = new Chat(browser, context);
+      await chat.initModPage(page, { testInfo });
+      await chat.lateJoinerLoadsMessagesInSequence();
+    },
+  );
 
   // https://docs.bigbluebutton.org/3.0/testing/release-testing/#sending-empty-chat-message-automated
   test('Not able to send an empty message', async ({ browser, context, page }, testInfo) => {

@@ -35,7 +35,7 @@ test.describe.parallel('Whiteboard tools', { tag: '@ci' }, () => {
     test.skip(browserName !== 'chromium', 'Drawing visual regression tests are enabled only for Chromium');
   });
 
-  test('Draw rectangle', async ({ browser, context, page }, testInfo) => {
+  test('Draw rectangle', { tag: '@cluster' }, async ({ browser, context, page }, testInfo) => {
     const rectangle = new DrawShape(browser, context);
     await rectangle.initModPage(page, { testInfo });
     await rectangle.initUserPage(context, { testInfo });
@@ -77,7 +77,7 @@ test.describe.parallel('Whiteboard tools', { tag: '@ci' }, () => {
     await pencil.drawShape(e.wbPencilShape, 'pencil', e.wbDraw);
   });
 
-  test('Type text', async ({ browser, context, page }, testInfo) => {
+  test('Type text', { tag: '@cluster' }, async ({ browser, context, page }, testInfo) => {
     const textShape = new TextShape(browser, context);
     await textShape.initModPage(page, { testInfo });
     await textShape.initUserPage(context, { testInfo });
@@ -159,7 +159,7 @@ test.describe.parallel('Whiteboard tools', { tag: '@ci' }, () => {
     await tools.redo();
   });
 
-  test('Real time text typing', async ({ browser, context, page }, testInfo) => {
+  test('Real time text typing', { tag: '@cluster' }, async ({ browser, context, page }, testInfo) => {
     const textShape = new TextShape(browser, context);
     await textShape.initModPage(page, { testInfo });
     await textShape.initUserPage(context, { testInfo });
@@ -424,7 +424,7 @@ test.describe.parallel('Whiteboard tools', { tag: '@ci' }, () => {
   });
 });
 
-test.describe.parallel('Multi-user whiteboard', { tag: '@ci' }, () => {
+test.describe.parallel('Multi-user whiteboard', { tag: ['@ci', '@cluster'] }, () => {
   test('Viewer annotation reaches the presenter and other viewers and stays after access is removed', async ({
     browser,
     context,

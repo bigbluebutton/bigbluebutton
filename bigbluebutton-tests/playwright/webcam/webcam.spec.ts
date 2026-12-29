@@ -15,7 +15,7 @@ const launchWithFakeDeviceCamera = (browser: Browser) => browser.browserType().l
 
 test.describe.parallel('Webcam', { tag: ['@ci', '@media'] }, () => {
   // https://docs.bigbluebutton.org/3.0/testing/release-testing/#joining-webcam-automated
-  test('Shares webcam', async ({ browser, page }, testInfo) => {
+  test('Shares webcam', { tag: '@cluster' }, async ({ browser, page }, testInfo) => {
     const webcam = new Webcam(browser, page);
     await webcam.init(true, { testInfo });
     await webcam.share();
@@ -27,7 +27,7 @@ test.describe.parallel('Webcam', { tag: ['@ci', '@media'] }, () => {
     await webcam.checksContent();
   });
 
-  test('Viewer receives the shared webcam', async ({ browser, context, page }, testInfo) => {
+  test('Viewer receives the shared webcam', { tag: '@cluster' }, async ({ browser, context, page }, testInfo) => {
     await trackPeerConnections(context);
     const webcam = new MultiUsers(browser, context);
     await webcam.initModPage(page, { testInfo });

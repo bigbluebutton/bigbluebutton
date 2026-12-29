@@ -2,6 +2,7 @@ import { expect } from '@playwright/test';
 
 import { ELEMENT_WAIT_LONGER_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
+import { getGraphqlWebsocketUrl } from '../core/helpers';
 import { test } from '../core/setup/fixtures';
 import { MultiUsers } from '../user/multiusers';
 
@@ -30,9 +31,9 @@ type SubmitResult = {
 // the page session, submits an annotation on the current page carrying
 // targetUserId as author, and reads the persisted author back from
 // pres_annotation_curr. Returns the submitter's own id and what got stored.
-type SubmitArgs = { targetUserId: string; reuseAnnotationId?: string };
+type SubmitArgs = { targetUserId: string; reuseAnnotationId?: string; graphqlWebsocketUrl: string };
 
-function browserSubmitAs({ targetUserId, reuseAnnotationId }: SubmitArgs): Promise<SubmitResult> {
+function browserSubmitAs({ targetUserId, reuseAnnotationId, graphqlWebsocketUrl }: SubmitArgs): Promise<SubmitResult> {
   return new Promise<SubmitResult>((resolve, reject) => {
     const sessionToken = sessionStorage.getItem('sessionToken');
     const clientSessionUUID = sessionStorage.getItem('clientSessionUUID') || 'author-binding-probe';
@@ -41,7 +42,7 @@ function browserSubmitAs({ targetUserId, reuseAnnotationId }: SubmitArgs): Promi
       return;
     }
 
-    const ws = new WebSocket(`wss://${window.location.host}/graphql`, 'graphql-transport-ws');
+    const ws = new WebSocket(graphqlWebsocketUrl, 'graphql-transport-ws');
     const annotationId = reuseAnnotationId ?? `shape:${Math.random().toString(36).slice(2, 14)}`;
     // per-call marker so the read-back waits for THIS submit (matters when updating an existing shape)
     const probe = `author-binding-${Math.random().toString(36).slice(2, 10)}`;
@@ -192,7 +193,7 @@ function browserSubmitAs({ targetUserId, reuseAnnotationId }: SubmitArgs): Promi
 }
 
 // read a page's own current user id (used to obtain the victim's real id)
-function browserOwnUserId(): Promise<string> {
+function browserOwnUserId(graphqlWebsocketUrl: string): Promise<string> {
   return new Promise<string>((resolve, reject) => {
     const sessionToken = sessionStorage.getItem('sessionToken');
     const clientSessionUUID = sessionStorage.getItem('clientSessionUUID') || 'whoami-probe';
@@ -200,7 +201,7 @@ function browserOwnUserId(): Promise<string> {
       reject(new Error('no sessionToken'));
       return;
     }
-    const ws = new WebSocket(`wss://${window.location.host}/graphql`, 'graphql-transport-ws');
+    const ws = new WebSocket(graphqlWebsocketUrl, 'graphql-transport-ws');
     const timer = setTimeout(() => {
       try {
         ws.close();
@@ -251,7 +252,7 @@ function browserOwnUserId(): Promise<string> {
   });
 }
 
-test.describe('Whiteboard annotation authorship binding', { tag: '@ci' }, () => {
+test.describe('Whiteboard annotation authorship binding', { tag: ['@ci', '@cluster'] }, () => {
   test('binds annotation author to the submitter, not a forged participant id', async ({
     browser,
     context,
@@ -262,12 +263,13 @@ test.describe('Whiteboard annotation authorship binding', { tag: '@ci' }, () => 
     await m.initUserPage(context, { testInfo });
     await m.modPage.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
     await m.userPage.waitForSelector(e.whiteboard, ELEMENT_WAIT_LONGER_TIME);
+    const graphqlWebsocketUrl = await getGraphqlWebsocketUrl();
 
     // the victim is the second real participant (its id survives the user join in the view)
-    const victimId = await m.userPage.page.evaluate(browserOwnUserId);
+    const victimId = await m.userPage.page.evaluate(browserOwnUserId, graphqlWebsocketUrl);
 
     // R1: moderator (submitter) forges an annotation attributed to the victim
-    const forged = await m.modPage.page.evaluate(browserSubmitAs, { targetUserId: victimId });
+    const forged = await m.modPage.page.evaluate(browserSubmitAs, { targetUserId: victimId, graphqlWebsocketUrl });
     expect(forged.targetUserId, 'sanity: forging the victim id').toBe(victimId);
     expect(forged.persistedAuthor, 'the annotation must be persisted and visible to participants').not.toBeNull();
     expect(forged.persistedAuthor, 'forged authorship must be rebound to the authenticated submitter').toBe(
@@ -280,7 +282,10 @@ test.describe('Whiteboard annotation authorship binding', { tag: '@ci' }, () => 
     expect(forged.persistedCreator, 'the victim must never be marked as creator').not.toBe(victimId);
 
     // R3 negative control: a legitimate self-authored annotation is still stored and attributed correctly
-    const legit = await m.modPage.page.evaluate(browserSubmitAs, { targetUserId: forged.submitterId });
+    const legit = await m.modPage.page.evaluate(browserSubmitAs, {
+      targetUserId: forged.submitterId,
+      graphqlWebsocketUrl,
+    });
     expect(legit.persistedAuthor, 'legitimate drawing must remain attributed to its author').toBe(legit.submitterId);
     expect(legit.persistedCreator, 'legitimate meta.createdBy must remain the author').toBe(legit.submitterId);
 
@@ -288,6 +293,7 @@ test.describe('Whiteboard annotation authorship binding', { tag: '@ci' }, () => 
     const updated = await m.modPage.page.evaluate(browserSubmitAs, {
       targetUserId: victimId,
       reuseAnnotationId: legit.annotationId,
+      graphqlWebsocketUrl,
     });
     expect(updated.annotationId, 'sanity: the update targeted the existing shape').toBe(legit.annotationId);
     expect(updated.persistedCreator, 'an update must not re-attribute the creator').toBe(legit.submitterId);
