@@ -679,8 +679,9 @@ if [[ $PORT_RANGE ]]; then
         if [ ! -f $WEBRTC_SFU_ETC_CONFIG ]; then
             touch $WEBRTC_SFU_ETC_CONFIG
         fi
-        yq-go e -i ".mediasoup.worker.rtcMinPort = \"$START_PORT\"" $WEBRTC_SFU_ETC_CONFIG
-        yq-go e -i ".mediasoup.worker.rtcMaxPort = \"$END_PORT\"" $WEBRTC_SFU_ETC_CONFIG
+        # Unquoted: mediasoup ignores these when they are strings.
+        yq-go e -i ".mediasoup.worker.rtcMinPort = $START_PORT" $WEBRTC_SFU_ETC_CONFIG
+        yq-go e -i ".mediasoup.worker.rtcMaxPort = $END_PORT" $WEBRTC_SFU_ETC_CONFIG
 
         if [ -f $WEBRTC_RECORDER_DEFAULT_CONFIG ]; then
             yq-go e -i ".webrtc.rtcMinPort = \"$START_PORT\"" $WEBRTC_RECORDER_DEFAULT_CONFIG
