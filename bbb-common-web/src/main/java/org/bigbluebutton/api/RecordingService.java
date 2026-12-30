@@ -49,7 +49,9 @@ public interface RecordingService {
 
     // Construct page using offset and limit parameters
     default <T> Page<T> listToPage(List<T> list, int offset, Pageable pageable) {
+        offset = Math.min(offset, list.size());
         int end = (int) (Math.min((offset + pageable.getPageSize()), list.size()));
-        return new PageImpl<>(list.subList(offset, end), pageable, list.size());
+        // Unpaged, as PageImpl would adjust the total using the pageable's offset, which is always 0
+        return new PageImpl<>(list.subList(offset, end), Pageable.unpaged(), list.size());
     }
 }
