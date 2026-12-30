@@ -315,7 +315,7 @@ const legacyFilterRecordOverrides = (audioFilterStorage: 'session' | 'local'): C
 };
 
 // Must run before initModPage(), so the client finds the record when it boots.
-const seedLegacyFilterRecord = (page: Page): Promise<void> =>
+const seedLegacyFilterRecord = (page: Page): Promise<unknown> =>
   page.addInitScript((record) => {
     window.localStorage.setItem('BBBchanged_settings_application', JSON.stringify(record));
   }, LEGACY_FILTER_RECORD);

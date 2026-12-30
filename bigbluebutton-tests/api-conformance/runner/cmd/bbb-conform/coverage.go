@@ -117,6 +117,8 @@ func cmdCoverage(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "warning: %d Groovy closure(s) keep their class names: give --sources for their source roots\n", unresolved)
 	}
 	if len(lost) > 0 {
+		// CI's coverage step reads this line for its annotation
+		// (.github/workflows/automated-tests.yml): keep its start.
 		fmt.Fprintf(stdout, "warning: %d method(s) the baseline reached aren't reached now (the allowance is %d):\n", len(lost), *allowance)
 		for _, id := range lost {
 			fmt.Fprintf(stdout, "  %s\n", id)

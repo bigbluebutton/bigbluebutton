@@ -8,10 +8,19 @@ import { ChatEvents } from '/imports/ui/core/enums/chat';
 import Tooltip from '/imports/ui/components/common/tooltip/container';
 import { getFirstVisibleLineHtml } from '/imports/ui/components/chat/chat-graphql/service';
 import Auth from '/imports/ui/services/auth';
+import AttachmentPreview from '../chat-message-list/page/chat-message/message-content/attachments/preview/component';
+import { parseAttachments } from '../chat-message-list/page/chat-message/message-content/attachments/service';
+import VisuallyHiddenStyles from '/imports/ui/components/common/visually-hidden/styles';
+
+const { VisuallyHidden } = VisuallyHiddenStyles;
 
 const intlMessages = defineMessages({
   cancel: {
     id: 'app.chat.toolbar.reply.cancel',
+    description: '',
+  },
+  replyingTo: {
+    id: 'app.chat.reply.replyingTo',
     description: '',
   },
 });
@@ -22,12 +31,13 @@ const ChatReplyIntention = () => {
   const [username, setUsername] = useState<string>();
   const [message, setMessage] = useState<string>();
   const [sequence, setSequence] = useState<number>();
+  const [messageMetadata, setMessageMetadata] = useState<string>();
   const intl = useIntl();
   const { animations } = useSettings(SETTINGS.APPLICATION) as {
     animations: boolean;
   };
 
-  const hidden = !username || !message;
+  const hidden = !username || (!message && parseAttachments(messageMetadata).length === 0);
 
   useEffect(() => {
     const handleReplyIntention = (e: Event) => {
@@ -35,6 +45,7 @@ const ChatReplyIntention = () => {
         setUsername(e.detail.username);
         setMessage(e.detail.message);
         setSequence(e.detail.sequence);
+        setMessageMetadata(e.detail.messageMetadata);
       }
     };
 
@@ -43,6 +54,7 @@ const ChatReplyIntention = () => {
         setUsername(undefined);
         setMessage(undefined);
         setSequence(undefined);
+        setMessageMetadata(undefined);
       }
     };
 
@@ -87,7 +99,13 @@ const ChatReplyIntention = () => {
         );
       }}
     >
-      <Styled.Message>
+      <Styled.Message id={hidden ? undefined : 'chat-reply-intention-desc'}>
+        {!hidden && (
+          <VisuallyHidden>
+            {intl.formatMessage(intlMessages.replyingTo, { userName: username })}
+          </VisuallyHidden>
+        )}
+        <AttachmentPreview messageMetadata={messageMetadata} />
         <Styled.HtmlContent
           // eslint-disable-next-line react/no-danger
           dangerouslySetInnerHTML={{ __html: getFirstVisibleLineHtml(message || '') }}

@@ -17,7 +17,7 @@ set -eu
 ALL="bbb-web bbb-apps-akka bbb-graphql-server bbb-graphql-middleware bbb-graphql-actions"
 # What the five build from (build/package-names.inc.sh), the parts of build/
 # their builds use, and the release file the version comes from.
-SOURCES="build/setup-inside-docker.sh build/package-names.inc.sh build/opts-global.sh
+SOURCES="build/setup-inside-docker.sh build/sbt-repositories build/package-names.inc.sh build/opts-global.sh
 	build/deb-helper.sh build/packages-template/bbb-web build/packages-template/bbb-apps-akka
 	build/packages-template/bbb-graphql-server build/packages-template/bbb-graphql-middleware
 	build/packages-template/bbb-graphql-actions bigbluebutton-config/bigbluebutton-release

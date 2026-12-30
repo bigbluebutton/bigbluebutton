@@ -25,10 +25,25 @@ env:
   TAG: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.number) || github.ref_name }}
   PUSH: ${{ github.event_name != 'pull_request' && github.repository == 'bigbluebutton/bigbluebutton' }}
 
+# The top of this file says what is built by default. Two repository variables
+# choose the events that build each platform. Each one is a JSON list of GitHub
+# event names, where a tag is also a push and [] means never.
+# - CI_DOCKER_IMAGES_AMD64_BUILD_ON. Default: ["push","pull_request"]
+# - CI_DOCKER_IMAGES_ARM64_BUILD_ON. Default: ["push"]
+# The images get their tags only when both platforms are built.
+# CI_SKIP_BRANCHES is a repository variable with a JSON list of branches: no job
+# runs on one of them or on a pull request into one. Default: [].
+# check-ci-variables.yml fails when one of these three values is not valid.
 jobs:
   targets:
+    if: >-
+      !contains(fromJSON(vars.CI_SKIP_BRANCHES || '[]'), github.base_ref || github.ref_name) &&
+      (contains(fromJSON(vars.CI_DOCKER_IMAGES_AMD64_BUILD_ON || '["push","pull_request"]'), github.event_name) ||
+      contains(fromJSON(vars.CI_DOCKER_IMAGES_ARM64_BUILD_ON || '["push"]'), github.event_name))
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
     outputs:
+      amd64: ${{ contains(fromJSON(vars.CI_DOCKER_IMAGES_AMD64_BUILD_ON || '["push","pull_request"]'), github.event_name) }}
+      arm64: ${{ contains(fromJSON(vars.CI_DOCKER_IMAGES_ARM64_BUILD_ON || '["push"]'), github.event_name) }}
       targets: ${{ steps.list.outputs.targets }}
       client-build: ${{ steps.version.outputs.client-build }}
       version: ${{ steps.version.outputs.version }}
@@ -65,7 +80,7 @@ jobs:
       fail-fast: false
       matrix:
         target: ${{ fromJSON(needs.targets.outputs.targets) }}
-        platform: ${{ fromJSON(github.event_name == 'pull_request' && '["amd64"]' || '["amd64", "arm64"]') }}
+        platform: ${{ fromJSON(needs.targets.outputs.arm64 != 'true' && '["amd64"]' || needs.targets.outputs.amd64 != 'true' && '["arm64"]' || '["amd64", "arm64"]') }}
     steps:
       - uses: actions/checkout@v5
 
@@ -100,7 +115,9 @@ jobs:
 
   merge:
     needs: [targets, build]
-    if: github.event_name != 'pull_request' && github.repository == 'bigbluebutton/bigbluebutton'
+    if: >-
+      github.event_name != 'pull_request' && github.repository == 'bigbluebutton/bigbluebutton' &&
+      needs.targets.outputs.amd64 == 'true' && needs.targets.outputs.arm64 == 'true'
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
     env:
       VERSION: ${{ needs.targets.outputs.version }}

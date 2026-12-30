@@ -1,24 +1,72 @@
-name: cleanup caches after PR merge
+name: cleanup caches of closed pull requests
+# Deletes the Actions cache entries saved under refs/pull/<N>/merge by pull requests that are closed
+# (merged or not). Run once a day, and by hand with workflow_dispatch (dry_run only lists them).
+#
+# It replaces a cleanup that ran on pull_request closed: the token of a pull request from a fork is
+# read-only there (HTTP 403 on every delete, hidden by set +e), and pull_request_target, which would
+# give it write access, is blocked on public repositories unless an Actions event policy allows it
+# (see the note in sync-v4.0-into-v4.1.yml): its runs have been failing at startup since 2026-12-03.
+#
+# Nothing from a pull request is checked out or run: only the cache listing and the pull request
+# state are read. A failed listing, a failed state lookup or a failed delete fails the run, so a
+# sweep that cleaned nothing cannot end green. An entry that is already gone (HTTP 404) is not an
+# error.
 on:
-  pull_request:
-    types: [closed]
+  schedule:
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only list the entries that would be deleted"
+        type: boolean
+        default: false
 jobs:
-  cleanup:
-    if: github.event.pull_request.merged == true
+  sweep:
+    if: github.event_name != 'schedule' || github.repository == 'bigbluebutton/bigbluebutton'
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
     permissions:
       actions: write   # required to delete caches
+      pull-requests: read
     steps:
-      - name: Delete PR caches
+      - name: Delete the caches of closed pull requests
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          BRANCH: refs/pull/${{ github.event.pull_request.number }}/merge
+          DRY_RUN: ${{ inputs.dry_run }}
         run: |
-          echo "Listing caches for $BRANCH"
-          IDS=$(gh cache list --ref "$BRANCH" --limit 100 --json id --jq '.[].id')
-          set +e
-          for id in $IDS; do
-            gh cache delete "$id"
+          set -uo pipefail
+          # The whole listing is read before anything is deleted: if it fails, nothing is deleted.
+          entries=$(gh api --paginate "repos/$GH_REPO/actions/caches?per_page=100" \
+            --jq '.actions_caches[] | select(.ref | test("^refs/pull/[0-9]+/merge$")) | [.id, (.ref | split("/")[2]), .size_in_bytes] | @tsv') \
+            || { echo "::error::Could not list the caches"; exit 1; }
+          failed=0
+          deleted=0
+          bytes=0
+          for pr in $(printf '%s\n' "$entries" | cut -f2 | sort -un); do
+            [ -n "$pr" ] || continue
+            if ! state=$(gh api "repos/$GH_REPO/pulls/$pr" --jq .state); then
+              echo "::error::Could not read the state of pull request $pr; its caches were not touched"
+              failed=$((failed + 1))
+              continue
+            fi
+            [ "$state" = "closed" ] || continue
+            while IFS=$'\t' read -r id _ size; do
+              if [ "$DRY_RUN" = "true" ]; then
+                echo "Would delete cache $id of pull request $pr ($size bytes)"
+                deleted=$((deleted + 1)); bytes=$((bytes + size))
+                continue
+              fi
+              if out=$(gh api -X DELETE "repos/$GH_REPO/actions/caches/$id" 2>&1); then
+                deleted=$((deleted + 1)); bytes=$((bytes + size))
+              elif printf '%s' "$out" | grep -q 'HTTP 404'; then
+                echo "Cache $id of pull request $pr is already gone"
+              else
+                echo "::error::Failed to delete cache $id of pull request $pr: $out"
+                failed=$((failed + 1))
+              fi
+            done < <(printf '%s\n' "$entries" | awk -F'\t' -v pr="$pr" '$2 == pr')
           done
-          echo "Cleanup done."
+          if [ "$DRY_RUN" = "true" ]; then mode="would be deleted"; else mode="deleted"; fi
+          echo "Entries $mode: $deleted ($bytes bytes), failures: $failed"
+          [ "$failed" -eq 0 ]

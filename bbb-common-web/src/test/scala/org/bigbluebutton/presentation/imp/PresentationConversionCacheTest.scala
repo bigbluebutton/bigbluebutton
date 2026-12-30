@@ -76,7 +76,6 @@ class PresentationConversionCacheTest extends AnyFlatSpec with Matchers with Bef
   }
 
   override def afterEach(): Unit = {
-    if (processor != null) processor.stop()
     new ServiceUtils().setMeetingService(null)
     FileUtils.deleteQuietly(presDir)
   }

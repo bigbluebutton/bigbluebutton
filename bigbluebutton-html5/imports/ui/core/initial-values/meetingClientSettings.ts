@@ -13,6 +13,11 @@ export const LIVEKIT_AUDIO_PUBLISH_OPTIONS: TrackPublishOptions = {
 
 export const meetingClientSettingsInitialValues: MeetingClientSettings = {
   public: {
+    fileUpload: {
+      maxFileSizeKb: 5120,
+      maxConcurrentUploads: 2,
+      uploadTimeoutMs: 120000,
+    },
     app: {
       terminateAndRetryConnection: 30000,
       mobileFontSize: '16px',
@@ -20,6 +25,9 @@ export const meetingClientSettingsInitialValues: MeetingClientSettings = {
       autoJoin: true,
       preFlight: {
         enabled: false,
+        roomModes: {
+          enabled: false,
+        },
       },
       listenOnlyMode: true,
       forceListenOnly: false,
@@ -520,12 +528,15 @@ export const meetingClientSettingsInitialValues: MeetingClientSettings = {
       enabled: true,
       allowCustomResponseInput: true,
       maxCustom: 5,
-      maxTypedAnswerLength: 45,
+      maxQuestionLength: 500,
+      maxOptionLength: 100,
+      maxTypedAnswerLength: 100,
       chatMessage: true,
       quickPollConfirmationStep: true,
       quiz: {
         enabled: true,
         quickPollCorrectAnswerSuffix: '__',
+        answerConfirmationStep: true,
       },
     },
     captions: {
@@ -623,9 +634,14 @@ export const meetingClientSettingsInitialValues: MeetingClientSettings = {
       enabled: true,
       itemsPerPage: 100,
       enableSaveAndCopyPublicChat: true,
+      clearPublicChatConfirmationStep: true,
       startClosed: false,
       min_message_length: 1,
       max_message_length: 5000,
+      maxAttachmentsPerMessage: 10,
+      imageAttachments: {
+        enabled: false,
+      },
       type_system: 'SYSTEM_MESSAGE',
       type_public: 'PUBLIC_ACCESS',
       type_private: 'PRIVATE_ACCESS',

@@ -8,6 +8,7 @@ export interface ToolbarEntry {
   onClick: React.MouseEventHandler;
   dataTest: string;
   label: string;
+  ariaLabel?: string;
   key: string;
   disabled?: boolean;
 }

@@ -4,7 +4,10 @@
 # - the delay is 0, which keeps it;
 # - the meeting is recorded and its recording hasn't been archived yet:
 #   bbb-web looks again every minute until record-and-playback marks it
-#   archived (on Tier 1 nothing does), for up to a day.
+#   archived (on Tier 1 nothing does), for up to a day. On a full install
+#   it is archived once the meeting ends, and the data goes after the
+#   delay, so that variant needs a server that processes no recordings
+#   (recordings-unprocessed).
 id: end.dashboard.kept
 title: An ended meeting's learning-dashboard data is kept when ${why}
 endpoint: end
@@ -13,7 +16,7 @@ tags: [slow]
 requires: [akka, bus, fs]
 variants:
   - {id: delay-0, vars: {why: the cleanup delay is 0, minutes: "0", record: "false"}}
-  - {id: recorded, vars: {why: its recording awaits archiving, minutes: "1", record: "true"}}
+  - {id: recorded, vars: {why: its recording awaits archiving, minutes: "1", record: "true"}, requires: [recordings-unprocessed]}
 steps:
   - call: create
     params: {meetingID: "${uid}", name: Dashboard, record: "${record}", learningDashboardCleanupDelayInMinutes: "${minutes}"}

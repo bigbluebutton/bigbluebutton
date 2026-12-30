@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Route connection-graphql-authz, JSON",
+  "description": "Every recorded answer of this shape, as the recordings hold it: normalized, so masked values read <time>, <random> and so on. Made by bbb-conform schemas from the recordings: record the cases again and run it, rather than edit this file.",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/success"
+    }
+  ],
+  "$defs": {
+    "success": {
+      "type": "object",
+      "properties": {
+        "X-Currently-Online": {
+          "type": "string",
+          "enum": [
+            "true",
+            "false"
+          ]
+        },
+        "X-MeetingId": {
+          "type": "string",
+          "enum": [
+            "<sha1(meetingID)>-<time>"
+          ]
+        },
+        "X-Moderator": {
+          "type": "string",
+          "enum": [
+            "true",
+            "false"
+          ]
+        },
+        "X-Presenter": {
+          "type": "string",
+          "enum": [
+            "true",
+            "false"
+          ]
+        },
+        "X-UserId": {
+          "type": "string"
+        },
+        "response": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "response"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

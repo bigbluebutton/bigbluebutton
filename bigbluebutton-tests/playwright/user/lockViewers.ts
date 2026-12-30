@@ -20,6 +20,7 @@ import {
   recordToasts,
   setPresentationPermission,
   talkingIndicatorLocator,
+  userListRowOf,
 } from './util';
 
 export class LockViewers extends MultiUsers {
@@ -614,7 +615,7 @@ export class LockViewers extends MultiUsers {
     await this.userPage.hasElementDisabled(e.chatBox, 'should disable the public chat for the first attendee');
     await this.userPage2.hasElementDisabled(e.chatBox, 'should disable the public chat for the second attendee');
 
-    const attendeeRow = this.modPage.page.locator(`${e.userListItem}[aria-label="${this.userPage.username}"]`);
+    const attendeeRow = this.modPage.page.locator(userListRowOf(this.userPage.username));
     await attendeeRow.locator(e.moreOptionsUserItemButton).click();
     const lockToggle = this.modPage.page.locator(`${e.unlockUserButton}:visible`).first();
     await expect(lockToggle, 'should offer to unlock the first attendee').toHaveText(
@@ -668,6 +669,14 @@ export class LockViewers extends MultiUsers {
   }
 
   async presenterPolicyModeratorOnly() {
+    await openLockViewers(this.modPage);
+    await this.modPage.waitAndClick(e.presentationPermissionsTab);
+    await expect(
+      this.modPage.page.getByRole('combobox', { name: 'Presentation Policy', exact: true }),
+      'should name the presentation policy select',
+    ).toHaveAccessibleDescription('Configure how presentation rights are managed in the session.');
+    await this.modPage.waitAndClick(e.cancelLockSettings);
+    await this.modPage.wasRemoved(e.cancelLockSettings, 'should close the lock viewers modal');
     await setPresentationPermission(this.modPage, e.presModeratorOnly);
     // Moderator should see a notification that presenter requests are disabled
     await this.modPage.hasText(

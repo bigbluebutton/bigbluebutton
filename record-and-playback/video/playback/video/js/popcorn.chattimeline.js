@@ -4,8 +4,8 @@
 function sanitizeChatHTML(html) {
   var temp = document.createElement('div');
   temp.innerHTML = html;
-  var allowedTags = ['a', 'br'];
-  var allowedAttrs = { 'a': ['href', 'target', 'rel'] };
+  var allowedTags = ['a', 'br', 'img'];
+  var allowedAttrs = { 'a': ['href', 'target', 'rel', 'download'], 'img': ['src', 'alt'] };
   function sanitize(node) {
     var children = Array.from(node.childNodes);
     for (var c = 0; c < children.length; c++) {
@@ -30,6 +30,12 @@ function sanitizeChatHTML(html) {
             var href = child.getAttribute('href').replace(/\s/g, '').toLowerCase();
             if (href.startsWith('javascript:') || href.startsWith('data:')) {
               child.removeAttribute('href');
+            }
+          }
+          if (child.tagName.toLowerCase() === 'img') {
+            var src = child.getAttribute('src') || '';
+            if (!/^file-uploads\/[a-f0-9-]{36}\.(png|jpg|jpeg|gif|webp)$/.test(src)) {
+              child.removeAttribute('src');
             }
           }
           sanitize(child);

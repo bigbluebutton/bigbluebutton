@@ -19,9 +19,9 @@ export default defineConfig({
   },
   use: {
     headless: true,
-    screenshot: 'on',
-    trace: CI ? 'retain-on-failure' : 'on',
-    video: CI ? 'retain-on-failure' : 'on',
+    screenshot: CI ? 'only-on-failure' : 'on',
+    trace: CI ? 'on-first-retry' : 'on',
+    video: CI ? 'on-first-retry' : 'on',
     actionTimeout: ELEMENT_WAIT_LONGER_TIME,
   },
   projects: [

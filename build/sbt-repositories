@@ -1,0 +1,7 @@
+# Prefer Google's Maven Central mirror to avoid rate limits during sbt startup.
+# With sbt.override.build.repos, add any repositories the builds need here.
+[repositories]
+  local
+  google-maven-central: https://maven-central.storage-download.googleapis.com/maven2/
+  maven-central
+  sbt-plugin-releases: https://repo.scala-sbt.org/scalasbt/sbt-plugin-releases/, [organization]/[module]/(scala_[scalaVersion]/)(sbt_[sbtVersion]/)[revision]/[type]s/[artifact](-[classifier]).[ext]

@@ -4,30 +4,64 @@ import {
   colorGrayUserListToolbar,
   colorPrimary,
 } from '/imports/ui/stylesheets/styled-components/palette';
+import {
+  minTargetSize,
+  smPaddingX,
+  xsPadding,
+} from '/imports/ui/stylesheets/styled-components/general';
 
 const ToolbarContainer = styled.div`
   border-radius: 1.5rem;
   background-color: ${colorGrayUserListToolbar};
   display: flex;
-  gap: 0.5rem;
-  padding: 0.25rem 1rem;
+  gap: ${xsPadding};
+  padding: 0.25rem ${smPaddingX};
   align-items: center;
 `;
 
-const ToolbarItem = styled.div<{ disabled?: boolean, hasText?: boolean }>`
-  cursor: pointer;
-  color: ${({ hasText }) => (hasText ? colorPrimary : colorGrayIcons)};
-
+const buttonReset = `
+  appearance: none;
+  background: none;
+  border: none;
+  margin: 0;
+  padding: 0;
+  font: inherit;
   line-height: 1;
+  border-radius: 0.25rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: ${minTargetSize};
+  min-height: ${minTargetSize};
 
-  ${({ disabled }) => disabled && `
-    cursor: not-allowed;
-  `}
+  &:focus-visible {
+    outline: 2px solid ${colorPrimary};
+    outline-offset: 2px;
+  }
 `;
 
-const MoreItems = styled.div`
-  cursor: pointer;
+const ToolbarItemAnchor = styled.span`
+  display: inline-flex;
+`;
+
+const ToolbarItem = styled.button<{ hasText?: boolean }>`
+  ${buttonReset}
+  color: ${({ hasText }) => (hasText ? colorPrimary : colorGrayIcons)};
+
+  &:disabled {
+    cursor: not-allowed;
+  }
+`;
+
+const MoreItems = styled.button`
+  ${buttonReset}
   color: ${colorGrayIcons};
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: ${minTargetSize};
+  min-height: ${minTargetSize};
 `;
 
 const Pipe = styled.span`
@@ -36,6 +70,7 @@ const Pipe = styled.span`
 
 export default {
   ToolbarContainer,
+  ToolbarItemAnchor,
   ToolbarItem,
   MoreItems,
   Pipe,

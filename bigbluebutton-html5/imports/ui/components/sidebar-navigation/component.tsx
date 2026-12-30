@@ -33,6 +33,10 @@ interface SidebarNavigationProps {
 }
 
 const intlMessages = defineMessages({
+  sidebarNavigation: {
+    id: 'app.sidebarNavigation.ariaLabel',
+    description: 'Sidebar navigation landmark label',
+  },
   toggleSidebarNavigationLabel: {
     id: 'app.sidebarNavigation.toggle.btnLabel',
     description: 'Toggle sidebar navigation button label',
@@ -190,6 +194,8 @@ const SidebarNavigation = ({
       animations={animations}
     >
       <Styled.NavigationSidebar
+        role="navigation"
+        aria-label={intl.formatMessage(intlMessages.sidebarNavigation)}
         className="bbb-navigation__bar"
         isExpanded={isExpanded}
         data-test="navigationSidebarContainer"

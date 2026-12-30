@@ -3,6 +3,7 @@ import { defineMessages, useIntl } from 'react-intl';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import MenuItem from '@mui/material/MenuItem';
 import Styled from '/imports/ui/components/profile-settings/styles';
+import { BBBToggle } from '@bigbluebutton/bbb-ui-components-react/Toggle';
 import Tooltip from '/imports/ui/components/common/tooltip/component';
 import VirtualBgSelector from '/imports/ui/components/video-preview/virtual-background/component';
 import { CameraProfileProps, CustomBgParams, WebcamDevice } from '/imports/ui/components/video-preview/hooks/types';
@@ -13,6 +14,10 @@ const intlMessages: { [key: string]: { id: string; description?: string } } = de
   cameraLabel: {
     id: 'app.videoPreview.cameraLabel',
     description: 'Camera dropdown label',
+  },
+  fallbackNoPermission: {
+    id: 'app.audio.audioSettings.fallbackNoPermission',
+    description: 'No permission to access devices label',
   },
   webcamNotFoundLabel: {
     id: 'app.videoPreview.webcamNotFoundLabel',
@@ -52,6 +57,8 @@ interface CameraDeviceSelectorProps {
   // Shown in place of the selector when there is no device to list. Defaults to
   // "webcam not found", which only fits when enumeration has actually run.
   emptyLabel?: string;
+  // Shown when the selector has no identified value yet (e.g. before camera permission).
+  placeholder?: string;
   // Flags the selector; the caller renders the text, under the selector's row.
   error?: boolean;
   describedBy?: string;
@@ -64,6 +71,7 @@ export const CameraDeviceSelector: React.FC<CameraDeviceSelectorProps> = ({
   onChange,
   disabled = false,
   emptyLabel,
+  placeholder,
   error = false,
   describedBy,
   dataTest,
@@ -77,6 +85,10 @@ export const CameraDeviceSelector: React.FC<CameraDeviceSelectorProps> = ({
   return (
     <Styled.DeviceSelector
       value={value}
+      displayEmpty={!!placeholder}
+      renderValue={placeholder && !value
+        ? () => <Styled.DevicePlaceholder>{placeholder}</Styled.DevicePlaceholder>
+        : undefined}
       onChange={(e) => onChange(e.target.value as string)}
       IconComponent={ExpandMoreIcon}
       disabled={disabled}
@@ -87,11 +99,24 @@ export const CameraDeviceSelector: React.FC<CameraDeviceSelectorProps> = ({
       }}
       SelectDisplayProps={{ 'data-test': dataTest } as React.HTMLAttributes<HTMLDivElement>}
     >
-      {devices.map((webcam, index) => (
-        <MenuItem key={webcam.deviceId} value={webcam.deviceId}>
-          {webcam.label || `${formatMessage(intlMessages.cameraLabel)} ${index + 1}`}
-        </MenuItem>
-      ))}
+      {devices.map((webcam, index) => {
+        const baseLabel = webcam.label || `${formatMessage(intlMessages.cameraLabel)} ${index + 1}`;
+        const label = !webcam.label && !webcam.deviceId && error
+          ? `${baseLabel} ${formatMessage(intlMessages.fallbackNoPermission)}`
+          : baseLabel;
+
+        return (
+          // Before camera permission the browser lists anonymous entries, with no
+          // id to select: shown so the device count reads, but not pickable.
+          <MenuItem
+            key={webcam.deviceId || `camera-${index}`}
+            value={webcam.deviceId}
+            disabled={!webcam.deviceId}
+          >
+            {label}
+          </MenuItem>
+        );
+      })}
     </Styled.DeviceSelector>
   );
 };
@@ -216,31 +241,18 @@ export const CameraVirtualBackground: React.FC<CameraVirtualBackgroundProps> = (
   const showThumbnails = window.meetingClientSettings.public.virtualBackgrounds?.showThumbnails ?? true;
   const supported = isVirtualBackgroundSupported();
 
-  const switchTitle = (
-    <Styled.SwitchTitle
-      sx={{ margin: 0 }}
-      control={(
-        <Styled.MaterialSwitch
-          sx={{ marginRight: '1rem' }}
-          checked={checked}
-          onChange={(_, isChecked) => onCheckedChange(isChecked)}
-          disabled={disabled || !supported}
-          inputProps={{ 'data-test': 'virtualBackgroundToggle' } as React.InputHTMLAttributes<HTMLInputElement>}
-        />
-      )}
-      label={formatMessage(intlMessages.webcamVirtualBackgroundTitle)}
-    />
-  );
-
   return (
     <>
-      {supported
-        ? switchTitle
-        : (
-          <Tooltip title={formatMessage(intlMessages.webcamVirtualBackgroundDisabledLabel)}>
-            {switchTitle}
-          </Tooltip>
-        )}
+      <BBBToggle
+        checked={checked}
+        onChange={(_, isChecked) => onCheckedChange(isChecked)}
+        disabled={disabled || !supported}
+        slotProps={{ input: { 'data-test': 'virtualBackgroundToggle' } as React.InputHTMLAttributes<HTMLInputElement> }}
+        label={formatMessage(intlMessages.webcamVirtualBackgroundTitle)}
+        tooltipLabel={!supported
+          ? formatMessage(intlMessages.webcamVirtualBackgroundDisabledLabel)
+          : undefined}
+      />
       {checked && (
         <Styled.VirtualBgSelectorBorder>
           <VirtualBgSelector

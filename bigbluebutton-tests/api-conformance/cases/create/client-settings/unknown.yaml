@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# Without strict validation (clientSettingsOverrideStrictValidation, shipped
+# false), create accepts a fetched override that names a setting the client
+# doesn't have, and hands it to akka-apps as it is. With the validation on,
+# create refuses it (create.client-settings.strict).
+id: create.client-settings.unknown
+title: create passes on an override of a setting the client doesn't have
+endpoint: create
+class: contract
+tags: [ci]
+requires: [akka, bus, callbacks]
+steps:
+  - call: create
+    params: {meetingID: "${uid}", name: Client settings, clientSettingsOverrideJsonUrl: "${sinkUrl}/${uid}/fixtures/client-settings/unknown-key.json"}
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  - bus: {name: MeetingCreatedEvtMsg, meetingId: "${intId}", within: 30s}
+    select: [$.core.body.props.overrideClientSettings]
+    expect:
+      jsonpath: {$.core.body.props.overrideClientSettings: {regex: '"conformUnknownSetting":true'}}
+teardown:
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

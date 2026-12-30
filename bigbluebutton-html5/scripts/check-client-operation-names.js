@@ -116,7 +116,8 @@ const clientOperationNames = () => {
         return;
       }
       if (!RUN_TIME_DOCUMENTS.includes(relative)
-        && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateExpression(node))
+        && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)
+          || ts.isTemplateExpression(node))
         && OPERATION_TEXT.test(ts.isTemplateExpression(node) ? node.head.text : node.text)) {
         problems.push(`${where(node)}: a GraphQL operation that is not a gql\`\` document, whose name is not read here; `
           + 'write it as a static gql`` document');

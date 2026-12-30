@@ -1,0 +1,56 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# bbb-web keeps an ended meeting's user sessions for
+# sessionsCleanupDelayInMinutes (shipped 60; 1 under the
+# short-sessions-cleanup profile), so that checkGraphqlAuthorization still
+# knows their users (connection.graphql-authz.after-end). Then it forgets
+# them, and refuses their tokens.
+id: connection.graphql-authz.after-end-cleanup
+title: checkGraphqlAuthorization forgets an ended meeting's users after sessionsCleanupDelayInMinutes
+endpoint: connection
+class: contract
+tags: [slow, disruptive]
+requires: [akka]
+profile: short-sessions-cleanup
+steps:
+  - call: create
+    params: {meetingID: "${uid}", name: "Hook test"}
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  - bus: {name: MeetingCreatedEvtMsg, meetingId: "${intId}", within: 5s}
+    golden: off
+  - call: join
+    client: ann
+    params: {meetingID: "${uid}", fullName: Ann, role: moderator, redirect: "false"}
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {annToken: /response/session_token}
+  # end answers before bbb-web has dropped the meeting; again until it has.
+  - call: end
+    params: {meetingID: "${uid}"}
+    golden: off
+    eventually: {within: 5s, every: 100ms, until: {messageKey: notFound}}
+    expect: {messageKey: notFound}
+  - &kept
+    route: connection-graphql-authz
+    client: ann
+    headers: {x-session-token: "${annToken}"}
+    golden: off
+    expect:
+      status: 200
+      jsonpath: {$.response: authorized}
+  # Most of the minute later, still kept.
+  - wait: 45s
+  - *kept
+  - route: connection-graphql-authz
+    client: ann
+    headers: {x-session-token: "${annToken}"}
+    eventually: {within: 30s, every: 1s, until: {status: 401}}
+    expect:
+      status: 401
+      jsonpath: {$.response: unauthorized}
+teardown:
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

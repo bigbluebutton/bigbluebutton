@@ -13,8 +13,11 @@ concurrency:
   group: docs
   cancel-in-progress: true
 
+# CI_SKIP_BRANCHES is a repository variable with a JSON list of branches: no job
+# runs on one of them or on a pull request into one. Default: [].
 jobs:
   build:
+    if: ${{ !contains(fromJSON(vars.CI_SKIP_BRANCHES || '[]'), github.base_ref || github.ref_name) }}
     name: Build docs
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-latest' }}
     defaults:
@@ -43,6 +46,7 @@ jobs:
           include-hidden-files: true
 
   deploy:
+    if: ${{ !contains(fromJSON(vars.CI_SKIP_BRANCHES || '[]'), github.base_ref || github.ref_name) }}
     name: Deploy docs to gh-pages
     needs: build
 

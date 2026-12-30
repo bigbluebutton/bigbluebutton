@@ -25,7 +25,7 @@ steps:
     headers: {x-textTrack-token: '${match(href, "/textTrack/([0-9a-f]{40})/")}', x-textTrack-recordId: e449065b81c433bf7e5aae59e5854db148d5fa28-1700007200000, x-textTrack-track: subtitles_en.vtt}
     expect: {status: 401, body: unauthorized}
   - <<: *ask
-    headers: {x-textTrack-token: '${match(href, "/textTrack/([0-9a-f]{40})/")}', x-textTrack-recordId: *rid, x-textTrack-track: captions_fr-CA.vtt}
+    headers: {x-textTrack-token: '${match(href, "/textTrack/([0-9a-f]{40})/")}', x-textTrack-recordId: *rid, x-textTrack-track: caption_fr-CA.vtt}
     expect: {status: 401, body: unauthorized}
   - *ask
   - <<: *ask

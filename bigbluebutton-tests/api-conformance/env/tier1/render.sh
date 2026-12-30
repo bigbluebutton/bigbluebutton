@@ -86,5 +86,8 @@ export BBB_SINK_TOKEN=$BBB_SINK_TOKEN
 export BBB_FIXTURE_URL=https://sink.test:8444/fixtures
 export TURN_SECRET=$turn_secret
 export BBB_PROFILE_CMD=$here/profile.sh
+export BBB_SHIPPED_SETTINGS=1
+export BBB_RECORDINGS_UNPROCESSED=1
+export BBB_OWN_PLUGIN_MANIFEST=https://localhost:8443/plugins/conform/manifest.json
 export SSL_CERT_FILE=$out/certs/bundle.pem
 END

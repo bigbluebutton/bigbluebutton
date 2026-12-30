@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The API's root call (the version), JSON",
+  "description": "Every recorded answer of this shape, as the recordings hold it: normalized, so masked values read <time>, <random> and so on. Made by bbb-conform schemas from the recordings: record the cases again and run it, rather than edit this file.",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/success"
+    }
+  ],
+  "$defs": {
+    "success": {
+      "type": "object",
+      "properties": {
+        "response": {
+          "type": "object",
+          "properties": {
+            "apiVersion": {
+              "type": "string"
+            },
+            "bbbVersion": {
+              "type": "string",
+              "enum": [
+                ""
+              ]
+            },
+            "graphqlApiUrl": {
+              "type": "string"
+            },
+            "graphqlWebsocketUrl": {
+              "type": "string"
+            },
+            "html5PluginSdkVersion": {
+              "type": "string",
+              "enum": [
+                "<version>"
+              ]
+            },
+            "returncode": {
+              "type": "string",
+              "enum": [
+                "SUCCESS"
+              ]
+            },
+            "version": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "apiVersion",
+            "bbbVersion",
+            "graphqlApiUrl",
+            "graphqlWebsocketUrl",
+            "html5PluginSdkVersion",
+            "returncode",
+            "version"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "response"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

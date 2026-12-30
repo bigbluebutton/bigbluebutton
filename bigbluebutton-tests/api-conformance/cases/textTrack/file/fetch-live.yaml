@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# A live track's href serves the file the captions step wrote, which names
+# it caption_<lang>.vtt while captions.json gives it kind captions (A1's
+# fr-CA track). Serial, like every case that gets tokens from
+# getRecordingTextTracks.
+id: textTrack.file.fetch-live
+title: A live caption track's URL serves the file the captions step wrote
+endpoint: textTrack
+class: contract
+tags: [ci, serial]
+requires: [recordings-fs]
+steps:
+  - call: getRecordingTextTracks
+    params: {recordID: e633b9434f359d31c1be30832b42a91ac0fb0e92-1700000000000}
+    golden: off
+    expect:
+      format: json
+      returncode: SUCCESS
+      jsonpath:
+        $.response.tracks[1].source: live
+    capture: {href: "$.response.tracks[1].href"}
+  - url: "${href}"
+    expect:
+      status: 200
+      body: {contains: "Bienvenue dans l'enregistrement."}

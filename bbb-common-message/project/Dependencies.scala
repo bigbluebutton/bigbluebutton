@@ -27,7 +27,7 @@ object Dependencies {
     // pulls in to the current patched release. Lettuce's bundled netty lags
     // the security tip, so retarget this pin on future lettuce upgrades
     // rather than dropping it.
-    val netty = "4.2.17.Final"
+    val netty = "4.2.19.Final"
 
     // reactor-core: lettuce transitive; only the 3.8 line receives fixes.
     val reactor = "3.8.7"

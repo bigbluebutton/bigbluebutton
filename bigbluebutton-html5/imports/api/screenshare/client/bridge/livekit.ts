@@ -20,6 +20,7 @@ import {
   RemoteTrackPublication,
   LocalTrack,
   RemoteTrack,
+  RemoteAudioTrack,
   type TrackPublishOptions,
   VideoPreset,
   ScreenSharePresets,
@@ -571,8 +572,7 @@ export default class LiveKitScreenshareBridge {
         audioPublications.forEach((publication) => {
           const { track } = publication;
 
-          // @ts-ignore
-          if (track && track?.setVolume) track.setVolume(volume);
+          if (track instanceof RemoteAudioTrack) track.setVolume(volume);
         });
 
         return volume;
@@ -583,23 +583,14 @@ export default class LiveKitScreenshareBridge {
   }
 
   getVolume(): number {
-    const audioPublications = Array.from(this.audioPublications.values());
+    const remote = Array.from(this.audioPublications.values())
+      .map((publication) => publication.track)
+      .find((track): track is RemoteAudioTrack => track instanceof RemoteAudioTrack);
 
-    if (audioPublications.length > 0) {
-      const remote = audioPublications.find((publication) => {
-        const { track } = publication;
+    // The track reports 0 until an audio element is attached to it
+    if (!remote || remote.attachedElements.length === 0) return DEFAULT_VOLUME;
 
-        // @ts-ignore
-        return track && track.setVolume;
-      });
-
-      if (remote) {
-        // @ts-ignore
-        return remote?.track?.volume;
-      }
-    }
-
-    return DEFAULT_VOLUME;
+    return remote.getVolume();
   }
 
   handleViewerStart(streamId: string): void {

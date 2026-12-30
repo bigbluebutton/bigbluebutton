@@ -56,6 +56,7 @@ public class Meeting {
 	private String learningDashboardAccessToken;
 	private ArrayList<String> disabledFeatures;
 	private Boolean notifyRecordingIsOn;
+	private boolean extractPresentationSpeakerNotes = false;
 	private String notifyRecordingAppend = "";
 	private String welcomeMsgTemplate;
 	private String welcomeMsg;
@@ -79,6 +80,8 @@ public class Meeting {
 	private boolean multiUserWhiteboardEnabled = false;
 	private Integer meetingCameraCap = 0;
 	private Integer userCameraCap = 0;
+	private Integer fileUploadMeetingQuotaMb = 100;
+	private Integer fileUploadUserQuotaMb = 25;
 	private Integer maxPinnedCameras = 0;
 	private String dialNumber;
 	private String defaultAvatarURL;
@@ -116,6 +119,7 @@ public class Meeting {
 	private Boolean meetingKeepEvents;
 	private String presentationUploadExternalDescription;
 	private String presentationUploadExternalUrl;
+	private String roomMode = "";
 
 	private Integer meetingExpireIfNoUserJoinedInMinutes = 5;
 	private Integer meetingExpireWhenLastUserLeftInMinutes = 1;
@@ -147,9 +151,11 @@ public class Meeting {
 		pluginManifests = builder.pluginManifests;
 		html5PluginSdkVersion = builder.html5PluginSdkVersion;
 		notifyRecordingIsOn = builder.notifyRecordingIsOn;
+		extractPresentationSpeakerNotes = builder.extractPresentationSpeakerNotes;
 		notifyRecordingAppend = builder.notifyRecordingAppend;
 		presentationUploadExternalDescription = builder.presentationUploadExternalDescription;
 		presentationUploadExternalUrl = builder.presentationUploadExternalUrl;
+		roomMode = builder.roomMode;
 		if (builder.viewerPass == null){
 			viewerPass = "";
 		} else {
@@ -182,6 +188,8 @@ public class Meeting {
         multiUserWhiteboardEnabled = builder.multiUserWhiteboardEnabled;
         meetingCameraCap = builder.meetingCameraCap;
         userCameraCap = builder.userCameraCap;
+        fileUploadMeetingQuotaMb = builder.fileUploadMeetingQuotaMb;
+        fileUploadUserQuotaMb = builder.fileUploadUserQuotaMb;
         maxPinnedCameras = builder.maxPinnedCameras;
         duration = builder.duration;
         telVoice = builder.telVoice;
@@ -278,13 +286,7 @@ public class Meeting {
 
 	}
 
-	public RegisteredUser getRegisteredUserWithUserId(String userId) {
-		return registeredUsers.get(userId);
-	}
-
 	public ArrayList<Group> getGroups() { return groups; }
-
-	public void setGroups(ArrayList<Group> groups) { this.groups = groups; }
 
     public long getStartTime() {
 		return startTime;
@@ -446,6 +448,10 @@ public class Meeting {
 		return notifyRecordingIsOn;
 	}
 
+	public boolean getExtractPresentationSpeakerNotes() {
+		return extractPresentationSpeakerNotes;
+	}
+
 	public String getNotifyRecordingAppend() {
 		return notifyRecordingAppend;
 	}
@@ -455,6 +461,10 @@ public class Meeting {
 	}
 	public String getPresentationUploadExternalUrl() {
 		return presentationUploadExternalUrl;
+	}
+
+	public String getRoomMode() {
+		return roomMode;
 	}
 
   public String getWelcomeMessageTemplate() {
@@ -489,41 +499,17 @@ public class Meeting {
 		this.lockSettingsParams = lockSettingsParams;
 	}
 
-	public void setWebcamsOnlyForModerator(Boolean webcamsOnlyForModerator) {
-		this.webcamsOnlyForModerator = webcamsOnlyForModerator;
-	}
-
-    public void setMultiUserWhiteboardEnabled(Boolean multiUserWhiteboardEnabled) {
-        this.multiUserWhiteboardEnabled = multiUserWhiteboardEnabled;
-    }
-
-	public void setAuthenticatedGuest(Boolean authGuest) {
-		authenticatedGuest = authGuest;
-	}
-
 	public Boolean getAuthenticatedGuest() {
 		return authenticatedGuest;
-	}
-
-	public void setAllowPromoteGuestToModerator(Boolean value) {
-		allowPromoteGuestToModerator = value;
 	}
 
 	public Boolean getAllowPromoteGuestToModerator() {
 		return allowPromoteGuestToModerator;
 	}
 
-    public void setWaitingGuestUsersTimeout(long waitingGuestUsersTimeout) {
-        waitingGuestUsersTimeout = waitingGuestUsersTimeout;
-    }
-
     public long getWaitingGuestUsersTimeout() {
         return waitingGuestUsersTimeout;
     }
-
-	public void setMeetingLayout(String layout) {
-		meetingLayout = layout;
-	}
 
 	public String getMeetingLayout() {
 		return meetingLayout;
@@ -657,6 +643,14 @@ public class Meeting {
 
     public Integer getUserCameraCap() {
         return userCameraCap;
+    }
+
+    public Integer getFileUploadMeetingQuotaMb() {
+        return fileUploadMeetingQuotaMb;
+    }
+
+    public Integer getFileUploadUserQuotaMb() {
+        return fileUploadUserQuotaMb;
     }
 
     public Integer getMaxPinnedCameras() {
@@ -919,14 +913,6 @@ public class Meeting {
         this.registeredUsers.put(user.userId, user);
     }
 
-    public RegisteredUser userUnregistered(String userid) {
-		return this.registeredUsers.remove(userid);
-    }
-
-    public ConcurrentMap<String, RegisteredUser> getRegisteredUsers() {
-        return registeredUsers;
-    }
-
 	public void setMaxNumPages(int maxNumPages) { this.maxNumPages = maxNumPages; }
 	public int getMaxNumPages() { return maxNumPages; }
 
@@ -977,6 +963,8 @@ public class Meeting {
         private boolean multiUserWhiteboardEnabled;
         private Integer meetingCameraCap;
         private Integer userCameraCap;
+        private Integer fileUploadMeetingQuotaMb;
+        private Integer fileUploadUserQuotaMb;
         private Integer maxPinnedCameras;
     	private String moderatorPass;
     	private String viewerPass;
@@ -986,9 +974,11 @@ public class Meeting {
 		private ArrayList<PluginManifest> pluginManifests;
 		private String html5PluginSdkVersion;
 		private Boolean notifyRecordingIsOn;
+		private boolean extractPresentationSpeakerNotes = false;
 		private String notifyRecordingAppend = "";
 		private String presentationUploadExternalDescription;
 		private String presentationUploadExternalUrl;
+		private String roomMode = "";
     	private int duration;
     	private String telVoice;
     	private String welcomeMsgTemplate;
@@ -1103,6 +1093,16 @@ public class Meeting {
             return this;
         }
 
+        public Builder withFileUploadMeetingQuotaMb(Integer quota) {
+            this.fileUploadMeetingQuotaMb = quota;
+            return this;
+        }
+
+        public Builder withFileUploadUserQuotaMb(Integer quota) {
+            this.fileUploadUserQuotaMb = quota;
+            return this;
+        }
+
         public Builder withMaxPinnedCameras(Integer pins) {
             this.maxPinnedCameras = pins;
             return this;
@@ -1173,6 +1173,11 @@ public class Meeting {
 	    	return this;
 	    }
 
+		public Builder withExtractPresentationSpeakerNotes(boolean b) {
+			this.extractPresentationSpeakerNotes = b;
+			return this;
+		}
+
 		public Builder withNotifyRecordingAppend(String message) {
 			this.notifyRecordingAppend = message;
 			return this;
@@ -1185,6 +1190,11 @@ public class Meeting {
 
 			public Builder withPresentationUploadExternalUrl(String u) {
 	    	this.presentationUploadExternalUrl = u;
+	    	return this;
+	    }
+
+	    public Builder withRoomMode(String m) {
+	    	this.roomMode = m;
 	    	return this;
 	    }
 
@@ -1290,16 +1300,6 @@ public class Meeting {
 
 		public Builder withMaxUserConcurrentAccesses(Integer maxUserConcurrentAccesses) {
     		this.maxUserConcurrentAccesses = maxUserConcurrentAccesses;
-    		return this;
-		}
-
-		public Builder withEndWhenNoModerator(Boolean endWhenNoModerator) {
-    		this.endWhenNoModerator = endWhenNoModerator;
-    		return this;
-		}
-
-		public Builder withEndWhenNoModeratorDelayInMinutes(Integer endWhenNoModeratorDelayInMinutes) {
-    		this.endWhenNoModeratorDelayInMinutes = endWhenNoModeratorDelayInMinutes;
     		return this;
 		}
 

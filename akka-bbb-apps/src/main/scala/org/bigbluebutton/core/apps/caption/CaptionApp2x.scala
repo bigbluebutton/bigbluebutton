@@ -34,7 +34,8 @@ class CaptionApp2x(implicit val context: ActorContext) extends RightsManagementT
       PermissionCheck.ejectUserForFailedPermission(meetingId, msg.header.userId, reason, bus.outGW, liveMeeting)
     } else if (!validCaptionTypes.contains(msg.body.captionType)) {
       log.warning("Invalid captionType '{}' from user {} in meeting {}", msg.body.captionType, msg.header.userId, meetingId)
-    } else if (!LocaleUtil.isValidLocale(msg.body.locale)) {
+    } else if (!LocaleUtil.isValidLocale(msg.body.locale) || !LocaleUtil.isCanonicalLocale(msg.body.locale)) {
+      // A typed caption is recorded in the caption track of its locale, like a transcript
       log.warning("Invalid locale '{}' from user {} in meeting {}", msg.body.locale, msg.header.userId, meetingId)
     } else if (!LocaleUtil.isValidCaptionId(msg.body.transcriptId)) {
       log.warning("Invalid transcriptId from user {} in meeting {}", msg.header.userId, meetingId)
@@ -42,6 +43,12 @@ class CaptionApp2x(implicit val context: ActorContext) extends RightsManagementT
       log.warning(
         "Ignoring caption transcript from user {} in meeting {}: length {} exceeds {}",
         msg.header.userId, meetingId, msg.body.transcript.length, maxTextLength
+      )
+    } else if (!liveMeeting.audioCaptions.openLocale(msg.body.locale)) {
+      // A typed caption makes a caption track of its locale, as a transcript does
+      log.warning(
+        "Ignoring caption transcript from user {} in meeting {}: locale limit reached for locale '{}'",
+        msg.header.userId, meetingId, msg.body.locale
       )
     } else {
       CaptionDAO.insertOrUpdateCaption(msg.body.transcriptId, meetingId, msg.header.userId,

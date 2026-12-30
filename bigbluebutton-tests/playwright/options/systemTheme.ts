@@ -21,7 +21,7 @@ export class SystemTheme extends MultiUsers {
   // attribute when it is off, so its presence is the signal.
   //
   // The attribute alone is not enough: it only proves JS ran. The dark palette
-  // lives in public/stylesheets/theme-dark.css, a file nothing else in the suite
+  // lives in client/stylesheets/theme-dark.css, a file nothing else in the suite
   // verifies, so if it ever failed to ship these tests would stay green over a
   // fully light UI. color-scheme is set by that sheet and only under
   // [data-theme='dark'], so resolving to 'dark' is proof the sheet shipped and

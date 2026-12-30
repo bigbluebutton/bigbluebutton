@@ -126,7 +126,7 @@ object ChatMessageDAO {
     )
   }
 
-  def softDelete(meetingId: String, chatId: String, messageId: String, deletedByUserId: String) = {
+  def softDelete(meetingId: String, chatId: String, messageId: String, deletedByUserId: String, metadata: Map[String, Any]) = {
     //set message=NULL instead of delete it from db, because the client will show "Message deleted"
     DatabaseConnection.enqueue(
       TableQuery[ChatMessageDbTableDef]
@@ -134,8 +134,8 @@ object ChatMessageDAO {
         .filter(_.chatId === chatId)
         .filter(_.messageId === messageId)
         .filter(_.message.nonEmpty)
-        .map(msg => (msg.message, msg.messageAsHtml, msg.deletedByUserId, msg.deletedAt))
-        .update((None, None, Some(deletedByUserId), Some(new java.sql.Timestamp(System.currentTimeMillis()))))
+        .map(msg => (msg.message, msg.messageAsHtml, msg.messageMetadata, msg.deletedByUserId, msg.deletedAt))
+        .update((None, None, Some(JsonUtils.mapToJson(metadata).compactPrint), Some(deletedByUserId), Some(new java.sql.Timestamp(System.currentTimeMillis()))))
     )
   }
 

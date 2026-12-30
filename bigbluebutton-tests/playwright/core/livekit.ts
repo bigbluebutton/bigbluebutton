@@ -23,6 +23,12 @@ export function getMediaBridgeCreateParam(): string | undefined {
   return isLegacy ? LEGACY_CREATE_PARAMS : undefined;
 }
 
+// A test's create parameters, with the configured media bridge's appended.
+export function withMediaBridgeCreateParam(createParameter?: string): string | undefined {
+  const bridgeParam = getMediaBridgeCreateParam();
+  return createParameter && bridgeParam ? `${createParameter}&${bridgeParam}` : (createParameter ?? bridgeParam);
+}
+
 // Where the local microphone is published, per LiveKit room. Requires the room
 // registry to be exposed, which only happens when a test opts in before load:
 //   await page.addInitScript(() => { window.BBB_EXPOSE_LIVEKIT_ROOM = true; });
@@ -32,7 +38,7 @@ export interface RoomMicPlacement {
   mics: number;
 }
 
-export const exposeLiveKitRooms = async (page: PlaywrightPage): Promise<void> =>
+export const exposeLiveKitRooms = async (page: PlaywrightPage): Promise<unknown> =>
   page.addInitScript(() => {
     (window as unknown as { BBB_EXPOSE_LIVEKIT_ROOM: boolean }).BBB_EXPOSE_LIVEKIT_ROOM = true;
   });

@@ -4,6 +4,7 @@ import java.io.{ PrintWriter, StringWriter }
 import org.apache.pekko.actor.SupervisorStrategy.Resume
 import org.bigbluebutton.SystemConfiguration
 import org.bigbluebutton.core.apps.groupchats.GroupChatHdlrs
+import org.bigbluebutton.core.apps.fileupload.FileUploadHdlrs
 import org.bigbluebutton.core.apps.presentationpod._
 import org.bigbluebutton.core.apps.users._
 import org.bigbluebutton.core.apps.whiteboard.ClientToServerLatencyTracerMsgHdlr
@@ -93,6 +94,7 @@ class MeetingActor(
   with UserDisconnectedFromGlobalAudioMsgHdlr
   with MuteAllExceptPresentersCmdMsgHdlr
   with MuteMeetingCmdMsgHdlr
+  with SetRoomModeCmdMsgHdlr
   with IsMeetingMutedReqMsgHdlr
   with GetGlobalAudioPermissionReqMsgHdlr
   with GetMicrophonePermissionReqMsgHdlr
@@ -143,6 +145,7 @@ class MeetingActor(
   val padsApp2x = new PadsApp2x
   val usersApp = new UsersApp(liveMeeting, outGW, eventBus)
   val groupChatApp = new GroupChatHdlrs
+  val fileUploadApp = new FileUploadHdlrs
   val presentationPodsApp = new PresentationPodHdlrs
   val pollApp = new PollApp2x
   val webcamApp2x = new WebcamApp2x
@@ -626,6 +629,9 @@ class MeetingActor(
       case m: MuteMeetingCmdMsg =>
         handleMuteMeetingCmdMsg(m)
         updateUserLastActivity(m.body.mutedBy)
+      case m: SetRoomModeCmdMsg =>
+        handleSetRoomModeCmdMsg(m)
+        updateUserLastActivity(m.body.setBy)
       case m: UserConnectedToGlobalAudioMsg      => handleUserConnectedToGlobalAudioMsg(m)
       case m: UserDisconnectedFromGlobalAudioMsg => handleUserDisconnectedFromGlobalAudioMsg(m)
       case m: VoiceConfRunningEvtMsg             => handleVoiceConfRunningEvtMsg(m)
@@ -716,6 +722,7 @@ class MeetingActor(
       case m: SetPresentationUploadCompletionNotifiedPubMsg    => state = presentationPodsApp.handle(m, state, liveMeeting, msgBus)
       case m: PresentationPageCountErrorSysPubMsg              => state = presentationPodsApp.handle(m, state, liveMeeting, msgBus)
       case m: PresentationUploadTokenReqMsg                    => state = presentationPodsApp.handle(m, state, liveMeeting, msgBus)
+      case m: FileUploadTokenReqMsg                            => state = fileUploadApp.handle(m, state, liveMeeting, msgBus)
       case m: InsertBlankPagePubMsg =>
         state = presentationPodsApp.handle(m, state, liveMeeting, msgBus)
         updateUserLastActivity(m.header.userId)

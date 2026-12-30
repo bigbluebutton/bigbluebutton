@@ -28,6 +28,7 @@ import java.util.regex.Pattern;
 
 import com.google.gson.*;
 import org.bigbluebutton.api.domain.*;
+import org.bigbluebutton.api.model.request.CreateMeeting;
 import org.bigbluebutton.api.util.PluginUtils;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
@@ -51,8 +52,6 @@ public class ParamsProcessorUtil {
     private static Logger log = LoggerFactory.getLogger(ParamsProcessorUtil.class);
 
     private static final String URLDECODER_SEPARATOR=",";
-    private static final String FILTERDECODER_SEPARATOR_ELEMENTS=":";
-    private static final String FILTERDECODER_SEPARATOR_OPERATORS="\\|";
 
     private static final String SERVER_URL = "%%SERVERURL%%";
     private static final String DIAL_NUM = "%%DIALNUM%%";
@@ -62,13 +61,10 @@ public class ParamsProcessorUtil {
     private String apiVersion;
     private String securitySalt;
     private String supportedChecksumAlgorithms;
-    private String checksumHash;
     private int defaultMaxUsers = 20;
     private String defaultWelcomeMessage;
     private String defaultWelcomeMessageFooter;
     private String defaultDialAccessNumber;
-    private String testVoiceBridge;
-    private String testConferenceMock;
     private String defaultLogoutUrl;
     private String defaultServerUrl;
     private int defaultNumDigitsForTelVoice;
@@ -97,6 +93,8 @@ public class ParamsProcessorUtil {
     private int learningDashboardCleanupDelayInMinutes;
     private boolean webcamsOnlyForModerator;
     private Integer defaultMeetingCameraCap = 0;
+    private Integer defaultFileUploadMeetingQuotaMb = 100;
+    private Integer defaultFileUploadUserQuotaMb = 25;
     private Integer defaultUserCameraCap = 0;
     private Integer defaultMaxPinnedCameras = 3;
     private boolean defaultMuteOnStart = false;
@@ -114,6 +112,7 @@ public class ParamsProcessorUtil {
     private Integer maxPluginManifestsFetchUrlPayloadSize;
     private String html5PluginSdkVersion;
     private boolean defaultNotifyRecordingIsOn = false;
+    private boolean defaultExtractPresentationSpeakerNotes = false;
     private boolean defaultKeepEvents = false;
     private Boolean useDefaultLogo;
     private Boolean useDefaultDarkLogo;
@@ -217,27 +216,6 @@ public class ParamsProcessorUtil {
             }
         }
         return  welcomeMessage;
-    }
-
-    public void processRequiredCreateParams(Map<String, String> params, ApiErrors errors) {
-        // Do we have a checksum? If not, complain.
-        if (StringUtils.isEmpty(params.get(ApiParams.CHECKSUM))) {
-            errors.missingParamError(ApiParams.CHECKSUM);
-        }
-
-        // Do we have a meeting id? If not, complain.
-        if (!StringUtils.isEmpty(params.get(ApiParams.MEETING_ID))) {
-            String meetingId = StringUtils.strip(params.get(ApiParams.MEETING_ID));
-            if (StringUtils.isEmpty(meetingId)) {
-                errors.missingParamError(ApiParams.MEETING_ID);
-            } else {
-                if (!ParamsUtil.isValidMeetingId(meetingId)) {
-                    errors.addError(new String[] { "invalidFormat", "Meeting id contains invalid characters." });
-                }
-            }
-        } else {
-            errors.missingParamError(ApiParams.MEETING_ID);
-        }
     }
 
 	public Map<String, Object> processUpdateCreateParams(Map<String, String> params) {
@@ -618,12 +596,6 @@ public class ParamsProcessorUtil {
 
         String internalMeetingId = convertToInternalMeetingId(externalMeetingId);
 
-        // Check if this is a test meeting. NOTE: This should not belong here.
-        // Extract this out.
-        if (isTestMeeting(telVoice)) {
-            internalMeetingId = getIntMeetingIdForTestMeeting(telVoice);
-        }
-
         boolean autoStartRec = autoStartRecording;
         if (!StringUtils.isEmpty(params.get(ApiParams.AUTO_START_RECORDING))) {
             try {
@@ -782,6 +754,11 @@ public class ParamsProcessorUtil {
             notifyRecordingIsOn = Boolean.parseBoolean(params.get(ApiParams.NOTIFY_RECORDING_IS_ON));
         }
 
+        Boolean extractPresentationSpeakerNotes = defaultExtractPresentationSpeakerNotes;
+        if (!StringUtils.isEmpty(params.get(ApiParams.EXTRACT_PRESENTATION_SPEAKER_NOTES))) {
+            extractPresentationSpeakerNotes = Boolean.parseBoolean(params.get(ApiParams.EXTRACT_PRESENTATION_SPEAKER_NOTES));
+        }
+
         String notifyRecordingAppend = "";
         if (!StringUtils.isBlank(params.get(ApiParams.NOTIFY_RECORDING_APPEND))) {
             notifyRecordingAppend = ParamsUtil.stripControlChars(params.get(ApiParams.NOTIFY_RECORDING_APPEND));
@@ -830,6 +807,17 @@ public class ParamsProcessorUtil {
                 log.warn("Invalid param [userCameraCap] for meeting=[{}]", internalMeetingId);
             }
         }
+
+        Integer fileUploadMeetingQuotaMb = positiveInteger(
+                params.get(ApiParams.FILE_UPLOAD_MEETING_QUOTA_MB),
+                defaultFileUploadMeetingQuotaMb,
+                ApiParams.FILE_UPLOAD_MEETING_QUOTA_MB,
+                internalMeetingId);
+        Integer fileUploadUserQuotaMb = positiveInteger(
+                params.get(ApiParams.FILE_UPLOAD_USER_QUOTA_MB),
+                defaultFileUploadUserQuotaMb,
+                ApiParams.FILE_UPLOAD_USER_QUOTA_MB,
+                internalMeetingId);
 
         Integer maxPinnedCameras = defaultMaxPinnedCameras;
         if (!StringUtils.isEmpty(params.get(ApiParams.MAX_PINNED_CAMERAS))) {
@@ -912,6 +900,18 @@ public class ParamsProcessorUtil {
             presentationUploadExternalUrl = params.get(ApiParams.PRESENTATION_UPLOAD_EXTERNAL_URL);
         }
 
+        // CreateMeeting validates it sanitized, so it is stored sanitized.
+        String roomMode = "";
+        if (!StringUtils.isEmpty(params.get(ApiParams.ROOM_MODE))) {
+            roomMode = ParamsUtil.sanitizeString(params.get(ApiParams.ROOM_MODE));
+        }
+        // Validation sanitizes the keys too, so the value it checked can come from
+        // another key that sanitizes to roomMode.
+        if (!roomMode.matches(CreateMeeting.ROOM_MODE_PATTERN)) {
+            log.warn("Invalid param [roomMode] for meeting=[{}]", internalMeetingId);
+            roomMode = "";
+        }
+
         String meetingLayout = defaultMeetingLayout;
 
         ArrayList<Group> groups = processGroupsParams(params);
@@ -986,6 +986,8 @@ public class ParamsProcessorUtil {
                 .withMultiUserWhiteboardEnabled(multiUserWhiteboardEnabled)
                 .withMeetingCameraCap(meetingCameraCap)
                 .withUserCameraCap(userCameraCap)
+                .withFileUploadMeetingQuotaMb(fileUploadMeetingQuotaMb)
+                .withFileUploadUserQuotaMb(fileUploadUserQuotaMb)
                 .withMaxPinnedCameras(maxPinnedCameras)
                 .withCameraBridge(cameraBridge)
                 .withScreenShareBridge(screenShareBridge)
@@ -1011,9 +1013,11 @@ public class ParamsProcessorUtil {
                 .withHtml5PluginSdkVersion(html5PluginSdkVersion)
                 .withDisabledFeatures(listOfDisabledFeatures)
                 .withNotifyRecordingIsOn(notifyRecordingIsOn)
+                .withExtractPresentationSpeakerNotes(extractPresentationSpeakerNotes)
                 .withNotifyRecordingAppend(notifyRecordingAppend)
                 .withPresentationUploadExternalDescription(presentationUploadExternalDescription)
                 .withPresentationUploadExternalUrl(presentationUploadExternalUrl)
+                .withRoomMode(roomMode)
                 .build();
 
         if (!StringUtils.isEmpty(params.get(ApiParams.MODERATOR_ONLY_MESSAGE))) {
@@ -1177,10 +1181,6 @@ public class ParamsProcessorUtil {
 		return defaultDarkLogoURL;
 	}
 
-	public Boolean getAllowRequestsWithoutSession() {
-		return allowRequestsWithoutSession;
-	}
-
   public Integer getDefaultHttpSessionTimeout() {
     return defaultHttpSessionTimeout;
   }
@@ -1199,10 +1199,6 @@ public class ParamsProcessorUtil {
 
   public String getBbbVersion() {
     return bbbVersion;
-  }
-
-  public Boolean getAllowRevealOfBBBVersion() {
-    return allowRevealOfBBBVersion;
   }
 
   public Boolean getAllowOverrideClientSettingsOnCreateCall() {
@@ -1278,10 +1274,6 @@ public class ParamsProcessorUtil {
         return StringUtils.isEmpty(pass) ? Util.randomAlphanumeric(8) : pass;
     }
 
-    public boolean hasChecksumAndQueryString(String checksum, String queryString) {
-		return (! StringUtils.isEmpty(checksum) && StringUtils.isEmpty(queryString));
-	}
-
 	public String processTelVoice(String telNum) {
 		return StringUtils.isEmpty(telNum) ? Util.randomNumeric(defaultNumDigitsForTelVoice) : telNum;
 	}
@@ -1345,20 +1337,6 @@ public class ParamsProcessorUtil {
     return mDuration;
   }
 
-    public boolean isTestMeeting(String telVoice) {
-        return ((!StringUtils.isEmpty(telVoice)) && (!StringUtils.isEmpty(testVoiceBridge))
-                && (telVoice.equals(testVoiceBridge)));
-    }
-
-    public String getIntMeetingIdForTestMeeting(String telVoice) {
-        if ((testVoiceBridge != null) && (testVoiceBridge.equals(telVoice))
-                && StringUtils.isEmpty(testConferenceMock)) {
-            return testConferenceMock;
-        }
-
-        return "";
-    }
-
 	// Can be removed. Checksum validation is performed by the ChecksumValidator
 	public boolean isChecksumSame(String apiCall, String checksum, String queryString) {
 		if (StringUtils.isEmpty(securitySalt)) {
@@ -1421,66 +1399,6 @@ public class ParamsProcessorUtil {
 		return true;
 	}
 
-	public boolean isPostChecksumSame(String apiCall, Map<String, String[]> params) {
-		if (StringUtils.isEmpty(securitySalt)) {
-			log.warn("Security is disabled in this service. Make sure this is intentional.");
-			return true;
-		}
-
-		StringBuilder csbuf = new StringBuilder();
-		csbuf.append(apiCall);
-
-		SortedSet<String> keys = new TreeSet<>(params.keySet());
-
-		boolean first = true;
-		String checksum = null;
-		for (String key: keys) {
-			if (ApiParams.CHECKSUM.equals(key)) {
-				// Don't include the "checksum" parameter in the checksum
-				checksum = params.get(key)[0];
-				continue;
-			}
-
-			for (String value: params.get(key)) {
-				if (first) {
-					first = false;
-				} else {
-					csbuf.append("&");
-				}
-				csbuf.append(key);
-				csbuf.append("=");
-				String encResult;
-
-				encResult = value;
-
-/*****
- * Seems like Grails 2.3.6 decodes the string. So we need to re-encode it.
- * We'll remove this later. richard (aug 5, 2014)
-*/				try {
-					// we need to re-encode the values because Grails unencoded it
-					// when it received the 'POST'ed data. Might not need to do in a GET request.
-					encResult = URLEncoder.encode(value, StandardCharsets.UTF_8.name());
-				} catch (UnsupportedEncodingException e) {
-					encResult = value;
-				}
-
-				csbuf.append(encResult);
-			}
-		}
-		csbuf.append(securitySalt);
-
-		String baseString = csbuf.toString();
-		String cs = DigestUtils.sha1Hex(baseString);
-
-		if (cs == null || !cs.equalsIgnoreCase(checksum)) {
-			log.info("POST basestring = {}", baseString);
-			log.info("checksumError: failed checksum. our checksum: [{}], client: [{}]", cs, checksum);
-			return false;
-		}
-
-		return true;
-	}
-
     public boolean parentMeetingExists(String parentMeetingId) {
         Meeting meeting = ServiceUtils.findMeetingFromMeetingID(parentMeetingId);
         return meeting != null;
@@ -1500,8 +1418,6 @@ public class ParamsProcessorUtil {
 
     public void setSupportedChecksumAlgorithms(String supportedChecksumAlgorithms) { this.supportedChecksumAlgorithms = supportedChecksumAlgorithms; }
 
-	public void setChecksumHash(String checksumHash) { this.checksumHash = checksumHash; }
-
 	public void setDefaultMaxUsers(int defaultMaxUsers) {
 		this.defaultMaxUsers = defaultMaxUsers;
 	}
@@ -1516,14 +1432,6 @@ public class ParamsProcessorUtil {
 
 	public void setDefaultDialAccessNumber(String defaultDialAccessNumber) {
 		this.defaultDialAccessNumber = defaultDialAccessNumber;
-	}
-
-	public void setTestVoiceBridge(String testVoiceBridge) {
-		this.testVoiceBridge = testVoiceBridge;
-	}
-
-	public void setTestConferenceMock(String testConferenceMock) {
-		this.testConferenceMock = testConferenceMock;
 	}
 
 	public void setDefaultLogoutUrl(String defaultLogoutUrl) {
@@ -1607,6 +1515,17 @@ public class ParamsProcessorUtil {
         this.defaultMeetingCameraCap = meetingCameraCap;
     }
 
+    public void setDefaultFileUploadMeetingQuotaMb(Integer quota) { this.defaultFileUploadMeetingQuotaMb = quota; }
+    public void setDefaultFileUploadUserQuotaMb(Integer quota) { this.defaultFileUploadUserQuotaMb = quota; }
+
+    private Integer positiveInteger(String value, Integer fallback, String name, String meetingId) {
+        if (StringUtils.isEmpty(value)) return fallback;
+        try { int parsed = Integer.parseInt(value); if (parsed >= 1) return parsed; }
+        catch (NumberFormatException ignored) { }
+        log.warn("Invalid param [{}] for meeting=[{}]", name, meetingId);
+        return fallback;
+    }
+
     public void setDefaultUserCameraCap(Integer userCameraCap) {
         this.defaultUserCameraCap = userCameraCap;
     }
@@ -1663,24 +1582,12 @@ public class ParamsProcessorUtil {
         defaultMeetingExpireIfNoUserJoinedInMinutes = value;
 	}
 
-	public Integer getUserInactivityInspectTimerInMinutes() {
-        return userInactivityInspectTimerInMinutes;
-    }
-
     public void setUserInactivityInspectTimerInMinutes(Integer userInactivityInspectTimerInMinutes) {
         this.userInactivityInspectTimerInMinutes = userInactivityInspectTimerInMinutes;
     }
 
-    public Integer getUserInactivityThresholdInMinutes() {
-        return userInactivityThresholdInMinutes;
-    }
-
     public void setUserInactivityThresholdInMinutes(Integer userInactivityThresholdInMinutes) {
         this.userInactivityThresholdInMinutes = userInactivityThresholdInMinutes;
-    }
-
-    public Integer getUserActivitySignResponseDelayInMinutes() {
-        return userActivitySignResponseDelayInMinutes;
     }
 
     public void setUserActivitySignResponseDelayInMinutes(Integer userActivitySignResponseDelayInMinutes) {
@@ -1707,32 +1614,16 @@ public class ParamsProcessorUtil {
 		defaultMuteOnStart = mute;
 	}
 
-	public Boolean getMuteOnStart() {
-		return defaultMuteOnStart;
-	}
-
   public void setCameraBridge(String cameraBridge) {
     defaultCameraBridge = cameraBridge;
-  }
-
-  public String getCameraBridge() {
-    return defaultCameraBridge;
   }
 
   public void setScreenShareBridge(String screenShareBridge) {
     defaultScreenShareBridge = screenShareBridge;
   }
 
-  public String getScreenShareBridge() {
-    return defaultScreenShareBridge;
-  }
-
   public void setAudioBridge(String audioBridge) {
     defaultAudioBridge = audioBridge;
-  }
-
-  public String getAudioBridge() {
-    return defaultAudioBridge;
   }
 
 	public void setDefaultKeepEvents(Boolean mke) {
@@ -1743,40 +1634,20 @@ public class ParamsProcessorUtil {
 		defaultAllowModsToUnmuteUsers = value;
 	}
 
-	public Boolean getAllowModsToUnmuteUsers() {
-		return defaultAllowModsToUnmuteUsers;
-	}
-
     public void setRequireUserConsentBeforeUnmuting(Boolean value) {
 		defaultRequireUserConsentBeforeUnmuting = value;
-	}
-
-	public Boolean getRequireUserConsentBeforeUnmuting() {
-		return defaultRequireUserConsentBeforeUnmuting;
 	}
 
   public void setAllowModsToEjectCameras(Boolean value) {
     defaultAllowModsToEjectCameras = value;
   }
 
-  public Boolean getAllowModsToEjectCameras() {
-    return defaultAllowModsToEjectCameras;
-  }
-
   public void setAllowModsToRequestCameraShare(Boolean value) {
     defaultAllowModsToRequestCameraShare = value;
   }
 
-  public Boolean getAllowModsToRequestCameraShare() {
-    return defaultAllowModsToRequestCameraShare;
-  }
-
   public void setDefaultHideUsersWithoutCamera(Boolean value) {
     defaultHideUsersWithoutCamera = value;
-  }
-
-  public Boolean getDefaultHideUsersWithoutCamera() {
-    return defaultHideUsersWithoutCamera;
   }
 
 	public List<String> decodeIds(String encodeid) {
@@ -1812,26 +1683,6 @@ public class ParamsProcessorUtil {
         }
 
         return resp;
-    }
-
-	public Map<String, Map<String, Object>> decodeFilters(String encodedFilters) {
-        Map<String, Map<String, Object>> filters = new LinkedHashMap<>();
-
-        try {
-            String[] sFilters = encodedFilters.split(URLDECODER_SEPARATOR);
-            for( String sFilter: sFilters) {
-                String[] filterElements = sFilter.split(FILTERDECODER_SEPARATOR_ELEMENTS, 3);
-                Map<String, Object> filter = new LinkedHashMap<>();
-                filter.put("op", filterElements[1]);
-                String[] fValues = filterElements[2].split(FILTERDECODER_SEPARATOR_OPERATORS);
-                filter.put("values", fValues );
-                filters.put(filterElements[0], filter);
-            }
-        } catch (Exception e) {
-            log.error("Couldn't decode the filters");
-        }
-
-        return filters;
     }
 
 	public void setBreakoutRoomsRecord(Boolean breakoutRoomsRecord) {
@@ -1922,12 +1773,8 @@ public class ParamsProcessorUtil {
 		this.defaultNotifyRecordingIsOn = notifyRecordingIsOn;
 	}
 
-	public void setPresentationUploadExternalDescription(String presentationUploadExternalDescription) {
-		this.defaultPresentationUploadExternalDescription = presentationUploadExternalDescription;
-	}
-
-	public void setPresentationUploadExternalUrl(String presentationUploadExternalUrl) {
-		this.defaultPresentationUploadExternalUrl = presentationUploadExternalUrl;
+	public void setExtractPresentationSpeakerNotes(Boolean extractPresentationSpeakerNotes) {
+		this.defaultExtractPresentationSpeakerNotes = extractPresentationSpeakerNotes;
 	}
 
     public void setBbbVersion(String version) {

@@ -71,6 +71,10 @@ test.describe.parallel('Polling', { tag: '@ci' }, () => {
   });
 
   test.describe('Quiz', () => {
+    test('Quiz answer can be changed before submitting', async () => {
+      await polling.quizAnswerCanBeChangedBeforeSubmitting();
+    });
+
     test('Quiz live results mark correct and incorrect answers', async () => {
       await polling.quizLiveResults();
     });

@@ -1,6 +1,7 @@
 import { devices } from '@playwright/test';
 
-import { exposeLiveKitRooms, isLiveKit } from '../core/livekit';
+import { linkIssue } from '../core/helpers';
+import { exposeLiveKitRooms, isLegacy, isLiveKit } from '../core/livekit';
 import { refuseMedia } from '../core/mediaPermissions';
 import { trackPeerConnections } from '../core/rtcStatsProbe';
 import { test } from '../core/setup/fixtures';
@@ -73,6 +74,26 @@ test.describe.parallel('Screenshare', { tag: ['@ci', '@media'] }, () => {
     await screenshare.keepSharingAcrossLiveKitDrop();
   });
 
+  for (const bridge of ['livekit', 'bbb-webrtc-sfu'] as const) {
+    test(`Viewer volume survives icon mute and hiding the screen share (${bridge})`, async ({
+      browser,
+      context,
+      browserName,
+      page,
+    }, testInfo) => {
+      test.skip(browserName === 'firefox', 'Screenshare tests not able in Firefox browser without desktop');
+      test.skip(isLegacy && bridge === 'livekit', 'the legacy run puts every media type on bbb-webrtc-sfu');
+      const screenshare = new ScreenShare(browser, context);
+      // The legacy run already creates the meeting with screenShareBridge=bbb-webrtc-sfu
+      await screenshare.initModPage(page, {
+        testInfo,
+        createParameter: isLegacy ? undefined : `screenShareBridge=${bridge}`,
+      });
+      await screenshare.initUserPage(context, { testInfo, shouldCloseAudioModal: false });
+      await screenshare.viewerVolumeSurvivesMuteAndHide(bridge);
+    });
+  }
+
   test('Screenshare stops when the presenter leaves', async ({ browser, context, browserName, page }, testInfo) => {
     test.skip(browserName === 'firefox', 'Screenshare tests not able in Firefox browser without desktop');
     const screenshare = new ScreenShare(browser, context);
@@ -100,6 +121,54 @@ test.describe.parallel('Screenshare', { tag: ['@ci', '@media'] }, () => {
     await screenshare.initModPage(page, { testInfo });
     await screenshare.initUserPage(context, { testInfo });
     await screenshare.presentationStaysHiddenAfterSharingWithAnnotations();
+  });
+
+  test('Attendee reaches the screenshare volume controls by keyboard', async ({
+    browser,
+    context,
+    browserName,
+    page,
+  }, testInfo) => {
+    test.skip(browserName === 'firefox', 'Screenshare tests not able in Firefox browser without desktop');
+    linkIssue(26704);
+    const screenshare = new ScreenShare(browser, context);
+    await screenshare.initModPage(page, { testInfo });
+    await screenshare.initUserPage(context, { testInfo });
+    await screenshare.attendeeVolumeByKeyboard();
+    await screenshare.attendeeScreenshareHasNoExtraTabStop();
+  });
+
+  test('Attendee reaches the screenshare volume controls by keyboard without fullscreen', async ({
+    browser,
+    context,
+    browserName,
+    page,
+  }, testInfo) => {
+    test.skip(browserName === 'firefox', 'Screenshare tests not able in Firefox browser without desktop');
+    linkIssue(26704);
+    const screenshare = new ScreenShare(browser, context);
+    await screenshare.initModPage(page, { testInfo });
+    await screenshare.initUserPage(context, {
+      testInfo,
+      clientSettingsOverrides: { public: { app: { allowFullscreen: false } } },
+    });
+    await screenshare.attendeeVolumeByKeyboardWithoutFullscreen();
+  });
+
+  test('Attendee on iPhone reaches the screenshare volume controls by keyboard', async ({
+    browser,
+    context,
+    browserName,
+    page,
+  }, testInfo) => {
+    test.skip(browserName === 'firefox', 'Screenshare tests not able in Firefox browser without desktop');
+    linkIssue(26704);
+    // The fullscreen button renders nothing on an iPhone, even with fullscreen allowed.
+    const mobileContext = await browser.newContext({ ...iPhone11 });
+    const screenshare = new ScreenShare(browser, context);
+    await screenshare.initModPage(page, { testInfo });
+    await screenshare.initUserPage(mobileContext, { testInfo });
+    await screenshare.attendeeVolumeByKeyboardWithoutFullscreen();
   });
 
   test('Start screenshare stops external video', async ({ browser, context, page }, testInfo) => {

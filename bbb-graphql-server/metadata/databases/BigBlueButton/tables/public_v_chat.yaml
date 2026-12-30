@@ -44,6 +44,7 @@ select_permissions:
         - lastMessage
         - lastMessageAt
         - lastMessageDeletedByName
+        - lastMessageMetadata
       filter:
         _and:
           - meetingId:

@@ -11,12 +11,14 @@ import {
   colorPrimary,
   colorText,
   colorWhiteSurface,
+  focusRingColor,
 } from '/imports/ui/stylesheets/styled-components/palette';
 import {
   smPaddingX,
   xsPadding,
   borderRadius,
   borderSize,
+  borderSizeSmall,
 } from '/imports/ui/stylesheets/styled-components/general';
 import { fontSizeBase } from '/imports/ui/stylesheets/styled-components/typography';
 import TextareaAutosize from 'react-autosize-textarea';
@@ -99,6 +101,11 @@ const SendButton = styled(Button)`
   font-size: 0.9rem;
   height: 100%;
 
+  &.Mui-focusVisible {
+    outline: ${borderSize} solid ${focusRingColor};
+    outline-offset: ${borderSizeSmall};
+  }
+
   & > span {
     height: 100%;
     display: flex;
@@ -116,6 +123,15 @@ const SendButton = styled(Button)`
 `;
 
 const EmojiButtonWrapper = styled.div``;
+
+const AttachInput = styled.input`
+  display: none;
+`;
+
+const AttachButton = styled(Button)`
+  min-width: auto !important;
+  padding: 8px !important;
+`;
 
 // @ts-ignore - as button comes from JS, we can't provide its props
 const EmojiButton = styled(Button)`
@@ -216,6 +232,8 @@ export default {
   SendButton,
   EmojiButton,
   EmojiButtonWrapper,
+  AttachInput,
+  AttachButton,
   EmojiPicker,
   EmojiPickerWrapper,
   ChatMessageError,

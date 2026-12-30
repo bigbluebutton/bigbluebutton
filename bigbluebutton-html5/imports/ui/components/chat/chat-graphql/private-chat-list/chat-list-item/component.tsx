@@ -8,6 +8,7 @@ import Styled from './styles';
 import PrivateChatListHeader from '../private-chats-header/component';
 import { Input, Layout } from '/imports/ui/components/layout/layoutTypes';
 import { Chat } from '/imports/ui/Types/chat';
+import { attachmentSummary, parseAttachments } from '../../chat-message-list/page/chat-message/message-content/attachments/service';
 
 const intlMessages = defineMessages({
   privateChatUnkownUser: {
@@ -124,9 +125,10 @@ const PrivateChatListItem = (props: PrivateChatListItemProps) => {
   // A soft-deleted last message keeps its row with message=NULL and deletedByUserId set;
   // reuse the existing localized "deleted by {userName}" label shown in the message list.
   const isLastMessageDeleted = hasLastMessage && chat.lastMessage == null;
-  const lastMessage = isLastMessageDeleted
+  const lastMessageText = isLastMessageDeleted
     ? intl.formatMessage(intlMessages.privateChatDeletedMessage, { userName: chat.lastMessageDeletedByName ?? '' })
     : (chat.lastMessage ?? '');
+  const lastMessage = lastMessageText || attachmentSummary(intl, parseAttachments(chat.lastMessageMetadata));
   const lastMessageTime = chat.lastMessageAt ? new Date(chat.lastMessageAt) : null;
 
   return (

@@ -24,6 +24,7 @@ const CHATS_SUBSCRIPTION = gql`
       public
       lastSeenAt
       lastMessage
+      lastMessageMetadata
       lastMessageAt
       lastMessageDeletedByName
       pinnedMessageId

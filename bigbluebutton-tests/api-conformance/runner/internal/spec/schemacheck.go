@@ -66,7 +66,7 @@ func (f *fileCtx) checkSchema(root *yaml.Node) bool {
 		text string
 	}
 	var msgs []leafMsg
-	for _, leaf := range leaves(ve) {
+	for _, leaf := range SchemaLeaves(ve) {
 		n := nodeAt(root, leaf.InstanceLocation)
 		text := pathString(leaf.InstanceLocation) + ": " + leaf.ErrorKind.LocalizedString(printer)
 		key := strings.Join(leaf.InstanceLocation, "/") + "\x00" + text
@@ -83,12 +83,12 @@ func (f *fileCtx) checkSchema(root *yaml.Node) bool {
 	return false
 }
 
-// leaves returns the errors that have no causes. Under anyOf and oneOf,
+// SchemaLeaves returns the errors that have no causes. Under anyOf and oneOf,
 // alternatives that failed only on type are dropped when another
 // alternative of the right type failed for a more specific reason: for a
 // matcher written as a map, "want string" is noise next to "additional
 // properties 'x' not allowed".
-func leaves(e *jsonschema.ValidationError) []*jsonschema.ValidationError {
+func SchemaLeaves(e *jsonschema.ValidationError) []*jsonschema.ValidationError {
 	if len(e.Causes) == 0 {
 		return []*jsonschema.ValidationError{e}
 	}
@@ -107,7 +107,7 @@ func leaves(e *jsonschema.ValidationError) []*jsonschema.ValidationError {
 	}
 	var out []*jsonschema.ValidationError
 	for _, c := range causes {
-		out = append(out, leaves(c)...)
+		out = append(out, SchemaLeaves(c)...)
 	}
 	return out
 }

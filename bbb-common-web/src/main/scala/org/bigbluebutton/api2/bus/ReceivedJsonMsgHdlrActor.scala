@@ -1,6 +1,5 @@
 package org.bigbluebutton.api2.bus
 
-import org.bigbluebutton.api2.SystemConfiguration
 import org.bigbluebutton.common2.bus._
 import org.bigbluebutton.common2.msgs._
 import com.fasterxml.jackson.databind.JsonNode
@@ -18,7 +17,6 @@ object ReceivedJsonMsgHdlrActor {
 class ReceivedJsonMsgHdlrActor(val msgFromAkkaAppsEventBus: MsgFromAkkaAppsEventBus)
   extends Actor
   with ActorLogging
-  with SystemConfiguration
   with ReceivedMessageRouter {
 
   object JsonDeserializer extends Deserializer
@@ -92,6 +90,8 @@ class ReceivedJsonMsgHdlrActor(val msgFromAkkaAppsEventBus: MsgFromAkkaAppsEvent
         route[CreateBreakoutRoomSysCmdMsg](envelope, jsonNode)
       case PresentationUploadTokenSysPubMsg.NAME =>
         route[PresentationUploadTokenSysPubMsg](envelope, jsonNode)
+      case FileUploadTokenSysPubMsg.NAME =>
+        route[FileUploadTokenSysPubMsg](envelope, jsonNode)
       case PresentationConversionRejectedSysMsg.NAME =>
         route[PresentationConversionRejectedSysMsg](envelope, jsonNode)
       case PresentationInsertBlankPageSysMsg.NAME =>
@@ -104,8 +104,6 @@ class ReceivedJsonMsgHdlrActor(val msgFromAkkaAppsEventBus: MsgFromAkkaAppsEvent
         route[GuestPolicyChangedEvtMsg](envelope, jsonNode)
       case LockSettingsInMeetingChangedEvtMsg.NAME =>
         route[LockSettingsInMeetingChangedEvtMsg](envelope, jsonNode)
-      case WebcamsOnlyForModeratorChangedEvtMsg.NAME =>
-        route[WebcamsOnlyForModeratorChangedEvtMsg](envelope, jsonNode)
       case RecordingChapterBreakSysMsg.NAME =>
         route[RecordingChapterBreakSysMsg](envelope, jsonNode)
       case SetPresentationDownloadableEvtMsg.NAME =>

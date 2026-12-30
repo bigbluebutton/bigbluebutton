@@ -25,6 +25,8 @@ import org.bigbluebutton.api.domain.UserSession
 import org.bigbluebutton.api.domain.User
 import org.bigbluebutton.api.domain.UserSessionBasicData
 import org.bigbluebutton.api.util.ParamsUtil
+import org.bigbluebutton.api.util.SignedUrlVerifier
+import org.bigbluebutton.api.messaging.messages.FileUploadToken
 import org.bigbluebutton.api.ParamsProcessorUtil
 import java.nio.charset.StandardCharsets
 
@@ -32,6 +34,55 @@ import java.nio.charset.StandardCharsets
 class ConnectionController {
   MeetingService meetingService
   ParamsProcessorUtil paramsProcessorUtil
+
+  private static final FILE_UPLOAD_PATH = ~/^\/bigbluebutton\/fileUpload\/([A-Za-z0-9-]+)\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.[a-z0-9]{2,5}$/
+
+  def checkFileUploadAuthorization = {
+    String uri = request.getHeader('x-original-uri')
+    String path = uri?.split('\\?', 2)?.first()
+    def match = path =~ FILE_UPLOAD_PATH
+    if (!match.matches()) { finishFileUploadAuthorization(403); return }
+    UserSession verified = verifySignedFileUrl(uri, match[0][1], path)
+    finishFileUploadAuthorization(verified ? 200 : 401)
+  }
+
+  def checkFileUploadPostAuthorization = {
+    String uri = request.getHeader('x-original-uri')
+    String path = uri?.split('\\?', 2)?.first()
+    String uploadToken = ParamsUtil.extractQueryParam(uri, 'uploadToken')
+    FileUploadToken token = meetingService.getFileUploadToken(uploadToken)
+    if (!token) { finishFileUploadAuthorization(403); return }
+    UserSession verified = verifySignedFileUrl(uri, token.meetingId, path + '\n' + uploadToken)
+    if (!verified) { finishFileUploadAuthorization(401); return }
+    Meeting meeting = meetingService.getMeeting(token.meetingId)
+    User user = meeting?.getUserById(verified.internalUserId)
+    if (!meeting || meeting.isForciblyEnded() || !user || user.hasLeft() || token.userId != verified.internalUserId || System.currentTimeMillis() - token.createdAt > 60000 || !meetingService.consumeFileUploadToken(uploadToken, token)) { finishFileUploadAuthorization(403); return }
+    response.addHeader('Meeting-Id', token.meetingId)
+    response.addHeader('User-Id', token.userId)
+    response.addHeader('Upload-Groups', token.groups.join(','))
+    meetingService.fileUploadQuotaHeaders(meeting, verified).each { name, value -> response.addHeader(name, value) }
+    finishFileUploadAuthorization(200)
+  }
+
+  private void finishFileUploadAuthorization(int status) {
+    response.setStatus(status)
+    response.addHeader('Cache-Control', 'no-cache')
+    response.contentType = 'plain/text'
+    response.outputStream << (status == 200 ? 'authorized' : 'unauthorized')
+  }
+
+  private UserSession verifySignedFileUrl(String uri, String meetingId, String message) {
+    String userId = ParamsUtil.extractQueryParam(uri, 'u')
+    String signature = ParamsUtil.extractQueryParam(uri, 'sig')
+    if (!userId || !signature) return null
+    SignedUrlVerifier.Verification result = new SignedUrlVerifier(meetingService).verifyWithToken(meetingId, userId, signature, message)
+    if (!result) return null
+    String sessionToken = result.sessionToken
+    UserSession verified = result.session
+    if (meetingService.getUserSessionWithSessionToken(sessionToken) != verified) return null
+    Boolean withoutCookie = meetingService.getAllowRequestsWithoutSession(sessionToken)
+    return session[sessionToken] || withoutCookie ? verified : null
+  }
 
   def checkAuthorization = {
     try {

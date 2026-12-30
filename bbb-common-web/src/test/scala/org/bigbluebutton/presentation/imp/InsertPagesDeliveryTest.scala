@@ -203,6 +203,8 @@ class InsertPagesDeliveryTest extends AnyFlatSpec with Matchers with BeforeAndAf
 
   it should "build each page from the moved files, with the URLs and page token of the target" in {
     makeTarget()
+    val notes = Files.createDirectories(targetDir.toPath.resolve("speakernotes"))
+    Files.writeString(notes.resolve("slide-1.txt"), "Notes from the original presentation")
     val pres = registerUpload(2, text = i => s"page\u0000 $i\u0000")
     val ids = pres.getPageIds.asScala.toList
     val msgs = deliver(pres)
@@ -218,10 +220,11 @@ class InsertPagesDeliveryTest extends AnyFlatSpec with Matchers with BeforeAndAf
       page.width shouldBe (800 + i).toDouble
       page.height shouldBe (600 + i).toDouble
       page.content shouldBe s"page ${i + 1}"
+      page.speakerNotes shouldBe ""
       page.pageToken shouldBe hmac(targetId, id)
       page.urls("svg") shouldBe s"$presBaseUrl/svg/$id?pageToken=${hmac(targetId, id)}"
       val expected = MsgBuilder.generatePresentationPage(meetingId, meetingId, targetId, presBaseUrl,
-        targetDir.getAbsolutePath, id, i + 1, secret)
+        targetDir.getAbsolutePath, id, i + 1, secret, readSpeakerNotes = false)
       page shouldBe expected.copy(content = expected.content.replace("\u0000", ""))
     }
   }

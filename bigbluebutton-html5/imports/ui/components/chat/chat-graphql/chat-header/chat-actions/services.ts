@@ -4,6 +4,7 @@ import { IntlShape, defineMessages } from 'react-intl';
 import { ChatMessageType } from '/imports/ui/core/enums/chat';
 import PollService from '/imports/ui/components/poll/service';
 import { parsePresentationMetadata } from '../../chat-message-list/page/chat-message/message-content/presentation-content/service';
+import { attachmentLabel, parseAttachments } from '../../chat-message-list/page/chat-message/message-content/attachments/service';
 
 const intlMessages = defineMessages({
   chatClear: {
@@ -130,7 +131,11 @@ export const generateExportedMessages = (
         messageText = htmlDecode(message.message || '');
         break;
     }
-    return `${acc}${hourMin} ${userName}${messageText}\n`;
+    const attachmentText = parseAttachments(message.messageMetadata)
+      .map((attachment) => attachmentLabel(intl, attachment))
+      .join('\n');
+    const exportedMessage = [messageText, attachmentText].filter(Boolean).join('\n');
+    return `${acc}${hourMin} ${userName}${exportedMessage}\n`;
   }, '');
   return text;
 };

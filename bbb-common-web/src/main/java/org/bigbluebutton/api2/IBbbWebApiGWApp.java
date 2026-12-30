@@ -15,7 +15,6 @@ import org.bigbluebutton.api.messaging.messages.ChatMessageFromApi;
 import org.bigbluebutton.presentation.messages.IDocConversionMsg;
 
 public interface IBbbWebApiGWApp {
-  void send(String channel, String message);
   void createMeeting(String meetingID, String externalMeetingID,
                      String parentMeetingID, String meetingName, Boolean recorded,
                      String voiceBridge, Integer duration, Boolean autoStartRecording,
@@ -79,6 +78,7 @@ public interface IBbbWebApiGWApp {
                      String notifyRecordingAppend,
                      String presentationUploadExternalDescription,
                      String presentationUploadExternalUrl,
+                     String roomMode,
                      Map<String, Object> plugins,
                      String html5PluginSdkVersion,
                      String overrideClientSettings);

@@ -25,6 +25,7 @@ bbb-libreoffice-docker
 bbb-livekit
 bbb-mkclean
 bbb-shared-notes-server
+bbb-file-upload
 bbb-playback
 bbb-playback-presentation
 bbb-record-core

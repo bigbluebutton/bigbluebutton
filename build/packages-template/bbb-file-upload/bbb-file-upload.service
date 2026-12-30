@@ -1,0 +1,17 @@
+[Unit]
+Description=BigBlueButton File Upload Service
+After=network.target
+PartOf=bigbluebutton.target
+
+[Service]
+WorkingDirectory=/usr/share/bbb-file-upload
+ExecStart=/usr/bin/node dist/index.js
+EnvironmentFile=-/etc/bigbluebutton/bbb-file-upload.env
+Restart=always
+RestartSec=1s
+User=bigbluebutton
+Group=bigbluebutton
+Environment=NODE_ENV=production
+
+[Install]
+WantedBy=multi-user.target bigbluebutton.target

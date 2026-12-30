@@ -11,6 +11,7 @@ import Tooltip from '/imports/ui/components/common/tooltip/component';
 import Auth from '/imports/ui/services/auth';
 import Storage from '/imports/ui/services/storage/session';
 import Styled from './styles';
+import AttachmentPreview from '../page/chat-message/message-content/attachments/preview/component';
 
 const intlMessages = defineMessages({
   pinnedMessagesTitle: {
@@ -218,10 +219,14 @@ export default function PinnedMessageComponent({ message, isModerator, pinnedBy 
             handleNavigateToMessage(e);
           }
         }}
-        // eslint-disable-next-line react/no-danger
-        dangerouslySetInnerHTML={{ __html: messageAsHtml }}
         $currentUserId={Auth.userID as string | undefined}
-      />
+      >
+        <AttachmentPreview messageMetadata={message.messageMetadata} />
+        <span
+          // eslint-disable-next-line react/no-danger
+          dangerouslySetInnerHTML={{ __html: messageAsHtml }}
+        />
+      </Styled.MessagePreview>
       {isExpanded && (
         <Styled.Footer className="bbb-pinned-message__footer">
           <Styled.FooterUserInfo>

@@ -1,0 +1,41 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# With the cache on, bbb-web checks and fetches each cached plugin manifest
+# again every pluginManifestCacheRefreshIntervalMinutes (shipped 60; 1
+# under the plugin-manifest-refresh profile), counted from when it
+# started, with no create asking for it. The sink counts bbb-web's two
+# requests for each fetch (create.fetch.two-requests), so the window, a
+# little over the interval, holds one refresh or two. One may also come
+# before the first count, when the profile was already in force.
+id: create.plugins.refresh
+title: bbb-web fetches a cached plugin manifest again every pluginManifestCacheRefreshIntervalMinutes
+endpoint: create
+class: compat
+tags: [slow, disruptive]
+profile: plugin-manifest-refresh
+requires: [akka, bus, callbacks]
+steps:
+  - call: create
+    params:
+      meetingID: "${uid}"
+      name: Plugins
+      pluginManifests: '[{"url":"${sinkUrl}/${uid}/fixtures/plugins/basic.json"}]'
+    golden: off
+    expect: {returncode: SUCCESS}
+    capture: {intId: /response/internalMeetingID}
+  - bus: {name: MeetingCreatedEvtMsg, meetingId: "${intId}", within: 5s}
+    golden: off
+    expect:
+      jsonpath: {$.core.body.props.pluginProp.ConformBasic.manifest.content.name: ConformBasic}
+  - sink: {key: "${uid}", within: 2s}
+    golden: off
+    expect: {path: "/${uid}/fixtures/plugins/basic.json", count: {between: [2, 4]}}
+  - sink: {key: "${uid}", within: 75s}
+    golden: off
+    expect: {path: "/${uid}/fixtures/plugins/basic.json", count: {between: [4, 6]}}
+teardown:
+  # Again until bbb-web no longer knows the meeting: an end that reaches
+  # akka-apps before the create does is lost.
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

@@ -2,8 +2,11 @@ name: publiccode.yml validation
 
 on: [pull_request]
 
+# CI_SKIP_BRANCHES is a repository variable with a JSON list of branches: no job
+# runs on one of them or on a pull request into one. Default: [].
 jobs:
   publiccode_yml_validation:
+    if: ${{ !contains(fromJSON(vars.CI_SKIP_BRANCHES || '[]'), github.base_ref || github.ref_name) }}
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v5

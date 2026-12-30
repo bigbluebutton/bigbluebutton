@@ -1,10 +1,11 @@
 package org.bigbluebutton.core.apps.users
 
-import org.bigbluebutton.ClientSettings.{ getConfigPropertyValueByPath, getConfigPropertyValueByPathAsIntOrElse }
+import org.bigbluebutton.ClientSettings.getConfigPropertyValueByPathAsIntOrElse
 import org.bigbluebutton.common2.msgs._
 import org.bigbluebutton.core.apps.{ PermissionCheck, RightsManagementTrait }
 import org.bigbluebutton.core.models.{ UserState, Users2x }
 import org.bigbluebutton.core.running.{ LiveMeeting, OutMsgRouter }
+import org.bigbluebutton.core.util.ReactionEmojiUtil
 
 trait ChangeUserReactionEmojiReqMsgHdlr extends RightsManagementTrait {
   this: UsersApp =>
@@ -13,8 +14,6 @@ trait ChangeUserReactionEmojiReqMsgHdlr extends RightsManagementTrait {
   val outGW: OutMsgRouter
 
   def handleChangeUserReactionEmojiReqMsg(msg: ChangeUserReactionEmojiReqMsg): Unit = {
-    log.info("handleChangeUserReactionEmojiReqMsg: reactionEmoji={} userId={}", msg.body.reactionEmoji, msg.body.userId)
-
     def broadcast(user: UserState, reactionEmoji: String): Unit = {
       val routingChange = Routing.addMsgToClientRouting(
         MessageTypes.BROADCAST_TO_MEETING,
@@ -36,7 +35,13 @@ trait ChangeUserReactionEmojiReqMsgHdlr extends RightsManagementTrait {
       val meetingId = liveMeeting.props.meetingProp.intId
       val reason = "No permission to change reaction."
       PermissionCheck.ejectUserForFailedPermission(meetingId, msg.header.userId, reason, outGW, liveMeeting)
+    } else if (!ReactionEmojiUtil.isValidReactionEmoji(msg.body.reactionEmoji)) {
+      log.warning(
+        "Ignoring reaction from user {} in meeting {}: invalid reaction emoji",
+        msg.body.userId, liveMeeting.props.meetingProp.intId
+      )
     } else {
+      log.info("handleChangeUserReactionEmojiReqMsg: reactionEmoji={} userId={}", msg.body.reactionEmoji, msg.body.userId)
       //Get durationInSeconds from Client config
       val userReactionExpire = getConfigPropertyValueByPathAsIntOrElse(liveMeeting.clientSettings, "public.userReaction.expire", 30)
       for {

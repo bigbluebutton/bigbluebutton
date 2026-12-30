@@ -1,0 +1,13 @@
+# Recorded by bbb-conform record. Review it with bbb-conform review before committing.
+case presentation.conversion.rate-window-short
+target bbb-web
+
+== step 5: bus PresentationConversionFailedErrorSysPubMsg select $.core.body.messageKey
+$.core.body.messageKey "CONVERSION_RATE_LIMIT_EXCEEDED"
+
+== step 8: bus PresentationConversionFailedErrorSysPubMsg select $.core.body.messageKey, $.core.body.presName
+$.core.body.messageKey "CONVERSION_RATE_LIMIT_EXCEEDED"
+$.core.body.presName "early.png"
+
+== step 11: bus PresentationConversionCompletedEvtMsg select $.core.body.presentation.name
+$.core.body.presentation.name "late.png"

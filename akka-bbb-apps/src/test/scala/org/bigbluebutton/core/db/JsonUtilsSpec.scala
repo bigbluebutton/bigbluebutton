@@ -49,6 +49,21 @@ class JsonUtilsSpec extends AnyFlatSpec {
     assert(fields("meta").asJsObject.fields("tags") == JsArray(JsNumber(1), JsNumber(4294967296L)))
   }
 
+  it should "preserve chat attachment metadata with Long sizes" in {
+    val metadata = Map(
+      "attachments" -> List(Map(
+        "url" -> "/bigbluebutton/fileUpload/meeting-1/0f8fad5b-d9cb-469f-a165-70867728950e.png",
+        "name" -> "image.png",
+        "size" -> 4294967296L,
+        "mime" -> "image/png"
+      ))
+    )
+
+    val stored = JsonUtils.mapToJson(metadata).compactPrint.parseJson
+    assert(stored == JsonUtils.mapToJson(metadata))
+    assert(stored.asJsObject.fields("attachments").asInstanceOf[JsArray].elements.head.asJsObject.fields("size") == JsNumber(4294967296L))
+  }
+
   it should "still reject a value that has no JSON form" in {
     assertThrows[IllegalArgumentException](JsonUtils.mapToJson(Map("x" -> new Object)))
   }

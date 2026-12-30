@@ -12,16 +12,14 @@ import useUserChangedLocalSettings from '/imports/ui/services/settings/hooks/use
 import { localUserSettings } from '/imports/ui/core/local-states/useUserSettings';
 import { layoutDispatch } from '/imports/ui/components/layout/context';
 import { ACTIONS } from '/imports/ui/components/layout/enums';
+import { warnIgnored } from '/imports/ui/services/users-settings';
+import { applyDocumentLanguage, isRtlLocale } from '/imports/utils/document-language';
 
-const RTL_LANGUAGES = ['ar', 'dv', 'fa', 'he'];
 const LARGE_FONT_LANGUAGES = ['te', 'km'];
 
 export const applyLocaleToDocument = (locale: string) => {
-  const isRTL = RTL_LANGUAGES.includes(locale.substring(0, 2));
-  const { formattedLocale } = formatLocaleCode(locale);
-  document.documentElement.setAttribute('dir', isRTL ? 'rtl' : 'ltr');
-  document.documentElement.lang = formattedLocale;
-  return isRTL;
+  applyDocumentLanguage(locale);
+  return isRtlLocale(locale);
 };
 
 /**
@@ -92,6 +90,10 @@ const IntlAdapter: React.FC<IntlAdapterProps> = ({
       `${UI_DATA_LISTENER_SUBSCRIBED}-${PluginSdk.IntlLocaleUiDataNames.CURRENT_LOCALE}`,
       sendUiDataToPlugins,
     );
+    const { bbb_override_default_locale } = localUserSettings();
+    if (bbb_override_default_locale !== undefined && typeof bbb_override_default_locale !== 'string') {
+      warnIgnored('bbb_override_default_locale', bbb_override_default_locale, 'text');
+    }
     const restoredLocale = getRestoredLocale(currentLocale);
     if (restoredLocale) {
       setCurrentLocale(restoredLocale);

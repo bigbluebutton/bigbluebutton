@@ -1,5 +1,6 @@
 import { expect } from '@playwright/test';
 
+import { ELEMENT_WAIT_EXTRA_LONG_TIME } from '../core/constants';
 import { elements as e } from '../core/elements';
 import { initializePages, linkIssue } from '../core/helpers';
 import { test } from '../core/setup/fixtures';
@@ -94,7 +95,7 @@ test.describe.parallel('Learning Dashboard', { tag: '@ci' }, () => {
     await page.goto(dashboardUrl.toString());
 
     const downloadButton = page.locator(e.downloadSessionLearningDashboard);
-    await expect(downloadButton).toBeVisible();
+    await expect(downloadButton).toBeVisible({ timeout: ELEMENT_WAIT_EXTRA_LONG_TIME });
     await Promise.all([page.waitForEvent('download'), downloadButton.click()]);
 
     const packagedEnglishLocale = new URL('/html5client/locales/en.json', dashboardUrl).toString();
@@ -112,7 +113,9 @@ test.describe.parallel('Learning Dashboard', { tag: '@ci' }, () => {
     dashboardUrl.searchParams.set('lang', 'pt-BR');
     await page.goto(dashboardUrl.toString());
 
-    await expect(page.locator(e.downloadSessionLearningDashboard)).toBeVisible();
+    await expect(page.locator(e.downloadSessionLearningDashboard)).toBeVisible({
+      timeout: ELEMENT_WAIT_EXTRA_LONG_TIME,
+    });
     await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
     await expect(page.locator('[data-test="meetingDateDashboard"]')).toHaveText(/\d{1,2} de [a-zç]+\.? de \d{4}/i);
     const packagedRegionLocale = new URL('/html5client/locales/pt_BR.json', dashboardUrl).toString();

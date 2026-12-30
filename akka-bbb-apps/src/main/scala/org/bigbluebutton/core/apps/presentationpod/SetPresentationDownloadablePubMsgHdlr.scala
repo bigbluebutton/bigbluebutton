@@ -17,65 +17,79 @@ trait SetPresentationDownloadablePubMsgHdlr extends RightsManagementTrait {
   ): MeetingState2x = {
 
     val meetingId = liveMeeting.props.meetingProp.intId
+    val disabledFeatures = liveMeeting.props.meetingProp.disabledFeatures
 
-    if (filterPresentationMessage(liveMeeting.users2x, msg.header.userId) &&
-      permissionFailed(
-        PermissionCheck.GUEST_LEVEL,
-        PermissionCheck.PRESENTER_LEVEL, liveMeeting.users2x, msg.header.userId
-      )) {
-      val reason = "No permission to make presentation downloadable for meeting."
+    def eject(reason: String): MeetingState2x = {
       PermissionCheck.ejectUserForFailedPermission(meetingId, msg.header.userId, reason, bus.outGW, liveMeeting)
       state
-    } else if (liveMeeting.props.meetingProp.disabledFeatures.contains("downloadPresentationOriginalFile")
-      && msg.body.fileStateType == "Original") {
-      val reason = "Download original presentation is disabled for meeting."
-      PermissionCheck.ejectUserForFailedPermission(meetingId, msg.header.userId, reason, bus.outGW, liveMeeting)
-      state
-    } else if (liveMeeting.props.meetingProp.disabledFeatures.contains("downloadPresentationConvertedToPdf")
-      && msg.body.fileStateType == "Converted") {
-      val reason = "Download converted presentation is disabled for meeting."
-      PermissionCheck.ejectUserForFailedPermission(meetingId, msg.header.userId, reason, bus.outGW, liveMeeting)
-      state
+    }
+
+    if (permissionFailed(
+      PermissionCheck.GUEST_LEVEL,
+      PermissionCheck.PRESENTER_LEVEL, liveMeeting.users2x, msg.header.userId
+    )) {
+      eject("No permission to make presentation downloadable for meeting.")
     } else {
+      // This action accepts only Original and Converted.
+      PresentationDownloadPolicy.parse(msg.body.fileStateType) match {
+        case Some(t) if t == PresentationDownloadPolicy.Original || t == PresentationDownloadPolicy.Converted =>
+          val podId = msg.body.podId
+          val presentationId = msg.body.presentationId
+          val downloadable = msg.body.downloadable
 
-      val podId = msg.body.podId
-      val presentationId = msg.body.presentationId
-      val downloadable = msg.body.downloadable
+          val found = for {
+            pod <- PresentationPodsApp.getPresentationPod(state, podId)
+            pres <- pod.getPresentation(presentationId)
+          } yield (pod, pres)
 
-      val newState = for {
-        pod <- PresentationPodsApp.getPresentationPod(state, podId)
-        pres <- pod.getPresentation(presentationId)
-      } yield {
-        val downloadableExtension = if (msg.body.fileStateType == "Original")
-          pres.name.split("\\.").last else pres.filenameConverted.split("\\.").last
+          // Disabling always resolves to a file to clear; enabling needs a concrete
+          // file of the requested state.
+          val resolved = found.flatMap {
+            case (pod, pres) =>
+              val ext =
+                if (downloadable) PresentationDownloadPolicy.downloadableExtension(t, pres.name, pres.filenameConverted)
+                else Some(PresentationDownloadPolicy.extensionToClear(pres.name, pres.downloadFileExtension))
+              ext.map(e => (pod, pres, e))
+          }
 
-        PresentationSender.broadcastSetPresentationDownloadableEvtMsg(bus, meetingId, pod.id,
-          msg.header.userId, presentationId, downloadable, pres.name, downloadableExtension)
+          resolved match {
+            case None =>
+              if (found.isEmpty) log.warning(s"Presentation ${presentationId} not found in pod ${podId} of meeting ${meetingId}")
+              else log.warning(s"Presentation ${presentationId} in meeting ${meetingId} has no ${t} file to make downloadable")
+              state
+            case Some((pod, pres, downloadableExtension)) =>
+              // The policy is enforced against the file actually exposed; turning
+              // a download OFF only reduces exposure and is always allowed.
+              val effective = PresentationDownloadPolicy.effectiveType(t, pres.name, pres.filenameConverted)
+              PresentationDownloadPolicy.denialReason(effective, disabledFeatures) match {
+                case Some(reason) if downloadable => eject(reason)
+                case _ =>
+                  PresentationSender.broadcastSetPresentationDownloadableEvtMsg(bus, meetingId, pod.id,
+                    msg.header.userId, presentationId, downloadable, pres.name, downloadableExtension)
 
-        val pods = state.presentationPodManager.setPresentationDownloadableInPod(pod.id, presentationId, downloadable, downloadableExtension)
+                  val pods = state.presentationPodManager.setPresentationDownloadableInPod(pod.id, presentationId, downloadable, downloadableExtension)
 
-        PresPresentationDAO.updateDownloadable(presentationId, downloadable, downloadableExtension)
+                  PresPresentationDAO.updateDownloadable(presentationId, downloadable, downloadableExtension)
 
-        if (downloadable && pres.current) {
-          val notifyEvent = MsgBuilder.buildNotifyAllInMeetingEvtMsg(
-            liveMeeting.props.meetingProp.intId,
-            "info",
-            "presentation",
-            "app.presentation.downloadEnabledNotification",
-            "Notification when the download of the presentation has been enabled",
-            Map("presentationName" -> s"${pres.name}")
-          )
-          bus.outGW.send(notifyEvent)
-          NotificationDAO.insert(notifyEvent)
-        }
+                  if (downloadable && pres.current) {
+                    val notifyEvent = MsgBuilder.buildNotifyAllInMeetingEvtMsg(
+                      liveMeeting.props.meetingProp.intId,
+                      "info",
+                      "presentation",
+                      "app.presentation.downloadEnabledNotification",
+                      "Notification when the download of the presentation has been enabled",
+                      Map("presentationName" -> s"${pres.name}")
+                    )
+                    bus.outGW.send(notifyEvent)
+                    NotificationDAO.insert(notifyEvent)
+                  }
 
-        state.update(pods)
-      }
+                  state.update(pods)
+              }
+          }
 
-      newState match {
-        case Some(ns) => ns
-        case None     => state
-
+        case _ =>
+          eject("Invalid presentation download request.")
       }
     }
 

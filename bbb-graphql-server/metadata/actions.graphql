@@ -336,6 +336,12 @@ type Mutation {
 }
 
 type Mutation {
+  meetingSetRoomMode(
+    roomMode: String!
+  ): Boolean
+}
+
+type Mutation {
   pluginDataChannelDeleteEntry(
     pluginName: String!
     channelName: String!
@@ -492,6 +498,14 @@ type Mutation {
     insertAtPosition: Int
     insertSeenTotalPages: Int
     insertNavigate: Boolean
+  ): Boolean
+}
+
+type Mutation {
+  fileUploadRequestToken(
+    surface: String!
+    requestId: String!
+    chatId: String
   ): Boolean
 }
 

@@ -1,0 +1,8 @@
+# Recorded by bbb-conform record. Review it with bbb-conform review before committing.
+case textTrack.file.fetch-live
+target bbb-web
+
+== step 2: url ${href}
+status 200
+header Content-Type text/plain
+body text 71 bytes, sha256 5b42bf6340e0

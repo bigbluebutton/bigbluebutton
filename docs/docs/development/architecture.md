@@ -90,11 +90,15 @@ flowchart TB
 
   %% ── Shared notes: BlockNote ──────────────────────────
   sharednotes["bbb-shared-notes-server<br/>(Hocuspocus / Yjs)"]:::neo
+  fileupload["bbb-file-upload<br/>(meeting-scoped files)"]:::neo
   blocknotedb[("blocknote_app<br/>(Yjs docs)")]:::neo
 
   nginx <--> sharednotes
+  nginx <--> fileupload
   sharednotes <--> blocknotedb
   sharednotes <--> redis
+
+  fileupload --> disk
 
   %% ── Presentation conversion & static files ──────────
   prescon[Presentation Conversion]
@@ -240,6 +244,12 @@ Then below the SVG conversion flow. It covers the conversion fallback. Sometimes
 
 ![SVG Conversion Flow](/img/diagrams/presentation-conversion-diagram-svg-conversion-flow.png)
 
+### Meeting file uploads
+
+The `bbb-file-upload` service stores files without converting them. The browser requests a single-use upload token through GraphQL, bbb-apps-akka checks the meeting feature and the participant's permission, and bbb-web authorizes nginx's upload subrequest. Nginx then forwards only the meeting identity, allowed file groups and quota headers to the service. Reads follow the same nginx route and use a path-specific signature instead of exposing the session token.
+
+The service stores files in `/var/bigbluebutton/<meeting-id>/file-uploads`. It is deliberately separate from presentation conversion: uploaded files remain byte-for-byte resources and may later be consumed by chat, whiteboard, shared notes and recording components.
+
 ### Internal network connections
 
 The following diagram shows how the various components of BigBlueButton connect to each other via sockets. Teal lines carry media. Purple lines are Redis: mostly pub/sub messages to and from `bbb-apps-akka`, plus the queues named on them. Dashed boxes and lines are alternative or opt-in paths (the FreeSWITCH and mediasoup bridges, and telephone dial-in): those services are installed on every server but only carry traffic when that path is in use. The orange box is the local disk that `bbb-record-core` collects raw recording data from.
@@ -266,6 +276,7 @@ flowchart TB
     web["<b>bbb-web</b> :8090<br/>API · authorizes every ws upgrade"]
     gqlmw["<b>graphql-middleware</b> :8378<br/>Go · JSON-patches subscription updates"]
     notes["<b>shared-notes-server</b> :8787<br/>Hocuspocus / Yjs"]
+    fileupload["<b>bbb-file-upload</b> :8094<br/>meeting-scoped file storage"]
     sfu["<b>bbb-webrtc-sfu</b> :3008<br/>LiveKit controller · rooms · tokens · recording"]
     livekit["<b>livekit-server</b> :7880<br/>ws signaling + API · UDP media"]:::media
 
@@ -292,6 +303,7 @@ flowchart TB
   proxy -- "/bigbluebutton · auth_request" --> web
   proxy -- /graphql ws --> gqlmw
   proxy -- /hocuspocus/collaboration ws --> notes
+  proxy -- /bigbluebutton/fileUpload --> fileupload
   proxy -- /bbb-webrtc-sfu ws --> sfu
   proxy -- /livekit/ ws --> livekit
   %% invisible links: keep these near HAProxy instead of sinking toward Redis
@@ -308,6 +320,7 @@ flowchart TB
   hasura -- "auth hook /userInfo" --> akka
   akka -- writes --> pg
   notes -- blocknote_app --> pg
+  fileupload -- "/var/bigbluebutton" --> disk
   exportann -- "upload PDF (HTTP)" --> web
 
   %% ── Redis ──

@@ -1,0 +1,28 @@
+name: GraphQL - user list must stay multiplexed per meeting
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "bbb-graphql-server/metadata/**"
+      - "bbb-graphql-server/scripts/check-userlist-cohort-safety.py"
+      - ".github/workflows/graphql-userlist-cohort-check.yml"
+permissions:
+  contents: read
+# CI_SKIP_BRANCHES is a repository variable with a JSON list of branches: no job
+# runs on one of them or on a pull request into one. Default: [].
+jobs:
+  userlist-cohort-check:
+    if: ${{ !contains(fromJSON(vars.CI_SKIP_BRANCHES || '[]'), github.base_ref || github.ref_name) }}
+    runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
+    steps:
+      - name: Checkout PR's source merged into its target branch
+        uses: actions/checkout@v5
+        with:
+          ref: refs/pull/${{ github.event.number }}/merge
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: install pyyaml
+        run: pip install pyyaml
+      - name: no per-user session variable reachable from the user list
+        run: python3 bbb-graphql-server/scripts/check-userlist-cohort-safety.py

@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# bbb-web pings akka-apps every checkBBBServerEvery seconds (shipped 10; 2
+# under the short-keepalive profile), whether or not any meeting runs: a
+# CheckAlivePingSysMsg from the system BbbWeb, which akka-apps answers
+# with a CheckAlivePongSysMsg. The first ping comes 5 seconds after bbb-web
+# starts, which may be after the case does when a profile switch has just
+# restarted it. So the window holds two to five pings at 2 seconds, and
+# two or three at 10. The message belongs to no meeting, so the case runs
+# alone.
+id: system.keepalive.interval
+title: bbb-web pings akka-apps every ${every}
+endpoint: system
+class: contract
+tags: [ci, serial]
+requires: [akka, bus]
+variants:
+  - {id: short, vars: {every: 2 seconds, window: 9s, most: 5}, profile: short-keepalive, tags: [disruptive]}
+  - {id: shipped, vars: {every: the shipped 10 seconds, window: 21s, most: 3}, tags: [slow]}
+steps:
+  - bus: {name: CheckAlivePingSysMsg, within: "${window}"}
+    golden: off
+    expect:
+      jsonpath: {$.core.body.system: BbbWeb}
+      count:
+        between:
+          - 2
+          - ${most}

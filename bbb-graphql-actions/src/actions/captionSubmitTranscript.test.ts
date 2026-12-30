@@ -77,6 +77,13 @@ test('captionSubmitTranscript rejects malformed locales', () => {
   rejects(submit({ locale: 'en;rm -rf /' }));
 });
 
+// A typed caption is recorded in the caption track of its locale, like a transcript.
+test('captionSubmitTranscript requires a canonical locale, like captionSubmitText', () => {
+  accepts(submit({ locale: 'en-US' }));
+  rejects(submit({ locale: 'en-us' }));
+  rejects(submit({ locale: 'EN-US' }));
+});
+
 test('captionSubmitTranscript requires every documented parameter', () => {
   for (const name of ['transcriptId', 'transcript', 'locale', 'captionType']) {
     const partial = input();

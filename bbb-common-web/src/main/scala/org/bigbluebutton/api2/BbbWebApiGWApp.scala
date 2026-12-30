@@ -2,11 +2,11 @@ package org.bigbluebutton.api2
 
 import scala.collection.JavaConverters._
 import org.apache.pekko.actor.ActorSystem
-import org.apache.pekko.event.Logging
 import org.bigbluebutton.api.domain.{BreakoutRoomsParams, Group, LockSettingsParams}
 import org.bigbluebutton.api.messaging.converters.messages._
 import org.bigbluebutton.api.messaging.messages.{ChatMessageFromApi, RegisterUserSessionToken}
 import org.bigbluebutton.api.service.ServiceUtils
+import org.bigbluebutton.api2.SystemConfiguration._
 import org.bigbluebutton.api2.bus._
 import org.bigbluebutton.api2.endpoint.redis.WebRedisSubscriberActor
 import org.bigbluebutton.common2.redis.MessageSender
@@ -17,33 +17,28 @@ import org.bigbluebutton.presentation.messages._
 import org.bigbluebutton.presentation.imp.InsertPagesDeliveryService
 import org.bigbluebutton.common2.msgs.BbbCommonEnvCoreMsg
 
-import scala.concurrent.duration._
 import org.bigbluebutton.common2.redis._
 import org.bigbluebutton.common2.bus._
 
 import java.util
 
 class BbbWebApiGWApp(
-    val oldMessageReceivedGW: OldMessageReceivedGW,
+    oldMessageReceivedGW:     OldMessageReceivedGW,
     redisHost:                String,
     redisPort:                Int,
     redisPassword:            String,
-    redisExpireKey:           Int,
     val pageTokenSecret:      String = ""
-) extends IBbbWebApiGWApp with SystemConfiguration {
+) extends IBbbWebApiGWApp {
 
   implicit val system = ActorSystem("bbb-web-common")
-
-  implicit val timeout = org.apache.pekko.util.Timeout(3 seconds)
-
-  val log = Logging(system, getClass)
 
   private val jsonMsgToAkkaAppsBus = new JsonMsgToAkkaAppsBus
 
   val redisPass = if (redisPassword != "") Some(redisPassword) else None
-  val redisConfig = RedisConfig(redisHost, redisPort, redisPass, redisExpireKey)
+  // bbb-web stores no Redis key that expires
+  val redisConfig = RedisConfig(redisHost, redisPort, redisPass, 0)
 
-  var redisStorage = new RedisStorageService()
+  val redisStorage = new RedisStorageService()
   redisStorage.setHost(redisConfig.host)
   redisStorage.setPort(redisConfig.port)
   val redisPassStr = redisConfig.password match {
@@ -51,7 +46,6 @@ class BbbWebApiGWApp(
     case None       => ""
   }
   redisStorage.setPassword(redisPassStr)
-  redisStorage.setExpireKey(redisConfig.expireKey)
   redisStorage.setClientName("BbbWebRedisStore")
   redisStorage.start()
 
@@ -63,16 +57,8 @@ class BbbWebApiGWApp(
   jsonMsgToAkkaAppsBus.subscribe(messageSenderActorRef, toAkkaAppsJsonChannel)
 
   private val receivedJsonMsgBus = new JsonMsgFromAkkaAppsBus
-  private val oldMessageEventBus = new OldMessageEventBus
   private val msgFromAkkaAppsEventBus = new MsgFromAkkaAppsEventBus
   private val msgToAkkaAppsEventBus = new MsgToAkkaAppsEventBus
-
-  /**
-   * Not used for now as we will still user MeetingService for 2.0 (ralam july 4, 2017)
-   */
-  //private val meetingManagerActorRef = system.actorOf(
-  //  MeetingsManagerActor.props(msgToAkkaAppsEventBus), "meetingManagerActor")
-  //msgFromAkkaAppsEventBus.subscribe(meetingManagerActorRef, fromAkkaAppsChannel)
 
   private val oldMeetingMsgHdlrActor = system.actorOf(
     OldMeetingMsgHdlrActor.props(oldMessageReceivedGW), "oldMeetingMsgHdlrActor"
@@ -89,17 +75,14 @@ class BbbWebApiGWApp(
   val incomingJsonMessageBus = new IncomingJsonMessageBus
 
   val channelsToSubscribe = Seq(fromAkkaAppsRedisChannel)
-  private val appsRedisSubscriberActor = system.actorOf(
+  system.actorOf(
     WebRedisSubscriberActor.props(
       system,
       receivedJsonMsgBus,
-      oldMessageEventBus,
       incomingJsonMessageBus,
       redisConfig,
       channelsToSubscribe,
-      Nil,
-      fromAkkaAppsJsonChannel,
-      fromAkkaAppsOldJsonChannel
+      fromAkkaAppsJsonChannel
     ),
     "appsRedisSubscriberActor"
   )
@@ -110,20 +93,9 @@ class BbbWebApiGWApp(
 
   receivedJsonMsgBus.subscribe(receivedJsonMsgHdlrActor, fromAkkaAppsJsonChannel)
 
-  private val oldMessageJsonReceiverActor = system.actorOf(
-    OldMessageJsonReceiverActor.props(oldMessageReceivedGW), "oldMessageJsonReceiverActor"
-  )
-
-  oldMessageEventBus.subscribe(oldMessageJsonReceiverActor, fromAkkaAppsOldJsonChannel)
-
 /*****
     * External APIs for Gateway
     */
-  def send(channel: String, json: String): Unit = {
-    log.debug("Sending msg. channel={} msg={}", channel, json)
-    jsonMsgToAkkaAppsBus.publish(JsonMsgToAkkaAppsBusMsg(toAkkaAppsJsonChannel, new JsonMsgToSendToAkkaApps(channel, json)))
-  }
-
   def createMeeting(meetingId: String, extMeetingId: String, parentMeetingId: String, meetingName: String,
                     recorded: java.lang.Boolean, voiceBridge: String, duration: java.lang.Integer,
                     autoStartRecording:      java.lang.Boolean,
@@ -181,6 +153,7 @@ class BbbWebApiGWApp(
                     notifyRecordingAppend:                  String,
                     presentationUploadExternalDescription:  String,
                     presentationUploadExternalUrl:          String,
+                    roomMode:                               String,
                     plugins:                                util.Map[String, AnyRef],
                     html5PluginSdkVersion:                   String,
                     overrideClientSettings:                 String): Unit = {
@@ -211,7 +184,8 @@ class BbbWebApiGWApp(
       notifyRecordingIsOn,
       notifyRecordingAppend,
       presentationUploadExternalDescription,
-      presentationUploadExternalUrl
+      presentationUploadExternalUrl,
+      roomMode = roomMode
     )
 
     val durationProps = DurationProps(
@@ -333,8 +307,6 @@ class BbbWebApiGWApp(
       overrideClientSettings,
     )
 
-    //meetingManagerActorRef ! new CreateMeetingMsg(defaultProps)
-
     val event = MsgBuilder.buildCreateMeetingRequestToAkkaApps(defaultProps)
     msgToAkkaAppsEventBus.publish(MsgToAkkaApps(toAkkaAppsChannel, event))
 
@@ -346,10 +318,6 @@ class BbbWebApiGWApp(
                    authed: java.lang.Boolean, guestStatus: String, excludeFromDashboard: java.lang.Boolean,
                    enforceLayout: String, logoutUrl: String, joinRequestMetadata: java.util.Map[String, String],
                    userMetadata: java.util.Map[String, String]): Unit = {
-
-    //    meetingManagerActorRef ! new RegisterUser(meetingId = meetingId, intUserId = intUserId, name = name,
-    //      role = role, extUserId = extUserId, authToken = authToken, avatarURL = avatarURL,
-    //     guest = guest, authed = authed)
 
     // Check whether the logout Url is either empty or a valid url.
     require(logoutUrl.isEmpty || ServiceUtils.getValidationService().isValidURL(logoutUrl), "Invalid logout URL provided")
@@ -461,9 +429,6 @@ class BbbWebApiGWApp(
       msgToAkkaAppsEventBus.publish(MsgToAkkaApps(toAkkaAppsChannel, event))
     } else if (msg.isInstanceOf[DocPageCountExceeded]) {
       val event = MsgBuilder.buildPresentationPageCountExceededSysPubMsg(msg.asInstanceOf[DocPageCountExceeded])
-      msgToAkkaAppsEventBus.publish(MsgToAkkaApps(toAkkaAppsChannel, event))
-    } else if (msg.isInstanceOf[PdfConversionInvalid]) {
-      val event = MsgBuilder.buildPdfConversionInvalidErrorSysPubMsg(msg.asInstanceOf[PdfConversionInvalid])
       msgToAkkaAppsEventBus.publish(MsgToAkkaApps(toAkkaAppsChannel, event))
     } else if (msg.isInstanceOf[DocConversionRequestReceived]) {
       val event = MsgBuilder.buildPresentationConversionRequestReceivedSysMsg(msg.asInstanceOf[DocConversionRequestReceived])

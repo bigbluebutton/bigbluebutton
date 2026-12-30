@@ -1,13 +1,15 @@
 import { devices } from '@playwright/test';
 
 import { test } from '../core/setup/fixtures';
+import { LOGOUT_URL_CREATE_PARAMETER, routeLogoutUrl } from '../meetingEnded/meetingEnded';
 import { GuestPolicy } from './guestPolicy';
 import { LockViewers } from './lockViewers';
 import { MobileDevices } from './mobileDevices';
 import { MultiUsers } from './multiusers';
 import { PresenterRequest } from './presenterRequest';
 import { RaisedHands } from './raisedHands';
-import { Timer } from './timer';
+import { Timer, TIMER_MUSIC_CLIENT_SETTINGS_OVERRIDE } from './timer';
+import { RTL_LOCALE_PARAMETER, SECOND_ATTENDEE_JOIN_PARAMETER, UserListKeyboard } from './userListKeyboard';
 import { UserListSearch } from './userListSearch';
 import {
   AUDIO_ONLY_TILE_SETTINGS_OVERRIDE,
@@ -95,6 +97,146 @@ test.describe.parallel('User', { tag: '@ci' }, () => {
       await raisedHands.reRankedWhenFirstHandIsLowered();
     });
 
+    test('User list actions are buttons named after the user', async ({ browser, context, page }, testInfo) => {
+      const userListKeyboard = new UserListKeyboard(browser, context);
+      await userListKeyboard.initPages(page, testInfo);
+      await userListKeyboard.actionsAreNamedButtons();
+    });
+
+    test('Start a private chat from the user list with the keyboard', async ({ browser, context, page }, testInfo) => {
+      const userListKeyboard = new UserListKeyboard(browser, context);
+      await userListKeyboard.initPages(page, testInfo);
+      await userListKeyboard.privateChatByKeyboard();
+    });
+
+    test('Use the more options menu of a user with the keyboard', async ({ browser, context, page }, testInfo) => {
+      const userListKeyboard = new UserListKeyboard(browser, context);
+      await userListKeyboard.initPages(page, testInfo);
+      await userListKeyboard.moreOptionsByKeyboard();
+    });
+
+    test('Muting a user from the keyboard keeps the focus in the user list', async ({
+      browser,
+      context,
+      page,
+    }, testInfo) => {
+      const userListKeyboard = new UserListKeyboard(browser, context);
+      await userListKeyboard.initModPage(page, { createParameter: 'allowModsToUnmuteUsers=false', testInfo });
+      await userListKeyboard.initUserPage(context, { testInfo });
+      await userListKeyboard.muteMovesFocusBackToRow();
+    });
+
+    test('Raised hands actions work with the keyboard', async ({ browser, context, page }, testInfo) => {
+      const userListKeyboard = new UserListKeyboard(browser, context);
+      await userListKeyboard.initPages(page, testInfo);
+      await userListKeyboard.raisedHandsByKeyboard();
+    });
+
+    test('Lowering a hand with the keyboard moves the focus to the next raised hand', async ({
+      browser,
+      context,
+      page,
+    }, testInfo) => {
+      const userListKeyboard = new UserListKeyboard(browser, context);
+      await userListKeyboard.initPages(page, testInfo);
+      await userListKeyboard.initUserPage2(context, { testInfo });
+      await userListKeyboard.loweringAHandKeepsTheFocusOnTheNextRow();
+    });
+
+    test('Lowering a hand with the keyboard keeps the focus on the right row when earlier rows go away', async ({
+      browser,
+      context,
+      page,
+    }, testInfo) => {
+      const userListKeyboard = new UserListKeyboard(browser, context);
+      await userListKeyboard.initPages(page, testInfo);
+      await userListKeyboard.initUserPage2(context, { testInfo });
+      await userListKeyboard.loweringAHandKeepsTheFocusAfterEarlierRowsGoAway();
+    });
+
+    test('The focus returns to the user row when the focused action is disabled by someone else', async ({
+      browser,
+      context,
+      page,
+    }, testInfo) => {
+      const userListKeyboard = new UserListKeyboard(browser, context);
+      await userListKeyboard.initModPage(page, { createParameter: 'allowModsToUnmuteUsers=false', testInfo });
+      await userListKeyboard.initUserPage(context, { testInfo });
+      await userListKeyboard.focusReturnsToTheRowWhenTheFocusedActionIsDisabledRemotely();
+    });
+
+    test('The focus returns to the user row even if the tab was in the background', async ({
+      browser,
+      context,
+      page,
+    }, testInfo) => {
+      const userListKeyboard = new UserListKeyboard(browser, context);
+      await userListKeyboard.initModPage(page, { createParameter: 'allowModsToUnmuteUsers=false', testInfo });
+      await userListKeyboard.initUserPage(context, { testInfo });
+      await userListKeyboard.focusReturnsToTheRowWhenTheTabWasInTheBackground();
+    });
+
+    test('The focus stays where it is when another action of the user row is disabled', async ({
+      browser,
+      context,
+      page,
+    }, testInfo) => {
+      const userListKeyboard = new UserListKeyboard(browser, context);
+      await userListKeyboard.initModPage(page, { createParameter: 'allowModsToUnmuteUsers=false', testInfo });
+      await userListKeyboard.initUserPage(context, { testInfo });
+      await userListKeyboard.focusStaysOnAnotherActionWhenTheMuteActionIsDisabledRemotely();
+    });
+
+    test('The focus goes to the row of the right user when two users have the same name', async ({
+      browser,
+      context,
+      page,
+    }, testInfo) => {
+      const userListKeyboard = new UserListKeyboard(browser, context);
+      await userListKeyboard.initPages(page, testInfo);
+      await userListKeyboard.initUserPage2(context, {
+        fullName: 'Attendee',
+        joinParameter: SECOND_ATTENDEE_JOIN_PARAMETER,
+        testInfo,
+      });
+      await userListKeyboard.focusGoesToTheRightRowWhenUsersShareTheName();
+    });
+
+    test('Focus that left the raised hands list is not pulled back', async ({ browser, context, page }, testInfo) => {
+      const userListKeyboard = new UserListKeyboard(browser, context);
+      await userListKeyboard.initPages(page, testInfo);
+      await userListKeyboard.initUserPage2(context, { testInfo });
+      await userListKeyboard.focusThatLeftTheRaisedHandsIsNotPulledBack();
+    });
+
+    test('Lowering a hand by someone else moves the focus to the next row of the filtered list', async ({
+      browser,
+      context,
+      page,
+    }, testInfo) => {
+      const userListKeyboard = new UserListKeyboard(browser, context);
+      await userListKeyboard.initPages(page, testInfo);
+      await userListKeyboard.initUserPage2(context, { testInfo });
+      await userListKeyboard.focusGoesToTheNextFilteredRowWhenLoweredBySomeoneElse();
+    });
+
+    test('The focus returns to the participant list when the last raised hand leaves', async ({
+      browser,
+      context,
+      page,
+    }, testInfo) => {
+      const userListKeyboard = new UserListKeyboard(browser, context);
+      await userListKeyboard.initPages(page, testInfo);
+      await userListKeyboard.focusReturnsToTheParticipantListWhenTheLastRaisedHandLeaves();
+    });
+
+    test('User list arrows follow the text direction', async ({ browser, context, page }, testInfo) => {
+      const userListKeyboard = new UserListKeyboard(browser, context);
+      await userListKeyboard.initModPage(page, { joinParameter: RTL_LOCALE_PARAMETER, testInfo });
+      await userListKeyboard.initUserPage(context, { testInfo });
+      await userListKeyboard.arrowsFollowTheTextDirection();
+    });
+
     test('Raise hand indicator on audio-only tile', async ({ browser, context, page }, testInfo) => {
       const multiusers = new MultiUsers(browser, context);
       await multiusers.initModPage(page, { testInfo });
@@ -143,6 +285,13 @@ test.describe.parallel('User', { tag: '@ci' }, () => {
       await timer.timerCountdownForAttendeeTest();
     });
 
+    test('Timer music can be muted by each participant', async ({ browser, context, page }, testInfo) => {
+      const timer = new Timer(browser, context);
+      await timer.initModPage(page, { testInfo, createClientSettingsOverride: TIMER_MUSIC_CLIENT_SETTINGS_OVERRIDE });
+      await timer.initUserPage(context, { testInfo });
+      await timer.timerMusicMuteTest();
+    });
+
     test('Closes timer panel on demotion', async ({ browser, context, page }, testInfo) => {
       const timer = new Timer(browser, context);
       await timer.initPages(page, testInfo);
@@ -185,6 +334,13 @@ test.describe.parallel('User', { tag: '@ci' }, () => {
       await emojiRain.emojiRainTest(true);
     });
 
+    test('Emoji rain shows the reaction as text', async ({ browser, context, page }, testInfo) => {
+      const emojiRain = new MultiUsers(browser, context);
+      const setReactionEmoji = await emojiRain.overrideReactionStream();
+      await emojiRain.initModPage(page, { testInfo, clientSettingsOverrides: emojiRainSettingsOverride(true) });
+      await emojiRain.emojiRainTextTest(setReactionEmoji);
+    });
+
     test('Emoji rain disabled', async ({ browser, context, page }, testInfo) => {
       const emojiRain = new MultiUsers(browser, context);
       await emojiRain.initModPage(page, { testInfo, clientSettingsOverrides: emojiRainSettingsOverride(false) });
@@ -195,7 +351,11 @@ test.describe.parallel('User', { tag: '@ci' }, () => {
   test.describe.parallel('List', () => {
     test('User presence check (multiple users)', async ({ browser, context, page }, testInfo) => {
       const multiusers = new MultiUsers(browser, context);
-      await multiusers.initPages(page, testInfo);
+      await multiusers.initModPage(page, {
+        testInfo,
+        clientSettingsOverrides: { public: { layout: { usersPerUserListPage: 1 } } },
+      });
+      await multiusers.initUserPage(context, { testInfo });
       await multiusers.userPresence();
     });
 
@@ -359,6 +519,26 @@ test.describe.parallel('User', { tag: '@ci' }, () => {
             const guestPolicy = new GuestPolicy(browser, context);
             await guestPolicy.initModPage(page, { testInfo });
             await guestPolicy.denySpecificUser();
+          });
+
+          test('Denied guest can stop the redirect and leave later', async ({ browser, context, page }, testInfo) => {
+            await routeLogoutUrl(context);
+            const guestPolicy = new GuestPolicy(browser, context);
+            await guestPolicy.initModPage(page, {
+              createParameter: `guestPolicy=ASK_MODERATOR&${LOGOUT_URL_CREATE_PARAMETER}`,
+              testInfo,
+            });
+            await guestPolicy.deniedGuestCanStay();
+          });
+
+          test('Denied guest is redirected after the countdown', async ({ browser, context, page }, testInfo) => {
+            await routeLogoutUrl(context);
+            const guestPolicy = new GuestPolicy(browser, context);
+            await guestPolicy.initModPage(page, {
+              createParameter: `guestPolicy=ASK_MODERATOR&${LOGOUT_URL_CREATE_PARAMETER}`,
+              testInfo,
+            });
+            await guestPolicy.deniedGuestIsRedirectedAfterTheCountdown();
           });
         });
       });

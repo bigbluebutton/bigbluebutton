@@ -9,7 +9,7 @@ export type RefusedMedia = 'audio' | 'video' | 'display';
 type RefusingWindow = Window & { bbbTestRefusedMedia?: RefusedMedia[] };
 
 // Must run before navigation. The refusal holds until allowMedia lifts it.
-export const refuseMedia = (page: PlaywrightPage, refused: RefusedMedia[]): Promise<void> =>
+export const refuseMedia = (page: PlaywrightPage, refused: RefusedMedia[]): Promise<unknown> =>
   page.addInitScript((kinds) => {
     const w = window as RefusingWindow;
     const { mediaDevices } = navigator;

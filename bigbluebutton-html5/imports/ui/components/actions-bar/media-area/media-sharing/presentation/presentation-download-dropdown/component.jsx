@@ -5,6 +5,7 @@ import { uniqueId } from '/imports/utils/string-utils';
 import Trigger from '/imports/ui/components/common/control-header/right/component';
 import PresentationDownloadDropdownWrapper from './presentation-download-dropdown-wrapper/component';
 import BBBMenu from '/imports/ui/components/common/menu/component';
+import Service from './service';
 
 const intlMessages = defineMessages({
   enableOriginalPresentationDownload: {
@@ -139,8 +140,7 @@ class PresentationDownloadDropdown extends PureComponent {
       }
     }
     if (allowDownloadConverted) {
-      if ((!!filenameConverted && filenameConverted !== '')
-        && convertedFileExtension !== originalFileExtension) {
+      if (Service.hasSeparateConvertedFile(name, filenameConverted)) {
         if (isDownloadable && !!downloadableExtension
           && downloadableExtension === convertedFileExtension) {
           this.menuItems.push({

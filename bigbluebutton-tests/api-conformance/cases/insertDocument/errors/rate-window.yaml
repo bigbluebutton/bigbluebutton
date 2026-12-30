@@ -1,0 +1,82 @@
+# yaml-language-server: $schema=../../../runner/schema/case.schema.json
+# A meeting's accepted insertDocument request counts toward
+# insertDocumentMaxRequests (30) for insertDocumentRateWindowSec after it
+# came (shipped 60 seconds; 10 under the short-rate-windows profile): bbb-web
+# keeps when each came, and forgets it once that is longer ago than the
+# window. Once 30 requests fill the window, the next is refused until the
+# first of them is that old. The case sends the 30 within a few seconds,
+# then waits less than the window before the second refusal, and more than
+# the window in all before the request that is accepted again. The documents point at a sink URL that answers 404,
+# so nothing is converted.
+id: insertDocument.errors.rate-window
+title: insertDocument accepts a meeting's requests again once ${window} have passed
+endpoint: insertDocument
+class: contract
+tags: [ci]
+requires: [akka, callbacks]
+variants:
+  - {id: short, vars: {window: 10 seconds, early: 3s, late: 8s}, profile: short-rate-windows, tags: [disruptive]}
+  - {id: shipped, vars: {window: the shipped 60 seconds, early: 30s, late: 31s}, tags: [slow]}
+steps:
+  - call: create
+    params: {meetingID: "${uid}", name: Insert document}
+    golden: off
+    expect: {returncode: SUCCESS}
+  - &accepted
+    call: insertDocument
+    method: POST
+    params: {meetingID: "${uid}"}
+    body: {xml: '<modules><module name="presentation"><document url="${sinkUrl}/${uid}/missing.pdf?_status=404"/></module></modules>'}
+    golden: off
+    expect: {returncode: SUCCESS}
+  - *accepted
+  - *accepted
+  - *accepted
+  - *accepted
+  - *accepted
+  - *accepted
+  - *accepted
+  - *accepted
+  - *accepted
+  - *accepted
+  - *accepted
+  - *accepted
+  - *accepted
+  - *accepted
+  - *accepted
+  - *accepted
+  - *accepted
+  - *accepted
+  - *accepted
+  - *accepted
+  - *accepted
+  - *accepted
+  - *accepted
+  - *accepted
+  - *accepted
+  - *accepted
+  - *accepted
+  - *accepted
+  - *accepted
+  - &refused
+    call: insertDocument
+    method: POST
+    params: {meetingID: "${uid}"}
+    body: {xml: '<modules><module name="presentation"><document url="${sinkUrl}/${uid}/missing.pdf?_status=404"/></module></modules>'}
+    golden: off
+    expect: {returncode: FAILED, messageKey: rateLimitExceeded}
+  # Still within the window of the first request.
+  - wait: "${early}"
+  - *refused
+  # Past it.
+  - wait: "${late}"
+  - call: insertDocument
+    method: POST
+    params: {meetingID: "${uid}"}
+    body: {xml: '<modules><module name="presentation"><document url="${sinkUrl}/${uid}/missing.pdf?_status=404"/></module></modules>'}
+    expect: {returncode: SUCCESS}
+teardown:
+  - call: end
+    params: {meetingID: "${uid}"}
+    ignoreResult: true
+    eventually: {within: 2s, every: 100ms, until: {messageKey: notFound}}

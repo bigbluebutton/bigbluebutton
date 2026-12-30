@@ -122,6 +122,7 @@ const AudioControls: React.FC<AudioControlsProps> = ({
           label={intl.formatMessage(joinAudioLabel)}
           tooltipLabel={withShortcut(intl.formatMessage(joinAudioLabel), joinAudioShortcut)}
           data-test="joinAudio"
+          avoidAdjacentControls={!deviceInfo.isMobile}
           color="default"
           icon="no_audio"
           size={deviceInfo.isMobile ? 'md' : 'lg'}

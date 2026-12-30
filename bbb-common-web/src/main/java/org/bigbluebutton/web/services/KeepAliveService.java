@@ -80,10 +80,6 @@ public class KeepAliveService implements MessageListener {
     }
   }
 
-  public boolean isDown() {
-    return !available;
-  }
-
   private void queueMessage(KeepAliveMessage msg) {
     messages.add(msg);
   }

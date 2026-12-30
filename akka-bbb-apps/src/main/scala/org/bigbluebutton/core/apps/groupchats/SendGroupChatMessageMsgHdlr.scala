@@ -9,7 +9,7 @@ import org.bigbluebutton.core.domain.MeetingState2x
 import org.bigbluebutton.core.models.PluginModel.{ ServerCommands, getPluginManifestContentByName }
 import org.bigbluebutton.core.running.{ HandlerHelpers, LiveMeeting }
 import org.bigbluebutton.core.models.{ GroupChatMessage, PluginModel, Roles, UserState, Users2x }
-import org.bigbluebutton.core2.MeetingStatus2x
+import org.bigbluebutton.core.apps.fileupload.FileUploadSurfaces
 
 trait SendGroupChatMessageMsgHdlr extends HandlerHelpers {
   this: GroupChatHdlrs =>
@@ -29,69 +29,53 @@ trait SendGroupChatMessageMsgHdlr extends HandlerHelpers {
 
     val minMsgLen = getConfigPropertyValueByPathAsIntOrElse(liveMeeting.clientSettings, "public.chat.min_message_length", 1)
     val maxMsgLen = getConfigPropertyValueByPathAsIntOrElse(liveMeeting.clientSettings, "public.chat.max_message_length", 5000)
-    val msgLen = msg.body.msg.message.length
+    val maxAttachments = ChatAttachment.maxAttachmentsOrDefault(
+      getConfigPropertyValueByPathAsIntOrElse(liveMeeting.clientSettings, "public.chat.maxAttachmentsPerMessage", 10)
+    )
+    val maxFileSizeKb = getConfigPropertyValueByPathAsIntOrElse(liveMeeting.clientSettings, "public.fileUpload.maxFileSizeKb", 5120)
+    val enabledGroups =
+      (if (FileUploadSurfaces.isGroupEnabled("chat", "image", liveMeeting)) Set("image") else Set.empty[String]) ++
+        (if (FileUploadSurfaces.isGroupEnabled("chat", "file", liveMeeting)) Set("file") else Set.empty[String])
+    val attachmentValidation = ChatAttachment.validate(
+      msg.body.msg.metadata,
+      liveMeeting.props.meetingProp.intId,
+      enabledGroups,
+      maxFileSizeKb.toLong * 1024L,
+      maxAttachments
+    )
+    val incomingMessage = msg.body.msg.copy(metadata = attachmentValidation.metadata)
+    val msgLen = incomingMessage.message.length
 
-    if (msgLen < minMsgLen || msgLen > maxMsgLen) {
+    val invalidAttachmentOnlyMessage = attachmentValidation.hadAttachments &&
+      attachmentValidation.attachments.isEmpty && msgLen == 0
+
+    if (invalidAttachmentOnlyMessage ||
+        (ChatAttachment.minLengthApplies(attachmentValidation.attachments) && msgLen < minMsgLen) ||
+        msgLen > maxMsgLen) {
       log.warning(
         s"Ignoring chat message from user ${msg.header.userId} in meeting ${liveMeeting.props.meetingProp.intId}: message length $msgLen out of bounds [$minMsgLen, $maxMsgLen]"
       )
       state
     } else {
-      val chatDisabled: Boolean = liveMeeting.props.meetingProp.disabledFeatures.contains("chat")
-      var privateChatDisabled: Boolean = false
-      val replyChatMessageDisabled: Boolean = liveMeeting.props.meetingProp.disabledFeatures.contains("replyChatMessage")
-      var chatLocked: Boolean = false
-      var chatLockedForUser: Boolean = false
-      var hasModMembers: Boolean = false
-      var isPrivateChat: Boolean = false
-
-      for {
-        user <- Users2x.findWithIntId(liveMeeting.users2x, msg.header.userId)
-        groupChat <- state.groupChats.find(msg.body.chatId)
-      } yield {
-        if (groupChat.access == GroupChatAccess.PRIVATE) {
-          privateChatDisabled = liveMeeting.props.meetingProp.disabledFeatures.contains("privateChat")
-          isPrivateChat = true
-        }
-
-        if (groupChat.access == GroupChatAccess.PUBLIC && user.userLockSettings.disablePublicChat && user.role != Roles.MODERATOR_ROLE) {
-          chatLockedForUser = true
-        }
-
-        if (user.role != Roles.MODERATOR_ROLE && user.locked) {
-          val permissions = MeetingStatus2x.getPermissions(liveMeeting.status)
-          if (groupChat.access == GroupChatAccess.PRIVATE) {
-            val modMembers = groupChat.users.filter(cu => Users2x.findWithIntId(liveMeeting.users2x, cu.id) match {
-              case Some(user) => user.role == Roles.MODERATOR_ROLE
-              case None       => false
-            })
-            // don't lock private chats that involve a moderator
-            if (modMembers.isEmpty) {
-              chatLocked = permissions.disablePrivChat
-            } else {
-              hasModMembers = true
-            }
-          } else {
-            chatLocked = permissions.disablePubChat
-          }
-        } else {
-          hasModMembers = true
-        }
+      if (attachmentValidation.hadAttachments && attachmentValidation.attachments.isEmpty) {
+        log.warning(
+          s"Removing invalid chat attachments from user ${msg.header.userId} in meeting ${liveMeeting.props.meetingProp.intId}"
+        )
       }
+      val replyChatMessageDisabled: Boolean = liveMeeting.props.meetingProp.disabledFeatures.contains("replyChatMessage")
+      val sendCheck = for {
+        user <- Users2x.findWithIntId(liveMeeting.users2x, msg.header.userId)
+        chat <- state.groupChats.find(msg.body.chatId)
+      } yield GroupChatApp.canSendToChat(user, chat, liveMeeting, applyPermissionCheck)
 
-      if (!(!isPrivateChat && chatDisabled) &&
-        !(isPrivateChat && privateChatDisabled && !hasModMembers) &&
-        !(applyPermissionCheck && chatLocked) &&
-        !chatLockedForUser) {
+      if (sendCheck.contains(GroupChatApp.Allowed)) {
         val newState = for {
           userState <- Users2x.findWithIntId(liveMeeting.users2x, msg.header.userId)
           sender <- GroupChatApp.findGroupChatUser(msg.header.userId, liveMeeting.users2x)
           chat <- state.groupChats.find(msg.body.chatId)
         } yield {
           val chatIsPrivate = chat.access == GroupChatAccess.PRIVATE;
-          val userIsAParticipant = chat.users.exists(u => u.id == sender.id);
 
-          if ((chatIsPrivate && userIsAParticipant) || !chatIsPrivate) {
             val moderatorChatEmphasizedEnabled = getConfigPropertyValueByPathAsBooleanOrElse(
               liveMeeting.clientSettings,
               "public.chat.moderatorChatEmphasized",
@@ -102,14 +86,14 @@ trait SendGroupChatMessageMsgHdlr extends HandlerHelpers {
               !chatIsPrivate &&
               sender.role == Roles.MODERATOR_ROLE
 
-            val messageType = determineMessageType(msg.body.msg.metadata)
+            val messageType = determineMessageType(incomingMessage.metadata)
             val isPluginMessage = messageType == GroupChatMessageType.PLUGIN
 
             val groupChatMsgReceived = {
-              if (replyChatMessageDisabled && msg.body.msg.replyToMessageId != "") {
-                msg.body.msg.copy(replyToMessageId = "")
+              if (replyChatMessageDisabled && incomingMessage.replyToMessageId != "") {
+                incomingMessage.copy(replyToMessageId = "")
               } else {
-                msg.body.msg
+                incomingMessage
               }
             }
 
@@ -158,18 +142,19 @@ trait SendGroupChatMessageMsgHdlr extends HandlerHelpers {
               PermissionCheck.ejectUserForFailedPermission(msg.header.meetingId, msg.header.userId, reason, bus.outGW, liveMeeting)
               state
             }
-          } else {
-            val reason = "User isn't a participant of the chat"
-            PermissionCheck.ejectUserForFailedPermission(msg.header.meetingId, msg.header.userId, reason, bus.outGW, liveMeeting)
-            state
-          }
         }
 
         newState match {
           case Some(ns) => ns
           case None     => state
         }
-      } else { state }
+      } else {
+        if (sendCheck.contains(GroupChatApp.NotParticipant)) {
+          val reason = "User isn't a participant of the chat"
+          PermissionCheck.ejectUserForFailedPermission(msg.header.meetingId, msg.header.userId, reason, bus.outGW, liveMeeting)
+        }
+        state
+      }
     }
   }
 

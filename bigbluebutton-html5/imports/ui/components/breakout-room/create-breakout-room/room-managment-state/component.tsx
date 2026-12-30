@@ -1,8 +1,9 @@
 import React, {
-  useCallback, useEffect, useMemo, useState,
+  useCallback, useEffect, useMemo, useRef, useState,
 } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 import { useQuery } from '@apollo/client';
+import { addAlert } from '/imports/ui/components/screenreader-alert/service';
 import {
   BreakoutUser,
   Rooms,
@@ -16,7 +17,17 @@ import {
   getBreakoutsResponse, getLastBreakouts, getMeetingGroupResponse, LastBreakoutData,
 } from '../queries';
 
+const MOVE_ANNOUNCEMENT_DELAY = 400;
+
 const intlMessages = defineMessages({
+  movedAnnouncement: {
+    id: 'app.createBreakoutRoom.movedAnnouncement',
+    description: 'Screen reader announcement after assigning a participant to a room',
+  },
+  movedToUnassignedAnnouncement: {
+    id: 'app.createBreakoutRoom.movedToUnassignedAnnouncement',
+    description: 'Screen reader announcement after moving a participant to unassigned users',
+  },
   breakoutRoom: {
     id: 'app.createBreakoutRoom.room',
     description: 'breakout room',
@@ -26,6 +37,10 @@ const intlMessages = defineMessages({
     description: 'Not assigned label',
   },
 });
+
+const isAssignedToRoom = (rooms: number[], room: number) => (
+  rooms.includes(room) || (room === 0 && rooms.length === 0)
+);
 
 interface RoomManagmentStateProps {
   numberOfRooms: number;
@@ -77,6 +92,12 @@ const RoomManagmentState: React.FC<RoomManagmentStateProps> = ({
   isMobile,
 }) => {
   const intl = useIntl();
+  const moveAnnouncements = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+
+  useEffect(() => {
+    const announcements = moveAnnouncements.current;
+    return () => announcements.forEach((timeout) => clearTimeout(timeout));
+  }, []);
   const [selectedId, setSelectedId] = useState<string>('');
   const [selectedRoom, setSelectedRoom] = useState<number>(0);
   const [movementRegistered, setMovementRegistered] = useState<moveUserRegistery>({});
@@ -110,20 +131,6 @@ const RoomManagmentState: React.FC<RoomManagmentStateProps> = ({
     setMoveRegisterRef(updatedMovementRegistered);
   };
 
-  const moveUser = (userId: string, from: number, to: number) => {
-    if (from === to) return;
-    const current = new Set(userAssignedRooms[userId] ?? []);
-    current.delete(from); // no-op if not present
-    current.add(to);
-
-    setUserAssignedRooms((prev) => ({
-      ...prev,
-      [userId]: Array.from(current),
-    }));
-
-    recordUserMovement(userId, from, to);
-  };
-
   const roomName = (room: number) => {
     const defaultName = intl.formatMessage(intlMessages.breakoutRoom, {
       roomNumber: room,
@@ -132,6 +139,42 @@ const RoomManagmentState: React.FC<RoomManagmentStateProps> = ({
       return roomNames[room];
     }
     return defaultName;
+  };
+
+  const moveUser = (userId: string, from: number, to: number) => {
+    if (from === to) return;
+    const current = new Set(userAssignedRooms[userId] ?? []);
+    current.delete(from); // no-op if not present
+    current.add(to);
+
+    const updatedRooms = Array.from(current);
+    setUserAssignedRooms((prev) => ({
+      ...prev,
+      [userId]: updatedRooms,
+    }));
+
+    recordUserMovement(userId, from, to);
+
+    const user = users.find((participant) => participant.userId === userId);
+    if (!user) return;
+    const count = users.filter((participant) => (
+      isAssignedToRoom(
+        participant.userId === userId ? updatedRooms : userAssignedRooms[participant.userId] ?? [],
+        to,
+      )
+    )).length;
+    const announcement = to === 0
+      ? intl.formatMessage(intlMessages.movedToUnassignedAnnouncement, { userName: user.name, count })
+      : intl.formatMessage(intlMessages.movedAnnouncement, {
+        userName: user.name, roomName: roomName(to), count,
+      });
+
+    const announcements = moveAnnouncements.current;
+    clearTimeout(announcements.get(userId));
+    announcements.set(userId, setTimeout(() => {
+      announcements.delete(userId);
+      addAlert(announcement);
+    }, MOVE_ANNOUNCEMENT_DELAY));
   };
 
   const changeRoomName = useCallback((room: number, name: string) => {
@@ -226,17 +269,9 @@ const RoomManagmentState: React.FC<RoomManagmentStateProps> = ({
     setUserAssignedRooms(updatedUserAssignedRooms);
   };
 
-  const getUserIdsByNumber = (n: number) => {
-    if (n === 0) {
-      // Return keys with empty arrays
-      return Object.keys(userAssignedRooms).filter((key) => {
-        return userAssignedRooms[key].length === 0
-          || userAssignedRooms[key].includes(0);
-      });
-    }
-    // Return keys whose array includes the given number
-    return Object.keys(userAssignedRooms).filter((key) => userAssignedRooms[key].includes(n));
-  };
+  const getUserIdsByNumber = (n: number) => (
+    Object.keys(userAssignedRooms).filter((key) => isAssignedToRoom(userAssignedRooms[key], n))
+  );
 
   const getUsers = (n: number): BreakoutUser[] => {
     const userIds = getUserIdsByNumber(n);

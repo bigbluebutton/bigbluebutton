@@ -73,8 +73,13 @@ export function graphql(page: Page, query: string, variables?: Record<string, un
   return page.page.evaluate(browserGraphqlRequest, { query, variables });
 }
 
-export async function readRows<T>(page: Page, query: string, view: string): Promise<T[]> {
-  const { data, errors } = await graphql(page, query);
+export async function readRows<T>(
+  page: Page,
+  query: string,
+  view: string,
+  variables?: Record<string, unknown>,
+): Promise<T[]> {
+  const { data, errors } = await graphql(page, query, variables);
   expect(errors, `reading ${view} should not fail`).toBeUndefined();
   return (data?.[view] ?? []) as T[];
 }
@@ -86,6 +91,32 @@ const RAISE_HAND =
 export async function getOwnUserId(page: Page): Promise<string> {
   const [user] = await readRows<{ userId: string }>(page, CURRENT_USER, 'user_current');
   return user.userId;
+}
+
+const FILE_UPLOAD_TOKEN =
+  'subscription FileUploadToken($requestId: uuid!) { user_fileUploadToken(where: { requestId: { _eq: $requestId } }) { token errorCode } }';
+const REQUEST_FILE_UPLOAD_TOKEN =
+  'mutation FileUploadRequestToken($surface: String!, $requestId: String!, $chatId: String) { fileUploadRequestToken(surface: $surface, requestId: $requestId, chatId: $chatId) }';
+
+export async function requestFileUploadToken(page: Page, surface: string, chatId?: string) {
+  const userId = await getOwnUserId(page);
+  const requestId = crypto.randomUUID();
+  await sendMutation(page, REQUEST_FILE_UPLOAD_TOKEN, 'fileUploadRequestToken', { surface, requestId, chatId });
+  await expect
+    .poll(
+      async () =>
+        (
+          await readRows<{ token: string; errorCode: string }>(page, FILE_UPLOAD_TOKEN, 'user_fileUploadToken', {
+            requestId,
+          })
+        )[0],
+      { timeout: ELEMENT_WAIT_LONGER_TIME },
+    )
+    .toBeTruthy();
+  const [row] = await readRows<{ token: string; errorCode: string }>(page, FILE_UPLOAD_TOKEN, 'user_fileUploadToken', {
+    requestId,
+  });
+  return { ...row, userId };
 }
 
 // Sends a mutation the way the client does and checks that the GraphQL layer

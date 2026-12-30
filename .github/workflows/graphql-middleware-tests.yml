@@ -11,8 +11,11 @@ concurrency:
   # A new push to a PR cancels its last run.
   group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
   cancel-in-progress: true
+# CI_SKIP_BRANCHES is a repository variable with a JSON list of branches: no job
+# runs on one of them or on a pull request into one. Default: [].
 jobs:
   middleware:
+    if: ${{ !contains(fromJSON(vars.CI_SKIP_BRANCHES || '[]'), github.base_ref || github.ref_name) }}
     # The middleware's own tests run against in-process fakes (bbb-web,
     # akka-apps, Hasura), so they need no BigBlueButton server.
     runs-on: ${{ vars.CI_LIGHT_RUNNER || 'ubuntu-24.04' }}
