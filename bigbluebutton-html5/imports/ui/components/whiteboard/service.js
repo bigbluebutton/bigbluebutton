@@ -6,6 +6,8 @@ import { notify } from '/imports/ui/services/notification';
 import caseInsensitiveReducer from '/imports/utils/caseInsensitiveReducer';
 import { debounce } from '/imports/utils/debounce';
 import { isValidShapeType } from './utils';
+import ShapeSync from './shapeSync';
+import AnnotationsQueue from './annotationsQueue';
 
 const intlMessages = defineMessages({
   notifyNotAllowedChange: {
@@ -18,76 +20,34 @@ const intlMessages = defineMessages({
   },
 });
 
-const annotationsQueue = [];
-// How many packets we need to have to use annotationsBufferTimeMax
-const annotationsMaxDelayQueueSize = 60;
-// Minimum bufferTime
-const annotationsBufferTimeMin = 30;
-// Maximum bufferTime
-const annotationsBufferTimeMax = 200;
-// Time before running 'sendBulkAnnotations' again if user is offline
-const annotationsRetryDelay = 1000;
-
-let annotationsSenderIsRunning = false;
-
-const proccessAnnotationsQueue = async (submitAnnotations) => {
-  annotationsSenderIsRunning = true;
-  const queueSize = annotationsQueue.length;
-
-  if (!queueSize) {
-    annotationsSenderIsRunning = false;
-    return;
-  }
-
-  const annotations = annotationsQueue.splice(0, queueSize);
-
-  try {
-    const isAnnotationSent = await submitAnnotations(annotations);
-
-    if (!isAnnotationSent) {
-      // undo splice
-      annotationsQueue.splice(0, 0, ...annotations);
-      setTimeout(() => proccessAnnotationsQueue(submitAnnotations), annotationsRetryDelay);
-    } else {
-      // ask tiago
-      const delayPerc = Math.min(
-        annotationsMaxDelayQueueSize, queueSize,
-      ) / annotationsMaxDelayQueueSize;
-      const delayDelta = annotationsBufferTimeMax - annotationsBufferTimeMin;
-      const delayTime = annotationsBufferTimeMin + delayDelta * delayPerc;
-      setTimeout(() => proccessAnnotationsQueue(submitAnnotations), delayTime);
-    }
-  } catch (error) {
-    annotationsQueue.splice(0, 0, ...annotations);
-    setTimeout(() => proccessAnnotationsQueue(submitAnnotations), annotationsRetryDelay);
-  }
-};
-
-const sendAnnotation = (annotation, submitAnnotations) => {
-  // Prevent sending annotations while disconnected
-  // TODO: Change this to add the annotation, but delay the send until we're
-  // reconnected. With this it will miss things
-
-  const index = annotationsQueue.findIndex((ann) => ann.id === annotation.id);
-  if (index !== -1) {
-    annotationsQueue[index] = annotation;
-  } else {
-    annotationsQueue.push(annotation);
-  }
-  if (!annotationsSenderIsRunning) {
-    setTimeout(() => proccessAnnotationsQueue(submitAnnotations), annotationsBufferTimeMin);
-  }
-};
+const shapeSync = new ShapeSync();
+const annotationsQueue = new AnnotationsQueue(shapeSync);
 
 const persistShape = async (shape, whiteboardId, isModerator, submitAnnotations) => {
-  const annotation = {
+  annotationsQueue.add({
     id: shape.id,
     annotationInfo: { ...shape, isModerator },
     wbId: whiteboardId,
     userId: Auth.userID,
-  };
+  }, submitAnnotations);
+};
 
-  sendAnnotation(annotation, submitAnnotations);
+// Rows of pres_annotation_curr (JSON text) and of the history stream (JSON).
+const confirmAnnotations = (rows) => {
+  rows.forEach(({
+    annotationId, annotationInfo, updatedAt, lastUpdatedAt,
+  }) => {
+    const record = typeof annotationInfo === 'string' && annotationInfo
+      ? JSON.parse(annotationInfo) : annotationInfo;
+    shapeSync.confirm(annotationId, record || null, updatedAt ?? lastUpdatedAt);
+  });
+};
+
+const discardAnnotations = (ids) => {
+  ids.forEach((id) => {
+    annotationsQueue.remove(id);
+    shapeSync.deleted(id);
+  });
 };
 
 const initDefaultPages = (count = 1) => {
@@ -474,8 +434,10 @@ const setupColorThemePaletteOverrides = () => {
 };
 
 export {
+  shapeSync,
+  confirmAnnotations,
+  discardAnnotations,
   initDefaultPages,
-  sendAnnotation,
   persistShape,
   notifyNotAllowedChange,
   notifyShapeNumberExceeded,

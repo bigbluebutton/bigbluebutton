@@ -1,4 +1,5 @@
 import React, {
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -27,6 +28,8 @@ import {
   ANNOTATION_HISTORY_STREAM,
   CURRENT_PAGE_ANNOTATIONS_QUERY,
 } from '/imports/ui/components/whiteboard/queries';
+import { confirmAnnotations } from '/imports/ui/components/whiteboard/service';
+import StreamBuffer from '/imports/ui/components/whiteboard/streamBuffer';
 import useMeeting from '/imports/ui/core/hooks/useMeeting';
 import useCurrentUser from '/imports/ui/core/hooks/useCurrentUser';
 import { USER_SET_WHITEBOARD_WRITE_ACCESS } from './mutations';
@@ -44,6 +47,13 @@ const PresentationContainer = ({
   darkTheme,
 }) => {
   const [annotationStreamData, setAnnotationStreamData] = useState([]);
+  const [streamBuffer] = useState(() => new StreamBuffer());
+
+  // Runs after the effect of the whiteboard, a child, that reads the same rows.
+  useEffect(() => {
+    streamBuffer.handedOn(annotationStreamData);
+  }, [annotationStreamData]);
+
   const layoutContextDispatch = layoutDispatch();
   const { selectedLayout } = useSettings(SETTINGS.LAYOUT);
 
@@ -128,7 +138,8 @@ const PresentationContainer = ({
       if (restoreOnUpdate && !presentationIsOpen && hasNewEvent) {
         MediaService.reopenPresentation(layoutContextDispatch);
       }
-      setAnnotationStreamData(annotationStream);
+      confirmAnnotations(annotationStream);
+      setAnnotationStreamData(streamBuffer.add(annotationStream));
     },
   });
 

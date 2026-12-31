@@ -68,7 +68,7 @@ const getTldrawOpenMenu = () => {
 };
 
 const useMouseEvents = ({
-  whiteboardRef, tlEditorRef, isWheelZoomRef, isTouchZoomRef, initialZoomRef, isPresenterRef,
+  whiteboardRef, tlEditorRef, cameraRef, isTouchZoomRef, isPresenterRef,
 }, {
   hasWBAccess,
   whiteboardToolbarAutoHide,
@@ -76,11 +76,7 @@ const useMouseEvents = ({
   updateCursorPosition,
   toggleToolsAnimations,
   currentPresentationPage,
-  zoomChanger,
   setIsMouseDown,
-  setIsWheelZoom,
-  setWheelZoomTimeout,
-  isInfiniteWhiteboard,
 }) => {
   const timeoutIdRef = React.useRef();
   const fingerCountRef = React.useRef(0);
@@ -91,7 +87,7 @@ const useMouseEvents = ({
   const touchZoomResetTimeoutRef = React.useRef();
   const PINCH_THRESHOLD = 10;
   const PAN_THRESHOLD = 8;
-  // Outlives zoomChanger's 200 ms debounce, so the zoom effect still skips its camera sync.
+  // How long after a gesture the first finger's position still is not the cursor's.
   const TOUCH_GESTURE_SETTLE_MS = 300;
 
   const getDistanceBetweenTouches = (touch1, touch2) => {
@@ -236,72 +232,19 @@ const useMouseEvents = ({
       return;
     }
 
-    setIsWheelZoom(true);
-
-    const MAX_ZOOM_FACTOR = 4; // Represents 400%
-    const MIN_ZOOM_FACTOR = isInfiniteWhiteboard ? 0.25 : 1;
-    const ZOOM_IN_FACTOR = 0.25;
-    const ZOOM_OUT_FACTOR = 0.25;
-
-    // Get the current mouse position
-    const mouseX = event.clientX;
-    const mouseY = event.clientY;
-
-    // Get the current camera position and zoom level
-    const { x: cx, y: cy, z: cz } = tlEditorRef.current.getCamera();
-
     const wheelZoomRequiresCtrl = window.meetingClientSettings.public.whiteboard
       .wheelZoomRequiresCtrl ?? true;
 
-    // Check if user wants to zoom (Ctrl/Cmd key pressed, or wheel zooms directly)
     if (!wheelZoomRequiresCtrl || event.ctrlKey || event.metaKey) {
-      let currentZoomLevel = cz / initialZoomRef.current;
-      if (event.deltaY < 0) {
-        currentZoomLevel = Math.min(currentZoomLevel + ZOOM_IN_FACTOR, MAX_ZOOM_FACTOR);
-      } else {
-        currentZoomLevel = Math.max(currentZoomLevel - ZOOM_OUT_FACTOR, MIN_ZOOM_FACTOR);
-      }
-
-      // Convert zoom level to a percentage for backend
-      const zoomPercentage = currentZoomLevel * 100;
-      zoomChanger(zoomPercentage);
-
-      // Calculate the new camera zoom factor
-      const newCameraZoomFactor = currentZoomLevel * initialZoomRef.current;
-
-      // Calculate the mouse position in canvas space using whiteboardRef
       const rect = whiteboardRef.current?.getBoundingClientRect();
-      const canvasMouseX = (mouseX - (rect?.left || 0)) / cz + cx;
-      const canvasMouseY = (mouseY - (rect?.top || 0)) / cz + cy;
-
-      // Calculate the new camera position to keep the mouse position under the cursor
-      const nextCamera = {
-        x: cx + (canvasMouseX - cx) * (cz / newCameraZoomFactor - 1),
-        y: cy + (canvasMouseY - cy) * (cz / newCameraZoomFactor - 1),
-        z: newCameraZoomFactor,
-      };
-
-      tlEditorRef.current.setCamera(nextCamera, { duration: 175 });
+      cameraRef.current.dispatch({
+        type: 'step',
+        direction: event.deltaY < 0 ? 1 : -1,
+        at: { x: event.clientX - (rect?.left || 0), y: event.clientY - (rect?.top || 0) },
+      });
     } else {
-      // Default behavior: Scroll (Pan vertically)
-      const panFactor = 2.5; // Scroll speed multiplier
-
-      const panAmount = -(event.deltaY * panFactor) / cz;
-
-      const nextCamera = {
-        x: cx,
-        y: cy + panAmount,
-        z: cz,
-      };
-
-      tlEditorRef.current.setCamera(nextCamera, { duration: 175 });
+      cameraRef.current.dispatch({ type: 'wheelPan', deltaY: event.deltaY });
     }
-
-    if (isWheelZoomRef.currentTimeout) {
-      clearTimeout(isWheelZoomRef.currentTimeout);
-    }
-
-    setWheelZoomTimeout();
   });
 
   const isSecondaryTouchPointer = (event) => !event.isPrimary && event.pointerType === 'touch';
@@ -341,16 +284,13 @@ const useMouseEvents = ({
         event.stopPropagation();
         return;
       }
-      const camera = tlEditorRef.current?.getCamera();
-      if (!camera) return;
+      if (!tlEditorRef.current) return;
       setIsTouchZoom(true);
       const midpoint = getTouchMidpoint(t1, t2);
       touchGestureRef.current = {
         active: false,
-        startZ: camera.z,
         startDistance: initialPinchDistanceRef.current,
         startMidpoint: midpoint,
-        previousMidpoint: midpoint,
       };
     } else if (event.touches.length === 3) {
       fingerCountRef.current = 3;
@@ -371,18 +311,18 @@ const useMouseEvents = ({
 
     const gesture = touchGestureRef.current;
     const editor = tlEditorRef.current;
-    const baseZoom = initialZoomRef.current;
     if (
       !gesture
       || !editor
       || !isPresenterRef.current
       || !currentPresentationPage
-      || !(baseZoom > 0)
     ) {
       return;
     }
 
     const midpoint = getTouchMidpoint(t1, t2);
+    const bounds = editor.getViewportScreenBounds();
+    const at = { x: midpoint.x - bounds.x, y: midpoint.y - bounds.y };
     if (!gesture.active) {
       const moved = Math.hypot(
         midpoint.x - gesture.startMidpoint.x,
@@ -393,54 +333,23 @@ const useMouseEvents = ({
       }
       // Start from here, so the view does not jump by the threshold.
       gesture.active = true;
-      gesture.startDistance = distance;
-      gesture.startZ = editor.getCamera().z;
-      gesture.previousMidpoint = midpoint;
       isPinchingRef.current = true;
-      editor.stopCameraAnimation();
+      cameraRef.current.dispatch({ type: 'pinchStart', distance, at });
       return;
     }
     if (event.cancelable) event.preventDefault();
 
-    const MAX_ZOOM_FACTOR = 4;
-    const MIN_ZOOM_FACTOR = isInfiniteWhiteboard ? 0.25 : 1;
-    // Two touches reported at the same point: no distance to zoom from yet.
-    if (!(gesture.startDistance > 0)) {
-      gesture.startDistance = distance;
-      return;
-    }
-    const { x: cx, y: cy, z: cz } = editor.getCamera();
-    const bounds = editor.getViewportScreenBounds();
-    const pinchZoom = gesture.startZ * (distance / gesture.startDistance);
-    const nz = Math.min(
-      MAX_ZOOM_FACTOR * baseZoom,
-      Math.max(MIN_ZOOM_FACTOR * baseZoom, pinchZoom),
-    );
-    if (nz !== pinchZoom) {
-      // At a bound: zoom back as soon as the fingers turn round.
-      gesture.startZ = nz;
-      gesture.startDistance = distance;
-    }
-
-    // Keep the page point under the fingers under them (page = screen / z - camera); the
-    // store's onBeforeChange keeps the slide in view.
-    const previous = gesture.previousMidpoint;
-    gesture.previousMidpoint = midpoint;
-    editor.setCamera({
-      x: cx + (midpoint.x - bounds.x) / nz - (previous.x - bounds.x) / cz,
-      y: cy + (midpoint.y - bounds.y) / nz - (previous.y - bounds.y) / cz,
-      z: nz,
-    });
-    zoomChanger((nz / baseZoom) * 100);
+    cameraRef.current.dispatch({ type: 'pinchMove', distance, at });
 
     // The cursor the others see follows the point between the fingers, not the first finger.
-    const { x: nx, y: ny } = editor.getCamera();
-    updateCursorPosition((midpoint.x - bounds.x) / nz - nx, (midpoint.y - bounds.y) / nz - ny);
+    const { x, y, z } = editor.getCamera();
+    updateCursorPosition(at.x / z - x, at.y / z - y);
   };
 
   const handleTouchEnd = (event) => {
     if (event.touches.length < 2) {
       touchGestureRef.current = null;
+      cameraRef.current.dispatch({ type: 'pinchEnd' });
       resetTouchZoomAfterCameraSettles();
     }
 
@@ -467,6 +376,7 @@ const useMouseEvents = ({
     isPinchingRef.current = false;
     initialPinchDistanceRef.current = 0;
     touchGestureRef.current = null;
+    cameraRef.current.dispatch({ type: 'pinchEnd' });
     resetTouchZoomAfterCameraSettles();
   };
 

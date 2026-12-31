@@ -17,7 +17,10 @@ import {
 } from './queries';
 import {
   initDefaultPages,
+  confirmAnnotations,
+  discardAnnotations,
   persistShape,
+  shapeSync,
   notifyNotAllowedChange,
   notifyShapeNumberExceeded,
   toggleToolsAnimations,
@@ -116,6 +119,7 @@ const throttleWithTrailing = (func, interval) => {
 const WhiteboardContainer = (props) => {
   const {
     zoomChanger,
+    showZoom,
     fitToWidth,
     initialPageAnnotations,
     refetchInitialPageAnnotations,
@@ -246,6 +250,7 @@ const WhiteboardContainer = (props) => {
   };
 
   const removeShapes = (shapeIds) => {
+    discardAnnotations(shapeIds);
     presentationDeleteAnnotations({
       variables: {
         pageId: curPageIdRef.current,
@@ -290,7 +295,8 @@ const WhiteboardContainer = (props) => {
 
   const publishCursorUpdate = useCallback((payload) => {
     const { whiteboardId, xPercent, yPercent } = payload;
-    if (!whiteboardId || xPercent == null || yPercent == null || !(hasWBAccess || isPresenter)) return;
+    if (!whiteboardId || xPercent == null || yPercent == null) return;
+    if (!(hasWBAccess || isPresenter)) return;
 
     presentationPublishCursor({
       variables: {
@@ -301,13 +307,10 @@ const WhiteboardContainer = (props) => {
     });
   }, [hasWBAccess, isPresenter]);
 
-  const throttledPublishCursorUpdate = useMemo(() =>
-    throttleWithTrailing(
-      publishCursorUpdate,
-      WHITEBOARD_CONFIG.cursorInterval,
-    ),
-    [publishCursorUpdate, WHITEBOARD_CONFIG.cursorInterval, curPageId],
-  );
+  const throttledPublishCursorUpdate = useMemo(() => throttleWithTrailing(
+    publishCursorUpdate,
+    WHITEBOARD_CONFIG.cursorInterval,
+  ), [publishCursorUpdate, WHITEBOARD_CONFIG.cursorInterval, curPageId]);
 
   useEffect(() => () => {
     throttledPublishCursorUpdate.cancel();
@@ -442,7 +445,12 @@ const WhiteboardContainer = (props) => {
     }, VISIBILITY_REFETCH_DELAY_MS);
   }, [isTabVisible, connectedStatus, fitToWidth]);
 
+  useEffect(() => {
+    shapeSync.keepOnlyUnconfirmed();
+  }, [curPageId]);
+
   const processAnnotations = (data) => {
+    confirmAnnotations(data);
     let annotationsToBeRemoved = [];
     const newAnnotations = [];
     const updatedAnnotations = [];
@@ -530,7 +538,9 @@ const WhiteboardContainer = (props) => {
   const sidebarNavigationWidth = layoutSelect(
     (i) => i?.output?.sidebarNavigation?.width,
   );
-  const { maxStickyNoteLength, maxNumberOfAnnotations, lockToolbarTools, pointerDiameter } = WHITEBOARD_CONFIG;
+  const {
+    maxStickyNoteLength, maxNumberOfAnnotations, lockToolbarTools, pointerDiameter,
+  } = WHITEBOARD_CONFIG;
   const fontFamily = WHITEBOARD_CONFIG.styles.text.family;
   const {
     colorStyle, dashStyle, fillStyle, fontStyle, sizeStyle,
@@ -608,6 +618,7 @@ const WhiteboardContainer = (props) => {
           hasWBAccess,
           whiteboardWriters,
           zoomChanger,
+          showZoom,
           skipToSlide,
           locale: Settings?.application?.locale,
           darkTheme: Settings?.application?.darkTheme,
@@ -632,6 +643,7 @@ WhiteboardContainer.propTypes = {
     formatMessage: PropTypes.func.isRequired,
   }).isRequired,
   zoomChanger: PropTypes.func.isRequired,
+  showZoom: PropTypes.func.isRequired,
   fitToWidth: PropTypes.bool.isRequired,
 };
 
