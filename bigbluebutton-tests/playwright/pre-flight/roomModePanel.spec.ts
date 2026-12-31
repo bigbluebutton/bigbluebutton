@@ -48,6 +48,15 @@ test.describe.parallel('Room mode panel', { tag: '@ci' }, () => {
     await panel.noPanelWhenDisabled(page, { testInfo });
   });
 
+  test('No panel and no tab in a room created with room modes disabled', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    const panel = new RoomModePanel(browser, context);
+    await panel.noPanelNorTabWhenCreateDisablesIt(page, { testInfo });
+  });
+
   test('Join notices stay visible on a desktop and a phone', async ({ browser, context, page }, testInfo) => {
     const panel = new RoomModePanel(browser, context);
     await panel.showsJoinNoticesOnDesktopAndPhone(page, { testInfo });

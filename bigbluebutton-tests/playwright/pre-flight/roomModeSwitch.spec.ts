@@ -22,6 +22,15 @@ test.describe.parallel('Room mode change during the session', { tag: '@ci' }, ()
     const roomMode = new RoomModeSwitch(browser, context);
     await roomMode.editedControlWins(page, { testInfo });
   });
+
+  test('Everyone gets one notice for a switch, and none for an edit to the mode in place', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    const roomMode = new RoomModeSwitch(browser, context);
+    await roomMode.noticesSwitchOnce(page, { testInfo });
+  });
 });
 
 // Fault injection, races and edge cases: out of the per-PR gates, run by `npm run test-nightly`.
@@ -29,6 +38,11 @@ test.describe.parallel('Room mode change during the session: nothing applied aga
   test('Esc reaches the window after a change that does not land', async ({ browser, context, page }, testInfo) => {
     const roomMode = new RoomModeSwitch(browser, context);
     await roomMode.escapeReachesWindowAfterFailedChange(page, { testInfo });
+  });
+
+  test('A lock changed while the switch is on its way is kept', async ({ browser, context, page }, testInfo) => {
+    const roomMode = new RoomModeSwitch(browser, context);
+    await roomMode.keepsLockChangedDuringSwitch(page, { testInfo });
   });
 
   test('A reload after the switch applies nothing again', async ({ browser, context, page }, testInfo) => {

@@ -1,7 +1,7 @@
 package org.bigbluebutton.core.db
 
 import org.bigbluebutton.common2.domain.DefaultProps
-import org.bigbluebutton.common2.msgs.RoomModeSettings
+import org.bigbluebutton.common2.msgs.{ RoomConfig, RoomModeSettings }
 import org.bigbluebutton.common2.util.JsonUtil
 import PostgresProfile.api._
 import spray.json.JsValue
@@ -26,7 +26,9 @@ case class MeetingBridgesDbModel(
 case class MeetingRoomConfigDbModel(
   roomMode:         String,
   roomBaseSettings: JsValue,
-  roomModeOnCreate: String
+  roomModeOnCreate: String,
+  // The column "roomConfig": the features turned off or back on during the session.
+  features:         JsValue
 )
 
 case class MeetingDbModel(
@@ -114,8 +116,9 @@ class MeetingDbTableDef(tag: Tag) extends Table[MeetingDbModel](tag, None, "meet
   val roomMode = column[String]("roomMode")
   val roomBaseSettings = column[JsValue]("roomBaseSettings")
   val roomModeOnCreate = column[String]("roomModeOnCreate")
+  val roomConfigFeatures = column[JsValue]("roomConfig")
 
-  val roomConfig = (roomMode, roomBaseSettings, roomModeOnCreate) <> (MeetingRoomConfigDbModel.tupled, MeetingRoomConfigDbModel.unapply)
+  val roomConfig = (roomMode, roomBaseSettings, roomModeOnCreate, roomConfigFeatures) <> (MeetingRoomConfigDbModel.tupled, MeetingRoomConfigDbModel.unapply)
 }
 
 object MeetingDAO {
@@ -126,6 +129,9 @@ object MeetingDAO {
   // as created; today every mode sets them.
   def roomBaseSettings(meetingProps: DefaultProps): JsValue =
     JsonUtils.stringToJson(JsonUtil.toJson(RoomModeSettings.fromProps(meetingProps)))
+
+  def roomConfigJson(roomConfig: RoomConfig): JsValue =
+    JsonUtils.stringToJson(JsonUtil.toJson(roomConfig))
 
   def insert(meetingProps: DefaultProps, clientSettings: Map[String, Object], pluginProps: PluginModel) = {
     DatabaseConnection.enqueue(
@@ -184,7 +190,8 @@ object MeetingDAO {
           roomConfig = MeetingRoomConfigDbModel(
             roomMode = "",
             roomBaseSettings = roomBaseSettings(meetingProps),
-            roomModeOnCreate = meetingProps.meetingProp.roomMode
+            roomModeOnCreate = meetingProps.meetingProp.roomMode,
+            features = roomConfigJson(RoomConfig())
           )
         )
       )
@@ -223,6 +230,15 @@ object MeetingDAO {
         .filter(_.meetingId === meetingId)
         .map(m => m.roomMode)
         .update(roomMode)
+    )
+  }
+
+  def updateRoomConfig(meetingId: String, roomConfig: RoomConfig) = {
+    DatabaseConnection.enqueue(
+      TableQuery[MeetingDbTableDef]
+        .filter(_.meetingId === meetingId)
+        .map(m => m.roomConfigFeatures)
+        .update(roomConfigJson(roomConfig))
     )
   }
 

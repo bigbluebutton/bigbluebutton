@@ -273,6 +273,7 @@ const VirtualBgSelector = ({
           disabled={disabled}
           ref={(ref) => { inputElementsRef.current[index] = ref; }}
           onClick={() => _virtualBgSelected(EFFECT_TYPES.BLUR_TYPE, 'Blur', index)}
+          data-test="selectBlurBackground"
           style={{ '--original-background-image': `url(${getVirtualBackgroundThumbnail(BLUR_FILENAME)})` }}
         />
         <div aria-hidden className="sr-only" id="vr-cam-btn-blur">

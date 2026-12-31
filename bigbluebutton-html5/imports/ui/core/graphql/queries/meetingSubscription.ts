@@ -5,6 +5,7 @@ const MEETING_SUBSCRIPTION = gql`
       meeting {
         durationInSeconds
         roomMode
+        roomConfig
         lockSettings {
           disableCam
           disableMic

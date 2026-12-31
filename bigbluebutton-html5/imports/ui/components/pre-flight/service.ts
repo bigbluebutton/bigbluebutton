@@ -8,12 +8,20 @@ import { getRoomMode } from './room-mode/modes';
 const PRE_FLIGHT_COMPLETED_KEY = 'preFlightCompleted';
 const PRE_FLIGHT_SHARE_CAMERA_KEY = 'preFlightShareCamera';
 
+// The create's disabledFeatures wins over the join's userdata and the client
+// settings. It is fixed at create, and the static data has it before the join.
+const isDisabledOnCreate = (feature: 'preFlight' | 'roomModes'): boolean => (
+  !!meetingStaticData.getMeetingData()?.disabledFeatures?.includes(feature)
+);
+
 /**
  * The pre-flight (setup) screen replaces the guest lobby screen, the audio modal
  * and the video preview modal. It renders before the join, so it must never rely
  * on post-join state (layout context, video-provider streams, audio bridges).
  */
 export const isPreFlightEnabled = (): boolean => {
+  if (isDisabledOnCreate('preFlight')) return false;
+
   const enabled = getFromUserSettings(
     'bbb_pre_flight',
     window.meetingClientSettings?.public?.app?.preFlight?.enabled,
@@ -30,7 +38,7 @@ export const isPreFlightEnabled = (): boolean => {
 // The moderator's room mode panel. Breakouts are already out through the
 // pre-flight itself.
 export const isRoomModePanelEnabled = (): boolean => {
-  if (!isPreFlightEnabled()) return false;
+  if (!isPreFlightEnabled() || isDisabledOnCreate('roomModes')) return false;
 
   const enabled = getFromUserSettings(
     'bbb_pre_flight_room_modes',
