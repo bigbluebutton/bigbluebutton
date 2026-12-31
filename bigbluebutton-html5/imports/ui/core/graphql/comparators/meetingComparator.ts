@@ -37,6 +37,10 @@ export const meetingComparator = <T>(
   if ((aData.screenShareBridge ?? '') !== (bData.screenShareBridge ?? '')) return false;
   if ((aData.audioBridge ?? '') !== (bData.audioBridge ?? '')) return false;
   if ((aData.roomMode ?? '') !== (bData.roomMode ?? '')) return false;
+  const arc = aData.roomConfig ?? {};
+  const brc = bData.roomConfig ?? {};
+  const roomConfigKeys = new Set([...Object.keys(arc), ...Object.keys(brc)]);
+  if ([...roomConfigKeys].some((feature) => arc[feature] !== brc[feature])) return false;
   if ((aData.meetingId ?? '') !== (bData.meetingId ?? '')) return false;
   if ((aData.name ?? '') !== (bData.name ?? '')) return false;
   if ((aData.notifyRecordingIsOn ?? false) !== (bData.notifyRecordingIsOn ?? false)) return false;

@@ -7,7 +7,7 @@ import ProfileStyled from '/imports/ui/components/profile-settings/styles';
 import { usePreFlight } from '../context';
 import { JoiningRoomActions } from '../joining-room/component';
 import JoinNotices from '../join-notices/component';
-import ROOM_MODES, { getRoomMode, RoomModeDefinition } from './modes';
+import { getRoomMode, getRoomModes, RoomModeDefinition } from './modes';
 import RoomIllustration from './illustration';
 import RoomModeSummary from './summary/component';
 import { RoomModeRoomValues } from './settings';
@@ -87,10 +87,11 @@ export const RoomModeCards: React.FC<RoomModeCardsProps> = ({
   renderCardAction,
 }) => {
   const intl = useIntl();
+  const modes = getRoomModes();
   const selected = getRoomMode(selectedId);
   // Roving focus, as a radio group: one tab stop, arrows move between the
   // cards.
-  const focusableId = selected?.id ?? ROOM_MODES[0].id;
+  const focusableId = selected?.id ?? modes[0]?.id;
 
   const handleKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
     const step = {
@@ -99,12 +100,11 @@ export const RoomModeCards: React.FC<RoomModeCardsProps> = ({
     // Only the cards move the pick: a card's action has keys of its own.
     if (!step || locked || (event.target as HTMLElement).getAttribute('role') !== 'radio') return;
     event.preventDefault();
-    const modes = ROOM_MODES;
     const current = modes.findIndex((mode) => mode.id === focusableId);
     const next = modes[(current + step + modes.length) % modes.length];
     onSelect(next.id);
     focusCard(prefix, next.id);
-  }, [focusableId, onSelect, locked, prefix]);
+  }, [modes, focusableId, onSelect, locked, prefix]);
 
   return (
     <Styled.Cards
@@ -113,7 +113,7 @@ export const RoomModeCards: React.FC<RoomModeCardsProps> = ({
       aria-disabled={locked || undefined}
       onKeyDown={handleKeyDown}
     >
-      {ROOM_MODES.map((mode) => {
+      {modes.map((mode) => {
         const isSelected = mode.id === selected?.id;
         const isCurrent = currentId !== undefined && mode.id === currentId;
         const Icon = mode.icon;
@@ -243,7 +243,8 @@ export const RoomModeActions: React.FC<RoomModeActionsProps> = ({ isJoining, onJ
   // rather than falling back to the page.
   const handleCancel = useCallback(() => {
     setRoomMode(null);
-    focusCard(PRE_FLIGHT_PREFIX, ROOM_MODES[0].id);
+    const [first] = getRoomModes();
+    if (first) focusCard(PRE_FLIGHT_PREFIX, first.id);
   }, [setRoomMode]);
 
   return (

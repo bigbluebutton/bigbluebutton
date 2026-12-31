@@ -336,8 +336,16 @@ type Mutation {
 }
 
 type Mutation {
-  meetingSetRoomMode(
+  meetingUpdateRoomConfig(
+    roomConfig: json!
+  ): Boolean
+}
+
+type Mutation {
+  meetingApplyRoomMode(
     roomMode: String!
+    expectedRoomMode: String
+    settings: json!
   ): Boolean
 }
 

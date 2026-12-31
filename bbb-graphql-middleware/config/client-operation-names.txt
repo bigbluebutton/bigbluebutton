@@ -4,6 +4,7 @@
 # registry), so the cap admits names in the order they arrive and cannot evict the least used; this
 # list keeps the client's own operations from falling into (other) when the cap fills.
 # bigbluebutton-html5/scripts/check-client-operation-names.js keeps it in sync with the client.
+ApplyRoomMode
 AudioOnlyUsers
 BreakoutRoomCallModerator
 BreakoutRoomCreate
@@ -86,6 +87,7 @@ Patched_getGuestWaitingUsers
 Patched_getHasCurrentPresentation
 Patched_getMeetingRecordingData
 Patched_getNotificationStream
+Patched_getPreFlightRoomConfig
 Patched_getRoomModeGuestPolicy
 Patched_getUserSubscription
 Patched_getUserVoiceStateStream
@@ -143,7 +145,6 @@ SetRaiseHand
 SetReactionEmoji
 SetRecordingStatus
 SetRole
-SetRoomMode
 SetSpeechLocale
 SetSyncWithPresenterLayout
 SetUserLocked
@@ -194,6 +195,7 @@ getMeetingGroup
 getMeetingRecordingData
 getNotificationStream
 getPadId
+getPreFlightRoomConfig
 getPresentationUploadToken
 getRoomModeGuestPolicy
 getServerTime

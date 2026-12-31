@@ -12,7 +12,12 @@ trait MuteMeetingCmdMsgHdlr extends RightsManagementTrait {
 
   val outGW: OutMsgRouter
 
-  def handleMuteMeetingCmdMsg(msg: MuteMeetingCmdMsg): Unit = {
+  // notify = false: see ApplyRoomModeCmdMsgHdlr.
+  def handleMuteMeetingCmdMsg(msg: MuteMeetingCmdMsg, notify: Boolean = true): Unit = {
+    def sendNotice(notifyEvent: BbbCommonEnvCoreMsg): Unit = if (notify) {
+      outGW.send(notifyEvent)
+      NotificationDAO.insert(notifyEvent)
+    }
     if (permissionFailed(PermissionCheck.MOD_LEVEL, PermissionCheck.VIEWER_LEVEL, liveMeeting.users2x, msg.header.userId) || liveMeeting.props.meetingProp.isBreakout) {
       val meetingId = liveMeeting.props.meetingProp.intId
       val reason = "No permission to mute meeting."
@@ -28,8 +33,7 @@ trait MuteMeetingCmdMsgHdlr extends RightsManagementTrait {
             "Message used when Users Join Muted mode was enabled",
             Map()
           )
-          outGW.send(notifyEvent)
-          NotificationDAO.insert(notifyEvent)
+          sendNotice(notifyEvent)
 
           MeetingStatus2x.muteMeeting(liveMeeting.status)
         } else {
@@ -41,8 +45,7 @@ trait MuteMeetingCmdMsgHdlr extends RightsManagementTrait {
             "Message used when Users Join Muted mode was disabled",
             Map()
           )
-          outGW.send(notifyEvent)
-          NotificationDAO.insert(notifyEvent)
+          sendNotice(notifyEvent)
 
           MeetingStatus2x.unmuteMeeting(liveMeeting.status)
         }

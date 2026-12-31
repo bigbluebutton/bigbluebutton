@@ -14,8 +14,13 @@ import {
 import Styled from './styles';
 import useDeduplicatedSubscription from '../../core/hooks/useDeduplicatedSubscription';
 import { uniqueId } from '/imports/utils/string-utils';
+import { getRoomMode } from '/imports/ui/components/pre-flight/room-mode/modes';
+import { notifyRoomModeNotApplied } from '/imports/ui/components/pre-flight/room-mode/apply-on-join';
 
 const INSERT_PAGES_MESSAGE_PREFIX = 'app.presentation.insertPages.';
+const ROOM_MODE_CHANGED_MESSAGE = 'app.settings.roomMode.changed';
+const ROOM_MODE_NOT_APPLIED_MESSAGE = 'app.preFlight.roomMode.notAppliedModeSet';
+const ROOM_MODE_IN_USE_MESSAGE = 'app.preFlight.roomMode.notAppliedModeInUse';
 
 const Notifications: React.FC = () => {
   const [registeredAt, setRegisteredAt] = React.useState<string>(new Date().toISOString());
@@ -81,6 +86,11 @@ const Notifications: React.FC = () => {
         </Styled.ContentMessage>,
         true,
       );
+    } else if (notification.messageId === ROOM_MODE_NOT_APPLIED_MESSAGE) {
+      // Shares the pre-flight's toast, which may already offer the pick.
+      notifyRoomModeNotApplied(intl, 'modeSet');
+    } else if (notification.messageId === ROOM_MODE_IN_USE_MESSAGE) {
+      notifyRoomModeNotApplied(intl, 'modeInUse');
     } else if (notification.messageId === 'app.notification.presenterRequestApproved') {
       notify(
         <>
@@ -103,6 +113,11 @@ const Notifications: React.FC = () => {
         notification.icon,
       );
     } else {
+      // The server sends the mode's id: its name is translated here.
+      if (notification.messageId === ROOM_MODE_CHANGED_MESSAGE) {
+        const mode = getRoomMode(notification.messageValues['0'] ?? null);
+        if (mode) resolvedValues['0'] = intl.formatMessage(mode.name);
+      }
       notify(
         <FormattedMessage
           id={notification.messageId}

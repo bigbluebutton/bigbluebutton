@@ -42,8 +42,21 @@ export interface Locales {
   locale: string
   name: string
 }
+// One entry of preFlight.roomModes.modes, as the settings give it: modes.ts
+// checks every field before using it.
+export interface PreFlightRoomModeSettings {
+  enabled?: boolean
+  icon?: string
+  name?: string
+  hint?: string
+  preset?: {
+    editable?: Record<string, unknown>
+    automatic?: Record<string, unknown>
+  }
+}
 export interface PreFlightRoomModes {
   enabled: boolean
+  modes: Record<string, PreFlightRoomModeSettings>
 }
 export interface PreFlight {
   enabled: boolean
