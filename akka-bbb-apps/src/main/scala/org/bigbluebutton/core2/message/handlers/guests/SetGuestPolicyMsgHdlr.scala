@@ -1,6 +1,6 @@
 package org.bigbluebutton.core2.message.handlers.guests
 
-import org.bigbluebutton.common2.msgs.{ GuestApprovedVO, SetGuestPolicyCmdMsg }
+import org.bigbluebutton.common2.msgs.{ BbbCommonEnvCoreMsg, GuestApprovedVO, SetGuestPolicyCmdMsg }
 import org.bigbluebutton.core.db.NotificationDAO
 import org.bigbluebutton.core.models.{ GuestPolicy, GuestPolicyType, GuestStatus, GuestsWaiting }
 import org.bigbluebutton.core.running.{ LiveMeeting, OutMsgRouter }
@@ -14,7 +14,12 @@ trait SetGuestPolicyMsgHdlr extends RightsManagementTrait {
   val liveMeeting: LiveMeeting
   val outGW: OutMsgRouter
 
-  def handleSetGuestPolicyMsg(msg: SetGuestPolicyCmdMsg): Unit = {
+  // notify = false: see ApplyRoomModeCmdMsgHdlr.
+  def handleSetGuestPolicyMsg(msg: SetGuestPolicyCmdMsg, notify: Boolean = true): Unit = {
+    def sendNotice(notifyEvent: BbbCommonEnvCoreMsg): Unit = if (notify) {
+      outGW.send(notifyEvent)
+      NotificationDAO.insert(notifyEvent)
+    }
     if (permissionFailed(PermissionCheck.MOD_LEVEL, PermissionCheck.VIEWER_LEVEL, liveMeeting.users2x, msg.header.userId) || liveMeeting.props.meetingProp.isBreakout) {
       val meetingId = liveMeeting.props.meetingProp.intId
       val reason = "No permission to set guest policy in meeting."
@@ -62,8 +67,7 @@ trait SetGuestPolicyMsgHdlr extends RightsManagementTrait {
               "Label for guest policy change notification",
               Map("policy" -> labelKey)
             )
-            outGW.send(notifyEvent)
-            NotificationDAO.insert(notifyEvent)
+            sendNotice(notifyEvent)
           }
         }
       }
