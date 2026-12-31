@@ -1,11 +1,19 @@
+import { useMemo } from 'react';
 import useMeeting from '../../core/hooks/useMeeting';
+import roomConfigTurnedOff from './roomConfig';
 
+// What the create turned off, plus what a moderator turned off during the session.
 export function useDisabledFeatures() {
   const { data: meetingData } = useMeeting((m) => ({
     disabledFeatures: m.disabledFeatures,
+    roomConfig: m.roomConfig,
   }));
-  const disabledFeatures = meetingData?.disabledFeatures || [];
-  return disabledFeatures;
+  const createDisabled = meetingData?.disabledFeatures;
+  const roomConfig = meetingData?.roomConfig;
+  return useMemo(
+    () => [...new Set([...(createDisabled || []), ...roomConfigTurnedOff(roomConfig)])],
+    [createDisabled, roomConfig],
+  );
 }
 
 export function useIsScreenSharingEnabled() {
