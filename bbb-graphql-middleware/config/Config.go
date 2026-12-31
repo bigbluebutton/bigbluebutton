@@ -176,6 +176,7 @@ const (
 	OpNotificationStream      = "getNotificationStream"
 	OpChatMessageStream       = "getChatMessageStream"
 	OpUserVoiceStateStream    = "getUserVoiceStateStream"
+	OpLiveStrokeStream        = "getLiveStrokeStream"
 )
 
 var StreamingSubscriptionsManagedByMiddleware = []string{
@@ -183,6 +184,7 @@ var StreamingSubscriptionsManagedByMiddleware = []string{
 	OpNotificationStream,
 	OpChatMessageStream,
 	OpUserVoiceStateStream,
+	OpLiveStrokeStream,
 }
 
 // ValidateSubscriptionLists reports a middleware-managed stream that also appears in the

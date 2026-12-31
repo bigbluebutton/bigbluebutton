@@ -14,6 +14,7 @@ case class Whiteboard(
 
 class WhiteboardApp2x(implicit val context: ActorContext)
   extends SendCursorPositionPubMsgHdlr
+  with SendWhiteboardStrokePubMsgHdlr
   with DeleteWhiteboardAnnotationsPubMsgHdlr
   with SendWhiteboardAnnotationsPubMsgHdlr
   with GetWhiteboardAnnotationsReqMsgHdlr {

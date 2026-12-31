@@ -44,6 +44,7 @@ var allowedMessages = []string{
 	"ForceUserGraphqlDisconnectionSysMsg",
 	"CheckGraphqlMiddlewareAlivePingSysMsg",
 	"SendCursorPositionEvtMsg",
+	"SendWhiteboardStrokeEvtMsg",
 	"SetCurrentPageEvtMsg",
 	"NotifyAllInMeetingEvtMsg",
 	"NotifyUserInMeetingEvtMsg",
@@ -130,6 +131,9 @@ func ListenRedisMessages(subscriber *redis.PubSub) {
 		// goroutine is started, so the latest message carrying a lock always wins.
 		streamingserver.RecordMeetingLocks(messageName, receivedMessage)
 
+		// In publish order too: each message about a stroke builds on the ones before it.
+		streamingserver.RecordStrokes(messageName, receivedMessage)
+
 		if messageName == "ForceUserGraphqlReconnectionSysMsg" {
 			sessionTokenToInvalidate := receivedMessage.Core.Body["sessionToken"]
 			reason := receivedMessage.Core.Body["reason"]
@@ -172,6 +176,14 @@ func ListenRedisMessages(subscriber *redis.PubSub) {
 
 		if messageName == "SendCursorPositionEvtMsg" {
 			go streamingserver.HandleSendCursorPositionEvtMsg(
+				receivedMessage,
+				BrowserConnectionsMutex,
+				BrowserConnections,
+			)
+		}
+
+		if messageName == "SendWhiteboardStrokeEvtMsg" {
+			go streamingserver.HandleSendWhiteboardStrokeEvtMsg(
 				receivedMessage,
 				BrowserConnectionsMutex,
 				BrowserConnections,

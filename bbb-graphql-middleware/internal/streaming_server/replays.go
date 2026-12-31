@@ -13,6 +13,8 @@ func sendStreamReplay(browserConnection *common.BrowserConnection, operationName
 		return SendPreviousCursorPosition(browserConnection, queryId)
 	case config.OpUserVoiceStateStream:
 		return SendPreviousUserVoiceState(browserConnection, queryId)
+	case config.OpLiveStrokeStream:
+		return SendCurrentStrokes(browserConnection, queryId)
 	}
 
 	return true

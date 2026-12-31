@@ -103,6 +103,81 @@ object WhiteboardModel {
     normalized.isEmpty || AllowedUrlPrefixes.exists(normalized.startsWith)
   }
 
+  // Merges an update into the stored annotation: maps key by key, anything else replaced.
+  def deepMerge(test: Map[String, _], that: Map[String, _]): Map[String, _] =
+    (for (k <- test.keys ++ that.keys) yield {
+      val newValue =
+        (test.get(k), that.get(k)) match {
+          case (Some(v), None) => v
+          case (None, Some(v)) => v
+          case (Some(v1), Some(v2)) =>
+            if (v1.isInstanceOf[Map[String, _]] && v2.isInstanceOf[Map[String, _]])
+              deepMerge(v1.asInstanceOf[Map[String, _]], v2.asInstanceOf[Map[String, _]])
+            else v2
+          case (_, _) => ???
+        }
+      k -> newValue
+    }).toMap
+
+  // An update lists the keys the shape no longer has as paths under this key, beside the values
+  // to set: a merge alone cannot delete.
+  val RemovedKeys = "removedKeys"
+
+  // Only what a shape type or its metadata defines can be removed, and never its creator.
+  private def isRemovablePath(path: List[String]): Boolean = path match {
+    case "props" :: _ :: _          => true
+    case "meta" :: "createdBy" :: _ => false
+    case "meta" :: _ :: _           => true
+    case _                          => false
+  }
+
+  def removedKeyPaths(annotationInfo: Map[String, Any]): List[List[String]] =
+    annotationInfo.get(RemovedKeys) match {
+      case Some(paths: collection.Seq[_]) =>
+        paths.toList.collect {
+          case path: collection.Seq[_] if path.forall(_.isInstanceOf[String]) => path.toList.map(_.toString)
+        }.filter(isRemovablePath)
+      case _ => Nil
+    }
+
+  private def removePath(info: Map[String, Any], path: List[String]): Map[String, Any] = path match {
+    case key :: Nil => info - key
+    case key :: rest => info.get(key) match {
+      case Some(child: Map[String, Any] @unchecked) => info.updated(key, removePath(child, rest))
+      case _                                        => info
+    }
+    case Nil => info
+  }
+
+  private def cleanArrowAnnotationProps(annotationInfo: Map[String, Any]): Map[String, Any] = {
+    annotationInfo.get("props") match {
+      case Some(props: Map[String, _]) =>
+        val cleanedProps = props.map {
+          case ("end", endProps: Map[String, _])     => "end" -> cleanEndOrStartProps(endProps)
+          case ("start", startProps: Map[String, _]) => "start" -> cleanEndOrStartProps(startProps)
+          case other                                 => other
+        }
+        annotationInfo + ("props" -> cleanedProps)
+      case _ => annotationInfo
+    }
+  }
+
+  private def cleanEndOrStartProps(props: Map[String, _]): Map[String, _] = {
+    props.get("type") match {
+      case Some("binding") => props - ("x", "y") // Remove 'x' and 'y' for 'binding' type
+      case Some("point")   => props - ("boundShapeId", "normalizedAnchor", "isExact", "isPrecise") // Remove unwanted properties for 'point' type
+      case _               => props
+    }
+  }
+
+  // The annotation after an update: values merged, removed keys deleted, the list itself dropped.
+  def mergeUpdate(stored: Map[String, Any], update: Map[String, Any]): Map[String, Any] = {
+    val merged = removedKeyPaths(update).foldLeft(deepMerge(stored, update - RemovedKeys): Map[String, Any])(removePath)
+
+    // Clients that send whole shapes do not list removed keys, and an arrow's ends change shape.
+    if (stored.get("type").contains("arrow")) cleanArrowAnnotationProps(merged) else merged
+  }
+
   // Bind the annotation author to the authenticated requester rather than
   // trusting the client-supplied annotation.userId. Without this a participant
   // could submit an annotation carrying another participant's (or a fabricated)
@@ -138,7 +213,7 @@ object WhiteboardModel {
 }
 
 class WhiteboardModel extends SystemConfiguration {
-  import WhiteboardModel.{ bindAnnotationAuthor, bindAnnotationCreator, hasSafeAnnotationUrl, isAllowedAnnotationType, logger, preserveAnnotationCreator }
+  import WhiteboardModel.{ bindAnnotationAuthor, bindAnnotationCreator, hasSafeAnnotationUrl, isAllowedAnnotationType, logger, mergeUpdate, preserveAnnotationCreator, removedKeyPaths, RemovedKeys }
 
   private val allowedAnnotationTypes = WhiteboardModel.allowedAnnotationTypes
 
@@ -163,46 +238,28 @@ class WhiteboardModel extends SystemConfiguration {
     )
   }
 
-  private def deepMerge(test: Map[String, _], that: Map[String, _]): Map[String, _] =
-    (for (k <- test.keys ++ that.keys) yield {
-      val newValue =
-        (test.get(k), that.get(k)) match {
-          case (Some(v), None) => v
-          case (None, Some(v)) => v
-          case (Some(v1), Some(v2)) =>
-            if (v1.isInstanceOf[Map[String, _]] && v2.isInstanceOf[Map[String, _]])
-              deepMerge(v1.asInstanceOf[Map[String, _]], v2.asInstanceOf[Map[String, _]])
-            else v2
-          case (_, _) => ???
-        }
-      k -> newValue
-    }).toMap
-
   def addAnnotations(wbId: String, meetingId: String, userId: String, annotations: Array[AnnotationVO], isPresenter: Boolean, isModerator: Boolean): Array[AnnotationVO] = {
 
     val wb = getWhiteboard(wbId)
 
     var annotationsAdded = Array[AnnotationVO]()
-    var annotationsDiffAdded = Array[AnnotationVO]()
+    // What viewers stream and what is recorded: whole shapes, under the id of who changed them.
+    // Consumers of the recorded events merge in their own ways, so they never get a partial one.
+    var annotationsChanged = Array[AnnotationVO]()
+    // The same for the recording, which is replayed by merging and so also needs the removed keys.
+    var annotationsRecorded = Array[AnnotationVO]()
     var newAnnotationsMap = wb.annotationsMap
 
     for (rawAnnotation <- annotations) {
       // Author is always the authenticated requester, never the client-supplied
       // annotation.userId (see WhiteboardModel.bindAnnotationAuthor).
       val annotation = bindAnnotationAuthor(rawAnnotation, userId)
-      val oldAnnotation = wb.annotationsMap.get(annotation.id)
+      val oldAnnotation = newAnnotationsMap.get(annotation.id)
       if (oldAnnotation.isDefined) {
         val hasPermission = isPresenter || isModerator || oldAnnotation.get.userId == userId
         if (hasPermission) {
-          val mergedAnnotationInfo = deepMerge(oldAnnotation.get.annotationInfo, annotation.annotationInfo)
-
-          // Apply cleaning if it's an arrow annotation
-          val cleanedAnnotationInfo = if (oldAnnotation.get.annotationInfo.get("type").contains("arrow")) {
-            cleanArrowAnnotationProps(mergedAnnotationInfo)
-          } else {
-            mergedAnnotationInfo
-          }
-          val finalAnnotationInfo = preserveAnnotationCreator(oldAnnotation.get, cleanedAnnotationInfo)
+          val mergedAnnotationInfo = mergeUpdate(oldAnnotation.get.annotationInfo, annotation.annotationInfo)
+          val finalAnnotationInfo = preserveAnnotationCreator(oldAnnotation.get, mergedAnnotationInfo)
 
           if (!isAllowedAnnotationType(finalAnnotationInfo, allowedAnnotationTypes)) {
             logger.warn("Rejected update of annotation {} with disallowed type on page [{}], ignoring...", annotation.id, wb.id)
@@ -212,7 +269,12 @@ class WhiteboardModel extends SystemConfiguration {
             val newAnnotation = oldAnnotation.get.copy(annotationInfo = finalAnnotationInfo)
             newAnnotationsMap += (annotation.id -> newAnnotation)
             annotationsAdded :+= newAnnotation
-            annotationsDiffAdded :+= annotation.copy(annotationInfo = preserveAnnotationCreator(oldAnnotation.get, annotation.annotationInfo))
+            val changedAnnotation = annotation.copy(annotationInfo = finalAnnotationInfo)
+            annotationsChanged :+= changedAnnotation
+            annotationsRecorded :+= (removedKeyPaths(annotation.annotationInfo) match {
+              case Nil   => changedAnnotation
+              case paths => changedAnnotation.copy(annotationInfo = finalAnnotationInfo.updated(RemovedKeys, paths))
+            })
             println(s"Updated annotation on page [${wb.id}]. After numAnnotations=[${newAnnotationsMap.size}].")
           }
         } else {
@@ -224,10 +286,11 @@ class WhiteboardModel extends SystemConfiguration {
         } else if (!hasSafeAnnotationUrl(annotation.annotationInfo)) {
           logger.warn("Rejected annotation {} with disallowed url on page [{}], ignoring...", annotation.id, wb.id)
         } else {
-          val newAnnotation = annotation.copy(annotationInfo = bindAnnotationCreator(annotation.annotationInfo, userId))
+          val newAnnotation = annotation.copy(annotationInfo = bindAnnotationCreator(annotation.annotationInfo - RemovedKeys, userId))
           newAnnotationsMap += (annotation.id -> newAnnotation)
           annotationsAdded :+= newAnnotation
-          annotationsDiffAdded :+= newAnnotation
+          annotationsChanged :+= newAnnotation
+          annotationsRecorded :+= newAnnotation
           println(s"Adding annotation to page [${wb.id}]. After numAnnotations=[${newAnnotationsMap.size}].")
         }
       } else {
@@ -236,12 +299,12 @@ class WhiteboardModel extends SystemConfiguration {
     }
 
     val annotationUpdatedAt = System.currentTimeMillis()
-    PresAnnotationHistoryDAO.insertOrUpdateMap(meetingId, annotationsDiffAdded, annotationUpdatedAt)
+    PresAnnotationHistoryDAO.insertOrUpdateMap(meetingId, annotationsChanged, annotationUpdatedAt)
     PresAnnotationDAO.insertOrUpdateMap(meetingId, annotationsAdded, annotationUpdatedAt)
 
     val newWb = wb.copy(annotationsMap = newAnnotationsMap)
     saveWhiteboard(newWb)
-    annotationsDiffAdded
+    annotationsRecorded
   }
 
   private def overwriteLineShapeHandles(oldProps: Map[String, Any], newProps: Map[String, Any]): Map[String, Any] = {
@@ -253,26 +316,10 @@ class WhiteboardModel extends SystemConfiguration {
     updatedProps ++ newHandles.map("handles" -> _)
   }
 
-  private def cleanArrowAnnotationProps(annotationInfo: Map[String, _]): Map[String, _] = {
-    annotationInfo.get("props") match {
-      case Some(props: Map[String, _]) =>
-        val cleanedProps = props.map {
-          case ("end", endProps: Map[String, _])     => "end" -> cleanEndOrStartProps(endProps)
-          case ("start", startProps: Map[String, _]) => "start" -> cleanEndOrStartProps(startProps)
-          case other                                 => other
-        }
-        annotationInfo + ("props" -> cleanedProps)
-      case _ => annotationInfo
-    }
-  }
-
-  private def cleanEndOrStartProps(props: Map[String, _]): Map[String, _] = {
-    props.get("type") match {
-      case Some("binding") => props - ("x", "y") // Remove 'x' and 'y' for 'binding' type
-      case Some("point")   => props - ("boundShapeId", "normalizedAnchor", "isExact", "isPrecise") // Remove unwanted properties for 'point' type
-      case _               => props
-    }
-  }
+  // The rule addAnnotations applies to a change, for a user who has write access to the page.
+  def canChangeAnnotation(wbId: String, annotationId: String, userId: String, isPresenter: Boolean, isModerator: Boolean): Boolean =
+    _whiteboards.get(wbId).flatMap(_.annotationsMap.get(annotationId))
+      .forall(annotation => isPresenter || isModerator || annotation.userId == userId)
 
   def getHistory(wbId: String): Array[AnnotationVO] = {
     val wb = getWhiteboard(wbId)

@@ -46,6 +46,13 @@ object SendCursorPositionPubMsg { val NAME = "SendCursorPositionPubMsg" }
 case class SendCursorPositionPubMsg(header: BbbClientMsgHeader, body: SendCursorPositionPubMsgBody) extends StandardMsg
 case class SendCursorPositionPubMsgBody(whiteboardId: String, xPercent: Double, yPercent: Double)
 
+/**
+ * Part of a stroke that is still being drawn, for viewers to see it before it is saved.
+ */
+object SendWhiteboardStrokePubMsg { val NAME = "SendWhiteboardStrokePubMsg" }
+case class SendWhiteboardStrokePubMsg(header: BbbClientMsgHeader, body: SendWhiteboardStrokePubMsgBody) extends StandardMsg
+case class SendWhiteboardStrokePubMsgBody(whiteboardId: String, stroke: Map[String, Any])
+
 object SendWhiteboardAnnotationsPubMsg { val NAME = "SendWhiteboardAnnotationsPubMsg" }
 case class SendWhiteboardAnnotationsPubMsg(header: BbbClientMsgHeader, body: SendWhiteboardAnnotationsPubMsgBody) extends StandardMsg
 case class SendWhiteboardAnnotationsPubMsgBody(whiteboardId: String, annotations: Array[AnnotationVO])
@@ -76,6 +83,10 @@ object SendCursorPositionEvtMsg { val NAME = "SendCursorPositionEvtMsg" }
 case class SendCursorPositionEvtMsg(header: BbbClientMsgHeader, body: SendCursorPositionEvtMsgBody) extends BbbCoreMsg
 case class SendCursorPositionEvtMsgBody(whiteboardId: String, userIsViewer: Boolean, hiddenForLockedViewers: Boolean, xPercent: Double, yPercent: Double,
                                         pageRefs: Map[String, PageRef])
+
+object SendWhiteboardStrokeEvtMsg { val NAME = "SendWhiteboardStrokeEvtMsg" }
+case class SendWhiteboardStrokeEvtMsg(header: BbbClientMsgHeader, body: SendWhiteboardStrokeEvtMsgBody) extends BbbCoreMsg
+case class SendWhiteboardStrokeEvtMsgBody(whiteboardId: String, hiddenForLockedViewers: Boolean, stroke: Map[String, Any])
 
 object SendWhiteboardAnnotationsEvtMsg { val NAME = "SendWhiteboardAnnotationsEvtMsg" }
 case class SendWhiteboardAnnotationsEvtMsg(header: BbbClientMsgHeader, body: SendWhiteboardAnnotationsEvtMsgBody) extends BbbCoreMsg

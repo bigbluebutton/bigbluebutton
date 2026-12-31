@@ -78,6 +78,8 @@ class FromAkkaAppsMsgSenderActor(msgSender: MessageSender)
         msgSender.send("from-akka-apps-frontend-redis-channel", json)
       case SendCursorPositionEvtMsg.NAME =>
         msgSender.send(fromAkkaAppsRedisChannel, json)
+      case SendWhiteboardStrokeEvtMsg.NAME =>
+        msgSender.send(fromAkkaAppsRedisChannel, json)
       case ClearWhiteboardEvtMsg.NAME =>
         msgSender.send("from-akka-apps-frontend-redis-channel", json)
       case DeleteWhiteboardAnnotationsEvtMsg.NAME =>

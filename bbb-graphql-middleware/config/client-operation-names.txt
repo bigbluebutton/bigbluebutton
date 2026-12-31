@@ -84,6 +84,7 @@ Patched_getEmojisToRain
 Patched_getGuestLobbyInfo
 Patched_getGuestWaitingUsers
 Patched_getHasCurrentPresentation
+Patched_getLiveStrokeStream
 Patched_getMeetingRecordingData
 Patched_getNotificationStream
 Patched_getRoomModeGuestPolicy
@@ -113,6 +114,7 @@ PollSubmitTypedVote
 PollSubmitVote
 PresAnnotationDelete
 PresAnnotationSubmit
+PresStrokeSubmit
 PresentationExport
 PresentationInsertBlankPage
 PresentationPublishCursor
@@ -189,6 +191,7 @@ getGuestLobbyInfo
 getGuestWaitingUsers
 getHasCurrentPresentation
 getLastBreakouts
+getLiveStrokeStream
 getMeetingEndData
 getMeetingGroup
 getMeetingRecordingData

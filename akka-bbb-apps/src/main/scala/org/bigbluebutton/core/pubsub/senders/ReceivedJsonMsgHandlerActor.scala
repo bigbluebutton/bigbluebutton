@@ -290,6 +290,8 @@ class ReceivedJsonMsgHandlerActor(
       // Whiteboard
       case SendCursorPositionPubMsg.NAME =>
         routeGenericMsg[SendCursorPositionPubMsg](envelope, jsonNode)
+      case SendWhiteboardStrokePubMsg.NAME =>
+        routeGenericMsg[SendWhiteboardStrokePubMsg](envelope, jsonNode)
       case DeleteWhiteboardAnnotationsPubMsg.NAME =>
         routeGenericMsg[DeleteWhiteboardAnnotationsPubMsg](envelope, jsonNode)
       case SendWhiteboardAnnotationsPubMsg.NAME =>

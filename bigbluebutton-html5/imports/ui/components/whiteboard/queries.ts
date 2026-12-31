@@ -236,4 +236,15 @@ export const CURRENT_PAGE_CURSORS_COORDINATES_STREAM = gql`
   }
 `;
 
+// This subscription is handled by bbb-graphql-middleware and its content should not be modified
+export const LIVE_STROKE_STREAM = gql`
+  subscription getLiveStrokeStream {
+    pres_live_stroke_stream {
+      pageId
+      userId
+      stroke
+    }
+  }
+`;
+
 export default CURRENT_PAGE_ANNOTATIONS_QUERY;
