@@ -12,9 +12,14 @@ commandExecution:
   workDir: /tmp/shared-notes-dropbox/
   # Socket of bbb-shared-notes-conversion.socket, which converts HTML to PDF
   conversionSocket: /run/bbb-shared-notes-conversion.sock
-  # Seconds. The conversion service has its own limit (RuntimeMaxSec=30): raise both,
-  # the other with `systemctl edit bbb-shared-notes-conversion@.service`
+  # Seconds, or BBB_SHARED_NOTES_CONVERSION_TIMEOUT from the environment. The conversion
+  # service has its own limit (RuntimeMaxSec=30): raise both, the other with
+  # `systemctl edit bbb-shared-notes-conversion@.service`.
   timeout: 30
+
+fileUpload:
+  # Internal file service URL, or FILE_UPLOAD_ENDPOINT from the environment
+  endpoint: http://127.0.0.1:8094/files
 
 bbbWeb:
   # host and port: or BBB_WEB_URL from the environment, bbb-web's base URL (http://web:8090)

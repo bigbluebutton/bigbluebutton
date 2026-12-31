@@ -1,5 +1,10 @@
 import hocuspocus from "../../hocuspocus";
 import { createServerEditor } from "../../blocknote/editor";
+import config from '../../config';
+import { Logger } from '../../common/logger';
+import { embedImagesInHtml } from './embedSharedNotesImages';
+
+const logger = new Logger('exportDocumentToHtml');
 
 // Indentation for nested non-list blocks (issue #25585).
 // blocksToHTMLLossy() preserves real nesting only for list items; every other nested
@@ -38,7 +43,10 @@ const NESTING_INDENT_RULES = [
   'table[data-nesting-level] { width: auto; }',
 ];
 
-async function exportDocumentToHtml(documentName: string): Promise<string> {
+async function exportDocumentToHtml(
+  documentName: string,
+  mode: 'html' | 'pdf' | 'txt' = 'html',
+): Promise<string> {
   const connection = await hocuspocus.openDirectConnection(documentName);
 
   // An empty document is a valid state: export it as a blank (but valid)
@@ -84,6 +92,18 @@ async function exportDocumentToHtml(documentName: string): Promise<string> {
           return match;
         }
       );
+
+      const embedded = await embedImagesInHtml(htmlContent, documentName, mode, {
+        endpoint: config.fileUpload.endpoint,
+        logger,
+      });
+      htmlContent = embedded.html;
+      logger.info('Prepared shared notes images for export', {
+        documentName,
+        mode,
+        embeddedOccurrences: embedded.stats.embeddedOccurrences,
+        embeddedBytes: embedded.stats.embeddedBytes,
+      });
     }
   } finally {
     await connection.disconnect();
@@ -180,6 +200,7 @@ async function exportDocumentToHtml(documentName: string): Promise<string> {
       'h2 { font-size: 1.5em; border-bottom: 1px solid #eaecef; padding-bottom: 0.3em; }',
       'h3 { font-size: 1.25em; }',
       'p { margin-bottom: 16px; }',
+      'img { max-width: 100%; height: auto; }',
       '/* ol keeps its native numbers; ul uses none so we can suppress bullets on checklists */',
       'ol { padding-left: 2em; margin-bottom: 16px; }',
       'ul { padding-left: 2em; margin-bottom: 16px; list-style: none; }',

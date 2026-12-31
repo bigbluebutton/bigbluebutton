@@ -9,9 +9,11 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
+import { conversionTimeoutSeconds } from './conversion-timeout.js';
 
 const socket = '/run/bbb-shared-notes-conversion.sock';
 const command = 'wkhtmltopdf -q --disable-local-file-access --encoding utf-8 --dpi 96 --page-size A4 --margin-top 0mm --margin-bottom 0mm --margin-left 0mm --margin-right 0mm --print-media-type --background --no-header-line - out.pdf >/dev/null; cat out.pdf';
+const timeoutSeconds = conversionTimeoutSeconds(process.env.BBB_SHARED_NOTES_CONVERSION_TIMEOUT);
 
 const server = net.createServer({ pauseOnConnect: true }, (connection) => {
   connection.on('error', (error) => console.error(`connection: ${error.message}`));
@@ -23,7 +25,7 @@ const server = net.createServer({ pauseOnConnect: true }, (connection) => {
     connection.destroy();
     fs.rmSync(dir, { recursive: true, force: true });
   };
-  spawn('timeout', ['30', 'sh', '-c', command], {
+  spawn('timeout', [timeoutSeconds, 'sh', '-c', command], {
     cwd: dir,
     env: { ...process.env, HOME: dir, TMPDIR: dir },
     stdio: [connection, connection, 'inherit'],

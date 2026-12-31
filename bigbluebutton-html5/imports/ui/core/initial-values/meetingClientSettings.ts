@@ -245,6 +245,7 @@ export const meetingClientSettingsInitialValues: MeetingClientSettings = {
       staticFormattingToolbar: true,
       importMarkdownEnabled: false,
       exportMarkdownEnabled: false,
+      insertImagesEnabled: false,
     },
     externalVideoPlayer: {
       enabled: true,

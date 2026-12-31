@@ -623,6 +623,7 @@ export interface SharedNotes {
   staticFormattingToolbar: boolean
   importMarkdownEnabled: boolean
   exportMarkdownEnabled: boolean
+  insertImagesEnabled: boolean
 }
 
 export interface Media {

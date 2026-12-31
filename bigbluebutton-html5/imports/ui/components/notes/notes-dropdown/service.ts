@@ -2,6 +2,7 @@
 import Auth from '/imports/ui/services/auth';
 import PresentationUploaderService from '/imports/ui/components/actions-bar/media-area/media-sharing/presentation/service';
 import { uniqueId } from '/imports/utils/string-utils';
+import { notify } from '/imports/ui/services/notification';
 
 async function convertAndUpload(
   presentations: any,
@@ -25,6 +26,13 @@ async function convertAndUpload(
   const exportUrl = Auth.authenticateURL(`https://${hocuspocusServerHostname}/hocuspocus/api/documents/${padId}/export/${extension}`);
 
   const sharedNotesAsFile = await fetch(exportUrl, { credentials: 'include' });
+
+  if (!sharedNotesAsFile.ok) {
+    const message = (await sharedNotesAsFile.text()).trim()
+      || `Shared Notes export failed (HTTP ${sharedNotesAsFile.status})`;
+    notify(message, 'error');
+    return;
+  }
 
   const data = await sharedNotesAsFile.blob();
 

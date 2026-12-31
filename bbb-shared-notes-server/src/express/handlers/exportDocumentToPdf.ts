@@ -14,6 +14,20 @@ const PDF_MAGIC = Buffer.from('%PDF-');
 const PDF_EOF = Buffer.from('%%EOF');
 const logger = new Logger('exportDocumentToPdf');
 
+export class ConversionLimitExceededError extends Error {
+  constructor(reason: string) {
+    super(`conversion_limit_exceeded: ${reason}`);
+    this.name = 'ConversionLimitExceededError';
+  }
+}
+
+export function conversionSocketError(error: Error & { code?: string }): Error {
+  if (error.code === 'ECONNRESET' || error.code === 'EPIPE') {
+    return new ConversionLimitExceededError(`converter connection closed (${error.code})`);
+  }
+  return error;
+}
+
 /**
  * Replaces emoji Unicode characters in HTML with inline base64-encoded SVG <img> tags.
  * wkhtmltopdf cannot render emoji glyphs from fonts, but it can render <img> elements.
@@ -120,27 +134,30 @@ export async function exportHtmlToPdf(
   }
 }
 
-function convertThroughSocket(socketPath: string, html: string, timeoutMs: number): Promise<Buffer> {
+export function convertThroughSocket(socketPath: string, html: string, timeoutMs: number): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     const socket = net.createConnection(socketPath);
+    let timedOut = false;
 
     socket.setTimeout(timeoutMs, () => {
-      socket.destroy(new Error(`PDF conversion timed out after ${timeoutMs}ms`));
+      timedOut = true;
+      socket.destroy();
+      reject(new ConversionLimitExceededError(`timed out after ${timeoutMs}ms`));
     });
     socket.on('connect', () => socket.end(html, 'utf-8'));
     socket.on('data', (chunk: Buffer) => chunks.push(chunk));
-    socket.on('error', reject);
+    socket.on('error', (error) => reject(conversionSocketError(error)));
     socket.on('close', (hadError) => {
-      if (hadError) return;
+      if (hadError || timedOut) return;
       const pdf = Buffer.concat(chunks);
       // The service sends nothing back when the conversion fails or hits its time limit
       if (!pdf.subarray(0, PDF_MAGIC.length).equals(PDF_MAGIC)) {
-        reject(new Error(`PDF conversion returned no PDF (${pdf.length} bytes)`));
+        reject(new ConversionLimitExceededError(`returned no PDF (${pdf.length} bytes)`));
         return;
       }
       if (!pdf.subarray(-1024).includes(PDF_EOF)) {
-        reject(new Error(`PDF conversion returned a truncated PDF (${pdf.length} bytes)`));
+        reject(new ConversionLimitExceededError(`returned a truncated PDF (${pdf.length} bytes)`));
         return;
       }
       resolve(pdf);
