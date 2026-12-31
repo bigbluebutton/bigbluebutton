@@ -15,7 +15,13 @@ trait SetUserWhiteboardWriteAccessReqMsgHdlr extends RightsManagementTrait {
   val liveMeeting: LiveMeeting
   val outGW: OutMsgRouter
 
-  def handleSetUserWhiteboardWriteAccessReqMsg(msg: SetUserWhiteboardWriteAccessReqMsg): Unit = {
+  // notify = false leaves out each user's notice of their own access, as in
+  // ApplyRoomModeCmdMsgHdlr. The writers' limit notice to the requester stays.
+  def handleSetUserWhiteboardWriteAccessReqMsg(msg: SetUserWhiteboardWriteAccessReqMsg, notify: Boolean = true): Unit = {
+    def sendNotice(notifyEvent: BbbCommonEnvCoreMsg): Unit = if (notify) {
+      outGW.send(notifyEvent)
+      NotificationDAO.insert(notifyEvent)
+    }
     log.info(
       s"handleSetUserWhiteboardWriteAccessReqMsg: meetingId=${msg.header.meetingId} requestedBy=${msg.header.userId}" +
         s" userIds=${msg.body.userIds} allUsers=${msg.body.allUsers}," +
@@ -111,8 +117,7 @@ trait SetUserWhiteboardWriteAccessReqMsgHdlr extends RightsManagementTrait {
             "Notification to when the user received whiteboard access",
             Map()
           )
-          outGW.send(notifyEvent)
-          NotificationDAO.insert(notifyEvent)
+          sendNotice(notifyEvent)
         } else {
           val notifyEvent = MsgBuilder.buildNotifyUserInMeetingEvtMsg(
             newUserState.intId,
@@ -123,8 +128,7 @@ trait SetUserWhiteboardWriteAccessReqMsgHdlr extends RightsManagementTrait {
             "Notification to when the user lost whiteboard access",
             Map()
           )
-          outGW.send(notifyEvent)
-          NotificationDAO.insert(notifyEvent)
+          sendNotice(notifyEvent)
         }
       }
 

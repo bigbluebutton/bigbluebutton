@@ -164,6 +164,8 @@ const PluginDataConsumptionManager: React.FC = () => {
     name: meeting?.name,
     loginUrl: meeting?.loginUrl,
     meetingId: meeting?.meetingId,
+    roomMode: meeting?.roomMode,
+    roomConfig: meeting?.roomConfig,
   }));
   const allMeetingInformation = useMeeting((m) => m);
   return (
