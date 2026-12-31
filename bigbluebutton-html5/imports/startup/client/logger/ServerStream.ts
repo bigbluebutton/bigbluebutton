@@ -6,6 +6,7 @@ declare module '@browser-bunyan/server-stream' {
   interface ServerStream {
     records: Record<string, object>;
     currentThrottleTimeout: ReturnType<typeof setTimeout> | null;
+    headers: Record<string, string>;
   }
 }
 
@@ -53,7 +54,7 @@ export default class ServerLoggerStream extends ServerStream {
         this.start(options);
       };
       xhr.open(options.method, options.url);
-      xhr.setRequestHeader('Content-Type', 'application/json');
+      Object.entries(this.headers).forEach(([name, value]) => xhr.setRequestHeader(name, value));
       xhr.withCredentials = options.withCredentials;
       xhr.send(JSON.stringify(records));
     }, options.throttleInterval);
