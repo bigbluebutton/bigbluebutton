@@ -25,6 +25,9 @@ export const meetingClientSettingsInitialValues: MeetingClientSettings = {
       autoJoin: true,
       preFlight: {
         enabled: false,
+        networkTest: {
+          enabled: true,
+        },
         roomModes: {
           enabled: false,
         },

@@ -40,6 +40,17 @@ export const isRoomModePanelEnabled = (): boolean => {
   return enabled === true;
 };
 
+// The network test on the pre-flight's main area. On unless turned off: a server
+// whose settings predate it has no value for it.
+export const isNetworkTestEnabled = (): boolean => {
+  if (!isPreFlightEnabled()) return false;
+
+  return getFromUserSettings(
+    'bbb_pre_flight_network_test',
+    window.meetingClientSettings?.public?.app?.preFlight?.networkTest?.enabled,
+  ) !== false;
+};
+
 // The mode the create call marked the room with, when the panel offers it: the
 // panel opens with it picked. Fixed at create, so read from the static data,
 // which is there before the join.

@@ -191,6 +191,14 @@ const PanelFooter = styled.div`
   gap: ${mdPaddingX};
 `;
 
+// The network test between the room mode panel and its footer.
+const PanelNetworkTest = styled.div`
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: center;
+  padding: 0 ${lgPaddingX} ${lgPaddingX};
+`;
+
 const CenterStack = styled.div`
   display: flex;
   flex-direction: column;
@@ -516,6 +524,7 @@ export default {
   PanelColumn,
   HiddenHeader,
   PanelFooter,
+  PanelNetworkTest,
   CenterStack,
   TopInfo,
   PanelTitle,

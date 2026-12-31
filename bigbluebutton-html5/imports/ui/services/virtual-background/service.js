@@ -1,6 +1,7 @@
 import deviceInfo from '/imports/utils/deviceInfo';
 import browserInfo from '/imports/utils/browserInfo';
 import { createVirtualBackgroundService } from '/imports/ui/services/virtual-background';
+import { trackDownload } from '/imports/utils/pendingDownloads';
 import { getStorageSingletonInstance } from '/imports/ui/services/storage';
 
 const BLUR_FILENAME = 'blur.jpg';
@@ -66,7 +67,7 @@ const createVirtualBackgroundStream = (type, name, isVirtualBackground, stream, 
     customParams,
   };
 
-  return createVirtualBackgroundService(buildParams).then((service) => {
+  return trackDownload(createVirtualBackgroundService(buildParams)).then((service) => {
     const effect = service.startEffect(stream);
     return { service, effect };
   });
