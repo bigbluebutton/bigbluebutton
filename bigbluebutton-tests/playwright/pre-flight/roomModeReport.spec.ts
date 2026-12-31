@@ -6,6 +6,17 @@ test.describe.parallel("Room mode recorded in the meeting's events", { tag: '@ci
     const report = new RoomModeReport(browser, context);
     await report.recordsEveryApply(page, { testInfo });
   });
+
+  test('A room created with room modes or the pre-flight disabled refuses a mode and records none', async ({
+    browser,
+    context,
+    page,
+  }, testInfo) => {
+    // Two rooms, each joined and watched for a while: twice a single room's time.
+    test.setTimeout(2 * 3 * 60 * 1000);
+    const report = new RoomModeReport(browser, context);
+    await report.refusesModeWhenCreateDisablesIt(page, { testInfo });
+  });
 });
 
 // Fault injection, races and edge cases: out of the per-PR gates, run by `npm run test-nightly`.

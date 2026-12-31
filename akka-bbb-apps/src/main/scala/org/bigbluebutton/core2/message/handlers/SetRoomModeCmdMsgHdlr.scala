@@ -53,7 +53,14 @@ trait SetRoomModeCmdMsgHdlr extends RightsManagementTrait {
   def handleSetRoomModeCmdMsg(msg: SetRoomModeCmdMsg): Unit = {
     val meetingId = liveMeeting.props.meetingProp.intId
 
-    if (permissionFailed(PermissionCheck.MOD_LEVEL, PermissionCheck.VIEWER_LEVEL, liveMeeting.users2x, msg.header.userId) || liveMeeting.props.meetingProp.isBreakout) {
+    // The create's disabledFeatures wins over the client's settings and userdata,
+    // which only hide the panel: no mode is ever set in such a room. preFlight takes
+    // the room modes away too, since the panel and the tab need the pre-flight.
+    val disabledFeatures = liveMeeting.props.meetingProp.disabledFeatures
+    if (disabledFeatures.contains("roomModes") || disabledFeatures.contains("preFlight")) {
+      val reason = "Room modes are disabled for this meeting."
+      PermissionCheck.ejectUserForFailedPermission(meetingId, msg.header.userId, reason, outGW, liveMeeting)
+    } else if (permissionFailed(PermissionCheck.MOD_LEVEL, PermissionCheck.VIEWER_LEVEL, liveMeeting.users2x, msg.header.userId) || liveMeeting.props.meetingProp.isBreakout) {
       val reason = "No permission to set the room mode."
       PermissionCheck.ejectUserForFailedPermission(meetingId, msg.header.userId, reason, outGW, liveMeeting)
     } else if (!SetRoomModeCmdMsgHdlr.isValidRoomMode(msg.body.roomMode)) {
