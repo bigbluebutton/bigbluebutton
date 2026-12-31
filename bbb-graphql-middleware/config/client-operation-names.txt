@@ -86,6 +86,7 @@ Patched_getGuestWaitingUsers
 Patched_getHasCurrentPresentation
 Patched_getMeetingRecordingData
 Patched_getNotificationStream
+Patched_getPreFlightRoomConfig
 Patched_getRoomModeGuestPolicy
 Patched_getUserSubscription
 Patched_getUserVoiceStateStream
@@ -154,6 +155,7 @@ Timer
 UpdateChatLastSeen
 UpdateChatVisible
 UpdateConnectionAliveAt
+UpdateRoomConfig
 UpdateUserClientEchoTestRunningAt
 UserChangedLocalSettings
 UserEjectCameras
@@ -194,6 +196,7 @@ getMeetingGroup
 getMeetingRecordingData
 getNotificationStream
 getPadId
+getPreFlightRoomConfig
 getPresentationUploadToken
 getRoomModeGuestPolicy
 getServerTime

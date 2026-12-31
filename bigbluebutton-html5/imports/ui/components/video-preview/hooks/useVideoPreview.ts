@@ -131,6 +131,7 @@ export const useVideoPreview = ({
   deferInitialization = false,
   waitForCameraPermission = false,
   cameraDisabled = false,
+  isVirtualBackgroundsEnabled = true,
   onStreamChange,
   startSharing,
   startSharingCameraAsContent,
@@ -183,6 +184,8 @@ export const useVideoPreview = ({
   // Read by the async camera flows, which may outlive the render that started them
   const isCameraDisabled = useRef(cameraDisabled);
   isCameraDisabled.current = cameraDisabled;
+  const virtualBackgroundsEnabled = useRef(isVirtualBackgroundsEnabled);
+  virtualBackgroundsEnabled.current = isVirtualBackgroundsEnabled;
 
   const handleGUMError = useCallback((error: Error & { name: string }) => {
     logger.error({
@@ -322,6 +325,7 @@ export const useVideoPreview = ({
     customParams?: CustomBgParams,
   ): Promise<boolean> => {
     if (bbbVideoStream == null) return false;
+    const wasEnabled = virtualBackgroundsEnabled.current;
     beginCameraLoad();
 
     try {
@@ -330,6 +334,12 @@ export const useVideoPreview = ({
       // nobody is watching anymore, so release it instead of leaving its worker running
       if (currentVideoStream.current !== bbbVideoStream) {
         bbbVideoStream.stopVirtualBackground();
+        return false;
+      }
+      // Backgrounds were turned off while this one was loading
+      if (type !== EFFECT_TYPES.NONE_TYPE && wasEnabled && !virtualBackgroundsEnabled.current) {
+        bbbVideoStream.stopVirtualBackground();
+        displayPreview();
         return false;
       }
       displayPreview();
@@ -400,6 +410,8 @@ export const useVideoPreview = ({
           (loadedBgs: { [key: string]: CustomBackground }) => resolve(getCustomParams(loadedBgs)),
         );
       });
+      // Backgrounds were turned off while the custom ones were loading
+      if (!virtualBackgroundsEnabled.current) return;
     } else {
       throw new Error('Missing virtual background');
     }
@@ -422,6 +434,8 @@ export const useVideoPreview = ({
     try {
       if (virtualBackground) {
         const { type, name, uniqueId } = virtualBackground;
+        // Chosen before backgrounds were turned off: there is no control left to remove it
+        if (type !== EFFECT_TYPES.NONE_TYPE && !virtualBackgroundsEnabled.current) return;
         // If uniqueId is defined, this is a custom background. Fetch the custom
         // params from the context and apply them
         if (uniqueId) {
@@ -456,6 +470,22 @@ export const useVideoPreview = ({
     handleVirtualBgError,
     applyCustomVirtualBg,
   ]);
+
+  // Turned off during the session: useVirtualBackgroundsTurnedOff only reaches the
+  // shared cameras, so the one in the preview drops its background here.
+  useEffect(() => {
+    if (isVirtualBackgroundsEnabled) return;
+    setVirtualBackgroundActive(false);
+    const stream = currentVideoStream.current;
+    if (!stream) return;
+    if (stream.virtualBgType !== EFFECT_TYPES.NONE_TYPE) {
+      handleVirtualBgSelected(EFFECT_TYPES.NONE_TYPE);
+      removeSessionVirtualBackgroundInfo(webcamDeviceId.current);
+    } else {
+      // A shared camera may have just dropped it, which swaps the stream to show.
+      displayPreview();
+    }
+  }, [isVirtualBackgroundsEnabled]);
 
   const updateDeviceId = useCallback((deviceId: string | null) => {
     // Trust the stream over the request: the browser may have handed over another camera
