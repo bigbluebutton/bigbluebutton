@@ -18,8 +18,6 @@ import Icon from '/imports/ui/components/common/icon/icon-ts/component';
 import { PluginButtonIcon } from '/imports/ui/components/plugins/plugin-icon/styles';
 import SessionStorage from '../../services/storage/session';
 import { ModalRegistration } from '../../core/singletons/modalController';
-import browserInfo from '/imports/utils/browserInfo';
-import deviceInfo from '/imports/utils/deviceInfo';
 
 const intlMessages = defineMessages({
   defaultBreakoutName: {
@@ -45,7 +43,6 @@ const propTypes = {
   breakoutNum: PropTypes.number,
   breakoutName: PropTypes.string,
   meetingName: PropTypes.string,
-  shortcuts: PropTypes.string,
   pluginNavBarItems: PropTypes.arrayOf(PropTypes.shape({
     id: PropTypes.string,
   })).isRequired,
@@ -159,7 +156,6 @@ class NavBar extends Component {
       breakoutNum,
       breakoutName,
       meetingName,
-      shortcuts: TOGGLE_USERLIST_AK,
     } = this.props;
 
     if (breakoutNum && breakoutNum > 0) {
@@ -174,21 +170,6 @@ class NavBar extends Component {
           document.title = `${breakoutName} - ${meetingName}`;
         }
       }
-    }
-
-    const { isFirefox } = browserInfo;
-    const { isMacos } = deviceInfo;
-
-    // accessKey U does not work on firefox for macOS for some unknown reason
-    if (isMacos && isFirefox && TOGGLE_USERLIST_AK === 'U') {
-      document.addEventListener('keyup', (event) => {
-        const { key, code } = event;
-        const eventKey = key?.toUpperCase();
-        const eventCode = code;
-        if (event?.altKey && (eventKey === TOGGLE_USERLIST_AK || eventCode === `Key${TOGGLE_USERLIST_AK}`)) {
-          this.handleToggleUserList();
-        }
-      });
     }
   }
 

@@ -5,6 +5,7 @@ export type MenuOptionItemType = {
   dataTest?: string;
   className?: string;
   label?: string;
+  description?: string;
   customStyles?: object;
   iconRight?: PluginIconType;
   onClick?: () => void;
