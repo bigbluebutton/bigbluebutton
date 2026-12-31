@@ -58,6 +58,8 @@ export interface UseVideoPreviewProps {
   // Only open the camera on mount if the browser already granted access to it
   waitForCameraPermission?: boolean;
   cameraDisabled?: boolean;
+  // Turned off during the session, the preview drops its background too.
+  isVirtualBackgroundsEnabled?: boolean;
   startSharing?: (deviceId: string) => void;
   startSharingCameraAsContent?: (deviceId: string) => void;
   onStreamChange?: (stream: BBBVideoStream | null) => void;

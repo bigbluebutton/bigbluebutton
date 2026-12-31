@@ -1,4 +1,6 @@
 import meetingStaticData from '/imports/ui/core/singletons/meetingStaticData';
+import { RoomConfig } from '/imports/ui/Types/meeting';
+import roomConfigTurnedOff from '/imports/ui/services/features/roomConfig';
 
 interface VirtualBackgroundAvailability {
   isVirtualBackgroundsEnabled: boolean;
@@ -6,12 +8,15 @@ interface VirtualBackgroundAvailability {
 }
 
 /**
- * Same rules as services/features' useIsVirtualBackgroundsEnabled, but read from
- * meetingStaticData: pre-join the user holds bbb_client_not_in_meeting, which has
- * no select permission on the views useDisabledFeatures subscribes to.
+ * Same rules as useIsVirtualBackgroundsEnabled, read from meetingStaticData: the
+ * pre-join role (bbb_client_not_in_meeting) cannot run the meeting subscription
+ * useDisabledFeatures relies on. The caller passes roomConfig.
  */
-const getVirtualBackgroundAvailability = (): VirtualBackgroundAvailability => {
-  const disabledFeatures = meetingStaticData.getMeetingData()?.disabledFeatures ?? [];
+const getVirtualBackgroundAvailability = (roomConfig?: RoomConfig | null): VirtualBackgroundAvailability => {
+  const disabledFeatures = [
+    ...(meetingStaticData.getMeetingData()?.disabledFeatures ?? []),
+    ...roomConfigTurnedOff(roomConfig),
+  ];
 
   return {
     isVirtualBackgroundsEnabled: !disabledFeatures.includes('virtualBackgrounds')

@@ -218,6 +218,7 @@ const VideoPreview: React.FC<VideoPreviewProps> = ({
     isCameraShared: !!isAlreadyShared(initialWebcamDeviceId),
     forceOpen,
     skipPreview,
+    isVirtualBackgroundsEnabled,
     startSharing,
     startSharingCameraAsContent,
   });
@@ -477,6 +478,11 @@ const VideoPreview: React.FC<VideoPreviewProps> = ({
     && !cameraAsContent
     && !isCameraAsContentDevice(webcamDeviceId)
     && isVirtualBackgroundSupported();
+
+  // The backgrounds tab can go away while it is selected.
+  useEffect(() => {
+    if (!shouldShowVirtualBackgroundsTab) setSelectedTab(0);
+  }, [shouldShowVirtualBackgroundsTab]);
 
   // Each panel must render inside Styled.WebcamTabs (see the modal body) so
   // react-tabs links it to its tab through id/aria-controls/aria-labelledby.

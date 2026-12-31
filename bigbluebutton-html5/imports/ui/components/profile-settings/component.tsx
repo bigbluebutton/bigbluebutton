@@ -276,6 +276,7 @@ const ProfileSettings: React.FC<ProfileSettingsProps> = () => {
     waitForCameraPermission: !userProfileEagerCameraPrompt && sharedDevices.length === 0,
     // The lock state isn't known until the current user is loaded
     cameraDisabled: isCamLocked || !currentUserData,
+    isVirtualBackgroundsEnabled,
   });
 
   const prevWebcamDeviceId = usePreviousValue(webcamDeviceId);

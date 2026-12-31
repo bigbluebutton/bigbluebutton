@@ -21,6 +21,7 @@ import {
   getSessionVirtualBackgroundInfo,
 } from '/imports/ui/services/virtual-background/service';
 import getVirtualBackgroundAvailability from '../../features';
+import usePreFlightRoomConfig from '../../room-config';
 import { useStorageKey } from '/imports/ui/services/storage/hooks';
 import { getSettingsSingletonInstance } from '/imports/ui/services/settings';
 import deviceInfo from '/imports/utils/deviceInfo';
@@ -76,7 +77,11 @@ const CameraSetup: React.FC<CameraSetupProps> = ({ micControl, children }) => {
   // microphone's does.
   const [permissionChanges, setPermissionChanges] = useState(0);
 
-  const { isVirtualBackgroundsEnabled, isCustomVirtualBackgroundsEnabled } = getVirtualBackgroundAvailability();
+  const roomConfig = usePreFlightRoomConfig();
+  const {
+    isVirtualBackgroundsEnabled,
+    isCustomVirtualBackgroundsEnabled,
+  } = getVirtualBackgroundAvailability(roomConfig);
 
   const settingsStorage = window.meetingClientSettings.public.app.userSettingsStorage;
   const lastUsedWebcamDeviceId = useStorageKey('WebcamDeviceId', settingsStorage) as string || null;
@@ -125,6 +130,7 @@ const CameraSetup: React.FC<CameraSetupProps> = ({ micControl, children }) => {
     isCameraShared: false,
     forceOpen: true,
     deferInitialization: !camerasInitialized.current,
+    isVirtualBackgroundsEnabled,
   });
 
   const [virtualBackgroundChecked, setVirtualBackgroundChecked] = useState(() => {

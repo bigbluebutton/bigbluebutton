@@ -159,10 +159,12 @@ const BreakoutRoomsAppObserver = () => {
       pinApp(BREAKOUTS_APP_KEY);
     }
 
+    // Breakout rooms turned off during the session: the rooms already open stay
+    // manageable until they end.
     if (breakoutsAreRegistered
       && !isBreakoutMeeting
-      && (!isModerator
-        && !hasBreakoutRoom)
+      && !hasBreakoutRoom
+      && (!isModerator || !isBreakoutRoomsEnabled)
     ) {
       unregisterApp(BREAKOUTS_APP_KEY);
       if (sidebarContentPanel === BREAKOUTS_APP_KEY || sidebarContentAuxiliaryPanel === BREAKOUTS_APP_KEY) {
