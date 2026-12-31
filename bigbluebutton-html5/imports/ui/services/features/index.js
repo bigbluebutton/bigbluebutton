@@ -38,7 +38,7 @@ export function useIsChatEnabled() {
 
 export function useIsChatImageAttachmentsEnabled() {
   return useDisabledFeatures().indexOf('chatImageAttachments') === -1
-    && window.meetingClientSettings.public.chat.imageAttachments.enabled;
+    && (window.meetingClientSettings.public.chat.imageAttachments?.enabled ?? false);
 }
 
 export function useIsMultiFunctionalModeEnabled() {

@@ -49,3 +49,30 @@ test("local storage ignores a file that vanishes while it is listed", async (con
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+for (const read of ["get", "getRange"] as const) {
+  test(`local storage closes the file handle when stat fails in ${read}`, async (context) => {
+    const directory = await mkdtemp(path.join(tmpdir(), "bbb-fu-local-"));
+    try {
+      const storage = new LocalStorage(directory);
+      let closed = 0;
+      context.mock.method(fs.promises, "open", async () => ({
+        stat: async () => {
+          throw new Error("stat failed");
+        },
+        close: async () => {
+          closed += 1;
+        },
+      }));
+      await assert.rejects(
+        read === "get"
+          ? storage.get(meetingId, fileName)
+          : storage.getRange(meetingId, fileName, 0),
+        StorageError,
+      );
+      assert.equal(closed, 1);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+}

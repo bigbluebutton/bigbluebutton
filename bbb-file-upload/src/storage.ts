@@ -105,8 +105,13 @@ export class LocalStorage implements StorageBackend {
     const target = this.target(meetingId, name);
     try {
       const handle = await fs.promises.open(target, "r");
-      const stat = await handle.stat();
-      return { body: handle.createReadStream(), size: stat.size };
+      try {
+        const stat = await handle.stat();
+        return { body: handle.createReadStream(), size: stat.size };
+      } catch (cause) {
+        await handle.close().catch(() => undefined);
+        throw cause;
+      }
     } catch (cause) {
       if ((cause as NodeJS.ErrnoException).code === "ENOENT") return null;
       throw new StorageError("Storage read failed", { cause });
@@ -122,18 +127,20 @@ export class LocalStorage implements StorageBackend {
     const target = this.target(meetingId, name);
     try {
       const handle = await fs.promises.open(target, "r");
-      const stat = await handle.stat();
-      if (start >= stat.size) {
-        await handle.close();
-        throw new StorageRangeError(stat.size);
+      try {
+        const stat = await handle.stat();
+        if (start >= stat.size) throw new StorageRangeError(stat.size);
+        const actualEnd = Math.min(end ?? stat.size - 1, stat.size - 1);
+        return {
+          body: handle.createReadStream({ start, end: actualEnd }),
+          size: stat.size,
+          start,
+          end: actualEnd,
+        };
+      } catch (cause) {
+        await handle.close().catch(() => undefined);
+        throw cause;
       }
-      const actualEnd = Math.min(end ?? stat.size - 1, stat.size - 1);
-      return {
-        body: handle.createReadStream({ start, end: actualEnd }),
-        size: stat.size,
-        start,
-        end: actualEnd,
-      };
     } catch (cause) {
       if (cause instanceof StorageRangeError) throw cause;
       if ((cause as NodeJS.ErrnoException).code === "ENOENT") return null;

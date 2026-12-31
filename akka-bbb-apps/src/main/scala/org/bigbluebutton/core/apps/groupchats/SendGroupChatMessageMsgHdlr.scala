@@ -52,9 +52,15 @@ trait SendGroupChatMessageMsgHdlr extends HandlerHelpers {
     if (invalidAttachmentOnlyMessage ||
         (ChatAttachment.minLengthApplies(attachmentValidation.attachments) && msgLen < minMsgLen) ||
         msgLen > maxMsgLen) {
-      log.warning(
-        s"Ignoring chat message from user ${msg.header.userId} in meeting ${liveMeeting.props.meetingProp.intId}: message length $msgLen out of bounds [$minMsgLen, $maxMsgLen]"
-      )
+      if (invalidAttachmentOnlyMessage) {
+        log.warning(
+          s"Ignoring chat message from user ${msg.header.userId} in meeting ${liveMeeting.props.meetingProp.intId}: it has no text and none of its attachments is valid"
+        )
+      } else {
+        log.warning(
+          s"Ignoring chat message from user ${msg.header.userId} in meeting ${liveMeeting.props.meetingProp.intId}: message length $msgLen out of bounds [$minMsgLen, $maxMsgLen]"
+        )
+      }
       state
     } else {
       if (attachmentValidation.hadAttachments && attachmentValidation.attachments.isEmpty) {

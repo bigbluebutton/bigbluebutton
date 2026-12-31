@@ -56,11 +56,11 @@ class ConnectionController {
     if (!verified) { finishFileUploadAuthorization(401); return }
     Meeting meeting = meetingService.getMeeting(token.meetingId)
     User user = meeting?.getUserById(verified.internalUserId)
-    if (!meeting || meeting.isForciblyEnded() || !user || user.hasLeft() || token.userId != verified.internalUserId || System.currentTimeMillis() - token.createdAt > 60000 || !meetingService.consumeFileUploadToken(uploadToken, token)) { finishFileUploadAuthorization(403); return }
+    if (!meeting || meeting.isForciblyEnded() || !user || user.hasLeft() || token.userId != verified.internalUserId || System.currentTimeMillis() - token.createdAt > MeetingService.FILE_UPLOAD_TOKEN_TTL_MS || !meetingService.consumeFileUploadToken(uploadToken, token)) { finishFileUploadAuthorization(403); return }
     response.addHeader('Meeting-Id', token.meetingId)
     response.addHeader('User-Id', token.userId)
     response.addHeader('Upload-Groups', token.groups.join(','))
-    meetingService.fileUploadQuotaHeaders(meeting, verified).each { name, value -> response.addHeader(name, value) }
+    meetingService.fileUploadQuotaHeaders(meeting, verified, httpSessionTokens()).each { name, value -> response.addHeader(name, value) }
     finishFileUploadAuthorization(200)
   }
 
@@ -71,11 +71,18 @@ class ConnectionController {
     response.outputStream << (status == 200 ? 'authorized' : 'unauthorized')
   }
 
+  // The session tokens this browser joined with, kept in its HTTP session by every join.
+  // Reading them must not open an HTTP session for a request that has none.
+  private List<String> httpSessionTokens() {
+    def httpSession = request.getSession(false)
+    return httpSession ? Collections.list(httpSession.getAttributeNames()) : []
+  }
+
   private UserSession verifySignedFileUrl(String uri, String meetingId, String message) {
     String userId = ParamsUtil.extractQueryParam(uri, 'u')
     String signature = ParamsUtil.extractQueryParam(uri, 'sig')
     if (!userId || !signature) return null
-    SignedUrlVerifier.Verification result = new SignedUrlVerifier(meetingService).verifyWithToken(meetingId, userId, signature, message)
+    SignedUrlVerifier.Verification result = new SignedUrlVerifier(meetingService).verifyWithToken(meetingId, userId, signature, message, httpSessionTokens())
     if (!result) return null
     String sessionToken = result.sessionToken
     UserSession verified = result.session

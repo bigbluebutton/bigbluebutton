@@ -17,6 +17,8 @@ export const meetingClientSettingsInitialValues: MeetingClientSettings = {
       maxFileSizeKb: 5120,
       maxConcurrentUploads: 2,
       uploadTimeoutMs: 120000,
+      tokenTimeoutMs: 10000,
+      tokenRetryDelayMs: 500,
     },
     app: {
       terminateAndRetryConnection: 30000,

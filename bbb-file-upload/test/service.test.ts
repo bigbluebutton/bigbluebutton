@@ -555,7 +555,7 @@ test("rejects every invalid numeric configuration key after overrides", async ()
   ] as const;
   for (const [section, key, value] of cases) {
     const injected = structuredClone(config) as unknown as Record<string, Record<string, unknown>>;
-    injected.expressServer!.port = 8094;
+    injected.expressServer!.port = 8095;
     injected[section]![key] = value;
     await writeFile(file, JSON.stringify(injected));
     assert.throws(() => loadConfig([file]), new RegExp(`${section}\\.${key}`));

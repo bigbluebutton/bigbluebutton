@@ -4,6 +4,7 @@ import React, {
 } from 'react';
 import { useIntl } from 'react-intl';
 import Session from '/imports/ui/services/storage/in-memory';
+import { discardAllStagedFiles } from '/imports/ui/components/chat/chat-graphql/chat-message-form/staged-uploads';
 import {
   GetGuestLobbyInfo,
   getGuestLobbyInfo,
@@ -284,6 +285,10 @@ const PresenceManager: React.FC<PresenceManagerProps> = ({
 
   const hasLeftMeeting = meetingEnded || !!joinErrorCode || !!ejectReasonCode || loggedOut;
   const userCurrentlyInMeeting = allowToRender && !hasLeftMeeting;
+  useEffect(() => {
+    // Files still staged in the chat form hold their preview memory until this page is closed.
+    if (hasLeftMeeting) discardAllStagedFiles();
+  }, [hasLeftMeeting]);
   const showPreFlight = preFlightEnabled && !userCurrentlyInMeeting && !hasLeftMeeting;
   const roomModePanel = useRoomModePanelGate(
     roomMode,

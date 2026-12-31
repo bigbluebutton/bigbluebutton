@@ -917,15 +917,12 @@ Permission: Restricted to User Viewing Self-Related Data
 - `token`
 
 ## Type: user_fileUploadToken
-
-Result of a file upload token request for the current participant.
-
-| Field | Type | Description |
-|---|---|---|
-| requestId | uuid | Client-generated request identifier |
-| token | String | Single-use upload token, empty when refused |
-| errorCode | String | Refusal reason, empty when accepted |
-| createdAt | timestamptz | Time the request was handled |
+Permission: Restricted to User Viewing Self-Related Data
+### Fields:
+- `requestId`
+- `token`
+- `errorCode`
+- `createdAt`
 
 ## Type: user_session
 Permission: Restricted to User Viewing Self-Related Data

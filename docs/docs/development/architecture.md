@@ -276,7 +276,7 @@ flowchart TB
     web["<b>bbb-web</b> :8090<br/>API · authorizes every ws upgrade"]
     gqlmw["<b>graphql-middleware</b> :8378<br/>Go · JSON-patches subscription updates"]
     notes["<b>shared-notes-server</b> :8787<br/>Hocuspocus / Yjs"]
-    fileupload["<b>bbb-file-upload</b> :8094<br/>meeting-scoped file storage"]
+    fileupload["<b>bbb-file-upload</b> :8095<br/>meeting-scoped file storage"]
     sfu["<b>bbb-webrtc-sfu</b> :3008<br/>LiveKit controller · rooms · tokens · recording"]
     livekit["<b>livekit-server</b> :7880<br/>ws signaling + API · UDP media"]:::media
 

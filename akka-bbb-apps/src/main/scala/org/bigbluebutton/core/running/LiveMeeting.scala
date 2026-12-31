@@ -29,8 +29,8 @@ class LiveMeeting(
     val guestsWaiting:         GuestsWaiting,
     val clientSettings:        Map[String, Object],
     val plugins:               PluginModel,
-    val presUploadRateLimiter: PresentationUploadTokenRateLimiter,
-    val fileUploadRateLimiter: PresentationUploadTokenRateLimiter,
+    val presUploadRateLimiter: UploadTokenRateLimiter,
+    val fileUploadRateLimiter: UploadTokenRateLimiter,
     val droppedPresentations:  DroppedPresentations
 ) {
   val audioFloorManager = new AudioFloorManager(props.meetingProp.intId)

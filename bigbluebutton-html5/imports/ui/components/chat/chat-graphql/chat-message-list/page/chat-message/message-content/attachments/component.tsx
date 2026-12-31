@@ -25,7 +25,19 @@ interface AttachmentImageProps {
 const AttachmentImage: React.FC<AttachmentImageProps> = ({ attachment, card, onOpen }) => {
   const src = useSignedFileUrl(attachment.url, IMAGE_EXTENSIONS);
 
-  if (!src) return null;
+  if (!src) {
+    return (
+      <Styled.ImagePlaceholder
+        className={`bbb-chat-attachment-placeholder${card ? ' bbb-chat-attachment--card' : ''}`}
+        data-test="chatAttachmentPlaceholder"
+        role="img"
+        aria-label={attachment.name}
+        $card={card}
+      >
+        {attachment.name}
+      </Styled.ImagePlaceholder>
+    );
+  }
 
   return (
     <Styled.ImageButton
