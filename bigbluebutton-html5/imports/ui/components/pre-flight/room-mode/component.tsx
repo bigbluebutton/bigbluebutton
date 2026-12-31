@@ -1,4 +1,6 @@
-import React, { useCallback } from 'react';
+import React, {
+  useCallback, useEffect, useRef, useState,
+} from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import { BBButton } from '@bigbluebutton/bbb-ui-components-react';
@@ -7,7 +9,7 @@ import ProfileStyled from '/imports/ui/components/profile-settings/styles';
 import { usePreFlight } from '../context';
 import { JoiningRoomActions } from '../joining-room/component';
 import JoinNotices from '../join-notices/component';
-import ROOM_MODES, { getRoomMode, RoomModeDefinition } from './modes';
+import { getRoomMode, getRoomModes, RoomModeDefinition } from './modes';
 import RoomIllustration from './illustration';
 import RoomModeSummary from './summary/component';
 import { RoomModeRoomValues } from './settings';
@@ -56,9 +58,13 @@ const cardId = (prefix: string, modeId: string) => `${prefix}-${modeId}`;
 
 const focusCard = (prefix: string, modeId: string) => document.getElementById(cardId(prefix, modeId))?.focus();
 
+interface RoomModePick {
+  viaKeyboard: boolean;
+}
+
 interface RoomModeCardsProps {
   selectedId: string | null;
-  onSelect: (modeId: string) => void;
+  onSelect: (modeId: string, pick: RoomModePick) => void;
   // Once the pick is being applied the cards stop taking input.
   locked: boolean;
   // Element ids and data-test ids start with it, so two places can list the modes.
@@ -87,10 +93,11 @@ export const RoomModeCards: React.FC<RoomModeCardsProps> = ({
   renderCardAction,
 }) => {
   const intl = useIntl();
+  const modes = getRoomModes();
   const selected = getRoomMode(selectedId);
   // Roving focus, as a radio group: one tab stop, arrows move between the
   // cards.
-  const focusableId = selected?.id ?? ROOM_MODES[0].id;
+  const focusableId = selected?.id ?? modes[0]?.id;
 
   const handleKeyDown = useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
     const step = {
@@ -99,12 +106,11 @@ export const RoomModeCards: React.FC<RoomModeCardsProps> = ({
     // Only the cards move the pick: a card's action has keys of its own.
     if (!step || locked || (event.target as HTMLElement).getAttribute('role') !== 'radio') return;
     event.preventDefault();
-    const modes = ROOM_MODES;
     const current = modes.findIndex((mode) => mode.id === focusableId);
     const next = modes[(current + step + modes.length) % modes.length];
-    onSelect(next.id);
+    onSelect(next.id, { viaKeyboard: true });
     focusCard(prefix, next.id);
-  }, [focusableId, onSelect, locked, prefix]);
+  }, [modes, focusableId, onSelect, locked, prefix]);
 
   return (
     <Styled.Cards
@@ -113,7 +119,7 @@ export const RoomModeCards: React.FC<RoomModeCardsProps> = ({
       aria-disabled={locked || undefined}
       onKeyDown={handleKeyDown}
     >
-      {ROOM_MODES.map((mode) => {
+      {modes.map((mode) => {
         const isSelected = mode.id === selected?.id;
         const isCurrent = currentId !== undefined && mode.id === currentId;
         const Icon = mode.icon;
@@ -129,7 +135,8 @@ export const RoomModeCards: React.FC<RoomModeCardsProps> = ({
             aria-disabled={locked || undefined}
             tabIndex={mode.id === focusableId ? 0 : -1}
             $selected={isSelected}
-            onClick={() => { if (!locked) onSelect(mode.id); }}
+            // A click from Enter or Space has no pointer behind it (detail 0).
+            onClick={(event) => { if (!locked) onSelect(mode.id, { viaKeyboard: event.detail === 0 }); }}
             data-test={`${prefix}${mode.testId}`}
             data-current={currentId === undefined ? undefined : isCurrent}
           >
@@ -175,6 +182,23 @@ export const RoomModePanel: React.FC<RoomModePanelProps> = ({ isJoining, roomVal
   // In the phone layout the tab already names the panel.
   const { roomMode, setRoomMode, phoneLayout } = usePreFlight();
   const selected = getRoomMode(roomMode);
+  // In the phone layout the summary sits under the cards, below the screen once
+  // more than two modes fill it. A tapped card brings the top of the summary up,
+  // clear of the pinned bar (the page's scroll-padding). A pick from the keyboard
+  // leaves the screen on the focused card.
+  const selectedRef = useRef<HTMLDivElement>(null);
+  const [reveal, setReveal] = useState(0);
+
+  const handleSelect = useCallback((modeId: string, { viaKeyboard }: RoomModePick) => {
+    setRoomMode(modeId);
+    if (phoneLayout && !viaKeyboard) setReveal((count) => count + 1);
+  }, [setRoomMode, phoneLayout]);
+
+  useEffect(() => {
+    if (!reveal) return;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    selectedRef.current?.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
+  }, [reveal]);
 
   return (
     <Styled.Panel data-test="preFlightRoomModePanel">
@@ -190,7 +214,7 @@ export const RoomModePanel: React.FC<RoomModePanelProps> = ({ isJoining, roomVal
           <Styled.Description>{intl.formatMessage(intlMessages.description)}</Styled.Description>
           <RoomModeCards
             selectedId={roomMode}
-            onSelect={setRoomMode}
+            onSelect={handleSelect}
             locked={isJoining}
             prefix={PRE_FLIGHT_PREFIX}
             labelledBy={HEADING_ID}
@@ -202,7 +226,7 @@ export const RoomModePanel: React.FC<RoomModePanelProps> = ({ isJoining, roomVal
             <Styled.SummaryTitle>{intl.formatMessage(intlMessages.summaryTitle)}</Styled.SummaryTitle>
           )}
           {selected ? (
-            <Styled.Selected data-test="preFlightRoomModeSelected">
+            <Styled.Selected ref={selectedRef} data-test="preFlightRoomModeSelected">
               <Styled.CardIcon aria-hidden $selected>
                 <selected.icon />
               </Styled.CardIcon>
@@ -243,7 +267,8 @@ export const RoomModeActions: React.FC<RoomModeActionsProps> = ({ isJoining, onJ
   // rather than falling back to the page.
   const handleCancel = useCallback(() => {
     setRoomMode(null);
-    focusCard(PRE_FLIGHT_PREFIX, ROOM_MODES[0].id);
+    const [first] = getRoomModes();
+    if (first) focusCard(PRE_FLIGHT_PREFIX, first.id);
   }, [setRoomMode]);
 
   return (

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { isRoomModePanelEnabled } from '../service';
-import { RoomModeRoomValues } from './settings';
+import usePreFlightRoomConfig from '../room-config';
+import { roomFeatureValues, RoomModeRoomValues } from './settings';
 
 interface RoomModePanelGate {
   show: boolean;
@@ -16,7 +17,8 @@ interface RoomModePanelGate {
  * the regular join step is the fallback rather than a wait with no way out.
  * The room's recording policy, fixed at creation, comes from the meeting's
  * static data. Its guest policy is read only while the panel is shown
- * (guestPolicy.ts, in the presence manager).
+ * (guestPolicy.ts, in the presence manager). Its room config is read only
+ * while the panel can show.
  */
 const useRoomModePanelGate = (
   roomMode: string | undefined,
@@ -27,9 +29,10 @@ const useRoomModePanelGate = (
   active: boolean,
 ): RoomModePanelGate => {
   const enabled = active && isModerator && !isBot && isRoomModePanelEnabled();
+  const roomConfig = usePreFlightRoomConfig(!enabled);
   const roomValues = useMemo<RoomModeRoomValues>(
-    () => ({ record, autoStartRecording }),
-    [record, autoStartRecording],
+    () => ({ ...roomFeatureValues(roomConfig), record, autoStartRecording }),
+    [roomConfig, record, autoStartRecording],
   );
 
   return { show: enabled && roomMode === '', roomValues };

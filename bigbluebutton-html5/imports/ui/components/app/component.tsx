@@ -53,6 +53,7 @@ import useAppInitialization from './hooks/useAppInitialization';
 import usePollShortcut from './hooks/usePollShortcut';
 import useUserStatusNotifications from './hooks/useUserStatusNotifications';
 import useSystemThemeSync from './hooks/useSystemThemeSync';
+import useVirtualBackgroundsTurnedOff from './hooks/useVirtualBackgroundsTurnedOff';
 import { NotesRenderMode } from '/imports/ui/components/notes/constants';
 import RequestPresenterContainer from '/imports/ui/components/request-presenter/container';
 import DocumentTitleManager from './document-title-manager/component';
@@ -113,6 +114,7 @@ const App: React.FC<AppProps> = ({
   usePollShortcut(layoutContextDispatch, isPollingEnabled);
   useUserStatusNotifications(meetingId, currentUserAway, currentUserRaiseHand, intl);
   useSystemThemeSync();
+  useVirtualBackgroundsTurnedOff();
 
   useEffect(() => {
     AppService.setDarkTheme(darkTheme);
