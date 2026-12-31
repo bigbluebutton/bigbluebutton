@@ -149,6 +149,10 @@ const TLDRAW_UI_SELECTOR = [
 const isEventInsideTldrawUi = (event) => event.target instanceof Element
   && !!event.target.closest(TLDRAW_UI_SELECTOR);
 
+// Space presses the button that has the focus.
+const isEventOnButton = (event) => event.target instanceof Element
+  && !!event.target.closest('button, a, [role="button"]');
+
 const STYLE_GRID_ARROW_STEP = {
   ArrowRight: 1,
   ArrowDown: 1,
@@ -757,11 +761,16 @@ const Whiteboard = React.memo((props) => {
       return;
     }
 
-    if ((isPresenterRef.current || viewerCanPanRef.current) && event.keyCode === KEYS.SPACE && tlEditorRef.current?.getCurrentToolId() !== 'hand') {
+    // The hand tool while Space is held, see releaseSpace. tldraw must not see the press: it
+    // would pan by itself, until a release that it misses while a button has the focus.
+    if (key === KEYS.SPACE && !isEventOnButton(event)) {
       event.preventDefault();
       event.stopPropagation();
-      previousTool.current = tlEditorRef.current?.getCurrentToolId();
-      tlEditorRef.current?.setCurrentTool('hand');
+      const tool = tlEditorRef.current?.getCurrentToolId();
+      if (tool && tool !== 'hand' && (isPresenterRef.current || viewerCanPanRef.current)) {
+        previousTool.current = tool;
+        tlEditorRef.current.setCurrentTool('hand');
+      }
       return;
     }
 
@@ -2201,32 +2210,28 @@ const Whiteboard = React.memo((props) => {
       }
     };
 
-    const handleKeyUp = (event) => {
-      if (isEventInsideTldrawUi(event)) return;
-
-      if (event.key === KEYS.SPACE) {
-        event.preventDefault();
-        event.stopPropagation();
-        if (previousTool.current) {
-          tlEditorRef.current?.setCurrentTool(previousTool.current);
-          previousTool.current = null;
-        }
+    // Back to the tool from before Space was held, wherever the focus is by now.
+    const releaseSpace = (event) => {
+      if (!previousTool.current || (event.type === 'keyup' && event.key !== KEYS.SPACE)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (tlEditorRef.current?.getCurrentToolId() === 'hand') {
+        tlEditorRef.current.setCurrentTool(previousTool.current);
       }
+      previousTool.current = null;
     };
 
     whiteboardRef.current?.addEventListener('keydown', handleKeyDown2, {
       capture: true,
     });
-    whiteboardRef.current?.addEventListener('keyup', handleKeyUp, {
-      capture: true,
-    });
+    window.addEventListener('keyup', releaseSpace, { capture: true });
+    window.addEventListener('blur', releaseSpace);
     return () => {
       whiteboardRef.current?.removeEventListener('keydown', handleKeyDown2, {
         capture: true,
       });
-      whiteboardRef.current?.removeEventListener('keyup', handleKeyUp, {
-        capture: true,
-      });
+      window.removeEventListener('keyup', releaseSpace, { capture: true });
+      window.removeEventListener('blur', releaseSpace);
     };
   }, [whiteboardRef.current]);
 
