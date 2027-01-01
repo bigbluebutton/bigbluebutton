@@ -71,6 +71,10 @@ import { notify } from '../../services/notification';
 import TextAlignSelect from './text-align-select/component';
 import MarkdownImportModal from './markdown-import-modal/component';
 import { useSharedNotesImport } from './import-context';
+import { useSharedNotesPresence } from './presence-context';
+import { CURSOR_FIELD, CURSOR_USER_ID_ATTRIBUTE, createEditorAwareness } from './presence';
+import { useFollowUser, usePublishPresence } from './follow';
+import Auth from '/imports/ui/services/auth';
 
 const maxDocumentCharsPluginKey = new PluginKey('maxDocumentChars');
 
@@ -138,9 +142,11 @@ const shouldOpenSlashMenu = (transaction: Transaction) => {
 // `::after` rule below (pseudo-content is never part of `textContent`), and the U+2060
 // separators are omitted. The widget may still be positioned inside the link mark, but
 // it no longer leaks the name (or any separator characters) into the link's text/href.
-const renderCollaborationCursor = (user: { name: string; color: string }) => {
+const renderCollaborationCursor = (user: { name: string; color: string; userId?: string }) => {
   const cursorElement = document.createElement('span');
   cursorElement.classList.add('bn-collaboration-cursor__base');
+  // Lets a follower find this user's cursor (see follow.ts)
+  if (typeof user.userId === 'string') cursorElement.setAttribute(CURSOR_USER_ID_ATTRIBUTE, user.userId);
 
   const caret = document.createElement('span');
   caret.classList.add('bn-collaboration-cursor__caret');
@@ -346,6 +352,7 @@ interface BlockNoteAppProps {
   hocuspocusProvider: HocuspocusProvider;
   currentUser: Partial<User> | null;
   disableNotes: boolean;
+  isVisible: boolean;
 }
 
 function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
@@ -354,6 +361,7 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
     hocuspocusProvider,
     currentUser,
     disableNotes,
+    isVisible,
   } = props;
 
   const intl = useIntl();
@@ -397,6 +405,19 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
 
   const fragment = hocuspocusProvider.document.getXmlFragment('doc');
 
+  const ownUserId = (Auth.userID as string | undefined) ?? '';
+  const editable = !disableNotes || !currentUserIsLocked || currentUserIsModerator;
+  const editableRef = React.useRef(editable);
+  editableRef.current = editable;
+
+  // A read-only user stays in awareness, to be seen viewing the notes, but must
+  // not publish a cursor: the editor gets an awareness that drops it.
+  const { awareness } = hocuspocusProvider;
+  const editorAwareness = React.useMemo(
+    () => (awareness ? createEditorAwareness(awareness, () => !editableRef.current) : undefined),
+    [awareness],
+  );
+
   // kB
   const MAX_UPDATE_SHARED_NOTES = window.meetingClientSettings.public.sharedNotes.maxLengthForContentUpdate;
 
@@ -436,11 +457,12 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
     },
     tabBehavior: 'prefer-indent',
     collaboration: {
-      provider: { awareness: hocuspocusProvider.awareness || undefined },
+      provider: { awareness: editorAwareness },
       fragment,
       user: {
         name: userName || '',
         color: userColor || '',
+        userId: ownUserId,
       },
       renderCursor: renderCollaborationCursor,
     },
@@ -525,29 +547,43 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
     },
   }), [blockNoteLocale, notificationErrorMessage]);
 
-  const editable = !disableNotes || !currentUserIsLocked || currentUserIsModerator;
-
-  // When read-only, clear local awareness so the provider's reconnect logic and
-  // the 30 s refresh timer do not re-broadcast this user's cursor/presence.
-  // setLocalState(null) also makes all future setLocalStateField calls no-ops,
-  // so y-prosemirror and BlockNote cannot re-populate the state either.
-  //
-  // When editable again, restore awareness if it is still null. This handles a
-  // race where the new provider syncs before GraphQL delivers the lock-removal
-  // update: the useEffect fires with editable=false on the fresh Awareness,
-  // nulling it out; later editable flips to true but BlockNote's init already
-  // ran, so we must re-seed the state ourselves.
+  // When read-only, withdraw the cursor this user may have published while
+  // they could edit; the editor's awareness (above) keeps it from coming back.
   React.useEffect(() => {
-    const { awareness } = hocuspocusProvider;
-    if (!awareness) return;
-    if (!editable) {
-      awareness.setLocalState(null);
-    } else if (awareness.getLocalState() === null) {
-      awareness.setLocalState({
-        user: { name: userName || '', color: userColor || '' },
-      });
+    if (!awareness || editable) return;
+    if (awareness.getLocalState()?.[CURSOR_FIELD] != null) {
+      awareness.setLocalStateField(CURSOR_FIELD, null);
     }
-  }, [editable, hocuspocusProvider.awareness, userName, userColor]);
+  }, [editable, awareness]);
+
+  // The element the editor is rendered in: it outlives the editor's own view,
+  // which BlockNoteView recreates (e.g. when editable flips).
+  const [wrapperElement, setWrapperElement] = React.useState<HTMLDivElement | null>(null);
+  const getScroller = React.useCallback(
+    () => wrapperElement?.querySelector<HTMLElement>('.bn-editor') ?? null,
+    [wrapperElement],
+  );
+
+  const { followedUserId, setFollowedUserId } = useSharedNotesPresence();
+  const stopFollowing = React.useCallback(() => setFollowedUserId(null), [setFollowedUserId]);
+
+  usePublishPresence({
+    awareness,
+    ydoc: hocuspocusProvider.document,
+    userId: ownUserId,
+    isVisible,
+    wrapper: wrapperElement,
+    getScroller,
+  });
+
+  useFollowUser({
+    awareness,
+    ydoc: hocuspocusProvider.document,
+    followedUserId,
+    stopFollowing,
+    wrapper: wrapperElement,
+    getScroller,
+  });
 
   // BlockNote's floating UI is portalled here. BlockNoteView renders only once
   // this element exists: changing its portal target after mount remounts the
@@ -601,7 +637,7 @@ function BlockNoteApp(props: BlockNoteAppProps): React.ReactElement {
   }, [editor, floatingUiElement]);
 
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+    <div ref={setWrapperElement} style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       <style>
         {`
           /* BlockNote ships Inter and hardcodes it; inherit the client font
@@ -795,6 +831,7 @@ function BlockNoteContainer({ isVisible, isOnMediaArea }: BlockNoteContainerProp
     error, isAuthenticating, hocuspocusProvider, connectionClosed, handleRetry, isSynced,
   } = useHocuspocusProvider();
   const { markNotesAsRead } = useNotesLastRead();
+  const { setAwareness } = useSharedNotesPresence();
 
   const { data: currentUser } = useCurrentUser((user) => ({
     color: user.color,
@@ -826,6 +863,15 @@ function BlockNoteContainer({ isVisible, isOnMediaArea }: BlockNoteContainerProp
       if (isVisible) markNotesAsRead();
     };
   }, [renderBlockNote, isVisible, markNotesAsRead]);
+
+  // Hand the connected document's awareness to the notes header, which shows
+  // who is viewing the notes.
+  const connectedAwareness = (renderBlockNote && hocuspocusProvider?.awareness) || null;
+  React.useEffect(() => {
+    setAwareness(connectedAwareness);
+    return () => setAwareness(null);
+  }, [connectedAwareness, setAwareness]);
+
   return (
     <Styled.Notes
       id="bn-notes-scroll-container"
@@ -860,6 +906,7 @@ function BlockNoteContainer({ isVisible, isOnMediaArea }: BlockNoteContainerProp
         && (
           <BlockNoteApp
             disableNotes={disableNotes}
+            isVisible={isVisible}
             hocuspocusProvider={hocuspocusProvider}
             currentUser={currentUser ?? null}
           />

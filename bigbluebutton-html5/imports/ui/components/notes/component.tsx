@@ -34,6 +34,9 @@ import { NOTES_UNMOUNT_DELAY } from './service';
 import { GET_PAD_ID, GetPadIdQueryResponse } from './queries';
 import BlockNoteContainer from '../bn-shared-notes/component';
 import { SharedNotesImportContext } from '../bn-shared-notes/import-context';
+import { SharedNotesPresenceContext } from '../bn-shared-notes/presence-context';
+import NotesViewers from '../bn-shared-notes/viewers/component';
+import type { Awareness } from 'y-protocols/awareness';
 import ErrorBoundary from '/imports/ui/components/common/error-boundary/component';
 import FallbackView from '/imports/ui/components/common/fallback-errors/fallback-view/component';
 
@@ -96,6 +99,18 @@ const NotesGraphql: React.FC<NotesGraphqlProps> = (props) => {
     closeImportModal: () => setIsImportModalOpen(false),
   }), [isImportModalOpen]);
 
+  // Shared between the header (avatars of the users viewing the notes, click to
+  // follow one) and the BlockNote editor (owns the connection and the scroll
+  // position). See presence-context.tsx.
+  const [awareness, setAwareness] = useState<Awareness | null>(null);
+  const [followedUserId, setFollowedUserId] = useState<string | null>(null);
+  const presenceContextValue = React.useMemo(() => ({
+    awareness,
+    setAwareness,
+    followedUserId,
+    setFollowedUserId,
+  }), [awareness, followedUserId]);
+
   const timeoutRef = useRef<NodeJS.Timeout>();
   useEffect(() => {
     if (isVisible) {
@@ -121,12 +136,15 @@ const NotesGraphql: React.FC<NotesGraphqlProps> = (props) => {
       data-test="pinnedNotesHeader"
       title={intl.formatMessage(intlMessages.title)}
       customRightButton={(
-        <NotesDropdown
-          handlePinSharedNotes={handlePinSharedNotes}
-          padId={padId}
-          isPinned
-          hasEditorCrashed={hasEditorCrashed}
-        />
+        <>
+          <NotesViewers />
+          <NotesDropdown
+            handlePinSharedNotes={handlePinSharedNotes}
+            padId={padId}
+            isPinned
+            hasEditorCrashed={hasEditorCrashed}
+          />
+        </>
       )}
       rightButtonProps={amIPresenter ? {
         'aria-label': intl.formatMessage(intlMessages.unpinNotes),
@@ -160,42 +178,47 @@ const NotesGraphql: React.FC<NotesGraphqlProps> = (props) => {
 
   return isEditorMounted && (
     <SharedNotesImportContext.Provider value={importContextValue}>
-      <Styled.PanelContent
-        data-test="notes"
-        isOnMediaArea={isOnMediaArea}
-        isHidden={isHidden}
-        style={isOnMediaArea ? cssProps : {}}
-      >
-        {!isOnMediaArea ? (
-          <>
-            <PanelHeader
-              panelId={PANELS.SHARED_NOTES}
-              title={intl.formatMessage(intlMessages.title)}
-              dataTest="notesHeader"
-              closeButtonDataTest="hideNotesLabel"
-              customRightButton={(
-                <NotesDropdown
-                  handlePinSharedNotes={handlePinSharedNotes}
-                  padId={padId}
-                  isPinned={false}
-                  hasEditorCrashed={hasEditorCrashed}
-                />
-              )}
-            />
-            <Styled.Separator />
-          </>
-        ) : renderHeaderOnMedia()}
-        <ErrorBoundary
-          Fallback={FallbackView}
-          logMetadata={NOTES_CRASH_METADATA}
-          onError={() => {
-            setHasEditorCrashed(true);
-            setIsImportModalOpen(false);
-          }}
+      <SharedNotesPresenceContext.Provider value={presenceContextValue}>
+        <Styled.PanelContent
+          data-test="notes"
+          isOnMediaArea={isOnMediaArea}
+          isHidden={isHidden}
+          style={isOnMediaArea ? cssProps : {}}
         >
-          <BlockNoteContainer isVisible={isVisible} isOnMediaArea={isOnMediaArea} />
-        </ErrorBoundary>
-      </Styled.PanelContent>
+          {!isOnMediaArea ? (
+            <>
+              <PanelHeader
+                panelId={PANELS.SHARED_NOTES}
+                title={intl.formatMessage(intlMessages.title)}
+                dataTest="notesHeader"
+                closeButtonDataTest="hideNotesLabel"
+                customRightButton={(
+                  <>
+                    <NotesViewers />
+                    <NotesDropdown
+                      handlePinSharedNotes={handlePinSharedNotes}
+                      padId={padId}
+                      isPinned={false}
+                      hasEditorCrashed={hasEditorCrashed}
+                    />
+                  </>
+              )}
+              />
+              <Styled.Separator />
+            </>
+          ) : renderHeaderOnMedia()}
+          <ErrorBoundary
+            Fallback={FallbackView}
+            logMetadata={NOTES_CRASH_METADATA}
+            onError={() => {
+              setHasEditorCrashed(true);
+              setIsImportModalOpen(false);
+            }}
+          >
+            <BlockNoteContainer isVisible={isVisible} isOnMediaArea={isOnMediaArea} />
+          </ErrorBoundary>
+        </Styled.PanelContent>
+      </SharedNotesPresenceContext.Provider>
     </SharedNotesImportContext.Provider>
   );
 };
